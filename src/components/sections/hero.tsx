@@ -1,0 +1,40 @@
+import Image from "next/image";
+import { Button } from "@/components/ui/button";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
+import Link from "next/link";
+
+export default function HeroSection() {
+  const heroImage = PlaceHolderImages.find((img) => img.id === "hero-background");
+
+  return (
+    <section id="home" className="relative w-full h-screen">
+      {heroImage && (
+        <Image
+          src={heroImage.imageUrl}
+          alt={heroImage.description}
+          fill
+          className="object-cover"
+          priority
+          data-ai-hint={heroImage.imageHint}
+        />
+      )}
+      <div className="absolute inset-0 bg-black/60" />
+      <div className="relative z-10 flex flex-col items-center justify-center h-full text-center text-primary-foreground px-4">
+        <h1 className="text-5xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl lg:text-8xl font-headline">
+          One App, Infinite Moves
+        </h1>
+        <p className="max-w-[700px] mx-auto mt-4 text-lg md:text-xl text-neutral-200 font-body">
+          Your world of convenience in a single tap. Rides, food, deliveries, and more—all unified.
+        </p>
+        <div className="mt-8 flex flex-col sm:flex-row gap-4">
+          <Button asChild size="lg" className="text-lg">
+            <Link href="#download">Download App</Link>
+          </Button>
+          <Button asChild variant="secondary" size="lg" className="text-lg">
+            <Link href="#services">Explore Services</Link>
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}
