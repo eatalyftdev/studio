@@ -9,20 +9,30 @@ import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { MapPin } from 'lucide-react';
+import { MapPin, Car, Briefcase, Users, Gem } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import BottomNav from '@/components/bottom-nav';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { cn } from '@/lib/utils';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
   dropoffLocation: z.string().min(1, 'Dropoff location is required.'),
+  rideClass: z.string(),
 });
 
 type RideFormValue = z.infer<typeof formSchema>;
+
+const rideClasses = [
+  { id: 'lyftgo', name: 'LyftGo', pricePerKm: 600, icon: Car, description: "Affordable, everyday rides" },
+  { id: 'comfort', name: 'Comfort', pricePerKm: 900, icon: Briefcase, description: "Newer cars with extra legroom" },
+  { id: 'xl', name: 'LyftGo XL', pricePerKm: 1200, icon: Users, description: "Affordable rides for groups up to 6" },
+  { id: 'luxury', name: 'Luxury', pricePerKm: 2000, icon: Gem, description: "Premium rides with professional drivers" },
+];
 
 export default function RidePage() {
   const { user, isUserLoading } = useUser();
@@ -30,20 +40,36 @@ export default function RidePage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [fare, setFare] = useState(0);
+  const [estimatedDistance, setEstimatedDistance] = useState(0);
 
   const form = useForm<RideFormValue>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       pickupLocation: '',
       dropoffLocation: '',
+      rideClass: 'lyftgo',
     },
   });
+
+  const selectedRideClassId = form.watch('rideClass');
+
+  const fare = React.useMemo(() => {
+    const rideClass = rideClasses.find(rc => rc.id === selectedRideClassId);
+    if (!rideClass || estimatedDistance === 0) return 0;
+    // In a real app, this would be based on Google Maps Distance Matrix API
+    return Math.round((rideClass.pricePerKm / 100) * estimatedDistance);
+  }, [selectedRideClassId, estimatedDistance]);
   
   useEffect(() => {
-    // This now runs only on the client, avoiding hydration errors.
-    setFare(Math.floor(Math.random() * (50 - 10) + 10));
-  }, []);
+    // Simulating distance calculation after locations are entered
+    const pickup = form.getValues('pickupLocation');
+    const dropoff = form.getValues('dropoffLocation');
+    if (pickup && dropoff) {
+      setEstimatedDistance(Math.floor(Math.random() * (25 - 3) + 3)); // Random distance between 3 and 25 km
+    } else {
+      setEstimatedDistance(0);
+    }
+  }, [form.watch('pickupLocation'), form.watch('dropoffLocation'), form]);
 
   if (isUserLoading) {
     return <LoadingSpinner />;
@@ -58,7 +84,7 @@ export default function RidePage() {
     setLoading(true);
 
     const ridesCollectionRef = collection(firestore, 'users', user.uid, 'rides');
-    const newRideRef = doc(ridesCollectionRef); // Auto-generate ID
+    const newRideRef = doc(ridesCollectionRef);
 
     const rideData = {
       id: newRideRef.id,
@@ -68,6 +94,7 @@ export default function RidePage() {
       dropoffLocation: data.dropoffLocation,
       fare: fare,
       status: 'requested',
+      rideClass: data.rideClass,
       createdAt: serverTimestamp(),
     };
 
@@ -80,10 +107,7 @@ export default function RidePage() {
 
     form.reset();
     setLoading(false);
-    // Optionally redirect to a ride status page
-    // router.push(`/ride/${newRideRef.id}`);
   };
-
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -92,6 +116,7 @@ export default function RidePage() {
           <Card className="max-w-xl mx-auto">
             <CardHeader>
               <CardTitle className="text-3xl font-bold font-headline text-center">Book a Ride</CardTitle>
+              <CardDescription className="text-center">Enter your destination to see available rides.</CardDescription>
             </CardHeader>
             <CardContent>
               <Form {...form}>
@@ -120,7 +145,7 @@ export default function RidePage() {
                         <FormLabel className="font-medium">Dropoff Location</FormLabel>
                         <div className="relative">
                           <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                           <FormControl>
+                          <FormControl>
                             <Input placeholder="Enter dropoff address" className="pl-10" {...field} />
                           </FormControl>
                         </div>
@@ -128,8 +153,53 @@ export default function RidePage() {
                       </FormItem>
                     )}
                   />
-                  <Button type="submit" className="w-full" size="lg" disabled={loading}>
-                    {loading ? 'Requesting...' : `Find a Ride (Est. $${fare})`}
+
+                  <FormField
+                    control={form.control}
+                    name="rideClass"
+                    render={({ field }) => (
+                      <FormItem className="space-y-3">
+                        <FormLabel>Choose a ride:</FormLabel>
+                        <FormControl>
+                          <RadioGroup
+                            onValueChange={field.onChange}
+                            defaultValue={field.value}
+                            className="grid grid-cols-1 gap-4"
+                          >
+                            {rideClasses.map((ride) => (
+                              <FormItem key={ride.id}>
+                                <FormControl>
+                                  <RadioGroupItem value={ride.id} id={ride.id} className="sr-only" />
+                                </FormControl>
+                                <Label
+                                  htmlFor={ride.id}
+                                  className={cn(
+                                    "flex items-center justify-between rounded-lg border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground cursor-pointer",
+                                    field.value === ride.id && "border-primary"
+                                  )}
+                                >
+                                  <div className="flex items-center gap-4">
+                                     <ride.icon className="h-8 w-8 text-primary" />
+                                     <div>
+                                      <span className="font-bold block">{ride.name}</span>
+                                      <span className="text-sm text-muted-foreground">{ride.description}</span>
+                                     </div>
+                                  </div>
+                                  <span className="font-bold text-lg">
+                                      ₣{Math.round((ride.pricePerKm / 100) * estimatedDistance)}
+                                  </span>
+                                </Label>
+                              </FormItem>
+                            ))}
+                          </RadioGroup>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <Button type="submit" className="w-full" size="lg" disabled={loading || estimatedDistance === 0}>
+                    {loading ? 'Requesting...' : `Request ${rideClasses.find(rc => rc.id === selectedRideClassId)?.name || 'Ride'}`}
                   </Button>
                 </form>
               </Form>
