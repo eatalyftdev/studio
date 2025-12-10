@@ -1,11 +1,11 @@
 'use client';
 
-import Header from '@/components/header';
-import Footer from '@/components/footer';
 import { useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import BottomNav from '@/components/bottom-nav';
+
 
 export default function BusPage() {
   const { user, isUserLoading } = useUser();
@@ -21,9 +21,8 @@ export default function BusPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-secondary">
-      <Header />
-      <main className="flex-1 p-4 md:p-8 lg:p-12">
+    <div className="flex min-h-screen flex-col bg-background">
+      <main className="flex-1 p-4 md:p-8 lg:p-12 pb-24">
         <div className="container mx-auto">
           <Card>
             <CardHeader>
@@ -35,7 +34,7 @@ export default function BusPage() {
           </Card>
         </div>
       </main>
-      <Footer />
+      <BottomNav />
     </div>
   );
 }

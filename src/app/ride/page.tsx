@@ -8,8 +8,6 @@ import * as z from 'zod';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import Header from '@/components/header';
-import Footer from '@/components/footer';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -17,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { MapPin } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import BottomNav from '@/components/bottom-nav';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
@@ -42,8 +41,7 @@ export default function RidePage() {
   });
   
   useEffect(() => {
-    // As per the plan, a Cloud Function would calculate the fare.
-    // For now, we'll use a placeholder fare generated only on the client.
+    // This now runs only on the client, avoiding hydration errors.
     setFare(Math.floor(Math.random() * (50 - 10) + 10));
   }, []);
 
@@ -88,13 +86,12 @@ export default function RidePage() {
 
 
   return (
-    <div className="flex min-h-screen flex-col bg-secondary">
-      <Header />
-      <main className="flex-1 p-4 md:p-8 lg:p-12">
+    <div className="flex min-h-screen flex-col bg-background">
+      <main className="flex-1 p-4 md:p-8 lg:p-12 pb-24">
         <div className="container mx-auto">
           <Card className="max-w-xl mx-auto">
             <CardHeader>
-              <CardTitle className="text-3xl font-bold font-headline text-center">Book a Ride (LyftGo)</CardTitle>
+              <CardTitle className="text-3xl font-bold font-headline text-center">Book a Ride</CardTitle>
             </CardHeader>
             <CardContent>
               <Form {...form}>
@@ -140,7 +137,7 @@ export default function RidePage() {
           </Card>
         </div>
       </main>
-      <Footer />
+      <BottomNav />
     </div>
   );
 }
