@@ -18,7 +18,8 @@ import BottomNav from '@/components/bottom-nav';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import { LocationInput } from '@/components/location-input';
-import { GoogleMap, LoadScript, Autocomplete } from '@react-google-maps/api';
+import { LoadScript } from '@react-google-maps/api';
+import { Label } from '@/components/ui/label';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
@@ -175,7 +176,7 @@ function RidePageContent() {
                                 <FormControl>
                                   <RadioGroupItem value={ride.id} id={ride.id} className="sr-only" />
                                 </FormControl>
-                                <label
+                                <Label
                                   htmlFor={ride.id}
                                   className={cn(
                                     "flex items-center justify-between rounded-lg border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground cursor-pointer",
@@ -192,7 +193,7 @@ function RidePageContent() {
                                   <span className="font-bold text-lg">
                                       ₣{Math.round((ride.pricePerKm / 100) * estimatedDistance)}
                                   </span>
-                                </label>
+                                </Label>
                               </FormItem>
                             ))}
                           </RadioGroup>
