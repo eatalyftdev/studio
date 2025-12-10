@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -31,6 +31,7 @@ export default function RidePage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [fare, setFare] = useState(0);
 
   const form = useForm<RideFormValue>({
     resolver: zodResolver(formSchema),
@@ -39,6 +40,12 @@ export default function RidePage() {
       dropoffLocation: '',
     },
   });
+  
+  useEffect(() => {
+    // As per the plan, a Cloud Function would calculate the fare.
+    // For now, we'll use a placeholder fare generated only on the client.
+    setFare(Math.floor(Math.random() * (50 - 10) + 10));
+  }, []);
 
   if (isUserLoading) {
     return <LoadingSpinner />;
@@ -51,10 +58,6 @@ export default function RidePage() {
 
   const onSubmit = async (data: RideFormValue) => {
     setLoading(true);
-    
-    // As per the plan, a Cloud Function would calculate the fare.
-    // For now, we'll use a placeholder fare.
-    const placeholderFare = Math.floor(Math.random() * (50 - 10) + 10);
 
     const ridesCollectionRef = collection(firestore, 'users', user.uid, 'rides');
     const newRideRef = doc(ridesCollectionRef); // Auto-generate ID
@@ -65,7 +68,7 @@ export default function RidePage() {
       driverId: null,
       pickupLocation: data.pickupLocation,
       dropoffLocation: data.dropoffLocation,
-      fare: placeholderFare,
+      fare: fare,
       status: 'requested',
       createdAt: serverTimestamp(),
     };
@@ -129,7 +132,7 @@ export default function RidePage() {
                     )}
                   />
                   <Button type="submit" className="w-full" size="lg" disabled={loading}>
-                    {loading ? 'Requesting...' : 'Find a Ride'}
+                    {loading ? 'Requesting...' : `Find a Ride (Est. $${fare})`}
                   </Button>
                 </form>
               </Form>
