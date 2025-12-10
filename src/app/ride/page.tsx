@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -53,7 +53,7 @@ export default function RidePage() {
 
   const selectedRideClassId = form.watch('rideClass');
 
-  const fare = React.useMemo(() => {
+  const fare = useMemo(() => {
     const rideClass = rideClasses.find(rc => rc.id === selectedRideClassId);
     if (!rideClass || estimatedDistance === 0) return 0;
     // In a real app, this would be based on Google Maps Distance Matrix API
