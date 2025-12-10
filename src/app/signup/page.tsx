@@ -176,7 +176,7 @@ export default function SignupPage() {
             </Link>
           </div>
         </CardContent>
-      </c>
+      </Card>
     </div>
   );
 }
