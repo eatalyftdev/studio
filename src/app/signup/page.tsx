@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import { Car } from 'lucide-react';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { GoogleLogo } from '@/components/icons';
+import { Separator } from '@/components/ui/separator';
 
 const formSchema = z
   .object({
@@ -38,6 +40,8 @@ export default function SignupPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
   const form = useForm<UserFormValue>({
     resolver: zodResolver(formSchema),
   });
@@ -49,12 +53,10 @@ export default function SignupPage() {
       const user = userCredential.user;
 
       if (user) {
-        // Update user profile
         await updateProfile(user, {
           displayName: `${data.firstName} ${data.lastName}`,
         });
 
-        // Create user document in Firestore
         const userRef = doc(firestore, 'users', user.uid);
         const userData = {
           id: user.uid,
@@ -66,7 +68,6 @@ export default function SignupPage() {
           paymentHistoryIds: [],
         };
         
-        // Using non-blocking update
         setDocumentNonBlocking(userRef, userData, { merge: true });
 
         router.push('/dashboard');
@@ -83,6 +84,42 @@ export default function SignupPage() {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    setGoogleLoading(true);
+    try {
+      const provider = new GoogleAuthProvider();
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+
+      const userRef = doc(firestore, 'users', user.uid);
+      const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['',''];
+      const lastName = lastNameParts.join(' ');
+      
+      const userData = {
+        id: user.uid,
+        firstName: firstName,
+        lastName: lastName,
+        email: user.email,
+        phoneNumber: user.phoneNumber || '',
+        walletBalance: 0,
+        paymentHistoryIds: [],
+      };
+      
+      setDocumentNonBlocking(userRef, userData, { merge: true });
+
+      router.push('/dashboard');
+    } catch (error: any) {
+      console.error('Google Sign-In failed:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Google Sign-In Failed',
+        description: error.message || 'Could not sign in with Google. Please try again.',
+      });
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
       <Link href="/" className="absolute top-4 left-4 flex items-center gap-2 text-foreground">
@@ -95,6 +132,15 @@ export default function SignupPage() {
           <CardDescription>Join the Eatalyft ecosystem today!</CardDescription>
         </CardHeader>
         <CardContent>
+          <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={googleLoading || loading}>
+            <GoogleLogo className="mr-2 h-5 w-5" />
+            {googleLoading ? 'Signing up...' : 'Continue with Google'}
+          </Button>
+          <div className="my-4 flex items-center">
+            <Separator className="flex-1" />
+            <span className="mx-4 text-xs text-muted-foreground">OR</span>
+            <Separator className="flex-1" />
+          </div>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -105,7 +151,7 @@ export default function SignupPage() {
                     <FormItem>
                       <FormLabel>First Name</FormLabel>
                       <FormControl>
-                        <Input placeholder="John" {...field} />
+                        <Input placeholder="John" {...field} disabled={loading || googleLoading}/>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -118,7 +164,7 @@ export default function SignupPage() {
                     <FormItem>
                       <FormLabel>Last Name</FormLabel>
                       <FormControl>
-                        <Input placeholder="Doe" {...field} />
+                        <Input placeholder="Doe" {...field} disabled={loading || googleLoading}/>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -132,7 +178,7 @@ export default function SignupPage() {
                   <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input placeholder="name@example.com" {...field} />
+                      <Input placeholder="name@example.com" {...field} disabled={loading || googleLoading}/>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -145,7 +191,7 @@ export default function SignupPage() {
                   <FormItem>
                     <FormLabel>Password</FormLabel>
                     <FormControl>
-                      <Input type="password" placeholder="••••••••" {...field} />
+                      <Input type="password" placeholder="••••••••" {...field} disabled={loading || googleLoading}/>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -158,13 +204,13 @@ export default function SignupPage() {
                   <FormItem>
                     <FormLabel>Confirm Password</FormLabel>
                     <FormControl>
-                      <Input type="password" placeholder="••••••••" {...field} />
+                      <Input type="password" placeholder="••••••••" {...field} disabled={loading || googleLoading}/>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full" disabled={loading}>
+              <Button type="submit" className="w-full" disabled={loading || googleLoading}>
                 {loading ? 'Creating Account...' : 'Create Account'}
               </Button>
             </form>
