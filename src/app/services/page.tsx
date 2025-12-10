@@ -31,17 +31,17 @@ const services = [
   { icon: Truck, title: 'Logistics', href: '#', description: 'Supply chain solutions' },
 ];
 
-function ServiceButton({ icon: Icon, label, href, description }: { icon: React.ElementType, label: string, href: string, description: string }) {
+function ServiceCard({ icon: Icon, label, href, description }: { icon: React.ElementType, label: string, href: string, description: string }) {
   return (
-    <Button variant="outline" className="h-28 flex-col gap-2 text-center justify-center items-center" asChild>
-      <Link href={href}>
-        <Icon className="h-8 w-8 text-primary" />
-        <div className="flex flex-col">
-          <span className="text-sm font-semibold">{label}</span>
-          <span className="text-xs text-muted-foreground">{description}</span>
-        </div>
-      </Link>
-    </Button>
+    <Link href={href} className="group">
+        <Card className="flex flex-col items-center justify-center p-4 h-full text-center transition-all duration-300 ease-in-out hover:shadow-lg hover:-translate-y-2 hover:bg-accent">
+            <div className="mb-4 rounded-full bg-primary/10 p-4 transition-transform duration-300 group-hover:scale-110 group-hover:bg-primary">
+                <Icon className="h-8 w-8 text-primary transition-colors duration-300 group-hover:text-primary-foreground" />
+            </div>
+            <h3 className="text-base font-bold font-headline">{label}</h3>
+            <p className="text-xs text-muted-foreground mt-1">{description}</p>
+        </Card>
+    </Link>
   );
 }
 
@@ -64,9 +64,9 @@ export default function ServicesPage() {
       <main className="flex-1 p-4 md:p-6 pb-24">
         <div className="container mx-auto">
           <h1 className="text-3xl font-bold font-headline mb-6">All Services</h1>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
               {services.map(service => (
-                  <ServiceButton 
+                  <ServiceCard 
                       key={service.title} 
                       icon={service.icon} 
                       label={service.title} 
