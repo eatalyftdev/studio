@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { useAuth } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,6 +38,8 @@ export default function AdminLoginPage() {
 
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
+    
+    // Hardcode check for the specific admin credentials
     if (data.email !== 'admin@admin.com' || data.password !== '123456') {
         toast({
             variant: 'destructive',
@@ -49,25 +51,27 @@ export default function AdminLoginPage() {
     }
     
     try {
+      // First, try to sign in.
       await signInWithEmailAndPassword(auth, data.email, data.password);
       router.push('/admin/dashboard');
     } catch (error: any) {
-      console.error('Admin Login failed:', error);
-      // Create user if they don't exist for demo purposes
+      // If sign-in fails because the user doesn't exist, create the account.
       if (error.code === 'auth/user-not-found') {
         try {
-            const { getAuth, createUserWithEmailAndPassword } = await import('firebase/auth');
-            await createUserWithEmailAndPassword(getAuth(), data.email, data.password);
+            // Create the user with the specified email and password.
+            await createUserWithEmailAndPassword(auth, data.email, data.password);
+            // After creation, sign in again to establish the session.
             await signInWithEmailAndPassword(auth, data.email, data.password);
             router.push('/admin/dashboard');
         } catch (creationError: any) {
              toast({
                 variant: 'destructive',
-                title: 'Login Failed',
-                description: creationError.message || 'An unexpected error occurred during signup.',
+                title: 'Admin Creation Failed',
+                description: creationError.message || 'An unexpected error occurred during admin account setup.',
             });
         }
       } else {
+        // Handle other errors (e.g., wrong password, network issues)
         toast({
             variant: 'destructive',
             title: 'Login Failed',
