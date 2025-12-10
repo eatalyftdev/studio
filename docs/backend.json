@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "User": {
@@ -158,11 +159,11 @@
           "type": "number",
           "description": "The average rating of the restaurant."
         },
-        "menuItemIds": {
+        "menuItems": {
           "type": "array",
-          "description": "References to MenuItems. (Relationship: Restaurant 1:N MenuItem)",
+          "description": "An array of MenuItem objects directly embedded in the restaurant document.",
           "items": {
-            "type": "string"
+            "$ref": "#/backend/entities/MenuItem"
           }
         }
       },
@@ -195,6 +196,20 @@
           "type": "string",
           "description": "Reference to Driver. (Relationship: Driver 1:N FoodOrder)"
         },
+        "items": {
+          "type": "array",
+          "description": "An array of the menu items included in the order.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "menuItemId": { "type": "string" },
+              "name": { "type": "string" },
+              "price": { "type": "number" },
+              "quantity": { "type": "number" }
+            },
+            "required": ["menuItemId", "name", "price", "quantity"]
+          }
+        },
         "orderDate": {
           "type": "string",
           "description": "The date and time the order was placed.",
@@ -207,15 +222,21 @@
         "totalAmount": {
           "type": "number",
           "description": "The total amount of the order."
+        },
+        "paymentStatus": {
+            "type": "string",
+            "description": "The payment status of the order (e.g. pending, paid, failed)."
         }
       },
       "required": [
         "id",
         "userId",
         "restaurantId",
+        "items",
         "orderDate",
         "status",
-        "totalAmount"
+        "totalAmount",
+        "paymentStatus"
       ]
     },
     "Parcel": {
@@ -585,6 +606,10 @@
         "category": {
           "type": "string",
           "description": "The category of the menu item (e.g., appetizer, main course, dessert)."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "URL for the menu item image stored in Firebase Storage."
         }
       },
       "required": [
@@ -828,7 +853,7 @@
           "schema": {
             "$ref": "#/backend/entities/MenuItem"
           },
-          "description": "Stores menu items for restaurants and vendors.  Consider whether this should be a subcollection of VendorProfile.",
+          "description": "This collection is deprecated. Menu items are now embedded in the /restaurants collection.",
           "params": [
             {
               "name": "menuItemId",
@@ -857,3 +882,5 @@
     "reasoning": "This Firestore structure is designed to support the Eatalyft Horizon platform, powering multiple apps with a single backend while adhering to the core design principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), QAPs (Rules are not Filters), and Invariants.\n\n**Authorization Independence via Denormalization:**\nTo eliminate `get()` calls in security rules and enable atomic operations, authorization data is denormalized. For example, in the `/users/{userId}/rides/{rideId}` collection, if access control depends on the user's role or membership in a collaborative group, those roles are copied into the ride documents themselves.\n\n**Structural Segregation (Homogeneous Security Posture):**\nCollections are segregated based on their security requirements.  User-specific data resides under `/users/{userId}`, while shared or global data resides in root-level collections like `/restaurants` or `/buses`.  This segregation simplifies security rules and prevents unintended access.\n\n**Access Modeling (Standardization and Consistency):**\nPath-based ownership is used for private user data (e.g., `/users/{userId}/rides/{rideId}`).  Collaborative data uses membership maps (if needed, these maps would be denormalized into documents within the collection).  Global roles, if needed, would be managed via existence checks in dedicated collections (e.g., `/roles_admin/{uid}`).\n\n**QAPs (Rules are not Filters):**\nThe structure enables secure `list` operations.  Since authorization data is denormalized and collections are segregated based on access needs, security rules can efficiently filter data without relying on complex queries.\n\nFor example, a user can only list rides they own via `/users/{userId}/rides`. A driver can list all rides assigned to them using denormalized driverId in the ride object. Restaurants are accessible to all, so they exist at the top level.\n\n**Invariants:**\nThe structure supports data integrity by enforcing ownership via path-based access and using server-side timestamps (via Cloud Functions) to ensure data consistency."
   }
 }
+
+    
