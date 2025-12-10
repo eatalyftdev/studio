@@ -10,15 +10,15 @@ import { useFirestore, useUser } from '@/firebase';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Label } from '@/components/ui/label';
-import { MapPin, Car, Briefcase, Users, Gem } from 'lucide-react';
+import { Car, Briefcase, Users, Gem } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import BottomNav from '@/components/bottom-nav';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
+import { LocationInput } from '@/components/location-input';
+import { GoogleMap, LoadScript, Autocomplete } from '@react-google-maps/api';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
@@ -35,7 +35,7 @@ const rideClasses = [
   { id: 'luxury', name: 'Luxury', pricePerKm: 2000, icon: Gem, description: "Premium rides with professional drivers" },
 ];
 
-export default function RidePage() {
+function RidePageContent() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
@@ -53,24 +53,23 @@ export default function RidePage() {
   });
 
   const selectedRideClassId = form.watch('rideClass');
+  const pickupValue = form.watch('pickupLocation');
+  const dropoffValue = form.watch('dropoffLocation');
 
   const fare = useMemo(() => {
     const rideClass = rideClasses.find(rc => rc.id === selectedRideClassId);
     if (!rideClass || estimatedDistance === 0) return 0;
-    // In a real app, this would be based on Google Maps Distance Matrix API
     return Math.round((rideClass.pricePerKm / 100) * estimatedDistance);
   }, [selectedRideClassId, estimatedDistance]);
   
   useEffect(() => {
-    // Simulating distance calculation after locations are entered
-    const pickup = form.getValues('pickupLocation');
-    const dropoff = form.getValues('dropoffLocation');
-    if (pickup && dropoff) {
-      setEstimatedDistance(Math.floor(Math.random() * (25 - 3) + 3)); // Random distance between 3 and 25 km
+    if (pickupValue && dropoffValue) {
+      // Simulate distance calculation. In a real app, use the Distance Matrix API.
+      setEstimatedDistance(Math.floor(Math.random() * (25 - 3) + 3));
     } else {
       setEstimatedDistance(0);
     }
-  }, [form.watch('pickupLocation'), form.watch('dropoffLocation'), form]);
+  }, [pickupValue, dropoffValue]);
 
   if (isUserLoading) {
     return <LoadingSpinner />;
@@ -128,12 +127,14 @@ export default function RidePage() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="font-medium">Pickup Location</FormLabel>
-                        <div className="relative">
-                          <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                          <FormControl>
-                            <Input placeholder="Enter pickup address" className="pl-10" {...field} />
-                          </FormControl>
-                        </div>
+                        <FormControl>
+                          <LocationInput
+                            placeholder="Enter pickup address"
+                            onPlaceSelect={(place) => {
+                              field.onChange(place?.formatted_address || '');
+                            }}
+                          />
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -144,12 +145,14 @@ export default function RidePage() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="font-medium">Dropoff Location</FormLabel>
-                        <div className="relative">
-                          <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                          <FormControl>
-                            <Input placeholder="Enter dropoff address" className="pl-10" {...field} />
-                          </FormControl>
-                        </div>
+                        <FormControl>
+                          <LocationInput
+                            placeholder="Enter dropoff address"
+                            onPlaceSelect={(place) => {
+                              field.onChange(place?.formatted_address || '');
+                            }}
+                          />
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -172,7 +175,7 @@ export default function RidePage() {
                                 <FormControl>
                                   <RadioGroupItem value={ride.id} id={ride.id} className="sr-only" />
                                 </FormControl>
-                                <Label
+                                <label
                                   htmlFor={ride.id}
                                   className={cn(
                                     "flex items-center justify-between rounded-lg border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground cursor-pointer",
@@ -189,7 +192,7 @@ export default function RidePage() {
                                   <span className="font-bold text-lg">
                                       ₣{Math.round((ride.pricePerKm / 100) * estimatedDistance)}
                                   </span>
-                                </Label>
+                                </label>
                               </FormItem>
                             ))}
                           </RadioGroup>
@@ -210,5 +213,22 @@ export default function RidePage() {
       </main>
       <BottomNav />
     </div>
+  );
+}
+
+export default function RidePage() {
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  if (!apiKey) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <p>Google Maps API key is missing. Please add it to your environment variables.</p>
+      </div>
+    );
+  }
+
+  return (
+    <LoadScript googleMapsApiKey={apiKey} libraries={['places']}>
+      <RidePageContent />
+    </LoadScript>
   );
 }
