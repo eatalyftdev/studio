@@ -4,20 +4,39 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Car, Menu } from "lucide-react";
+import { Car, Menu, User as UserIcon, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useUser, useAuth } from "@/firebase";
+import { signOut } from "firebase/auth";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 
 const navLinks = [
-  { href: "#home", label: "Home" },
-  { href: "#services", label: "Services" },
-  { href: "#restaurants", label: "Restaurants" },
-  { href: "#offers", label: "Offers" },
-  { href: "#contact", label: "Contact" },
+  { href: "/#home", label: "Home" },
+  { href: "/#services", label: "Services" },
+  { href: "/#restaurants", label: "Restaurants" },
+  { href: "/#offers", label: "Offers" },
+  { href: "/#contact", label: "Contact" },
 ];
 
 export default function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+
+  const handleLogout = async () => {
+    if (auth) {
+      await signOut(auth);
+    }
+  };
 
   useEffect(() => {
     const handleScroll = () => {
@@ -27,6 +46,12 @@ export default function Header() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  const getInitials = (firstName?: string | null, lastName?: string | null) => {
+    const first = firstName ? firstName.charAt(0) : '';
+    const last = lastName ? lastName.charAt(0) : '';
+    return `${first}${last}`.toUpperCase();
+  };
+
   return (
     <header
       className={cn(
@@ -35,7 +60,7 @@ export default function Header() {
       )}
     >
       <div className="container mx-auto flex h-20 items-center justify-between px-4 md:px-6">
-        <Link href="#home" className="flex items-center gap-2" prefetch={false}>
+        <Link href="/#home" className="flex items-center gap-2" prefetch={false}>
           <Car className="h-8 w-8 text-primary" />
           <span className="text-2xl font-bold font-headline text-foreground">
             Eatalyft Horizon
@@ -54,8 +79,48 @@ export default function Header() {
           ))}
         </nav>
         <div className="hidden items-center gap-4 md:flex">
-          <Button variant="ghost">Login</Button>
-          <Button>Sign Up</Button>
+          {isUserLoading ? null : user ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="relative h-10 w-10 rounded-full">
+                  <Avatar className="h-10 w-10">
+                    <AvatarImage src={user.photoURL ?? ''} alt="User avatar" />
+                    <AvatarFallback>{getInitials(user.displayName, '')}</AvatarFallback>
+                  </Avatar>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-56" align="end" forceMount>
+                <DropdownMenuLabel className="font-normal">
+                  <div className="flex flex-col space-y-1">
+                    <p className="text-sm font-medium leading-none">{user.displayName || 'User'}</p>
+                    <p className="text-xs leading-none text-muted-foreground">
+                      {user.email}
+                    </p>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href="/dashboard">
+                    <UserIcon className="mr-2 h-4 w-4" />
+                    <span>Dashboard</span>
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleLogout}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Log out</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <>
+              <Button variant="ghost" asChild>
+                <Link href="/login">Login</Link>
+              </Button>
+              <Button asChild>
+                <Link href="/signup">Sign Up</Link>
+              </Button>
+            </>
+          )}
         </div>
         <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
           <SheetTrigger asChild>
@@ -67,7 +132,7 @@ export default function Header() {
           <SheetContent side="right">
             <div className="flex flex-col gap-6 p-6">
               <Link
-                href="#home"
+                href="/#home"
                 className="flex items-center gap-2"
                 prefetch={false}
                 onClick={() => setMobileMenuOpen(false)}
@@ -90,9 +155,24 @@ export default function Header() {
                   </Link>
                 ))}
               </nav>
-              <div className="flex flex-col gap-4">
-                <Button variant="ghost" size="lg">Login</Button>
-                <Button size="lg">Sign Up</Button>
+              <div className="flex flex-col gap-4 border-t pt-6">
+                {user ? (
+                  <>
+                    <Button variant="ghost" size="lg" asChild onClick={() => setMobileMenuOpen(false)}>
+                       <Link href="/dashboard">Dashboard</Link>
+                    </Button>
+                    <Button size="lg" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>Log Out</Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant="ghost" size="lg" asChild onClick={() => setMobileMenuOpen(false)}>
+                       <Link href="/login">Login</Link>
+                    </Button>
+                    <Button size="lg" asChild onClick={() => setMobileMenuOpen(false)}>
+                       <Link href="/signup">Sign Up</Link>
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           </SheetContent>

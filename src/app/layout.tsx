@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
-import LayoutWrapper from '@/components/layout-wrapper';
+import { FirebaseClientProvider } from '@/firebase';
 
 export const metadata: Metadata = {
   title: 'Eatalyft Horizon',
@@ -24,9 +24,9 @@ export default function RootLayout({
         />
       </head>
       <body className="font-body antialiased">
-        <LayoutWrapper>
+        <FirebaseClientProvider>
           {children}
-        </LayoutWrapper>
+        </FirebaseClientProvider>
         <Toaster />
       </body>
     </html>
