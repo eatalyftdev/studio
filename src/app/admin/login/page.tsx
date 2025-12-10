@@ -40,7 +40,7 @@ export default function AdminLoginPage() {
     setLoading(true);
     
     // Hardcode check for the specific admin credentials
-    if (data.email !== 'admin@admin.com' || data.password !== '123456') {
+    if (data.email !== 'admin@eatalyft.cm' || data.password !== '123456') {
         toast({
             variant: 'destructive',
             title: 'Login Failed',
@@ -104,7 +104,7 @@ export default function AdminLoginPage() {
                   <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input placeholder="admin@admin.com" {...field} disabled={loading} />
+                      <Input placeholder="admin@eatalyft.cm" {...field} disabled={loading} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
