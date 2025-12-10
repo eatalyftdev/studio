@@ -1,14 +1,12 @@
-
 'use client';
 
 import { useState } from 'react';
-import { useFirestore, useUser } from '@/firebase';
+import { useFirestore } from '@/firebase';
 import { collection, writeBatch, doc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import LoadingSpinner from '@/components/loading-spinner';
-import { useRouter } from 'next/navigation';
+import { useAdmin } from '@/hooks/use-admin';
 
 const restaurantsData = [
   {
@@ -81,18 +79,16 @@ const restaurantsData = [
 
 export default function SeedPage() {
   const firestore = useFirestore();
-  const { user, isUserLoading } = useUser();
-  const router = useRouter();
+  const { isAdmin, isLoading: isAdminLoading } = useAdmin();
   const { toast } = useToast();
   const [isSeeding, setIsSeeding] = useState(false);
 
-  if (isUserLoading) {
-    return <LoadingSpinner />;
+  if (isAdminLoading) {
+    return <p>Loading...</p>;
   }
 
-  if (!user) {
-    router.push('/login');
-    return <LoadingSpinner />;
+  if (!isAdmin) {
+    return <p>Unauthorized.</p>;
   }
 
 
@@ -128,7 +124,7 @@ export default function SeedPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
+    <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>Seed Firestore Database</CardTitle>
@@ -144,9 +140,6 @@ export default function SeedPage() {
             className="w-full"
           >
             {isSeeding ? 'Seeding...' : 'Seed Restaurants'}
-          </Button>
-           <Button variant="link" className="w-full mt-4" onClick={() => router.push('/food')}>
-            Go to Food Page
           </Button>
         </CardContent>
       </Card>

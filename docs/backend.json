@@ -48,6 +48,29 @@
         "phoneNumber"
       ]
     },
+    "Admin": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Admin",
+      "type": "object",
+      "description": "Represents an administrator with elevated privileges.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Admin user (matches Firebase Auth UID)."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the admin.",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "description": "The role of the admin, e.g., 'superadmin'.",
+          "enum": ["superadmin", "manager"]
+        }
+      },
+      "required": ["id", "email", "role"]
+    },
     "Driver": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Driver",
