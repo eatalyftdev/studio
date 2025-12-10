@@ -14,6 +14,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import { Car } from 'lucide-react';
 import Link from 'next/link';
+import { useAdmin } from '@/hooks/use-admin';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -27,6 +28,7 @@ export default function AdminLoginPage() {
   const auth = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const { isAdmin, isLoading: isAdminLoading } = useAdmin();
 
   const form = useForm<UserFormValue>({
     resolver: zodResolver(formSchema),
@@ -36,32 +38,31 @@ export default function AdminLoginPage() {
     },
   });
 
+  if (!isAdminLoading && isAdmin) {
+    router.push('/admin/dashboard');
+    return null;
+  }
+
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
-    
-    // Hardcode check for the specific admin credentials
-    if (data.email !== 'admin@eatalyft.cm' || data.password !== '123456') {
-        toast({
-            variant: 'destructive',
-            title: 'Login Failed',
-            description: 'Invalid credentials for admin access.',
-        });
-        setLoading(false);
-        return;
-    }
     
     try {
       // First, try to sign in.
       await signInWithEmailAndPassword(auth, data.email, data.password);
       router.push('/admin/dashboard');
     } catch (error: any) {
-      // If sign-in fails because the user doesn't exist, create the account.
-      if (error.code === 'auth/user-not-found') {
+      // If sign-in fails because the user doesn't exist, create the account if it's the admin email.
+      if (error.code === 'auth/user-not-found' && data.email === 'admin@eatalyft.cm') {
         try {
             // Create the user with the specified email and password.
             await createUserWithEmailAndPassword(auth, data.email, data.password);
             // After creation, sign in again to establish the session.
             await signInWithEmailAndPassword(auth, data.email, data.password);
+            // Redirect, but inform the user they need to seed the admin role.
+            toast({
+              title: 'Admin Account Created',
+              description: "Please navigate to System Settings > Seed to finalize your admin role.",
+            })
             router.push('/admin/dashboard');
         } catch (creationError: any) {
              toast({

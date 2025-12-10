@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useFirestore } from '@/firebase';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 import { collection, writeBatch, doc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -79,6 +79,7 @@ const restaurantsData = [
 
 export default function SeedPage() {
   const firestore = useFirestore();
+  const { user } = useUser();
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
   const { toast } = useToast();
   const [isSeeding, setIsSeeding] = useState(false);
@@ -93,23 +94,34 @@ export default function SeedPage() {
 
 
   const handleSeed = async () => {
-    if (!firestore) return;
+    if (!firestore || !user) return;
     setIsSeeding(true);
 
     try {
       const batch = writeBatch(firestore);
+      
+      // Seed Restaurants
       const restaurantsCollection = collection(firestore, 'restaurants');
-
       restaurantsData.forEach(restaurant => {
         const docRef = doc(restaurantsCollection, restaurant.id);
         batch.set(docRef, restaurant);
       });
 
+      // Seed Admin User
+      if (user.email === 'admin@eatalyft.cm') {
+        const adminRef = doc(firestore, 'admins', user.uid);
+        batch.set(adminRef, {
+            id: user.uid,
+            email: user.email,
+            role: 'superadmin'
+        });
+      }
+
       await batch.commit();
 
       toast({
         title: "Database Seeded!",
-        description: `${restaurantsData.length} restaurants have been added to Firestore.`,
+        description: `${restaurantsData.length} restaurants and the admin role have been added to Firestore.`,
       });
     } catch (error: any) {
       console.error("Error seeding database: ", error);
@@ -130,7 +142,7 @@ export default function SeedPage() {
           <CardTitle>Seed Firestore Database</CardTitle>
           <CardDescription>
             Click the button below to populate your Firestore database with
-            sample restaurant data. This is a one-time action.
+            sample data. This will add restaurants and create the initial admin user role.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -139,7 +151,7 @@ export default function SeedPage() {
             disabled={isSeeding}
             className="w-full"
           >
-            {isSeeding ? 'Seeding...' : 'Seed Restaurants'}
+            {isSeeding ? 'Seeding...' : 'Seed Data'}
           </Button>
         </CardContent>
       </Card>
