@@ -1,0 +1,257 @@
+/**
+ * Core Philosophy: This ruleset enforces a hybrid security model tailored for a multi-app backend.
+ * It combines a strict user-ownership model for private, user-generated data with a public-read
+ * model for shared platform data. The primary goal is to ensure that users can only access
+ * and manage their own information while allowing public discovery of services like restaurants,
+ * buses, and handyman profiles.
+ *
+ * Data Structure: The data is hierarchically organized to simplify security logic. All private user
+ * data (rides, orders, transactions, etc.) is nested within a user-specific path: `/users/{userId}`.
+ * This structure enables powerful and performant path-based ownership rules. Publicly-accessible
+ * data (e.g., `/restaurants`, `/buses`, `/offers`) resides in top-level collections, clearly
+ * segregating it from private user information.
+ *
+ * Key Security Decisions:
+ * - Strict Ownership: All collections under `/users/{userId}` are strictly controlled by the
+ *   user who owns that path. No other user can read, write, or list this data.
+ * - Public Data Readability: Collections like `/restaurants`, `/buses`, and `/offers` are readable
+ *   by anyone, including unauthenticated users, to support discovery and browsing across the various apps.
+ * - Restricted Writes on Public Data: Writes to public, shared collections (e.g., creating a new
+ *   restaurant or bus route) are disabled for client applications. This data is expected to be
+ *   managed by trusted server-side processes (like Cloud Functions with admin privileges) to
+ *   maintain data integrity and prevent unauthorized modifications.
+ * - Self-Service Profiles: Users and Drivers are empowered to create and manage their own profile
+ *   documents under `/users/{userId}` and `/drivers/{driverId}` respectively, but they cannot
+ *   view or edit profiles belonging to others.
+ *
+ * Denormalization for Authorization: The rules rely on denormalized `userId` fields within documents
+ * like rides, orders, and parcels. On creation, the rules enforce that this `userId` matches the
+ * user's ID from the document path, creating a secure and immutable link for ownership that avoids
+ * slow and costly `get()` calls in other rules.
+ *
+ * Structural Segregation: The separation of private data into user subcollections (`/users/{userId}/...`)
+ * and public data into root collections (`/restaurants`, `/buses`, etc.) is a fundamental design choice.
+ * This segregation ensures that list operations are both secure and efficient, as queries do not
+ * mix public and private documents, which would be impossible to secure properly.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ----------------------------------------------------------------------
+    // Helper Functions
+    // ----------------------------------------------------------------------
+
+    /**
+     * Checks if a user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the currently authenticated user's UID matches the provided userId.
+     * This is the foundation of the user-ownership model.
+     * @param userId The UID to check against the authenticated user.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Checks for ownership on an existing document. Used for update and delete
+     * operations to ensure the document exists before allowing the operation.
+     * @param userId The UID to check against the authenticated user.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    // ----------------------------------------------------------------------
+    // User Profile Rules
+    // ----------------------------------------------------------------------
+
+    /**
+     * @description Controls access to user profile documents.
+     * @path /users/{userId}
+     * @allow (create) A new user creating their own profile document.
+     * @deny (get) An authenticated user trying to read another user's profile.
+     * @principle A user has exclusive control over their own profile document.
+     */
+    match /users/{userId} {
+      allow get, list, update, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+    }
+
+    /**
+     * @description Secures user-specific ride requests.
+     * @path /users/{userId}/rides/{rideId}
+     * @allow (create) An authenticated user creating a ride request for themselves.
+     * @deny (list) An authenticated user trying to list rides for another user.
+     * @principle Enforces that user-specific subcollections are only accessible by the parent document owner.
+     */
+    match /users/{userId}/rides/{rideId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update, delete: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+    }
+
+    /**
+     * @description Secures user-specific food orders.
+     * @path /users/{userId}/food_orders/{foodOrderId}
+     * @allow (get) An authenticated user reading the details of their own food order.
+     * @deny (update) An authenticated user trying to modify another user's food order.
+     * @principle Enforces that user-specific subcollections are only accessible by the parent document owner.
+     */
+    match /users/{userId}/food_orders/{foodOrderId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update, delete: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+    }
+
+    /**
+     * @description Secures user-specific parcel delivery requests.
+     * @path /users/{userId}/parcels/{parcelId}
+     * @allow (delete) An authenticated user deleting their own parcel request.
+     * @deny (create) An authenticated user trying to create a parcel request for another user.
+     * @principle Enforces that user-specific subcollections are only accessible by the parent document owner.
+     */
+    match /users/{userId}/parcels/{parcelId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update, delete: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+    }
+
+    /**
+     * @description Secures user-specific bus bookings.
+     * @path /users/{userId}/bus_bookings/{busBookingId}
+     * @allow (list) An authenticated user listing their own bus bookings.
+     * @deny (get) An unauthenticated user trying to read a bus booking.
+     * @principle Enforces that user-specific subcollections are only accessible by the parent document owner.
+     */
+    match /users/{userId}/bus_bookings/{busBookingId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update, delete: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+    }
+
+    /**
+     * @description Secures user-specific transaction records.
+     * @path /users/{userId}/transactions/{transactionId}
+     * @allow (get) An authenticated user viewing one of their past transactions.
+     * @deny (list) A user trying to list another user's transaction history.
+     * @principle Enforces that user-specific subcollections are only accessible by the parent document owner.
+     */
+    match /users/{userId}/transactions/{transactionId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update, delete: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+    }
+
+    /**
+     * @description Secures user-specific notifications.
+     * @path /users/{userId}/notifications/{notificationId}
+     * @allow (update) An authenticated user marking their own notification as read.
+     * @deny (create) A user trying to send a notification to another user via the client.
+     * @principle Enforces that user-specific subcollections are only accessible by the parent document owner.
+     */
+    match /users/{userId}/notifications/{notificationId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update, delete: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+    }
+
+    // ----------------------------------------------------------------------
+    // Public & Platform Data Rules
+    // ----------------------------------------------------------------------
+
+    /**
+     * @description Controls access to restaurant profiles.
+     * @path /restaurants/{restaurantId}
+     * @allow (get) Any user, authenticated or not, reading a restaurant's profile.
+     * @deny (create) Any client trying to create a new restaurant. This must be done server-side.
+     * @principle Data is public-read, but writes are restricted to trusted server environments.
+     */
+    match /restaurants/{restaurantId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    /**
+     * @description Controls access to bus route and schedule information.
+     * @path /buses/{busId}
+     * @allow (list) Any user, authenticated or not, listing all available bus routes.
+     * @deny (update) Any client trying to change a bus schedule. This must be done server-side.
+     * @principle Data is public-read, but writes are restricted to trusted server environments.
+     */
+    match /buses/{busId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    /**
+     * @description Controls access to handyman profiles.
+     * @path /handyman/{handymanId}
+     * @allow (get) Any user, authenticated or not, viewing a handyman's profile.
+     * @deny (delete) Any client trying to delete a handyman profile. This must be done server-side.
+     * @principle Data is public-read, but writes are restricted to trusted server environments.
+     */
+    match /handyman/{handymanId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    /**
+     * @description Controls access to vendor profiles.
+     * @path /vendor_profiles/{vendorProfileId}
+     * @allow (list) Any user, authenticated or not, listing all vendor profiles.
+     * @deny (create) Any client trying to add a new vendor. This must be done server-side.
+     * @principle Data is public-read, but writes are restricted to trusted server environments.
+     */
+    match /vendor_profiles/{vendorProfileId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    /**
+     * @description Controls access to offers and promotions.
+     * @path /offers/{offerId}
+     * @allow (get) Any user, authenticated or not, viewing details of an offer.
+     * @deny (update) Any client trying to modify an offer. This must be done server-side.
+     * @principle Data is public-read, but writes are restricted to trusted server environments.
+     */
+    match /offers/{offerId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+    
+    /**
+     * @description Controls access to menu items for restaurants.
+     * @path /menu_items/{menuItemId}
+     * @allow (list) Any user, authenticated or not, listing menu items.
+     * @deny (create) Any client trying to add a menu item. This must be done by a trusted process.
+     * @principle Data is public-read, but writes are restricted to trusted server environments.
+     */
+    match /menu_items/{menuItemId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    // ----------------------------------------------------------------------
+    // Driver Profile Rules
+    // ----------------------------------------------------------------------
+
+    /**
+     * @description Controls access to driver profile documents.
+     * @path /drivers/{driverId}
+     * @allow (create) A new driver creating their own profile document.
+     * @deny (get) An authenticated driver trying to read another driver's profile.
+     * @principle A driver has exclusive control over their own profile document.
+     */
+    match /drivers/{driverId} {
+      allow get, list, update, delete: if isOwner(driverId);
+      allow create: if isOwner(driverId) && request.resource.data.id == driverId;
+    }
+
+  }
+}
