@@ -31,8 +31,8 @@ type RideFormValue = z.infer<typeof formSchema>;
 
 const rideClasses = [
   { id: 'lyftgo', name: 'LyftGo', pricePerKm: 600, icon: Car, description: "Affordable, everyday rides" },
-  { id: 'comfort', name: 'Comfort', pricePerKm: 900, icon: Briefcase, description: "Newer cars with extra legroom" },
-  { id: 'xl', name: 'LyftGo XL', pricePerKm: 1200, icon: Users, description: "Affordable rides for groups up to 6" },
+  { id: 'comfort', name: 'Comfort', pricePerKm: 1000, icon: Briefcase, description: "Newer cars with extra legroom" },
+  { id: 'xl', name: 'LyftGo XL', pricePerKm: 1300, icon: Users, description: "Affordable rides for groups up to 6" },
   { id: 'luxury', name: 'Luxury', pricePerKm: 2000, icon: Gem, description: "Premium rides with professional drivers" },
 ];
 
