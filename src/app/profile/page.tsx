@@ -3,12 +3,13 @@
 import { useUser, useAuth } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import BottomNav from '@/components/bottom-nav';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { LogOut, ChevronRight } from 'lucide-react';
+import { LogOut, ChevronRight, User as UserIcon, History, Settings, LifeBuoy, Wallet } from 'lucide-react';
+import Link from 'next/link';
 
 export default function ProfilePage() {
   const { user, isUserLoading } = useUser();
@@ -40,12 +41,12 @@ export default function ProfilePage() {
   };
 
   const menuItems = [
-    { label: "Edit Profile" },
-    { label: "Payment Methods" },
-    { label: "Ride History" },
-    { label: "Settings" },
-    { label: "Help & Support" },
-  ]
+    { label: 'Edit Profile', href: '/profile/edit', icon: UserIcon },
+    { label: 'Payment & Wallet', href: '/profile/wallet', icon: Wallet },
+    { label: 'Order History', href: '/profile/history', icon: History },
+    { label: 'Settings', href: '/profile/settings', icon: Settings },
+    { label: 'Help & Support', href: '/profile/support', icon: LifeBuoy },
+  ];
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -53,23 +54,28 @@ export default function ProfilePage() {
         <div className="container mx-auto max-w-2xl">
           <div className="flex flex-col items-center mb-8">
             <Avatar className="h-24 w-24 mb-4">
-              <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? 'User'}/>
+              <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? 'User'} />
               <AvatarFallback className="text-3xl">{getInitials(user.displayName)}</AvatarFallback>
             </Avatar>
             <h1 className="text-2xl font-bold font-headline">{user.displayName}</h1>
             <p className="text-muted-foreground">{user.email}</p>
           </div>
-          
+
           <Card>
             <CardContent className="p-2">
               <ul className="divide-y divide-border">
-                {menuItems.map(item => (
-                   <li key={item.label}>
-                    <button className="w-full flex items-center justify-between p-4 hover:bg-accent rounded-lg">
-                      <span className="font-medium">{item.label}</span>
-                      <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                    </button>
-                   </li>
+                {menuItems.map((item) => (
+                  <li key={item.label}>
+                    <Link href={item.href} passHref>
+                      <button className="w-full flex items-center justify-between p-4 hover:bg-accent rounded-lg">
+                        <div className="flex items-center gap-4">
+                           <item.icon className="h-5 w-5 text-muted-foreground" />
+                           <span className="font-medium">{item.label}</span>
+                        </div>
+                        <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                      </button>
+                    </Link>
+                  </li>
                 ))}
               </ul>
             </CardContent>
@@ -83,7 +89,6 @@ export default function ProfilePage() {
             <LogOut className="mr-2 h-5 w-5" />
             Sign Out
           </Button>
-
         </div>
       </main>
       <BottomNav />
