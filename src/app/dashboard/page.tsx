@@ -26,13 +26,13 @@ import {
 } from '@/components/ui/carousel';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { useMemo } from 'react';
+import { useMemoFirebase } from '@/firebase/provider';
 import { collection, query, where } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
 
 function OffersCarousel() {
   const firestore = useFirestore();
-  const offersQuery = useMemo(() => {
+  const offersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'offers'));
   }, [firestore]);
