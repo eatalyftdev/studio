@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 
 const navItems = [
   { href: '/dashboard', label: 'Home', icon: Home },
-  { href: '/ride', label: 'Services', icon: Compass },
+  { href: '/services', label: 'Services', icon: Compass },
   { href: '/profile', label: 'Profile', icon: User },
 ];
 
@@ -18,7 +18,7 @@ export default function BottomNav() {
     <div className="fixed bottom-0 left-0 right-0 z-50 border-t bg-background/80 backdrop-blur-sm">
       <nav className="container mx-auto flex h-16 max-w-md items-center justify-around">
         {navItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive = pathname.startsWith(item.href) && (item.href !== '/dashboard' || pathname === '/dashboard');
           return (
             <Link
               key={item.href}
