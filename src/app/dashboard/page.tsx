@@ -3,7 +3,7 @@
 import { useUser, useCollection } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
   Car,
@@ -12,8 +12,10 @@ import {
   Bus,
   Wrench,
   User as UserIcon,
-  DollarSign,
   Bell,
+  Wallet,
+  ShoppingCart,
+  MapPin,
 } from 'lucide-react';
 import Link from 'next/link';
 import BottomNav from '@/components/bottom-nav';
@@ -27,8 +29,9 @@ import {
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useMemoFirebase } from '@/firebase/provider';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
+import { useEffect, useState } from 'react';
 
 function OffersCarousel() {
   const firestore = useFirestore();
@@ -87,6 +90,30 @@ function OffersCarousel() {
   );
 }
 
+function GeolocationDisplay() {
+  const [location, setLocation] = useState('Fetching location...');
+
+  useEffect(() => {
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        // In a real app, you would use a reverse geocoding service here.
+        setLocation('Near You');
+      },
+      (error) => {
+        console.error("Geolocation error:", error);
+        setLocation('Location not available');
+      }
+    );
+  }, []);
+
+  return (
+    <div className="flex items-center gap-1 text-muted-foreground text-sm">
+      <MapPin className="h-4 w-4" />
+      <span>{location}</span>
+    </div>
+  );
+}
+
 
 export default function DashboardPage() {
   const { user, isUserLoading, userError } = useUser();
@@ -110,12 +137,29 @@ export default function DashboardPage() {
     <div className="flex min-h-screen flex-col bg-background">
       <main className="flex-1 p-4 md:p-6 pb-24">
         <div className="container mx-auto">
-          <h1 className="text-3xl font-bold font-headline mb-2">
-            Welcome, {getFirstName(user.displayName)}!
-          </h1>
-          <p className="text-muted-foreground mb-8">
-            What are we doing today?
-          </p>
+          <header className="flex justify-between items-center mb-6">
+            <div>
+              <h1 className="text-3xl font-bold font-headline">
+                Welcome, {getFirstName(user.displayName)}!
+              </h1>
+              <GeolocationDisplay />
+            </div>
+            <div className="flex items-center gap-2">
+               <div className="flex items-center gap-2 rounded-full bg-secondary p-2">
+                 <Wallet className="h-5 w-5 text-primary"/>
+                 <span className="font-bold text-sm pr-2">₣0.00</span>
+               </div>
+               <Button variant="ghost" size="icon">
+                <Bell className="h-6 w-6" />
+                <span className="sr-only">Notifications</span>
+              </Button>
+              <Button variant="ghost" size="icon">
+                <ShoppingCart className="h-6 w-6" />
+                <span className="sr-only">Cart</span>
+              </Button>
+            </div>
+          </header>
+
           
           <OffersCarousel />
 
@@ -128,34 +172,6 @@ export default function DashboardPage() {
               <ServiceButton icon={Bus} label="Book a Bus" href="/bus" />
               <ServiceButton icon={Wrench} label="Find Handyman" href="/handyman" />
             </div>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-             <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>My Wallet</CardTitle>
-                <DollarSign className="h-6 w-6 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold">$0.00</p>
-                <p className="text-muted-foreground mb-4">
-                  Current balance
-                </p>
-                <Button variant="secondary">Add Funds</Button>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Notifications</CardTitle>
-                <Bell className="h-6 w-6 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">
-                  You have no new notifications.
-                </p>
-              </CardContent>
-            </Card>
           </div>
         </div>
       </main>
