@@ -68,7 +68,7 @@ service cloud.firestore {
     }
 
     // ----------------------------------------------------------------------
-    // User Profile Rules
+    // User & Admin Profile Rules
     // ----------------------------------------------------------------------
 
     /**
@@ -81,6 +81,18 @@ service cloud.firestore {
     match /users/{userId} {
       allow get, list, update, delete: if isOwner(userId);
       allow create: if isOwner(userId) && request.resource.data.id == userId;
+    }
+
+    /**
+     * @description Controls access to administrator profiles.
+     * @path /admins/{adminId}
+     * @allow (get) An admin reading their own role information.
+     * @deny (create, list, update, delete) All client-side writes and listing are disabled.
+     * @principle Admin roles are highly sensitive and should only be managed by trusted server processes.
+     */
+    match /admins/{adminId} {
+        allow get: if isOwner(adminId);
+        allow list, create, update, delete: if false;
     }
 
     /**

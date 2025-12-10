@@ -670,6 +670,22 @@
         }
       },
       {
+        "path": "/admins/{adminId}",
+        "definition": {
+          "entityName": "Admin",
+          "schema": {
+            "$ref": "#/backend/entities/Admin"
+          },
+          "description": "Stores admin user profiles and their roles. This collection should be heavily restricted.",
+          "params": [
+            {
+              "name": "adminId",
+              "description": "The unique ID of the admin user (matches Firebase Auth UID)."
+            }
+          ]
+        }
+      },
+      {
         "path": "/users/{userId}/rides/{rideId}",
         "definition": {
           "entityName": "Ride",
