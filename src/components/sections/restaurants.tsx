@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/carousel";
 import { Badge } from "@/components/ui/badge";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebase";
 import { collection, query } from "firebase/firestore";
 import { useGeolocation } from "@/hooks/use-geolocation";
 import { haversineDistance } from "@/lib/utils";
@@ -32,11 +32,12 @@ type Restaurant = {
 export default function RestaurantsSection() {
     const { location: userLocation } = useGeolocation();
     const firestore = useFirestore();
+    const { user } = useUser();
 
     const restaurantsQuery = useMemoFirebase(() => {
-      if (!firestore) return null;
+      if (!firestore || !user) return null;
       return query(collection(firestore, 'restaurants'));
-    }, [firestore]);
+    }, [firestore, user]);
 
     const { data: restaurants, isLoading } = useCollection<Restaurant>(restaurantsQuery);
 
@@ -121,6 +122,11 @@ export default function RestaurantsSection() {
                 </CarouselItem>
               );
             })}
+             {!isLoading && nearbyRestaurants.length === 0 && (
+              <CarouselItem className="w-full">
+                <p className="text-center text-muted-foreground">No restaurants found nearby.</p>
+              </CarouselItem>
+            )}
           </CarouselContent>
           <CarouselPrevious className="ml-12" />
           <CarouselNext className="mr-12" />
@@ -129,5 +135,3 @@ export default function RestaurantsSection() {
     </section>
   );
 }
-
-    

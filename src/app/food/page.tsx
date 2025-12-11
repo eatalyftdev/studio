@@ -20,9 +20,9 @@ export default function FoodPage() {
   const firestore = useFirestore();
 
   const restaurantsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !user) return null;
     return query(collection(firestore, 'restaurants'));
-  }, [firestore]);
+  }, [firestore, user]);
 
   const { data: restaurants, isLoading: areRestaurantsLoading } = useCollection(restaurantsQuery);
 
@@ -74,6 +74,9 @@ export default function FoodPage() {
                     </Card>
                    </Link>
                 )})}
+                 {!areRestaurantsLoading && !restaurants?.length && (
+                    <p className="text-center text-muted-foreground col-span-full">No restaurants found.</p>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -83,5 +86,3 @@ export default function FoodPage() {
     </div>
   );
 }
-
-    

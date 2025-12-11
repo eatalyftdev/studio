@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useGeolocation } from "@/hooks/use-geolocation";
 import { haversineDistance } from "@/lib/utils";
-import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebase";
 import { collection, query } from "firebase/firestore";
 
 type Offer = {
@@ -23,11 +23,12 @@ type Offer = {
 export default function OffersSection() {
   const { location: userLocation } = useGeolocation();
   const firestore = useFirestore();
+  const { user } = useUser();
 
   const offersQuery = useMemoFirebase(() => {
-      if (!firestore) return null;
+      if (!firestore || !user) return null;
       return query(collection(firestore, 'offers'));
-  }, [firestore]);
+  }, [firestore, user]);
 
   const { data: offers, isLoading } = useCollection<Offer>(offersQuery);
 
@@ -80,10 +81,11 @@ export default function OffersSection() {
               </Card>
             );
           })}
+          {!isLoading && nearbyOffers.length === 0 && (
+            <p className="col-span-full text-center text-muted-foreground">No offers available at the moment.</p>
+          )}
         </div>
       </div>
     </section>
   );
 }
-
-    
