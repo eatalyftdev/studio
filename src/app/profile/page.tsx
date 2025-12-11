@@ -8,7 +8,7 @@ import BottomNav from '@/components/bottom-nav';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { LogOut, ChevronRight, User as UserIcon, History, Settings, LifeBuoy, Wallet, Star, Verified, CreditCard, Map, Badge, Bell, Moon } from 'lucide-react';
+import { LogOut, ChevronRight, User as UserIcon, History, Settings, LifeBuoy, Wallet, Star, Verified, CreditCard, Map, Badge, Bell, Moon, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { doc } from 'firebase/firestore';
 import { Switch } from '@/components/ui/switch';
