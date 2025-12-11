@@ -1,0 +1,532 @@
+
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents a standard user of the application.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique identifier for the user, matching their Firebase Auth UID."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The user's first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The user's last name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The user's email address."
+        }
+      },
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "email"
+      ]
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "Represents a driver partner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique identifier for the driver, matching their Firebase Auth UID."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The driver's first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The driver's last name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The driver's email address."
+        },
+        "phoneNumber": {
+            "type": "string",
+            "description": "The driver's mobile phone number."
+        },
+        "vehicleDetails": {
+          "type": "object",
+          "description": "Information about the driver's vehicle.",
+          "properties": {
+            "type": { "type": "string" },
+            "model": { "type": "string" },
+            "licensePlate": { "type": "string" }
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": ["online", "offline", "pending_approval", "suspended"],
+          "description": "The driver's current status."
+        },
+        "rating": {
+          "type": "number",
+          "description": "The driver's average rating."
+        },
+        "totalTrips": {
+          "type": "number",
+          "description": "The total number of trips completed by the driver."
+        }
+      },
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "email",
+        "phoneNumber",
+        "vehicleDetails",
+        "status"
+      ]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Represents an administrator with elevated privileges.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique identifier for the admin, matching their Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The admin's email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "superadmin",
+            "manager"
+          ],
+          "description": "The role of the administrator."
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "role"
+      ]
+    },
+    "Vendor": {
+      "title": "Vendor",
+      "description": "Represents a vendor, such as a restaurant or store.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique identifier for the vendor."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the vendor."
+        },
+        "address": {
+          "type": "string",
+          "description": "The vendor's physical address."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "The UID of the user who owns this vendor profile."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "address",
+        "ownerId"
+      ]
+    },
+    "Offer": {
+      "title": "Offer",
+      "description": "Represents a special offer or discount.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique ID for the offer."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the offer."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the offer."
+        },
+        "vendorId": {
+          "type": "string",
+          "description": "The UID of the vendor who owns this offer."
+        },
+        "location": {
+          "type": "object",
+          "properties": {
+            "latitude": {
+              "type": "number"
+            },
+            "longitude": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "vendorId"
+      ]
+    },
+    "Parcel": {
+      "title": "Parcel",
+      "description": "Represents a parcel delivery request.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique ID for the parcel delivery."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user requesting the delivery."
+        },
+        "trackingId": {
+          "type": "string",
+          "description": "Publicly trackable ID for the parcel."
+        },
+        "pickupLocation": {
+          "type": "string",
+          "description": "The address for parcel pickup."
+        },
+        "dropoffLocation": {
+          "type": "string",
+          "description": "The address for parcel dropoff."
+        },
+        "packageSize": {
+          "type": "string",
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ]
+        },
+        "packageWeight": {
+          "type": "number",
+          "description": "Estimated weight of the package in kg."
+        },
+        "deliverySpeed": {
+          "type": "string",
+          "enum": [
+            "eco",
+            "express",
+            "drone"
+          ]
+        },
+        "price": {
+          "type": "number",
+          "description": "The calculated price for the delivery."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "pickup",
+            "in_transit",
+            "delivered",
+            "cancelled"
+          ],
+          "description": "Current status of the delivery."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "trackingId",
+        "pickupLocation",
+        "dropoffLocation",
+        "packageSize",
+        "packageWeight",
+        "deliverySpeed",
+        "price",
+        "status"
+      ]
+    },
+    "Handyman": {
+      "title": "Handyman",
+      "description": "Represents a handyman service professional.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique identifier for the handyman."
+        },
+        "firstName": {
+          "type": "string"
+        },
+        "lastName": {
+          "type": "string"
+        },
+        "specialty": {
+          "type": "string",
+          "enum": [
+            "Plumbing",
+            "Electrical",
+            "Carpentry",
+            "Repair",
+            "Painting"
+          ]
+        },
+        "rating": {
+          "type": "number"
+        },
+        "jobsCompleted": {
+          "type": "number"
+        },
+        "ratePerHour": {
+          "type": "number"
+        },
+        "profileImageUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "isTopRated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "specialty",
+        "rating",
+        "jobsCompleted",
+        "ratePerHour"
+      ]
+    },
+    "HandymanJob": {
+      "title": "HandymanJob",
+      "description": "Represents a job request for a handyman.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "handymanId": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "scheduledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "confirmed",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "estimatedCost": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "handymanId",
+        "category",
+        "description",
+        "scheduledAt",
+        "status"
+      ]
+    },
+    "Nanny": {
+      "title": "Nanny",
+      "description": "Represents a nanny or cleaning service professional.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "serviceType": { "type": "string", "enum": ["nanny", "cleaning", "both"] },
+        "rating": { "type": "number" },
+        "jobsCompleted": { "type": "number" },
+        "ratePerHour": { "type": "number" },
+        "profileImageUrl": { "type": "string", "format": "uri" },
+        "isVerified": { "type": "boolean" },
+        "specialties": { "type": "array", "items": { "type": "string" }}
+      },
+      "required": ["id", "firstName", "lastName", "serviceType", "ratePerHour"]
+    },
+    "NannyJob": {
+      "title": "NannyJob",
+      "description": "Represents a job request for a nanny or cleaner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "nannyId": { "type": "string" },
+        "serviceType": { "type": "string", "enum": ["nanny", "cleaning"] },
+        "duration": { "type": "number", "description": "Duration in hours" },
+        "specialRequirements": { "type": "array", "items": { "type": "string" }},
+        "scheduledAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["requested", "confirmed", "in_progress", "completed", "cancelled"] },
+        "totalCost": { "type": "number" }
+      },
+      "required": ["id", "userId", "nannyId", "serviceType", "duration", "scheduledAt", "status"]
+    },
+    "Transaction": {
+        "title": "Transaction",
+        "description": "Represents a financial transaction within the system.",
+        "type": "object",
+        "properties": {
+            "id": { "type": "string" },
+            "userId": { "type": "string" },
+            "amount": { "type": "number" },
+            "type": { "type": "string", "enum": ["payment", "credit", "debit"] },
+            "status": { "type": "string", "enum": ["pending", "completed", "failed"] },
+            "serviceType": { "type": "string" },
+            "serviceId": { "type": "string" },
+            "transactionDate": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "userId", "amount", "type", "status", "transactionDate"]
+    },
+    "SystemSettings": {
+        "title": "System Settings",
+        "description": "Global settings for the application.",
+        "type": "object",
+        "properties": {
+            "deliveryFee": {
+                "type": "number",
+                "description": "The default delivery fee for food and parcel services."
+            }
+        }
+    },
+    "TravelTicket": {
+      "title": "Travel Ticket",
+      "description": "Represents a booked travel ticket (e.g., flight, train).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["flight", "train", "bus"] },
+        "origin": { "type": "string" },
+        "destination": { "type": "string" },
+        "departureTime": { "type": "string", "format": "date-time" },
+        "arrivalTime": { "type": "string", "format": "date-time" },
+        "carrier": { "type": "string" },
+        "seat": { "type": "string" },
+        "price": { "type": "number" },
+        "status": { "type": "string", "enum": ["booked", "cancelled", "completed"] }
+      },
+      "required": ["id", "userId", "type", "origin", "destination", "departureTime", "carrier", "price", "status"]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password"
+    ]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/User"
+      },
+      "description": "Stores individual user profiles."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": {
+        "$ref": "#/entities/Transaction"
+      },
+      "description": "Stores a user's transaction history."
+    },
+    "/drivers/{driverId}": {
+      "schema": {
+        "$ref": "#/entities/Driver"
+      },
+      "description": "Stores driver partner profiles."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/Admin"
+      },
+      "description": "Stores administrator accounts and their roles."
+    },
+    "/vendors/{vendorId}": {
+      "schema": {
+        "$ref": "#/entities/Vendor"
+      },
+      "description": "Stores vendor and restaurant profiles."
+    },
+    "/offers/{offerId}": {
+      "schema": {
+        "$ref": "#/entities/Offer"
+      },
+      "description": "Stores special offers and discounts."
+    },
+    "/parcels/{parcelId}": {
+      "schema": {
+        "$ref": "#/entities/Parcel"
+      },
+      "description": "Stores all parcel delivery jobs."
+    },
+    "/handymen/{handymanId}": {
+      "schema": {
+        "$ref": "#/entities/Handyman"
+      },
+      "description": "Stores handyman professional profiles."
+    },
+    "/handyman_jobs/{jobId}": {
+      "schema": {
+        "$ref": "#/entities/HandymanJob"
+      },
+      "description": "Stores all handyman job requests."
+    },
+    "/nannies/{nannyId}": {
+      "schema": {
+        "$ref": "#/entities/Nanny"
+      },
+      "description": "Stores nanny and cleaning professional profiles."
+    },
+    "/nanny_jobs/{jobId}": {
+      "schema": {
+        "$ref": "#/entities/NannyJob"
+      },
+      "description": "Stores all nanny/cleaning job requests."
+    },
+    "/travel_tickets/{ticketId}": {
+      "schema": {
+        "$ref": "#/entities/TravelTicket"
+      },
+      "description": "Stores all booked travel tickets."
+    },
+    "/settings/global": {
+      "schema": {
+        "$ref": "#/entities/SystemSettings"
+      },
+      "description": "Stores global system settings like default fees."
+    }
+  }
+}
