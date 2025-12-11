@@ -31,12 +31,13 @@ export default function VerifyEmailPage() {
     }
   }, [user, router]);
 
-
   // If the user is somehow verified while on this page, send them to the dashboard.
-  if (user?.emailVerified) {
-    router.push('/dashboard');
-    return null;
-  }
+  useEffect(() => {
+    if (user?.emailVerified) {
+      router.push('/dashboard');
+    }
+  }, [user, router]);
+
 
   const handleContinue = async () => {
     if (!user) return;
@@ -93,6 +94,12 @@ export default function VerifyEmailPage() {
       setResendLoading(false);
     }
   };
+
+  // If user is already verified, the useEffect hook will redirect.
+  // We can return null or a loading indicator to prevent rendering the rest of the page.
+  if (user?.emailVerified) {
+    return null;
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
