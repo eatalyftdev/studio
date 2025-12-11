@@ -22,28 +22,28 @@ export function useAdmin() {
 
   useEffect(() => {
     // Check if any admin user exists to determine if setup is complete
-    const checkAdminSetup = async () => {
+    const checkAdminSetup = () => {
         if (!firestore) return;
 
         const adminsCollection = collection(firestore, 'admins');
         const q = query(adminsCollection, limit(1));
 
-        try {
-            const querySnapshot = await getDocs(q);
+        getDocs(q)
+          .then(querySnapshot => {
             setAdminSetupComplete(!querySnapshot.empty);
-        } catch (error: any) {
-            // If the error is a permission error, emit it for debugging.
-            if (error.code === 'permission-denied') {
-                const permissionError = new FirestorePermissionError({
-                    path: 'admins',
-                    operation: 'list',
-                });
-                errorEmitter.emit('permission-error', permissionError);
-            }
-            // In case of error (e.g. permission denied), we assume setup is not complete
-            // to allow the user to proceed to the setup page.
-            setAdminSetupComplete(false); 
-        }
+          })
+          .catch((error: any) => {
+            // This is the standardized error handling pattern.
+            const permissionError = new FirestorePermissionError({
+                path: 'admins',
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            
+            // Fallback: If we can't check for admins (due to permissions),
+            // assume setup is not complete to allow access to the setup page.
+            setAdminSetupComplete(false);
+          });
     };
     checkAdminSetup();
   }, [firestore]);
