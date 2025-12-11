@@ -1,10 +1,10 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
-import { sendEmailVerification } from 'firebase/auth';
+import { sendEmailVerification, reload } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
@@ -16,12 +16,56 @@ export default function VerifyEmailPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [resendLoading, setResendLoading] = useState(false);
+  const [continueLoading, setContinueLoading] = useState(false);
+
+  // Effect to periodically check verification status
+  useEffect(() => {
+    if (user && !user.emailVerified) {
+      const interval = setInterval(async () => {
+        await reload(user);
+        if (user.emailVerified) {
+          router.push('/dashboard');
+        }
+      }, 5000); // Check every 5 seconds
+      return () => clearInterval(interval);
+    }
+  }, [user, router]);
+
 
   // If the user is somehow verified while on this page, send them to the dashboard.
   if (user?.emailVerified) {
     router.push('/dashboard');
     return null;
   }
+
+  const handleContinue = async () => {
+    if (!user) return;
+    setContinueLoading(true);
+    try {
+        await reload(user);
+        if (user.emailVerified) {
+            toast({
+                title: 'Verification Successful!',
+                description: 'Redirecting you to the dashboard.',
+            });
+            router.push('/dashboard');
+        } else {
+            toast({
+                variant: 'destructive',
+                title: 'Email Not Verified Yet',
+                description: 'Please check your inbox for the verification link and try again.',
+            });
+        }
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: error.message || 'Could not check verification status.',
+        });
+    } finally {
+        setContinueLoading(false);
+    }
+  };
 
   const handleResendVerification = async () => {
     if (!user) {
@@ -67,13 +111,21 @@ export default function VerifyEmailPage() {
             <span className="font-semibold text-foreground">
               {isUserLoading ? 'your email' : user?.email}
             </span>.
-            Please check your inbox (and spam folder) to continue.
+            Click the link in the email, then click "Continue" below.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <Button
+            onClick={handleContinue}
+            disabled={continueLoading || isUserLoading}
+            className="w-full"
+          >
+            {continueLoading ? 'Checking...' : 'Continue'}
+          </Button>
+          <Button
             onClick={handleResendVerification}
             disabled={resendLoading || isUserLoading}
+            variant="secondary"
             className="w-full"
           >
             {resendLoading ? 'Sending...' : 'Resend Verification Email'}
