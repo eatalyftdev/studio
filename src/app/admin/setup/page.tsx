@@ -75,7 +75,6 @@ export default function AdminSetupPage() {
       // 3. Create the corresponding document in the 'admins' collection
       const adminRef = doc(firestore, 'admins', user.uid);
       const adminData = {
-        id: user.uid,
         email: data.email,
         role: 'superadmin',
         displayName: displayName,
@@ -209,3 +208,5 @@ export default function AdminSetupPage() {
     </div>
   );
 }
+
+    

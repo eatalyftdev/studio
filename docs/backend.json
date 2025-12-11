@@ -54,10 +54,6 @@
       "type": "object",
       "description": "Represents an administrator with elevated privileges.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Admin user (matches Firebase Auth UID)."
-        },
         "email": {
           "type": "string",
           "description": "The email address of the admin.",
@@ -67,9 +63,13 @@
           "type": "string",
           "description": "The role of the admin, e.g., 'superadmin'.",
           "enum": ["superadmin", "manager"]
+        },
+        "displayName": {
+            "type": "string",
+            "description": "The display name of the admin."
         }
       },
-      "required": ["id", "email", "role"]
+      "required": ["email", "role", "displayName"]
     },
     "Driver": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -711,288 +711,72 @@
     ]
   },
   "firestore": {
-    "structure": [
-      {
-        "path": "/users/{userId}",
-        "definition": {
-          "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Stores user profiles. Accessible only to the user themselves or administrators.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique ID of the user."
-            }
-          ]
-        }
+      "reasoning": "This Firestore structure is designed to support the Eatalyft Horizon platform, powering multiple apps with a single backend while adhering to the core design principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), QAPs (Rules are not Filters), and Invariants.\n\n**Authorization Independence via Denormalization:**\nTo eliminate `get()` calls in security rules and enable atomic operations, authorization data is denormalized. For example, in the `/users/{userId}/rides/{rideId}` collection, if access control depends on the user's role or membership in a collaborative group, those roles are copied into the ride documents themselves.\n\n**Structural Segregation (Homogeneous Security Posture):**\nCollections are segregated based on their security requirements.  User-specific data resides under `/users/{userId}`, while shared or global data resides in root-level collections like `/restaurants` or `/buses`.  This segregation simplifies security rules and prevents unintended access.\n\n**Access Modeling (Standardization and Consistency):**\nPath-based ownership is used for private user data (e.g., `/users/{userId}/rides/{rideId}`).  Collaborative data uses membership maps (if needed, these maps would be denormalized into documents within the collection).  Global roles, if needed, would be managed via existence checks in dedicated collections (e.g., `/roles_admin/{uid}`).\n\n**QAPs (Rules are not Filters):**\nThe structure enables secure `list` operations.  Since authorization data is denormalized and collections are segregated based on access needs, security rules can efficiently filter data without relying on complex queries.\n\nFor example, a user can only list rides they own via `/users/{userId}/rides`. A driver can list all rides assigned to them using denormalized driverId in the ride object. Restaurants are accessible to all, so they exist at the top level.\n\n**Invariants:**\nThe structure supports data integrity by enforcing ownership via path-based access and using server-side timestamps (via Cloud Functions) to ensure data consistency.",
+      "/users/{userId}": {
+        "schema": { "$ref": "#/backend/entities/User" },
+        "description": "Stores user profiles. Accessible only to the user themselves or administrators."
       },
-      {
-        "path": "/admins/{adminId}",
-        "definition": {
-          "entityName": "Admin",
-          "schema": {
-            "$ref": "#/backend/entities/Admin"
-          },
-          "description": "Stores admin user profiles and their roles. This collection should be heavily restricted.",
-          "params": [
-            {
-              "name": "adminId",
-              "description": "The unique ID of the admin user (matches Firebase Auth UID)."
-            }
-          ]
-        }
+      "/admins/{adminId}": {
+        "schema": { "$ref": "#/backend/entities/Admin" },
+        "description": "Stores admin user profiles and their roles. This collection should be heavily restricted."
       },
-      {
-        "path": "/users/{userId}/rides/{rideId}",
-        "definition": {
-          "entityName": "Ride",
-          "schema": {
-            "$ref": "#/backend/entities/Ride"
-          },
-          "description": "Stores ride requests and details for LyftGo. Includes denormalized 'userId' for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique ID of the user requesting the ride."
-            },
-            {
-              "name": "rideId",
-              "description": "The unique ID of the ride."
-            }
-          ]
-        }
+      "/users/{userId}/rides/{rideId}": {
+        "schema": { "$ref": "#/backend/entities/Ride" },
+        "description": "Stores ride requests and details for LyftGo. Includes denormalized 'userId' for authorization independence."
       },
-      {
-        "path": "/restaurants/{restaurantId}",
-        "definition": {
-          "entityName": "Restaurant",
-          "schema": {
-            "$ref": "#/backend/entities/Restaurant"
-          },
-          "description": "Stores restaurant profiles for Eatz. Accessible to all users.",
-          "params": [
-            {
-              "name": "restaurantId",
-              "description": "The unique ID of the restaurant."
-            }
-          ]
-        }
+      "/restaurants/{restaurantId}": {
+        "schema": { "$ref": "#/backend/entities/Restaurant" },
+        "description": "Stores restaurant profiles for Eatz. Accessible to all users."
       },
-      {
-        "path": "/users/{userId}/food_orders/{foodOrderId}",
-        "definition": {
-          "entityName": "FoodOrder",
-          "schema": {
-            "$ref": "#/backend/entities/FoodOrder"
-          },
-          "description": "Stores food orders placed through Eatz. Includes denormalized 'userId' for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique ID of the user who placed the order."
-            },
-            {
-              "name": "foodOrderId",
-              "description": "The unique ID of the food order."
-            }
-          ]
-        }
+      "/users/{userId}/food_orders/{foodOrderId}": {
+        "schema": { "$ref": "#/backend/entities/FoodOrder" },
+        "description": "Stores food orders placed through Eatz. Includes denormalized 'userId' for authorization independence."
       },
-      {
-        "path": "/users/{userId}/parcels/{parcelId}",
-        "definition": {
-          "entityName": "Parcel",
-          "schema": {
-            "$ref": "#/backend/entities/Parcel"
-          },
-          "description": "Stores parcel delivery requests. Includes denormalized 'userId' for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique ID of the user requesting the parcel delivery."
-            },
-            {
-              "name": "parcelId",
-              "description": "The unique ID of the parcel delivery request."
-            }
-          ]
-        }
+      "/users/{userId}/parcels/{parcelId}": {
+        "schema": { "$ref": "#/backend/entities/Parcel" },
+        "description": "Stores parcel delivery requests. Includes denormalized 'userId' for authorization independence."
       },
-      {
-        "path": "/buses/{busId}",
-        "definition": {
-          "entityName": "Bus",
-          "schema": {
-            "$ref": "#/backend/entities/Bus"
-          },
-          "description": "Stores bus route and schedule information. Accessible to all users.",
-          "params": [
-            {
-              "name": "busId",
-              "description": "The unique ID of the bus route."
-            }
-          ]
-        }
+      "/buses/{busId}": {
+        "schema": { "$ref": "#/backend/entities/Bus" },
+        "description": "Stores bus route and schedule information. Accessible to all users."
       },
-      {
-        "path": "/users/{userId}/bus_bookings/{busBookingId}",
-        "definition": {
-          "entityName": "BusBooking",
-          "schema": {
-            "$ref": "#/backend/entities/BusBooking"
-          },
-          "description": "Stores bus booking information for users. Includes denormalized 'userId' for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique ID of the user who made the booking."
-            },
-            {
-              "name": "busBookingId",
-              "description": "The unique ID of the bus booking."
-            }
-          ]
-        }
+      "/users/{userId}/bus_bookings/{busBookingId}": {
+        "schema": { "$ref": "#/backend/entities/BusBooking" },
+        "description": "Stores bus booking information for users. Includes denormalized 'userId' for authorization independence."
       },
-      {
-        "path": "/handyman/{handymanId}",
-        "definition": {
-          "entityName": "Handyman",
-          "schema": {
-            "$ref": "#/backend/entities/Handyman"
-          },
-          "description": "Stores handyman worker profiles. Accessible to all users.",
-          "params": [
-            {
-              "name": "handymanId",
-              "description": "The unique ID of the handyman worker."
-            }
-          ]
-        }
+      "/handyman/{handymanId}": {
+        "schema": { "$ref": "#/backend/entities/Handyman" },
+        "description": "Stores handyman worker profiles. Accessible to all users."
       },
-      {
-        "path": "/vendor_profiles/{vendorProfileId}",
-        "definition": {
-          "entityName": "VendorProfile",
-          "schema": {
-            "$ref": "#/backend/entities/VendorProfile"
-          },
-          "description": "Stores vendor profiles (e.g., restaurants, stores).",
-          "params": [
-            {
-              "name": "vendorProfileId",
-              "description": "The unique ID of the vendor profile."
-            }
-          ]
-        }
+      "/vendor_profiles/{vendorProfileId}": {
+        "schema": { "$ref": "#/backend/entities/VendorProfile" },
+        "description": "Stores vendor profiles (e.g., restaurants, stores)."
       },
-      {
-        "path": "/users/{userId}/transactions/{transactionId}",
-        "definition": {
-          "entityName": "Transaction",
-          "schema": {
-            "$ref": "#/backend/entities/Transaction"
-          },
-          "description": "Stores transaction history for users. Includes denormalized 'userId' for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique ID of the user associated with the transaction."
-            },
-            {
-              "name": "transactionId",
-              "description": "The unique ID of the transaction."
-            }
-          ]
-        }
+      "/users/{userId}/transactions/{transactionId}": {
+        "schema": { "$ref": "#/backend/entities/Transaction" },
+        "description": "Stores transaction history for users. Includes denormalized 'userId' for authorization independence."
       },
-      {
-        "path": "/offers/{offerId}",
-        "definition": {
-          "entityName": "Offer",
-          "schema": {
-            "$ref": "#/backend/entities/Offer"
-          },
-          "description": "Stores promotion and discount offers. Accessible to all users.",
-          "params": [
-            {
-              "name": "offerId",
-              "description": "The unique ID of the offer."
-            }
-          ]
-        }
+      "/offers/{offerId}": {
+        "schema": { "$ref": "#/backend/entities/Offer" },
+        "description": "Stores promotion and discount offers. Accessible to all users."
       },
-      {
-        "path": "/users/{userId}/notifications/{notificationId}",
-        "definition": {
-          "entityName": "Notification",
-          "schema": {
-            "$ref": "#/backend/entities/Notification"
-          },
-          "description": "Stores push notifications for users. Includes denormalized 'userId' for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique ID of the user receiving the notification."
-            },
-            {
-              "name": "notificationId",
-              "description": "The unique ID of the notification."
-            }
-          ]
-        }
+      "/users/{userId}/notifications/{notificationId}": {
+        "schema": { "$ref": "#/backend/entities/Notification" },
+        "description": "Stores push notifications for users. Includes denormalized 'userId' for authorization independence."
       },
-      {
-        "path": "/menu_items/{menuItemId}",
-        "definition": {
-          "entityName": "MenuItem",
-          "schema": {
-            "$ref": "#/backend/entities/MenuItem"
-          },
-          "description": "This collection is deprecated. Menu items are now embedded in the /restaurants collection.",
-          "params": [
-            {
-              "name": "menuItemId",
-              "description": "The unique ID of the menu item."
-            }
-          ]
-        }
+      "/menu_items/{menuItemId}": {
+        "schema": { "$ref": "#/backend/entities/MenuItem" },
+        "description": "This collection is deprecated. Menu items are now embedded in the /restaurants collection."
       },
-      {
-        "path": "/drivers/{driverId}",
-        "definition": {
-          "entityName": "Driver",
-          "schema": {
-            "$ref": "#/backend/entities/Driver"
-          },
-          "description": "Stores driver profiles.  Accessible by admins and the driver themselves.",
-          "params": [
-            {
-              "name": "driverId",
-              "description": "The unique ID of the driver."
-            }
-          ]
-        }
+      "/drivers/{driverId}": {
+        "schema": { "$ref": "#/backend/entities/Driver" },
+        "description": "Stores driver profiles.  Accessible by admins and the driver themselves."
       },
-      {
-        "path": "/reviews/{reviewId}",
-        "definition": {
-          "entityName": "Review",
-          "schema": {
-            "$ref": "#/backend/entities/Review"
-          },
-          "description": "Stores user reviews. Publicly readable.",
-          "params": [
-            {
-              "name": "reviewId",
-              "description": "The unique ID of the review."
-            }
-          ]
-        }
+      "/reviews/{reviewId}": {
+        "schema": { "$ref": "#/backend/entities/Review" },
+        "description": "Stores user reviews. Publicly readable."
       }
-    ],
-    "reasoning": "This Firestore structure is designed to support the Eatalyft Horizon platform, powering multiple apps with a single backend while adhering to the core design principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), QAPs (Rules are not Filters), and Invariants.\n\n**Authorization Independence via Denormalization:**\nTo eliminate `get()` calls in security rules and enable atomic operations, authorization data is denormalized. For example, in the `/users/{userId}/rides/{rideId}` collection, if access control depends on the user's role or membership in a collaborative group, those roles are copied into the ride documents themselves.\n\n**Structural Segregation (Homogeneous Security Posture):**\nCollections are segregated based on their security requirements.  User-specific data resides under `/users/{userId}`, while shared or global data resides in root-level collections like `/restaurants` or `/buses`.  This segregation simplifies security rules and prevents unintended access.\n\n**Access Modeling (Standardization and Consistency):**\nPath-based ownership is used for private user data (e.g., `/users/{userId}/rides/{rideId}`).  Collaborative data uses membership maps (if needed, these maps would be denormalized into documents within the collection).  Global roles, if needed, would be managed via existence checks in dedicated collections (e.g., `/roles_admin/{uid}`).\n\n**QAPs (Rules are not Filters):**\nThe structure enables secure `list` operations.  Since authorization data is denormalized and collections are segregated based on access needs, security rules can efficiently filter data without relying on complex queries.\n\nFor example, a user can only list rides they own via `/users/{userId}/rides`. A driver can list all rides assigned to them using denormalized driverId in the ride object. Restaurants are accessible to all, so they exist at the top level.\n\n**Invariants:**\nThe structure supports data integrity by enforcing ownership via path-based access and using server-side timestamps (via Cloud Functions) to ensure data consistency."
-  }
+    }
 }
+
+    
