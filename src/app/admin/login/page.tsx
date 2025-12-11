@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -15,6 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Car } from 'lucide-react';
 import Link from 'next/link';
 import { useAdmin } from '@/hooks/use-admin';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -38,9 +39,14 @@ export default function AdminLoginPage() {
     },
   });
 
-  if (!isAdminLoading && isAdmin) {
-    router.push('/admin/dashboard');
-    return null;
+  useEffect(() => {
+    if (!isAdminLoading && isAdmin) {
+      router.push('/admin/dashboard');
+    }
+  }, [isAdmin, isAdminLoading, router]);
+
+  if (isAdminLoading || (!isAdminLoading && isAdmin)) {
+    return <LoadingSpinner />;
   }
 
   const onSubmit = async (data: UserFormValue) => {
