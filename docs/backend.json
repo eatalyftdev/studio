@@ -23,7 +23,12 @@
           "description": "The user's email address."
         }
       },
-      "required": ["id", "firstName", "lastName", "email"]
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "email"
+      ]
     },
     "Driver": {
       "title": "Driver",
@@ -52,7 +57,12 @@
           "description": "Information about the driver's vehicle."
         }
       },
-      "required": ["id", "firstName", "lastName", "email"]
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "email"
+      ]
     },
     "Admin": {
       "title": "Admin",
@@ -69,12 +79,19 @@
           "description": "The admin's email address."
         },
         "role": {
-            "type": "string",
-            "enum": ["superadmin", "manager"],
-            "description": "The role of the administrator."
+          "type": "string",
+          "enum": [
+            "superadmin",
+            "manager"
+          ],
+          "description": "The role of the administrator."
         }
       },
-      "required": ["id", "email", "role"]
+      "required": [
+        "id",
+        "email",
+        "role"
+      ]
     },
     "Vendor": {
       "title": "Vendor",
@@ -94,11 +111,56 @@
           "description": "The vendor's physical address."
         },
         "ownerId": {
-            "type": "string",
-            "description": "The UID of the user who owns this vendor profile."
+          "type": "string",
+          "description": "The UID of the user who owns this vendor profile."
         }
       },
-      "required": ["id", "name", "address", "ownerId"]
+      "required": [
+        "id",
+        "name",
+        "address",
+        "ownerId"
+      ]
+    },
+    "Offer": {
+      "title": "Offer",
+      "description": "Represents a special offer or discount.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique ID for the offer."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the offer."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the offer."
+        },
+        "vendorId": {
+          "type": "string",
+          "description": "The UID of the vendor who owns this offer."
+        },
+        "location": {
+          "type": "object",
+          "properties": {
+            "latitude": {
+              "type": "number"
+            },
+            "longitude": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "vendorId"
+      ]
     }
   },
   "auth": {
@@ -130,6 +192,12 @@
         "$ref": "#/entities/Vendor"
       },
       "description": "Stores vendor and restaurant profiles."
+    },
+    "/offers/{offerId}": {
+      "schema": {
+        "$ref": "#/entities/Offer"
+      },
+      "description": "Stores special offers and discounts."
     }
   }
 }
