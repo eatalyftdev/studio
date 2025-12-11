@@ -66,6 +66,12 @@ export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
 
   const handleLogout = async () => {
     if (auth) {
@@ -162,65 +168,67 @@ export default function Header() {
             </>
           )}
         </div>
-        <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-          <SheetTrigger asChild>
-            <Button variant="outline" size="icon" className="md:hidden">
-              <Menu className="h-6 w-6" />
-              <span className="sr-only">Toggle navigation menu</span>
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="right">
-            <div className="flex flex-col gap-6 p-6">
-              <Link
-                href="/#home"
-                className="flex items-center gap-2"
-                prefetch={false}
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                <Car className="h-8 w-8 text-primary" />
-                <span className="text-2xl font-bold font-headline">
-                  Eatalyft
-                </span>
-              </Link>
-              <nav className="flex flex-col gap-4">
-                {navLinks.map((link) => (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    className="text-lg font-medium transition-colors hover:text-primary"
-                    onClick={() => setMobileMenuOpen(false)}
+        {isClient && (
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+            <SheetTrigger asChild>
+                <Button variant="outline" size="icon" className="md:hidden">
+                <Menu className="h-6 w-6" />
+                <span className="sr-only">Toggle navigation menu</span>
+                </Button>
+            </SheetTrigger>
+            <SheetContent side="right">
+                <div className="flex flex-col gap-6 p-6">
+                <Link
+                    href="/#home"
+                    className="flex items-center gap-2"
                     prefetch={false}
-                  >
-                    {link.label}
-                  </Link>
-                ))}
-              </nav>
-              <div className="flex flex-col gap-4 border-t pt-6 mt-auto">
-                    {user ? (
-                    <>
-                        <Button variant="outline" asChild onClick={() => setMobileMenuOpen(false)}>
-                            <Link href="/dashboard">Go to Dashboard</Link>
-                        </Button>
-                        <Button variant="destructive" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>
-                            <LogOut className="mr-2 h-4 w-4" />
-                            Sign Out
-                        </Button>
-                    </>
-                    ) : (
-                    <>
-                        <Button variant="outline" asChild onClick={() => setMobileMenuOpen(false)}>
-                            <Link href="/login">Login</Link>
-                        </Button>
-                        <Button asChild onClick={() => setMobileMenuOpen(false)}>
-                            <Link href="/signup">Sign Up</Link>
-                        </Button>
-                    </>
-                    )}
-                 <ThemeToggleButton />
-              </div>
-            </div>
-          </SheetContent>
-        </Sheet>
+                    onClick={() => setMobileMenuOpen(false)}
+                >
+                    <Car className="h-8 w-8 text-primary" />
+                    <span className="text-2xl font-bold font-headline">
+                    Eatalyft
+                    </span>
+                </Link>
+                <nav className="flex flex-col gap-4">
+                    {navLinks.map((link) => (
+                    <Link
+                        key={link.href}
+                        href={link.href}
+                        className="text-lg font-medium transition-colors hover:text-primary"
+                        onClick={() => setMobileMenuOpen(false)}
+                        prefetch={false}
+                    >
+                        {link.label}
+                    </Link>
+                    ))}
+                </nav>
+                <div className="flex flex-col gap-4 border-t pt-6 mt-auto">
+                        {user ? (
+                        <>
+                            <Button variant="outline" asChild onClick={() => setMobileMenuOpen(false)}>
+                                <Link href="/dashboard">Go to Dashboard</Link>
+                            </Button>
+                            <Button variant="destructive" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>
+                                <LogOut className="mr-2 h-4 w-4" />
+                                Sign Out
+                            </Button>
+                        </>
+                        ) : (
+                        <>
+                            <Button variant="outline" asChild onClick={() => setMobileMenuOpen(false)}>
+                                <Link href="/login">Login</Link>
+                            </Button>
+                            <Button asChild onClick={() => setMobileMenuOpen(false)}>
+                                <Link href="/signup">Sign Up</Link>
+                            </Button>
+                        </>
+                        )}
+                    <ThemeToggleButton />
+                </div>
+                </div>
+            </SheetContent>
+            </Sheet>
+        )}
       </div>
     </header>
   );
