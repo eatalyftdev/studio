@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, FacebookAuthProvider, OAuthProvider } from 'firebase/auth';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { doc } from 'firebase/firestore';
@@ -31,6 +31,8 @@ export default function LoginPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [appleLoading, setAppleLoading] = useState(false);
+  const [facebookLoading, setFacebookLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const form = useForm<UserFormValue>({
@@ -40,6 +42,25 @@ export default function LoginPage() {
       password: '',
     },
   });
+
+  const saveUserToFirestore = (user: any) => {
+    if (!firestore) return;
+    const userRef = doc(firestore, 'users', user.uid);
+    const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
+    const lastName = lastNameParts.join(' ');
+    
+    const userData = {
+      id: user.uid,
+      firstName: firstName,
+      lastName: lastName,
+      email: user.email,
+      phoneNumber: user.phoneNumber || '',
+      walletBalance: 0,
+      paymentHistoryIds: [],
+    };
+    
+    setDocumentNonBlocking(userRef, userData, { merge: true });
+  };
 
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
@@ -68,35 +89,11 @@ export default function LoginPage() {
   
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
-    if (!auth || !firestore) {
-        toast({
-            variant: 'destructive',
-            title: 'Auth service not available',
-            description: 'Please try again later.',
-        });
-        setGoogleLoading(false);
-        return;
-    }
+    if (!auth) return;
     try {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-
-      const userRef = doc(firestore, 'users', user.uid);
-      const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['',''];
-      const lastName = lastNameParts.join(' ');
-      
-      const userData = {
-        id: user.uid,
-        firstName: firstName,
-        lastName: lastName,
-        email: user.email,
-        phoneNumber: user.phoneNumber || '',
-        walletBalance: 0,
-        paymentHistoryIds: [],
-      };
-      
-      setDocumentNonBlocking(userRef, userData, { merge: true });
+      saveUserToFirestore(result.user);
       router.push('/dashboard');
     } catch (error: any) {
       toast({
@@ -106,6 +103,44 @@ export default function LoginPage() {
       });
     } finally {
       setGoogleLoading(false);
+    }
+  };
+  
+  const handleAppleSignIn = async () => {
+    setAppleLoading(true);
+    if (!auth) return;
+    try {
+      const provider = new OAuthProvider('apple.com');
+      const result = await signInWithPopup(auth, provider);
+      saveUserToFirestore(result.user);
+      router.push('/dashboard');
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Apple Sign-In Failed',
+        description: error.message || 'Could not sign in with Apple. Please try again.',
+      });
+    } finally {
+      setAppleLoading(false);
+    }
+  };
+  
+  const handleFacebookSignIn = async () => {
+    setFacebookLoading(true);
+    if (!auth) return;
+    try {
+      const provider = new FacebookAuthProvider();
+      const result = await signInWithPopup(auth, provider);
+      saveUserToFirestore(result.user);
+      router.push('/dashboard');
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Facebook Sign-In Failed',
+        description: error.message || 'Could not sign in with Facebook. Please try again.',
+      });
+    } finally {
+      setFacebookLoading(false);
     }
   };
 
@@ -148,7 +183,7 @@ export default function LoginPage() {
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-bold py-4 h-auto rounded-lg shadow-lg shadow-red-900/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading || googleLoading}>
+        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-bold py-4 h-auto rounded-lg shadow-lg shadow-red-900/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading || googleLoading || appleLoading || facebookLoading}>
              <span className="tracking-wide">{loading ? 'ACCESSING...' : 'ACCESS PLATFORM'}</span>
              <ArrowRight className="group-hover:translate-x-1 transition-transform text-lg"/>
         </Button>
@@ -162,7 +197,11 @@ export default function LoginPage() {
       formFields={loginForm}
       loading={loading}
       googleLoading={googleLoading}
+      appleLoading={appleLoading}
+      facebookLoading={facebookLoading}
       handleGoogleSignIn={handleGoogleSignIn}
+      handleAppleSignIn={handleAppleSignIn}
+      handleFacebookSignIn={handleFacebookSignIn}
     />
   );
 }

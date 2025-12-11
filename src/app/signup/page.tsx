@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, sendEmailVerification } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, sendEmailVerification, FacebookAuthProvider, OAuthProvider } from 'firebase/auth';
 import { doc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -39,6 +39,8 @@ export default function SignupPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [appleLoading, setAppleLoading] = useState(false);
+  const [facebookLoading, setFacebookLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -54,13 +56,28 @@ export default function SignupPage() {
     }
   });
 
+  const saveUserToFirestore = (user: any, additionalData: { [key: string]: any } = {}) => {
+    if (!firestore) return;
+    const userRef = doc(firestore, 'users', user.uid);
+    const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
+    const lastName = lastNameParts.join(' ');
+    
+    const userData = {
+      id: user.uid,
+      firstName: firstName || additionalData.firstName || '',
+      lastName: lastName || additionalData.lastName || '',
+      email: user.email,
+      phoneNumber: user.phoneNumber || additionalData.phoneNumber || '',
+      walletBalance: 0,
+      paymentHistoryIds: [],
+    };
+    
+    setDocumentNonBlocking(userRef, userData, { merge: true });
+  };
+
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
-    if (!auth || !firestore) {
-        toast({ variant: 'destructive', title: 'Firebase not initialized' });
-        setLoading(false);
-        return;
-    }
+    if (!auth) return;
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
@@ -72,18 +89,8 @@ export default function SignupPage() {
 
         await sendEmailVerification(user);
 
-        const userRef = doc(firestore, 'users', user.uid);
-        const userData = {
-          id: user.uid,
-          firstName: data.firstName,
-          lastName: data.lastName,
-          email: data.email,
-          phoneNumber: data.phoneNumber,
-          walletBalance: 0,
-          paymentHistoryIds: [],
-        };
+        saveUserToFirestore(user, { firstName: data.firstName, lastName: data.lastName, phoneNumber: data.phoneNumber });
         
-        setDocumentNonBlocking(userRef, userData, { merge: true });
         router.push('/verify-email');
       }
     } catch (error: any) {
@@ -97,33 +104,12 @@ export default function SignupPage() {
     }
   };
 
-  const handleGoogleSignIn = async () => {
-    setGoogleLoading(true);
-     if (!auth || !firestore) {
-        toast({ variant: 'destructive', title: 'Firebase not initialized' });
-        setGoogleLoading(false);
-        return;
-    }
+  const handleSocialSignIn = async (provider: GoogleAuthProvider | FacebookAuthProvider | OAuthProvider) => {
+    if (!auth) return;
     try {
-      const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
-
-      const userRef = doc(firestore, 'users', user.uid);
-      const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['',''];
-      const lastName = lastNameParts.join(' ');
-      
-      const userData = {
-        id: user.uid,
-        firstName: firstName,
-        lastName: lastName,
-        email: user.email,
-        phoneNumber: user.phoneNumber || '',
-        walletBalance: 0,
-        paymentHistoryIds: [],
-      };
-      
-      setDocumentNonBlocking(userRef, userData, { merge: true });
+      saveUserToFirestore(user);
 
       if (user.emailVerified) {
         router.push('/dashboard');
@@ -131,16 +117,31 @@ export default function SignupPage() {
         await sendEmailVerification(user);
         router.push('/verify-email');
       }
-      
     } catch (error: any) {
       toast({
         variant: 'destructive',
-        title: 'Google Sign-In Failed',
-        description: error.message || 'Could not sign in with Google. Please try again.',
+        title: 'Sign-In Failed',
+        description: error.message || 'Could not sign in. Please try again.',
       });
-    } finally {
-      setGoogleLoading(false);
     }
+  };
+  
+  const handleGoogleSignIn = async () => {
+    setGoogleLoading(true);
+    await handleSocialSignIn(new GoogleAuthProvider());
+    setGoogleLoading(false);
+  };
+  
+  const handleAppleSignIn = async () => {
+    setAppleLoading(true);
+    await handleSocialSignIn(new OAuthProvider('apple.com'));
+    setAppleLoading(false);
+  };
+
+  const handleFacebookSignIn = async () => {
+    setFacebookLoading(true);
+    await handleSocialSignIn(new FacebookAuthProvider());
+    setFacebookLoading(false);
   };
 
    const signupForm = (
@@ -247,7 +248,7 @@ export default function SignupPage() {
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-bold py-4 h-auto rounded-lg shadow-lg shadow-red-900/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading || googleLoading}>
+        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-bold py-4 h-auto rounded-lg shadow-lg shadow-red-900/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading || googleLoading || appleLoading || facebookLoading}>
              <span className="tracking-wide">{loading ? 'CREATING...' : 'CREATE ACCOUNT'}</span>
              <ArrowRight className="group-hover:translate-x-1 transition-transform text-lg"/>
         </Button>
@@ -261,7 +262,11 @@ export default function SignupPage() {
       formFields={signupForm}
       loading={loading}
       googleLoading={googleLoading}
+      appleLoading={appleLoading}
+      facebookLoading={facebookLoading}
       handleGoogleSignIn={handleGoogleSignIn}
+      handleAppleSignIn={handleAppleSignIn}
+      handleFacebookSignIn={handleFacebookSignIn}
     />
   );
 }

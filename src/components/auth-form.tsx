@@ -14,7 +14,11 @@ interface AuthFormProps {
   formFields: React.ReactNode;
   loading: boolean;
   googleLoading: boolean;
+  appleLoading?: boolean;
+  facebookLoading?: boolean;
   handleGoogleSignIn: () => void;
+  handleAppleSignIn?: () => void;
+  handleFacebookSignIn?: () => void;
 }
 
 export function AuthForm({
@@ -23,7 +27,11 @@ export function AuthForm({
   formFields,
   loading,
   googleLoading,
+  appleLoading,
+  facebookLoading,
   handleGoogleSignIn,
+  handleAppleSignIn,
+  handleFacebookSignIn,
 }: AuthFormProps) {
   return (
     <div className="bg-background font-body text-foreground overflow-x-hidden min-h-screen flex flex-col relative">
@@ -79,10 +87,10 @@ export function AuthForm({
           <Button variant="outline" className="flex items-center justify-center py-3 h-auto bg-secondary hover:bg-white/5 border-white/5 rounded-lg transition-colors group" onClick={handleGoogleSignIn} disabled={loading || googleLoading}>
              <GoogleLogo className="w-6 h-6" />
           </Button>
-          <Button variant="outline" className="flex items-center justify-center py-3 h-auto bg-secondary hover:bg-white/5 border-white/5 rounded-lg transition-colors group">
+          <Button variant="outline" className="flex items-center justify-center py-3 h-auto bg-secondary hover:bg-white/5 border-white/5 rounded-lg transition-colors group" onClick={handleAppleSignIn} disabled={loading || appleLoading}>
             <AppleLogo className="w-6 h-6" />
           </Button>
-          <Button variant="outline" className="flex items-center justify-center py-3 h-auto bg-secondary hover:bg-white/5 border-white/5 rounded-lg transition-colors group">
+          <Button variant="outline" className="flex items-center justify-center py-3 h-auto bg-secondary hover:bg-white/5 border-white/5 rounded-lg transition-colors group" onClick={handleFacebookSignIn} disabled={loading || facebookLoading}>
             <FacebookLogo className="w-6 h-6" />
           </Button>
         </div>
