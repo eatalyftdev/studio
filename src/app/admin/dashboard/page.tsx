@@ -30,7 +30,7 @@ import {
   ShoppingCart,
   Users,
 } from 'lucide-react';
-import DriverMap from '@/components/admin/driver-map';
+import DispatchPanel from '@/components/admin/dispatch-panel';
 
 const chartData = [
   { month: 'January', desktop: 186, mobile: 80 },
@@ -191,13 +191,11 @@ export default function AdminDashboardPage() {
       </div>
        <Card>
         <CardHeader>
-            <CardTitle>Driver & Delivery Agent Tracking</CardTitle>
-            <CardDescription>Real-time location of all online personnel.</CardDescription>
+            <CardTitle>Live Dispatch Panel</CardTitle>
+            <CardDescription>Real-time monitoring of all ongoing platform activities.</CardDescription>
         </CardHeader>
         <CardContent>
-            <div className="h-[500px] w-full bg-muted rounded-lg flex items-center justify-center">
-                <DriverMap />
-            </div>
+            <DispatchPanel />
         </CardContent>
       </Card>
     </div>
