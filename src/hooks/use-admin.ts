@@ -1,7 +1,7 @@
 'use client';
 
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { doc, collection, getDocs, limit } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 
 export function useAdmin() {
@@ -9,6 +9,7 @@ export function useAdmin() {
   const firestore = useFirestore();
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAdminLoading, setIsAdminLoading] = useState(true);
+  const [adminSetupComplete, setAdminSetupComplete] = useState<boolean | null>(null);
 
   const adminRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -16,6 +17,24 @@ export function useAdmin() {
   }, [firestore, user]);
 
   const { data: adminDoc, isLoading: isDocLoading } = useDoc(adminRef);
+
+  useEffect(() => {
+    // Check if any admin user exists to determine if setup is complete
+    const checkAdminSetup = async () => {
+        if (!firestore) return;
+        try {
+            const adminsCollection = collection(firestore, 'admins');
+            const q = query(adminsCollection, limit(1));
+            const querySnapshot = await getDocs(q);
+            setAdminSetupComplete(!querySnapshot.empty);
+        } catch (error) {
+            console.error("Error checking admin setup:", error);
+            setAdminSetupComplete(false); // Assume setup not complete on error
+        }
+    };
+    checkAdminSetup();
+  }, [firestore]);
+
 
   useEffect(() => {
     if (isUserLoading || isDocLoading) {
@@ -26,22 +45,17 @@ export function useAdmin() {
     if (user && adminDoc) {
       setIsAdmin(true);
     } else {
-      // Also ensure the hardcoded email works as a fallback during transition
-      // or if the DB doc hasn't been created yet.
-      setIsAdmin(user?.email === 'admin@eatalyft.cm');
+      setIsAdmin(false);
     }
     setIsAdminLoading(false);
 
   }, [user, adminDoc, isUserLoading, isDocLoading]);
   
-  // Final check: is the user the hardcoded superuser? This is a fallback.
-  const isSuperAdmin = !isUserLoading && user?.email === 'admin@eatalyft.cm';
-
-
   return {
-    isAdmin: isAdmin || isSuperAdmin,
+    isAdmin,
     user,
-    isLoading: isUserLoading || isAdminLoading,
+    isLoading: isUserLoading || isAdminLoading || adminSetupComplete === null,
     error: userError,
+    adminSetupComplete,
   };
 }

@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { useAuth } from '@/firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { useAuth, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -63,46 +63,14 @@ export default function AdminLoginPage() {
     }
 
     try {
-      // First, try to sign in.
       await signInWithEmailAndPassword(auth, data.email, data.password);
       router.push('/admin/dashboard');
     } catch (error: any) {
-      // If sign-in fails because the user doesn't exist, create the account if it's the admin email.
-      if (error.code === 'auth/user-not-found' && data.email === 'admin@eatalyft.cm') {
-        try {
-            // Create the user with the specified email and password.
-            await createUserWithEmailAndPassword(auth, data.email, data.password);
-            // After creation, sign in again to establish the session.
-            await signInWithEmailAndPassword(auth, data.email, data.password);
-            // Redirect, but inform the user they need to seed the admin role.
-            toast({
-              title: 'Admin Account Created',
-              description: "Welcome! Please navigate to System Settings > Seed to finalize your admin role and populate initial data.",
-              duration: 8000,
-            })
-            router.push('/admin/settings/system/seed');
-        } catch (creationError: any) {
-             toast({
-                variant: 'destructive',
-                title: 'Admin Creation Failed',
-                description: creationError.message || 'An unexpected error occurred during admin account setup.',
-            });
-        }
-      } else if (error.code === 'auth/wrong-password') {
-         toast({
-            variant: 'destructive',
-            title: 'Login Failed',
-            description: 'Incorrect password. Please try again.',
-        });
-      }
-      else {
-        // Handle other errors (e.g., network issues)
-        toast({
-            variant: 'destructive',
-            title: 'Login Failed',
-            description: error.message || 'An unexpected error occurred. Please try again.',
-        });
-      }
+       toast({
+          variant: 'destructive',
+          title: 'Login Failed',
+          description: error.message || 'An unexpected error occurred. Please try again.',
+      });
     } finally {
       setLoading(false);
     }
@@ -129,7 +97,7 @@ export default function AdminLoginPage() {
                   <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input placeholder="admin@eatalyft.cm" {...field} disabled={loading} />
+                      <Input placeholder="admin@example.com" {...field} disabled={loading} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

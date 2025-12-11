@@ -5,7 +5,7 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power } from 'lucide-react';
+import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon } from 'lucide-react';
 import { usePathname, useRouter, notFound } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -35,13 +35,17 @@ const AdminSidebar = () => {
         ],
       },
       {
-        group: 'Settings',
+        group: 'Platform',
         items: [
           { href: '/admin/settings/payments', label: 'Payments', icon: DollarSign },
           { href: '/admin/settings/seo', label: 'SEO', icon: Shield },
           { href: '/admin/settings/system', label: 'System', icon: Settings },
         ],
       },
+    ];
+
+    const accountItems = [
+        { href: '/admin/profile', label: 'Account', icon: UserIcon },
     ];
   
     return (
@@ -89,6 +93,16 @@ const AdminSidebar = () => {
         </SidebarContent>
         <SidebarFooter>
             <SidebarMenu>
+                {accountItems.map(item => (
+                    <SidebarMenuItem key={item.href}>
+                        <Link href={item.href} passHref>
+                        <SidebarMenuButton isActive={pathname.startsWith(item.href)} tooltip={item.label}>
+                            <item.icon />
+                            <span>{item.label}</span>
+                        </SidebarMenuButton>
+                        </Link>
+                    </SidebarMenuItem>
+                ))}
                  <SidebarMenuItem>
                     <SidebarMenuButton onClick={handleLogout} tooltip="Log Out">
                         <Power/>
@@ -106,8 +120,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const router = useRouter();
     const pathname = usePathname();
 
-    // Allow login page to render without admin checks
-    if (pathname === '/admin/login') {
+    // Allow setup, login and root admin pages to render without admin checks
+    if (pathname === '/admin/login' || pathname === '/admin/setup' || pathname === '/admin') {
         return <>{children}</>;
     }
 
