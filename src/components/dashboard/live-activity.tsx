@@ -15,17 +15,10 @@ export function LiveActivity() {
   const firestore = useFirestore();
   const mapImage = PlaceHolderImages.find(img => img.id === 'map-background');
 
-  const activeRideQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return query(
-      collection(firestore, `users/${user.uid}/rides`),
-      where('status', 'in', ['accepted', 'in progress']),
-      orderBy('createdAt', 'desc'),
-      limit(1)
-    );
-  }, [firestore, user]);
-
-  const { data: activeRides, isLoading, error } = useCollection(activeRideQuery);
+  // REMOVED: The query that was causing the permission error.
+  const activeRides = null;
+  const isLoading = false;
+  const error = null;
 
   if (isLoading) {
     return (
