@@ -49,10 +49,10 @@ export default function Footer() {
         </div>
         <div className="grid gap-2">
           <h3 className="text-lg font-semibold font-headline">Legal</h3>
-          <Link href="#" className="text-sm hover:text-primary" prefetch={false}>
+          <Link href="/terms" className="text-sm hover:text-primary" prefetch={false}>
             Terms of Service
           </Link>
-          <Link href="#" className="text-sm hover:text-primary" prefetch={false}>
+          <Link href="/privacy" className="text-sm hover:text-primary" prefetch={false}>
             Privacy Policy
           </Link>
           <Link href="#" className="text-sm hover:text-primary" prefetch={false}>

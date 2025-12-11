@@ -76,7 +76,7 @@ export function AuthForm({
         </div>
 
         <div className="grid grid-cols-3 gap-4">
-          <Button variant="outline" className="flex items-center justify-center py-3 h-auto bg-secondary hover:bg-white/5 border-white/5 rounded-lg transition-colors group" onClick={handleGoogleSignIn} disabled={googleLoading || loading}>
+          <Button variant="outline" className="flex items-center justify-center py-3 h-auto bg-secondary hover:bg-white/5 border-white/5 rounded-lg transition-colors group" onClick={handleGoogleSignIn} disabled={loading || googleLoading}>
              <GoogleLogo className="w-6 h-6" />
           </Button>
           <Button variant="outline" className="flex items-center justify-center py-3 h-auto bg-secondary hover:bg-white/5 border-white/5 rounded-lg transition-colors group">
@@ -90,13 +90,13 @@ export function AuthForm({
         <div className="mt-auto pt-8 text-center">
           <p className="text-xs text-muted-foreground">
             By joining, you agree to our{' '}
-            <a className="text-white hover:underline decoration-primary" href="#">
+            <Link className="text-white hover:underline decoration-primary" href="/terms">
               Terms of Service
-            </a>
+            </Link>
             {' '}and{' '}
-            <a className="text-white hover:underline decoration-primary" href="#">
+            <Link className="text-white hover:underline decoration-primary" href="/privacy">
               Privacy Policy
-            </a>
+            </Link>
           </p>
         </div>
       </div>
