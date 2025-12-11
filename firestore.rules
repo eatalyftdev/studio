@@ -24,7 +24,7 @@ service cloud.firestore {
       allow read, create, update: if isOwner(userId);
       allow get, update, delete: if isAdmin();
 
-      // Subcollections: rides, transactions, etc.
+      // Subcollections: rides, transactions, parcels, etc.
       match /{subcollection}/{docId} {
         // Allow owner or admin to list/read/write/delete
         allow read, list, create, update, delete: if isOwner(userId) || isAdmin();
@@ -84,6 +84,15 @@ service cloud.firestore {
         (isAdmin() || 
          (exists(/databases/$(database)/documents/vendors/$(request.auth.uid)) &&
           request.resource.data.vendorId == request.auth.uid));
+    }
+
+    // --------------------------
+    // PARCELS COLLECTION
+    // --------------------------
+    match /parcels/{parcelId} {
+        allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+        allow read, list: if isAdmin();
+        allow update, delete: if isAdmin();
     }
 
     // --------------------------

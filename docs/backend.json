@@ -161,6 +161,66 @@
         "description",
         "vendorId"
       ]
+    },
+    "Parcel": {
+      "title": "Parcel",
+      "description": "Represents a parcel delivery request.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique ID for the parcel delivery."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the user requesting the delivery."
+        },
+        "trackingId": {
+          "type": "string",
+          "description": "Publicly trackable ID for the parcel."
+        },
+        "pickupLocation": {
+          "type": "string",
+          "description": "The address for parcel pickup."
+        },
+        "dropoffLocation": {
+          "type": "string",
+          "description": "The address for parcel dropoff."
+        },
+        "packageSize": {
+          "type": "string",
+          "enum": ["small", "medium", "large"]
+        },
+        "packageWeight": {
+          "type": "number",
+          "description": "Estimated weight of the package in kg."
+        },
+        "deliverySpeed": {
+          "type": "string",
+          "enum": ["eco", "express", "drone"]
+        },
+        "price": {
+          "type": "number",
+          "description": "The calculated price for the delivery."
+        },
+        "status": {
+            "type": "string",
+            "enum": ["requested", "pickup", "in_transit", "delivered", "cancelled"],
+            "description": "Current status of the delivery."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "trackingId",
+        "pickupLocation",
+        "dropoffLocation",
+        "packageSize",
+        "packageWeight",
+        "deliverySpeed",
+        "price",
+        "status"
+      ]
     }
   },
   "auth": {
@@ -198,6 +258,12 @@
         "$ref": "#/entities/Offer"
       },
       "description": "Stores special offers and discounts."
+    },
+    "/parcels/{parcelId}": {
+        "schema": {
+            "$ref": "#/entities/Parcel"
+        },
+        "description": "Stores all parcel delivery jobs."
     }
   }
 }
