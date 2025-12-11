@@ -64,8 +64,8 @@ export default function OffersSection() {
                   <Image
                     src={image.imageUrl}
                     alt={offer.title}
-                    width={600}
-                    height={400}
+                    width={800}
+                    height={600}
                     className="object-cover w-full h-56 transition-transform duration-300 group-hover:scale-105"
                     data-ai-hint={image.imageHint}
                   />
@@ -85,3 +85,5 @@ export default function OffersSection() {
     </section>
   );
 }
+
+    

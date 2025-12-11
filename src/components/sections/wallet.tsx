@@ -32,9 +32,10 @@ export default function WalletSection() {
                 {cardBg &&
                     <Image 
                         src={cardBg.imageUrl} 
-                        alt="Abstract red neon light pattern"
+                        alt={cardBg.description}
                         fill
                         className="object-cover opacity-20 mix-blend-overlay"
+                        data-ai-hint={cardBg.imageHint}
                     />
                 }
                 <div className="relative z-10 p-5 flex flex-col gap-6">
@@ -66,3 +67,5 @@ export default function WalletSection() {
     </section>
   );
 }
+
+    

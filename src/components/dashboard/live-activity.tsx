@@ -108,9 +108,10 @@ export function LiveActivity() {
             {mapImage && 
               <Image 
                 src={mapImage.imageUrl}
-                alt="Map of ride"
+                alt={mapImage.description}
                 fill
                 className="object-cover opacity-70"
+                data-ai-hint={mapImage.imageHint}
               />
             }
             <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-l from-transparent to-card"></div>
@@ -123,3 +124,5 @@ export function LiveActivity() {
     </section>
   );
 }
+
+    

@@ -53,7 +53,7 @@ export default function RestaurantMenuPage() {
   }, [firestore, restaurantId]);
 
   const { data: restaurant, isLoading: isRestaurantLoading } = useDoc<Restaurant>(restaurantRef);
-  const restaurantImage = PlaceHolderImages.find((img) => img.id === restaurantId) ?? PlaceHolderImages[1];
+  const restaurantImage = PlaceHolderImages.find((img) => img.id === restaurantId);
 
   const addToCart = (item: MenuItem) => {
     setCart((prevCart) => {
@@ -130,13 +130,15 @@ export default function RestaurantMenuPage() {
 
       <main className="flex-1 pb-40">
         <div className="relative h-48 w-full">
-          <Image
-            src={restaurantImage.imageUrl}
-            alt={restaurant.name}
-            fill
-            className="object-cover"
-            data-ai-hint={restaurantImage.imageHint}
-          />
+          {restaurantImage && (
+            <Image
+              src={restaurantImage.imageUrl}
+              alt={restaurant.name}
+              fill
+              className="object-cover"
+              data-ai-hint={restaurantImage.imageHint}
+            />
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
           <div className="absolute bottom-0 left-0 p-4 text-white">
             <h1 className="text-3xl font-bold font-headline">{restaurant.name}</h1>
@@ -155,18 +157,20 @@ export default function RestaurantMenuPage() {
               <div className="grid gap-4">
                 {items.map((item) => {
                   const quantity = getCartItemQuantity(item.id);
-                  const itemImage = PlaceHolderImages.find(img => img.id === item.id) ?? PlaceHolderImages[2];
+                  const itemImage = PlaceHolderImages.find(img => img.id === item.id);
 
                   return (
                     <Card key={item.id} className="flex gap-4 p-4 items-center">
-                       <Image 
-                          src={itemImage.imageUrl}
-                          alt={item.name}
-                          width={100}
-                          height={100}
-                          className="rounded-lg object-cover"
-                          data-ai-hint={itemImage.imageHint}
-                       />
+                       {itemImage && (
+                         <Image 
+                            src={itemImage.imageUrl}
+                            alt={item.name}
+                            width={100}
+                            height={100}
+                            className="rounded-lg object-cover"
+                            data-ai-hint={itemImage.imageHint}
+                         />
+                       )}
                        <div className="flex-1">
                           <h3 className="font-bold">{item.name}</h3>
                           <p className="text-sm text-muted-foreground mt-1">{item.description}</p>

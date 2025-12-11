@@ -49,18 +49,20 @@ export default function FoodPage() {
                   <Card key={i}><div className="h-64 w-full animate-pulse rounded-lg bg-muted"></div></Card>
                 ))}
                 {restaurants?.map((restaurant) => {
-                   const image = PlaceHolderImages.find((img) => img.id === restaurant.id) ?? PlaceHolderImages[1];
+                   const image = PlaceHolderImages.find((img) => img.id === restaurant.id);
                   return (
                   <Link key={restaurant.id} href={`/food/${restaurant.id}`}>
                     <Card  className="overflow-hidden group">
-                      <Image
-                        src={image.imageUrl}
-                        alt={restaurant.name}
-                        width={600}
-                        height={400}
-                        className="object-cover w-full h-48 transition-transform duration-300 group-hover:scale-105"
-                        data-ai-hint={image.imageHint}
-                      />
+                      {image && (
+                        <Image
+                          src={image.imageUrl}
+                          alt={restaurant.name}
+                          width={600}
+                          height={400}
+                          className="object-cover w-full h-48 transition-transform duration-300 group-hover:scale-105"
+                          data-ai-hint={image.imageHint}
+                        />
+                      )}
                       <div className="p-4">
                         <h3 className="text-lg font-bold font-headline">{restaurant.name}</h3>
                         <p className="text-sm text-muted-foreground">{restaurant.location}</p>
