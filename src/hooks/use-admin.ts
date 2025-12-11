@@ -4,6 +4,8 @@ import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc, collection, getDocs, limit, query } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 
+const ADMIN_EMAILS = ['admin@admin.com', 'admin@eatalyft.cm'];
+
 export function useAdmin() {
   const { user, isUserLoading, userError } = useUser();
   const firestore = useFirestore();
@@ -42,7 +44,7 @@ export function useAdmin() {
       return;
     }
 
-    if (user && adminDoc) {
+    if (user && (adminDoc || (user.email && ADMIN_EMAILS.includes(user.email)))) {
       setIsAdmin(true);
     } else {
       setIsAdmin(false);
