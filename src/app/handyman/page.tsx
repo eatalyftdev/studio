@@ -13,7 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Handyman, ServiceCategory } from '@/lib/handyman-types';
-import { ArrowLeft, Check, Star, EditNote, Bolt, Hammer, Wrench, Plumbing, Paintbrush } from 'lucide-react';
+import { ArrowLeft, Check, Star, Edit, Bolt, Hammer, Wrench, Plumbing, Paintbrush } from 'lucide-react';
 import { addDays, format } from 'date-fns';
 
 const serviceCategories: ServiceCategory[] = [
@@ -142,7 +142,7 @@ export default function HandymanPage() {
               placeholder="Describe your problem briefly... (e.g. leaking sink in the master bathroom)"
             />
             <div className="absolute bottom-3 right-3 pointer-events-none">
-              <EditNote className="text-white/20" />
+              <Edit className="text-white/20" />
             </div>
           </div>
         </div>
