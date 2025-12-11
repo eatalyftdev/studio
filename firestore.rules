@@ -36,7 +36,8 @@ service cloud.firestore {
     // DRIVERS COLLECTION
     // --------------------------
     match /drivers/{driverId} {
-      allow read, list, create, update, delete: if isAdmin();
+      allow create: if isOwner(driverId); // A user can create their own driver profile.
+      allow read, list, update, delete: if isAdmin(); // Only admins can manage drivers.
     }
 
     // --------------------------
