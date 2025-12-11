@@ -85,6 +85,11 @@ export default function RestaurantMenuPage() {
 
   const cartTotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
 
+  const handleCheckout = () => {
+    const cartData = JSON.stringify(cart);
+    router.push(`/checkout?cart=${encodeURIComponent(cartData)}`);
+  };
+
   if (isUserLoading || isRestaurantLoading) {
     return <LoadingSpinner />;
   }
@@ -208,7 +213,7 @@ export default function RestaurantMenuPage() {
                     <p className="text-sm">{cart.reduce((sum, item) => sum + item.quantity, 0)} items in cart</p>
                     <p className="text-xl font-bold">Total: ₣{cartTotal.toFixed(2)}</p>
                 </div>
-                <Button variant="secondary" size="lg">
+                <Button variant="secondary" size="lg" onClick={handleCheckout}>
                     View Cart <ShoppingCart className="ml-2 h-5 w-5" />
                 </Button>
              </CardContent>
@@ -220,5 +225,3 @@ export default function RestaurantMenuPage() {
     </div>
   );
 }
-
-    

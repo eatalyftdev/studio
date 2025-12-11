@@ -1,3 +1,4 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -91,8 +92,8 @@ service cloud.firestore {
     // --------------------------
     match /parcels/{parcelId} {
         allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-        allow read, list: if isAdmin();
-        allow update, delete: if isAdmin();
+        allow read, list: if isOwner(resource.data.userId) || isAdmin();
+        allow update, delete: if isOwner(resource.data.userId) || isAdmin();
     }
     
     // --------------------------
@@ -107,6 +108,14 @@ service cloud.firestore {
         allow create: if request.auth != null && request.resource.data.userId == request.auth.uid; // User can create their own job
         allow read, update: if isOwner(resource.data.userId) || isOwner(resource.data.handymanId) || isAdmin(); // User, handyman, or admin can see/update
         allow list, delete: if isAdmin(); // Only admins can list all or delete
+    }
+
+    // --------------------------
+    // SETTINGS COLLECTION
+    // --------------------------
+    match /settings/global {
+        allow get: if request.auth != null; // Authenticated users can read settings
+        allow write: if isAdmin(); // Only admins can change settings
     }
 
 
