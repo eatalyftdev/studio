@@ -3,7 +3,7 @@
     {
       "id": "hero-background",
       "description": "A dynamic city street at night, with the light trails of cars creating a sense of motion.",
-      "imageUrl": "https://images.unsplash.com/photo-1533106418989-88406e7c8ca1?auto=format&fit=crop&q=80&w=1920",
+      "imageUrl": "https://images.unsplash.com/photo-1517826337989-281537a1e053?auto=format&fit=crop&q=80&w=1920",
       "imageHint": "city night"
     },
     {
@@ -109,9 +109,15 @@
       "imageHint": "chef restaurant"
     },
     {
+      "id": "driver-onboarding-hero",
+      "description": "Futuristic electric car driving through a neon city at night.",
+      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuBA_vc2XVdd5xo7ybQtLnCKaceGD-raqzaL3WIMp4Ey7AN04lpphOPAonAUQgHhToERQElhlL_3yaDq_KfrAZ1TMZilPVcL2vB4D7-q25s0aII5UZ2puLjuEj6a2eisCHUCxrhazfFjrbrE8poCgEQ_mhXhA5ZG5USa03MSmvQ1PRZHNjuTFrpbWy2Z6yn4OSyORSfC4KMM9CM07g92aN9Zh92NdkeQNoXc3vn_p7bKlX3WxKfZSCWVCfTxFII-qaKmDaJsio0l_g",
+      "imageHint": "electric car"
+    },
+    {
       "id": "item-1a",
       "description": "A mouth-watering gourmet cheeseburger with lettuce, tomato, and a sesame seed bun.",
-      "imageUrl": "https://images.unsplash.com/photo-1619901282828-7cbde1c89884?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxjaGVlc2VidXJnZXJ8ZW58MHx8fHwxNzY1NDExMzQ2fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://images.unsplash.com/photo-1619901282828-7cbde1c89884?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxjaGVlc2VidXJnZXJ8ZW58MHx8fHwxNzY1NDE1MzQ2fDA&ixlib=rb-4.1.0&q=80&w=1080",
       "imageHint": "cheeseburger"
     },
     {
