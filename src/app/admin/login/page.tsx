@@ -46,6 +46,16 @@ export default function AdminLoginPage() {
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
     
+    if (!auth) {
+        toast({
+            variant: 'destructive',
+            title: 'Authentication Error',
+            description: 'Firebase Auth is not initialized. Please try again later.',
+        });
+        setLoading(false);
+        return;
+    }
+
     try {
       // First, try to sign in.
       await signInWithEmailAndPassword(auth, data.email, data.password);
@@ -61,9 +71,10 @@ export default function AdminLoginPage() {
             // Redirect, but inform the user they need to seed the admin role.
             toast({
               title: 'Admin Account Created',
-              description: "Please navigate to System Settings > Seed to finalize your admin role.",
+              description: "Welcome! Please navigate to System Settings > Seed to finalize your admin role and populate initial data.",
+              duration: 8000,
             })
-            router.push('/admin/dashboard');
+            router.push('/admin/settings/system/seed');
         } catch (creationError: any) {
              toast({
                 variant: 'destructive',
@@ -71,8 +82,15 @@ export default function AdminLoginPage() {
                 description: creationError.message || 'An unexpected error occurred during admin account setup.',
             });
         }
-      } else {
-        // Handle other errors (e.g., wrong password, network issues)
+      } else if (error.code === 'auth/wrong-password') {
+         toast({
+            variant: 'destructive',
+            title: 'Login Failed',
+            description: 'Incorrect password. Please try again.',
+        });
+      }
+      else {
+        // Handle other errors (e.g., network issues)
         toast({
             variant: 'destructive',
             title: 'Login Failed',
