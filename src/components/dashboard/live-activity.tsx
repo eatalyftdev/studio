@@ -6,8 +6,9 @@ import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Button } from '../ui/button';
 import Image from 'next/image';
-import { Maximize } from 'lucide-react';
+import { Maximize, ShoppingCart } from 'lucide-react';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import Link from 'next/link';
 
 export function LiveActivity() {
   const { user } = useUser();
@@ -24,12 +25,36 @@ export function LiveActivity() {
     );
   }, [firestore, user]);
 
-  const { data: activeRides, isLoading } = useCollection(activeRideQuery);
+  const { data: activeRides, isLoading, error } = useCollection(activeRideQuery);
 
-  if (isLoading || !activeRides || activeRides.length === 0) {
-    // Show nothing if there's no live activity
-    return null;
+  if (isLoading) {
+    return (
+        <section>
+            <div className="flex items-center justify-between mb-3 px-1">
+                <h3 className="text-foreground text-sm font-bold uppercase tracking-wider">Live Activity</h3>
+            </div>
+            <div className="h-40 w-full animate-pulse rounded-2xl bg-card"></div>
+        </section>
+    );
   }
+  
+  if (!activeRides || activeRides.length === 0) {
+    return (
+        <section>
+            <div className="flex items-center justify-between mb-3 px-1">
+                <h3 className="text-foreground text-sm font-bold uppercase tracking-wider">Live Activity</h3>
+            </div>
+            <div className="relative overflow-hidden rounded-2xl bg-card border border-border shadow-lg p-6 text-center">
+                <ShoppingCart className="mx-auto h-10 w-10 text-muted-foreground mb-3"/>
+                <h4 className="text-white text-md font-bold leading-tight mb-1">No Active Orders</h4>
+                <p className="text-muted-foreground text-sm font-medium">
+                    You have no current orders or active rides. <Link href="/ride" className="text-primary hover:underline">Book a ride</Link> or <Link href="/food" className="text-primary hover:underline">order food</Link> to see your live activity here.
+                </p>
+            </div>
+      </section>
+    );
+  }
+
 
   const ride = activeRides[0];
   const driverImage = PlaceHolderImages.find(img => img.id === 'driver-1'); // Mock driver image
