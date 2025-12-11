@@ -1,6 +1,6 @@
 'use client';
 
-import { Bar, BarChart, CartesianGrid, XAxis, AreaChart, Area, Tooltip } from 'recharts';
+import { Area, AreaChart } from 'recharts';
 import {
   Card,
   CardContent,
@@ -14,24 +14,17 @@ import {
   ChartTooltipContent,
   ChartConfig,
 } from '@/components/ui/chart';
-import { Badge } from '@/components/ui/badge';
 import {
     CheckCircle,
-  DollarSign,
-  Package,
-  ShoppingCart,
-  Star,
-  TrendingUp,
-  Users,
-  Bell,
-  Settings,
-  Wallet,
-  Map,
-  PersonStanding,
-  Plus,
-  LocalTaxi,
-  Check,
-  ChevronRight,
+    TrendingUp,
+    Bell,
+    Wallet,
+    PersonStanding,
+    Plus,
+    Check,
+    ChevronRight,
+    Star, 
+    Package,
 } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Switch } from '@/components/ui/switch';
@@ -51,7 +44,7 @@ const chartData = [
 const chartConfig = {
   earnings: {
     label: 'Earnings',
-    color: '#f20d0d',
+    color: 'hsl(var(--primary))',
   },
 } satisfies ChartConfig;
 
@@ -61,7 +54,7 @@ const vehicleImage = PlaceHolderImages.find(p => p.id === 'vehicle-image-red');
 
 export default function DriverDashboardPage() {
   return (
-    <div className="relative flex min-h-screen w-full flex-col">
+    <div className="relative flex min-h-screen w-full flex-col pb-20">
       {/* Top App Bar */}
       <header className="sticky top-0 z-20 flex items-center bg-background p-4 pb-2 justify-between border-b border-surface-highlight/20 backdrop-blur-md bg-opacity-90 dark:bg-opacity-90">
         <div className="flex items-center gap-3">
@@ -93,26 +86,22 @@ export default function DriverDashboardPage() {
 
       <main className="flex-1 space-y-4 p-4">
         {/* Status & Availability */}
-        <div className="flex flex-col gap-4 rounded-xl border border-surface-highlight bg-surface-dark p-5 shadow-lg relative overflow-hidden">
-          <div className="absolute -right-10 -top-10 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none"></div>
-          <div className="flex items-center justify-between z-10">
-            <div className="flex flex-col gap-1">
-              <p className="text-white text-lg font-bold leading-tight">
-                You are Online
-              </p>
-              <p className="text-white/60 text-sm font-normal">
-                Looking for rides nearby...
-              </p>
+        <div className="px-4 pt-4 pb-2">
+            <div className="flex flex-col gap-4 rounded-xl border border-surface-highlight bg-surface-dark p-5 shadow-lg relative overflow-hidden">
+                <div className="absolute -right-10 -top-10 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none"></div>
+                <div className="flex items-center justify-between z-10">
+                    <div className="flex flex-col gap-1">
+                        <p className="text-white text-lg font-bold leading-tight">You are Online</p>
+                        <p className="text-white/60 text-sm font-normal">Looking for rides nearby...</p>
+                    </div>
+                    <Switch defaultChecked={true} className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-surface-highlight" />
+                </div>
             </div>
-            <Switch defaultChecked={true} />
-          </div>
         </div>
 
         {/* Active Request Card */}
-        <div>
-          <h3 className="text-white/80 text-sm font-bold uppercase tracking-wider mb-3 ml-1">
-            Current Request
-          </h3>
+        <div className="px-4 py-2">
+          <h3 className="text-white/80 text-sm font-bold uppercase tracking-wider mb-3 ml-1">Current Request</h3>
           <div className="rounded-xl bg-gradient-to-br from-surface-highlight to-surface-dark border border-surface-highlight/50 p-5 shadow-xl">
             <div className="flex justify-between items-start mb-4">
               <div className="flex gap-3 items-center">
@@ -164,7 +153,7 @@ export default function DriverDashboardPage() {
         </div>
         
         {/* Earnings Chart */}
-        <div>
+        <div className="px-4 py-4">
             <h3 className="text-white/80 text-sm font-bold uppercase tracking-wider mb-3 ml-1">Income Trend</h3>
             <div className="flex flex-col gap-2 rounded-xl bg-surface-dark border border-surface-highlight/50 p-5">
                 <div className="flex justify-between items-end">
@@ -189,7 +178,7 @@ export default function DriverDashboardPage() {
                             <stop offset="95%" stopColor="var(--color-earnings)" stopOpacity={0}/>
                         </linearGradient>
                         </defs>
-                        <Tooltip
+                        <ChartTooltip
                             cursor={false}
                             content={<ChartTooltipContent indicator="dot" hideLabel />}
                         />
@@ -198,14 +187,16 @@ export default function DriverDashboardPage() {
                 </ChartContainer>
                 <div className="flex justify-between text-xs text-white/30 font-medium mt-2">
                     <span>8 AM</span>
+                    <span>10 AM</span>
                     <span>12 PM</span>
+                    <span>2 PM</span>
                     <span>4 PM</span>
                 </div>
             </div>
         </div>
 
         {/* Stats Grid */}
-        <div>
+        <div className="px-4 py-2">
             <div className="grid grid-cols-2 gap-3">
                 <div className="bg-surface-highlight/40 rounded-xl p-4 flex flex-col items-center justify-center text-center">
                     <div className="bg-yellow-500/20 p-2 rounded-full mb-2"><Star className="text-yellow-500" /></div>
@@ -231,7 +222,7 @@ export default function DriverDashboardPage() {
         </div>
         
         {/* Management Menu */}
-        <div className="pb-4">
+        <div className="px-4 py-4 mb-4">
             <h3 className="text-white/80 text-sm font-bold uppercase tracking-wider mb-3 ml-1">Management</h3>
             <div className="flex flex-col gap-2">
                  <button className="flex items-center gap-4 p-4 rounded-xl bg-surface-dark border border-surface-highlight/30 hover:bg-surface-highlight/50 transition w-full text-left group">
@@ -256,7 +247,6 @@ export default function DriverDashboardPage() {
                 </button>
             </div>
         </div>
-
       </main>
     </div>
   );
