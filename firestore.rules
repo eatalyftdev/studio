@@ -22,20 +22,22 @@ service cloud.firestore {
     // USERS COLLECTION
     // --------------------------
     match /users/{userId} {
-      // User can read & update their own main profile
+  
+      // User can read & update only their own profile
       allow read, update: if isOwner(userId);
     
-      // Any authenticated user can create their own user profile
+      // A user can create their own user profile
       allow create: if request.auth != null;
     
-      // Admin override for managing users
+      // Admin override for user profiles
       allow get, update, delete: if isAdmin();
     
-      // Subcollections (rides, transactions, parcels, orders, etc.)
+      // Subcollections: rides, orders, transactions, parcels, etc.
       match /{subcollection}/{docId} {
-        // Owner of the userId can access their own subcollection
-        allow list, read, create, update, delete: if request.auth != null
-          && request.auth.uid == userId;
+    
+        // The owner of the userId can list + read + write their own documents
+        allow list, read, create, update, delete: 
+          if request.auth != null && request.auth.uid == userId;
     
         // Admin override
         allow list, read, update, delete: if isAdmin();
