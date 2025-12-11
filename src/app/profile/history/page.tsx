@@ -63,10 +63,12 @@ export default function HistoryPage() {
     if (error) {
       return <p className="text-center text-destructive mt-8">Could not fetch history. Check permissions.</p>;
     }
-    if (!data || data.length === 0) {
+    // Filter out the placeholder "_init" document
+    const filteredData = data?.filter(item => item.id !== '_init');
+    if (!filteredData || filteredData.length === 0) {
       return <p className="text-center text-muted-foreground mt-8">{emptyMessage}</p>;
     }
-    return <div className="space-y-4 mt-6">{data.map(renderItem)}</div>;
+    return <div className="space-y-4 mt-6">{filteredData.map(renderItem)}</div>;
   };
 
 

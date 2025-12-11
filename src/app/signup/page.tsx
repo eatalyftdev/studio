@@ -5,15 +5,15 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, sendEmailVerification, FacebookAuthProvider, OAuthProvider } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, sendEmailVerification, FacebookAuthProvider, OAuthProvider, User } from 'firebase/auth';
+import { doc, setDoc, writeBatch } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { AuthForm } from '@/components/auth-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Mail, User, Phone } from 'lucide-react';
+import { ArrowRight, Mail, User as UserIcon, Phone } from 'lucide-react';
 
 const formSchema = z
   .object({
@@ -55,8 +55,12 @@ export default function SignupPage() {
     }
   });
 
-  const saveUserToFirestore = async (user: any, additionalData: { [key: string]: any } = {}) => {
+  const saveUserToFirestore = async (user: User, additionalData: { [key: string]: any } = {}) => {
     if (!firestore) return;
+    
+    const batch = writeBatch(firestore);
+
+    // 1. Create the main user document
     const userRef = doc(firestore, 'users', user.uid);
     const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
     const lastName = lastNameParts.join(' ');
@@ -69,9 +73,24 @@ export default function SignupPage() {
       phoneNumber: additionalData.phoneNumber || user.phoneNumber || '',
       walletBalance: 0,
       paymentHistoryIds: [],
+      createdAt: new Date(),
     };
+    batch.set(userRef, userData, { merge: true });
+
+    // 2. Create placeholder documents in subcollections
+    const ridesRef = doc(userRef, 'rides', '_init');
+    const foodOrdersRef = doc(userRef, 'food_orders', '_init');
+    const busBookingsRef = doc(userRef, 'bus_bookings', '_init');
+    const transactionsRef = doc(userRef, 'transactions', '_init');
     
-    await setDoc(userRef, userData, { merge: true });
+    const initData = { init: true, createdAt: new Date() };
+    batch.set(ridesRef, initData);
+    batch.set(foodOrdersRef, initData);
+    batch.set(busBookingsRef, initData);
+    batch.set(transactionsRef, initData);
+
+    // 3. Commit the batch
+    await batch.commit();
   };
 
   const onSubmit = async (data: UserFormValue) => {
@@ -155,7 +174,7 @@ export default function SignupPage() {
                     <FormControl>
                         <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
                             <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="John" {...field} />
-                             <div className="pr-4 text-muted-foreground"><User /></div>
+                             <div className="pr-4 text-muted-foreground"><UserIcon /></div>
                         </div>
                     </FormControl>
                     <FormMessage />
@@ -171,7 +190,7 @@ export default function SignupPage() {
                     <FormControl>
                         <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
                             <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="Doe" {...field} />
-                             <div className="pr-4 text-muted-foreground"><User /></div>
+                             <div className="pr-4 text-muted-foreground"><UserIcon /></div>
                         </div>
                     </FormControl>
                     <FormMessage />
