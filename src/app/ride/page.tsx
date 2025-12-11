@@ -18,7 +18,7 @@ import BottomNav from '@/components/bottom-nav';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import { LocationInput } from '@/components/location-input';
-import { LoadScript } from '@react-google-maps/api';
+import { useLoadScript } from '@react-google-maps/api';
 import { Label } from '@/components/ui/label';
 
 const formSchema = z.object({
@@ -217,8 +217,26 @@ function RidePageContent() {
   );
 }
 
+const libraries: ('places')[] = ['places'];
 export default function RidePage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const { isLoaded, loadError } = useLoadScript({
+      googleMapsApiKey: apiKey ?? '',
+      libraries
+  });
+
+  if (loadError) {
+      return (
+          <div className="flex min-h-screen items-center justify-center">
+              <p>Error loading maps. Please check your API key.</p>
+          </div>
+      );
+  }
+
+  if (!isLoaded) {
+      return <LoadingSpinner />;
+  }
+  
   if (!apiKey) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -227,9 +245,5 @@ export default function RidePage() {
     );
   }
 
-  return (
-    <LoadScript googleMapsApiKey={apiKey} libraries={['places']}>
-      <RidePageContent />
-    </LoadScript>
-  );
+  return <RidePageContent />;
 }

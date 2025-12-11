@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { GoogleMap, LoadScript, MarkerF, InfoWindowF } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, MarkerF, InfoWindowF } from '@react-google-maps/api';
 import { useCollection, useFirestore } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/provider';
@@ -35,6 +35,12 @@ export default function DriverMap() {
   const firestore = useFirestore();
   const [selectedDriver, setSelectedDriver] = React.useState<any | null>(null);
 
+  const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+
+  const { isLoaded, loadError } = useLoadScript({
+    googleMapsApiKey: googleMapsApiKey || '',
+  });
+
   // In a real application, you would fetch drivers from Firestore like this:
   /*
   const driversQuery = useMemoFirebase(() => {
@@ -49,9 +55,19 @@ export default function DriverMap() {
   const drivers = mockDrivers;
   const isLoading = false;
 
+  if (loadError) {
+    return (
+        <div className="flex items-center justify-center h-full text-destructive-foreground bg-destructive rounded-lg p-4">
+            Error loading maps. Please check the API key and network connection.
+        </div>
+    );
+  }
 
-  const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
+  if (!isLoaded || isLoading) {
+    return <div className="flex items-center justify-center h-full">Loading map...</div>;
+  }
+  
   if (!googleMapsApiKey) {
     return (
       <div className="flex items-center justify-center h-full text-muted-foreground">
@@ -59,13 +75,8 @@ export default function DriverMap() {
       </div>
     );
   }
-  
-  if (isLoading) {
-    return <div className="flex items-center justify-center h-full">Loading map...</div>;
-  }
 
   return (
-    <LoadScript googleMapsApiKey={googleMapsApiKey}>
       <GoogleMap
         mapContainerStyle={mapContainerStyle}
         center={center}
@@ -101,6 +112,5 @@ export default function DriverMap() {
           </InfoWindowF>
         )}
       </GoogleMap>
-    </LoadScript>
   );
 }
