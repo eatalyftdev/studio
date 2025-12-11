@@ -17,6 +17,7 @@ import BottomNav from '@/components/bottom-nav';
 import { LiveActivity } from '@/components/dashboard/live-activity';
 import { RecentActivity } from '@/components/dashboard/recent-activity';
 import { generateWelcomeQuote } from '@/ai/flows/quote-flow';
+import { useFCM } from '@/hooks/useFCM';
 
 type UserProfile = {
   walletBalance?: number;
@@ -28,6 +29,8 @@ export default function DashboardPage() {
   const router = useRouter();
   const firestore = useFirestore();
   const [welcomeQuote, setWelcomeQuote] = useState('');
+  const { fcmToken, notificationPermission, error: fcmError } = useFCM();
+
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
