@@ -161,6 +161,11 @@
         "status": {
           "type": "string",
           "description": "The current status of the ride (e.g., requested, accepted, in progress, completed)."
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The timestamp when the ride was requested."
         }
       },
       "required": [
@@ -169,7 +174,8 @@
         "pickupLocation",
         "dropoffLocation",
         "fare",
-        "status"
+        "status",
+        "createdAt"
       ]
     },
     "Restaurant": {
@@ -778,5 +784,3 @@
       }
     }
 }
-
-    
