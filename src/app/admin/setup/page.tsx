@@ -46,6 +46,8 @@ export default function AdminSetupPage() {
   });
 
   useEffect(() => {
+    // This effect now only handles redirecting if setup is already complete.
+    // The redirect after successful setup is handled in the onSubmit function.
     if (!isLoading && adminSetupComplete) {
       router.replace('/admin/login');
     }
@@ -62,12 +64,15 @@ export default function AdminSetupPage() {
     }
 
     try {
+      // 1. Create the user in Firebase Auth
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
       
+      // 2. Update the user's Auth profile
       const displayName = `${data.firstName} ${data.lastName}`;
       await updateProfile(user, { displayName });
 
+      // 3. Create the corresponding document in the 'admins' collection
       const adminRef = doc(firestore, 'admins', user.uid);
       const adminData = {
         id: user.uid,
@@ -75,9 +80,9 @@ export default function AdminSetupPage() {
         role: 'superadmin',
         displayName: displayName,
       };
-
       await setDoc(adminRef, adminData);
 
+      // 4. Show success and redirect to the dashboard
       toast({
         title: 'Admin Account Created',
         description: 'Redirecting you to the dashboard...',
@@ -100,7 +105,8 @@ export default function AdminSetupPage() {
   if (isLoading) {
     return <LoadingSpinner />;
   }
-
+  
+  // If setup is already complete, render a message and a link to the login page.
   if (adminSetupComplete) {
      return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-secondary p-4">
@@ -123,6 +129,7 @@ export default function AdminSetupPage() {
      )
   }
 
+  // If setup is not complete, render the setup form.
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
        <Link href="/" className="absolute top-4 left-4 flex items-center gap-2 text-foreground">
