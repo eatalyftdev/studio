@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
+import BottomNav from '@/components/bottom-nav';
 
 type UserProfile = {
   walletBalance: number;
@@ -52,7 +53,7 @@ export default function WalletPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-secondary">
+    <div className="flex min-h-screen flex-col bg-secondary pb-24">
       <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-sm">
         <div className="container mx-auto flex h-16 items-center">
           <Button variant="ghost" size="icon" asChild>
@@ -103,6 +104,7 @@ export default function WalletPage() {
             </div>
         </div>
       </main>
+      <BottomNav />
     </div>
   );
 }
