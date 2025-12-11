@@ -97,15 +97,16 @@ service cloud.firestore {
      * @description Controls access to administrator profiles. The `get` rule allows any authenticated
      * user to check for the existence of their own admin doc, which is necessary for the `useAdmin`
      * hook to verify admin status without triggering a security rule denial for non-admins.
+     * The `list` rule allows checking if *any* admin exists (for one-time setup flows).
      * @path /admins/{adminId}
      * @allow (get) An authenticated user checking for their own admin document.
-     * @allow (list) An admin user listing the admin documents.
+     * @allow (list) An admin listing admins, OR anyone checking for setup completion (limit 1).
      * @deny (create, update, delete) All client-side writes are disabled.
      * @principle Admin roles are highly sensitive and should only be managed by trusted server processes.
      */
     match /admins/{adminId} {
         allow get: if isOwner(adminId);
-        allow list: if isAdmin();
+        allow list: if isAdmin() || request.query.limit <= 1;
         allow create, update, delete: if false;
     }
 
