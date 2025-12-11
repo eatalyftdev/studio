@@ -8,10 +8,11 @@ import BottomNav from '@/components/bottom-nav';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { LogOut, ChevronRight, User as UserIcon, History, Settings, LifeBuoy, Wallet, Star, Verified, CreditCard, Map, Badge, Bell, Moon, ArrowLeft } from 'lucide-react';
+import { LogOut, ChevronRight, User as UserIcon, History, Settings, LifeBuoy, Wallet, Star, Verified, CreditCard, Map, Badge, Bell, Moon, ArrowLeft, Sun } from 'lucide-react';
 import Link from 'next/link';
 import { doc } from 'firebase/firestore';
 import { Switch } from '@/components/ui/switch';
+import { useState, useEffect } from 'react';
 
 type UserProfile = {
   walletBalance?: number;
@@ -22,6 +23,7 @@ export default function ProfilePage() {
   const auth = useAuth();
   const router = useRouter();
   const firestore = useFirestore();
+  const [isDarkTheme, setIsDarkTheme] = useState(true);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -29,6 +31,24 @@ export default function ProfilePage() {
   }, [firestore, user]);
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+
+  useEffect(() => {
+    // Check initial theme from localStorage or system preference
+    const isDark = document.documentElement.classList.contains('dark');
+    setIsDarkTheme(isDark);
+  }, []);
+
+  const toggleTheme = (checked: boolean) => {
+    setIsDarkTheme(checked);
+    if (checked) {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('theme', 'light');
+    }
+  };
+
 
   const handleLogout = async () => {
     if (auth) {
@@ -158,10 +178,12 @@ export default function ProfilePage() {
                    </div>
                    <div className="flex items-center p-4">
                      <div className="flex items-center gap-4 flex-1">
-                        <div className="flex items-center justify-center rounded-lg bg-secondary text-foreground shrink-0 size-10"><Moon className="h-5 w-5"/></div>
+                        <div className="flex items-center justify-center rounded-lg bg-secondary text-foreground shrink-0 size-10">
+                           {isDarkTheme ? <Moon className="h-5 w-5"/> : <Sun className="h-5 w-5"/>}
+                        </div>
                         <p className="font-medium">Dark Mode</p>
                      </div>
-                     <Switch defaultChecked/>
+                     <Switch checked={isDarkTheme} onCheckedChange={toggleTheme}/>
                    </div>
                     <Link href="#">
                       <div className="flex items-center gap-4 p-4 hover:bg-accent cursor-pointer">
