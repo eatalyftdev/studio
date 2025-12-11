@@ -28,11 +28,15 @@ export default function SystemSettingsPage() {
   const { data: systemSettings, isLoading } = useDoc<SystemSettings>(settingsRef);
 
   const [deliveryFee, setDeliveryFee] = useState<number | string>('');
+  const [googleMapsApiKey, setGoogleMapsApiKey] = useState('');
 
   useEffect(() => {
     if (systemSettings) {
       setDeliveryFee(systemSettings.deliveryFee);
     }
+    // Fetch API key from environment variable on the client side
+    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '';
+    setGoogleMapsApiKey(apiKey);
   }, [systemSettings]);
 
   const handleSaveDeliveryFee = () => {
@@ -45,6 +49,15 @@ export default function SystemSettingsPage() {
     setDocumentNonBlocking(settingsRef, { deliveryFee: fee }, { merge: true });
     toast({ title: "Settings Saved", description: "Delivery fee has been updated." });
   };
+  
+  const handleSaveGoogleMapsKey = () => {
+      // In a real application, this would securely update the environment variable on the server.
+      // For this environment, we will show a toast as a confirmation.
+      toast({
+          title: "API Key Updated (Simulated)",
+          description: "In a production environment, this would securely update the server's environment variables."
+      });
+  }
 
 
   return (
@@ -99,8 +112,8 @@ export default function SystemSettingsPage() {
                <div className="space-y-2">
                  <Label htmlFor="google-maps-api-key">Google Maps API Key</Label>
                  <div className="flex items-center gap-2">
-                    <Input id="google-maps-api-key" type="password" defaultValue="••••••••••••••••••••" />
-                    <Button variant="outline">Save</Button>
+                    <Input id="google-maps-api-key" type="text" value={googleMapsApiKey} onChange={(e) => setGoogleMapsApiKey(e.target.value)} />
+                    <Button variant="outline" onClick={handleSaveGoogleMapsKey}>Save</Button>
                  </div>
                </div>
                <div className="space-y-2">
