@@ -115,6 +115,18 @@
       "imageHint": "electric car"
     },
     {
+      "id": "driver-portrait",
+      "description": "Portrait of a smiling driver in a modern uniform",
+      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuAIiS6iJryqwGxkX1caMyvYWOXOkYS0dP-hUXwCvzTcO5sP1DVfLtR6m2TYX2cWNyL2Fu7U7rYdyzjtaqHmdsOrzRZzxHWX71hrB6-Tr1dYEuXoCg2GoGuLTVSUZhDtPApV6JJovx8jv5x3GE7jUcB-MJ8h9isr-yvpqkUNuEhihwacR_0LuLnBjXTY3nHjHEpaUNxG3Suw5zWI8nsccBeIXSJBHH38t0y0DK8dE6RyAfuAWGkAASirPlmGYtZDOZNXBC7TAQ2Ezg",
+      "imageHint": "driver portrait"
+    },
+    {
+      "id": "vehicle-image-red",
+      "description": "Side view of a red Tesla Model 3",
+      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuDX9Kia57cL-j5Wzeqks_PFkHOT7JUyv01EAk0Eb-rq6fpEDI6VhcaPblZorckguBvZQPscd4skv6KsmFgUpc2u1N3LtgiCbpwvrmNe37762WMezleQFYJnxPmtuS2w5uMzPLu46IIO1RmzCokJgsdiZctqycQe4BQig1CqViQ3DXrE3lOPDpY5WzmojiBoyFvn_757Xvl8A4OsfHDf0V6lrPqBABTsPWbHUn-3a2uOlMdC1c-I0dH4BjMidRERgcicvXy1qDRnIA",
+      "imageHint": "red car"
+    },
+    {
       "id": "item-1a",
       "description": "A mouth-watering gourmet cheeseburger with lettuce, tomato, and a sesame seed bun.",
       "imageUrl": "https://images.unsplash.com/photo-1619901282828-7cbde1c89884?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxjaGVlc2VidXJnZXJ8ZW58MHx8fHwxNzY1NDE1MzQ2fDA&ixlib=rb-4.1.0&q=80&w=1080",

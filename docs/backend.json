@@ -58,8 +58,26 @@
             "description": "The driver's mobile phone number."
         },
         "vehicleDetails": {
+          "type": "object",
+          "description": "Information about the driver's vehicle.",
+          "properties": {
+            "type": { "type": "string" },
+            "model": { "type": "string" },
+            "licensePlate": { "type": "string" }
+          }
+        },
+        "status": {
           "type": "string",
-          "description": "Information about the driver's vehicle."
+          "enum": ["online", "offline", "pending_approval", "suspended"],
+          "description": "The driver's current status."
+        },
+        "rating": {
+          "type": "number",
+          "description": "The driver's average rating."
+        },
+        "totalTrips": {
+          "type": "number",
+          "description": "The total number of trips completed by the driver."
         }
       },
       "required": [
@@ -68,7 +86,8 @@
         "lastName",
         "email",
         "phoneNumber",
-        "vehicleDetails"
+        "vehicleDetails",
+        "status"
       ]
     },
     "Admin": {
@@ -439,5 +458,3 @@
     }
   }
 }
-
-    
