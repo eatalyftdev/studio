@@ -14,6 +14,7 @@ import {
   BedDouble,
   Ticket,
   Truck,
+  Sparkles,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import BottomNav from '@/components/bottom-nav';
@@ -25,6 +26,7 @@ const services = [
   { icon: Package, title: 'Send Parcel', href: '/parcel', description: 'Send packages anywhere' },
   { icon: Bus, title: 'Book a Bus', href: '/bus', description: 'Book inter-city bus tickets' },
   { icon: Wrench, title: 'Find Handyman', href: '/handyman', description: 'On-demand home services' },
+  { icon: Sparkles, title: 'Nanny/Cleaning', href: '/nanny', description: 'Reliable home help' },
   { icon: KeyRound, title: 'Rentals', href: '#', description: 'Car and bike rentals' },
   { icon: BedDouble, title: 'Hotel Booking', href: '#', description: 'Find your perfect stay' },
   { icon: Ticket, title: 'Travel Tickets', href: '#', description: 'Flights and train tickets' },

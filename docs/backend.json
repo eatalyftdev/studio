@@ -362,6 +362,41 @@
         "status"
       ]
     },
+    "Nanny": {
+      "title": "Nanny",
+      "description": "Represents a nanny or cleaning service professional.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "serviceType": { "type": "string", "enum": ["nanny", "cleaning", "both"] },
+        "rating": { "type": "number" },
+        "jobsCompleted": { "type": "number" },
+        "ratePerHour": { "type": "number" },
+        "profileImageUrl": { "type": "string", "format": "uri" },
+        "isVerified": { "type": "boolean" },
+        "specialties": { "type": "array", "items": { "type": "string" }}
+      },
+      "required": ["id", "firstName", "lastName", "serviceType", "ratePerHour"]
+    },
+    "NannyJob": {
+      "title": "NannyJob",
+      "description": "Represents a job request for a nanny or cleaner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "nannyId": { "type": "string" },
+        "serviceType": { "type": "string", "enum": ["nanny", "cleaning"] },
+        "duration": { "type": "number", "description": "Duration in hours" },
+        "specialRequirements": { "type": "array", "items": { "type": "string" }},
+        "scheduledAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["requested", "confirmed", "in_progress", "completed", "cancelled"] },
+        "totalCost": { "type": "number" }
+      },
+      "required": ["id", "userId", "nannyId", "serviceType", "duration", "scheduledAt", "status"]
+    },
     "Transaction": {
         "title": "Transaction",
         "description": "Represents a financial transaction within the system.",
@@ -449,6 +484,18 @@
         "$ref": "#/entities/HandymanJob"
       },
       "description": "Stores all handyman job requests."
+    },
+    "/nannies/{nannyId}": {
+      "schema": {
+        "$ref": "#/entities/Nanny"
+      },
+      "description": "Stores nanny and cleaning professional profiles."
+    },
+    "/nanny_jobs/{jobId}": {
+      "schema": {
+        "$ref": "#/entities/NannyJob"
+      },
+      "description": "Stores all nanny/cleaning job requests."
     },
     "/settings/global": {
       "schema": {

@@ -1,0 +1,237 @@
+
+'use client';
+
+import React, { useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUser, useFirestore, useCollection } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import { useMemoFirebase } from '@/firebase/provider';
+import { addDays, format } from 'date-fns';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Slider } from '@/components/ui/slider';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { ArrowLeft, HelpCircle, CleaningServices, ChildCare, CheckCircle, Star, Iron, Pets, Restaurant, LocalLaundryService, CalendarMonth, ArrowRight } from 'lucide-react';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
+
+const serviceTypes = [
+    { id: 'cleaning', label: 'Cleaning', icon: CleaningServices },
+    { id: 'nanny', label: 'Nanny', icon: ChildCare }
+];
+
+const specialRequirements = [
+    { id: 'deep-clean', label: 'Deep Clean', icon: CleaningServices, service: 'cleaning' },
+    { id: 'ironing', label: 'Ironing', icon: Iron, service: 'cleaning' },
+    { id: 'laundry', label: 'Laundry', icon: LocalLaundryService, service: 'cleaning' },
+    { id: 'pet-friendly', label: 'Pet Friendly', icon: Pets, service: 'nanny' },
+    { id: 'cooking', label: 'Cooking', icon: Restaurant, service: 'nanny' },
+];
+
+const timeSlots = ['09:00', '10:00', '11:00', '13:00'];
+
+const generateDates = () => {
+  const dates = [];
+  for (let i = 0; i < 5; i++) {
+    const date = addDays(new Date(), i);
+    dates.push({
+      day: format(date, 'EEE'),
+      date: format(date, 'd'),
+      fullDate: date,
+    });
+  }
+  return dates;
+};
+
+const mockProviders = [
+    {
+        id: 'nanny-1',
+        name: 'Maria Gonzalez',
+        specialty: 'Specializes in Deep Cleaning & Pet Care',
+        rating: 4.9,
+        jobs: '120+',
+        rate: 25,
+        imageUrl: PlaceHolderImages.find(p => p.id === 'driver-portrait')?.imageUrl,
+        verified: true,
+    },
+    {
+        id: 'nanny-2',
+        name: 'David Chen',
+        specialty: 'Expert in Organization & Moving Help',
+        rating: 4.8,
+        jobs: '85',
+        rate: 28,
+        imageUrl: PlaceHolderImages.find(p => p.id === 'partner-driver')?.imageUrl,
+        verified: false,
+    }
+];
+
+export default function NannyPage() {
+    const router = useRouter();
+    const { user } = useUser();
+    const [service, setService] = useState('cleaning');
+    const [duration, setDuration] = useState(4);
+    const [selectedReqs, setSelectedReqs] = useState<string[]>(['deep-clean']);
+    
+    const dates = useMemo(generateDates, []);
+    const [selectedDate, setSelectedDate] = useState(dates[0].fullDate);
+    const [selectedTime, setSelectedTime] = useState('10:00');
+
+    const handleReqToggle = (id: string) => {
+        setSelectedReqs(prev => prev.includes(id) ? prev.filter(r => r !== id) : [...prev, id]);
+    };
+    
+    if (!user) {
+        router.push('/login');
+        return null;
+    }
+
+    const estimate = duration * (mockProviders.find(p => p.id === 'nanny-1')?.rate || 25);
+
+    return (
+        <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-24 bg-background">
+            <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-md px-4 py-3 flex items-center justify-between border-b border-border">
+                <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>
+                    <ArrowLeft />
+                </Button>
+                <h2 className="text-lg font-bold leading-tight tracking-tight flex-1 text-center pr-10">Maid &amp; Nanny</h2>
+                <div className="absolute right-4 top-1/2 -translate-y-1/2">
+                    <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
+                        <HelpCircle />
+                    </Button>
+                </div>
+            </header>
+
+            <div className="px-4 py-4">
+                <RadioGroup defaultValue={service} onValueChange={setService} className="flex h-12 w-full items-center justify-center rounded-xl bg-secondary p-1">
+                    {serviceTypes.map(type => (
+                        <Label key={type.id} className="relative flex cursor-pointer h-full flex-1 items-center justify-center overflow-hidden rounded-lg transition-all">
+                            <RadioGroupItem value={type.id} className="peer sr-only" />
+                            <div className="absolute inset-0 bg-transparent peer-data-[state=checked]:bg-card peer-data-[state=checked]:shadow-sm rounded-lg transition-all duration-300"></div>
+                            <span className="relative z-10 text-muted-foreground peer-data-[state=checked]:text-primary peer-data-[state=checked]:font-bold text-sm font-medium flex items-center gap-2">
+                                <type.icon className="h-5 w-5" />
+                                {type.label}
+                            </span>
+                        </Label>
+                    ))}
+                </RadioGroup>
+            </div>
+            
+            <div className="px-4 pt-2">
+                <div className="flex w-full flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm border border-border">
+                    <div className="flex w-full items-center justify-between">
+                        <p className="text-base font-bold">Duration</p>
+                        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{duration} Hours</span>
+                    </div>
+                     <Slider
+                        defaultValue={[duration]}
+                        max={8}
+                        min={2}
+                        step={1}
+                        onValueChange={(value) => setDuration(value[0])}
+                        className="mt-2"
+                      />
+                    <div className="flex justify-between text-xs font-medium text-muted-foreground">
+                        <span>2h</span>
+                        <span>8h+</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div className="pt-6">
+                <h3 className="px-4 text-lg font-bold leading-tight pb-3">Special Requirements</h3>
+                <div className="flex gap-3 px-4 pb-2 overflow-x-auto no-scrollbar">
+                    {specialRequirements.filter(r => service === 'cleaning' ? ['deep-clean', 'ironing', 'laundry'].includes(r.id) : ['pet-friendly', 'cooking'].includes(r.id)).map(req => (
+                        <Button key={req.id} variant={selectedReqs.includes(req.id) ? 'default' : 'secondary'} onClick={() => handleReqToggle(req.id)} className="h-9 shrink-0 gap-x-2 rounded-lg pl-3 pr-4 transition-transform active:scale-95">
+                           <req.icon className="h-5 w-5" />
+                           <p className="text-sm font-medium">{req.label}</p>
+                        </Button>
+                    ))}
+                </div>
+            </div>
+            
+            <div className="pt-6">
+                <div className="flex items-center justify-between px-4 pb-3">
+                    <h3 className="text-lg font-bold leading-tight">When do you need help?</h3>
+                    <CalendarMonth className="text-muted-foreground" />
+                </div>
+                <div className="flex gap-3 px-4 pb-4 overflow-x-auto no-scrollbar">
+                    {dates.map((d) => (
+                        <div key={d.date} onClick={() => setSelectedDate(d.fullDate)} className={cn("flex min-w-[70px] flex-col items-center justify-center gap-1 rounded-xl p-3 cursor-pointer", format(selectedDate, 'd') === d.date ? 'bg-primary text-white shadow-lg shadow-primary/25' : 'bg-card border border-border text-muted-foreground')}>
+                            <span className={cn("text-xs font-medium", format(selectedDate, 'd') === d.date && 'opacity-80')}>{d.day}</span>
+                            <span className={cn("text-xl font-bold", format(selectedDate, 'd') === d.date ? 'text-white' : 'text-foreground')}>{d.date}</span>
+                        </div>
+                    ))}
+                </div>
+                <div className="grid grid-cols-4 gap-2 px-4">
+                    {timeSlots.map(time => (
+                         <Button key={time} variant={selectedTime === time ? 'default' : 'secondary'} onClick={() => setSelectedTime(time)} className="h-auto py-2">
+                            {time}
+                         </Button>
+                    ))}
+                </div>
+            </div>
+
+            <div className="pt-8 pb-4">
+                <h3 className="px-4 text-lg font-bold leading-tight pb-3">Available Near You</h3>
+                <div className="flex flex-col gap-4 px-4">
+                   {mockProviders.map(provider => (
+                        <div key={provider.id} className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-sm border border-border">
+                            <div className="flex items-start gap-3">
+                                <div className="relative size-14 shrink-0 overflow-hidden rounded-full">
+                                    <Avatar className="h-full w-full">
+                                      {provider.imageUrl && <AvatarImage src={provider.imageUrl} alt={provider.name} />}
+                                      <AvatarFallback>{provider.name.charAt(0)}</AvatarFallback>
+                                    </Avatar>
+                                    {provider.verified &&
+                                        <div className="absolute bottom-0 right-0 flex size-5 items-center justify-center rounded-full bg-card">
+                                            <CheckCircle className="text-green-500" size={16} />
+                                        </div>
+                                    }
+                                </div>
+                                <div className="flex flex-1 flex-col">
+                                    <div className="flex items-center justify-between">
+                                        <h4 className="text-base font-bold">{provider.name}</h4>
+                                        <div className="flex items-center gap-1 rounded-md bg-secondary px-1.5 py-0.5">
+                                            <Star className="text-yellow-500 fill-current" size={14} />
+                                            <span className="text-xs font-bold">{provider.rating}</span>
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mt-1">{provider.specialty}</p>
+                                    <div className="mt-2 flex items-center gap-4">
+                                        <span className="text-lg font-bold text-primary">₣{provider.rate}<span className="text-xs font-normal text-muted-foreground">/hr</span></span>
+                                        <span className="text-xs text-muted-foreground">{provider.jobs} Jobs</span>
+                                    </div>
+                                </div>
+                            </div>
+                             <div className="flex gap-2">
+                                <Button variant="secondary" className="flex-1">View Profile</Button>
+                                <Button className="flex-1 shadow-lg shadow-primary/20">Book Now</Button>
+                            </div>
+                        </div>
+                   ))}
+                </div>
+            </div>
+
+            <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/95 backdrop-blur-lg px-4 py-4">
+                <div className="mx-auto flex w-full max-w-lg items-center justify-between gap-4">
+                    <div className="flex flex-col">
+                        <span className="text-xs font-medium text-muted-foreground">Total Estimate</span>
+                        <div className="flex items-end gap-1">
+                            <span className="text-xl font-bold text-foreground">₣{estimate.toFixed(2)}</span>
+                            <span className="mb-1 text-xs text-muted-foreground">/ {duration} hours</span>
+                        </div>
+                    </div>
+                    <Button className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-base font-bold transition-all active:scale-95">
+                        <span>Confirm Booking</span>
+                        <ArrowRight className="h-5 w-5" />
+                    </Button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+// Dummy icons for compilation, lucide-react doesn't have these
+const CleaningServices = (props: any) => <svg {...props}><path d="M19.54 5.32l-1.89-1.89-1.06 1.06 1.89 1.89 1.06-1.06zM3 18.5l3.5-3.5 1.06 1.06-3.5 3.5-1.06-1.06zM12 2a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16z"/></svg>;

@@ -8,6 +8,7 @@ import {
   BedDouble,
   Ticket,
   Truck,
+  Sparkles,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "../ui/button";
@@ -18,6 +19,7 @@ const services = [
   { icon: Package, title: "Parcel", description: "Send packages anywhere" },
   { icon: Bus, title: "Bus", description: "Book inter-city bus tickets" },
   { icon: Wrench, title: "Handyman", description: "On-demand home services" },
+  { icon: Sparkles, title: "Nanny/Cleaning", description: "Reliable home help" },
   { icon: KeyRound, title: "Rentals", description: "Car and bike rentals" },
   { icon: BedDouble, title: "Hotel Booking", description: "Find your perfect stay" },
   { icon: Ticket, title: "Travel Tickets", description: "Flights and train tickets" },
