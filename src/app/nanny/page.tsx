@@ -11,22 +11,22 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { ArrowLeft, HelpCircle, CleaningServices, ChildCare, CheckCircle, Star, Iron, Pets, Restaurant, LocalLaundryService, CalendarMonth, ArrowRight } from 'lucide-react';
+import { ArrowLeft, HelpCircle, Sparkles, ChildCare, CheckCircle, Star, Iron, Pets, CookingPot, Shirt, Calendar, ArrowRight } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const serviceTypes = [
-    { id: 'cleaning', label: 'Cleaning', icon: CleaningServices },
+    { id: 'cleaning', label: 'Cleaning', icon: Sparkles },
     { id: 'nanny', label: 'Nanny', icon: ChildCare }
 ];
 
 const specialRequirements = [
-    { id: 'deep-clean', label: 'Deep Clean', icon: CleaningServices, service: 'cleaning' },
+    { id: 'deep-clean', label: 'Deep Clean', icon: Sparkles, service: 'cleaning' },
     { id: 'ironing', label: 'Ironing', icon: Iron, service: 'cleaning' },
-    { id: 'laundry', label: 'Laundry', icon: LocalLaundryService, service: 'cleaning' },
+    { id: 'laundry', label: 'Laundry', icon: Shirt, service: 'cleaning' },
     { id: 'pet-friendly', label: 'Pet Friendly', icon: Pets, service: 'nanny' },
-    { id: 'cooking', label: 'Cooking', icon: Restaurant, service: 'nanny' },
+    { id: 'cooking', label: 'Cooking', icon: CookingPot, service: 'nanny' },
 ];
 
 const timeSlots = ['09:00', '10:00', '11:00', '13:00'];
@@ -154,7 +154,7 @@ export default function NannyPage() {
             <div className="pt-6">
                 <div className="flex items-center justify-between px-4 pb-3">
                     <h3 className="text-lg font-bold leading-tight">When do you need help?</h3>
-                    <CalendarMonth className="text-muted-foreground" />
+                    <Calendar className="text-muted-foreground" />
                 </div>
                 <div className="flex gap-3 px-4 pb-4 overflow-x-auto no-scrollbar">
                     {dates.map((d) => (
@@ -232,6 +232,3 @@ export default function NannyPage() {
         </div>
     );
 }
-
-// Dummy icons for compilation, lucide-react doesn't have these
-const CleaningServices = (props: any) => <svg {...props}><path d="M19.54 5.32l-1.89-1.89-1.06 1.06 1.89 1.89 1.06-1.06zM3 18.5l3.5-3.5 1.06 1.06-3.5 3.5-1.06-1.06zM12 2a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16z"/></svg>;
