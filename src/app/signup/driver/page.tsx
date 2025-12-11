@@ -20,11 +20,10 @@ const rideClasses = [
 
 export default function DriverOnboardingPage() {
     const router = useRouter();
-    const [vehicle, setVehicle] = useState('lyftgo');
     const heroImage = PlaceHolderImages.find(img => img.id === 'driver-onboarding-hero');
 
     const handleNext = () => {
-        router.push(`/signup/driver/register?vehicle=${vehicle}`);
+        router.push(`/signup/driver/register`);
     }
 
     return (
@@ -74,39 +73,28 @@ export default function DriverOnboardingPage() {
                 </p>
             </div>
             
-            {/* Vehicle Selection Form */}
+            {/* Vehicle Showcase */}
             <div className="flex-1 px-4 py-6 flex flex-col gap-4">
-                <h3 className="font-bold text-lg">Select Your Ride Category</h3>
+                <h3 className="font-bold text-lg">Our Ride Categories</h3>
                 <div className="grid grid-cols-2 gap-3">
                      {rideClasses.map((ride) => {
-                         const isSelected = vehicle === ride.id;
                          const rideImage = PlaceHolderImages.find(img => img.id === ride.imageId);
                          return (
-                            <Label key={ride.id} className="cursor-pointer relative group" onClick={() => setVehicle(ride.id)}>
-                                <div className={cn(
-                                    "rounded-xl border-2 p-3 flex flex-col justify-between h-40 transition-all",
-                                    isSelected ? 'bg-primary/10 border-primary shadow-[0_0_20px_rgba(242,13,13,0.15)]' : 'bg-secondary border-border hover:border-primary/50'
-                                )}>
-                                    <div className="flex justify-between items-start">
-                                        <div className="flex flex-col">
-                                            <ride.icon className={cn("h-6 w-6 mb-1", isSelected ? 'text-primary' : 'text-muted-foreground')} />
-                                            <span className={cn("font-bold", isSelected ? 'text-foreground' : 'text-muted-foreground')}>{ride.name}</span>
-                                        </div>
-                                        <div className={cn("flex items-center gap-1 text-xs font-medium", isSelected ? 'text-foreground' : 'text-muted-foreground')}>
-                                           <User className="h-3 w-3" />
-                                           {ride.seats}
-                                        </div>
+                            <div key={ride.id} className="rounded-xl border-2 p-3 flex flex-col justify-between h-40 transition-all bg-secondary border-border">
+                                <div className="flex justify-between items-start">
+                                    <div className="flex flex-col">
+                                        <ride.icon className="h-6 w-6 mb-1 text-muted-foreground" />
+                                        <span className="font-bold text-foreground">{ride.name}</span>
                                     </div>
-                                    <div className="w-full h-16 bg-contain bg-center bg-no-repeat mt-2" 
-                                        style={{ backgroundImage: `url(${rideImage?.imageUrl})`, filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.5))' }}>
+                                    <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                                       <User className="h-3 w-3" />
+                                       {ride.seats}
                                     </div>
                                 </div>
-                                {isSelected && (
-                                    <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center border-2 border-background">
-                                        <Check className="h-3 w-3" />
-                                    </div>
-                                )}
-                            </Label>
+                                <div className="w-full h-16 bg-contain bg-center bg-no-repeat mt-2" 
+                                    style={{ backgroundImage: `url(${rideImage?.imageUrl})`, filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.5))' }}>
+                                </div>
+                            </div>
                          )
                      })}
                 </div>

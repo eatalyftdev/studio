@@ -40,13 +40,10 @@ const vehicleTypes = [
 
 function DriverRegistrationForm() {
     const router = useRouter();
-    const searchParams = useSearchParams();
     const auth = useAuth();
     const firestore = useFirestore();
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
-
-    const defaultVehicle = searchParams.get('vehicle') || 'lyftgo';
 
     const form = useForm<DriverFormValue>({
         resolver: zodResolver(formSchema),
@@ -55,7 +52,7 @@ function DriverRegistrationForm() {
             email: '',
             phoneNumber: '',
             password: '',
-            vehicleType: defaultVehicle,
+            vehicleType: 'car',
             licensePlate: '',
             vehicleModel: '',
         }
