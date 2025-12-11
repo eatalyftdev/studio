@@ -128,6 +128,13 @@ export default function DashboardPage() {
     return <LoadingSpinner />;
   }
 
+  // Redirect non-verified users to the verification page, but allow admin
+  if (!user.emailVerified && user.email !== 'admin@eatalyft.cm') {
+    router.push('/verify-email');
+    return <LoadingSpinner />;
+  }
+
+
   const getFirstName = (displayName: string | null) => {
     if (!displayName) return 'User';
     return displayName.split(' ')[0];

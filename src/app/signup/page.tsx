@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, sendEmailVerification } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
@@ -66,6 +66,9 @@ export default function SignupPage() {
           displayName: `${data.firstName} ${data.lastName}`,
         });
 
+        // Send verification email
+        await sendEmailVerification(user);
+
         const userRef = doc(firestore, 'users', user.uid);
         const userData = {
           id: user.uid,
@@ -79,7 +82,8 @@ export default function SignupPage() {
         
         setDocumentNonBlocking(userRef, userData, { merge: true });
 
-        router.push('/dashboard');
+        // Redirect to verification page
+        router.push('/verify-email');
       }
     } catch (error: any) {
       console.error('Signup failed:', error);
@@ -116,7 +120,14 @@ export default function SignupPage() {
       
       setDocumentNonBlocking(userRef, userData, { merge: true });
 
-      router.push('/dashboard');
+      // Google users are often pre-verified, but we can check
+      if (user.emailVerified) {
+        router.push('/dashboard');
+      } else {
+        await sendEmailVerification(user);
+        router.push('/verify-email');
+      }
+      
     } catch (error: any) {
       console.error('Google Sign-In failed:', error);
       toast({
