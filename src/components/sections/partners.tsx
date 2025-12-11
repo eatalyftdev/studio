@@ -3,8 +3,9 @@ import Image from "next/image";
 import { Card, CardContent } from "@/components/ui/card";
 
 const partners = [
-    { name: "MTN", logoUrl: "/logos/mtn.svg" },
+    { name: "MTN Momo", logoUrl: "/logos/mtn.svg" },
     { name: "Orange", logoUrl: "/logos/orange.svg" },
+    { name: "Mesomb", logoUrl: "/logos/mesomb.svg" },
     { name: "Flutterwave", logoUrl: "/logos/flutterwave.svg" },
     { name: "Visa", logoUrl: "/logos/visa.svg" },
     { name: "Mastercard", logoUrl: "/logos/mastercard.svg" },
