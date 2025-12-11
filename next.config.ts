@@ -33,11 +33,6 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
   },
-  experimental: {
-    allowedDevOrigins: [
-      "https://*.cluster-lu4mup47g5gm4rtyvhzpwbfadi.cloudworkstations.dev",
-    ]
-  }
 };
 
 export default nextConfig;
