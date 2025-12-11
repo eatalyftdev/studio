@@ -1,9 +1,15 @@
 import Link from "next/link";
-import { Car, Facebook, Twitter, Instagram, Linkedin } from "lucide-react";
+import { Car, Facebook, Twitter, Instagram, Linkedin, Phone, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
 export default function Footer() {
+  const phoneNumber = "237676998732";
+  const phoneLink = `tel:${phoneNumber}`;
+  const companyLocation = "Akwa, Douala, Cameroon";
+  const googleMapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(companyLocation)}`;
+
+
   return (
     <footer id="contact-footer" className="bg-accent text-accent-foreground py-12 md:py-16">
       <div className="container mx-auto grid grid-cols-1 gap-8 px-4 md:grid-cols-2 lg:grid-cols-4 md:px-6">
@@ -33,18 +39,15 @@ export default function Footer() {
           </div>
         </div>
         <div className="grid gap-2">
-          <h3 className="text-lg font-semibold font-headline">Quick Links</h3>
-          <Link href="#home" className="text-sm hover:text-primary" prefetch={false}>
-            Home
-          </Link>
+          <h3 className="text-lg font-semibold font-headline">Company</h3>
           <Link href="#services" className="text-sm hover:text-primary" prefetch={false}>
             Services
           </Link>
-          <Link href="#restaurants" className="text-sm hover:text-primary" prefetch={false}>
-            Restaurants
-          </Link>
           <Link href="/contact" className="text-sm hover:text-primary" prefetch={false}>
-            Contact
+            Contact Us
+          </Link>
+           <Link href="/#partner" className="text-sm hover:text-primary" prefetch={false}>
+            Partner with Us
           </Link>
         </div>
         <div className="grid gap-2">
@@ -60,18 +63,15 @@ export default function Footer() {
           </Link>
         </div>
         <div className="grid gap-2">
-          <h3 className="text-lg font-semibold font-headline">Newsletter</h3>
-          <p className="text-sm">
-            Subscribe to our newsletter for the latest updates and offers.
-          </p>
-          <form className="flex gap-2">
-            <Input
-              type="email"
-              placeholder="Enter your email"
-              className="flex-1 bg-background text-foreground"
-            />
-            <Button type="submit">Subscribe</Button>
-          </form>
+          <h3 className="text-lg font-semibold font-headline">Contact</h3>
+           <a href={phoneLink} className="text-sm hover:text-primary flex items-center gap-2">
+             <Phone className="h-4 w-4" />
+             <span>+{phoneNumber}</span>
+           </a>
+           <a href={googleMapsLink} target="_blank" rel="noopener noreferrer" className="text-sm hover:text-primary flex items-center gap-2">
+              <MapPin className="h-4 w-4" />
+             <span>{companyLocation}</span>
+           </a>
         </div>
       </div>
       <div className="container mx-auto mt-8 border-t border-muted pt-6 text-center text-sm">
