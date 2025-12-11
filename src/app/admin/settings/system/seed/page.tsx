@@ -1,81 +1,27 @@
+
 'use client';
 
 import { useState } from 'react';
 import { useFirestore, useUser } from '@/firebase';
-import { collection, writeBatch, doc, getDoc } from 'firebase/firestore';
+import { collection, writeBatch, doc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { useAdmin } from '@/hooks/use-admin';
-
-const restaurantsData = [
-  {
-    id: "restaurant-1",
-    name: "The Gourmet Spot",
-    location: "123 Foodie Lane",
-    rating: 4.8,
-    menuItems: [
-      { id: "item-1a", name: "Classic Cheeseburger", description: "Juicy beef patty with cheddar cheese.", price: 12.99, category: "Burgers" },
-      { id: "item-1b", name: "Truffle Fries", description: "Crispy fries with truffle oil and parmesan.", price: 7.99, category: "Sides" },
-      { id: "item-1c", name: "Chocolate Lava Cake", description: "Warm chocolate cake with a molten center.", price: 8.99, category: "Desserts" },
-    ],
-  },
-  {
-    id: "restaurant-2",
-    name: "Vegan's Delight",
-    location: "456 Green Way",
-    rating: 4.9,
-    menuItems: [
-        { id: "item-2a", name: "Quinoa Salad", description: "Healthy and refreshing quinoa salad.", price: 10.99, category: "Salads" },
-        { id: "item-2b", name: "Beyond Burger", description: "Plant-based patty on a vegan bun.", price: 14.99, category: "Burgers" },
-        { id: "item-2c", name: "Avocado Toast", description: "Smashed avocado on toasted sourdough.", price: 9.99, category: "Appetizers" },
-    ],
-  },
-  {
-    id: "restaurant-3",
-    name: "Pizza Palace",
-    location: "789 Pizza Plaza",
-    rating: 4.6,
-    menuItems: [
-        { id: "item-3a", name: "Margherita Pizza", description: "Classic tomato, mozzarella, and basil.", price: 15.99, category: "Pizza" },
-        { id: "item-3b", name: "Pepperoni Pizza", description: "Loaded with spicy pepperoni.", price: 17.99, category: "Pizza" },
-        { id: "item-3c", name: "Garlic Knots", description: "Warm and buttery garlic knots.", price: 6.99, category: "Sides" },
-    ],
-  },
-  {
-    id: "restaurant-4",
-    name: "Noodle House",
-    location: "101 Noodle Road",
-    rating: 4.7,
-    menuItems: [
-        { id: "item-4a", name: "Tonkotsu Ramen", description: "Rich pork broth with chashu pork.", price: 16.99, category: "Ramen" },
-        { id: "item-4b", name: "Spicy Miso Ramen", description: "Fiery miso broth with ground pork.", price: 17.99, category: "Ramen" },
-        { id: "item-4c", name: "Gyoza", description: "Pan-fried pork dumplings.", price: 8.99, category: "Appetizers" },
-    ],
-  },
-   {
-    id: "restaurant-5",
-    name: "Sushi Central",
-    location: "222 Sushi Street",
-    rating: 4.9,
-    menuItems: [
-        { id: "item-5a", name: "California Roll", description: "Crab, avocado, and cucumber.", price: 9.99, category: "Rolls" },
-        { id: "item-5b", name: "Spicy Tuna Roll", description: "Tuna with spicy mayo.", price: 11.99, category: "Rolls" },
-        { id: "item-5c", name: "Edamame", description: "Steamed and salted soybeans.", price: 5.99, category: "Appetizers" },
-    ],
-  },
-   {
-    id: "restaurant-6",
-    name: "Taco Fiesta",
-    location: "333 Taco Terrace",
-    rating: 4.5,
-    menuItems: [
-        { id: "item-6a", name: "Carne Asada Tacos", description: "Grilled steak tacos with salsa.", price: 4.50, category: "Tacos" },
-        { id: "item-6b", name: "Al Pastor Tacos", description: "Marinated pork with pineapple.", price: 4.00, category: "Tacos" },
-        { id: "item-6c", name: "Guacamole & Chips", description: "Freshly made guacamole and crispy chips.", price: 8.99, category: "Appetizers" },
-    ],
-  },
-];
+import { 
+  usersData, 
+  driversData, 
+  vendorsData, 
+  restaurantsData, 
+  offersData, 
+  parcelsData, 
+  ridesData, 
+  foodOrdersData,
+  busBookingsData,
+  handymenData,
+  handymanJobsData,
+  transactionsData,
+} from '@/lib/seed-data';
 
 export default function SeedPage() {
   const firestore = useFirestore();
@@ -92,7 +38,6 @@ export default function SeedPage() {
     return <p>Unauthorized.</p>;
   }
 
-
   const handleSeed = async () => {
     if (!firestore || !user) {
         toast({
@@ -106,22 +51,88 @@ export default function SeedPage() {
 
     try {
       const batch = writeBatch(firestore);
+      let totalDocs = 0;
 
-      // Seed Restaurants
-      const restaurantsCollection = collection(firestore, 'restaurants');
-      restaurantsData.forEach(restaurant => {
-        const docRef = doc(restaurantsCollection, restaurant.id);
-        batch.set(docRef, restaurant);
+      // Seed Users
+      usersData.forEach(item => {
+        batch.set(doc(firestore, 'users', item.id), item);
+        totalDocs++;
       });
 
-      // The admin setup is now handled on the /admin/setup page.
-      // This page is now only for seeding sample application data.
+      // Seed Drivers
+      driversData.forEach(item => {
+        batch.set(doc(firestore, 'drivers', item.id), item);
+        totalDocs++;
+      });
+      
+      // Seed Vendors
+      vendorsData.forEach(item => {
+        batch.set(doc(firestore, 'vendors', item.id), item);
+        totalDocs++;
+      });
+
+      // Seed Restaurants
+      restaurantsData.forEach(item => {
+        batch.set(doc(firestore, 'restaurants', item.id), item);
+        totalDocs++;
+      });
+      
+      // Seed Offers
+      offersData.forEach(item => {
+        batch.set(doc(firestore, 'offers', item.id), item);
+        totalDocs++;
+      });
+
+      // Seed Parcels
+      parcelsData.forEach(item => {
+        batch.set(doc(firestore, 'parcels', item.id), item);
+        totalDocs++;
+      });
+      
+      // Seed Handymen
+      handymenData.forEach(item => {
+        batch.set(doc(firestore, 'handymen', item.id), item);
+        totalDocs++;
+      });
+      
+      // Seed Handyman Jobs
+      handymanJobsData.forEach(item => {
+        batch.set(doc(firestore, 'handyman_jobs', item.id), item);
+        totalDocs++;
+      });
+
+      // Seed User Subcollections
+      usersData.forEach(u => {
+        // Rides for user
+        ridesData.filter(r => r.userId === u.id).forEach(ride => {
+          batch.set(doc(firestore, `users/${u.id}/rides`, ride.id), ride);
+          totalDocs++;
+        });
+
+        // Food Orders for user
+        foodOrdersData.filter(o => o.userId === u.id).forEach(order => {
+          batch.set(doc(firestore, `users/${u.id}/food_orders`, order.id), order);
+          totalDocs++;
+        });
+
+        // Bus Bookings for user
+        busBookingsData.filter(b => b.userId === u.id).forEach(booking => {
+          batch.set(doc(firestore, `users/${u.id}/bus_bookings`, booking.id), booking);
+          totalDocs++;
+        });
+
+        // Transactions for user
+        transactionsData.filter(t => t.userId === u.id).forEach(transaction => {
+          batch.set(doc(firestore, `users/${u.id}/transactions`, transaction.id), transaction);
+          totalDocs++;
+        });
+      });
 
       await batch.commit();
 
       toast({
         title: "Database Seeded!",
-        description: `${restaurantsData.length} restaurants have been added.`,
+        description: `Successfully added ${totalDocs} documents to the database.`,
       });
     } catch (error: any) {
       console.error("Error seeding database: ", error);
@@ -141,7 +152,7 @@ export default function SeedPage() {
         <CardHeader>
           <CardTitle>Seed Firestore Database</CardTitle>
           <CardDescription>
-            Click the button below to populate your Firestore database with sample restaurant data.
+            Click the button below to populate your Firestore database with sample data for all collections.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -150,7 +161,7 @@ export default function SeedPage() {
             disabled={isSeeding}
             className="w-full"
           >
-            {isSeeding ? 'Seeding...' : 'Seed Data'}
+            {isSeeding ? 'Seeding...' : 'Seed All Demo Data'}
           </Button>
         </CardContent>
       </Card>
