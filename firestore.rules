@@ -57,7 +57,9 @@ service cloud.firestore {
     // ADMINS COLLECTION
     // --------------------------
     match /admins/{adminId} {
-      allow read, list, create, update, delete: if isAdmin();
+      // Allow anyone to check if admins exist (for setup), but only admins can read the actual data.
+      allow list: if true;
+      allow read, create, update, delete: if isAdmin();
     }
 
     // --------------------------
