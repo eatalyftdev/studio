@@ -94,16 +94,16 @@ function DriverRegistrationForm() {
                 },
                 status: 'pending_approval',
                 rating: 0,
-                jobsCompleted: 0,
+                totalTrips: 0,
             };
             await setDoc(driverRef, driverData);
             
             toast({
                 title: 'Registration Successful!',
-                description: "Your application has been submitted for review.",
+                description: "Your application has been submitted for review. Redirecting to your dashboard.",
             });
 
-            router.push('/login');
+            router.push('/driver/dashboard');
 
         } catch (error: any) {
             console.error("Driver registration failed:", error);
@@ -294,5 +294,3 @@ export default function DriverRegistrationPage() {
         </Suspense>
     );
 }
-
-    
