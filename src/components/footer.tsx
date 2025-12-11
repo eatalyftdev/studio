@@ -55,7 +55,7 @@ export default function Footer() {
           <Link href="/privacy" className="text-sm hover:text-primary" prefetch={false}>
             Privacy Policy
           </Link>
-          <Link href="#" className="text-sm hover:text-primary" prefetch={false}>
+          <Link href="/cookie-policy" className="text-sm hover:text-primary" prefetch={false}>
             Cookie Policy
           </Link>
         </div>
