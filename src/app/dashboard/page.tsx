@@ -11,10 +11,8 @@ import { useEffect } from 'react';
 import { User as UserIcon } from 'lucide-react';
 import { DashboardHeader } from '@/components/dashboard/header';
 import { WalletCard } from '@/components/dashboard/wallet-card';
-import { LiveActivity } from '@/components/dashboard/live-activity';
 import { QuickAccess } from '@/components/dashboard/quick-access';
 import { PromoBanner } from '@/components/dashboard/promo-banner';
-import { RecentActivity } from '@/components/dashboard/recent-activity';
 import BottomNav from '@/components/bottom-nav';
 
 type UserProfile = {
@@ -82,10 +80,8 @@ export default function DashboardPage() {
         <DashboardHeader user={user} />
         <main className="flex flex-col gap-6 px-4 pt-2">
             <WalletCard walletBalance={userProfile?.walletBalance} points={userProfile?.points} />
-            <LiveActivity />
             <QuickAccess />
             <PromoBanner />
-            <RecentActivity />
         </main>
         <BottomNav />
     </div>
