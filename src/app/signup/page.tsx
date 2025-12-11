@@ -6,10 +6,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, sendEmailVerification, FacebookAuthProvider, OAuthProvider } from 'firebase/auth';
-import { doc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { AuthForm } from '@/components/auth-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -56,7 +55,7 @@ export default function SignupPage() {
     }
   });
 
-  const saveUserToFirestore = (user: any, additionalData: { [key: string]: any } = {}) => {
+  const saveUserToFirestore = async (user: any, additionalData: { [key: string]: any } = {}) => {
     if (!firestore) return;
     const userRef = doc(firestore, 'users', user.uid);
     const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
@@ -64,15 +63,15 @@ export default function SignupPage() {
     
     const userData = {
       id: user.uid,
-      firstName: firstName || additionalData.firstName || '',
-      lastName: lastName || additionalData.lastName || '',
+      firstName: additionalData.firstName || firstName || '',
+      lastName: additionalData.lastName || lastName || '',
       email: user.email,
-      phoneNumber: user.phoneNumber || additionalData.phoneNumber || '',
+      phoneNumber: additionalData.phoneNumber || user.phoneNumber || '',
       walletBalance: 0,
       paymentHistoryIds: [],
     };
     
-    setDocumentNonBlocking(userRef, userData, { merge: true });
+    await setDoc(userRef, userData, { merge: true });
   };
 
   const onSubmit = async (data: UserFormValue) => {
@@ -89,7 +88,7 @@ export default function SignupPage() {
 
         await sendEmailVerification(user);
 
-        saveUserToFirestore(user, { firstName: data.firstName, lastName: data.lastName, phoneNumber: data.phoneNumber });
+        await saveUserToFirestore(user, { firstName: data.firstName, lastName: data.lastName, phoneNumber: data.phoneNumber });
         
         router.push('/verify-email');
       }
@@ -109,7 +108,7 @@ export default function SignupPage() {
     try {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
-      saveUserToFirestore(user);
+      await saveUserToFirestore(user);
 
       if (user.emailVerified) {
         router.push('/dashboard');

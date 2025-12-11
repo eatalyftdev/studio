@@ -8,8 +8,7 @@ import * as z from 'zod';
 import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, FacebookAuthProvider, OAuthProvider } from 'firebase/auth';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { doc } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { doc, setDoc } from 'firebase/firestore';
 import { AuthForm } from '@/components/auth-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -43,7 +42,7 @@ export default function LoginPage() {
     },
   });
 
-  const saveUserToFirestore = (user: any) => {
+  const saveUserToFirestore = async (user: any) => {
     if (!firestore) return;
     const userRef = doc(firestore, 'users', user.uid);
     const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
@@ -59,7 +58,7 @@ export default function LoginPage() {
       paymentHistoryIds: [],
     };
     
-    setDocumentNonBlocking(userRef, userData, { merge: true });
+    await setDoc(userRef, userData, { merge: true });
   };
 
   const onSubmit = async (data: UserFormValue) => {
@@ -93,7 +92,7 @@ export default function LoginPage() {
     try {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
-      saveUserToFirestore(result.user);
+      await saveUserToFirestore(result.user);
       router.push('/dashboard');
     } catch (error: any) {
       toast({
@@ -112,7 +111,7 @@ export default function LoginPage() {
     try {
       const provider = new OAuthProvider('apple.com');
       const result = await signInWithPopup(auth, provider);
-      saveUserToFirestore(result.user);
+      await saveUserToFirestore(result.user);
       router.push('/dashboard');
     } catch (error: any) {
       toast({
@@ -131,7 +130,7 @@ export default function LoginPage() {
     try {
       const provider = new FacebookAuthProvider();
       const result = await signInWithPopup(auth, provider);
-      saveUserToFirestore(result.user);
+      await saveUserToFirestore(result.user);
       router.push('/dashboard');
     } catch (error: any) {
       toast({
