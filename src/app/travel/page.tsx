@@ -16,7 +16,7 @@ import {
   PlaneTakeoff,
   BedDouble,
   ArrowUpDown,
-  PlaneLand,
+  PlaneLanding,
   Calendar,
   Users,
   Check,
@@ -137,7 +137,7 @@ export default function TravelPage() {
                     </Button>
                  </div>
                  <div className="relative group">
-                    <PlaneLand className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground"/>
+                    <PlaneLanding className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground"/>
                     <div className="absolute left-12 top-1/2 -translate-y-1/2 h-6 w-[1px] bg-border"></div>
                     <Input className="pl-14 pr-16 py-6 text-base font-semibold rounded-2xl" placeholder="To where?" defaultValue="JFK New York"/>
                     <div className="absolute inset-y-0 right-4 flex items-center">
@@ -248,3 +248,5 @@ export default function TravelPage() {
     </div>
   );
 }
+
+    
