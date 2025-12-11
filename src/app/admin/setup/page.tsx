@@ -6,9 +6,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc } from 'firebase/firestore';
-import { useAuth, useFirestore } from '@/firebase';
-import { useAdmin } from '@/hooks/use-admin';
+import { doc, setDoc } from 'firebase/firestore';
+import { useAuth, useFirestore, useAdmin } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,9 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import { Car } from 'lucide-react';
 import Link from 'next/link';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
-
 
 const formSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -82,10 +79,10 @@ export default function AdminSetupPage() {
 
       toast({
         title: 'Admin Account Created',
-        description: 'You can now log in with your new credentials.',
+        description: 'Redirecting you to the dashboard...',
       });
 
-      router.push('/admin/login');
+      router.push('/admin/dashboard');
 
     } catch (error: any) {
       console.error('Admin setup failed:', error);
