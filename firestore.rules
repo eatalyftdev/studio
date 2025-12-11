@@ -22,13 +22,16 @@ service cloud.firestore {
     // USERS COLLECTION
     // --------------------------
     match /users/{userId} {
-      allow read, create, update: if isOwner(userId);
+      allow read, update: if isOwner(userId);
+      allow create: if request.auth != null;
       allow get, update, delete: if isAdmin();
 
       // Subcollections: rides, transactions, parcels, etc.
       match /{subcollection}/{docId} {
-        // Allow owner or admin to read/write/delete their own subcollections
-        allow read, write: if isOwner(userId) || isAdmin();
+        // Allow owner to perform all actions on their own subcollections.
+        allow read, write, delete: if isOwner(userId);
+        // Allow admin to read and manage user subcollections.
+        allow read, list, update, delete: if isAdmin();
       }
     }
 
