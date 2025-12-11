@@ -23,7 +23,7 @@ const navLinks = [
   { href: "/#services", label: "Services" },
   { href: "/#restaurants", label: "Restaurants" },
   { href: "/#offers", label: "Offers" },
-  { href: "/#contact", label: "Contact" },
+  { href: "/contact", label: "Contact" },
 ];
 
 function ThemeToggleButton() {
@@ -95,10 +95,10 @@ export default function Header() {
       )}
     >
       <div className="container mx-auto flex h-20 items-center justify-between px-4 md:px-6">
-        <Link href="/#home" className="flex items-center gap-2" prefetch={false}>
-          <Car className="h-8 w-8 text-primary" />
-          <span className="text-2xl font-bold font-headline text-foreground">
-            Eatalyft Horizon
+        <Link href="/#home" className="flex items-center gap-2 group" prefetch={false}>
+          <Car className="h-8 w-8 text-primary transition-transform duration-300 group-hover:rotate-[15deg] group-hover:scale-110" />
+          <span className="text-2xl font-bold font-headline text-foreground transition-colors duration-300 group-hover:text-primary">
+            Eatalyft
           </span>
         </Link>
         <nav className="hidden items-center gap-6 md:flex">
@@ -106,10 +106,11 @@ export default function Header() {
             <Link
               key={link.href}
               href={link.href}
-              className="text-sm font-medium transition-colors hover:text-primary"
+              className="text-sm font-medium transition-colors hover:text-primary relative group"
               prefetch={false}
             >
               {link.label}
+              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
             </Link>
           ))}
         </nav>
@@ -175,7 +176,7 @@ export default function Header() {
               >
                 <Car className="h-8 w-8 text-primary" />
                 <span className="text-2xl font-bold font-headline">
-                  Eatalyft Horizon
+                  Eatalyft
                 </span>
               </Link>
               <nav className="flex flex-col gap-4">

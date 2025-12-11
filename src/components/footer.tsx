@@ -5,13 +5,13 @@ import { Button } from "@/components/ui/button";
 
 export default function Footer() {
   return (
-    <footer id="contact" className="bg-accent text-accent-foreground py-12 md:py-16">
+    <footer id="contact-footer" className="bg-accent text-accent-foreground py-12 md:py-16">
       <div className="container mx-auto grid grid-cols-1 gap-8 px-4 md:grid-cols-2 lg:grid-cols-4 md:px-6">
         <div className="flex flex-col gap-4">
           <Link href="#" className="flex items-center gap-2" prefetch={false}>
             <Car className="h-8 w-8 text-primary" />
             <span className="text-2xl font-bold font-headline">
-              Eatalyft Horizon
+              Eatalyft
             </span>
           </Link>
           <p className="text-sm">
@@ -43,8 +43,8 @@ export default function Footer() {
           <Link href="#restaurants" className="text-sm hover:text-primary" prefetch={false}>
             Restaurants
           </Link>
-          <Link href="#offers" className="text-sm hover:text-primary" prefetch={false}>
-            Offers
+          <Link href="/contact" className="text-sm hover:text-primary" prefetch={false}>
+            Contact
           </Link>
         </div>
         <div className="grid gap-2">
@@ -75,7 +75,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="container mx-auto mt-8 border-t border-muted pt-6 text-center text-sm">
-        © {new Date().getFullYear()} Eatalyft Horizon. All rights reserved.
+        © {new Date().getFullYear()} Eatalyft Technologies. All rights reserved.
       </div>
     </footer>
   );
