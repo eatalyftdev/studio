@@ -1,32 +1,72 @@
+'use client';
+
 import { Star } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { collection, query, orderBy, limit } from "firebase/firestore";
 
-const reviews = [
-  {
-    name: "Sarah J.",
-    handle: "@sarah_j",
-    avatar: "https://i.pravatar.cc/150?u=a042581f4e29026024d",
-    rating: 5,
-    review: "Eatalyft is a game-changer! I use it for everything from my morning commute to late-night food cravings. So convenient!",
-  },
-  {
-    name: "Mike T.",
-    handle: "@miket",
-    avatar: "https://i.pravatar.cc/150?u=a042581f4e29026704d",
-    rating: 5,
-    review: "The parcel service is incredibly fast and reliable. I sent a gift to my sister across the country and it arrived the next day. Highly recommend!",
-  },
-  {
-    name: "Chen W.",
-    handle: "@chenw",
-    avatar: "https://i.pravatar.cc/150?u=a04258114e29026702d",
-    rating: 4,
-    review: "Great selection of restaurants and the discounts are a nice bonus. The app is easy to use and the drivers are always friendly.",
-  },
-];
+type Review = {
+  id: string;
+  userName: string;
+  userAvatar?: string;
+  rating: number;
+  comment: string;
+  createdAt: any;
+};
+
+function ReviewCard({ review }: { review: Review }) {
+  const getInitials = (name: string) => {
+    const names = name.split(' ');
+    const first = names[0] ? names[0].charAt(0) : '';
+    const last = names.length > 1 && names[names.length - 1] ? names[names.length - 1].charAt(0) : '';
+    return `${first}${last}`.toUpperCase();
+  };
+
+  return (
+    <Card className="flex flex-col">
+      <CardHeader>
+        <div className="flex items-center gap-4">
+          <Avatar>
+            <AvatarImage src={review.userAvatar} alt={review.userName} />
+            <AvatarFallback>{getInitials(review.userName)}</AvatarFallback>
+          </Avatar>
+          <div>
+            <p className="font-semibold">{review.userName}</p>
+            <p className="text-sm text-muted-foreground">
+              {review.createdAt ? new Date(review.createdAt.seconds * 1000).toLocaleDateString() : 'Just now'}
+            </p>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="flex-1 flex flex-col justify-between">
+        <p className="text-muted-foreground mb-4">"{review.comment}"</p>
+        <div className="flex items-center gap-1">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Star
+              key={i}
+              className={`h-5 w-5 ${
+                i < review.rating ? "text-yellow-400 fill-yellow-400" : "text-muted-foreground"
+              }`}
+            />
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 
 export default function ReviewsSection() {
+  const firestore = useFirestore();
+  const reviewsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'reviews'), orderBy('createdAt', 'desc'), limit(3));
+  }, [firestore]);
+
+  const { data: reviews, isLoading } = useCollection<Review>(reviewsQuery);
+
+
   return (
     <section id="reviews" className="py-16 lg:py-24 bg-background">
       <div className="container mx-auto px-4 md:px-6">
@@ -39,35 +79,13 @@ export default function ReviewsSection() {
           </p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {reviews.map((review) => (
-            <Card key={review.name} className="flex flex-col">
-              <CardHeader>
-                <div className="flex items-center gap-4">
-                  <Avatar>
-                    <AvatarImage src={review.avatar} alt={review.name} />
-                    <AvatarFallback>{review.name.charAt(0)}</AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p className="font-semibold">{review.name}</p>
-                    <p className="text-sm text-muted-foreground">{review.handle}</p>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="flex-1 flex flex-col justify-between">
-                <p className="text-muted-foreground mb-4">"{review.review}"</p>
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star
-                      key={i}
-                      className={`h-5 w-5 ${
-                        i < review.rating ? "text-yellow-400 fill-yellow-400" : "text-muted-foreground"
-                      }`}
-                    />
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+          {isLoading && Array.from({length: 3}).map((_, i) => <Card key={i} className="h-64 animate-pulse bg-muted"/>)}
+          {reviews && reviews.map((review) => (
+            <ReviewCard key={review.id} review={review} />
           ))}
+           {!isLoading && reviews?.length === 0 && (
+            <p className="col-span-3 text-center text-muted-foreground">No reviews yet. Be the first to leave one!</p>
+           )}
         </div>
       </div>
     </section>

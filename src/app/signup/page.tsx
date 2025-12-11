@@ -24,6 +24,7 @@ const formSchema = z
     firstName: z.string().min(1, 'First name is required'),
     lastName: z.string().min(1, 'Last name is required'),
     email: z.string().email({ message: 'Please enter a valid email.' }),
+    phoneNumber: z.string().min(1, 'Phone number is required'),
     password: z.string().min(8, 'Password must be at least 8 characters.'),
     confirmPassword: z.string(),
   })
@@ -44,6 +45,14 @@ export default function SignupPage() {
 
   const form = useForm<UserFormValue>({
     resolver: zodResolver(formSchema),
+    defaultValues: {
+      firstName: '',
+      lastName: '',
+      email: '',
+      phoneNumber: '',
+      password: '',
+      confirmPassword: '',
+    }
   });
 
   const onSubmit = async (data: UserFormValue) => {
@@ -63,7 +72,7 @@ export default function SignupPage() {
           firstName: data.firstName,
           lastName: data.lastName,
           email: data.email,
-          phoneNumber: '',
+          phoneNumber: data.phoneNumber,
           walletBalance: 0,
           paymentHistoryIds: [],
         };
@@ -179,6 +188,19 @@ export default function SignupPage() {
                     <FormLabel>Email</FormLabel>
                     <FormControl>
                       <Input placeholder="name@example.com" {...field} disabled={loading || googleLoading}/>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+               <FormField
+                control={form.control}
+                name="phoneNumber"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Phone Number</FormLabel>
+                    <FormControl>
+                      <Input placeholder="+1234567890" {...field} disabled={loading || googleLoading}/>
                     </FormControl>
                     <FormMessage />
                   </FormItem>

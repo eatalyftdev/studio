@@ -251,6 +251,19 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    /**
+     * @description Controls access to user reviews.
+     * @path /reviews/{reviewId}
+     * @allow (get, list) Any user, authenticated or not, can read reviews.
+     * @allow (create) An authenticated user can create a review.
+     * @principle Reviews are public, but only authenticated users can write them.
+     */
+    match /reviews/{reviewId} {
+        allow get, list: if true;
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow update, delete: if isExistingOwner(request.resource.data.userId);
+    }
+
     // ----------------------------------------------------------------------
     // Driver Profile Rules
     // ----------------------------------------------------------------------

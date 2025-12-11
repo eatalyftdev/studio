@@ -642,6 +642,53 @@
         "price",
         "category"
       ]
+    },
+    "Review": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Review",
+      "type": "object",
+      "description": "Represents a user review for a service (e.g., restaurant, driver).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Review entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who wrote the review."
+        },
+        "userName": {
+          "type": "string",
+          "description": "The name of the user who wrote the review."
+        },
+        "userAvatar": {
+            "type": "string",
+            "description": "URL for the user's avatar image."
+        },
+        "rating": {
+          "type": "number",
+          "description": "The rating given by the user (e.g., 1-5)."
+        },
+        "comment": {
+          "type": "string",
+          "description": "The review comment."
+        },
+        "targetId": {
+          "type": "string",
+          "description": "The ID of the item being reviewed (e.g., restaurantId, driverId)."
+        },
+        "targetType": {
+          "type": "string",
+          "description": "The type of item being reviewed.",
+          "enum": ["restaurant", "driver", "app"]
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "The date the review was submitted.",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "userName", "rating", "comment", "targetId", "targetType", "createdAt"]
     }
   },
   "auth": {
@@ -913,6 +960,22 @@
             {
               "name": "driverId",
               "description": "The unique ID of the driver."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/reviews/{reviewId}",
+        "definition": {
+          "entityName": "Review",
+          "schema": {
+            "$ref": "#/backend/entities/Review"
+          },
+          "description": "Stores user reviews. Publicly readable.",
+          "params": [
+            {
+              "name": "reviewId",
+              "description": "The unique ID of the review."
             }
           ]
         }

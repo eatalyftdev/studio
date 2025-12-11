@@ -8,7 +8,7 @@ import BottomNav from '@/components/bottom-nav';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { LogOut, ChevronRight, User as UserIcon, History, Settings, LifeBuoy, Wallet } from 'lucide-react';
+import { LogOut, ChevronRight, User as UserIcon, History, Settings, LifeBuoy, Wallet, Star } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ProfilePage() {
@@ -44,6 +44,7 @@ export default function ProfilePage() {
     { label: 'Edit Profile', href: '/profile/edit', icon: UserIcon },
     { label: 'Payment & Wallet', href: '/profile/wallet', icon: Wallet },
     { label: 'Order History', href: '/profile/history', icon: History },
+    { label: 'Leave a Review', href: '/profile/review', icon: Star },
     { label: 'Settings', href: '/profile/settings', icon: Settings },
     { label: 'Help & Support', href: '/profile/support', icon: LifeBuoy },
   ];
