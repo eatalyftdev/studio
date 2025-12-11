@@ -47,7 +47,7 @@ function DriverRegistrationForm() {
     const { toast } = useToast();
     const [loading, setLoading] = useState(false);
 
-    const defaultVehicle = searchParams.get('vehicle') || 'car';
+    const defaultVehicle = searchParams.get('vehicle') || 'lyftgo';
 
     const form = useForm<DriverFormValue>({
         resolver: zodResolver(formSchema),
@@ -133,11 +133,11 @@ function DriverRegistrationForm() {
                 </div>
                 <div className="px-4 pb-4 max-w-lg mx-auto w-full">
                     <div className="flex justify-between items-center mb-2">
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Step 1 of 2</p>
-                        <p className="text-xs font-bold text-primary">50%</p>
+                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Step 2 of 2</p>
+                        <p className="text-xs font-bold text-primary">100%</p>
                     </div>
                     <div className="h-1.5 w-full bg-secondary rounded-full overflow-hidden">
-                        <div className="h-full bg-primary rounded-full shadow-[0_0_10px_rgba(242,13,13,0.5)]" style={{ width: '50%' }}></div>
+                        <div className="h-full bg-primary rounded-full shadow-[0_0_10px_rgba(242,13,13,0.5)]" style={{ width: '100%' }}></div>
                     </div>
                 </div>
             </header>
@@ -145,10 +145,9 @@ function DriverRegistrationForm() {
             <main className="flex-1 flex flex-col px-4 pt-6 max-w-lg mx-auto w-full">
                 <div className="mb-8">
                     <h1 className="text-3xl md:text-4xl font-bold leading-tight tracking-tight mb-2">
-                        Become a Partner<br/>
-                        <span className="text-primary">with EATALYFT</span>
+                        Complete Your Profile
                     </h1>
-                    <p className="text-muted-foreground font-body text-sm">Complete your registration to join the fleet.</p>
+                    <p className="text-muted-foreground font-body text-sm">Provide your details to start driving with EATALYFT.</p>
                 </div>
                 
                 <Form {...form}>
@@ -224,18 +223,10 @@ function DriverRegistrationForm() {
                             <FormField control={form.control} name="vehicleType" render={({ field }) => (
                                 <FormItem>
                                 <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="grid grid-cols-3 gap-3">
-                                    {vehicleTypes.map(type => (
-                                        <FormItem key={type.id}>
-                                            <FormControl>
-                                                <Label className={cn("cursor-pointer relative flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all h-24", form.watch('vehicleType') === type.id ? 'border-primary bg-primary/10 shadow-[0_0_15px_rgba(242,13,13,0.15)]' : 'border-border bg-card hover:border-primary/50')}>
-                                                    <RadioGroupItem value={type.id} className="sr-only"/>
-                                                    <type.icon className={cn("text-3xl mb-1", form.watch('vehicleType') === type.id ? 'text-primary' : 'text-muted-foreground')} />
-                                                    <span className={cn("text-xs font-bold", form.watch('vehicleType') === type.id ? 'text-primary' : 'text-muted-foreground')}>{type.label}</span>
-                                                    {form.watch('vehicleType') === type.id && <div className="absolute top-2 right-2 size-2 rounded-full bg-primary shadow-[0_0_5px_rgba(242,13,13,0.8)]"></div>}
-                                                </Label>
-                                            </FormControl>
-                                        </FormItem>
-                                    ))}
+                                    {/* The vehicleType is now controlled by the form state, but its default comes from the URL param */}
+                                    <Label className={cn("cursor-pointer relative flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all h-24", form.watch('vehicleType') === 'car' ? 'border-primary bg-primary/10' : 'border-border bg-card')}>Car</Label>
+                                    <Label className={cn("cursor-pointer relative flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all h-24", form.watch('vehicleType') === 'scooter' ? 'border-primary bg-primary/10' : 'border-border bg-card')}>Scooter</Label>
+                                    <Label className={cn("cursor-pointer relative flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all h-24", form.watch('vehicleType') === 'drone' ? 'border-primary bg-primary/10' : 'border-border bg-card')}>Drone</Label>
                                 </RadioGroup>
                                  <FormMessage />
                                  </FormItem>
@@ -268,15 +259,17 @@ function DriverRegistrationForm() {
                             )}/>
                         </div>
                         
-                        <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-background via-background to-transparent z-40">
-                            <div className="max-w-lg mx-auto w-full flex flex-col gap-3">
-                                <Button type="submit" className="w-full h-auto py-4 rounded-xl text-lg font-bold gap-2 group shadow-[0_4px_14px_0_rgba(242,13,13,0.39)]">
-                                    <span>IGNITE ENGINE</span>
-                                    <ArrowLeft className="h-5 w-5 rotate-180 group-hover:translate-x-1 transition-transform" />
-                                </Button>
-                                <p className="text-center text-xs text-muted-foreground">
-                                    Already have an account? <Link href="/login" className="text-primary hover:underline font-semibold">Log in</Link>
-                                </p>
+                        <div className="pt-24">
+                            <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-background via-background to-transparent z-40">
+                                <div className="max-w-lg mx-auto w-full flex flex-col gap-3">
+                                    <Button type="submit" className="w-full h-auto py-4 rounded-xl text-lg font-bold gap-2 group shadow-[0_4px_14px_0_rgba(242,13,13,0.39)]">
+                                        <span>IGNITE ENGINE</span>
+                                        <ArrowLeft className="h-5 w-5 rotate-180 group-hover:translate-x-1 transition-transform" />
+                                    </Button>
+                                    <p className="text-center text-xs text-muted-foreground">
+                                        Already have an account? <Link href="/login" className="text-primary hover:underline font-semibold">Log in</Link>
+                                    </p>
+                                </div>
                             </div>
                         </div>
 
@@ -295,5 +288,3 @@ export default function DriverRegistrationPage() {
         </Suspense>
     );
 }
-
-    

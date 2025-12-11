@@ -4,23 +4,23 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
-import { ArrowLeft, ArrowRight, Car, Bike, Wallet, Route, Check } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Car, Briefcase, GraduationCap, Gem, Check, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
-const vehicleTypes = [
-    { id: 'car', label: 'Smart Car', icon: Car },
-    { id: 'bike', label: 'E-Bike', icon: Bike },
-    { id: 'scooter', label: 'Scooter', icon: Bike },
-]
+const rideClasses = [
+  { id: 'lyftgo', name: 'LyftGo', icon: Car, imageId: 'vehicle-lyftgo', seats: '1-4' },
+  { id: 'business', name: 'Lyft Business', icon: Briefcase, imageId: 'vehicle-business', seats: '1-3' },
+  { id: 'student', name: 'Lyft Student', icon: GraduationCap, imageId: 'vehicle-student', seats: '1-2' },
+  { id: 'premium', name: 'Lyft Premium', icon: Gem, imageId: 'vehicle-premium', seats: '1-3' },
+];
 
 export default function DriverOnboardingPage() {
     const router = useRouter();
-    const [vehicle, setVehicle] = useState('car');
+    const [vehicle, setVehicle] = useState('lyftgo');
     const heroImage = PlaceHolderImages.find(img => img.id === 'driver-onboarding-hero');
 
     const handleNext = () => {
@@ -70,55 +70,46 @@ export default function DriverOnboardingPage() {
                     Drive the Future <br/> <span className="text-primary">with EATALYFT</span>
                 </h1>
                 <p className="text-muted-foreground text-base font-normal leading-relaxed pt-3">
-                    Smart routing, instant payouts, and zero hassle. Join the next generation of urban mobility today.
+                    Choose your ride category and start earning on your terms. Join the next generation of urban mobility today.
                 </p>
             </div>
             
-            {/* Benefits Grid */}
-            <div className="grid grid-cols-2 gap-3 px-4 py-6">
-                <div className="flex flex-col gap-2 p-4 rounded-xl bg-secondary border border-border shadow-sm">
-                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                        <Wallet className="text-primary" />
-                    </div>
-                    <span className="font-bold text-sm">Instant Pay</span>
-                    <span className="text-muted-foreground text-xs">Cash out daily</span>
-                </div>
-                <div className="flex flex-col gap-2 p-4 rounded-xl bg-secondary border border-border shadow-sm">
-                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                        <Route className="text-primary" />
-                    </div>
-                    <span className="font-bold text-sm">Smart Routes</span>
-                    <span className="text-muted-foreground text-xs">AI-optimized paths</span>
-                </div>
-            </div>
-
             {/* Vehicle Selection Form */}
-            <div className="flex-1 px-4 pb-8 flex flex-col gap-4">
-                <h3 className="font-bold text-lg">Select Vehicle Type</h3>
-                <RadioGroup value={vehicle} onValueChange={setVehicle} className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
-                     {vehicleTypes.map((type) => (
-                        <RadioGroupItem key={type.id} value={type.id} className="sr-only" />
-                     ))}
-                     {vehicleTypes.map((type) => {
-                         const isSelected = vehicle === type.id;
+            <div className="flex-1 px-4 py-6 flex flex-col gap-4">
+                <h3 className="font-bold text-lg">Select Your Ride Category</h3>
+                <div className="grid grid-cols-2 gap-3">
+                     {rideClasses.map((ride) => {
+                         const isSelected = vehicle === ride.id;
+                         const rideImage = PlaceHolderImages.find(img => img.id === ride.imageId);
                          return (
-                            <Label key={type.id} className="cursor-pointer relative group flex-shrink-0">
+                            <Label key={ride.id} className="cursor-pointer relative group" onClick={() => setVehicle(ride.id)}>
                                 <div className={cn(
-                                    "w-28 h-32 rounded-xl border flex flex-col items-center justify-center gap-2 transition-all",
-                                    isSelected ? 'bg-primary/10 border-2 border-primary text-primary' : 'bg-secondary border-border text-muted-foreground hover:border-primary/50'
+                                    "rounded-xl border-2 p-3 flex flex-col justify-between h-40 transition-all",
+                                    isSelected ? 'bg-primary/10 border-primary shadow-[0_0_20px_rgba(242,13,13,0.15)]' : 'bg-secondary border-border hover:border-primary/50'
                                 )}>
-                                    <type.icon className="text-3xl" />
-                                    <span className="text-sm font-bold">{type.label}</span>
+                                    <div className="flex justify-between items-start">
+                                        <div className="flex flex-col">
+                                            <ride.icon className={cn("h-6 w-6 mb-1", isSelected ? 'text-primary' : 'text-muted-foreground')} />
+                                            <span className={cn("font-bold", isSelected ? 'text-foreground' : 'text-muted-foreground')}>{ride.name}</span>
+                                        </div>
+                                        <div className={cn("flex items-center gap-1 text-xs font-medium", isSelected ? 'text-foreground' : 'text-muted-foreground')}>
+                                           <User className="h-3 w-3" />
+                                           {ride.seats}
+                                        </div>
+                                    </div>
+                                    <div className="w-full h-16 bg-contain bg-center bg-no-repeat mt-2" 
+                                        style={{ backgroundImage: `url(${rideImage?.imageUrl})`, filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.5))' }}>
+                                    </div>
                                 </div>
                                 {isSelected && (
-                                    <div className="absolute top-2 right-2 w-4 h-4 rounded-full bg-white text-primary flex items-center justify-center">
-                                        <Check className="text-[10px] font-bold" />
+                                    <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center border-2 border-background">
+                                        <Check className="h-3 w-3" />
                                     </div>
                                 )}
                             </Label>
                          )
                      })}
-                </RadioGroup>
+                </div>
             </div>
             
              {/* Footer / CTA */}
