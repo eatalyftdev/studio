@@ -11,14 +11,14 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { ArrowLeft, HelpCircle, Sparkles, ChildCare, CheckCircle, Star, Iron, Pets, CookingPot, Shirt, Calendar, ArrowRight } from 'lucide-react';
+import { ArrowLeft, HelpCircle, Sparkles, Baby, CheckCircle, Star, Iron, Pets, CookingPot, Shirt, Calendar, ArrowRight } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const serviceTypes = [
     { id: 'cleaning', label: 'Cleaning', icon: Sparkles },
-    { id: 'nanny', label: 'Nanny', icon: ChildCare }
+    { id: 'nanny', label: 'Nanny', icon: Baby }
 ];
 
 const specialRequirements = [
