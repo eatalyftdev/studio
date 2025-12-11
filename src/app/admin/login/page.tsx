@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, User } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,6 +28,7 @@ type UserFormValue = z.infer<typeof formSchema>;
 export default function AdminLoginPage() {
   const router = useRouter();
   const auth = useAuth();
+  const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
@@ -49,6 +51,29 @@ export default function AdminLoginPage() {
     return <LoadingSpinner />;
   }
 
+  const handleLoginSuccess = async (user: User) => {
+    if (!firestore) return;
+
+    // Check if the user is an admin first
+    const adminDocRef = doc(firestore, 'admins', user.uid);
+    const adminDocSnap = await getDoc(adminDocRef);
+    if (adminDocSnap.exists()) {
+      router.push('/admin/dashboard');
+      return;
+    }
+
+    // If not an admin, check if they are a driver
+    const driverDocRef = doc(firestore, 'drivers', user.uid);
+    const driverDocSnap = await getDoc(driverDocRef);
+    if (driverDocSnap.exists()) {
+      router.push('/driver/dashboard');
+      return;
+    }
+    
+    // Otherwise, redirect to the standard user dashboard
+    router.push('/dashboard');
+  };
+
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
     
@@ -63,8 +88,8 @@ export default function AdminLoginPage() {
     }
 
     try {
-      await signInWithEmailAndPassword(auth, data.email, data.password);
-      router.push('/admin/dashboard');
+      const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+      await handleLoginSuccess(userCredential.user);
     } catch (error: any) {
        toast({
           variant: 'destructive',

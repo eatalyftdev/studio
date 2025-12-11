@@ -5,10 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, FacebookAuthProvider, OAuthProvider } from 'firebase/auth';
+import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, FacebookAuthProvider, OAuthProvider, User } from 'firebase/auth';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { AuthForm } from '@/components/auth-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -42,23 +42,43 @@ export default function LoginPage() {
     },
   });
 
+  const handleLoginSuccess = async (user: User) => {
+    if (!firestore) return;
+
+    // Check if the user is a driver
+    const driverDocRef = doc(firestore, 'drivers', user.uid);
+    const driverDocSnap = await getDoc(driverDocRef);
+    if (driverDocSnap.exists()) {
+      router.push('/driver/dashboard');
+      return;
+    }
+    
+    // Otherwise, redirect to the standard user dashboard
+    router.push('/dashboard');
+  };
+
   const saveUserToFirestore = async (user: any) => {
     if (!firestore) return;
     const userRef = doc(firestore, 'users', user.uid);
-    const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
-    const lastName = lastNameParts.join(' ');
-    
-    const userData = {
-      id: user.uid,
-      firstName: firstName,
-      lastName: lastName,
-      email: user.email,
-      phoneNumber: user.phoneNumber || '',
-      walletBalance: 0,
-      paymentHistoryIds: [],
-    };
-    
-    await setDoc(userRef, userData, { merge: true });
+    const userSnap = await getDoc(userRef);
+
+    // Only create a new user doc if one doesn't exist
+    if (!userSnap.exists()) {
+      const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
+      const lastName = lastNameParts.join(' ');
+      
+      const userData = {
+        id: user.uid,
+        firstName: firstName,
+        lastName: lastName,
+        email: user.email,
+        phoneNumber: user.phoneNumber || '',
+        walletBalance: 0,
+        paymentHistoryIds: [],
+      };
+      
+      await setDoc(userRef, userData, { merge: true });
+    }
   };
 
   const onSubmit = async (data: UserFormValue) => {
@@ -73,8 +93,8 @@ export default function LoginPage() {
         return;
     }
     try {
-      await signInWithEmailAndPassword(auth, data.email, data.password);
-      router.push('/dashboard');
+      const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+      await handleLoginSuccess(userCredential.user);
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -93,7 +113,7 @@ export default function LoginPage() {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
       await saveUserToFirestore(result.user);
-      router.push('/dashboard');
+      await handleLoginSuccess(result.user);
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -112,7 +132,7 @@ export default function LoginPage() {
       const provider = new OAuthProvider('apple.com');
       const result = await signInWithPopup(auth, provider);
       await saveUserToFirestore(result.user);
-      router.push('/dashboard');
+      await handleLoginSuccess(result.user);
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -131,7 +151,7 @@ export default function LoginPage() {
       const provider = new FacebookAuthProvider();
       const result = await signInWithPopup(auth, provider);
       await saveUserToFirestore(result.user);
-      router.push('/dashboard');
+      await handleLoginSuccess(result.user);
     } catch (error: any) {
       toast({
         variant: 'destructive',
