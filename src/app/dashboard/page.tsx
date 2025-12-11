@@ -17,6 +17,7 @@ import {
   Wallet,
   ShoppingCart,
   MapPin,
+  Star,
 } from 'lucide-react';
 import Link from 'next/link';
 import BottomNav from '@/components/bottom-nav';
@@ -30,9 +31,11 @@ import {
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useMemoFirebase } from '@/firebase/provider';
-import { collection, query } from 'firebase/firestore';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
 import { useEffect, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
+
 
 function OffersCarousel() {
   const firestore = useFirestore();
@@ -44,7 +47,7 @@ function OffersCarousel() {
   const { data: offers, isLoading } = useCollection(offersQuery);
 
   if (isLoading) {
-    return <div className="h-56 w-full animate-pulse rounded-lg bg-muted"></div>;
+    return <div className="h-56 w-full animate-pulse rounded-lg bg-muted mb-8"></div>;
   }
   
   if (!offers || offers.length === 0) {
@@ -90,6 +93,80 @@ function OffersCarousel() {
     </Carousel>
   );
 }
+
+function RestaurantsCarousel() {
+  const firestore = useFirestore();
+  const restaurantsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'restaurants'), orderBy('rating', 'desc'), limit(6));
+  }, [firestore]);
+  
+  const { data: restaurants, isLoading } = useCollection(restaurantsQuery);
+
+  if (isLoading) {
+    return <div className="h-72 w-full animate-pulse rounded-lg bg-muted"></div>
+  }
+
+  if (!restaurants || restaurants.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="mb-8">
+       <h2 className="text-xl font-bold font-headline mb-4">Top Rated Restaurants</h2>
+        <Carousel
+          opts={{
+            align: "start",
+            loop: true,
+          }}
+          className="w-full"
+        >
+          <CarouselContent>
+            {restaurants.map((restaurant) => {
+              const image = PlaceHolderImages.find((img) => img.id === restaurant.id) ?? PlaceHolderImages[1];
+              return (
+                <CarouselItem key={restaurant.id} className="md:basis-1/2 lg:basis-1/3">
+                  <div className="p-1">
+                     <Link href={`/food/${restaurant.id}`}>
+                      <Card className="overflow-hidden group">
+                        <CardContent className="p-0">
+                          <div className="relative">
+                            {image && (
+                              <Image
+                                src={image.imageUrl}
+                                alt={restaurant.name}
+                                width={600}
+                                height={400}
+                                className="object-cover w-full h-48 transition-transform duration-300 group-hover:scale-105"
+                                data-ai-hint={image.imageHint}
+                              />
+                            )}
+                          </div>
+                          <div className="p-4">
+                            <h3 className="font-bold truncate">
+                              {restaurant.name}
+                            </h3>
+                            <div className="flex items-center gap-2 mt-1">
+                              <Star className="h-5 w-5 text-yellow-400 fill-yellow-400" />
+                              <span className="font-semibold">{restaurant.rating}</span>
+                              <span className="text-sm text-muted-foreground">({Math.floor(Math.random() * 200) + 50}+)</span>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                     </Link>
+                  </div>
+                </CarouselItem>
+              );
+            })}
+          </CarouselContent>
+          <CarouselPrevious className="ml-12" />
+          <CarouselNext className="mr-12" />
+        </Carousel>
+    </div>
+  )
+}
+
 
 function GeolocationDisplay() {
   const [location, setLocation] = useState('Fetching location...');
@@ -181,6 +258,8 @@ export default function DashboardPage() {
 
           
           <OffersCarousel />
+          
+          <RestaurantsCarousel />
 
           <div className="mb-6">
             <h2 className="text-xl font-bold font-headline mb-4">Services</h2>
