@@ -53,6 +53,10 @@
           "format": "email",
           "description": "The driver's email address."
         },
+        "phoneNumber": {
+            "type": "string",
+            "description": "The driver's mobile phone number."
+        },
         "vehicleDetails": {
           "type": "string",
           "description": "Information about the driver's vehicle."
@@ -62,7 +66,8 @@
         "id",
         "firstName",
         "lastName",
-        "email"
+        "email",
+        "phoneNumber"
       ]
     },
     "Admin": {
@@ -433,3 +438,5 @@
     }
   }
 }
+
+    
