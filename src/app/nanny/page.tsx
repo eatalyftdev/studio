@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useMemo } from 'react';
@@ -11,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { ArrowLeft, HelpCircle, Sparkles, Baby, CheckCircle, Star, Pets, CookingPot, Shirt, Calendar, ArrowRight } from 'lucide-react';
+import { ArrowLeft, HelpCircle, Sparkles, Baby, CheckCircle, Star, PawPrint, ChefHat, Shirt, Calendar, ArrowRight } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -30,8 +29,8 @@ const specialRequirements = [
     { id: 'deep-clean', label: 'Deep Clean', icon: Sparkles, service: 'cleaning' },
     { id: 'ironing', label: 'Ironing', icon: Iron, service: 'cleaning' },
     { id: 'laundry', label: 'Laundry', icon: Shirt, service: 'cleaning' },
-    { id: 'pet-friendly', label: 'Pet Friendly', icon: Pets, service: 'nanny' },
-    { id: 'cooking', label: 'Cooking', icon: CookingPot, service: 'nanny' },
+    { id: 'pet-friendly', label: 'Pet Friendly', icon: PawPrint, service: 'nanny' },
+    { id: 'cooking', label: 'Cooking', icon: ChefHat, service: 'nanny' },
 ];
 
 const timeSlots = ['09:00', '10:00', '11:00', '13:00'];
@@ -236,6 +235,4 @@ export default function NannyPage() {
             </div>
         </div>
     );
-}
-
     
