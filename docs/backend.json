@@ -105,6 +105,18 @@
         "vehicleType": {
           "type": "string",
           "description": "The type of vehicle the driver uses (e.g., car, motorcycle)."
+        },
+        "isVerified": {
+            "type": "boolean",
+            "description": "Indicates if the driver has been verified."
+        },
+        "currentLocation": {
+            "type": "object",
+            "description": "The driver's real-time geographical location.",
+            "properties": {
+                "latitude": { "type": "number" },
+                "longitude": { "type": "number" }
+            }
         }
       },
       "required": [

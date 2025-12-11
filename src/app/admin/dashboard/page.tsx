@@ -29,8 +29,8 @@ import {
   Package,
   ShoppingCart,
   Users,
-  Map,
 } from 'lucide-react';
+import DriverMap from '@/components/admin/driver-map';
 
 const chartData = [
   { month: 'January', desktop: 186, mobile: 80 },
@@ -195,12 +195,8 @@ export default function AdminDashboardPage() {
             <CardDescription>Real-time location of all online personnel.</CardDescription>
         </CardHeader>
         <CardContent>
-            <div className="h-96 w-full bg-muted rounded-lg flex items-center justify-center">
-                <div className="text-center text-muted-foreground">
-                    <Map className="h-12 w-12 mx-auto mb-4" />
-                    <p>Map integration placeholder.</p>
-                    <p className="text-xs">Driver tracking will be displayed here.</p>
-                </div>
+            <div className="h-[500px] w-full bg-muted rounded-lg flex items-center justify-center">
+                <DriverMap />
             </div>
         </CardContent>
       </Card>
