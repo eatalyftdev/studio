@@ -2,7 +2,7 @@
 import { useUser, useCollection } from '@/firebase';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
-import { LocalPizza, Car } from 'lucide-react';
+import { Pizza, Car } from 'lucide-react';
 import Link from 'next/link';
 
 type Transaction = {
@@ -11,10 +11,11 @@ type Transaction = {
   details: string;
   timestamp: any;
   amount: number;
+  transactionDate?: any;
 };
 
 const iconMap = {
-    payment: LocalPizza,
+    payment: Pizza,
     ride: Car,
 };
 
@@ -27,7 +28,7 @@ export function RecentActivity() {
     return query(collection(firestore, `users/${user.uid}/transactions`), orderBy('transactionDate', 'desc'), limit(5));
   }, [firestore, user]);
 
-  const { data: transactions, isLoading } = useCollection(transactionsQuery);
+  const { data: transactions, isLoading } = useCollection<Transaction>(transactionsQuery);
 
   if (isLoading) {
     return <div className="flex flex-col gap-3 mt-4">
@@ -41,7 +42,7 @@ export function RecentActivity() {
   }
 
   const getIcon = (type: string) => {
-    if (type.includes('Food')) return iconMap.payment;
+    if (type.includes('Food') || type.includes('payment')) return iconMap.payment;
     if (type.includes('Ride')) return iconMap.ride;
     return iconMap.payment;
   }
@@ -50,7 +51,7 @@ export function RecentActivity() {
     <section className="pb-6">
       <div className="flex items-center justify-between mb-4 mt-2 px-1">
         <h3 className="text-foreground text-lg font-bold">Recent</h3>
-        <Link href="/activity" className="text-primary text-sm font-semibold hover:underline">
+        <Link href="/profile/history" className="text-primary text-sm font-semibold hover:underline">
           See All
         </Link>
       </div>
