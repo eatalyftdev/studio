@@ -24,6 +24,7 @@ import {
   History,
   X,
   Star,
+  Map as MapIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
@@ -240,11 +241,11 @@ export default function TravelPage() {
                   <div>
                     {deal.originalPrice && (
                       <span className="text-xs text-gray-400 line-through block">
-                        ${deal.originalPrice}
+                        ₣{deal.originalPrice.toLocaleString()}
                       </span>
                     )}
                     <span className="text-2xl font-bold text-white">
-                      ${deal.discountedPrice}
+                      ₣{deal.discountedPrice.toLocaleString()}
                     </span>
                   </div>
                   <Button
@@ -280,7 +281,7 @@ export default function TravelPage() {
                     <Input className="pl-14 pr-16 py-6 text-base font-semibold rounded-2xl" placeholder="City, hotel or area" defaultValue="Dubai, United Arab Emirates" />
                     <div className="absolute inset-y-0 right-4 flex items-center">
                         <Button variant="ghost" size="icon" className="flex items-center justify-center p-2 rounded-full hover:bg-white/5 text-primary transition-colors">
-                            <Map className="h-5 w-5"/>
+                            <MapIcon className="h-5 w-5"/>
                         </Button>
                     </div>
                 </div>
@@ -338,7 +339,7 @@ export default function TravelPage() {
                              <div className="flex items-center justify-between">
                                  <div>
                                     <span className="text-xs text-gray-400 block">per night</span>
-                                    <span className="text-2xl font-bold text-white">${hotel.price}</span>
+                                    <span className="text-2xl font-bold text-white">₣{hotel.price.toLocaleString()}</span>
                                  </div>
                                  <Button size="icon" className="rounded-full h-10 w-10 bg-white text-black hover:bg-primary hover:text-white">
                                     <ArrowRight className="h-5 w-5"/>

@@ -32,7 +32,7 @@ import BottomNav from '@/components/bottom-nav';
 const mockProperties = [
     {
         id: 1,
-        price: '$1,250,000',
+        price: '₣750,000,000',
         address: '123 Innovation Blvd, Tech District',
         rating: 4.9,
         beds: 3,
@@ -44,7 +44,7 @@ const mockProperties = [
     },
     {
         id: 2,
-        price: '$850,000',
+        price: '₣510,000,000',
         address: '88 Skyway Ave, Downtown',
         rating: 4.7,
         beds: 2,
@@ -108,7 +108,7 @@ export default function RealtyPage() {
                         <div className="absolute inset-0 bg-slate-900/60 mix-blend-multiply"></div>
                         <div className="absolute top-1/2 left-1/3 transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
                             <div className="h-3 w-3 rounded-full bg-primary pulse-marker"></div>
-                            <div className="mt-1 bg-surface-dark/90 backdrop-blur text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-sm">$1.2M</div>
+                            <div className="mt-1 bg-surface-dark/90 backdrop-blur text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-sm">₣750M</div>
                         </div>
                         <div className="absolute top-1/3 left-2/3 transform -translate-x-1/2 -translate-y-1/2 h-3 w-3 rounded-full bg-white"></div>
                         <Button size="sm" variant="secondary" className="absolute bottom-3 right-3 shadow-lg gap-1 active:scale-95">
@@ -188,26 +188,7 @@ export default function RealtyPage() {
                 </div>
             </main>
             
-            <nav className="fixed bottom-0 z-40 w-full max-w-md bg-background/95 backdrop-blur-lg border-t border-border pb-safe">
-                <div className="grid grid-cols-4 h-16 items-center px-2">
-                     <a className="flex flex-col items-center justify-center gap-1 text-primary" href="#">
-                        <Home className="h-6 w-6"/>
-                        <span className="text-[10px] font-medium">Realty</span>
-                    </a>
-                    <a className="flex flex-col items-center justify-center gap-1 text-muted-foreground" href="#">
-                        <Heart className="h-6 w-6"/>
-                        <span className="text-[10px] font-medium">Saved</span>
-                    </a>
-                    <a className="flex flex-col items-center justify-center gap-1 text-muted-foreground" href="#">
-                        <MessageSquare className="h-6 w-6"/>
-                        <span className="text-[10px] font-medium">Chat</span>
-                    </a>
-                    <a className="flex flex-col items-center justify-center gap-1 text-muted-foreground" href="#">
-                        <Users className="h-6 w-6"/>
-                        <span className="text-[10px] font-medium">Profile</span>
-                    </a>
-                </div>
-            </nav>
+            <BottomNav />
         </div>
     );
 }
