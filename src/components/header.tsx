@@ -81,11 +81,14 @@ export default function Header() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const getInitials = (firstName?: string | null, lastName?: string | null) => {
-    const first = firstName ? firstName.charAt(0) : '';
-    const last = lastName ? lastName.charAt(0) : '';
+  const getInitials = (displayName: string | null) => {
+    if (!displayName) return 'U';
+    const names = displayName.split(' ');
+    const first = names[0] ? names[0].charAt(0) : '';
+    const last = names.length > 1 && names[names.length - 1] ? names[names.length - 1].charAt(0) : '';
     return `${first}${last}`.toUpperCase();
   };
+
 
   return (
     <header
@@ -121,8 +124,8 @@ export default function Header() {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-10 w-10 rounded-full">
                   <Avatar className="h-10 w-10">
-                    <AvatarImage src={user.photoURL ?? ''} alt="User avatar" />
-                    <AvatarFallback>{getInitials(user.displayName, '')}</AvatarFallback>
+                    <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? 'User'} />
+                    <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
                   </Avatar>
                 </Button>
               </DropdownMenuTrigger>
@@ -192,26 +195,27 @@ export default function Header() {
                   </Link>
                 ))}
               </nav>
-              <div className="flex items-center justify-between border-t pt-6">
-                 <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-4 border-t pt-6 mt-auto">
                     {user ? (
                     <>
-                        <Button variant="ghost" size="lg" asChild onClick={() => setMobileMenuOpen(false)}>
-                        <Link href="/dashboard">Dashboard</Link>
+                        <Button variant="outline" asChild onClick={() => setMobileMenuOpen(false)}>
+                            <Link href="/dashboard">Go to Dashboard</Link>
                         </Button>
-                        <Button size="lg" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>Log Out</Button>
+                        <Button variant="destructive" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>
+                            <LogOut className="mr-2 h-4 w-4" />
+                            Sign Out
+                        </Button>
                     </>
                     ) : (
                     <>
-                        <Button variant="ghost" size="lg" asChild onClick={() => setMobileMenuOpen(false)}>
-                        <Link href="/login">Login</Link>
+                        <Button variant="outline" asChild onClick={() => setMobileMenuOpen(false)}>
+                            <Link href="/login">Login</Link>
                         </Button>
-                        <Button size="lg" asChild onClick={() => setMobileMenuOpen(false)}>
-                        <Link href="/signup">Sign Up</Link>
+                        <Button asChild onClick={() => setMobileMenuOpen(false)}>
+                            <Link href="/signup">Sign Up</Link>
                         </Button>
                     </>
                     )}
-                 </div>
                  <ThemeToggleButton />
               </div>
             </div>
