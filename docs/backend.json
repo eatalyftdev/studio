@@ -189,7 +189,11 @@
         },
         "packageSize": {
           "type": "string",
-          "enum": ["small", "medium", "large"]
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ]
         },
         "packageWeight": {
           "type": "number",
@@ -197,16 +201,26 @@
         },
         "deliverySpeed": {
           "type": "string",
-          "enum": ["eco", "express", "drone"]
+          "enum": [
+            "eco",
+            "express",
+            "drone"
+          ]
         },
         "price": {
           "type": "number",
           "description": "The calculated price for the delivery."
         },
         "status": {
-            "type": "string",
-            "enum": ["requested", "pickup", "in_transit", "delivered", "cancelled"],
-            "description": "Current status of the delivery."
+          "type": "string",
+          "enum": [
+            "requested",
+            "pickup",
+            "in_transit",
+            "delivered",
+            "cancelled"
+          ],
+          "description": "Current status of the delivery."
         }
       },
       "required": [
@@ -219,6 +233,106 @@
         "packageWeight",
         "deliverySpeed",
         "price",
+        "status"
+      ]
+    },
+    "Handyman": {
+      "title": "Handyman",
+      "description": "Represents a handyman service professional.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique identifier for the handyman."
+        },
+        "firstName": {
+          "type": "string"
+        },
+        "lastName": {
+          "type": "string"
+        },
+        "specialty": {
+          "type": "string",
+          "enum": [
+            "Plumbing",
+            "Electrical",
+            "Carpentry",
+            "Repair",
+            "Painting"
+          ]
+        },
+        "rating": {
+          "type": "number"
+        },
+        "jobsCompleted": {
+          "type": "number"
+        },
+        "ratePerHour": {
+          "type": "number"
+        },
+        "profileImageUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "isTopRated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "specialty",
+        "rating",
+        "jobsCompleted",
+        "ratePerHour"
+      ]
+    },
+    "HandymanJob": {
+      "title": "HandymanJob",
+      "description": "Represents a job request for a handyman.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "handymanId": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "scheduledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "confirmed",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "estimatedCost": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "handymanId",
+        "category",
+        "description",
+        "scheduledAt",
         "status"
       ]
     }
@@ -260,10 +374,22 @@
       "description": "Stores special offers and discounts."
     },
     "/parcels/{parcelId}": {
-        "schema": {
-            "$ref": "#/entities/Parcel"
-        },
-        "description": "Stores all parcel delivery jobs."
+      "schema": {
+        "$ref": "#/entities/Parcel"
+      },
+      "description": "Stores all parcel delivery jobs."
+    },
+    "/handymen/{handymanId}": {
+      "schema": {
+        "$ref": "#/entities/Handyman"
+      },
+      "description": "Stores handyman professional profiles."
+    },
+    "/handyman_jobs/{jobId}": {
+      "schema": {
+        "$ref": "#/entities/HandymanJob"
+      },
+      "description": "Stores all handyman job requests."
     }
   }
 }

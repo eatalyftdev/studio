@@ -94,6 +94,21 @@ service cloud.firestore {
         allow read, list: if isAdmin();
         allow update, delete: if isAdmin();
     }
+    
+    // --------------------------
+    // HANDYMAN COLLECTIONS
+    // --------------------------
+    match /handymen/{handymanId} {
+        allow get, list: if request.auth != null; // Allow authenticated users to see handymen
+        allow create, update, delete: if isAdmin(); // Only admins can manage handymen
+    }
+
+    match /handyman_jobs/{jobId} {
+        allow create: if request.auth != null && request.resource.data.userId == request.auth.uid; // User can create their own job
+        allow read, update: if isOwner(resource.data.userId) || isOwner(resource.data.handymanId) || isAdmin(); // User, handyman, or admin can see/update
+        allow list, delete: if isAdmin(); // Only admins can list all or delete
+    }
+
 
     // --------------------------
     // REVIEWS COLLECTION
