@@ -1,11 +1,10 @@
-
 {
   "entities": {
     "User": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
       "type": "object",
-      "description": "Represents a user of the Eatalyft Horizon platform.",
+      "description": "Represents a user of the Eatalyft Horizon app.",
       "properties": {
         "id": {
           "type": "string",
@@ -28,13 +27,13 @@
           "type": "string",
           "description": "The phone number of the user."
         },
-        "walletBalance": {
-          "type": "number",
-          "description": "The current balance in the user's wallet."
+        "address": {
+          "type": "string",
+          "description": "The address of the user."
         },
-        "paymentHistoryIds": {
+        "paymentMethodIds": {
           "type": "array",
-          "description": "References to Transactions. (Relationship: User 1:N Transaction)",
+          "description": "References to PaymentMethods. (Relationship: User 1:N PaymentMethod)",
           "items": {
             "type": "string"
           }
@@ -48,34 +47,11 @@
         "phoneNumber"
       ]
     },
-    "Admin": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Admin",
-      "type": "object",
-      "description": "Represents an administrator with elevated privileges.",
-      "properties": {
-        "email": {
-          "type": "string",
-          "description": "The email address of the admin.",
-          "format": "email"
-        },
-        "role": {
-          "type": "string",
-          "description": "The role of the admin, e.g., 'superadmin'.",
-          "enum": ["superadmin", "manager"]
-        },
-        "displayName": {
-            "type": "string",
-            "description": "The display name of the admin."
-        }
-      },
-      "required": ["email", "role", "displayName"]
-    },
     "Driver": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Driver",
       "type": "object",
-      "description": "Represents a driver in the Eatalyft Horizon platform (LyftGo / delivery).",
+      "description": "Represents a driver in the Eatalyft Horizon app.",
       "properties": {
         "id": {
           "type": "string",
@@ -98,25 +74,13 @@
           "type": "string",
           "description": "The phone number of the driver."
         },
-        "status": {
+        "vehicleId": {
           "type": "string",
-          "description": "The current status of the driver (e.g., online, offline)."
+          "description": "Reference to Vehicle. (Relationship: Driver 1:1 Vehicle)"
         },
-        "vehicleType": {
+        "location": {
           "type": "string",
-          "description": "The type of vehicle the driver uses (e.g., car, motorcycle)."
-        },
-        "isVerified": {
-            "type": "boolean",
-            "description": "Indicates if the driver has been verified."
-        },
-        "currentLocation": {
-            "type": "object",
-            "description": "The driver's real-time geographical location.",
-            "properties": {
-                "latitude": { "type": "number" },
-                "longitude": { "type": "number" }
-            }
+          "description": "The location of the driver."
         }
       },
       "required": [
@@ -125,325 +89,35 @@
         "lastName",
         "email",
         "phoneNumber",
-        "status"
+        "vehicleId"
       ]
     },
-    "Ride": {
+    "Admin": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Ride",
+      "title": "Admin",
       "type": "object",
-      "description": "Represents a ride request in the LyftGo service.",
+      "description": "Represents an administrator of the Eatalyft Horizon app.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the Ride entity."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N Ride)"
-        },
-        "driverId": {
-          "type": "string",
-          "description": "Reference to Driver. (Relationship: Driver 1:N Ride)"
-        },
-        "pickupLocation": {
-          "type": "string",
-          "description": "The pickup location for the ride."
-        },
-        "dropoffLocation": {
-          "type": "string",
-          "description": "The dropoff location for the ride."
-        },
-        "fare": {
-          "type": "number",
-          "description": "The fare for the ride."
-        },
-        "status": {
-          "type": "string",
-          "description": "The current status of the ride (e.g., requested, accepted, in progress, completed)."
-        },
-        "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "The timestamp when the ride was requested."
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "pickupLocation",
-        "dropoffLocation",
-        "fare",
-        "status",
-        "createdAt"
-      ]
-    },
-    "Restaurant": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Restaurant",
-      "type": "object",
-      "description": "Represents a restaurant available on the Eatz platform.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Restaurant entity."
-        },
-        "name": {
-          "type": "string",
-          "description": "The name of the restaurant."
-        },
-        "location": {
-          "type": "string",
-          "description": "The location of the restaurant."
-        },
-        "rating": {
-          "type": "number",
-          "description": "The average rating of the restaurant."
-        },
-        "menuItems": {
-          "type": "array",
-          "description": "An array of MenuItem objects directly embedded in the restaurant document.",
-          "items": {
-            "$ref": "#/backend/entities/MenuItem"
-          }
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "location",
-        "rating"
-      ]
-    },
-    "FoodOrder": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "FoodOrder",
-      "type": "object",
-      "description": "Represents a food order placed through the Eatz platform.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the FoodOrder entity."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N FoodOrder)"
-        },
-        "restaurantId": {
-          "type": "string",
-          "description": "Reference to Restaurant. (Relationship: Restaurant 1:N FoodOrder)"
-        },
-        "driverId": {
-          "type": "string",
-          "description": "Reference to Driver. (Relationship: Driver 1:N FoodOrder)"
-        },
-        "items": {
-          "type": "array",
-          "description": "An array of the menu items included in the order.",
-          "items": {
-            "type": "object",
-            "properties": {
-              "menuItemId": { "type": "string" },
-              "name": { "type": "string" },
-              "price": { "type": "number" },
-              "quantity": { "type": "number" }
-            },
-            "required": ["menuItemId", "name", "price", "quantity"]
-          }
-        },
-        "orderDate": {
-          "type": "string",
-          "description": "The date and time the order was placed.",
-          "format": "date-time"
-        },
-        "status": {
-          "type": "string",
-          "description": "The current status of the order (e.g., pending, preparing, out for delivery, delivered)."
-        },
-        "totalAmount": {
-          "type": "number",
-          "description": "The total amount of the order."
-        },
-        "paymentStatus": {
-            "type": "string",
-            "description": "The payment status of the order (e.g. pending, paid, failed)."
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "restaurantId",
-        "items",
-        "orderDate",
-        "status",
-        "totalAmount",
-        "paymentStatus"
-      ]
-    },
-    "Parcel": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Parcel",
-      "type": "object",
-      "description": "Represents a parcel delivery request.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Parcel entity."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N Parcel)"
-        },
-        "driverId": {
-          "type": "string",
-          "description": "Reference to Driver. (Relationship: Driver 1:N Parcel)"
-        },
-        "pickupAddress": {
-          "type": "string",
-          "description": "The pickup address for the parcel."
-        },
-        "dropoffAddress": {
-          "type": "string",
-          "description": "The dropoff address for the parcel."
-        },
-        "status": {
-          "type": "string",
-          "description": "The current status of the parcel (e.g., requested, picked up, in transit, delivered)."
-        },
-        "deliveryFee": {
-          "type": "number",
-          "description": "The delivery fee for the parcel."
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "pickupAddress",
-        "dropoffAddress",
-        "status",
-        "deliveryFee"
-      ]
-    },
-    "Bus": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Bus",
-      "type": "object",
-      "description": "Represents a bus route and schedule.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Bus entity."
-        },
-        "route": {
-          "type": "string",
-          "description": "The route of the bus (e.g., City A to City B)."
-        },
-        "schedule": {
-          "type": "string",
-          "description": "The schedule of the bus (e.g., daily, weekly)."
-        },
-        "departureTime": {
-          "type": "string",
-          "description": "The departure time of the bus.",
-          "format": "date-time"
-        },
-        "arrivalTime": {
-          "type": "string",
-          "description": "The arrival time of the bus.",
-          "format": "date-time"
-        },
-        "availableSeats": {
-          "type": "number",
-          "description": "The number of available seats on the bus."
-        }
-      },
-      "required": [
-        "id",
-        "route",
-        "schedule",
-        "departureTime",
-        "arrivalTime",
-        "availableSeats"
-      ]
-    },
-    "BusBooking": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "BusBooking",
-      "type": "object",
-      "description": "Represents a bus booking made by a user.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the BusBooking entity."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N BusBooking)"
-        },
-        "busId": {
-          "type": "string",
-          "description": "Reference to Bus. (Relationship: Bus 1:N BusBooking)"
-        },
-        "seatNumber": {
-          "type": "string",
-          "description": "The seat number booked by the user."
-        },
-        "bookingDate": {
-          "type": "string",
-          "description": "The date the booking was made.",
-          "format": "date-time"
-        },
-        "paymentStatus": {
-          "type": "string",
-          "description": "The payment status of the booking (e.g., pending, completed)."
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "busId",
-        "seatNumber",
-        "bookingDate",
-        "paymentStatus"
-      ]
-    },
-    "Handyman": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Handyman",
-      "type": "object",
-      "description": "Represents a handyman worker offering services.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Handyman entity."
+          "description": "Unique identifier for the Admin entity."
         },
         "firstName": {
           "type": "string",
-          "description": "The first name of the handyman."
+          "description": "The first name of the admin."
         },
         "lastName": {
           "type": "string",
-          "description": "The last name of the handyman."
+          "description": "The last name of the admin."
         },
         "email": {
           "type": "string",
-          "description": "The email address of the handyman.",
+          "description": "The email address of the admin.",
           "format": "email"
         },
         "phoneNumber": {
           "type": "string",
-          "description": "The phone number of the handyman."
-        },
-        "servicesOffered": {
-          "type": "array",
-          "description": "A list of services offered by the handyman.",
-          "items": {
-            "type": "string"
-          }
-        },
-        "verified": {
-          "type": "boolean",
-          "description": "Indicates whether the handyman is verified."
+          "description": "The phone number of the admin."
         }
       },
       "required": [
@@ -451,40 +125,39 @@
         "firstName",
         "lastName",
         "email",
-        "phoneNumber",
-        "verified"
+        "phoneNumber"
       ]
     },
-    "VendorProfile": {
+    "Vendor": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "VendorProfile",
+      "title": "Vendor",
       "type": "object",
-      "description": "Represents a vendor profile (e.g., restaurant, store).",
+      "description": "Represents a vendor providing services through the Eatalyft Horizon app (e.g., restaurants).",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the VendorProfile entity."
+          "description": "Unique identifier for the Vendor entity."
         },
         "name": {
           "type": "string",
-          "description": "The name of the vendor."
+          "description": "The name of the vendor (e.g., restaurant name)."
         },
-        "description": {
+        "email": {
           "type": "string",
-          "description": "A description of the vendor."
-        },
-        "contactEmail": {
-          "type": "string",
-          "description": "The contact email address of the vendor.",
+          "description": "The email address of the vendor.",
           "format": "email"
         },
-        "contactPhone": {
+        "phoneNumber": {
           "type": "string",
-          "description": "The contact phone number of the vendor."
+          "description": "The phone number of the vendor."
         },
-        "menuItemIds": {
+        "address": {
+          "type": "string",
+          "description": "The address of the vendor."
+        },
+        "serviceIds": {
           "type": "array",
-          "description": "References to MenuItems. (Relationship: VendorProfile 1:N MenuItem)",
+          "description": "References to Services. (Relationship: Vendor 1:N Service)",
           "items": {
             "type": "string"
           }
@@ -493,294 +166,246 @@
       "required": [
         "id",
         "name",
-        "description",
-        "contactEmail",
-        "contactPhone"
+        "email",
+        "phoneNumber",
+        "address"
       ]
     },
-    "Transaction": {
+    "Vehicle": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Transaction",
+      "title": "Vehicle",
       "type": "object",
-      "description": "Represents a transaction (e.g., payment, wallet top-up).",
+      "description": "Represents the vehicle of the driver.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the Transaction entity."
+          "description": "Unique identifier for the Vehicle entity."
+        },
+        "make": {
+          "type": "string",
+          "description": "The make of the vehicle."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model of the vehicle."
+        },
+        "year": {
+          "type": "number",
+          "description": "The year of the vehicle."
+        },
+        "licensePlate": {
+          "type": "string",
+          "description": "The license plate of the vehicle."
+        }
+      },
+      "required": [
+        "id",
+        "make",
+        "model",
+        "year",
+        "licensePlate"
+      ]
+    },
+    "PaymentMethod": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "PaymentMethod",
+      "type": "object",
+      "description": "Represents a payment method for a user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the PaymentMethod entity."
         },
         "userId": {
           "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N Transaction)"
+          "description": "Reference to User. (Relationship: User 1:N PaymentMethod)"
         },
-        "transactionDate": {
+        "cardType": {
           "type": "string",
-          "description": "The date and time of the transaction.",
-          "format": "date-time"
+          "description": "The type of credit card (e.g., Visa, Mastercard)."
         },
-        "amount": {
-          "type": "number",
-          "description": "The amount of the transaction."
-        },
-        "type": {
+        "cardNumber": {
           "type": "string",
-          "description": "The type of transaction (e.g., payment, credit, debit)."
+          "description": "The credit card number."
         },
-        "status": {
+        "expiryDate": {
           "type": "string",
-          "description": "The status of the transaction (e.g., pending, completed, failed)."
+          "description": "The expiry date of the credit card."
         }
       },
       "required": [
         "id",
         "userId",
-        "transactionDate",
-        "amount",
-        "type",
-        "status"
+        "cardType",
+        "cardNumber",
+        "expiryDate"
       ]
     },
-    "Offer": {
+    "Service": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Offer",
+      "title": "Service",
       "type": "object",
-      "description": "Represents a promotion or discount offer.",
+      "description": "Represents a service provided by a vendor.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the Offer entity."
+          "description": "Unique identifier for the Service entity."
         },
-        "code": {
+        "vendorId": {
           "type": "string",
-          "description": "The discount code for the offer."
-        },
-        "description": {
-          "type": "string",
-          "description": "A description of the offer."
-        },
-        "discountPercentage": {
-          "type": "number",
-          "description": "The discount percentage offered."
-        },
-        "startDate": {
-          "type": "string",
-          "description": "The start date of the offer.",
-          "format": "date-time"
-        },
-        "endDate": {
-          "type": "string",
-          "description": "The end date of the offer.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "code",
-        "description",
-        "discountPercentage",
-        "startDate",
-        "endDate"
-      ]
-    },
-    "Notification": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Notification",
-      "type": "object",
-      "description": "Represents a push notification.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Notification entity."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N Notification)"
-        },
-        "message": {
-          "type": "string",
-          "description": "The message of the notification."
-        },
-        "timestamp": {
-          "type": "string",
-          "description": "The timestamp of when the notification was sent.",
-          "format": "date-time"
-        },
-        "type": {
-          "type": "string",
-          "description": "The type of notification (e.g., ride request, order update)."
-        },
-        "isRead": {
-          "type": "boolean",
-          "description": "Indicates whether the notification has been read."
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "message",
-        "timestamp",
-        "type",
-        "isRead"
-      ]
-    },
-    "MenuItem": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "MenuItem",
-      "type": "object",
-      "description": "Represents an item on a restaurant's menu.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the MenuItem entity."
+          "description": "Reference to Vendor. (Relationship: Vendor 1:N Service)"
         },
         "name": {
           "type": "string",
-          "description": "The name of the menu item."
+          "description": "The name of the service (e.g., Ride, Food)."
         },
         "description": {
           "type": "string",
-          "description": "A description of the menu item."
+          "description": "A description of the service."
         },
         "price": {
           "type": "number",
-          "description": "The price of the menu item."
-        },
-        "category": {
-          "type": "string",
-          "description": "The category of the menu item (e.g., appetizer, main course, dessert)."
-        },
-        "imageUrl": {
-          "type": "string",
-          "description": "URL for the menu item image stored in Firebase Storage."
+          "description": "The price of the service."
         }
       },
       "required": [
         "id",
+        "vendorId",
         "name",
         "description",
-        "price",
-        "category"
+        "price"
       ]
-    },
-    "Review": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Review",
-      "type": "object",
-      "description": "Represents a user review for a service (e.g., restaurant, driver).",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Review entity."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to the User who wrote the review."
-        },
-        "userName": {
-          "type": "string",
-          "description": "The name of the user who wrote the review."
-        },
-        "userAvatar": {
-            "type": "string",
-            "description": "URL for the user's avatar image."
-        },
-        "rating": {
-          "type": "number",
-          "description": "The rating given by the user (e.g., 1-5)."
-        },
-        "comment": {
-          "type": "string",
-          "description": "The review comment."
-        },
-        "targetId": {
-          "type": "string",
-          "description": "The ID of the item being reviewed (e.g., restaurantId, driverId)."
-        },
-        "targetType": {
-          "type": "string",
-          "description": "The type of item being reviewed.",
-          "enum": ["restaurant", "driver", "app"]
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "The date the review was submitted.",
-          "format": "date-time"
-        }
-      },
-      "required": ["id", "userId", "userName", "rating", "comment", "targetId", "targetType", "createdAt"]
     }
   },
   "auth": {
     "providers": [
       "password",
-      "anonymous",
-      "google.com"
+      "anonymous"
     ]
   },
   "firestore": {
-      "reasoning": "This Firestore structure is designed to support the Eatalyft Horizon platform, powering multiple apps with a single backend while adhering to the core design principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), QAPs (Rules are not Filters), and Invariants.\n\n**Authorization Independence via Denormalization:**\nTo eliminate `get()` calls in security rules and enable atomic operations, authorization data is denormalized. For example, in the `/users/{userId}/rides/{rideId}` collection, if access control depends on the user's role or membership in a collaborative group, those roles are copied into the ride documents themselves.\n\n**Structural Segregation (Homogeneous Security Posture):**\nCollections are segregated based on their security requirements.  User-specific data resides under `/users/{userId}`, while shared or global data resides in root-level collections like `/restaurants` or `/buses`.  This segregation simplifies security rules and prevents unintended access.\n\n**Access Modeling (Standardization and Consistency):**\nPath-based ownership is used for private user data (e.g., `/users/{userId}/rides/{rideId}`).  Collaborative data uses membership maps (if needed, these maps would be denormalized into documents within the collection).  Global roles, if needed, would be managed via existence checks in dedicated collections (e.g., `/roles_admin/{uid}`).\n\n**QAPs (Rules are not Filters):**\nThe structure enables secure `list` operations.  Since authorization data is denormalized and collections are segregated based on access needs, security rules can efficiently filter data without relying on complex queries.\n\nFor example, a user can only list rides they own via `/users/{userId}/rides`. A driver can list all rides assigned to them using denormalized driverId in the ride object. Restaurants are accessible to all, so they exist at the top level.\n\n**Invariants:**\nThe structure supports data integrity by enforcing ownership via path-based access and using server-side timestamps (via Cloud Functions) to ensure data consistency.",
-      "/users/{userId}": {
-        "schema": { "$ref": "#/backend/entities/User" },
-        "description": "Stores user profiles. Accessible only to the user themselves or administrators."
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Only the user with the corresponding userId can access their own profile.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
       },
-      "/admins/{adminId}": {
-        "schema": { "$ref": "#/backend/entities/Admin" },
-        "description": "Stores admin user profiles and their roles. This collection should be heavily restricted."
+      {
+        "path": "/users/{userId}/paymentMethods/{paymentMethodId}",
+        "definition": {
+          "entityName": "PaymentMethod",
+          "schema": {
+            "$ref": "#/backend/entities/PaymentMethod"
+          },
+          "description": "Stores payment methods for a user. Only the user with the corresponding userId can access their payment methods.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "paymentMethodId",
+              "description": "The unique identifier of the payment method."
+            }
+          ]
+        }
       },
-      "/users/{userId}/rides/{rideId}": {
-        "schema": { "$ref": "#/backend/entities/Ride" },
-        "description": "Stores ride requests and details for LyftGo. Includes denormalized 'userId' for authorization independence."
+      {
+        "path": "/drivers/{driverId}",
+        "definition": {
+          "entityName": "Driver",
+          "schema": {
+            "$ref": "#/backend/entities/Driver"
+          },
+          "description": "Stores driver profiles. Only the driver with the corresponding driverId can access their own profile.",
+          "params": [
+            {
+              "name": "driverId",
+              "description": "The unique identifier of the driver."
+            }
+          ]
+        }
       },
-      "/restaurants/{restaurantId}": {
-        "schema": { "$ref": "#/backend/entities/Restaurant" },
-        "description": "Stores restaurant profiles for Eatz. Accessible to all users."
+      {
+        "path": "/vendors/{vendorId}",
+        "definition": {
+          "entityName": "Vendor",
+          "schema": {
+            "$ref": "#/backend/entities/Vendor"
+          },
+          "description": "Stores vendor profiles. Only the vendor with the corresponding vendorId can access their own profile.",
+          "params": [
+            {
+              "name": "vendorId",
+              "description": "The unique identifier of the vendor."
+            }
+          ]
+        }
       },
-      "/users/{userId}/food_orders/{foodOrderId}": {
-        "schema": { "$ref": "#/backend/entities/FoodOrder" },
-        "description": "Stores food orders placed through Eatz. Includes denormalized 'userId' for authorization independence."
+      {
+        "path": "/vendors/{vendorId}/services/{serviceId}",
+        "definition": {
+          "entityName": "Service",
+          "schema": {
+            "$ref": "#/backend/entities/Service"
+          },
+          "description": "Stores services offered by a vendor. Only the vendor with the corresponding vendorId can access their services.",
+          "params": [
+            {
+              "name": "vendorId",
+              "description": "The unique identifier of the vendor."
+            },
+            {
+              "name": "serviceId",
+              "description": "The unique identifier of the service."
+            }
+          ]
+        }
       },
-      "/users/{userId}/parcels/{parcelId}": {
-        "schema": { "$ref": "#/backend/entities/Parcel" },
-        "description": "Stores parcel delivery requests. Includes denormalized 'userId' for authorization independence."
+      {
+        "path": "/roles_admin/{uid}",
+        "definition": {
+          "entityName": "Admin",
+          "schema": {
+            "$ref": "#/backend/entities/Admin"
+          },
+          "description": "Collection used to store admin roles. The existence of a document with a specific uid grants admin privileges to that user.  Authorization is based on document existence.",
+          "params": [
+            {
+              "name": "uid",
+              "description": "The Firebase UID of the admin user."
+            }
+          ]
+        }
       },
-      "/buses/{busId}": {
-        "schema": { "$ref": "#/backend/entities/Bus" },
-        "description": "Stores bus route and schedule information. Accessible to all users."
-      },
-      "/users/{userId}/bus_bookings/{busBookingId}": {
-        "schema": { "$ref": "#/backend/entities/BusBooking" },
-        "description": "Stores bus booking information for users. Includes denormalized 'userId' for authorization independence."
-      },
-      "/handyman/{handymanId}": {
-        "schema": { "$ref": "#/backend/entities/Handyman" },
-        "description": "Stores handyman worker profiles. Accessible to all users."
-      },
-      "/vendor_profiles/{vendorProfileId}": {
-        "schema": { "$ref": "#/backend/entities/VendorProfile" },
-        "description": "Stores vendor profiles (e.g., restaurants, stores)."
-      },
-      "/users/{userId}/transactions/{transactionId}": {
-        "schema": { "$ref": "#/backend/entities/Transaction" },
-        "description": "Stores transaction history for users. Includes denormalized 'userId' for authorization independence."
-      },
-      "/offers/{offerId}": {
-        "schema": { "$ref": "#/backend/entities/Offer" },
-        "description": "Stores promotion and discount offers. Accessible to all users."
-      },
-      "/users/{userId}/notifications/{notificationId}": {
-        "schema": { "$ref": "#/backend/entities/Notification" },
-        "description": "Stores push notifications for users. Includes denormalized 'userId' for authorization independence."
-      },
-      "/menu_items/{menuItemId}": {
-        "schema": { "$ref": "#/backend/entities/MenuItem" },
-        "description": "This collection is deprecated. Menu items are now embedded in the /restaurants collection."
-      },
-      "/drivers/{driverId}": {
-        "schema": { "$ref": "#/backend/entities/Driver" },
-        "description": "Stores driver profiles.  Accessible by admins and the driver themselves."
-      },
-      "/reviews/{reviewId}": {
-        "schema": { "$ref": "#/backend/entities/Review" },
-        "description": "Stores user reviews. Publicly readable."
+      {
+        "path": "/vehicles/{vehicleId}",
+        "definition": {
+          "entityName": "Vehicle",
+          "schema": {
+            "$ref": "#/backend/entities/Vehicle"
+          },
+          "description": "Stores vehicle information.  Access control will likely need to be limited to the driver who owns this vehicle and possibly admins.",
+          "params": [
+            {
+              "name": "vehicleId",
+              "description": "The unique identifier of the vehicle."
+            }
+          ]
+        }
       }
-    }
+    ],
+    "reasoning": "The Firestore data structure is designed to support the Eatalyft Horizon app, focusing on users, drivers, admins, and vendors. It leverages path-based ownership for user-related data and a dedicated collection for admin roles. This design prioritizes authorization independence by avoiding hierarchical `get()` calls, enhancing security and scalability. \n\n**Authorization Independence & DBAC:**\n*   User, Driver, and Vendor data is stored in separate collections (`/users/{userId}`, `/drivers/{driverId}`, `/vendors/{vendorId}`).\n*   Admin roles are managed via the `/roles_admin/{uid}` collection. The existence of a document in this collection grants admin privileges. No custom claims are used.\n*   Relationships (e.g., `User 1:N PaymentMethod`, `Vendor 1:N Service`) are implemented using subcollections under the respective parent document (`/users/{userId}/paymentMethods/{paymentMethodId}`, `/vendors/{vendorId}/services/{serviceId}`). Authorization data is not copied into these subcollections because the authorization rules are based on the top level user, driver, vendor, or admin role.\n\n**Structural Segregation & QAPs:**\n*   Data with different access needs are segregated into separate collections (e.g., `/users`, `/drivers`, `/vendors`, `/roles_admin`). This simplifies security rules and enables secure `list` operations based on role or ownership.\n\n**Access Modeling:**\n*   Private Data: User, Driver, and Vendor profiles are path-based, ensuring that only the respective user, driver, or vendor can access their own data.\n*   Global Roles (DBAC): The `/roles_admin/{uid}` collection determines admin privileges based on document existence, without relying on content or custom claims.\n\n**Data Clarity and Predictability:**\n*   The schema enforces strict naming conventions. Wildcards are descriptive (e.g., `{userId}`, `{driverId}`, `{vendorId}`)."
+  }
 }
