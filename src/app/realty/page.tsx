@@ -137,7 +137,7 @@ export default function RealtyPage() {
                             <Button size="icon" variant="secondary" className="absolute top-3 right-3 z-10 rounded-full bg-black/40 p-1.5 text-white backdrop-blur-sm transition hover:bg-primary h-8 w-8">
                                 <Heart className="h-5 w-5" />
                             </Button>
-                            <Image alt="Property" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-90 hover:opacity-100" src={prop.imageUrl}/>
+                            <Image alt="Property" fill className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 opacity-90 hover:opacity-100" src={prop.imageUrl}/>
                             <div className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-lg bg-black/70 px-2 py-1 backdrop-blur-md">
                                 <Car className="text-primary h-4 w-4" />
                                 <span className="text-[10px] font-semibold text-white">{prop.mobility}</span>
