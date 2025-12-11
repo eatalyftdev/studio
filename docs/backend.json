@@ -1,411 +1,135 @@
 {
   "entities": {
     "User": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
+      "description": "Represents a standard user of the application.",
       "type": "object",
-      "description": "Represents a user of the Eatalyft Horizon app.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the User entity."
+          "description": "The unique identifier for the user, matching their Firebase Auth UID."
         },
         "firstName": {
           "type": "string",
-          "description": "The first name of the user."
+          "description": "The user's first name."
         },
         "lastName": {
           "type": "string",
-          "description": "The last name of the user."
+          "description": "The user's last name."
         },
         "email": {
           "type": "string",
-          "description": "The email address of the user.",
-          "format": "email"
-        },
-        "phoneNumber": {
-          "type": "string",
-          "description": "The phone number of the user."
-        },
-        "address": {
-          "type": "string",
-          "description": "The address of the user."
-        },
-        "paymentMethodIds": {
-          "type": "array",
-          "description": "References to PaymentMethods. (Relationship: User 1:N PaymentMethod)",
-          "items": {
-            "type": "string"
-          }
+          "format": "email",
+          "description": "The user's email address."
         }
       },
-      "required": [
-        "id",
-        "firstName",
-        "lastName",
-        "email",
-        "phoneNumber"
-      ]
+      "required": ["id", "firstName", "lastName", "email"]
     },
     "Driver": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Driver",
+      "description": "Represents a driver partner.",
       "type": "object",
-      "description": "Represents a driver in the Eatalyft Horizon app.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the Driver entity."
+          "description": "The unique identifier for the driver, matching their Firebase Auth UID."
         },
         "firstName": {
           "type": "string",
-          "description": "The first name of the driver."
+          "description": "The driver's first name."
         },
         "lastName": {
           "type": "string",
-          "description": "The last name of the driver."
+          "description": "The driver's last name."
         },
         "email": {
           "type": "string",
-          "description": "The email address of the driver.",
-          "format": "email"
+          "format": "email",
+          "description": "The driver's email address."
         },
-        "phoneNumber": {
+        "vehicleDetails": {
           "type": "string",
-          "description": "The phone number of the driver."
-        },
-        "vehicleId": {
-          "type": "string",
-          "description": "Reference to Vehicle. (Relationship: Driver 1:1 Vehicle)"
-        },
-        "location": {
-          "type": "string",
-          "description": "The location of the driver."
+          "description": "Information about the driver's vehicle."
         }
       },
-      "required": [
-        "id",
-        "firstName",
-        "lastName",
-        "email",
-        "phoneNumber",
-        "vehicleId"
-      ]
+      "required": ["id", "firstName", "lastName", "email"]
     },
     "Admin": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Admin",
+      "description": "Represents an administrator with elevated privileges.",
       "type": "object",
-      "description": "Represents an administrator of the Eatalyft Horizon app.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the Admin entity."
-        },
-        "firstName": {
-          "type": "string",
-          "description": "The first name of the admin."
-        },
-        "lastName": {
-          "type": "string",
-          "description": "The last name of the admin."
+          "description": "The unique identifier for the admin, matching their Firebase Auth UID."
         },
         "email": {
           "type": "string",
-          "description": "The email address of the admin.",
-          "format": "email"
+          "format": "email",
+          "description": "The admin's email address."
         },
-        "phoneNumber": {
-          "type": "string",
-          "description": "The phone number of the admin."
+        "role": {
+            "type": "string",
+            "enum": ["superadmin", "manager"],
+            "description": "The role of the administrator."
         }
       },
-      "required": [
-        "id",
-        "firstName",
-        "lastName",
-        "email",
-        "phoneNumber"
-      ]
+      "required": ["id", "email", "role"]
     },
     "Vendor": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Vendor",
+      "description": "Represents a vendor, such as a restaurant or store.",
       "type": "object",
-      "description": "Represents a vendor providing services through the Eatalyft Horizon app (e.g., restaurants).",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the Vendor entity."
+          "description": "The unique identifier for the vendor."
         },
         "name": {
           "type": "string",
-          "description": "The name of the vendor (e.g., restaurant name)."
-        },
-        "email": {
-          "type": "string",
-          "description": "The email address of the vendor.",
-          "format": "email"
-        },
-        "phoneNumber": {
-          "type": "string",
-          "description": "The phone number of the vendor."
+          "description": "The name of the vendor."
         },
         "address": {
           "type": "string",
-          "description": "The address of the vendor."
+          "description": "The vendor's physical address."
         },
-        "serviceIds": {
-          "type": "array",
-          "description": "References to Services. (Relationship: Vendor 1:N Service)",
-          "items": {
-            "type": "string"
-          }
+        "ownerId": {
+            "type": "string",
+            "description": "The UID of the user who owns this vendor profile."
         }
       },
-      "required": [
-        "id",
-        "name",
-        "email",
-        "phoneNumber",
-        "address"
-      ]
-    },
-    "Vehicle": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Vehicle",
-      "type": "object",
-      "description": "Represents the vehicle of the driver.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Vehicle entity."
-        },
-        "make": {
-          "type": "string",
-          "description": "The make of the vehicle."
-        },
-        "model": {
-          "type": "string",
-          "description": "The model of the vehicle."
-        },
-        "year": {
-          "type": "number",
-          "description": "The year of the vehicle."
-        },
-        "licensePlate": {
-          "type": "string",
-          "description": "The license plate of the vehicle."
-        }
-      },
-      "required": [
-        "id",
-        "make",
-        "model",
-        "year",
-        "licensePlate"
-      ]
-    },
-    "PaymentMethod": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "PaymentMethod",
-      "type": "object",
-      "description": "Represents a payment method for a user.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the PaymentMethod entity."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N PaymentMethod)"
-        },
-        "cardType": {
-          "type": "string",
-          "description": "The type of credit card (e.g., Visa, Mastercard)."
-        },
-        "cardNumber": {
-          "type": "string",
-          "description": "The credit card number."
-        },
-        "expiryDate": {
-          "type": "string",
-          "description": "The expiry date of the credit card."
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "cardType",
-        "cardNumber",
-        "expiryDate"
-      ]
-    },
-    "Service": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Service",
-      "type": "object",
-      "description": "Represents a service provided by a vendor.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Service entity."
-        },
-        "vendorId": {
-          "type": "string",
-          "description": "Reference to Vendor. (Relationship: Vendor 1:N Service)"
-        },
-        "name": {
-          "type": "string",
-          "description": "The name of the service (e.g., Ride, Food)."
-        },
-        "description": {
-          "type": "string",
-          "description": "A description of the service."
-        },
-        "price": {
-          "type": "number",
-          "description": "The price of the service."
-        }
-      },
-      "required": [
-        "id",
-        "vendorId",
-        "name",
-        "description",
-        "price"
-      ]
+      "required": ["id", "name", "address", "ownerId"]
     }
   },
   "auth": {
     "providers": [
-      "password",
-      "anonymous"
+      "password"
     ]
   },
   "firestore": {
-    "structure": [
-      {
-        "path": "/users/{userId}",
-        "definition": {
-          "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Stores user profiles. Only the user with the corresponding userId can access their own profile.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            }
-          ]
-        }
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/User"
       },
-      {
-        "path": "/users/{userId}/paymentMethods/{paymentMethodId}",
-        "definition": {
-          "entityName": "PaymentMethod",
-          "schema": {
-            "$ref": "#/backend/entities/PaymentMethod"
-          },
-          "description": "Stores payment methods for a user. Only the user with the corresponding userId can access their payment methods.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            },
-            {
-              "name": "paymentMethodId",
-              "description": "The unique identifier of the payment method."
-            }
-          ]
-        }
+      "description": "Stores individual user profiles."
+    },
+    "/drivers/{driverId}": {
+      "schema": {
+        "$ref": "#/entities/Driver"
       },
-      {
-        "path": "/drivers/{driverId}",
-        "definition": {
-          "entityName": "Driver",
-          "schema": {
-            "$ref": "#/backend/entities/Driver"
-          },
-          "description": "Stores driver profiles. Only the driver with the corresponding driverId can access their own profile.",
-          "params": [
-            {
-              "name": "driverId",
-              "description": "The unique identifier of the driver."
-            }
-          ]
-        }
+      "description": "Stores driver partner profiles."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/Admin"
       },
-      {
-        "path": "/vendors/{vendorId}",
-        "definition": {
-          "entityName": "Vendor",
-          "schema": {
-            "$ref": "#/backend/entities/Vendor"
-          },
-          "description": "Stores vendor profiles. Only the vendor with the corresponding vendorId can access their own profile.",
-          "params": [
-            {
-              "name": "vendorId",
-              "description": "The unique identifier of the vendor."
-            }
-          ]
-        }
+      "description": "Stores administrator accounts and their roles."
+    },
+    "/vendors/{vendorId}": {
+      "schema": {
+        "$ref": "#/entities/Vendor"
       },
-      {
-        "path": "/vendors/{vendorId}/services/{serviceId}",
-        "definition": {
-          "entityName": "Service",
-          "schema": {
-            "$ref": "#/backend/entities/Service"
-          },
-          "description": "Stores services offered by a vendor. Only the vendor with the corresponding vendorId can access their services.",
-          "params": [
-            {
-              "name": "vendorId",
-              "description": "The unique identifier of the vendor."
-            },
-            {
-              "name": "serviceId",
-              "description": "The unique identifier of the service."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/roles_admin/{uid}",
-        "definition": {
-          "entityName": "Admin",
-          "schema": {
-            "$ref": "#/backend/entities/Admin"
-          },
-          "description": "Collection used to store admin roles. The existence of a document with a specific uid grants admin privileges to that user.  Authorization is based on document existence.",
-          "params": [
-            {
-              "name": "uid",
-              "description": "The Firebase UID of the admin user."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/vehicles/{vehicleId}",
-        "definition": {
-          "entityName": "Vehicle",
-          "schema": {
-            "$ref": "#/backend/entities/Vehicle"
-          },
-          "description": "Stores vehicle information.  Access control will likely need to be limited to the driver who owns this vehicle and possibly admins.",
-          "params": [
-            {
-              "name": "vehicleId",
-              "description": "The unique identifier of the vehicle."
-            }
-          ]
-        }
-      }
-    ],
-    "reasoning": "The Firestore data structure is designed to support the Eatalyft Horizon app, focusing on users, drivers, admins, and vendors. It leverages path-based ownership for user-related data and a dedicated collection for admin roles. This design prioritizes authorization independence by avoiding hierarchical `get()` calls, enhancing security and scalability. \n\n**Authorization Independence & DBAC:**\n*   User, Driver, and Vendor data is stored in separate collections (`/users/{userId}`, `/drivers/{driverId}`, `/vendors/{vendorId}`).\n*   Admin roles are managed via the `/roles_admin/{uid}` collection. The existence of a document in this collection grants admin privileges. No custom claims are used.\n*   Relationships (e.g., `User 1:N PaymentMethod`, `Vendor 1:N Service`) are implemented using subcollections under the respective parent document (`/users/{userId}/paymentMethods/{paymentMethodId}`, `/vendors/{vendorId}/services/{serviceId}`). Authorization data is not copied into these subcollections because the authorization rules are based on the top level user, driver, vendor, or admin role.\n\n**Structural Segregation & QAPs:**\n*   Data with different access needs are segregated into separate collections (e.g., `/users`, `/drivers`, `/vendors`, `/roles_admin`). This simplifies security rules and enables secure `list` operations based on role or ownership.\n\n**Access Modeling:**\n*   Private Data: User, Driver, and Vendor profiles are path-based, ensuring that only the respective user, driver, or vendor can access their own data.\n*   Global Roles (DBAC): The `/roles_admin/{uid}` collection determines admin privileges based on document existence, without relying on content or custom claims.\n\n**Data Clarity and Predictability:**\n*   The schema enforces strict naming conventions. Wildcards are descriptive (e.g., `{userId}`, `{driverId}`, `{vendorId}`)."
+      "description": "Stores vendor and restaurant profiles."
+    }
   }
 }
