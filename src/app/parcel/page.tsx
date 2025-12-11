@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -160,8 +161,8 @@ export default function ParcelPage() {
         </section>
       </main>
 
-      <div className="fixed bottom-0 left-0 right-0 w-full max-w-md mx-auto bg-card/90 backdrop-blur-lg border-t p-4 z-50">
-        <div className="flex justify-between items-center mb-4">
+      <div className="fixed bottom-0 left-0 right-0 w-full bg-card/90 backdrop-blur-lg border-t p-4 z-50 pb-[100px] md:pb-4">
+        <div className="flex justify-between items-center mb-4 max-w-md mx-auto">
           <div>
             <span className="text-xs text-muted-foreground uppercase tracking-wide font-medium">Total Estimate</span>
             <span className="text-2xl font-bold font-mono block">₣{selectedDelivery?.price.toFixed(2)}</span>
@@ -171,7 +172,7 @@ export default function ParcelPage() {
             <span className="text-sm font-bold font-mono">14:45 PM</span>
           </div>
         </div>
-        <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/30 flex items-center justify-between group transition-all transform active:scale-[0.98]">
+        <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/30 flex items-center justify-between group transition-all transform active:scale-[0.98] max-w-md mx-auto">
           <span className="text-base tracking-wide">CONFIRM REQUEST</span>
           <div className="bg-white/20 p-1.5 rounded-full group-hover:bg-white/30 transition-colors">
             <ArrowLeft className="h-5 w-5 rotate-180" />
@@ -179,9 +180,7 @@ export default function ParcelPage() {
         </Button>
       </div>
 
-       <div className="fixed bottom-0 w-full max-w-md mx-auto">
-            <BottomNav />
-       </div>
+      <BottomNav />
     </div>
   );
 }

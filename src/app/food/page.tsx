@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -272,6 +273,7 @@ export default function FoodPage() {
           </div>
         </section>
       </main>
+      <BottomNav />
     </div>
   );
 }

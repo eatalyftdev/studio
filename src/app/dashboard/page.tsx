@@ -15,6 +15,7 @@ import { LiveActivity } from '@/components/dashboard/live-activity';
 import { QuickAccess } from '@/components/dashboard/quick-access';
 import { PromoBanner } from '@/components/dashboard/promo-banner';
 import { RecentActivity } from '@/components/dashboard/recent-activity';
+import BottomNav from '@/components/bottom-nav';
 
 type UserProfile = {
   walletBalance?: number;
@@ -86,7 +87,7 @@ export default function DashboardPage() {
             <PromoBanner />
             <RecentActivity />
         </main>
-        {/* The new bottom nav will be added in a separate step if needed */}
+        <BottomNav />
     </div>
   );
 }
