@@ -118,9 +118,8 @@ service cloud.firestore {
      * @principle Enforces that user-specific subcollections are only accessible by the parent document owner.
      */
     match /users/{userId}/rides/{rideId} {
-      allow get, list: if isOwner(userId);
+      allow get, list, update, delete: if isOwner(userId);
       allow create: if isOwner(userId) && request.resource.data.userId == userId;
-      allow update, delete: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
     }
 
     /**
