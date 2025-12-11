@@ -13,15 +13,15 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Handyman, ServiceCategory } from '@/lib/handyman-types';
-import { ArrowLeft, Check, Star, EditNote, Bolt, Carpenter, Wrench, Plumbing } from 'lucide-react';
+import { ArrowLeft, Check, Star, EditNote, Bolt, Hammer, Wrench, Plumbing, Paintbrush } from 'lucide-react';
 import { addDays, format } from 'date-fns';
 
 const serviceCategories: ServiceCategory[] = [
   { id: 'plumbing', label: 'Plumbing', icon: Plumbing },
   { id: 'electrical', label: 'Electrical', icon: Bolt },
-  { id: 'carpentry', label: 'Carpentry', icon: Carpenter },
+  { id: 'carpentry', label: 'Carpentry', icon: Hammer },
   { id: 'repair', label: 'Repair', icon: Wrench },
-  { id: 'painting', label: 'Painting', icon: Plumbing }, // Placeholder
+  { id: 'painting', label: 'Painting', icon: Paintbrush },
 ];
 
 const timeSlots = ['08:00 - 10:00', '10:00 - 12:00', '13:00 - 15:00', '15:00 - 17:00'];
