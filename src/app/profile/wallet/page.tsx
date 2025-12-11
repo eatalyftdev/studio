@@ -1,10 +1,11 @@
+
 'use client';
 
 import { useUser, useDoc, useCollection } from '@/firebase';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
-import { doc, collection, query, orderBy } from 'firebase/firestore';
+import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, ChevronDown, Car, Utensils, Wallet, User } from 'lucide-react';
 import Link from 'next/link';
