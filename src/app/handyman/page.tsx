@@ -13,14 +13,14 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Handyman, ServiceCategory } from '@/lib/handyman-types';
-import { ArrowLeft, Check, Star, EditNote, Bolt, Carpenter, Build, Plumbing } from 'lucide-react';
+import { ArrowLeft, Check, Star, EditNote, Bolt, Carpenter, Wrench, Plumbing } from 'lucide-react';
 import { addDays, format } from 'date-fns';
 
 const serviceCategories: ServiceCategory[] = [
   { id: 'plumbing', label: 'Plumbing', icon: Plumbing },
   { id: 'electrical', label: 'Electrical', icon: Bolt },
   { id: 'carpentry', label: 'Carpentry', icon: Carpenter },
-  { id: 'repair', label: 'Repair', icon: Build },
+  { id: 'repair', label: 'Repair', icon: Wrench },
   { id: 'painting', label: 'Painting', icon: Plumbing }, // Placeholder
 ];
 
