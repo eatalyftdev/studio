@@ -2,55 +2,50 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Compass, User, Tag } from 'lucide-react';
+import { Home, Compass, User, Tag, History, Wallet, PersonStanding, Scan } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { QrCode } from 'lucide-react';
 
 const navItems = [
   { href: '/dashboard', label: 'Home', icon: Home },
-  { href: '/services', label: 'Services', icon: Compass },
-  { href: '/dashboard', label: 'Offers', icon: Tag },
-  { href: '/profile', label: 'Profile', icon: User },
+  { href: '/activity', label: 'Activity', icon: History },
+  { href: '/scan', label: 'Scan', icon: QrCode, isCentral: true },
+  { href: '/profile/wallet', label: 'Wallet', icon: Wallet },
+  { href: '/profile', label: 'Account', icon: User },
 ];
 
 export default function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 border-t bg-background/80 backdrop-blur-sm">
-      <nav className="container mx-auto flex h-16 max-w-md items-center justify-around">
+    <nav className="fixed bottom-4 left-4 right-4 z-50">
+        <div className="bg-card/90 backdrop-blur-xl border border-white/5 rounded-2xl shadow-2xl shadow-black/50 p-1 flex items-center justify-around h-16">
         {navItems.map((item) => {
-          // A more specific check for the 'Offers' tab to avoid it being active on the dashboard
-          const isDashboard = item.href === '/dashboard' && pathname === '/dashboard';
-          const isOffersTabAndDashboard = item.label === 'Offers' && pathname === '/dashboard';
-          const isOtherTab = item.href !== '/dashboard' && pathname.startsWith(item.href);
-          
-          let isActive = false;
-          if (item.label === 'Home') {
-            isActive = isDashboard;
-          } else if (item.label === 'Offers') {
-            // This logic will need to be updated when the offers page is created.
-            // For now, it won't be active unless we create an /offers page.
-            isActive = pathname === '/offers';
-          }
-          else {
-            isActive = isOtherTab;
+          const isActive = !item.isCentral && pathname.startsWith(item.href);
+
+          if (item.isCentral) {
+            return (
+                <Link key={item.label} href={item.href} className="relative -top-6 bg-primary text-white rounded-full size-14 flex items-center justify-center shadow-lg shadow-primary/40 hover:scale-105 active:scale-95 transition-all border-4 border-background">
+                    <item.icon className="h-7 w-7" />
+                </Link>
+            )
           }
 
           return (
             <Link
-              key={item.label} // Using label as key since href is duplicated now
+              key={item.label}
               href={item.href}
               className={cn(
-                'flex flex-col items-center gap-1 p-2 text-muted-foreground transition-colors hover:text-primary',
+                'flex-1 flex flex-col items-center justify-center gap-1 h-full text-muted-foreground hover:text-white transition-colors',
                 isActive && 'text-primary'
               )}
             >
               <item.icon className="h-6 w-6" />
-              <span className="text-xs font-medium">{item.label}</span>
+              <span className="text-[10px] font-bold">{item.label}</span>
             </Link>
           );
         })}
-      </nav>
-    </div>
+      </div>
+    </nav>
   );
 }

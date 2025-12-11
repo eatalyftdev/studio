@@ -17,8 +17,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        body: ['Inter', 'sans-serif'],
-        headline: ['"Space Grotesk"', 'sans-serif'],
+        display: ["Space Grotesk", "sans-serif"],
+        body: ["Noto Sans", "sans-serif"],
         code: ['monospace'],
       },
       colors: {
@@ -64,7 +64,9 @@ export default {
         },
       },
       borderRadius: {
-        lg: 'var(--radius)',
+        lg: "0.5rem", 
+        xl: "0.75rem",
+        "2xl": "1rem",
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
       },
