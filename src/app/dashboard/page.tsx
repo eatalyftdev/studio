@@ -14,6 +14,8 @@ import { WalletCard } from '@/components/dashboard/wallet-card';
 import { QuickAccess } from '@/components/dashboard/quick-access';
 import { PromoBanner } from '@/components/dashboard/promo-banner';
 import BottomNav from '@/components/bottom-nav';
+import { LiveActivity } from '@/components/dashboard/live-activity';
+import { RecentActivity } from '@/components/dashboard/recent-activity';
 
 type UserProfile = {
   walletBalance?: number;
@@ -81,7 +83,9 @@ export default function DashboardPage() {
         <main className="flex flex-col gap-6 px-4 pt-2">
             <WalletCard walletBalance={userProfile?.walletBalance} points={userProfile?.points} />
             <QuickAccess />
+            <LiveActivity />
             <PromoBanner />
+            <RecentActivity />
         </main>
         <BottomNav />
     </div>

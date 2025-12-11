@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Compass, User, Tag, History, Wallet, PersonStanding, Scan } from 'lucide-react';
+import { Home, Compass, User, Tag, History, Wallet, PersonStanding, Scan, Compass as CompassIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { QrCode } from 'lucide-react';
 
 const navItems = [
   { href: '/dashboard', label: 'Home', icon: Home },
-  { href: '/activity', label: 'Activity', icon: History },
+  { href: '/services', label: 'Services', icon: CompassIcon },
   { href: '/scan', label: 'Scan', icon: QrCode, isCentral: true },
   { href: '/profile/wallet', label: 'Wallet', icon: Wallet },
   { href: '/profile', label: 'Account', icon: User },
