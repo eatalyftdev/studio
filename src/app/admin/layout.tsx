@@ -6,9 +6,10 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
 import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power } from 'lucide-react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, notFound } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const AdminSidebar = () => {
     const pathname = usePathname();
@@ -105,28 +106,25 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const router = useRouter();
     const pathname = usePathname();
 
-    React.useEffect(() => {
-        if (!isLoading && !isAdmin && pathname !== '/admin/login') {
-          router.replace('/admin/login');
-        }
-    }, [isAdmin, isLoading, router, pathname]);
-
+    // Allow login page to render without admin checks
     if (pathname === '/admin/login') {
         return <>{children}</>;
     }
 
     if (isLoading) {
-        return <div>Loading...</div>; // Or a proper loading spinner
+        return <LoadingSpinner />;
     }
 
+    // If not loading and not an admin, show 404 page
     if (!isAdmin) {
-        return null; // Don't render anything while redirecting
+        notFound();
     }
 
-  return (
-    <SidebarProvider>
-      <AdminSidebar />
-      <SidebarInset>{children}</SidebarInset>
-    </SidebarProvider>
-  );
+    // If admin, render the admin layout
+    return (
+        <SidebarProvider>
+            <AdminSidebar />
+            <SidebarInset>{children}</SidebarInset>
+        </SidebarProvider>
+    );
 }
