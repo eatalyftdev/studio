@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -7,14 +8,14 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
-import { ArrowLeft, ArrowRight, Car, Bike, Moped, Wallet, Route, Check } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Car, Bike, Wallet, Route, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
 const vehicleTypes = [
     { id: 'car', label: 'Smart Car', icon: Car },
     { id: 'bike', label: 'E-Bike', icon: Bike },
-    { id: 'scooter', label: 'Scooter', icon: Moped },
+    { id: 'scooter', label: 'Scooter', icon: Bike },
 ]
 
 export default function DriverOnboardingPage() {
@@ -133,4 +134,3 @@ export default function DriverOnboardingPage() {
         </div>
     );
 }
-
