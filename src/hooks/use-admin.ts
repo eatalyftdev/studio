@@ -1,7 +1,7 @@
 'use client';
 
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc, collection, getDocs, limit } from 'firebase/firestore';
+import { doc, collection, getDocs, limit, query } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 
 export function useAdmin() {
