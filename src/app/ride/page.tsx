@@ -20,6 +20,7 @@ import { useLoadScript } from '@react-google-maps/api';
 import { Label } from '@/components/ui/label';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useGeolocation } from '@/hooks/use-geolocation';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
@@ -49,6 +50,7 @@ function RidePageContent() {
   const router = useRouter();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { location } = useGeolocation();
   const [loading, setLoading] = useState(false);
   const [estimatedDistance, setEstimatedDistance] = useState(0);
 
@@ -57,13 +59,26 @@ function RidePageContent() {
   const form = useForm<RideFormValue>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      pickupLocation: 'Current Location',
+      pickupLocation: '',
       dropoffLocation: '',
       rideClass: 'lyftgo',
       paymentMethod: 'wallet',
       bookingTime: 'now',
     },
   });
+
+  useEffect(() => {
+    if (location) {
+      const geocoder = new window.google.maps.Geocoder();
+      geocoder.geocode({ location }, (results, status) => {
+        if (status === 'OK' && results && results[0]) {
+          form.setValue('pickupLocation', results[0].formatted_address);
+        } else {
+          form.setValue('pickupLocation', 'Current Location');
+        }
+      });
+    }
+  }, [location, form]);
 
   const selectedRideClassId = form.watch('rideClass');
   const pickupValue = form.watch('pickupLocation');

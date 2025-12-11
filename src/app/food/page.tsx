@@ -38,6 +38,8 @@ import {
   CarouselContent,
   CarouselItem,
 } from '@/components/ui/carousel';
+import { useGeolocation } from '@/hooks/use-geolocation';
+import { useState, useEffect } from 'react';
 
 const categories = [
   { label: 'Trending', icon: Flame },
@@ -51,6 +53,21 @@ export default function FoodPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
+  const { location } = useGeolocation();
+  const [address, setAddress] = useState('Locating...');
+
+  useEffect(() => {
+    if (location) {
+      const geocoder = new window.google.maps.Geocoder();
+      geocoder.geocode({ location }, (results, status) => {
+        if (status === 'OK' && results && results[0]) {
+          setAddress(results[0].formatted_address);
+        } else {
+          setAddress('Current Location');
+        }
+      });
+    }
+  }, [location]);
 
   const restaurantsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -90,7 +107,7 @@ export default function FoodPage() {
               </span>
               <div className="group flex cursor-pointer items-center gap-1">
                 <h2 className="truncate text-base font-bold leading-tight">
-                  Douala, Bonapriso
+                  {address}
                 </h2>
                 <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-hover:translate-y-0.5" />
               </div>

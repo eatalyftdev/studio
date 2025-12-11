@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -12,6 +12,7 @@ import { Slider } from '@/components/ui/slider';
 import { ArrowLeft, History, Mail, Package, ShieldCheck, Search, MapPin, LocateFixed, Package2, Rocket, Bike,Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
+import { useGeolocation } from '@/hooks/use-geolocation';
 
 const packageSizes = [
     { id: 'small', label: 'Small', description: 'Docs', icon: Mail },
@@ -28,9 +29,24 @@ const deliverySpeeds = [
 export default function ParcelPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const { location } = useGeolocation();
+  const [pickupLocation, setPickupLocation] = useState('Locating...');
   const [weight, setWeight] = useState(2.5);
   const [selectedSize, setSelectedSize] = useState('medium');
   const [selectedSpeed, setSelectedSpeed] = useState('express');
+
+  useEffect(() => {
+    if (location) {
+      const geocoder = new window.google.maps.Geocoder();
+      geocoder.geocode({ location }, (results, status) => {
+        if (status === 'OK' && results && results[0]) {
+          setPickupLocation(results[0].formatted_address);
+        } else {
+          setPickupLocation('Current Location');
+        }
+      });
+    }
+  }, [location]);
 
 
   if (isUserLoading) {
@@ -84,7 +100,7 @@ export default function ParcelPage() {
               </div>
               <div className="flex-1">
                 <Label className="block text-xs text-muted-foreground mb-1 font-medium">Pick-up Location</Label>
-                <Input className="w-full bg-transparent border-0 border-b rounded-none text-sm p-0 focus:ring-0 focus:border-primary font-medium placeholder:text-muted-foreground/80 h-auto pb-1" type="text" defaultValue="3405 Cyber Blvd, Neo District"/>
+                <Input className="w-full bg-transparent border-0 border-b rounded-none text-sm p-0 focus:ring-0 focus:border-primary font-medium placeholder:text-muted-foreground/80 h-auto pb-1" type="text" value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)}/>
               </div>
             </div>
             <div className="flex items-center gap-4 relative z-10">

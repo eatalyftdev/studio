@@ -7,7 +7,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useMemoFirebase } from '@/firebase/provider';
 import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { User as UserIcon } from 'lucide-react';
 import { DashboardHeader } from '@/components/dashboard/header';
 import { WalletCard } from '@/components/dashboard/wallet-card';
@@ -16,6 +16,7 @@ import { PromoBanner } from '@/components/dashboard/promo-banner';
 import BottomNav from '@/components/bottom-nav';
 import { LiveActivity } from '@/components/dashboard/live-activity';
 import { RecentActivity } from '@/components/dashboard/recent-activity';
+import { generateWelcomeQuote } from '@/ai/flows/quote-flow';
 
 type UserProfile = {
   walletBalance?: number;
@@ -26,6 +27,7 @@ export default function DashboardPage() {
   const { user, isUserLoading, userError } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
+  const [welcomeQuote, setWelcomeQuote] = useState('');
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -58,6 +60,14 @@ export default function DashboardPage() {
     document.documentElement.classList.add('dark');
     localStorage.setItem('theme', 'dark');
 
+    // Generate welcome quote
+    if (user.displayName) {
+        generateWelcomeQuote({ name: user.displayName.split(' ')[0] })
+            .then(output => setWelcomeQuote(output.quote))
+            .catch(console.error);
+    }
+
+
     return () => {
       // Optional: clean up theme when leaving the dashboard
       // document.documentElement.classList.remove('dark');
@@ -81,6 +91,11 @@ export default function DashboardPage() {
     <div className="flex min-h-screen flex-col bg-background font-display pb-24">
         <DashboardHeader user={user} />
         <main className="flex flex-col gap-6 px-4 pt-2">
+            {welcomeQuote && (
+                <div className="text-center py-4">
+                    <p className="text-lg text-muted-foreground italic">"{welcomeQuote}"</p>
+                </div>
+            )}
             <WalletCard walletBalance={userProfile?.walletBalance} points={userProfile?.points} />
             <QuickAccess />
             <LiveActivity />

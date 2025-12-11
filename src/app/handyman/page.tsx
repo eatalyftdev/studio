@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection } from '@/firebase';
 import { collection, query, where, doc, serverTimestamp } from 'firebase/firestore';
@@ -15,6 +15,9 @@ import { cn } from '@/lib/utils';
 import { Handyman, ServiceCategory } from '@/lib/handyman-types';
 import { ArrowLeft, Check, Star, Edit, Bolt, Hammer, Wrench, Paintbrush } from 'lucide-react';
 import { addDays, format } from 'date-fns';
+import { useGeolocation } from '@/hooks/use-geolocation';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 const serviceCategories: ServiceCategory[] = [
   { id: 'plumbing', label: 'Plumbing', icon: Wrench },
@@ -44,6 +47,8 @@ export default function HandymanPage() {
   const router = useRouter();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { location } = useGeolocation();
+  const [address, setAddress] = useState('Locating...');
   
   const [selectedCategory, setSelectedCategory] = useState<ServiceCategory['id']>('plumbing');
   const [description, setDescription] = useState('');
@@ -60,6 +65,20 @@ export default function HandymanPage() {
   }, [firestore, selectedCategory]);
 
   const { data: handymen, isLoading: handymenLoading } = useCollection<Handyman>(handymenQuery);
+
+  useEffect(() => {
+    if (location) {
+      const geocoder = new window.google.maps.Geocoder();
+      geocoder.geocode({ location }, (results, status) => {
+        if (status === 'OK' && results && results[0]) {
+          setAddress(results[0].formatted_address);
+        } else {
+          setAddress('Current Location');
+        }
+      });
+    }
+  }, [location]);
+
 
   if (isUserLoading) {
     return <LoadingSpinner />;
@@ -93,6 +112,7 @@ export default function HandymanPage() {
         handymanId: selectedHandyman.id,
         category: selectedCategory,
         description: description,
+        address: address,
         scheduledAt: scheduledDateTime,
         createdAt: serverTimestamp(),
         status: 'requested',
@@ -132,13 +152,23 @@ export default function HandymanPage() {
             ))}
           </div>
         </div>
+        
+        <div className="px-4 py-2">
+            <Label className="text-sm font-medium text-muted-foreground ml-1">Your Location</Label>
+            <Input 
+                className="w-full bg-surface-dark border border-white/5 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-white placeholder:text-white/30 p-4 text-base font-normal leading-relaxed mt-1"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+            />
+        </div>
 
         <div className="px-4 py-2">
           <div className="relative">
+             <Label className="text-sm font-medium text-muted-foreground ml-1">Problem Description</Label>
             <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full resize-none rounded-xl bg-surface-dark border border-white/5 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-white placeholder:text-white/30 p-4 text-base font-normal leading-relaxed min-h-[120px] transition-all"
+              className="w-full resize-none rounded-xl bg-surface-dark border border-white/5 focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-white placeholder:text-white/30 p-4 text-base font-normal leading-relaxed min-h-[120px] transition-all mt-1"
               placeholder="Describe your problem briefly... (e.g. leaking sink in the master bathroom)"
             />
             <div className="absolute bottom-3 right-3 pointer-events-none">

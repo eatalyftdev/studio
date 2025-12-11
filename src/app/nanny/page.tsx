@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, doc, serverTimestamp } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/provider';
 import { addDays, format } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -14,6 +14,11 @@ import { ArrowLeft, HelpCircle, Sparkles, Baby, CheckCircle, Star, PawPrint, Che
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useGeolocation } from '@/hooks/use-geolocation';
+import { Input } from '@/components/ui/input';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useToast } from '@/hooks/use-toast';
+
 
 const serviceTypes = [
     { id: 'cleaning', label: 'Cleaning', icon: Sparkles },
@@ -74,13 +79,32 @@ const mockProviders = [
 export default function NannyPage() {
     const router = useRouter();
     const { user } = useUser();
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const { location } = useGeolocation();
+    const [address, setAddress] = useState('Locating...');
     const [service, setService] = useState('cleaning');
     const [duration, setDuration] = useState(4);
     const [selectedReqs, setSelectedReqs] = useState<string[]>(['deep-clean']);
+    const [selectedProvider, setSelectedProvider] = useState<any | null>(mockProviders[0]);
+    const [loading, setLoading] = useState(false);
     
     const dates = useMemo(generateDates, []);
     const [selectedDate, setSelectedDate] = useState(dates[0].fullDate);
     const [selectedTime, setSelectedTime] = useState('10:00');
+
+    useEffect(() => {
+        if (location) {
+          const geocoder = new window.google.maps.Geocoder();
+          geocoder.geocode({ location }, (results, status) => {
+            if (status === 'OK' && results && results[0]) {
+              setAddress(results[0].formatted_address);
+            } else {
+              setAddress('Current Location');
+            }
+          });
+        }
+      }, [location]);
 
     const handleReqToggle = (id: string) => {
         setSelectedReqs(prev => prev.includes(id) ? prev.filter(r => r !== id) : [...prev, id]);
@@ -91,7 +115,40 @@ export default function NannyPage() {
         return null;
     }
 
-    const estimate = duration * (mockProviders.find(p => p.id === 'nanny-1')?.rate || 25);
+    const handleBooking = () => {
+        if (!selectedProvider) {
+            toast({ variant: 'destructive', title: 'Please select a professional.' });
+            return;
+        }
+        setLoading(true);
+    
+        const jobRef = doc(collection(firestore, 'nanny_jobs'));
+        const scheduledDateTime = new Date(selectedDate);
+        const [hours, minutes] = selectedTime.split(':');
+        scheduledDateTime.setHours(parseInt(hours, 10), parseInt(minutes, 10));
+    
+        const jobData = {
+            id: jobRef.id,
+            userId: user.uid,
+            nannyId: selectedProvider.id,
+            serviceType: service,
+            duration: duration,
+            specialRequirements: selectedReqs,
+            address: address,
+            scheduledAt: scheduledDateTime,
+            status: 'requested',
+            totalCost: estimate,
+            createdAt: serverTimestamp(),
+        };
+    
+        setDocumentNonBlocking(jobRef, jobData, {});
+    
+        toast({ title: 'Request Sent!', description: `We've notified ${selectedProvider.name} of your request.` });
+        setLoading(false);
+        router.push('/dashboard');
+    }
+
+    const estimate = duration * (selectedProvider?.rate || 0);
 
     return (
         <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-24 bg-background">
@@ -121,8 +178,17 @@ export default function NannyPage() {
                     ))}
                 </RadioGroup>
             </div>
-            
+
             <div className="px-4 pt-2">
+                 <Label className="text-sm font-medium text-muted-foreground ml-1">Your Location</Label>
+                <Input 
+                    className="w-full bg-card border border-border focus:border-primary/50 focus:ring-1 focus:ring-primary/50 text-white placeholder:text-white/30 p-4 text-base font-normal leading-relaxed mt-1"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                />
+            </div>
+            
+            <div className="px-4 pt-4">
                 <div className="flex w-full flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm border border-border">
                     <div className="flex w-full items-center justify-between">
                         <p className="text-base font-bold">Duration</p>
@@ -181,7 +247,7 @@ export default function NannyPage() {
                 <h3 className="px-4 text-lg font-bold leading-tight pb-3">Available Near You</h3>
                 <div className="flex flex-col gap-4 px-4">
                    {mockProviders.map(provider => (
-                        <div key={provider.id} className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-sm border border-border">
+                        <div key={provider.id} onClick={() => setSelectedProvider(provider)} className={cn("flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-sm border transition-all cursor-pointer", selectedProvider?.id === provider.id ? "border-primary" : "border-border")}>
                             <div className="flex items-start gap-3">
                                 <div className="relative size-14 shrink-0 overflow-hidden rounded-full">
                                     <Avatar className="h-full w-full">
@@ -211,7 +277,9 @@ export default function NannyPage() {
                             </div>
                              <div className="flex gap-2">
                                 <Button variant="secondary" className="flex-1">View Profile</Button>
-                                <Button className="flex-1 shadow-lg shadow-primary/20">Book Now</Button>
+                                <Button className="flex-1 shadow-lg shadow-primary/20" onClick={() => setSelectedProvider(provider)}>
+                                    {selectedProvider?.id === provider.id ? 'Selected' : 'Book Now'}
+                                </Button>
                             </div>
                         </div>
                    ))}
@@ -227,8 +295,8 @@ export default function NannyPage() {
                             <span className="mb-1 text-xs text-muted-foreground">/ {duration} hours</span>
                         </div>
                     </div>
-                    <Button className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-base font-bold transition-all active:scale-95">
-                        <span>Confirm Booking</span>
+                    <Button onClick={handleBooking} disabled={!selectedProvider || loading} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-base font-bold transition-all active:scale-95">
+                        <span>{loading ? 'Booking...' : 'Confirm Booking'}</span>
                         <ArrowRight className="h-5 w-5" />
                     </Button>
                 </div>
@@ -236,3 +304,4 @@ export default function NannyPage() {
         </div>
     );
     
+}

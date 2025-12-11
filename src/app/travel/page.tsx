@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
 import Image from 'next/image';
@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
+import { useGeolocation } from '@/hooks/use-geolocation';
 
 const deals = [
   {
@@ -77,7 +78,21 @@ export default function TravelPage() {
   const [activeTab, setActiveTab] = useState('Flights');
   const [tripType, setTripType] = useState('Round Trip');
   const [stayType, setStayType] = useState('All Stays');
+  const { location } = useGeolocation();
+  const [address, setAddress] = useState('Locating...');
 
+  useEffect(() => {
+    if (location) {
+      const geocoder = new window.google.maps.Geocoder();
+      geocoder.geocode({ location }, (results, status) => {
+        if (status === 'OK' && results && results[0]) {
+          setAddress(results[0].formatted_address.split(',').slice(0, 2).join(', '));
+        } else {
+          setAddress('Current Location');
+        }
+      });
+    }
+  }, [location]);
 
   if (!user) {
     router.push('/login');
@@ -278,7 +293,7 @@ export default function TravelPage() {
              <div className="relative pt-2">
                 <div className="relative group">
                     <BedDouble className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors"/>
-                    <Input className="pl-14 pr-16 py-6 text-base font-semibold rounded-2xl" placeholder="City, hotel or area" defaultValue="Dubai, United Arab Emirates" />
+                    <Input className="pl-14 pr-16 py-6 text-base font-semibold rounded-2xl" placeholder="City, hotel or area" defaultValue={address} />
                     <div className="absolute inset-y-0 right-4 flex items-center">
                         <Button variant="ghost" size="icon" className="flex items-center justify-center p-2 rounded-full hover:bg-white/5 text-primary transition-colors">
                             <MapIcon className="h-5 w-5"/>
@@ -371,7 +386,7 @@ export default function TravelPage() {
             </span>
             <div className="group flex cursor-pointer items-center gap-1">
               <span className="text-sm font-bold leading-tight">
-                London, UK
+                {address}
               </span>
               <ChevronDown className="h-4 w-4 text-primary" />
             </div>
