@@ -64,9 +64,9 @@ export default {
         },
       },
       borderRadius: {
-        lg: "0.5rem", 
-        xl: "0.75rem",
-        "2xl": "1rem",
+        lg: "0.75rem", 
+        xl: "1rem",
+        "2xl": "1.25rem",
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
       },

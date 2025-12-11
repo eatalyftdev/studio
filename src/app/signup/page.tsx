@@ -1,23 +1,20 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, sendEmailVerification } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Car } from 'lucide-react';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { GoogleLogo } from '@/components/icons';
-import { Separator } from '@/components/ui/separator';
+import { AuthForm } from '@/components/auth-form';
+import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { ArrowRight, Mail, User, Phone } from 'lucide-react';
 
 const formSchema = z
   .object({
@@ -42,6 +39,8 @@ export default function SignupPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const form = useForm<UserFormValue>({
     resolver: zodResolver(formSchema),
@@ -57,6 +56,11 @@ export default function SignupPage() {
 
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
+    if (!auth || !firestore) {
+        toast({ variant: 'destructive', title: 'Firebase not initialized' });
+        setLoading(false);
+        return;
+    }
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
@@ -66,7 +70,6 @@ export default function SignupPage() {
           displayName: `${data.firstName} ${data.lastName}`,
         });
 
-        // Send verification email
         await sendEmailVerification(user);
 
         const userRef = doc(firestore, 'users', user.uid);
@@ -81,12 +84,9 @@ export default function SignupPage() {
         };
         
         setDocumentNonBlocking(userRef, userData, { merge: true });
-
-        // Redirect to verification page
         router.push('/verify-email');
       }
     } catch (error: any) {
-      console.error('Signup failed:', error);
       toast({
         variant: 'destructive',
         title: 'Signup Failed',
@@ -99,6 +99,11 @@ export default function SignupPage() {
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
+     if (!auth || !firestore) {
+        toast({ variant: 'destructive', title: 'Firebase not initialized' });
+        setGoogleLoading(false);
+        return;
+    }
     try {
       const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
@@ -120,7 +125,6 @@ export default function SignupPage() {
       
       setDocumentNonBlocking(userRef, userData, { merge: true });
 
-      // Google users are often pre-verified, but we can check
       if (user.emailVerified) {
         router.push('/dashboard');
       } else {
@@ -129,7 +133,6 @@ export default function SignupPage() {
       }
       
     } catch (error: any) {
-      console.error('Google Sign-In failed:', error);
       toast({
         variant: 'destructive',
         title: 'Google Sign-In Failed',
@@ -140,122 +143,125 @@ export default function SignupPage() {
     }
   };
 
+   const signupForm = (
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+        <div className="grid grid-cols-2 gap-4">
+             <FormField
+                control={form.control}
+                name="firstName"
+                render={({ field }) => (
+                    <FormItem className="flex flex-col gap-1.5">
+                    <FormLabel className="text-sm font-medium text-muted-foreground ml-1">First Name</FormLabel>
+                    <FormControl>
+                        <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
+                            <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="John" {...field} />
+                             <div className="pr-4 text-muted-foreground"><User /></div>
+                        </div>
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+            <FormField
+                control={form.control}
+                name="lastName"
+                render={({ field }) => (
+                    <FormItem className="flex flex-col gap-1.5">
+                    <FormLabel className="text-sm font-medium text-muted-foreground ml-1">Last Name</FormLabel>
+                    <FormControl>
+                        <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
+                            <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="Doe" {...field} />
+                             <div className="pr-4 text-muted-foreground"><User /></div>
+                        </div>
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+        </div>
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem className="flex flex-col gap-1.5">
+              <FormLabel className="text-sm font-medium text-muted-foreground ml-1">Email</FormLabel>
+              <FormControl>
+                <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
+                    <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="Enter your email" {...field} />
+                    <div className="pr-4 text-muted-foreground"><Mail /></div>
+                </div>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="phoneNumber"
+          render={({ field }) => (
+            <FormItem className="flex flex-col gap-1.5">
+              <FormLabel className="text-sm font-medium text-muted-foreground ml-1">Phone Number</FormLabel>
+              <FormControl>
+                <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
+                    <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="Your phone number" {...field} />
+                    <div className="pr-4 text-muted-foreground"><Phone /></div>
+                </div>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="password"
+          render={({ field }) => (
+            <FormItem className="flex flex-col gap-1.5">
+              <FormLabel className="text-sm font-medium text-muted-foreground ml-1">Password</FormLabel>
+              <FormControl>
+                 <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
+                    <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="Create a password" type={showPassword ? 'text' : 'password'} {...field} />
+                    <div className="pr-4 text-muted-foreground cursor-pointer hover:text-white transition-colors" onClick={() => setShowPassword(!showPassword)}>
+                         <ArrowRight />
+                    </div>
+                </div>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="confirmPassword"
+          render={({ field }) => (
+            <FormItem className="flex flex-col gap-1.5">
+              <FormLabel className="text-sm font-medium text-muted-foreground ml-1">Confirm Password</FormLabel>
+              <FormControl>
+                 <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
+                    <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="Confirm your password" type={showConfirmPassword ? 'text' : 'password'} {...field} />
+                    <div className="pr-4 text-muted-foreground cursor-pointer hover:text-white transition-colors" onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
+                         <ArrowRight />
+                    </div>
+                </div>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-bold py-4 h-auto rounded-lg shadow-lg shadow-red-900/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading || googleLoading}>
+             <span className="tracking-wide">{loading ? 'CREATING...' : 'CREATE ACCOUNT'}</span>
+             <ArrowRight className="group-hover:translate-x-1 transition-transform text-lg"/>
+        </Button>
+    </form>
+  )
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
-      <Link href="/" className="absolute top-4 left-4 flex items-center gap-2 text-foreground">
-          <Car className="h-6 w-6" />
-          <span className="font-semibold">Eatalyft Horizon</span>
-        </Link>
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl font-bold">Create an Account</CardTitle>
-          <CardDescription>Join the Eatalyft ecosystem today!</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={googleLoading || loading}>
-            <GoogleLogo className="mr-2 h-5 w-5" />
-            {googleLoading ? 'Signing up...' : 'Continue with Google'}
-          </Button>
-          <div className="my-4 flex items-center">
-            <Separator className="flex-1" />
-            <span className="mx-4 text-xs text-muted-foreground">OR</span>
-            <Separator className="flex-1" />
-          </div>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="firstName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>First Name</FormLabel>
-                      <FormControl>
-                        <Input placeholder="John" {...field} disabled={loading || googleLoading}/>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="lastName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Last Name</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Doe" {...field} disabled={loading || googleLoading}/>
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email</FormLabel>
-                    <FormControl>
-                      <Input placeholder="name@example.com" {...field} disabled={loading || googleLoading}/>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-               <FormField
-                control={form.control}
-                name="phoneNumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Phone Number</FormLabel>
-                    <FormControl>
-                      <Input placeholder="+1234567890" {...field} disabled={loading || googleLoading}/>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Password</FormLabel>
-                    <FormControl>
-                      <Input type="password" placeholder="••••••••" {...field} disabled={loading || googleLoading}/>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-               <FormField
-                control={form.control}
-                name="confirmPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Confirm Password</FormLabel>
-                    <FormControl>
-                      <Input type="password" placeholder="••••••••" {...field} disabled={loading || googleLoading}/>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" className="w-full" disabled={loading || googleLoading}>
-                {loading ? 'Creating Account...' : 'Create Account'}
-              </Button>
-            </form>
-          </Form>
-          <div className="mt-4 text-center text-sm">
-            Already have an account?{' '}
-            <Link href="/login" className="underline">
-              Sign in
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthForm
+      form={form}
+      activeTab="signup"
+      formFields={signupForm}
+      loading={loading}
+      googleLoading={googleLoading}
+      handleGoogleSignIn={handleGoogleSignIn}
+    />
   );
 }

@@ -6,62 +6,67 @@
   :root {
     --background: 20 14.3% 4.1%; /* background-dark */
     --foreground: 0 0% 98%; /* White text */
-
     --card: 0 40% 10%; /* surface-darker */
     --card-foreground: 0 0% 98%;
-
     --popover: 20 14.3% 4.1%;
     --popover-foreground: 0 0% 98%;
-
     --primary: 0 89% 49%; /* #f20d0d */
     --primary-foreground: 0 0% 100%;
-
     --secondary: 0 40% 15%; /* surface-dark */
     --secondary-foreground: 0 0% 98%;
-
     --muted: 0 40% 15%;
     --muted-foreground: 0 0% 63.9%;
-
     --accent: 0 40% 15%;
     --accent-foreground: 0 0% 98%;
-
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-
     --border: 0 0% 14.9%;
     --input: 0 0% 14.9%;
     --ring: 0 89% 49%;
-
     --radius: 0.5rem;
   }
 
   .light {
     --background: 0 0% 97.3%; /* background-light */
     --foreground: 20 14.3% 4.1%;
-
     --card: 0 0% 100%;
     --card-foreground: 20 14.3% 4.1%;
-
     --popover: 0 0% 100%;
     --popover-foreground: 20 14.3% 4.1%;
-    
     --primary: 0 89% 49%;
     --primary-foreground: 0 0% 100%;
-
     --secondary: 0 0% 96.1%;
     --secondary-foreground: 24 9.8% 10%;
-
     --muted: 0 0% 96.1%;
     --muted-foreground: 24 9.8% 44.9%;
-
     --accent: 0 0% 96.1%;
     --accent-foreground: 24 9.8% 10%;
-
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 60 9.1% 97.8%;
-
     --border: 0 0% 89.8%;
     --input: 0 0% 89.8%;
+    --ring: 0 89% 49%;
+  }
+
+  .dark {
+    --background: 0 33% 5%; /* #180a0a */
+    --foreground: 0 0% 98%;
+    --card: 0 40% 10%;
+    --card-foreground: 0 0% 98%;
+    --popover: 0 33% 5%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 0 89% 49%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 36% 12%; /* surface-dark */
+    --secondary-foreground: 0 0% 98%;
+    --muted: 0 36% 12%;
+    --muted-foreground: 0 0% 56%; /* text-muted #cb9090 */
+    --accent: 0 36% 12%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 36% 15%;
+    --input: 0 40% 16%; /* input-bg #361818 */
     --ring: 0 89% 49%;
   }
 }
@@ -77,4 +82,10 @@
 
 html {
   scroll-behavior: smooth;
+}
+
+.bg-grid-pattern {
+    background-image: linear-gradient(rgba(242, 13, 13, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(242, 13, 13, 0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
 }
