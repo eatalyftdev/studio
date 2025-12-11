@@ -1,5 +1,6 @@
 'use client';
 
+import React from "react";
 import Image from "next/image";
 import { Star } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,30 +29,28 @@ type Restaurant = {
   };
 };
 
-const restaurantsData = [
-  { id: "restaurant-1", name: "The Gourmet Spot", rating: 4.8, discount: "20% OFF", location: { latitude: 4.05, longitude: 9.71 } },
-  { id: "restaurant-2", name: "Vegan's Delight", rating: 4.9, discount: "15% OFF", location: { latitude: 4.06, longitude: 9.72 } },
-  { id: "restaurant-3", name: "Pizza Palace", rating: 4.6, discount: "Buy 1 Get 1", location: { latitude: 4.04, longitude: 9.70 } },
-  { id: "restaurant-4", name: "Noodle House", rating: 4.7, discount: "Free Delivery", location: { latitude: 4.055, longitude: 9.715 } },
-  { id: "restaurant-5", name: "Sushi Central", rating: 4.9, discount: "30% OFF", location: { latitude: 4.045, longitude: 9.705 } },
-  { id: "restaurant-6", name: "Taco Fiesta", rating: 4.5, discount: "10% OFF", location: { latitude: 4.065, longitude: 9.725 } },
-];
-
-
 export default function RestaurantsSection() {
-    const { location: userLocation, error: locationError } = useGeolocation();
-    
-    // In a real app, you would fetch this from Firestore and the location would not be hardcoded
-    const restaurants = restaurantsData;
-    const isLoading = false;
+    const { location: userLocation } = useGeolocation();
+    const firestore = useFirestore();
 
-    const nearbyRestaurants = userLocation
-    ? restaurants.filter(restaurant => {
-        if (!restaurant.location?.latitude || !restaurant.location?.longitude) return false;
-        const distance = haversineDistance(userLocation, restaurant.location);
-        return distance <= 6; // 6km radius
-      })
-    : restaurants; // Show all if location is not available
+    const restaurantsQuery = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return query(collection(firestore, 'restaurants'));
+    }, [firestore]);
+
+    const { data: restaurants, isLoading } = useCollection<Restaurant>(restaurantsQuery);
+
+    const nearbyRestaurants = React.useMemo(() => {
+        if (!restaurants) return [];
+        if (userLocation) {
+            return restaurants.filter(restaurant => {
+                if (!restaurant.location?.latitude || !restaurant.location?.longitude) return false;
+                const distance = haversineDistance(userLocation, restaurant.location);
+                return distance <= 6; // 6km radius
+            });
+        }
+        return restaurants; // Show all if location is not available
+    }, [restaurants, userLocation]);
 
   return (
     <section id="restaurants" className="py-16 lg:py-24 bg-background">

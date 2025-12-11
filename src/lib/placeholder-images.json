@@ -77,6 +77,36 @@
       "description": "Driver profile photo",
       "imageUrl": "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&q=80&w=200",
       "imageHint": "male portrait"
+    },
+    {
+      "id": "logistics-truck",
+      "description": "A modern delivery truck on a highway.",
+      "imageUrl": "https://images.unsplash.com/photo-1590622784822-747547783857?auto=format&fit=crop&q=80&w=800",
+      "imageHint": "delivery truck"
+    },
+    {
+      "id": "logistics-car",
+      "description": "A delivery car in a city.",
+      "imageUrl": "https://images.unsplash.com/photo-1616423640713-332e2b9a7c64?auto=format&fit=crop&q=80&w=600",
+      "imageHint": "delivery car"
+    },
+    {
+      "id": "logistics-bike",
+      "description": "A delivery person on a scooter.",
+      "imageUrl": "https://images.unsplash.com/photo-1632733979737-9759c6b1a26d?auto=format&fit=crop&q=80&w=600",
+      "imageHint": "delivery scooter"
+    },
+    {
+      "id": "partner-driver",
+      "description": "A smiling driver in their car.",
+      "imageUrl": "https://images.unsplash.com/photo-1533106418989-88406e7c8ca1?auto=format&fit=crop&q=80&w=800",
+      "imageHint": "driver"
+    },
+    {
+      "id": "partner-vendor",
+      "description": "A chef preparing food in a restaurant kitchen.",
+      "imageUrl": "https://images.unsplash.com/photo-1556911220-e15b29be8c9f?auto=format&fit=crop&q=80&w=800",
+      "imageHint": "chef restaurant"
     }
   ]
 }
