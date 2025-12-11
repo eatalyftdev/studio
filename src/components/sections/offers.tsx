@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useGeolocation } from "@/hooks/use-geolocation";
 import { haversineDistance } from "@/lib/utils";
-import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebase";
+import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, query } from "firebase/firestore";
 
 type Offer = {
@@ -23,12 +23,11 @@ type Offer = {
 export default function OffersSection() {
   const { location: userLocation } = useGeolocation();
   const firestore = useFirestore();
-  const { user } = useUser();
 
   const offersQuery = useMemoFirebase(() => {
-      if (!firestore || !user) return null;
+      if (!firestore) return null;
       return query(collection(firestore, 'offers'));
-  }, [firestore, user]);
+  }, [firestore]);
 
   const { data: offers, isLoading } = useCollection<Offer>(offersQuery);
 

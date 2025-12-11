@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/carousel";
 import { Badge } from "@/components/ui/badge";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebase";
+import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, query } from "firebase/firestore";
 import { useGeolocation } from "@/hooks/use-geolocation";
 import { haversineDistance } from "@/lib/utils";
@@ -32,12 +32,11 @@ type Restaurant = {
 export default function RestaurantsSection() {
     const { location: userLocation } = useGeolocation();
     const firestore = useFirestore();
-    const { user } = useUser();
 
     const restaurantsQuery = useMemoFirebase(() => {
-      if (!firestore || !user) return null;
+      if (!firestore) return null;
       return query(collection(firestore, 'restaurants'));
-    }, [firestore, user]);
+    }, [firestore]);
 
     const { data: restaurants, isLoading } = useCollection<Restaurant>(restaurantsQuery);
 
