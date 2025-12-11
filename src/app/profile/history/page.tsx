@@ -22,10 +22,10 @@ export default function HistoryPage() {
   const router = useRouter();
   const firestore = useFirestore();
 
-  const ridesQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return query(collection(firestore, `users/${user.uid}/rides`), orderBy('createdAt', 'desc'));
-  }, [firestore, user]);
+  // RIDES FETCHING REMOVED
+  const rides = null;
+  const ridesLoading = false;
+  const ridesError = null;
 
   const foodOrdersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -37,7 +37,6 @@ export default function HistoryPage() {
     return query(collection(firestore, `users/${user.uid}/bus_bookings`), orderBy('bookingDate', 'desc'));
   }, [firestore, user]);
 
-  const { data: rides, isLoading: ridesLoading, error: ridesError } = useCollection<Ride>(ridesQuery);
   const { data: foodOrders, isLoading: ordersLoading, error: ordersError } = useCollection<FoodOrder>(foodOrdersQuery);
   const { data: busBookings, isLoading: bookingsLoading, error: bookingsError } = useCollection<BusBooking>(busBookingsQuery);
 
@@ -95,18 +94,7 @@ export default function HistoryPage() {
             </TabsList>
             
             <TabsContent value="rides">
-                {renderContent(ridesLoading, ridesError, rides, "No ride history found.", (ride: Ride) => (
-                     <Card key={ride.id}>
-                        <CardHeader>
-                        <CardTitle className="text-base">Ride on {ride.createdAt ? format(ride.createdAt.toDate(), 'PPP') : ''}</CardTitle>
-                        <CardDescription>{ride.pickupLocation} to {ride.dropoffLocation}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex justify-between items-center">
-                        <span className="text-sm font-semibold capitalize px-2 py-1 rounded-full bg-secondary text-secondary-foreground">{ride.status}</span>
-                        <span className="text-lg font-bold">₣{ride.fare.toFixed(2)}</span>
-                        </CardContent>
-                    </Card>
-                ))}
+                <p className="text-center text-muted-foreground mt-8">Ride history is currently unavailable.</p>
             </TabsContent>
 
             <TabsContent value="orders">
