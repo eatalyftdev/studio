@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -119,18 +120,29 @@ export default function DashboardPage() {
   const { user, isUserLoading, userError } = useUser();
   const router = useRouter();
 
-  if (isUserLoading) {
-    return <LoadingSpinner />;
-  }
+  useEffect(() => {
+    if (isUserLoading) {
+      return; 
+    }
 
-  if (userError || !user) {
-    router.push('/login');
-    return <LoadingSpinner />;
-  }
+    if (userError || !user) {
+      router.push('/login');
+      return;
+    }
+    
+    // Skip email verification for the admin user
+    if (user.email === 'admin@eatalyft.cm') {
+        return;
+    }
 
-  // Redirect non-verified users to the verification page, but allow admin
-  if (!user.emailVerified && user.email !== 'admin@eatalyft.cm') {
-    router.push('/verify-email');
+    // For all other users, enforce email verification
+    if (!user.emailVerified) {
+      router.push('/verify-email');
+    }
+  }, [user, isUserLoading, userError, router]);
+
+
+  if (isUserLoading || !user || (user.email !== 'admin@eatalyft.cm' && !user.emailVerified)) {
     return <LoadingSpinner />;
   }
 
