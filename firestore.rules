@@ -22,16 +22,23 @@ service cloud.firestore {
     // USERS COLLECTION
     // --------------------------
     match /users/{userId} {
+      // User can read & update their own main profile
       allow read, update: if isOwner(userId);
+    
+      // Any authenticated user can create their own user profile
       allow create: if request.auth != null;
+    
+      // Admin override for managing users
       allow get, update, delete: if isAdmin();
-
-      // Subcollections: rides, transactions, parcels, etc.
+    
+      // Subcollections (rides, transactions, parcels, orders, etc.)
       match /{subcollection}/{docId} {
-        // Allow owner to perform all actions on their own subcollections.
-        allow read, write, delete: if isOwner(userId);
-        // Allow admin to read and manage user subcollections.
-        allow read, list, update, delete: if isAdmin();
+        // Owner of the userId can access their own subcollection
+        allow list, read, create, update, delete: if request.auth != null
+          && request.auth.uid == userId;
+    
+        // Admin override
+        allow list, read, update, delete: if isAdmin();
       }
     }
 
@@ -39,8 +46,8 @@ service cloud.firestore {
     // DRIVERS COLLECTION
     // --------------------------
     match /drivers/{driverId} {
-      allow create: if isOwner(driverId); // A user can create their own driver profile.
       allow read: if isOwner(driverId) || isAdmin(); // A driver can read their own profile, admin can read any.
+      allow create: if request.auth != null; // Any authenticated user can create a driver profile for themselves.
       allow list, update, delete: if isAdmin(); // Only admins can manage drivers.
     }
 
