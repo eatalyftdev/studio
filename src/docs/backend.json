@@ -461,6 +461,20 @@
         "mobilityScore": { "type": "string" }
       },
       "required": ["id", "address", "price", "bedrooms", "bathrooms", "sqft", "imageUrl"]
+    },
+    "Hotel": {
+      "title": "Hotel",
+      "description": "Represents a hotel listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "location": { "type": "string" },
+        "pricePerNight": { "type": "number" },
+        "rating": { "type": "number" },
+        "imageUrl": { "type": "string", "format": "uri" }
+      },
+      "required": ["id", "name", "location", "pricePerNight", "rating", "imageUrl"]
     }
   },
   "auth": {
@@ -546,6 +560,12 @@
             "$ref": "#/entities/Property"
         },
         "description": "Stores all real estate property listings."
+    },
+    "/hotels/{hotelId}": {
+        "schema": {
+            "$ref": "#/entities/Hotel"
+        },
+        "description": "Stores all hotel listings."
     },
     "/settings/global": {
       "schema": {

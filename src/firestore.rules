@@ -152,6 +152,14 @@ service cloud.firestore {
     }
 
     // --------------------------
+    // HOTELS COLLECTION
+    // --------------------------
+    match /hotels/{hotelId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // --------------------------
     // SETTINGS COLLECTION
     // --------------------------
     match /settings/global {
