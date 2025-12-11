@@ -13,7 +13,7 @@
  *
  * Key Security Decisions:
  * - Strict Ownership: All collections under `/users/{userId}` are strictly controlled by the
- *   user who owns that path. No other user can read, write, or list this data.
+ *   user who owns that path. No other user can read, write, or list this data, unless they are an admin.
  * - Public Data Readability: Collections like `/restaurants`, `/buses`, and `/offers` are readable
  *   by anyone, including unauthenticated users, to support discovery and browsing across the various apps.
  * - Restricted Writes on Public Data: Writes to public, shared collections (e.g., creating a new
@@ -67,6 +67,14 @@ service cloud.firestore {
       return isOwner(userId) && resource != null;
     }
 
+    /**
+     * Checks if the currently authenticated user is an administrator by verifying
+     * the existence of a corresponding document in the /admins collection.
+     */
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
     // ----------------------------------------------------------------------
     // User & Admin Profile Rules
     // ----------------------------------------------------------------------
@@ -75,11 +83,13 @@ service cloud.firestore {
      * @description Controls access to user profile documents.
      * @path /users/{userId}
      * @allow (create) A new user creating their own profile document.
+     * @allow (get, list) An authenticated user reading their own profile or an admin reading/listing any profile.
      * @deny (get) An authenticated user trying to read another user's profile.
-     * @principle A user has exclusive control over their own profile document.
+     * @principle A user has control over their own profile, but admins can manage all profiles.
      */
     match /users/{userId} {
-      allow get, list, update, delete: if isOwner(userId);
+      allow get, update, delete: if isOwner(userId);
+      allow list: if isAdmin();
       allow create: if isOwner(userId) && request.resource.data.id == userId;
     }
 
@@ -282,3 +292,5 @@ service cloud.firestore {
 
   }
 }
+
+    
