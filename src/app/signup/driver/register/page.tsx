@@ -35,7 +35,6 @@ type DriverFormValue = z.infer<typeof formSchema>;
 const vehicleTypes = [
     { id: 'car', label: 'Car', icon: Car },
     { id: 'scooter', label: 'Scooter', icon: Bike },
-    { id: 'drone', label: 'Drone', icon: Rocket },
 ];
 
 
@@ -222,11 +221,18 @@ function DriverRegistrationForm() {
                             </div>
                             <FormField control={form.control} name="vehicleType" render={({ field }) => (
                                 <FormItem>
-                                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="grid grid-cols-3 gap-3">
-                                    {/* The vehicleType is now controlled by the form state, but its default comes from the URL param */}
-                                    <Label className={cn("cursor-pointer relative flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all h-24", form.watch('vehicleType') === 'car' ? 'border-primary bg-primary/10' : 'border-border bg-card')}>Car</Label>
-                                    <Label className={cn("cursor-pointer relative flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all h-24", form.watch('vehicleType') === 'scooter' ? 'border-primary bg-primary/10' : 'border-border bg-card')}>Scooter</Label>
-                                    <Label className={cn("cursor-pointer relative flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all h-24", form.watch('vehicleType') === 'drone' ? 'border-primary bg-primary/10' : 'border-border bg-card')}>Drone</Label>
+                                <RadioGroup onValueChange={field.onChange} value={field.value} className="grid grid-cols-3 gap-3">
+                                     {vehicleTypes.map((type) => (
+                                        <FormItem key={type.id}>
+                                            <FormControl>
+                                                <Label className={cn("cursor-pointer relative flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all h-24", field.value === type.id ? 'border-primary bg-primary/10' : 'border-border bg-card')}>
+                                                    <RadioGroupItem value={type.id} className="sr-only" />
+                                                    <type.icon className={cn("text-3xl mb-1", field.value === type.id ? 'text-primary' : 'text-muted-foreground')} />
+                                                    <span className={cn("text-xs font-bold", field.value === type.id ? 'text-primary' : 'text-muted-foreground')}>{type.label}</span>
+                                                </Label>
+                                            </FormControl>
+                                        </FormItem>
+                                     ))}
                                 </RadioGroup>
                                  <FormMessage />
                                  </FormItem>
@@ -288,3 +294,5 @@ export default function DriverRegistrationPage() {
         </Suspense>
     );
 }
+
+    

@@ -67,7 +67,8 @@
         "firstName",
         "lastName",
         "email",
-        "phoneNumber"
+        "phoneNumber",
+        "vehicleDetails"
       ]
     },
     "Admin": {
