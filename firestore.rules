@@ -16,10 +16,15 @@ service cloud.firestore {
     match /users/{userId} {
       // Users can create their own profile, read it, and update it.
       // No one can list all users. Deletion requires admin rights.
-      allow read, update: if isOwner(userId) || isAdmin();
+      allow read, update: if isOwner(userId);
       allow create: if isOwner(userId);
-      allow list: if isAdmin();
-      allow delete: if isAdmin();
+      allow list, delete: if isAdmin();
+
+      // Rides subcollection
+      match /rides/{rideId} {
+        allow read, write: if isOwner(userId);
+        allow list: if isOwner(userId);
+      }
     }
     
     // Driver Collection Rules
@@ -46,6 +51,15 @@ service cloud.firestore {
         
         // Only admins can delete vendors
         allow delete: if isAdmin();
+    }
+
+    // Offers Collection Rules
+    match /offers/{offerId} {
+        // Any authenticated user can view offers.
+        allow get, list: if request.auth != null;
+        
+        // Only admins can create, update, or delete offers
+        allow create, update, delete: if isAdmin();
     }
   }
 }
