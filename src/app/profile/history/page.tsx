@@ -37,9 +37,9 @@ export default function HistoryPage() {
     return query(collection(firestore, `users/${user.uid}/bus_bookings`), orderBy('bookingDate', 'desc'));
   }, [firestore, user]);
 
-  const { data: rides, isLoading: ridesLoading } = useCollection<Ride>(ridesQuery);
-  const { data: foodOrders, isLoading: ordersLoading } = useCollection<FoodOrder>(foodOrdersQuery);
-  const { data: busBookings, isLoading: bookingsLoading } = useCollection<BusBooking>(busBookingsQuery);
+  const { data: rides, isLoading: ridesLoading, error: ridesError } = useCollection<Ride>(ridesQuery);
+  const { data: foodOrders, isLoading: ordersLoading, error: ordersError } = useCollection<FoodOrder>(foodOrdersQuery);
+  const { data: busBookings, isLoading: bookingsLoading, error: bookingsError } = useCollection<BusBooking>(busBookingsQuery);
 
   if (isUserLoading) {
     return <LoadingSpinner />;
@@ -50,7 +50,25 @@ export default function HistoryPage() {
     return <LoadingSpinner />;
   }
 
-  const isLoading = ridesLoading || ordersLoading || bookingsLoading;
+  const renderContent = (
+    isLoading: boolean,
+    error: Error | null,
+    data: any[] | null,
+    emptyMessage: string,
+    renderItem: (item: any) => React.ReactNode
+  ) => {
+    if (isLoading) {
+      return <p className="text-center text-muted-foreground mt-8">Loading history...</p>;
+    }
+    if (error) {
+      return <p className="text-center text-destructive mt-8">Could not fetch history. Check permissions.</p>;
+    }
+    if (!data || data.length === 0) {
+      return <p className="text-center text-muted-foreground mt-8">{emptyMessage}</p>;
+    }
+    return <div className="space-y-4 mt-6">{data.map(renderItem)}</div>;
+  };
+
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -74,59 +92,48 @@ export default function HistoryPage() {
               <TabsTrigger value="bookings"><Bus className="mr-2 h-4 w-4" />Bus</TabsTrigger>
             </TabsList>
             
-            {isLoading && <div className="mt-8 text-center"><LoadingSpinner/></div>}
-
             <TabsContent value="rides">
-              <div className="space-y-4 mt-6">
-                {rides?.map((ride) => (
-                  <Card key={ride.id}>
-                    <CardHeader>
-                      <CardTitle className="text-base">Ride on {ride.createdAt ? format(ride.createdAt.toDate(), 'PPP') : ''}</CardTitle>
-                      <CardDescription>{ride.pickupLocation} to {ride.dropoffLocation}</CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex justify-between items-center">
-                       <span className="text-sm font-semibold capitalize px-2 py-1 rounded-full bg-secondary text-secondary-foreground">{ride.status}</span>
-                       <span className="text-lg font-bold">₣{ride.fare.toFixed(2)}</span>
-                    </CardContent>
-                  </Card>
+                {renderContent(ridesLoading, ridesError, rides, "No ride history found.", (ride: Ride) => (
+                     <Card key={ride.id}>
+                        <CardHeader>
+                        <CardTitle className="text-base">Ride on {ride.createdAt ? format(ride.createdAt.toDate(), 'PPP') : ''}</CardTitle>
+                        <CardDescription>{ride.pickupLocation} to {ride.dropoffLocation}</CardDescription>
+                        </CardHeader>
+                        <CardContent className="flex justify-between items-center">
+                        <span className="text-sm font-semibold capitalize px-2 py-1 rounded-full bg-secondary text-secondary-foreground">{ride.status}</span>
+                        <span className="text-lg font-bold">₣{ride.fare.toFixed(2)}</span>
+                        </CardContent>
+                    </Card>
                 ))}
-                {!ridesLoading && rides?.length === 0 && <p className="text-center text-muted-foreground mt-8">No ride history found.</p>}
-              </div>
             </TabsContent>
 
             <TabsContent value="orders">
-              <div className="space-y-4 mt-6">
-                {foodOrders?.map((order) => (
-                  <Card key={order.id}>
-                    <CardHeader>
-                      <CardTitle className="text-base">Order on {order.orderDate ? format(order.orderDate.toDate(), 'PPP') : ''}</CardTitle>
-                      <CardDescription>{order.items.map(i => `${i.quantity}x ${i.name}`).join(', ')}</CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex justify-between items-center">
-                       <span className="text-sm font-semibold capitalize px-2 py-1 rounded-full bg-secondary text-secondary-foreground">{order.status}</span>
-                       <span className="text-lg font-bold">₣{order.totalAmount.toFixed(2)}</span>
-                    </CardContent>
-                  </Card>
+                {renderContent(ordersLoading, ordersError, foodOrders, "No food order history found.", (order: FoodOrder) => (
+                    <Card key={order.id}>
+                        <CardHeader>
+                        <CardTitle className="text-base">Order on {order.orderDate ? format(order.orderDate.toDate(), 'PPP') : ''}</CardTitle>
+                        <CardDescription>{order.items.map(i => `${i.quantity}x ${i.name}`).join(', ')}</CardDescription>
+                        </CardHeader>
+                        <CardContent className="flex justify-between items-center">
+                        <span className="text-sm font-semibold capitalize px-2 py-1 rounded-full bg-secondary text-secondary-foreground">{order.status}</span>
+                        <span className="text-lg font-bold">₣{order.totalAmount.toFixed(2)}</span>
+                        </CardContent>
+                    </Card>
                 ))}
-                {!ordersLoading && foodOrders?.length === 0 && <p className="text-center text-muted-foreground mt-8">No food order history found.</p>}
-              </div>
             </TabsContent>
             
             <TabsContent value="bookings">
-                <div className="space-y-4 mt-6">
-                {busBookings?.map((booking) => (
+                {renderContent(bookingsLoading, bookingsError, busBookings, "No bus booking history found.", (booking: BusBooking) => (
                     <Card key={booking.id}>
-                    <CardHeader>
-                        <CardTitle className="text-base">Booking on {booking.bookingDate ? format(booking.bookingDate.toDate(), 'PPP') : ''}</CardTitle>
-                        <CardDescription>Seat: {booking.seatNumber}</CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex justify-between items-center">
-                        <span className="text-sm font-semibold capitalize px-2 py-1 rounded-full bg-secondary text-secondary-foreground">{booking.paymentStatus}</span>
-                    </CardContent>
+                        <CardHeader>
+                            <CardTitle className="text-base">Booking on {booking.bookingDate ? format(booking.bookingDate.toDate(), 'PPP') : ''}</CardTitle>
+                            <CardDescription>Seat: {booking.seatNumber}</CardDescription>
+                        </CardHeader>
+                        <CardContent className="flex justify-between items-center">
+                            <span className="text-sm font-semibold capitalize px-2 py-1 rounded-full bg-secondary text-secondary-foreground">{booking.paymentStatus}</span>
+                        </CardContent>
                     </Card>
                 ))}
-                {!bookingsLoading && busBookings?.length === 0 && <p className="text-center text-muted-foreground mt-8">No bus booking history found.</p>}
-                </div>
             </TabsContent>
 
           </Tabs>
