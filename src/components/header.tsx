@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Car, Menu, User as UserIcon, LogOut } from "lucide-react";
+import { Car, Menu, User as UserIcon, LogOut, Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUser, useAuth } from "@/firebase";
 import { signOut } from "firebase/auth";
@@ -25,6 +25,41 @@ const navLinks = [
   { href: "/#offers", label: "Offers" },
   { href: "/#contact", label: "Contact" },
 ];
+
+function ThemeToggleButton() {
+  const [theme, setTheme] = useState('light');
+
+  useEffect(() => {
+    // On mount, read the theme from localStorage or default to light
+    const storedTheme = localStorage.getItem('theme') || 'light';
+    setTheme(storedTheme);
+    if (storedTheme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const newTheme = theme === 'light' ? 'dark' : 'light';
+    setTheme(newTheme);
+    localStorage.setItem('theme', newTheme);
+    if (newTheme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  };
+
+  return (
+    <Button variant="ghost" size="icon" onClick={toggleTheme}>
+      <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+      <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+      <span className="sr-only">Toggle theme</span>
+    </Button>
+  );
+}
+
 
 export default function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -78,7 +113,8 @@ export default function Header() {
             </Link>
           ))}
         </nav>
-        <div className="hidden items-center gap-4 md:flex">
+        <div className="hidden items-center gap-2 md:flex">
+           <ThemeToggleButton />
           {isUserLoading ? null : user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -155,24 +191,27 @@ export default function Header() {
                   </Link>
                 ))}
               </nav>
-              <div className="flex flex-col gap-4 border-t pt-6">
-                {user ? (
-                  <>
-                    <Button variant="ghost" size="lg" asChild onClick={() => setMobileMenuOpen(false)}>
-                       <Link href="/dashboard">Dashboard</Link>
-                    </Button>
-                    <Button size="lg" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>Log Out</Button>
-                  </>
-                ) : (
-                  <>
-                    <Button variant="ghost" size="lg" asChild onClick={() => setMobileMenuOpen(false)}>
-                       <Link href="/login">Login</Link>
-                    </Button>
-                    <Button size="lg" asChild onClick={() => setMobileMenuOpen(false)}>
-                       <Link href="/signup">Sign Up</Link>
-                    </Button>
-                  </>
-                )}
+              <div className="flex items-center justify-between border-t pt-6">
+                 <div className="flex flex-col gap-4">
+                    {user ? (
+                    <>
+                        <Button variant="ghost" size="lg" asChild onClick={() => setMobileMenuOpen(false)}>
+                        <Link href="/dashboard">Dashboard</Link>
+                        </Button>
+                        <Button size="lg" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>Log Out</Button>
+                    </>
+                    ) : (
+                    <>
+                        <Button variant="ghost" size="lg" asChild onClick={() => setMobileMenuOpen(false)}>
+                        <Link href="/login">Login</Link>
+                        </Button>
+                        <Button size="lg" asChild onClick={() => setMobileMenuOpen(false)}>
+                        <Link href="/signup">Sign Up</Link>
+                        </Button>
+                    </>
+                    )}
+                 </div>
+                 <ThemeToggleButton />
               </div>
             </div>
           </SheetContent>
