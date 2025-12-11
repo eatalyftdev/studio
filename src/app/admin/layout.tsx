@@ -5,7 +5,7 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Wrench, Sparkles, Ticket } from 'lucide-react';
+import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Wrench, Sparkles, Ticket, Building } from 'lucide-react';
 import { usePathname, useRouter, notFound } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -36,6 +36,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/handymen', label: 'Handymen', icon: Wrench },
           { href: '/admin/management/nanny', label: 'Nanny/Cleaning', icon: Sparkles },
            { href: '/admin/management/travel', label: 'Travel', icon: Ticket },
+           { href: '/admin/management/properties', label: 'Properties', icon: Building },
         ],
       },
       {

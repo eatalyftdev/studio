@@ -1,0 +1,171 @@
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --------------------------
+    // Helper functions
+    // --------------------------
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isVendor(vendorId) {
+      return request.auth != null &&
+             request.auth.token.vendorId != null &&
+             request.auth.token.vendorId == vendorId;
+    }
+
+    // --------------------------
+    // USERS COLLECTION
+    // --------------------------
+    match /users/{userId} {
+      
+      // User can read & update only their own profile
+      allow read, update: if isOwner(userId);
+
+      // A user can create their own user profile
+      allow create: if request.auth != null;
+
+      // Admin override for user profiles
+      allow get, update, delete: if isAdmin();
+
+      // Subcollections: rides, orders, transactions, parcels, etc.
+      match /{subcollection}/{docId} {
+
+        // ANYONE can list the documents in a subcollection.
+        allow list: if true;
+        
+        // The owner can read and write their own documents.
+        allow read, create, update, delete: if isOwner(userId);
+
+        // Admin override for read/write.
+        allow read, update, delete: if isAdmin();
+      }
+    }
+
+    // --------------------------
+    // DRIVERS COLLECTION
+    // --------------------------
+    match /drivers/{driverId} {
+      allow get, list, read: if isOwner(driverId) || isAdmin();
+      allow create: if request.auth != null;
+      allow update, delete: if isAdmin();
+    }
+
+    // --------------------------
+    // ADMINS COLLECTION
+    // --------------------------
+    match /admins/{adminId} {
+      allow list: if true;
+      allow read: if isAdmin() || isOwner(adminId);
+      allow create, update, delete: if isAdmin();
+    }
+
+    // --------------------------
+    // VENDORS COLLECTION
+    // --------------------------
+    match /vendors/{vendorId} {
+      allow get, list: if request.auth != null;
+      allow create: if isOwner(request.resource.data.ownerId);
+      allow update: if isOwner(resource.data.ownerId) || isAdmin();
+      allow delete: if isAdmin();
+
+      match /{subcollection}/{docId} {
+        allow get, list, read: if isOwner(vendorId) || isAdmin();
+        allow create, update, delete: if isOwner(vendorId) || isAdmin();
+      }
+    }
+
+    // --------------------------
+    // RESTAURANTS COLLECTION
+    // --------------------------
+    match /restaurants/{restaurantId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin() || isVendor(restaurantId);
+
+      match /{subcollection}/{docId} {
+        allow get, list: if true;
+        allow create, update, delete: if isAdmin() || isVendor(restaurantId);
+      }
+    }
+
+    // --------------------------
+    // OFFERS COLLECTION
+    // --------------------------
+    match /offers/{offerId} {
+      allow get, list: if true;
+      allow create, update, delete: if request.auth != null &&
+           (isAdmin() || 
+            (exists(/databases/$(database)/documents/vendors/$(request.auth.uid)) &&
+             request.resource.data.vendorId == request.auth.uid));
+    }
+
+    // --------------------------
+    // PARCELS COLLECTION
+    // --------------------------
+    match /parcels/{parcelId} {
+      allow get, list, read: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    // --------------------------
+    // HANDYMAN COLLECTIONS
+    // --------------------------
+    match /handymen/{handymanId} {
+      allow get, list: if request.auth != null;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /handyman_jobs/{jobId} {
+      allow get, list, read, update: if isOwner(resource.data.userId) || isOwner(resource.data.handymanId) || isAdmin();
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // --------------------------
+    // NANNY/CLEANING COLLECTIONS
+    // --------------------------
+    match /nannies/{nannyId} {
+      allow get, list: if request.auth != null;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /nanny_jobs/{jobId} {
+      allow get, list, read, update: if isOwner(resource.data.userId) || isOwner(resource.data.nannyId) || isAdmin();
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+    
+    // --------------------------
+    // PROPERTIES COLLECTION
+    // --------------------------
+    match /properties/{propertyId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // --------------------------
+    // SETTINGS COLLECTION
+    // --------------------------
+    match /settings/global {
+      allow get: if request.auth != null;
+      allow update, delete, create: if isAdmin();
+    }
+
+    // --------------------------
+    // REVIEWS COLLECTION
+    // --------------------------
+    match /reviews/{reviewId} {
+      allow get, list: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+  }
+}

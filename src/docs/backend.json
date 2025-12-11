@@ -442,6 +442,25 @@
         "status": { "type": "string", "enum": ["booked", "cancelled", "completed"] }
       },
       "required": ["id", "userId", "type", "origin", "destination", "departureTime", "carrier", "price", "status"]
+    },
+    "Property": {
+      "title": "Property",
+      "description": "Represents a real estate property listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "address": { "type": "string" },
+        "price": { "type": "number" },
+        "bedrooms": { "type": "number" },
+        "bathrooms": { "type": "number" },
+        "sqft": { "type": "number" },
+        "imageUrl": { "type": "string", "format": "uri" },
+        "isTrending": { "type": "boolean" },
+        "isNew": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "mobilityScore": { "type": "string" }
+      },
+      "required": ["id", "address", "price", "bedrooms", "bathrooms", "sqft", "imageUrl"]
     }
   },
   "auth": {
@@ -521,6 +540,12 @@
         "$ref": "#/entities/TravelTicket"
       },
       "description": "Stores all booked travel tickets."
+    },
+    "/properties/{propertyId}": {
+        "schema": {
+            "$ref": "#/entities/Property"
+        },
+        "description": "Stores all real estate property listings."
     },
     "/settings/global": {
       "schema": {
