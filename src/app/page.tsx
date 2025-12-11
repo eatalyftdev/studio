@@ -7,6 +7,8 @@ import ReviewsSection from '@/components/sections/reviews';
 import DownloadAppSection from '@/components/sections/download-app';
 import Footer from '@/components/footer';
 import { FirebaseClientProvider } from '@/firebase';
+import PartnersSection from '@/components/sections/partners';
+import WalletSection from '@/components/sections/wallet';
 
 export default function Home() {
   return (
@@ -17,6 +19,8 @@ export default function Home() {
           <HeroSection />
           <ServicesSection />
           <RestaurantsSection />
+          <WalletSection />
+          <PartnersSection />
           <OffersSection />
           <ReviewsSection />
           <DownloadAppSection />
