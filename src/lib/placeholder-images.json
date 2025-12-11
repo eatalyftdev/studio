@@ -3,73 +3,73 @@
     {
       "id": "hero-background",
       "description": "A dynamic city street at night, blurred to show movement and energy.",
-      "imageUrl": "https://images.unsplash.com/photo-1580895456895-cfdf02e4c23f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxjaXR5JTIwbmlnaHR8ZW58MHx8fHwxNzY1MzU4MTMzfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://images.unsplash.com/photo-1533106418989-88406e7c8ca1?auto=format&fit=crop&q=80&w=1920",
       "imageHint": "city night"
     },
     {
       "id": "restaurant-1",
       "description": "A gourmet burger and fries.",
-      "imageUrl": "https://images.unsplash.com/photo-1610440042657-612c34d95e9f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxnb3VybWV0JTIwYnVyZ2VyfGVufDB8fHx8MTc2NTM1NDY2OXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://images.unsplash.com/photo-1571091718767-18b5b1457add?auto=format&fit=crop&q=80&w=800",
       "imageHint": "gourmet burger"
     },
     {
       "id": "restaurant-2",
       "description": "A fresh and colorful salad bowl.",
-      "imageUrl": "https://images.unsplash.com/photo-1623489254660-db5b367881d9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxzYWxhZCUyMGJvd2x8ZW58MHx8fHwxNzY1MzY5NTU0fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&q=80&w=800",
       "imageHint": "salad bowl"
     },
     {
       "id": "restaurant-3",
       "description": "A wood-fired pizza with various toppings.",
-      "imageUrl": "https://images.unsplash.com/photo-1604382354936-07c5d9983bd3?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxwaXp6YXxlbnwwfHx8fDE3NjUzNzU3MTl8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&q=80&w=800",
       "imageHint": "pizza"
     },
     {
       "id": "restaurant-4",
       "description": "A steaming bowl of ramen noodles.",
-      "imageUrl": "https://images.unsplash.com/photo-1623341214825-9f4f963727da?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxyYW1lbnxlbnwwfHx8fDE3NjUzODMwMjN8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://images.unsplash.com/photo-1557872943-16a5ac26437e?auto=format&fit=crop&q=80&w=800",
       "imageHint": "ramen"
     },
     {
       "id": "restaurant-5",
       "description": "A platter of assorted sushi rolls.",
-      "imageUrl": "https://images.unsplash.com/photo-1617196034183-421b4917c92d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxzdXNoaXxlbnwwfHx8fDE3NjUzNzcxMDZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://images.unsplash.com/photo-1579584425555-c3ce17fd4351?auto=format&fit=crop&q=80&w=800",
       "imageHint": "sushi"
     },
     {
       "id": "restaurant-6",
       "description": "A plate of tacos with fresh salsa.",
-      "imageUrl": "https://images.unsplash.com/photo-1504544750208-dc0358e63f7f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHx0YWNvc3xlbnwwfHx8fDE3NjUyODU2MDN8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://images.unsplash.com/photo-1552332386-f8dd00dc2f85?auto=format&fit=crop&q=80&w=800",
       "imageHint": "tacos"
     },
     {
       "id": "offer-1",
       "description": "A collage of different food items representing a big discount.",
-      "imageUrl": "https://images.unsplash.com/photo-1605655293594-92e21b3409bf?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxmb29kJTIwY29sbGFnZXxlbnwwfHx8fDE3NjUyODMxMDl8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "food collage"
+      "imageUrl": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&q=80&w=800",
+      "imageHint": "food deal"
     },
     {
       "id": "offer-2",
       "description": "A person hailing a cab, representing a discount on rides.",
-      "imageUrl": "https://images.unsplash.com/photo-1695073054621-217b58348700?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxoYWlsaW5nJTIwY2FifGVufDB8fHx8MTc2NTM4MzAyM3ww&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "hailing cab"
+      "imageUrl": "https://images.unsplash.com/photo-1556122071-e404eaedb77f?auto=format&fit=crop&q=80&w=800",
+      "imageHint": "taxi city"
     },
     {
       "id": "offer-3",
       "description": "A parcel delivery person handing over a package.",
-      "imageUrl": "https://images.unsplash.com/photo-1580674285054-bed31e145f59?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxwYXJjZWwlMjBkZWxpdmVyeXxlbnwwfHx8fDE3NjUzODMwMjN8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "parcel delivery"
+      "imageUrl": "https://images.unsplash.com/photo-1629904853716-f0bc64219b14?auto=format&fit=crop&q=80&w=800",
+      "imageHint": "delivery courier"
     },
     {
       "id": "card-background",
       "description": "Abstract red neon light pattern",
-      "imageUrl": "https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&q=80&w=1000",
-      "imageHint": "abstract neon"
+      "imageUrl": "https://images.unsplash.com/photo-1541795795328-f073b7629934?auto=format&fit=crop&q=80&w=1000",
+      "imageHint": "abstract red"
     },
     {
       "id": "map-background",
       "description": "Dark map view of city streets with route line",
-      "imageUrl": "https://images.unsplash.com/photo-1528698827598-c5b5ebe05595?auto=format&fit=crop&q=80&w=1000",
+      "imageUrl": "https://images.unsplash.com/photo-1604357209793-f5d62817342b?auto=format&fit=crop&q=80&w=1000",
       "imageHint": "dark map"
     },
     {
@@ -107,6 +107,114 @@
       "description": "A chef preparing food in a restaurant kitchen.",
       "imageUrl": "https://images.unsplash.com/photo-1556911220-e15b29be8c9f?auto=format&fit=crop&q=80&w=800",
       "imageHint": "chef restaurant"
+    },
+    {
+      "id": "item-1a",
+      "description": "A gourmet burger with cheese.",
+      "imageUrl": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "cheeseburger"
+    },
+    {
+      "id": "item-1b",
+      "description": "Crispy fries with truffle oil.",
+      "imageUrl": "https://images.unsplash.com/photo-1598679253447-3c360b4c8d4a?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "truffle fries"
+    },
+    {
+      "id": "item-1c",
+      "description": "Warm chocolate lava cake.",
+      "imageUrl": "https://images.unsplash.com/photo-1586985289942-f63914a51b5c?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "lava cake"
+    },
+    {
+      "id": "item-2a",
+      "description": "Healthy and refreshing quinoa salad.",
+      "imageUrl": "https://images.unsplash.com/photo-1551248429-4e97962ba8e2?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "quinoa salad"
+    },
+    {
+      "id": "item-2b",
+      "description": "Plant-based burger on a vegan bun.",
+      "imageUrl": "https://images.unsplash.com/photo-1549611016-3a70d82b5040?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "vegan burger"
+    },
+    {
+      "id": "item-2c",
+      "description": "Smashed avocado on toasted sourdough.",
+      "imageUrl": "https://images.unsplash.com/photo-1584365685547-9a5fb6f3a7f6?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "avocado toast"
+    },
+    {
+      "id": "item-3a",
+      "description": "Classic Margherita Pizza.",
+      "imageUrl": "https://images.unsplash.com/photo-1598021680942-8aa531731614?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "margherita pizza"
+    },
+    {
+      "id": "item-3b",
+      "description": "Pizza loaded with spicy pepperoni.",
+      "imageUrl": "https://images.unsplash.com/photo-1534308983496-4fabb1a015ee?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "pepperoni pizza"
+    },
+    {
+      "id": "item-3c",
+      "description": "Warm and buttery garlic knots.",
+      "imageUrl": "https://images.unsplash.com/photo-1627914619379-30793b841203?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "garlic knots"
+    },
+    {
+      "id": "item-4a",
+      "description": "Rich pork broth Tonkotsu Ramen.",
+      "imageUrl": "https://images.unsplash.com/photo-1612929633738-8fe44f7ec841?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "tonkotsu ramen"
+    },
+    {
+      "id": "item-4b",
+      "description": "Fiery miso broth ramen.",
+      "imageUrl": "https://images.unsplash.com/photo-1591814468924-caf87d1b73d3?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "spicy ramen"
+    },
+    {
+      "id": "item-4c",
+      "description": "Pan-fried pork dumplings.",
+      "imageUrl": "https://images.unsplash.com/photo-1598103442379-025422841961?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "gyoza dumplings"
+    },
+    {
+      "id": "item-5a",
+      "description": "California Roll with crab and avocado.",
+      "imageUrl": "https://images.unsplash.com/photo-1583623029131-6a20b2229352?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "california roll"
+    },
+    {
+      "id": "item-5b",
+      "description": "Spicy Tuna sushi roll.",
+      "imageUrl": "https://images.unsplash.com/photo-1580975253500-1b29a254256c?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "spicy tuna"
+    },
+    {
+      "id": "item-5c",
+      "description": "Steamed and salted edamame.",
+      "imageUrl": "https://images.unsplash.com/photo-1594958914631-c49be4c87a54?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "edamame"
+    },
+    {
+      "id": "item-6a",
+      "description": "Grilled carne asada tacos.",
+      "imageUrl": "https://images.unsplash.com/photo-1624322394034-e3ae73255167?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "asada tacos"
+    },
+    {
+      "id": "item-6b",
+      "description": "Marinated al pastor tacos.",
+      "imageUrl": "https://images.unsplash.com/photo-1628131343743-16f30a9e7019?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "al pastor"
+    },
+    {
+      "id": "item-6c",
+      "description": "Freshly made guacamole and chips.",
+      "imageUrl": "https://images.unsplash.com/photo-1572453800999-e8261339c595?auto=format&fit=crop&q=80&w=400",
+      "imageHint": "guacamole chips"
     }
   ]
 }
