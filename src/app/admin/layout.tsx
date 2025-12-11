@@ -117,7 +117,6 @@ const AdminSidebar = () => {
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
     const { isAdmin, isLoading } = useAdmin();
-    const router = useRouter();
     const pathname = usePathname();
 
     // Allow setup, login and root admin pages to render without admin checks
@@ -129,9 +128,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         return <LoadingSpinner />;
     }
 
-    // If not loading and not an admin, show 404 page
+    // If loading has finished and the user is confirmed not to be an admin, show 404.
     if (!isAdmin) {
-        notFound();
+        return notFound();
     }
 
     // If admin, render the admin layout
