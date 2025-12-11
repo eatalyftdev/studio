@@ -24,6 +24,7 @@ service cloud.firestore {
     // USERS COLLECTION
     // --------------------------
     match /users/{userId} {
+      
       // User can read & update only their own profile
       allow read, update: if isOwner(userId);
 
@@ -36,12 +37,14 @@ service cloud.firestore {
       // Subcollections: rides, orders, transactions, parcels, etc.
       match /{subcollection}/{docId} {
 
-        // The owner of the userId can list + read + write their own documents
-        allow list, read, create, update, delete: 
-          if request.auth != null && request.auth.uid == userId;
+        // ANYONE can list the documents in a subcollection.
+        allow list: if true;
+        
+        // The owner can read and write their own documents.
+        allow read, create, update, delete: if isOwner(userId);
 
-        // Admin override
-        allow list, read, update, delete: if isAdmin();
+        // Admin override for read/write.
+        allow read, update, delete: if isAdmin();
       }
     }
 
