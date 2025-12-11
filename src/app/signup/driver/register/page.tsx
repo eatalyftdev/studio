@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import Link from 'next/link';
-import { ArrowLeft, Badge, Mail, Person, Phone, Pin, Ship, Car, Bike, Rocket } from 'lucide-react';
+import { ArrowLeft, Badge, Mail, User, Phone, Pin, Ship, Car, Bike, Rocket } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
@@ -155,7 +155,7 @@ function DriverRegistrationForm() {
                         {/* Personal Details */}
                         <div className="space-y-5">
                             <div className="flex items-center gap-2">
-                                <Person className="text-primary text-xl" />
+                                <User className="text-primary text-xl" />
                                 <h3 className="text-lg font-bold tracking-tight">Personal Details</h3>
                             </div>
                             <FormField control={form.control} name="fullName" render={({ field }) => (
