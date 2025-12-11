@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useUser, useFirestore } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { updateProfile } from 'firebase/auth';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -31,17 +31,40 @@ export default function EditProfilePage() {
   const router = useRouter();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  
+  const userRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, `users/${user.uid}`);
+  }, [firestore, user]);
+
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc(userRef);
 
   const form = useForm<ProfileFormValue>({
     resolver: zodResolver(formSchema),
-    values: {
-      firstName: user?.displayName?.split(' ')[0] || '',
-      lastName: user?.displayName?.split(' ').slice(1).join(' ') || '',
-      email: user?.email || '',
+    defaultValues: {
+        firstName: '',
+        lastName: '',
+        email: '',
     },
   });
 
-  if (isUserLoading) {
+  useEffect(() => {
+    if(userProfile) {
+        form.reset({
+            firstName: userProfile.firstName,
+            lastName: userProfile.lastName,
+            email: user?.email || '',
+        });
+    } else if (user) {
+        form.reset({
+            firstName: user.displayName?.split(' ')[0] || '',
+            lastName: user.displayName?.split(' ').slice(1).join(' ') || '',
+            email: user.email || '',
+        });
+    }
+  }, [user, userProfile, form]);
+
+  if (isUserLoading || isProfileLoading) {
     return <LoadingSpinner />;
   }
 
@@ -59,7 +82,8 @@ export default function EditProfilePage() {
         });
       }
 
-      const userRef = doc(firestore, 'users', user.uid);
+      if (!userRef) return;
+
       const userDataToUpdate = {
         firstName: data.firstName,
         lastName: data.lastName,
@@ -136,7 +160,7 @@ export default function EditProfilePage() {
                     <FormControl>
                       <Input placeholder="name@example.com" {...field} disabled />
                     </FormControl>
-                    <FormMessage />
+                     <FormMessage />
                   </FormItem>
                 )}
               />

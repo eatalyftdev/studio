@@ -21,6 +21,7 @@ type Transaction = {
     type: 'payment' | 'credit' | 'debit';
     status: string;
     transactionDate: any;
+    details?: string;
 };
 
 export default function WalletPage() {
@@ -87,7 +88,7 @@ export default function WalletPage() {
                     <Card key={tx.id} className="bg-background">
                         <CardContent className="p-4 flex justify-between items-center">
                            <div>
-                            <p className="font-semibold capitalize">{tx.type} - {tx.status}</p>
+                            <p className="font-semibold capitalize">{tx.details || tx.type} - {tx.status}</p>
                             <p className="text-sm text-muted-foreground">
                                 {tx.transactionDate ? format(tx.transactionDate.toDate(), 'PPP p') : ''}
                             </p>

@@ -14,7 +14,7 @@ import Link from 'next/link';
 export default function SettingsPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
-  const [isDarkTheme, setIsDarkTheme] = useState(false);
+  const [isDarkTheme, setIsDarkTheme] = useState(true);
   const [is2faEnabled, setIs2faEnabled] = useState(false);
 
   useEffect(() => {

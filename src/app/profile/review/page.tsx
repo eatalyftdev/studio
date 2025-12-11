@@ -53,6 +53,7 @@ export default function ReviewPage() {
   const onSubmit = async (data: ReviewFormValue) => {
     setLoading(true);
     try {
+      if (!firestore) return;
       const reviewsCollection = collection(firestore, 'reviews');
       const newReviewRef = doc(reviewsCollection);
       
