@@ -24,8 +24,7 @@ service cloud.firestore {
 
       // Rides subcollection
       match /rides/{rideId} {
-        allow read, write: if isOwner(userId);
-        allow list: if isOwner(userId);
+        allow read, write: if isOwner(userId) || isAdmin();
       }
     }
     
@@ -64,7 +63,7 @@ service cloud.firestore {
 
         // Only authenticated admins or the vendor who owns the offer can write.
         allow write: if request.auth != null && 
-                       (isAdmin() || request.resource.data.vendorId == request.auth.uid);
+                       (isAdmin() || (exists(/databases/$(database)/documents/vendors/$(request.auth.uid)) && request.resource.data.vendorId == request.auth.uid));
     }
   }
 }
