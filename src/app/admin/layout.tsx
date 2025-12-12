@@ -5,7 +5,7 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Wrench, Sparkles, Ticket, Building, BedDouble } from 'lucide-react';
+import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Wrench, Sparkles, Ticket, Building, BedDouble, Mail } from 'lucide-react';
 import { usePathname, useRouter, notFound } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -45,6 +45,7 @@ const AdminSidebar = () => {
         items: [
           { href: '/admin/settings/payments', label: 'Payments', icon: DollarSign },
           { href: '/admin/settings/seo', label: 'SEO', icon: Shield },
+          { href: '/admin/settings/email', label: 'Email', icon: Mail },
           { href: '/admin/settings/system', label: 'System', icon: Settings },
         ],
       },

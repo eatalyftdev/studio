@@ -424,57 +424,17 @@
             }
         }
     },
-    "TravelTicket": {
-      "title": "Travel Ticket",
-      "description": "Represents a booked travel ticket (e.g., flight, train).",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "type": { "type": "string", "enum": ["flight", "train", "bus"] },
-        "origin": { "type": "string" },
-        "destination": { "type": "string" },
-        "departureTime": { "type": "string", "format": "date-time" },
-        "arrivalTime": { "type": "string", "format": "date-time" },
-        "carrier": { "type": "string" },
-        "seat": { "type": "string" },
-        "price": { "type": "number" },
-        "status": { "type": "string", "enum": ["booked", "cancelled", "completed"] }
-      },
-      "required": ["id", "userId", "type", "origin", "destination", "departureTime", "carrier", "price", "status"]
-    },
-    "Property": {
-      "title": "Property",
-      "description": "Represents a real estate property listing.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "address": { "type": "string" },
-        "price": { "type": "number" },
-        "bedrooms": { "type": "number" },
-        "bathrooms": { "type": "number" },
-        "sqft": { "type": "number" },
-        "imageUrl": { "type": "string", "format": "uri" },
-        "isTrending": { "type": "boolean" },
-        "isNew": { "type": "boolean" },
-        "rating": { "type": "number" },
-        "mobilityScore": { "type": "string" }
-      },
-      "required": ["id", "address", "price", "bedrooms", "bathrooms", "sqft", "imageUrl"]
-    },
-    "Hotel": {
-      "title": "Hotel",
-      "description": "Represents a hotel listing.",
+    "EmailTemplate": {
+      "title": "Email Template",
+      "description": "Represents an editable email template.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
         "name": { "type": "string" },
-        "location": { "type": "string" },
-        "pricePerNight": { "type": "number" },
-        "rating": { "type": "number" },
-        "imageUrl": { "type": "string", "format": "uri" }
+        "subject": { "type": "string" },
+        "htmlContent": { "type": "string" }
       },
-      "required": ["id", "name", "location", "pricePerNight", "rating", "imageUrl"]
+      "required": ["id", "name", "subject", "htmlContent"]
     }
   },
   "auth": {
@@ -549,29 +509,17 @@
       },
       "description": "Stores all nanny/cleaning job requests."
     },
-    "/travel_tickets/{ticketId}": {
-      "schema": {
-        "$ref": "#/entities/TravelTicket"
-      },
-      "description": "Stores all booked travel tickets."
-    },
-    "/properties/{propertyId}": {
-        "schema": {
-            "$ref": "#/entities/Property"
-        },
-        "description": "Stores all real estate property listings."
-    },
-    "/hotels/{hotelId}": {
-        "schema": {
-            "$ref": "#/entities/Hotel"
-        },
-        "description": "Stores all hotel listings."
-    },
     "/settings/global": {
       "schema": {
         "$ref": "#/entities/SystemSettings"
       },
       "description": "Stores global system settings like default fees."
+    },
+    "/email_templates/{templateId}": {
+      "schema": {
+        "$ref": "#/entities/EmailTemplate"
+      },
+      "description": "Stores editable email templates for marketing and transactional emails."
     }
   }
 }

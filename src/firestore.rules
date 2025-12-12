@@ -162,10 +162,18 @@ service cloud.firestore {
     // --------------------------
     // SETTINGS COLLECTION
     // --------------------------
-    match /settings/global {
+    match /settings/{settingId} {
       allow get: if request.auth != null;
-      allow update, delete, create: if isAdmin();
+      allow write: if isAdmin();
     }
+
+    // --------------------------
+    // EMAIL TEMPLATES COLLECTION
+    // --------------------------
+    match /email_templates/{templateId} {
+      allow get, list, write: if isAdmin();
+    }
+
 
     // --------------------------
     // REVIEWS COLLECTION
