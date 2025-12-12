@@ -474,6 +474,28 @@
           "read": { "type": "boolean" }
         },
         "required": ["id", "senderId", "text", "timestamp"]
+    },
+     "Ride": {
+      "title": "Ride",
+      "description": "Represents a single ride request and its details.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "driverId": { "type": "string" },
+        "pickupLocation": { "type": "string" },
+        "dropoffLocation": { "type": "string" },
+        "fare": { "type": "number" },
+        "status": { "type": "string", "enum": ["requested", "accepted", "in_progress", "completed", "cancelled"] },
+        "rideClass": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "chatId": { "type": "string" },
+        "rating": { "type": "number" },
+        "tip": { "type": "number" },
+        "feedbackTags": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["id", "userId", "pickupLocation", "dropoffLocation", "fare", "status", "createdAt"]
     }
   },
   "auth": {
@@ -493,6 +515,12 @@
         "$ref": "#/entities/Transaction"
       },
       "description": "Stores a user's transaction history."
+    },
+    "/users/{userId}/rides/{rideId}": {
+      "schema": {
+        "$ref": "#/entities/Ride"
+      },
+      "description": "Stores a user's ride history."
     },
     "/drivers/{driverId}": {
       "schema": {
