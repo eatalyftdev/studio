@@ -4,13 +4,14 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, HelpCircle, Share, X, Star, MapPin, Clock, MessageSquare, Phone, CheckCircle } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
 
 // Define types based on your data structure
 type Ride = {
@@ -39,13 +40,27 @@ export default function DriverRidePage() {
     const params = useParams();
     const rideId = params.rideId as string;
     const firestore = useFirestore();
+    const { toast } = useToast();
 
     const [ride, setRide] = useState<Ride | null>(null);
     const [rideUser, setRideUser] = useState<RideUser | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [isCompleting, setIsCompleting] = useState(false);
 
     const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
     const userPortrait = PlaceHolderImages.find(p => p.id === 'user-portrait'); // Assuming a placeholder for user
+
+     const rideRef = useMemoFirebase(() => {
+        if (!firestore || !rideId) return null;
+        // In a real app, you might query a top-level 'rides' collection
+        // For this demo, we'll assume the ride is in the user's subcollection and we know the user ID.
+        // This is a simplification. The ride document could be anywhere. We need a consistent path.
+        // Let's assume rides are in a top-level 'rides' collection for this to be robust.
+        // But sticking to existing structure:
+        const userId = ride?.userId || 'user-1'; // This is problematic. We need to fetch ride first.
+        return doc(firestore, 'users', userId, 'rides', rideId);
+    }, [firestore, rideId, ride?.userId]);
+
 
     useEffect(() => {
         if (!driverUser || !firestore || !rideId) return;
@@ -53,23 +68,24 @@ export default function DriverRidePage() {
         const fetchRideAndUser = async () => {
             setIsLoading(true);
             try {
-                // To fetch the ride, we need to know the user's ID.
-                // This is a simplification. In a real app, you might have a top-level 'rides' collection
-                // or query where the driverId matches the current driver.
-                // For this demo, we'll assume we can find the ride in a known user's subcollection.
-                const rideRef = doc(firestore, 'users', 'user-1', 'rides', rideId); // HARDCODED USER for demo
-                const rideSnap = await getDoc(rideRef);
+                // This is a simplification for demo purposes.
+                // A more robust solution would query a top-level 'rides' collection
+                // where driverId matches the current driver and status is active.
+                // We'll hardcode the user for now to find the ride document.
+                const rideDocRef = doc(firestore, 'users', 'user-1', 'rides', rideId); 
+                const rideSnap = await getDoc(rideDocRef);
 
                 if (!rideSnap.exists()) {
                     console.error("Ride not found");
-                    setIsLoading(false);
+                    toast({ variant: 'destructive', title: 'Ride not found' });
+                    router.push('/driver/dashboard');
                     return;
                 }
                 
                 const rideData = rideSnap.data() as Ride;
                 setRide(rideData);
 
-                // Fetch the user document
+                // Fetch the user document based on userId from the ride
                 if (rideData.userId) {
                     const userRef = doc(firestore, 'users', rideData.userId);
                     const userSnap = await getDoc(userRef);
@@ -86,7 +102,22 @@ export default function DriverRidePage() {
 
         fetchRideAndUser();
 
-    }, [driverUser, firestore, rideId]);
+    }, [driverUser, firestore, rideId, router, toast]);
+
+    const handleCompleteRide = async () => {
+        if (!rideRef) return;
+        setIsCompleting(true);
+        try {
+            await updateDoc(rideRef, { status: 'completed' });
+            toast({ title: 'Ride Completed!', description: 'Please rate your passenger.' });
+            router.push(`/driver/ride/${rideId}/complete`);
+        } catch (error) {
+            console.error("Error completing ride:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not complete the ride.'});
+        } finally {
+            setIsCompleting(false);
+        }
+    };
     
 
     if (isDriverLoading || isLoading) {
@@ -150,7 +181,7 @@ export default function DriverRidePage() {
                     <div className="text-center mb-5">
                         <div className="inline-flex items-center justify-center gap-2 mb-1">
                             <CheckCircle className="text-primary text-[28px] animate-pulse" />
-                            <h1 className="text-white tracking-tight text-2xl font-bold uppercase leading-tight">Heading to User</h1>
+                             <h1 className="text-white tracking-tight text-2xl font-bold uppercase leading-tight">{ride.status === 'in_progress' ? 'EN ROUTE TO DESTINATION' : 'HEADING TO USER'}</h1>
                         </div>
                         <p className="text-[#cb9090] text-sm font-medium">Picking up {displayUserName}</p>
                     </div>
@@ -185,21 +216,16 @@ export default function DriverRidePage() {
                         </div>
                     </div>
                     
-                    <div className="grid grid-cols-[1fr_2fr] gap-3 mt-auto">
-                        <Button asChild variant="outline" className="relative flex flex-col items-center justify-center gap-1 h-[72px] rounded-xl border-[#683131] bg-[#231010] hover:bg-[#2f1616] group">
+                    <div className="grid grid-cols-2 gap-3 mt-auto">
+                        <Button asChild variant="outline" className="relative flex items-center justify-center gap-2 h-16 rounded-xl border-[#683131] bg-[#231010] hover:bg-[#2f1616] group">
                            <Link href={`/chat/${ride.chatId}`}>
-                             <MessageSquare className="text-white group-hover:text-primary transition-colors" />
-                             <span className="text-white text-xs font-bold uppercase tracking-wider">Chat</span>
+                             <MessageSquare className="text-white group-hover:text-primary transition-colors h-6 w-6" />
+                             <span className="text-white text-sm font-bold uppercase tracking-wider">Chat</span>
                            </Link>
                         </Button>
-                        <Button asChild className="flex items-center justify-center gap-3 h-[72px] rounded-xl">
-                            <a href={`tel:${rideUser?.phoneNumber || ''}`}>
-                                <Phone className="text-[28px]" />
-                                <div className="flex flex-col items-start">
-                                    <span className="text-sm font-bold uppercase tracking-wider leading-none">Call User</span>
-                                    <span className="text-[10px] opacity-80 font-normal mt-0.5">Tap to connect</span>
-                                </div>
-                            </a>
+                        <Button onClick={handleCompleteRide} disabled={isCompleting} className="flex items-center justify-center gap-3 h-16 rounded-xl">
+                            <CheckCircle className="text-2xl h-7 w-7" />
+                            <span className="text-base font-bold uppercase tracking-wider leading-none">{isCompleting ? 'Completing...' : 'Complete Ride'}</span>
                         </Button>
                     </div>
 
