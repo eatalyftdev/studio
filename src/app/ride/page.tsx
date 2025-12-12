@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -11,7 +12,7 @@ import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
-import { Briefcase, Car, GraduationCap, Gem, ArrowLeft, User as UserIcon, CreditCard, Wallet, CircleDollarSign } from 'lucide-react';
+import { ArrowLeft, User as UserIcon, CreditCard, Wallet, CircleDollarSign, Search, Car, Briefcase, Gem, GraduationCap, Home, Work, Star, Check, Info, MyLocation, Add, Remove, ArrowForward } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
@@ -33,16 +34,22 @@ const formSchema = z.object({
 type RideFormValue = z.infer<typeof formSchema>;
 
 const rideClasses = [
-  { id: 'lyftgo', name: 'LyftGo', pricePerKm: 600, icon: Car, imageId: 'vehicle-lyftgo', seats: '1-4' },
-  { id: 'business', name: 'Lyft Business', pricePerKm: 1000, icon: Briefcase, imageId: 'vehicle-business', seats: '1-3' },
-  { id: 'student', name: 'Lyft Student', pricePerKm: 800, icon: GraduationCap, imageId: 'vehicle-student', seats: '1-2' },
-  { id: 'premium', name: 'Lyft Premium', pricePerKm: 2000, icon: Gem, imageId: 'vehicle-premium', seats: '1-3' },
+  { id: 'eata-eco', name: 'Eata-Eco', pricePerKm: 400, icon: Car, imageId: 'vehicle-lyftgo', seats: '1-3', time: 4 },
+  { id: 'eata-x', name: 'Eata-X', pricePerKm: 600, icon: Briefcase, imageId: 'vehicle-image-red', seats: '1-4', time: 2, popular: true },
+  { id: 'eata-luxe', name: 'Eata-Luxe', pricePerKm: 1200, icon: Gem, imageId: 'vehicle-premium', seats: '1-4', time: 6 },
+  { id: 'eata-van', name: 'Eata-Van', pricePerKm: 800, icon: Car, imageId: 'vehicle-business', seats: '1-6', time: 8 },
 ];
 
 const paymentMethods = [
     { id: 'wallet', name: 'Wallet', icon: Wallet },
     { id: 'card', name: 'Card', icon: CreditCard },
     { id: 'cash', name: 'Cash', icon: CircleDollarSign },
+]
+
+const savedPlaces = [
+    { label: 'Home', icon: Home },
+    { label: 'Work', icon: Work },
+    { label: 'Saved', icon: Star },
 ]
 
 function RidePageContent() {
@@ -61,7 +68,7 @@ function RidePageContent() {
     defaultValues: {
       pickupLocation: '',
       dropoffLocation: '',
-      rideClass: 'lyftgo',
+      rideClass: 'eata-x',
       paymentMethod: 'wallet',
       bookingTime: 'now',
     },
@@ -84,12 +91,6 @@ function RidePageContent() {
   const pickupValue = form.watch('pickupLocation');
   const dropoffValue = form.watch('dropoffLocation');
 
-  const fare = useMemo(() => {
-    const rideClass = rideClasses.find(rc => rc.id === selectedRideClassId);
-    if (!rideClass || estimatedDistance === 0) return 0;
-    return Math.round(rideClass.pricePerKm * estimatedDistance);
-  }, [selectedRideClassId, estimatedDistance]);
-
   useEffect(() => {
     if (pickupValue && dropoffValue && pickupValue !== 'Current Location' && dropoffValue !== '') {
       // Simulate distance calculation. In a real app, use the Distance Matrix API.
@@ -110,6 +111,15 @@ function RidePageContent() {
     
   const onSubmit = async (data: RideFormValue) => {
     setLoading(true);
+
+    const selectedRide = rideClasses.find(rc => rc.id === data.rideClass);
+    if (!selectedRide) {
+        toast({ variant: 'destructive', title: 'Invalid ride class' });
+        setLoading(false);
+        return;
+    }
+
+    const fare = Math.round(selectedRide.pricePerKm * estimatedDistance);
 
     const ridesCollectionRef = collection(firestore, 'users', user.uid, 'rides');
     const newRideRef = doc(ridesCollectionRef);
@@ -134,193 +144,160 @@ function RidePageContent() {
       description: 'We are looking for a driver for you.',
     });
 
-    form.reset();
     setLoading(false);
+    // Optionally redirect or show a status screen
+    // router.push('/dashboard'); 
   };
+  
+  const selectedRide = rideClasses.find(rc => rc.id === selectedRideClassId);
 
   return (
-    <div className="relative flex h-screen w-full flex-col group/design-root overflow-hidden">
+    <div className="bg-background-dark font-display text-white overflow-hidden h-screen w-full flex flex-col relative">
         {mapBgImage && (
-             <div className="absolute inset-0 z-0 bg-cover bg-center grayscale contrast-125 brightness-50"
-                  style={{ backgroundImage: `url(${mapBgImage.imageUrl})` }}>
+             <div className="absolute inset-0 z-0 w-full h-full">
+                <div className="w-full h-full bg-cover bg-center opacity-60 mix-blend-overlay" style={{backgroundImage: `url("${mapBgImage.imageUrl}")`}}></div>
+                <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
+                    <div className="w-4 h-4 bg-primary rounded-full relative z-10 shadow-[0_0_20px_rgba(242,13,13,0.8)] border-2 border-white"></div>
+                    <div className="w-16 h-16 bg-primary/20 rounded-full absolute animate-ping"></div>
+                </div>
              </div>
         )}
-        <div className="absolute top-[30%] left-[40%] z-0 flex h-4 w-4">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-4 w-4 bg-primary"></span>
-        </div>
-        <div className="absolute top-[45%] right-[20%] z-0 flex h-3 w-3">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-50"></span>
-            <span className="relative inline-flex rounded-full h-3 w-3 bg-primary"></span>
-        </div>
 
         <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-            <div className="relative z-10 flex flex-col w-full pt-12 px-4 pb-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent">
-                <div className="flex items-center justify-between mb-6">
-                    <Button type="button" variant="outline" size="icon" className="rounded-full bg-surface-dark/80 text-white shadow-lg backdrop-blur-sm border-white/10" onClick={() => router.back()}>
-                        <ArrowLeft />
-                    </Button>
-                     <div className="text-sm font-bold tracking-widest text-primary uppercase bg-black/50 px-3 py-1 rounded-full border border-primary/30 backdrop-blur-md">
-                        EATALYFT
-                    </div>
-                    <Button type="button" variant="outline" size="icon" className="rounded-full bg-surface-dark/80 text-white shadow-lg backdrop-blur-sm border-white/10" onClick={() => router.push('/profile')}>
-                        <UserIcon />
-                    </Button>
-                </div>
-                <div className="glass-panel w-full rounded-2xl p-4 shadow-2xl">
-                    <FormField
-                        control={form.control}
-                        name="bookingTime"
-                        render={({ field }) => (
-                            <RadioGroup
-                                onValueChange={field.onChange}
-                                defaultValue={field.value}
-                                className="flex h-10 w-full items-center justify-center rounded-lg bg-black/40 p-1 mb-4"
-                            >
-                                <FormItem className="flex-1">
-                                    <FormControl>
-                                        <Label className={cn("flex cursor-pointer h-full grow items-center justify-center overflow-hidden rounded-md px-2 text-gray-400 text-xs font-bold tracking-wide uppercase transition-all duration-200", form.getValues('bookingTime') === 'now' && "bg-primary shadow-md text-white")}>
-                                            <RadioGroupItem value="now" className="sr-only" />
-                                            Ride Now
-                                        </Label>
-                                    </FormControl>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col h-full">
+            <div className="relative z-10 flex flex-col w-full px-4 pt-12 pb-4 pointer-events-auto">
+                <div className="shadow-2xl shadow-black/50">
+                     <div className="bg-surface-dark/90 backdrop-blur-md border border-white/10 rounded-full p-1.5 flex items-center gap-3 pr-4">
+                        <div className="bg-surface-card w-10 h-10 rounded-full flex items-center justify-center shrink-0 ml-1">
+                            <UserIcon className="text-primary"/>
+                        </div>
+                         <div className="flex-1 flex flex-col justify-center h-full">
+                            <Label className="text-[10px] text-gray-400 font-bold uppercase tracking-wider leading-none mb-0.5">Pick-up</Label>
+                            <FormField control={form.control} name="pickupLocation" render={({ field }) => (
+                                <FormItem>
+                                <FormControl>
+                                    <input className="bg-transparent border-none p-0 text-sm text-white font-medium focus:ring-0 w-full h-auto leading-none placeholder-gray-500" type="text" {...field} />
+                                </FormControl>
                                 </FormItem>
-                                <FormItem className="flex-1">
-                                    <FormControl>
-                                         <Label className={cn("flex cursor-pointer h-full grow items-center justify-center overflow-hidden rounded-md px-2 text-gray-400 text-xs font-bold tracking-wide uppercase transition-all duration-200", form.getValues('bookingTime') === 'later' && "bg-primary shadow-md text-white")}>
-                                            <RadioGroupItem value="later" className="sr-only" />
-                                            Schedule
-                                        </Label>
-                                    </FormControl>
+                            )}/>
+                        </div>
+                        <div className="w-px h-6 bg-white/10 mx-1"></div>
+                        <div className="flex-1 flex flex-col justify-center h-full">
+                            <Label className="text-[10px] text-gray-400 font-bold uppercase tracking-wider leading-none mb-0.5">Where to?</Label>
+                            <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
+                                <FormItem>
+                                <FormControl>
+                                    <input className="bg-transparent border-none p-0 text-sm text-white font-medium focus:ring-0 w-full h-auto leading-none placeholder-gray-500" placeholder="Enter destination" type="text" {...field} />
+                                </FormControl>
                                 </FormItem>
-                            </RadioGroup>
-                        )}
-                    />
-
-                    <div className="flex flex-col gap-3 relative">
-                        <div className="absolute left-[18px] top-7 bottom-7 w-0.5 border-l-2 border-dotted border-gray-600 z-0"></div>
-                        <FormField
-                            control={form.control}
-                            name="pickupLocation"
-                            render={({ field }) => (
-                                <FormItem className="flex items-center gap-3 relative z-10">
-                                    <div className="size-8 rounded-full bg-primary/20 border border-primary text-primary flex items-center justify-center shrink-0">
-                                        <Car className="h-4 w-4" />
-                                    </div>
-                                    <FormControl>
-                                        <LocationInput
-                                            onPlaceSelect={(place) => field.onChange(place?.formatted_address || '')}
-                                            defaultValue={field.value}
-                                            className="!h-12 !text-sm"
-                                        />
-                                    </FormControl>
-                                </FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="dropoffLocation"
-                            render={({ field }) => (
-                                <FormItem className="flex items-center gap-3 relative z-10">
-                                    <div className="size-8 rounded-full bg-white text-black flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(255,255,255,0.5)]">
-                                        <GraduationCap className="h-4 w-4" />
-                                    </div>
-                                    <FormControl>
-                                        <LocationInput
-                                            onPlaceSelect={(place) => field.onChange(place?.formatted_address || '')}
-                                            placeholder="Where to?"
-                                            className="!h-12 !text-sm"
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                            )}/>
+                        </div>
+                         <button type="button" className="bg-primary/20 p-2 rounded-full text-primary hover:bg-primary hover:text-white transition-colors">
+                            <Search />
+                        </button>
                     </div>
                 </div>
             </div>
 
+            <div className="absolute right-4 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-3 pointer-events-auto">
+                <Button type="button" variant="ghost" className="flex items-center justify-center w-10 h-10 bg-surface-dark/90 backdrop-blur rounded-lg text-white shadow-lg border border-white/10 active:scale-95 transition-transform">
+                    <MyLocation />
+                </Button>
+                <div className="flex flex-col bg-surface-dark/90 backdrop-blur rounded-lg border border-white/10 shadow-lg overflow-hidden">
+                    <Button type="button" variant="ghost" className="flex items-center justify-center w-10 h-10 text-white active:bg-white/10 transition-colors border-b border-white/10 rounded-none">
+                        <Add />
+                    </Button>
+                     <Button type="button" variant="ghost" className="flex items-center justify-center w-10 h-10 text-white active:bg-white/10 transition-colors rounded-none">
+                        <Remove />
+                    </Button>
+                </div>
+            </div>
+            
             <div className="flex-1 pointer-events-none"></div>
 
-            <div className="relative z-20 w-full bg-surface-dark rounded-t-3xl shadow-[0_-8px_30px_rgba(0,0,0,0.6)] border-t border-white/5 animate-in slide-in-from-bottom duration-500 mt-auto">
-                <div className="flex justify-center pt-3 pb-1">
-                    <div className="h-1.5 w-12 rounded-full bg-gray-600"></div>
+            <div className="absolute bottom-0 left-0 w-full z-20 flex flex-col pointer-events-auto">
+                <div className="flex gap-3 px-4 pb-4 overflow-x-auto no-scrollbar">
+                    {savedPlaces.map(place => (
+                        <Button key={place.label} variant="ghost" className="flex items-center gap-2 bg-surface-dark/90 backdrop-blur-md px-4 py-2.5 rounded-full border border-white/10 shadow-lg active:scale-95 transition-transform shrink-0 h-auto">
+                            <place.icon className="text-primary text-[18px]"/>
+                            <span className="text-sm font-medium">{place.label}</span>
+                        </Button>
+                    ))}
                 </div>
-                <FormField
-                    control={form.control}
-                    name="rideClass"
-                    render={({ field }) => (
-                        <RadioGroup
-                            onValueChange={field.onChange}
-                            defaultValue={field.value}
-                            className="flex w-full overflow-x-auto no-scrollbar px-4 py-4 gap-4"
-                        >
+
+                <div className="bg-surface-dark w-full rounded-t-3xl pt-2 pb-8 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] border-t border-white/5 relative">
+                    <div className="w-12 h-1 bg-white/20 rounded-full mx-auto mb-4"></div>
+                    <div className="px-6 mb-4 flex justify-between items-end">
+                        <div>
+                            <h2 className="text-lg font-bold">Choose a ride</h2>
+                            <p className="text-xs text-gray-400">Recommended for you</p>
+                        </div>
+                        <div className="text-xs text-primary font-bold bg-primary/10 px-2 py-1 rounded uppercase tracking-wider">
+                           ~ {selectedRide?.time} mins away
+                        </div>
+                    </div>
+
+                    <FormField control={form.control} name="rideClass" render={({ field }) => (
+                         <RadioGroup onValueChange={field.onChange} value={field.value} className="flex overflow-x-auto no-scrollbar px-6 gap-4 pb-6 snap-x">
                             {rideClasses.map(ride => {
                                 const rideImage = PlaceHolderImages.find(img => img.id === ride.imageId);
                                 const rideFare = Math.round(ride.pricePerKm * estimatedDistance);
+
                                 return (
-                                <FormItem key={ride.id} className="min-w-[140px]">
-                                    <FormControl>
-                                         <Label className={cn("flex flex-col p-3 rounded-2xl border-2 hover:bg-white/5 transition-all cursor-pointer", field.value === ride.id ? "bg-gradient-to-br from-primary/20 to-surface-dark border-primary" : "bg-surface-dark border-white/10")}>
-                                            <RadioGroupItem value={ride.id} className="sr-only"/>
-                                            <div className="w-full h-20 bg-contain bg-center bg-no-repeat mb-2 scale-110 group-hover:scale-125 transition-transform duration-300" 
-                                                 style={{ backgroundImage: `url(${rideImage?.imageUrl})`, filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.5))' }}>
+                                    <FormItem key={ride.id} className="snap-center shrink-0 min-w-[140px]">
+                                        <FormControl>
+                                            <RadioGroupItem value={ride.id} className="sr-only" />
+                                        </FormControl>
+                                        <Label className={cn(
+                                            "flex flex-col p-3 rounded-2xl border bg-surface-card/50 hover:bg-surface-card transition-colors relative group cursor-pointer",
+                                            field.value === ride.id ? "border-2 border-primary bg-surface-card shadow-[0_0_20px_rgba(242,13,13,0.1)]" : "border-white/5"
+                                        )}>
+                                            {ride.popular && (
+                                                <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow-sm">
+                                                    Popular
+                                                </div>
+                                            )}
+                                            <div className="h-16 w-full mb-2 flex items-center justify-center">
+                                                {rideImage && <img alt={ride.name} className="object-contain drop-shadow-xl" src={rideImage.imageUrl}/>}
                                             </div>
-                                            <div className="flex flex-col items-start">
-                                                <p className="text-white text-sm font-bold uppercase">{ride.name}</p>
-                                                <p className="text-gray-400 text-xs">{ride.seats} seats</p>
-                                                <p className="text-white text-base font-bold mt-1">₣{rideFare}</p>
+                                            <div className="mt-auto">
+                                                <div className="flex justify-between items-center">
+                                                    <h3 className={cn("font-bold text-lg leading-tight", field.value === ride.id && "text-primary")}>{ride.name}</h3>
+                                                     {field.value === ride.id && <Check className="text-primary h-5 w-5"/>}
+                                                </div>
+                                                <p className="text-xs text-gray-300 mb-2">{ride.time} min • {ride.seats} seats</p>
+                                                <p className="font-bold text-white text-xl">₣{rideFare.toFixed(2)}</p>
                                             </div>
                                         </Label>
-                                    </FormControl>
-                                </FormItem>
-                            )})}
+                                    </FormItem>
+                                )
+                            })}
                         </RadioGroup>
-                    )}
-                />
+                    )} />
 
-                <div className="px-6 pb-8 pt-2">
-                     <FormField
-                        control={form.control}
-                        name="paymentMethod"
-                        render={({ field }) => (
-                            <RadioGroup
-                                onValueChange={field.onChange}
-                                defaultValue={field.value}
-                                className="flex items-center justify-between mb-4 py-2 border-y border-white/10"
-                            >
-                                <div className="flex items-center gap-3">
-                                {paymentMethods.map(method => {
-                                    const Icon = method.icon;
-                                    return (
-                                        <FormItem key={method.id}>
-                                            <FormControl>
-                                                <Label className={cn("flex items-center justify-center size-10 rounded-xl border-2 cursor-pointer transition-all", field.value === method.id ? 'bg-primary border-primary' : 'bg-black/20 border-transparent hover:border-white/50')}>
-                                                    <RadioGroupItem value={method.id} className="sr-only"/>
-                                                    <Icon className="h-5 w-5"/>
-                                                </Label>
-                                            </FormControl>
-                                        </FormItem>
-                                    )
-                                })}
-                                </div>
-                                <span className="text-sm font-medium capitalize">{field.value}</span>
-                            </RadioGroup>
-                        )}
-                    />
-
-                    <Button type="submit" className="group w-full h-14 bg-primary hover:bg-red-600 rounded-xl flex items-center justify-between px-2 relative overflow-hidden shadow-[0_0_20px_rgba(242,13,13,0.4)] transition-all active:scale-[0.98]">
-                        <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
-                            <span className="text-white font-bold tracking-widest uppercase text-base">Confirm EATALYFT</span>
+                    <div className="px-6 mt-2 space-y-4">
+                        <div className="flex items-center justify-between py-2 border-y border-white/5">
+                            <FormField control={form.control} name="paymentMethod" render={({ field }) => (
+                               <RadioGroup onValueChange={field.onChange} value={field.value} className="flex items-center gap-3">
+                                   {paymentMethods.map(method => (
+                                       <FormItem key={method.id}>
+                                           <FormControl>
+                                                <RadioGroupItem value={method.id} className="sr-only" />
+                                           </FormControl>
+                                           <Label className={cn("flex items-center justify-center w-10 h-10 rounded-xl border-2 cursor-pointer transition-all", field.value === method.id ? 'bg-primary border-primary' : 'bg-black/20 border-transparent hover:border-white/50')}>
+                                               <method.icon className="h-5 w-5"/>
+                                           </Label>
+                                       </FormItem>
+                                   ))}
+                               </RadioGroup>
+                            )} />
+                            <button type='button' className="text-primary text-xs font-bold uppercase tracking-wide">Change</button>
                         </div>
-                        <div className="h-10 w-10 bg-white/20 rounded-lg flex items-center justify-center z-20 backdrop-blur-sm">
-                            <Car className="text-white animate-pulse" />
-                        </div>
-                        <div className="h-10 px-3 flex items-center justify-center z-20">
-                            <span className="text-white/80 font-medium text-lg">₣{fare}</span>
-                        </div>
-                    </Button>
+                        <Button type="submit" className="w-full bg-primary hover:bg-red-600 active:bg-red-700 text-white font-bold text-lg py-4 h-auto rounded-xl shadow-[0_4px_20px_rgba(242,13,13,0.4)] transition-all active:scale-[0.98] flex items-center justify-center gap-2 group">
+                            <span>Request {selectedRide?.name}</span>
+                            <ArrowForward className="group-hover:translate-x-1 transition-transform"/>
+                        </Button>
+                    </div>
                 </div>
             </div>
             </form>
