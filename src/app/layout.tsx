@@ -10,7 +10,7 @@ const siteConfig = {
   description: "One App, Infinite Moves. Your world of convenience in a single tap. Rides, food, deliveries, and more—all unified in the Eatalyft ecosystem.",
   links: {
     twitter: "https://twitter.com/eatalyft",
-    facebook: "https://facebook.com/eatalyft",
+    facebook: "https://www.facebook.com/Eatalyft/",
   },
 }
 

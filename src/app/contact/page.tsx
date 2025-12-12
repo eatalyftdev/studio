@@ -14,10 +14,10 @@ export default function ContactPage() {
     const phoneLink = `tel:${phoneNumber}`;
     const email = "support@eatalyft.cm";
     const emailLink = `mailto:${email}`;
-    const facebookLink = "https://facebook.com/eatalyft"; // Replace with actual URL
-    const instagramLink = "https://instagram.com/eatalyft"; // Replace with actual URL
-    const linkedinLink = "https://linkedin.com/company/eatalyft"; // Replace with actual URL
-    const linktreeLink = "https://linktr.ee/eatalyft"; // Replace with actual URL
+    const facebookLink = "https://www.facebook.com/Eatalyft/";
+    const instagramLink = "https://www.instagram.com/eatalyft/";
+    const linkedinLink = "https://www.linkedin.com/company/eatalyft";
+    const linktreeLink = "https://linktr.ee/eatalyft";
 
     const contactMethods = [
         { href: whatsappLink, text: 'Chat on WhatsApp', icon: MessageSquare, variant: 'default' as const, target: '_blank' },

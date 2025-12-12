@@ -23,16 +23,16 @@ export default function Footer() {
             One app for all your needs. From rides to food, we've got you covered.
           </p>
           <div className="flex gap-4">
-            <Link href="#" className="hover:text-primary" prefetch={false}>
+            <Link href="https://twitter.com/eatalyft" target="_blank" rel="noopener noreferrer" className="hover:text-primary" prefetch={false}>
               <Twitter className="h-5 w-5" />
             </Link>
-            <Link href="#" className="hover:text-primary" prefetch={false}>
+            <Link href="https://www.facebook.com/Eatalyft/" target="_blank" rel="noopener noreferrer" className="hover:text-primary" prefetch={false}>
               <Facebook className="h-5 w-5" />
             </Link>
-            <Link href="#" className="hover:text-primary" prefetch={false}>
+            <Link href="https://www.linkedin.com/company/eatalyft" target="_blank" rel="noopener noreferrer" className="hover:text-primary" prefetch={false}>
               <Linkedin className="h-5 w-5" />
             </Link>
-            <Link href="#" className="hover:text-primary" prefetch={false}>
+            <Link href="https://www.instagram.com/eatalyft/" target="_blank" rel="noopener noreferrer" className="hover:text-primary" prefetch={false}>
               <Instagram className="h-5 w-5" />
             </Link>
           </div>
