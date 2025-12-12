@@ -1,21 +1,22 @@
+
 {
   "name": "Eatalyft Horizon",
   "short_name": "Eatalyft",
-  "description": "One App, Infinite Moves. Rides, food, deliveries, and more.",
+  "description": "One App, Infinite Moves. Your world of convenience in a single tap.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#180a0a",
   "theme_color": "#f20d0d",
   "icons": [
     {
-      "src": "/icon-192.png",
-      "type": "image/png",
-      "sizes": "192x192"
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
     },
     {
-      "src": "/icon-512.png",
-      "type": "image/png",
-      "sizes": "512x512"
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
     }
   ]
 }

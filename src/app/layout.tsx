@@ -1,7 +1,12 @@
+
+'use client';
+
 import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
-import { FirebaseClientProvider } from '@/firebase';
+import { FirebaseClientProvider, useUser } from '@/firebase';
+import { useEffect } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
 
 const siteConfig = {
   name: "Eatalyft Horizon",
@@ -14,6 +19,7 @@ const siteConfig = {
   },
 }
 
+/*
 export const metadata: Metadata = {
   title: {
     default: siteConfig.name,
@@ -65,9 +71,34 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: "/favicon.ico",
+    apple: "/icons/icon-192x192.png",
   },
 };
+*/
 
+function PwaRedirect() {
+  const { user, isUserLoading } = useUser();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia('(display-mode: standalone)').matches) {
+      if (!isUserLoading && user && pathname === '/') {
+        // TODO: This is a simplified role check. In a real app, you would
+        // have a more robust way to determine the user's primary role.
+        if (user.email?.includes('admin')) {
+          router.replace('/admin/dashboard');
+        } else {
+          // This could be /driver/dashboard, /vendor/dashboard, etc.
+          // For now, we default to the user dashboard.
+          router.replace('/dashboard');
+        }
+      }
+    }
+  }, [user, isUserLoading, router, pathname]);
+
+  return null;
+}
 
 export default function RootLayout({
   children,
@@ -84,11 +115,13 @@ export default function RootLayout({
           rel="stylesheet"
         />
         <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
-
-         <meta name="theme-color" content="#180a0a" />
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="theme-color" content="#180a0a" />
+        <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
       </head>
       <body className="font-body antialiased">
         <FirebaseClientProvider>
+          <PwaRedirect />
           {children}
         </FirebaseClientProvider>
         <Toaster />
