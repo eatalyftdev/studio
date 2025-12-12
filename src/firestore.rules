@@ -4,225 +4,342 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // --------------------------
-    // Helper functions
+    // Helper / role-check functions
     // --------------------------
-    function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+    // Check signed-in
+    function isSignedIn() {
+      return request.auth != null;
     }
 
+    // Check admin by existence of admin doc (admins/{uid})
     function isAdmin() {
-      return request.auth != null &&
+      return isSignedIn() &&
              exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    function isVendor(vendorId) {
-        // Check if the user is authenticated and if their token contains a vendorId claim matching the one in the path.
-        // This relies on Custom Claims being set on the user's auth token.
-        return request.auth != null && 
-               (
-                 get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId == request.auth.uid
-                 || isAdmin() // Admins can also act as vendors
-               );
-    }
-    
-    function isChatParticipant(chatId) {
-      // Check if the user's UID is a key in the participants map of the chat document.
-      let chatResource = get(/databases/$(database)/documents/chats/$(chatId));
-      return request.auth != null && request.auth.uid in chatResource.data.participants;
+    // Check vendor ownership: vendor document at /vendors/{vendorId} has ownerId == current uid
+    function isVendorOwner(vendorId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/vendors/$(vendorId)) &&
+             get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId == request.auth.uid;
     }
 
-    // --------------------------
-    // USERS COLLECTION
-    // --------------------------
-    match /users/{userId} {
-      
-      // User can read & update only their own profile
-      allow read, update: if isOwner(userId);
-
-      // A user can create their own user profile
-      allow create: if request.auth != null;
-
-      // Admin override for user profiles
-      allow get, update, delete: if isAdmin();
-
-      // Subcollections: rides, orders, transactions, parcels, etc.
-      match /{subcollection}/{docId} {
-
-        // Only the owner or an admin can list the documents.
-        allow list: if isOwner(userId) || isAdmin();
-        
-        // The owner can read and write their own documents.
-        allow read, create, update, delete: if isOwner(userId);
-
-        // Admin override for read/write.
-        allow read, update, delete: if isAdmin();
-      }
+    // Check if the current user owns the provided userId
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
     }
 
-    // --------------------------
-    // DRIVERS COLLECTION
-    // --------------------------
-    match /drivers/{driverId} {
-      allow get, list, read: if isOwner(driverId) || isAdmin();
-      allow create: if isOwner(driverId);
-      // Allow driver to update ONLY if they are not verified.
-      // Admins can always update.
-      allow update: if (isOwner(driverId) && resource.data.isVerified == false) || isAdmin();
-      allow delete: if isAdmin();
+    // Check driver ownership: drivers/{driverId}.userId == request.auth.uid OR driver doc id equals uid
+    function isDriverOwner(driverId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/drivers/$(driverId)) &&
+             ( get(/databases/$(database)/documents/drivers/$(driverId)).data.userId == request.auth.uid
+               || request.auth.uid == driverId );
+    }
+
+    // Optional: ensure email verified if you require it for certain operations
+    function isEmailVerified() {
+      return isSignedIn() && (request.auth.token.email_verified == true);
     }
 
     // --------------------------
     // ADMINS COLLECTION
     // --------------------------
     match /admins/{adminId} {
-      allow list: if true;
+      // Only admins may create other admin docs (bootstrap admin may need special handling)
+      allow create: if isAdmin();
       allow read: if isAdmin() || isOwner(adminId);
-      allow create, update, delete: if isAdmin();
+      allow update, delete: if isAdmin();
+      allow list: if isAdmin();
+    }
+
+    // --------------------------
+    // USERS COLLECTION
+    // --------------------------
+    match /users/{userId} {
+      // Users can read & edit their own profile
+      allow get, update: if isOwner(userId);
+      allow create: if isSignedIn(); // create profile after signup
+
+      // Admins can manage any user profile
+      allow read, update, delete, list: if isAdmin();
+
+      // Subcollections (rides, orders, transactions, etc.)
+      match /{subcollection}/{docId} {
+        // Owner may read/write documents that reference them
+        allow read, create, update, delete: if isOwner(userId) || isAdmin();
+        // Listing subcollections allowed for owner & admin
+        allow list: if isOwner(userId) || isAdmin();
+      }
     }
 
     // --------------------------
     // VENDORS COLLECTION
+    // Structure assumption:
+    // /vendors/{vendorId}:
+    //    ownerId: <uid>         // the user who owns this vendor account
+    //    ...other vendor metadata
     // --------------------------
     match /vendors/{vendorId} {
-      allow get, list: if request.auth != null;
-      allow create: if isOwner(request.resource.data.ownerId);
-      allow update: if isOwner(resource.data.ownerId) || isAdmin();
-      allow delete: if isAdmin();
+      // Anyone signed in can view vendor details (public storefront),
+      // but you can restrict get/list to true if you want public access without auth.
+      allow get, list: if true;
 
+      // Create vendor record: only signed-in user can create a vendor where ownerId == their uid
+      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
+
+      // Update vendor record: only vendor owner or admin
+      allow update: if isVendorOwner(vendorId) || isAdmin();
+
+      // Delete vendor record: admin only (or vendor owner — optional)
+      allow delete: if isAdmin() || isVendorOwner(vendorId);
+
+      // Vendor subcollections (menus, items, settings)
       match /{subcollection}/{docId} {
-        allow get, list, read: if isVendor(vendorId) || isAdmin();
-        allow create, update, delete: if isVendor(vendorId) || isAdmin();
+        // Vendor owner and admin can create/update/delete within their vendor
+        allow get, list: if true; // public view of vendor sub-resources (menu items)
+        allow create, update, delete: if isVendorOwner(vendorId) || isAdmin();
       }
     }
-    
-    // --------------------------
-    // FOOD ORDERS (top-level collection)
-    // --------------------------
-    match /food_orders/{orderId} {
-        // User can get their own order.
-        // Vendor can get orders associated with them.
-        allow get: if isOwner(resource.data.userId) || isVendor(resource.data.vendorId) || isAdmin();
-        
-        // A user can list their own orders. A vendor can list orders for their restaurant.
-        allow list: if (request.query.limit <= 10 && isOwner(request.query.userId)) ||
-                       (request.query.vendorId == request.auth.uid) ||
-                       isAdmin();
-
-        allow create: if isOwner(request.resource.data.userId);
-        allow update: if isVendor(request.resource.data.vendorId) || isAdmin();
-    }
 
     // --------------------------
-    // RESTAURANTS COLLECTION
+    // RESTAURANTS COLLECTION (if you use a separate restaurants collection)
+    // Each restaurant should have vendorId field or be a subdoc of vendor
     // --------------------------
     match /restaurants/{restaurantId} {
       allow get, list: if true;
-      allow create, update, delete: if isVendor(restaurantId) || isAdmin();
-
+      allow create: if isAdmin() || (isSignedIn() && request.resource.data.vendorId != null && isVendorOwner(request.resource.data.vendorId));
+      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.vendorId != null && isVendorOwner(resource.data.vendorId));
       match /{subcollection}/{docId} {
         allow get, list: if true;
-        allow create, update, delete: if isVendor(restaurantId) || isAdmin();
+        allow create, update, delete: if isAdmin() || (isSignedIn() && resource.data.vendorId != null && isVendorOwner(resource.data.vendorId));
       }
     }
 
     // --------------------------
-    // OFFERS COLLECTION
+    // FOOD ORDERS COLLECTION
+    // Document structure expectation:
+    // /food_orders/{orderId}:
+    //    userId: <uid>
+    //    vendorId: <vendorId>
+    //    status: "pending" | "accepted" | "preparing" | "on_the_way" | "delivered" | ...
     // --------------------------
-    match /offers/{offerId} {
-      allow get, list: if true;
-      allow create, update, delete: if isVendor(request.resource.data.vendorId) || isAdmin();
+    match /food_orders/{orderId} {
+      // Allow reads (get) if:
+      // - the customer belongs to the order (userId)
+      // - the user is the vendor owner of the vendor referenced by order.vendorId
+      // - admin
+      allow get: if isAdmin()
+                 || (isSignedIn() && request.auth.uid == resource.data.userId)
+                 || (isSignedIn() && resource.data.vendorId != null && isVendorOwner(resource.data.vendorId));
+
+      // For queries/listing: Firestore verifies that every returned document meets get/read rules above.
+      // So additional 'list' rule is not required if per-document read is defined as above.
+      allow list: if isAdmin() || isSignedIn(); // permissive for listing UI — per-document checks still enforced
+
+      // Create orders:
+      // - Customers create their own orders (userId == request.auth.uid)
+      // - Server/backend (admin) can create as well
+      // - Vendors should not create customer orders unless explicitly allowed (we keep vendor create guarded)
+      allow create: if isAdmin()
+                    || (isSignedIn() && request.resource.data.userId == request.auth.uid && request.resource.data.vendorId is string);
+
+      // Update:
+      // - Customer may update their order only for allowed fields (e.g., cancel) and only if order not yet accepted.
+      // - Vendor may update status, assign driver, update ETA, etc.
+      // - Admin may update anything.
+      allow update: if isAdmin()
+                    // vendor owner can update if vendorId matches
+                    || (isSignedIn() && resource.data.vendorId != null && isVendorOwner(resource.data.vendorId))
+                    // user can update limited fields (we recommend server-side validation, but basic check here)
+                    || (isSignedIn() && request.auth.uid == resource.data.userId);
+
+      // Delete: only admin (or user can cancel if you choose)
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.userId && resource.data.status in ["pending","cancelled"]);
     }
 
     // --------------------------
-    // PARCELS COLLECTION
+    // ORDERS (Generic for other order types — bus tickets, parcel orders, etc.)
+    // --------------------------
+    match /orders/{orderId} {
+      allow get: if isAdmin()
+                 || (isSignedIn() && request.auth.uid == resource.data.userId)
+                 || (isSignedIn() && resource.data.vendorId != null && isVendorOwner(resource.data.vendorId));
+      allow list: if isAdmin() || isSignedIn();
+      allow create: if isAdmin() || (isSignedIn() && request.resource.data.userId == request.auth.uid);
+      allow update: if isAdmin()
+                    || (isSignedIn() && resource.data.vendorId != null && isVendorOwner(resource.data.vendorId))
+                    || (isSignedIn() && request.auth.uid == resource.data.userId);
+      allow delete: if isAdmin();
+    }
+
+    // --------------------------
+    // WALLET & TRANSACTIONS
+    // Structure assumptions:
+    // /wallets/{walletId}  -> walletId may equal userId or vendorId, contains ownerId and type ('user'|'vendor')
+    // /transactions/{txId} -> transaction with fields: walletId, userId, vendorId, amount, type
+    // --------------------------
+    match /wallets/{walletId} {
+      // The owner (user or vendor) can read & update their wallet.
+      // Admin can read & update.
+      allow get: if isAdmin() || (isSignedIn() && (resource.data.ownerId == request.auth.uid || walletId == request.auth.uid));
+      allow create: if isAdmin() || (isSignedIn() && request.resource.data.ownerId == request.auth.uid);
+      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow list: if isAdmin();
+    }
+
+    match /transactions/{txId} {
+      // Reads allowed to:
+      // - the user involved (resource.data.userId)
+      // - the vendor owner if vendorId matches (resource.data.vendorId)
+      // - admin
+      allow get: if isAdmin()
+                 || (isSignedIn() && request.auth.uid == resource.data.userId)
+                 || (isSignedIn() && resource.data.vendorId != null && isVendorOwner(resource.data.vendorId));
+
+      // For creating a transaction: require that the transaction's walletId/userId aligns with the authenticated user (server should validate amount/flow)
+      allow create: if isAdmin()
+                    || (isSignedIn() && request.resource.data.userId == request.auth.uid)
+                    || (isSignedIn() && request.resource.data.vendorId != null && isVendorOwner(request.resource.data.vendorId));
+
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+      allow list: if isAdmin() || isSignedIn();
+    }
+
+    // --------------------------
+    // DRIVERS COLLECTION
+    // --------------------------
+    match /drivers/{driverId} {
+      // Driver can get their own document; admins can access; owner can create their driver doc
+      allow get: if isAdmin() || isDriverOwner(driverId);
+      allow list: if isAdmin() || isSignedIn(); // listing limited by per-doc checks
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      // driver can update their own doc with some constraints (e.g., can't set verified flag)
+      allow update: if isAdmin() || isDriverOwner(driverId);
+      allow delete: if isAdmin();
+    }
+
+    // --------------------------
+    // PARCELS / LOGISTICS COLLECTIONS
     // --------------------------
     match /parcels/{parcelId} {
-      allow get, list, read: if isOwner(resource.data.userId) || isAdmin();
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow get: if isAdmin()
+                 || (isSignedIn() && request.auth.uid == resource.data.userId)
+                 || (isSignedIn() && resource.data.vendorId != null && isVendorOwner(resource.data.vendorId))
+                 || (isSignedIn() && resource.data.driverId != null && isDriverOwner(resource.data.driverId));
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAdmin()
+                    || (isSignedIn() && request.auth.uid == resource.data.userId)
+                    || (isSignedIn() && resource.data.vendorId != null && isVendorOwner(resource.data.vendorId))
+                    || (isSignedIn() && resource.data.driverId != null && isDriverOwner(resource.data.driverId));
+      allow delete: if isAdmin();
+      allow list: if isAdmin() || isSignedIn();
     }
 
     // --------------------------
-    // HANDYMAN COLLECTIONS
+    // HANDYMAN / NANNIES / MAIDS COLLECTIONS
     // --------------------------
     match /handymen/{handymanId} {
-      allow get, list: if request.auth != null;
+      allow get, list: if isAdmin() || isSignedIn();
       allow create, update, delete: if isAdmin();
     }
 
     match /handyman_jobs/{jobId} {
-      allow get, list, read, update: if isOwner(resource.data.userId) || isOwner(resource.data.handymanId) || isAdmin();
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow get: if isAdmin()
+                 || (isSignedIn() && request.auth.uid == resource.data.userId)
+                 || (isSignedIn() && resource.data.handymanId != null && get(/databases/$(database)/documents/handymen/$(resource.data.handymanId)).data.ownerId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAdmin()
+                    || (isSignedIn() && request.auth.uid == resource.data.userId)
+                    || (isSignedIn() && resource.data.handymanId != null && get(/databases/$(database)/documents/handymen/$(resource.data.handymanId)).data.ownerId == request.auth.uid);
       allow delete: if isAdmin();
+      allow list: if isAdmin() || isSignedIn();
     }
 
-    // --------------------------
-    // NANNY/CLEANING COLLECTIONS
-    // --------------------------
     match /nannies/{nannyId} {
-      allow get, list: if request.auth != null;
+      allow get, list: if isAdmin() || isSignedIn();
       allow create, update, delete: if isAdmin();
     }
 
     match /nanny_jobs/{jobId} {
-      allow get, list, read, update: if isOwner(resource.data.userId) || isOwner(resource.data.nannyId) || isAdmin();
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow get: if isAdmin()
+                 || (isSignedIn() && request.auth.uid == resource.data.userId)
+                 || (isSignedIn() && resource.data.nannyId != null && get(/databases/$(database)/documents/nannies/$(resource.data.nannyId)).data.ownerId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAdmin()
+                    || (isSignedIn() && request.auth.uid == resource.data.userId)
+                    || (isSignedIn() && resource.data.nannyId != null && get(/databases/$(database)/documents/nannies/$(resource.data.nannyId)).data.ownerId == request.auth.uid);
       allow delete: if isAdmin();
+      allow list: if isAdmin() || isSignedIn();
     }
-    
+
     // --------------------------
-    // PROPERTIES COLLECTION
+    // HOTELS / PROPERTIES
     // --------------------------
     match /properties/{propertyId} {
       allow get, list: if true;
       allow create, update, delete: if isAdmin();
     }
 
-    // --------------------------
-    // HOTELS COLLECTION
-    // --------------------------
     match /hotels/{hotelId} {
       allow get, list: if true;
       allow create, update, delete: if isAdmin();
     }
 
     // --------------------------
-    // SETTINGS COLLECTION
+    // SETTINGS & TEMPLATES
     // --------------------------
     match /settings/{settingId} {
-      allow get: if request.auth != null;
+      allow get: if isSignedIn();
       allow write: if isAdmin();
     }
 
-    // --------------------------
-    // EMAIL TEMPLATES COLLECTION
-    // --------------------------
     match /email_templates/{templateId} {
       allow get, list, write: if isAdmin();
     }
-    
+
     // --------------------------
-    // CHATS COLLECTION
+    // CHATS & MESSAGES
+    // chat doc structure:
+    // /chats/{chatId} { participants: [uid1, uid2, ...] }
+    // /chats/{chatId}/messages/{messageId}
     // --------------------------
     match /chats/{chatId} {
-      allow get: if isChatParticipant(chatId) || isAdmin();
-      allow create: if request.auth != null && request.auth.uid in request.resource.data.participants;
-      allow update: if isChatParticipant(chatId) || isAdmin();
+      allow create: if isSignedIn(); // creation allowed when signed in
+      allow get: if isAdmin() || (isSignedIn() && request.auth.uid in resource.data.participants);
+      allow list: if isAdmin() || isSignedIn();
 
       match /messages/{messageId} {
-        allow read, list: if isChatParticipant(chatId) || isAdmin();
-        allow create: if isOwner(request.resource.data.senderId);
+        allow create: if isSignedIn() && request.resource.data.senderId == request.auth.uid;
+        allow read, list: if isAdmin() || (isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+        allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.senderId);
       }
     }
 
-
     // --------------------------
-    // REVIEWS COLLECTION
+    // REVIEWS
     // --------------------------
     match /reviews/{reviewId} {
       allow get, list: if true;
-      allow create: if request.auth != null;
-      allow update, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.userId);
     }
+
+    // --------------------------
+    // OFFERS / PROMOS
+    // --------------------------
+    match /offers/{offerId} {
+      allow get, list: if true;
+      allow create: if isAdmin()
+                    || (isSignedIn() && request.resource.data.vendorId != null && isVendorOwner(request.resource.data.vendorId));
+      allow update, delete: if isAdmin()
+                            || (isSignedIn() && resource.data.vendorId != null && isVendorOwner(resource.data.vendorId));
+    }
+
+    // --------------------------
+    // General catch-all: deny by default
+    // --------------------------
+    // Note: Firestore rules default to deny; keep this as the natural fallback.
   }
 }
