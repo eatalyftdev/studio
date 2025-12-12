@@ -27,6 +27,8 @@ import {
     Star, 
     Package,
     Hourglass,
+    Phone,
+    MessageSquare,
 } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Switch } from '@/components/ui/switch';
@@ -39,6 +41,7 @@ import { doc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
+import Link from 'next/link';
 
 const chartData = [
     { month: "Jan", earnings: 186 },
@@ -207,9 +210,16 @@ export default function DriverDashboardPage() {
                   </div>
                 </div>
                 <div className="flex gap-3 mt-6">
-                  <Button variant="secondary" className="flex-1 py-3 h-auto rounded-lg bg-white/5 text-white font-bold text-sm hover:bg-white/10 transition">
-                    Decline
-                  </Button>
+                    <Button variant="outline" size="icon" asChild>
+                        <a href="tel:+237676998732">
+                           <Phone />
+                        </a>
+                    </Button>
+                     <Button variant="outline" size="icon" asChild>
+                        <Link href="/chat/ride-123">
+                           <MessageSquare />
+                        </Link>
+                    </Button>
                   <Button className="flex-[2] py-3 h-auto rounded-lg text-white font-bold text-sm shadow-[0_0_15px_rgba(242,13,13,0.4)] hover:shadow-[0_0_20px_rgba(242,13,13,0.6)] transition">
                     Accept Ride
                   </Button>

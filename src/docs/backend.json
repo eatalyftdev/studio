@@ -439,6 +439,41 @@
         "htmlContent": { "type": "string" }
       },
       "required": ["id", "name", "subject", "htmlContent"]
+    },
+    "Chat": {
+        "title": "Chat",
+        "description": "Represents a chat session between two users.",
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "rideId": { "type": "string", "description": "The ride this chat is associated with." },
+          "participants": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Array of UIDs for participants in the chat."
+          },
+          "lastMessage": {
+            "type": "object",
+            "properties": {
+              "text": { "type": "string" },
+              "timestamp": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        "required": ["id", "rideId", "participants"]
+    },
+    "ChatMessage": {
+        "title": "ChatMessage",
+        "description": "Represents a single message within a chat session.",
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "senderId": { "type": "string" },
+          "text": { "type": "string" },
+          "timestamp": { "type": "string", "format": "date-time" },
+          "read": { "type": "boolean" }
+        },
+        "required": ["id", "senderId", "text", "timestamp"]
     }
   },
   "auth": {
@@ -524,6 +559,20 @@
         "$ref": "#/entities/EmailTemplate"
       },
       "description": "Stores editable email templates for marketing and transactional emails."
+    },
+    "/chats/{chatId}": {
+      "schema": {
+        "$ref": "#/entities/Chat"
+      },
+      "description": "Stores chat sessions between users.",
+       "subcollections": {
+        "/messages/{messageId}": {
+          "schema": {
+            "$ref": "#/entities/ChatMessage"
+          },
+          "description": "Stores all messages within a chat session."
+        }
+      }
     }
   }
 }
