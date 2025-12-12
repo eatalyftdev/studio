@@ -91,6 +91,9 @@ export default function DriverDashboardPage() {
             title: `You are now ${newStatus}`,
         });
     };
+    
+    // Hardcoded rideId for demonstration. In a real app, this would come from a query of active ride requests.
+    const mockRideId = 'ride-1';
 
     if (isUserLoading || isDriverLoading) {
         return <LoadingSpinner />;
@@ -220,7 +223,7 @@ export default function DriverDashboardPage() {
                            <MessageSquare />
                         </Link>
                     </Button>
-                  <Button className="flex-[2] py-3 h-auto rounded-lg text-white font-bold text-sm shadow-[0_0_15px_rgba(242,13,13,0.4)] hover:shadow-[0_0_20px_rgba(242,13,13,0.6)] transition">
+                  <Button className="flex-[2] py-3 h-auto rounded-lg text-white font-bold text-sm shadow-[0_0_15px_rgba(242,13,13,0.4)] hover:shadow-[0_0_20px_rgba(242,13,13,0.6)] transition" onClick={() => router.push(`/driver/ride/${mockRideId}`)}>
                     Accept Ride
                   </Button>
                 </div>
