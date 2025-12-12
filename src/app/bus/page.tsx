@@ -1,7 +1,6 @@
 'use client';
 
 import { useUser } from '@/firebase';
-import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import BottomNav from '@/components/bottom-nav';
@@ -12,12 +11,12 @@ export default function BusPage() {
   const router = useRouter();
 
   if (isUserLoading) {
-    return <LoadingSpinner />;
+    return null;
   }
 
   if (!user) {
     router.push('/login');
-    return <LoadingSpinner />;
+    return null;
   }
 
   return (

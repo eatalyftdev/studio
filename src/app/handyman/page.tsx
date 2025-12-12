@@ -6,7 +6,6 @@ import { useUser, useFirestore, useCollection } from '@/firebase';
 import { collection, query, where, doc, serverTimestamp } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/provider';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -81,12 +80,12 @@ export default function HandymanPage() {
 
 
   if (isUserLoading) {
-    return <LoadingSpinner />;
+    return null;
   }
 
   if (!user) {
     router.push('/login');
-    return <LoadingSpinner />;
+    return null;
   }
 
   const handleRequest = () => {

@@ -9,7 +9,6 @@ import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Sett
 import { usePathname, useRouter, notFound } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
-import LoadingSpinner from '@/components/loading-spinner';
 
 const AdminSidebar = () => {
     const pathname = usePathname();
@@ -132,7 +131,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
 
     if (isLoading) {
-        return <LoadingSpinner />;
+        return null;
     }
 
     // If loading has finished and the user is confirmed not to be an admin, show 404.

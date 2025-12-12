@@ -3,7 +3,6 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAdmin } from '@/hooks/use-admin';
-import LoadingSpinner from '@/components/loading-spinner';
 
 export default function AdminRootPage() {
   const { adminSetupComplete, isLoading } = useAdmin();
@@ -23,6 +22,6 @@ export default function AdminRootPage() {
     
   }, [adminSetupComplete, isLoading, router]);
 
-  // Render a loading spinner while the check is in progress
-  return <LoadingSpinner />;
+  // Render nothing while the check is in progress
+  return null;
 }

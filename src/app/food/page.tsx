@@ -2,13 +2,9 @@
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
-import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import {
   Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
 import BottomNav from '@/components/bottom-nav';
 import { useFirestore } from '@/firebase/provider';
@@ -85,12 +81,12 @@ export default function FoodPage() {
     useCollection(trendingQuery);
 
   if (isUserLoading) {
-    return <LoadingSpinner />;
+    return null;
   }
 
   if (!user) {
     router.push('/login');
-    return <LoadingSpinner />;
+    return null;
   }
 
   return (

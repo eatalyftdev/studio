@@ -8,7 +8,6 @@ import * as z from 'zod';
 import { useUser, useFirestore } from '@/firebase';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -42,12 +41,12 @@ export default function ReviewPage() {
   });
 
   if (isUserLoading) {
-    return <LoadingSpinner />;
+    return null;
   }
 
   if (!user) {
     router.push('/login');
-    return <LoadingSpinner />;
+    return null;
   }
 
   const onSubmit = async (data: ReviewFormValue) => {

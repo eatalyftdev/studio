@@ -9,7 +9,6 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { updateProfile } from 'firebase/auth';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -65,12 +64,12 @@ export default function EditProfilePage() {
   }, [user, userProfile, form]);
 
   if (isUserLoading || isProfileLoading) {
-    return <LoadingSpinner />;
+    return null;
   }
 
   if (!user) {
     router.push('/login');
-    return <LoadingSpinner />;
+    return null;
   }
 
   const onSubmit = async (data: ProfileFormValue) => {

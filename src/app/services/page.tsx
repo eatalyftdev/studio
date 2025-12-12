@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useUser } from '@/firebase';
-import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import {
   Car,
@@ -19,7 +18,6 @@ import {
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import BottomNav from '@/components/bottom-nav';
-import { Button } from '@/components/ui/button';
 
 const services = [
   { icon: Car, title: 'Book a Ride', href: '/ride', description: 'Quick and reliable rides' },
@@ -54,12 +52,12 @@ export default function ServicesPage() {
   const router = useRouter();
 
   if (isUserLoading) {
-    return <LoadingSpinner />;
+    return null;
   }
 
   if (!user) {
     router.push('/login');
-    return <LoadingSpinner />;
+    return null;
   }
 
   return (

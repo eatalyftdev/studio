@@ -4,18 +4,18 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { ArrowLeft, Wallet, Check, CreditCard, Lock } from 'lucide-react';
+import { ArrowLeft, Wallet, Check, CreditCard, Lock, Plus } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { doc, collection, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Suspense } from 'react';
 
 type CartItem = {
     id: string;
@@ -154,12 +154,12 @@ function CheckoutFlow() {
 
 
   if (isUserLoading || isProfileLoading || areSettingsLoading) {
-    return <LoadingSpinner />;
+    return null;
   }
 
   if (!user) {
     router.push('/login');
-    return <LoadingSpinner />;
+    return null;
   }
 
   if (cart.length === 0 && baseFare === 0) {
@@ -327,13 +327,8 @@ function CheckoutFlow() {
 
 export default function CheckoutPage() {
     return (
-        <Suspense fallback={<LoadingSpinner />}>
+        <Suspense>
             <CheckoutFlow />
         </Suspense>
     )
 }
-
-// Need to wrap in suspense because useSearchParams is a client hook that must be used in a client component
-// but the page itself is a server component by default
-import { Suspense } from 'react'
-

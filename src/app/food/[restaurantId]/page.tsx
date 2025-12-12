@@ -6,14 +6,12 @@ import { useFirestore } from '@/firebase/provider';
 import { useMemoFirebase } from '@/firebase/provider';
 import { doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
-import LoadingSpinner from '@/components/loading-spinner';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import BottomNav from '@/components/bottom-nav';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { Star, ShoppingCart, Plus, Minus, ArrowLeft } from 'lucide-react';
+import { Star, Plus, Minus, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { useState } from 'react';
 import Link from 'next/link';
 
@@ -91,12 +89,12 @@ export default function RestaurantMenuPage() {
   };
 
   if (isUserLoading || isRestaurantLoading) {
-    return <LoadingSpinner />;
+    return null;
   }
 
   if (!user) {
     router.push('/login');
-    return <LoadingSpinner />;
+    return null;
   }
 
   if (!restaurant) {
@@ -214,7 +212,7 @@ export default function RestaurantMenuPage() {
                     <p className="text-xl font-bold">Total: ₣{cartTotal.toFixed(2)}</p>
                 </div>
                 <Button variant="secondary" size="lg" onClick={handleCheckout}>
-                    View Cart <ShoppingCart className="ml-2 h-5 w-5" />
+                    View Cart
                 </Button>
              </CardContent>
            </Card>

@@ -4,12 +4,11 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
-import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
-import { ArrowLeft, History, Mail, Package, ShieldCheck, Search, MapPin, LocateFixed, Package2, Rocket, Bike,Zap } from 'lucide-react';
+import { ArrowLeft, History, Mail, Package, ShieldCheck, Search, MapPin, LocateFixed, Package2, Rocket, Bike,Zap, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -50,12 +49,12 @@ export default function ParcelPage() {
 
 
   if (isUserLoading) {
-    return <LoadingSpinner />;
+    return null;
   }
 
   if (!user) {
     router.push('/login');
-    return <LoadingSpinner />;
+    return null;
   }
 
   const selectedDelivery = deliverySpeeds.find(s => s.id === selectedSpeed);
@@ -191,7 +190,7 @@ export default function ParcelPage() {
         <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/30 flex items-center justify-between group transition-all transform active:scale-[0.98] max-w-md mx-auto">
           <span className="text-base tracking-wide">CONFIRM REQUEST</span>
           <div className="bg-white/20 p-1.5 rounded-full group-hover:bg-white/30 transition-colors">
-            <ArrowLeft className="h-5 w-5 rotate-180" />
+            <ArrowRight className="h-5 w-5" />
           </div>
         </Button>
       </div>

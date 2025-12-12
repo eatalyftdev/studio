@@ -1,7 +1,6 @@
 'use client';
 
 import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import BottomNav from '@/components/bottom-nav';
@@ -58,12 +57,12 @@ export default function ProfilePage() {
   };
 
   if (isUserLoading || isProfileLoading) {
-    return <LoadingSpinner />;
+    return null;
   }
 
   if (!user) {
     router.push('/login');
-    return <LoadingSpinner />;
+    return null;
   }
 
   const getInitials = (displayName: string | null) => {

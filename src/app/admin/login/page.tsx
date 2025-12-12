@@ -15,7 +15,6 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { useAdmin } from '@/hooks/use-admin';
-import LoadingSpinner from '@/components/loading-spinner';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -47,7 +46,7 @@ export default function AdminLoginPage() {
   }, [isAdmin, isAdminLoading, router]);
 
   if (isAdminLoading || (!isAdminLoading && isAdmin)) {
-    return <LoadingSpinner />;
+    return null;
   }
 
   const handleLoginSuccess = async (user: User) => {
