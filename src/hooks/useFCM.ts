@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -5,6 +6,7 @@ import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { useFirebaseApp, useFirestore, useUser } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useAdmin } from './use-admin';
 
 export const useFCM = () => {
   const [fcmToken, setFcmToken] = useState<string | null>(null);
@@ -14,6 +16,7 @@ export const useFCM = () => {
   const firebaseApp = useFirebaseApp();
   const firestore = useFirestore();
   const { user } = useUser();
+  const { isAdmin } = useAdmin(); // Use the admin hook
 
   useEffect(() => {
     if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -47,16 +50,21 @@ export const useFCM = () => {
             
             if (currentToken) {
               setFcmToken(currentToken);
-              // Save token to Firestore for the current user and for drivers.
-              // This assumes a user might also be a driver.
-              const userDocRef = doc(firestore, 'users', user.uid);
+
+              // Determine user's role and save token accordingly
+              // This is a simplified role check. A more robust system might use custom claims.
+              let userDocRef;
+              if (isAdmin) {
+                userDocRef = doc(firestore, 'admins', user.uid);
+              } else if (await isDriver(user.uid)) {
+                userDocRef = doc(firestore, 'drivers', user.uid);
+              } else {
+                userDocRef = doc(firestore, 'users', user.uid);
+              }
+
               setDocumentNonBlocking(userDocRef, { fcmToken: currentToken }, { merge: true });
-              
-              const driverDocRef = doc(firestore, 'drivers', user.uid);
-              setDocumentNonBlocking(driverDocRef, { fcmToken: currentToken }, { merge: true });
 
             } else {
-              // This can happen if there's an issue with the service worker or other configurations.
               setError('No registration token available. Request permission to generate one.');
             }
           }
@@ -67,9 +75,21 @@ export const useFCM = () => {
       }
     };
 
+    // Helper to check if a user is a driver
+    const isDriver = async (uid: string) => {
+        if (!firestore) return false;
+        try {
+            const driverDoc = await doc(firestore, 'drivers', uid).get();
+            return driverDoc.exists();
+        } catch {
+            return false;
+        }
+    }
+
+
     retrieveToken();
 
-  }, [firebaseApp, firestore, user]); // Reruns when dependencies change, e.g., when user logs in.
+  }, [firebaseApp, firestore, user, isAdmin]);
 
   return { fcmToken, notificationPermission, error };
 };
