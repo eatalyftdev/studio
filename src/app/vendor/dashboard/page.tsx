@@ -180,55 +180,6 @@ export default function VendorDashboardPage() {
 
         <section>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-white tracking-light text-xl font-bold leading-tight">Live Orders <span className="bg-primary text-white text-xs px-2 py-0.5 rounded-full ml-2 align-middle">{liveOrders.length}</span></h2>
-            <Button variant="link" className="text-xs font-bold text-primary uppercase tracking-wider hover:text-white transition-colors">See All</Button>
-          </div>
-          <div className="flex flex-col gap-3">
-            {areOrdersLoading && <p>Loading orders...</p>}
-            {!areOrdersLoading && liveOrders.length === 0 && (
-                <div className="text-center text-muted-foreground p-8 bg-surface-dark rounded-xl border border-white/5">
-                    No active orders have been made yet.
-                </div>
-            )}
-            {liveOrders.map(order => (
-                <div key={order.id} className={`bg-surface-dark rounded-xl p-4 border-l-4 shadow-lg shadow-black/20 ${order.status === 'ready' ? 'border-primary' : 'border-yellow-500'}`}>
-                    <div className="flex justify-between items-start mb-3">
-                         <div>
-                            <div className="flex items-center gap-2 mb-1">
-                                <span className={`text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wider ${order.status === 'ready' ? 'bg-primary/20 text-primary' : 'bg-yellow-500/20 text-yellow-500'}`}>{order.status}</span>
-                                <span className="text-white/40 text-xs font-mono">#{order.id.substring(0,8)}</span>
-                            </div>
-                            <h3 className="text-white font-bold text-lg">{order.customerName || 'Customer'}</h3>
-                        </div>
-                        <div className="text-right">
-                            <p className="text-white font-bold text-lg">₣{order.totalAmount.toFixed(2)}</p>
-                            <p className="text-white/40 text-xs">Paid</p>
-                        </div>
-                    </div>
-                    <div className="border-t border-white/5 py-3 mb-2">
-                        {order.items.map(item => <p key={item.name} className="text-sm text-gray-300"><span className="text-primary font-bold">{item.quantity}x</span> {item.name}</p>)}
-                    </div>
-                     <div className="flex gap-2">
-                         {order.status === 'ready' ? (
-                            <Button className="flex-1">
-                                <CheckCircle className="mr-2"/> Pickup
-                            </Button>
-                         ) : (
-                            <Button variant="secondary" className="flex-1">
-                                <CheckCircle className="mr-2"/> Mark Ready
-                            </Button>
-                         )}
-                        <Button variant="ghost" className="px-3 bg-white/5 hover:bg-white/10 text-white rounded-lg">
-                            <Printer/>
-                        </Button>
-                    </div>
-                </div>
-            ))}
-          </div>
-        </section>
-
-        <section>
-          <div className="flex items-center justify-between mb-4">
             <h2 className="text-white tracking-light text-xl font-bold leading-tight">Top Menu Items</h2>
             <Button variant="link" className="text-xs font-bold text-primary uppercase tracking-wider hover:text-white transition-colors">Manage Menu</Button>
           </div>
