@@ -1,8 +1,9 @@
+
 'use client';
 
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { columns } from './columns';
 import { DataTable } from './data-table';
 import { User } from '@/lib/types';
@@ -24,6 +25,7 @@ export default function UsersPage() {
       <Card>
         <CardHeader>
           <CardTitle>User Management</CardTitle>
+          <CardDescription>View and manage all registered users on the platform.</CardDescription>
         </CardHeader>
         <CardContent>
             {isLoading && <p>Loading users...</p>}

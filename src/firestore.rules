@@ -55,7 +55,9 @@ service cloud.firestore {
     match /drivers/{driverId} {
       allow get, list, read: if isOwner(driverId) || isAdmin();
       allow create: if isOwner(driverId);
-      allow update: if isOwner(driverId) || isAdmin();
+      // Allow driver to update ONLY if they are not verified.
+      // Admins can always update.
+      allow update: if (isOwner(driverId) && resource.data.isVerified == false) || isAdmin();
       allow delete: if isAdmin();
     }
 

@@ -78,6 +78,10 @@
         "totalTrips": {
           "type": "number",
           "description": "The total number of trips completed by the driver."
+        },
+        "isVerified": {
+          "type": "boolean",
+          "description": "Indicates if the driver has been verified by an admin."
         }
       },
       "required": [

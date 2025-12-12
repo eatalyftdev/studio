@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -27,11 +28,13 @@ import { Input } from '@/components/ui/input';
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
+  filterColumn?: string;
 }
 
 export function DataTable<TData, TValue>({
   columns,
   data,
+  filterColumn = 'email'
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
@@ -58,14 +61,14 @@ export function DataTable<TData, TValue>({
     <div>
         <div className="flex items-center justify-between py-4">
             <Input
-            placeholder="Filter by email..."
-            value={(table.getColumn("email")?.getFilterValue() as string) ?? ""}
+            placeholder={`Filter by ${filterColumn}...`}
+            value={(table.getColumn(filterColumn)?.getFilterValue() as string) ?? ""}
             onChange={(event) =>
-                table.getColumn("email")?.setFilterValue(event.target.value)
+                table.getColumn(filterColumn)?.setFilterValue(event.target.value)
             }
             className="max-w-sm"
             />
-            <Button>Add User</Button>
+            <Button>Add New</Button>
       </div>
       <div className="rounded-md border">
         <Table>

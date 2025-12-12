@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, Suspense } from 'react';
@@ -99,6 +100,7 @@ function DriverOnboarding() {
                 status: 'pending_approval',
                 rating: 0,
                 totalTrips: 0,
+                isVerified: false,
             };
             await setDoc(driverRef, driverData);
             
