@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -17,13 +18,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import { useTranslation } from "@/lib/i18n.tsx";
 
 const navLinks = [
-  { href: "/#home", label: "Home" },
-  { href: "/#services", label: "Services" },
-  { href: "/#restaurants", label: "Restaurants" },
-  { href: "/#offers", label: "Offers" },
-  { href: "/contact", label: "Contact" },
+  { href: "/#home", label: "nav_home" },
+  { href: "/#services", label: "nav_services" },
+  { href: "/#restaurants", label: "nav_restaurants" },
+  { href: "/#offers", label: "nav_offers" },
+  { href: "/contact", label: "nav_contact" },
 ];
 
 function ThemeToggleButton() {
@@ -60,6 +62,21 @@ function ThemeToggleButton() {
   );
 }
 
+function LanguageToggleButton() {
+  const { language, setLanguage } = useTranslation();
+
+  const toggleLanguage = () => {
+    setLanguage(language === 'en' ? 'fr' : 'en');
+  };
+
+  return (
+    <Button variant="ghost" size="icon" onClick={toggleLanguage} className="w-auto px-2">
+      <span className="text-sm font-semibold">{language === 'en' ? 'EN' : 'FR'}</span>
+      <span className="sr-only">Toggle language</span>
+    </Button>
+  );
+}
+
 
 export default function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -67,6 +84,7 @@ export default function Header() {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
   const [isClient, setIsClient] = useState(false);
+  const { t } = useTranslation();
 
   useEffect(() => {
     setIsClient(true);
@@ -117,13 +135,14 @@ export default function Header() {
               className="text-sm font-medium transition-colors hover:text-primary relative group"
               prefetch={false}
             >
-              {link.label}
+              {t(link.label)}
               <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
             </Link>
           ))}
         </nav>
         <div className="hidden items-center gap-2 md:flex">
            <ThemeToggleButton />
+           <LanguageToggleButton />
           {isUserLoading ? null : user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -147,22 +166,22 @@ export default function Header() {
                 <DropdownMenuItem asChild>
                   <Link href="/dashboard">
                     <UserIcon className="mr-2 h-4 w-4" />
-                    <span>Dashboard</span>
+                    <span>{t('dashboard')}</span>
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={handleLogout}>
                   <LogOut className="mr-2 h-4 w-4" />
-                  <span>Log out</span>
+                  <span>{t('logout')}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
             <>
               <Button variant="ghost" asChild>
-                <Link href="/login">Login</Link>
+                <Link href="/login">{t('login')}</Link>
               </Button>
               <Button asChild>
-                <Link href="/signup">Sign Up</Link>
+                <Link href="/signup">{t('signup')}</Link>
               </Button>
             </>
           )}
@@ -196,7 +215,7 @@ export default function Header() {
                         onClick={() => setMobileMenuOpen(false)}
                         prefetch={false}
                     >
-                        {link.label}
+                        {t(link.label)}
                     </Link>
                     ))}
                 </nav>
@@ -204,24 +223,25 @@ export default function Header() {
                         {user ? (
                         <>
                             <Button variant="outline" asChild onClick={() => setMobileMenuOpen(false)}>
-                                <Link href="/dashboard">Go to Dashboard</Link>
+                                <Link href="/dashboard">{t('go_to_dashboard')}</Link>
                             </Button>
                             <Button variant="destructive" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>
                                 <LogOut className="mr-2 h-4 w-4" />
-                                Sign Out
+                                {t('logout')}
                             </Button>
                         </>
                         ) : (
                         <>
                             <Button variant="outline" asChild onClick={() => setMobileMenuOpen(false)}>
-                                <Link href="/login">Login</Link>
+                                <Link href="/login">{t('login')}</Link>
                             </Button>
                             <Button asChild onClick={() => setMobileMenuOpen(false)}>
-                                <Link href="/signup">Sign Up</Link>
+                                <Link href="/signup">{t('signup')}</Link>
                             </Button>
                         </>
                         )}
                     <ThemeToggleButton />
+                    <LanguageToggleButton />
                 </div>
                 </div>
             </SheetContent>

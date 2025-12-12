@@ -1,14 +1,18 @@
+
+"use client";
+
 import Link from "next/link";
 import { Facebook, Twitter, Instagram, Linkedin, Phone, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { useTranslation } from "@/lib/i18n.tsx";
 
 export default function Footer() {
   const phoneNumber = "237676998732";
   const phoneLink = `tel:${phoneNumber}`;
   const companyLocation = "Akwa, Douala, Cameroon";
   const googleMapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(companyLocation)}`;
-
+  const { t } = useTranslation();
 
   return (
     <footer id="contact-footer" className="bg-accent text-accent-foreground py-12 md:py-16">
@@ -20,7 +24,7 @@ export default function Footer() {
             </span>
           </Link>
           <p className="text-sm">
-            One app for all your needs. From rides to food, we've got you covered.
+            {t('footer_tagline')}
           </p>
           <div className="flex gap-4">
             <Link href="https://twitter.com/eatalyft" target="_blank" rel="noopener noreferrer" className="hover:text-primary" prefetch={false}>
@@ -38,31 +42,31 @@ export default function Footer() {
           </div>
         </div>
         <div className="grid gap-2">
-          <h3 className="text-lg font-semibold font-headline">Company</h3>
+          <h3 className="text-lg font-semibold font-headline">{t('footer_company')}</h3>
           <Link href="#services" className="text-sm hover:text-primary" prefetch={false}>
-            Services
+            {t('footer_services')}
           </Link>
           <Link href="/contact" className="text-sm hover:text-primary" prefetch={false}>
-            Contact Us
+            {t('footer_contact_us')}
           </Link>
            <Link href="/#partner" className="text-sm hover:text-primary" prefetch={false}>
-            Partner with Us
+            {t('footer_partner')}
           </Link>
         </div>
         <div className="grid gap-2">
-          <h3 className="text-lg font-semibold font-headline">Legal</h3>
+          <h3 className="text-lg font-semibold font-headline">{t('footer_legal')}</h3>
           <Link href="/terms" className="text-sm hover:text-primary" prefetch={false}>
-            Terms of Service
+            {t('footer_terms')}
           </Link>
           <Link href="/privacy" className="text-sm hover:text-primary" prefetch={false}>
-            Privacy Policy
+            {t('footer_privacy')}
           </Link>
           <Link href="/cookie-policy" className="text-sm hover:text-primary" prefetch={false}>
-            Cookie Policy
+            {t('footer_cookie')}
           </Link>
         </div>
         <div className="grid gap-2">
-          <h3 className="text-lg font-semibold font-headline">Contact</h3>
+          <h3 className="text-lg font-semibold font-headline">{t('footer_contact')}</h3>
            <a href={phoneLink} className="text-sm hover:text-primary flex items-center gap-2">
              <Phone className="h-4 w-4" />
              <span>+{phoneNumber}</span>
@@ -74,7 +78,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="container mx-auto mt-8 border-t border-muted pt-6 text-center text-sm">
-        © {new Date().getFullYear()} Eatalyft Technologies. All rights reserved.
+        {t('footer_copyright', { year: new Date().getFullYear() })}
       </div>
     </footer>
   );

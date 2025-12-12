@@ -1,0 +1,24 @@
+
+{
+  "nav_home": "Accueil",
+  "nav_services": "Services",
+  "nav_restaurants": "Restaurants",
+  "nav_offers": "Offres",
+  "nav_contact": "Contact",
+  "login": "Connexion",
+  "signup": "S'inscrire",
+  "dashboard": "Tableau de bord",
+  "logout": "Déconnexion",
+  "go_to_dashboard": "Aller au tableau de bord",
+  "footer_tagline": "Une seule application pour tous vos besoins. Des trajets à la nourriture, nous nous occupons de tout.",
+  "footer_company": "Entreprise",
+  "footer_services": "Services",
+  "footer_contact_us": "Nous contacter",
+  "footer_partner": "Devenez partenaire",
+  "footer_legal": "Légal",
+  "footer_terms": "Conditions d'utilisation",
+  "footer_privacy": "Politique de confidentialité",
+  "footer_cookie": "Politique de cookies",
+  "footer_contact": "Contact",
+  "footer_copyright": "© {{year}} Eatalyft Technologies. Tous droits réservés."
+}

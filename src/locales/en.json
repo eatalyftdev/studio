@@ -1,0 +1,24 @@
+
+{
+  "nav_home": "Home",
+  "nav_services": "Services",
+  "nav_restaurants": "Restaurants",
+  "nav_offers": "Offers",
+  "nav_contact": "Contact",
+  "login": "Login",
+  "signup": "Sign Up",
+  "dashboard": "Dashboard",
+  "logout": "Log out",
+  "go_to_dashboard": "Go to Dashboard",
+  "footer_tagline": "One app for all your needs. From rides to food, we've got you covered.",
+  "footer_company": "Company",
+  "footer_services": "Services",
+  "footer_contact_us": "Contact Us",
+  "footer_partner": "Partner with Us",
+  "footer_legal": "Legal",
+  "footer_terms": "Terms of Service",
+  "footer_privacy": "Privacy Policy",
+  "footer_cookie": "Cookie Policy",
+  "footer_contact": "Contact",
+  "footer_copyright": "© {{year}} Eatalyft Technologies. All rights reserved."
+}

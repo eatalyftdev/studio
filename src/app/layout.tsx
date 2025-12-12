@@ -7,6 +7,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { FirebaseClientProvider, useUser } from '@/firebase';
 import { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import { LanguageProvider } from '@/lib/i18n.tsx';
 
 const siteConfig = {
   name: "Eatalyft Horizon",
@@ -121,8 +122,10 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <FirebaseClientProvider>
-          <PwaRedirect />
-          {children}
+          <LanguageProvider>
+            <PwaRedirect />
+            {children}
+          </LanguageProvider>
         </FirebaseClientProvider>
         <Toaster />
       </body>
