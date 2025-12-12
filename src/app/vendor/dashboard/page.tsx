@@ -51,7 +51,7 @@ type Review = {
 const mockMenu = [
     { id: 'item-3a', name: 'Margherita Pizza', category: 'Main Course', price: 18.00, inStock: true, imageUrl: "https://images.unsplash.com/photo-1598023696416-0193a0bcd302?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxtYXJnaGVyaXRhJTIwcGl6emF8ZW58MHx8fHwxNzY1MzQyODcwfDA&ixlib=rb-4.1.0&q=80&w=1080" },
     { id: 'item-1b', name: 'BBQ Ribs', category: 'Main Course', price: 24.00, inStock: false, imageUrl: "https://images.unsplash.com/photo-1544025162-d76694265947?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxiYnElMjByaWJzfGVufDB8fHx8MTc2NjM5NDg1N3ww&ixlib=rb-4.1.0&q=80&w=1080" },
-    { id: 'item-1c', name: 'Gelato', category: 'Dessert', price: 8.00, inStock: true, imageUrl: "https://images.unsplash.com/photo-1570197788417-0e82375c934d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHx2YW5pbGxhJTIwaWNlJTIwY3JlYW18ZW58MHx8fHwxNzY2Mzk0ODg2fDA&ixlib-rb-4.1.0&q=80&w=1080" }
+    { id: 'item-1c', name: 'Gelato', category: 'Dessert', price: 8.00, inStock: true, imageUrl: "https://images.unsplash.com/photo-1570197788417-0e82375c934d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHx2YW5pbGxhJTIwaWNlJTIwY3JlYW18ZW58MHx8fHwxNzY2Mzk0ODg2fDA&ixlib=rb-4.1.0&q=80&w=1080" }
 ]
 
 const tabs = [
@@ -75,16 +75,16 @@ export default function VendorDashboardPage() {
     }, [user, firestore]);
 
     const ordersQuery = useMemoFirebase(() => {
-        if (!user) return null;
+        if (!user || !firestore) return null;
         return query(
-            collection(firestore, 'food_orders'), // Assuming orders are in a top-level collection
+            collection(firestore, 'food_orders'), 
             where('vendorId', '==', user.uid),
             where('status', 'in', ['pending', 'preparing', 'ready'])
         );
     }, [user, firestore]);
 
      const reviewQuery = useMemoFirebase(() => {
-        if (!user) return null;
+        if (!user || !firestore) return null;
         return query(collection(firestore, 'reviews'), where('vendorId', '==', user.uid), limit(1));
     }, [user, firestore]);
 
@@ -104,7 +104,7 @@ export default function VendorDashboardPage() {
         return <div className="text-center p-8">Vendor profile not found. Contact support.</div>
     }
 
-    const liveOrders = orders?.filter(o => o.status === 'pending' || o.status === 'preparing' || o.status === 'ready') || [];
+    const liveOrders = orders || [];
 
   return (
     <div className="relative flex h-auto min-h-screen w-full flex-col bg-background-dark font-display overflow-x-hidden text-white">
@@ -185,6 +185,11 @@ export default function VendorDashboardPage() {
           </div>
           <div className="flex flex-col gap-3">
             {areOrdersLoading && <p>Loading orders...</p>}
+            {!areOrdersLoading && liveOrders.length === 0 && (
+                <div className="text-center text-muted-foreground p-8 bg-surface-dark rounded-xl border border-white/5">
+                    No active orders have been made yet.
+                </div>
+            )}
             {liveOrders.map(order => (
                 <div key={order.id} className={`bg-surface-dark rounded-xl p-4 border-l-4 shadow-lg shadow-black/20 ${order.status === 'ready' ? 'border-primary' : 'border-yellow-500'}`}>
                     <div className="flex justify-between items-start mb-3">
@@ -219,7 +224,6 @@ export default function VendorDashboardPage() {
                     </div>
                 </div>
             ))}
-            {!areOrdersLoading && liveOrders.length === 0 && <p className="text-center text-muted-foreground">No active orders right now.</p>}
           </div>
         </section>
 
@@ -285,5 +289,3 @@ export default function VendorDashboardPage() {
     </div>
   );
 }
-
-    
