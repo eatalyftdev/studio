@@ -99,10 +99,15 @@ service cloud.firestore {
     // FOOD ORDERS (top-level collection)
     // --------------------------
     match /food_orders/{orderId} {
-        // User can read their own order
-        // Vendor can read orders associated with them
-        // Admin can read any order
-        allow get, list: if isOwner(resource.data.userId) || isVendor(resource.data.vendorId) || isAdmin();
+        // User can get their own order.
+        // Vendor can get orders associated with them.
+        allow get: if isOwner(resource.data.userId) || isVendor(resource.data.vendorId) || isAdmin();
+        
+        // A user can list their own orders. A vendor can list orders for their restaurant.
+        allow list: if (request.query.limit <= 10 && isOwner(request.query.userId)) ||
+                       (request.query.vendorId == request.auth.uid) ||
+                       isAdmin();
+
         allow create: if isOwner(request.resource.data.userId);
         allow update: if isVendor(request.resource.data.vendorId) || isAdmin();
     }
