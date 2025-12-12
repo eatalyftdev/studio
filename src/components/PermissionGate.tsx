@@ -19,8 +19,8 @@ export default function PermissionGate({ children }: { children: React.ReactNode
   const [permissionsRequested, setPermissionsRequested] = useState(false);
 
   useEffect(() => {
-    // Check if we've already asked for permissions in this session
-    if (sessionStorage.getItem('permissionsRequested')) {
+    // Check if we've already asked for permissions permanently
+    if (localStorage.getItem('permissionsRequested')) {
       setPermissionsRequested(true);
     } else {
       setShowPermissionDialog(true);
@@ -29,7 +29,7 @@ export default function PermissionGate({ children }: { children: React.ReactNode
 
   const requestAllPermissions = async () => {
     setShowPermissionDialog(false);
-    sessionStorage.setItem('permissionsRequested', 'true');
+    localStorage.setItem('permissionsRequested', 'true');
     setPermissionsRequested(true);
 
     // 1. Location
