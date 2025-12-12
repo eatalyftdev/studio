@@ -37,6 +37,8 @@ import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { doc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useToast } from '@/hooks/use-toast';
 
 const chartData = [
     { month: "Jan", earnings: 186 },
@@ -69,6 +71,7 @@ export default function DriverDashboardPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
+    const { toast } = useToast();
 
     const driverProfileRef = useMemoFirebase(() => {
         if (!firestore || !user) return null;
@@ -76,6 +79,15 @@ export default function DriverDashboardPage() {
     }, [firestore, user]);
 
     const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
+
+    const handleStatusChange = (isOnline: boolean) => {
+        if (!driverProfileRef) return;
+        const newStatus = isOnline ? 'online' : 'offline';
+        setDocumentNonBlocking(driverProfileRef, { status: newStatus }, { merge: true });
+        toast({
+            title: `You are now ${newStatus}`,
+        });
+    };
 
     if (isUserLoading || isDriverLoading) {
         return <LoadingSpinner />;
@@ -136,14 +148,18 @@ export default function DriverDashboardPage() {
                 <div className="absolute -right-10 -top-10 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none"></div>
                 <div className="flex items-center justify-between z-10">
                     <div className="flex flex-col gap-1">
-                        <p className="text-white text-lg font-bold leading-tight">
-                            {driver.isVerified ? 'You are Online' : 'Pending Approval'}
+                        <p className="text-white text-lg font-bold leading-tight capitalize">
+                             {driver.status === 'pending_approval' ? 'Pending Approval' : `You are ${driver.status}`}
                         </p>
                         <p className="text-white/60 text-sm font-normal">
-                             {driver.isVerified ? 'Looking for rides nearby...' : 'Your account is under review.'}
+                             {driver.isVerified ? (driver.status === 'online' ? 'Looking for rides nearby...' : 'You are not accepting rides.') : 'Your account is under review.'}
                         </p>
                     </div>
-                    <Switch defaultChecked={driver.isVerified} disabled={!driver.isVerified} className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-surface-highlight" />
+                    <Switch 
+                        checked={driver.status === 'online'} 
+                        onCheckedChange={handleStatusChange}
+                        disabled={!driver.isVerified} 
+                        className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-surface-highlight" />
                 </div>
             </div>
         </div>
@@ -311,5 +327,3 @@ export default function DriverDashboardPage() {
     </div>
   );
 }
-
-    

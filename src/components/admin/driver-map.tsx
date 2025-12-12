@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo } from 'react';
@@ -23,17 +24,18 @@ const mapOptions = {
   zoomControl: true,
 };
 
-// Mock data - replace with your actual Firestore query
-const mockDrivers = [
-    { id: '1', firstName: 'John', lastName: 'Doe', isVerified: true, currentLocation: { latitude: 4.05, longitude: 9.71 } },
-    { id: '2', firstName: 'Jane', lastName: 'Smith', isVerified: false, currentLocation: { latitude: 4.06, longitude: 9.72 } },
-    { id: '3', firstName: 'Sam', lastName: 'Green', isVerified: true, currentLocation: { latitude: 4.04, longitude: 9.70 } },
-];
-
+type Driver = {
+    id: string;
+    firstName: string;
+    lastName: string;
+    isVerified: boolean;
+    vehicleDetails: { type: string };
+    currentLocation: { latitude: number; longitude: number };
+};
 
 export default function DriverMap() {
   const firestore = useFirestore();
-  const [selectedDriver, setSelectedDriver] = React.useState<any | null>(null);
+  const [selectedDriver, setSelectedDriver] = React.useState<Driver | null>(null);
 
   const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
@@ -41,19 +43,12 @@ export default function DriverMap() {
     googleMapsApiKey: googleMapsApiKey || '',
   });
 
-  // In a real application, you would fetch drivers from Firestore like this:
-  /*
   const driversQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'drivers'), where('status', '==', 'online'));
   }, [firestore]);
 
-  const { data: drivers, isLoading } = useCollection(driversQuery);
-  */
-
-  // For now, we use mock data.
-  const drivers = mockDrivers;
-  const isLoading = false;
+  const { data: drivers, isLoading } = useCollection<Driver>(driversQuery);
 
   if (loadError) {
     return (
@@ -70,8 +65,8 @@ export default function DriverMap() {
   
   if (!googleMapsApiKey) {
     return (
-      <div className="flex items-center justify-center h-full text-muted-foreground">
-        Google Maps API key is missing. Please add it to your environment variables.
+      <div className="flex items-center justify-center h-full text-muted-foreground bg-card rounded-lg p-4 text-center">
+        Google Maps API key is missing. Please add `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` to your environment variables to view the live map.
       </div>
     );
   }
@@ -107,7 +102,7 @@ export default function DriverMap() {
                  <span>{selectedDriver.firstName} {selectedDriver.lastName}</span>
                  {selectedDriver.isVerified && <VerifiedBadge />}
               </div>
-              <p className="text-sm text-muted-foreground">{selectedDriver.vehicleType || 'Standard Car'}</p>
+              <p className="text-sm text-muted-foreground capitalize">{selectedDriver.vehicleDetails?.type || 'Standard Car'}</p>
             </div>
           </InfoWindowF>
         )}
