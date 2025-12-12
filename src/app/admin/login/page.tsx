@@ -42,7 +42,7 @@ export default function AdminLoginPage() {
 
   useEffect(() => {
     if (!isAdminLoading && isAdmin) {
-      router.push('/admin/dashboard');
+      router.replace('/admin/dashboard');
     }
   }, [isAdmin, isAdminLoading, router]);
 
@@ -53,24 +53,21 @@ export default function AdminLoginPage() {
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
 
-    // Check if the user is an admin first
     const adminDocRef = doc(firestore, 'admins', user.uid);
     const adminDocSnap = await getDoc(adminDocRef);
     if (adminDocSnap.exists()) {
-      router.push('/admin/dashboard');
+      router.replace('/admin/dashboard');
       return;
     }
 
-    // If not an admin, check if they are a driver
     const driverDocRef = doc(firestore, 'drivers', user.uid);
     const driverDocSnap = await getDoc(driverDocRef);
     if (driverDocSnap.exists()) {
-      router.push('/driver/dashboard');
+      router.replace('/driver/dashboard');
       return;
     }
     
-    // Otherwise, redirect to the standard user dashboard
-    router.push('/dashboard');
+    router.replace('/dashboard');
   };
 
   const onSubmit = async (data: UserFormValue) => {

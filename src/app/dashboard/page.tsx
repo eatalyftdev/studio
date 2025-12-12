@@ -45,18 +45,13 @@ export default function DashboardPage() {
     }
 
     if (userError || !user) {
-      router.push('/login');
+      router.replace('/login');
       return;
     }
     
-    // Skip email verification for the admin user
-    if (user.email === 'admin@eatalyft.cm') {
-        return;
-    }
-
-    // For all other users, enforce email verification
-    if (!user.emailVerified) {
-      router.push('/verify-email');
+    if (user.email !== 'admin@eatalyft.cm' && !user.emailVerified) {
+      router.replace('/verify-email');
+      return;
     }
 
     // Set dark mode by default for the dashboard
@@ -68,13 +63,6 @@ export default function DashboardPage() {
         generateWelcomeQuote({ name: user.displayName.split(' ')[0] })
             .then(output => setWelcomeQuote(output.quote))
             .catch(console.error);
-    }
-
-
-    return () => {
-      // Optional: clean up theme when leaving the dashboard
-      // document.documentElement.classList.remove('dark');
-      // localStorage.removeItem('theme');
     }
 
   }, [user, isUserLoading, userError, router]);

@@ -49,12 +49,12 @@ export default function LoginPage() {
     const driverDocRef = doc(firestore, 'drivers', user.uid);
     const driverDocSnap = await getDoc(driverDocRef);
     if (driverDocSnap.exists()) {
-      router.push('/driver/dashboard');
+      router.replace('/driver/dashboard');
       return;
     }
     
     // Otherwise, redirect to the standard user dashboard
-    router.push('/dashboard');
+    router.replace('/dashboard');
   };
 
   const saveUserToFirestore = async (user: any) => {
