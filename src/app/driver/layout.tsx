@@ -24,7 +24,7 @@ export default function DriverLayout({
   return (
     <div>
       <main>{children}</main>
-      <div className="fixed bottom-0 w-full bg-background-dark/95 backdrop-blur-lg border-t border-surface-highlight/30 z-50">
+      <div className="fixed bottom-0 w-full bg-background/95 backdrop-blur-lg border-t border-surface-highlight/30 z-50">
         <div className="flex justify-around items-center h-[70px] px-2 max-w-md mx-auto">
           {navItems.map((item) => {
             const isActive = item.href === pathname;
@@ -32,7 +32,7 @@ export default function DriverLayout({
             if (item.isCentral) {
                 return (
                     <div key={item.label} className="relative -top-5">
-                        <Button size="icon" className="size-14 rounded-full bg-primary shadow-[0_4px_14px_rgba(242,13,13,0.5)] border-4 border-background-dark">
+                        <Button size="icon" className="size-14 rounded-full bg-primary shadow-[0_4px_14px_rgba(242,13,13,0.5)] border-4 border-background">
                             <item.icon className="text-white h-7 w-7" />
                         </Button>
                     </div>
@@ -40,7 +40,7 @@ export default function DriverLayout({
             }
 
             return (
-              <Link key={item.label} href={item.href} className={cn("flex flex-col items-center justify-center gap-1 w-full h-full transition", isActive ? "text-primary" : "text-white/40 hover:text-white")}>
+              <Link key={item.label} href={item.href} className={cn("flex flex-col items-center justify-center gap-1 w-full h-full transition-colors", isActive ? "text-primary" : "text-white/40 hover:text-white")}>
                 <item.icon className={cn(isActive && 'fill-primary')} />
                 <span className="text-[10px] font-bold">{item.label}</span>
               </Link>

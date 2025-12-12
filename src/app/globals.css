@@ -24,8 +24,8 @@
     --input: 0 0% 14.9%;
     --ring: 0 89% 49%;
     --radius: 0.5rem;
-    --surface-dark: #0a0a0a;
-    --surface-card: #1f1f1f;
+    --surface-dark: 0 40% 15%;
+    --surface-highlight: 0 35% 20%;
   }
 
   .light {
@@ -50,6 +50,7 @@
     --ring: 0 89% 49%;
     --surface-dark: #e5e5e5;
     --surface-card: #ffffff;
+    --surface-highlight: #d4d4d4;
   }
 
   .dark {
@@ -72,8 +73,8 @@
     --border: 0 36% 15%;
     --input: 0 40% 16%; /* input-bg #361818 */
     --ring: 0 89% 49%;
-    --surface-dark: #0a0a0a;
-    --surface-card: #1f1f1f;
+    --surface-dark: 0 40% 15%;
+    --surface-highlight: 0 35% 20%;
   }
 }
 

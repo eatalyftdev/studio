@@ -71,8 +71,8 @@ export default function DriverDashboardPage() {
             <h2 className="text-lg font-bold leading-tight tracking-tight">
               Hello, Alex
             </h2>
-            <span className="text-xs text-white/60 font-medium">
-              Pro Driver • 4.9 <Star className="text-yellow-500 text-[10px] align-middle inline-block fill-yellow-500" />
+            <span className="text-xs text-white/60 font-medium flex items-center">
+              Pro Driver • 4.9 <Star className="text-yellow-500 text-[10px] align-middle inline-block fill-yellow-500 ml-1" />
             </span>
           </div>
         </div>
@@ -227,7 +227,7 @@ export default function DriverDashboardPage() {
             <div className="flex flex-col gap-2">
                  <button className="flex items-center gap-4 p-4 rounded-xl bg-surface-dark border border-surface-highlight/30 hover:bg-surface-highlight/50 transition w-full text-left group">
                     <div className="relative size-12 shrink-0 rounded-lg overflow-hidden bg-white/5">
-                        {vehicleImage && <Image src={vehicleImage.imageUrl} alt={vehicleImage.description} layout="fill" className="object-cover" />}
+                        {vehicleImage && <Image src={vehicleImage.imageUrl} alt={vehicleImage.description} fill className="object-cover" />}
                     </div>
                     <div className="flex-1 min-w-0">
                         <p className="text-white font-bold text-sm">Tesla Model 3</p>
