@@ -1,0 +1,160 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
+import { useAuth, useFirestore } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import Link from 'next/link';
+import { ArrowLeft, Building, Mail, User, Phone, MapPin } from 'lucide-react';
+
+const formSchema = z.object({
+  ownerName: z.string().min(3, 'Owner name is required'),
+  vendorName: z.string().min(2, 'Business name is required'),
+  address: z.string().min(5, 'Business address is required'),
+  email: z.string().email('Please enter a valid email.'),
+  password: z.string().min(8, 'Password must be at least 8 characters.'),
+});
+
+type VendorFormValue = z.infer<typeof formSchema>;
+
+export default function VendorSignupPage() {
+  const router = useRouter();
+  const auth = useAuth();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+
+  const form = useForm<VendorFormValue>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      ownerName: '',
+      vendorName: '',
+      address: '',
+      email: '',
+      password: '',
+    },
+  });
+
+  const onSubmit = async (data: VendorFormValue) => {
+    setLoading(true);
+    if (!auth || !firestore) {
+      toast({ variant: 'destructive', title: 'Firebase not initialized' });
+      setLoading(false);
+      return;
+    }
+
+    try {
+      // 1. Create User in Auth
+      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+      const user = userCredential.user;
+      
+      // 2. Update Auth Profile
+      await updateProfile(user, { displayName: data.ownerName });
+
+      // 3. Create Vendor Document in Firestore
+      const vendorRef = doc(firestore, 'vendors', user.uid);
+      const vendorData = {
+        id: user.uid,
+        name: data.vendorName,
+        address: data.address,
+        ownerId: user.uid,
+        email: data.email,
+        status: 'pending_approval',
+      };
+      await setDoc(vendorRef, vendorData);
+      
+      toast({
+        title: 'Registration Successful!',
+        description: "Your business has been registered. Redirecting to your dashboard.",
+      });
+
+      router.push('/vendor/dashboard');
+
+    } catch (error: any) {
+      console.error("Vendor registration failed:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Registration Failed',
+        description: error.message || 'An unexpected error occurred.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
+      <Link href="/" className="absolute top-4 left-4 flex items-center gap-2 text-foreground">
+        <ArrowLeft />
+        <span>Back to Home</span>
+      </Link>
+      <Card className="w-full max-w-lg">
+        <CardHeader className="text-center">
+          <CardTitle className="text-2xl font-bold">Become a Vendor Partner</CardTitle>
+          <CardDescription>Join our platform and reach more customers.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField control={form.control} name="ownerName" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Owner's Full Name</FormLabel>
+                    <FormControl><Input placeholder="John Doe" {...field} disabled={loading} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}/>
+                <FormField control={form.control} name="vendorName" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Business Name</FormLabel>
+                    <FormControl><Input placeholder="My Restaurant" {...field} disabled={loading} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}/>
+              </div>
+              <FormField control={form.control} name="address" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Business Address</FormLabel>
+                  <FormControl><Input placeholder="123 Main St, Douala" {...field} disabled={loading} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}/>
+              <FormField control={form.control} name="email" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Business Email</FormLabel>
+                  <FormControl><Input placeholder="contact@myrestaurant.com" type="email" {...field} disabled={loading} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}/>
+              <FormField control={form.control} name="password" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Password</FormLabel>
+                  <FormControl><Input type="password" placeholder="••••••••" {...field} disabled={loading} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}/>
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading ? 'Registering...' : 'Register Business'}
+              </Button>
+            </form>
+          </Form>
+          <p className="mt-4 text-center text-sm text-muted-foreground">
+            Already a partner?{' '}
+            <Link href="/vendor/login" className="text-primary hover:underline">
+              Log in
+            </Link>
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
