@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState }from 'react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -12,32 +12,51 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Camera, MapPin, Bell } from 'lucide-react';
+import { hasRequestedPermissions, setPermissionsRequested } from '@/lib/permissions-store';
+import { useFCM } from '@/hooks/useFCM'; // We still use this to get the token after permission is granted
 
 export default function PermissionGate({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
   const [showPermissionDialog, setShowPermissionDialog] = useState(false);
-  const [permissionsRequested, setPermissionsRequested] = useState(false);
+  
+  // This hook will now just attempt to get the token if permission is already granted.
+  // The request logic is handled here.
+  useFCM();
 
   useEffect(() => {
-    // Check if we've already asked for permissions permanently
-    if (localStorage.getItem('permissionsRequested')) {
-      setPermissionsRequested(true);
-    } else {
+    // Only show the dialog if permissions have never been requested before.
+    if (!hasRequestedPermissions()) {
       setShowPermissionDialog(true);
+    } else {
+        // If already requested, we can try to re-activate non-intrusive ones silently
+        // or let features request them as needed. Geolocation is a good example.
+        if ('geolocation' in navigator && navigator.permissions) {
+             navigator.permissions.query({ name: 'geolocation' }).then(permissionStatus => {
+                if (permissionStatus.state === 'granted') {
+                    // It's already granted, we can trigger a location read if needed by the app
+                    navigator.geolocation.getCurrentPosition(() => {}, () => {});
+                }
+             });
+        }
     }
   }, []);
 
   const requestAllPermissions = async () => {
     setShowPermissionDialog(false);
-    localStorage.setItem('permissionsRequested', 'true');
-    setPermissionsRequested(true);
+    // Mark that we've gone through the permission request flow once.
+    setPermissionsRequested();
 
     // 1. Location
     try {
       if ('geolocation' in navigator) {
         navigator.geolocation.getCurrentPosition(
-          () => {}, // Success, do nothing
-          () => { // Error
+          () => {
+             toast({
+              title: 'Location Enabled',
+              description: 'Location services are active.',
+            });
+          }, 
+          () => { 
             toast({
               variant: 'destructive',
               title: 'Location Access Denied',
@@ -52,9 +71,15 @@ export default function PermissionGate({ children }: { children: React.ReactNode
     
     // 2. Notifications
     try {
-      if ('Notification' in window && Notification.permission !== 'granted') {
+      if ('Notification' in window) {
         const permission = await Notification.requestPermission();
-        if (permission === 'denied') {
+        if (permission === 'granted') {
+           toast({
+              title: 'Notifications Enabled',
+              description: 'You will now receive updates.',
+            });
+            // The useFCM hook will pick this up and get the token.
+        } else if (permission === 'denied') {
           toast({
             variant: 'destructive',
             title: 'Notification Access Denied',
@@ -66,19 +91,9 @@ export default function PermissionGate({ children }: { children: React.ReactNode
         console.error('Error requesting notifications:', error);
     }
 
-    // 3. Camera
-    try {
-      if ('mediaDevices' in navigator && 'getUserMedia' in navigator.mediaDevices) {
-        await navigator.mediaDevices.getUserMedia({ video: true });
-      }
-    } catch (error) {
-      toast({
-          variant: 'destructive',
-          title: 'Camera Access Denied',
-          description: 'Please enable camera permissions for features like profile picture updates or scanning.',
-      });
-      console.error('Error requesting camera:', error);
-    }
+    // 3. Camera (Optional, good to prime the user but not essential on startup)
+    // We can let features that need the camera request it on-demand.
+    // This avoids asking for too much upfront.
   };
 
   return (
@@ -86,9 +101,9 @@ export default function PermissionGate({ children }: { children: React.ReactNode
       <AlertDialog open={showPermissionDialog} onOpenChange={setShowPermissionDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Permissions Required for Eatalyft</AlertDialogTitle>
+            <AlertDialogTitle>Enhance Your Eatalyft Experience</AlertDialogTitle>
             <AlertDialogDescription>
-              To provide the best experience, Eatalyft needs access to your device's features. We require permissions for:
+             To provide the best service, Eatalyft works best with the following permissions:
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-4 py-4">
@@ -98,7 +113,7 @@ export default function PermissionGate({ children }: { children: React.ReactNode
               </div>
               <div>
                 <h4 className="font-semibold">Location</h4>
-                <p className="text-sm text-muted-foreground">To find nearby services, drivers, and restaurants.</p>
+                <p className="text-sm text-muted-foreground">Find nearby services, drivers, and restaurants.</p>
               </div>
             </div>
             <div className="flex items-start gap-4">
@@ -107,15 +122,15 @@ export default function PermissionGate({ children }: { children: React.ReactNode
               </div>
               <div>
                 <h4 className="font-semibold">Notifications</h4>
-                <p className="text-sm text-muted-foreground">To alert you about your ride status, order updates, and promotions.</p>
+                <p className="text-sm text-muted-foreground">Get real-time updates on your rides and orders.</p>
               </div>
             </div>
-            <div className="flex items-start gap-4">
+             <div className="flex items-start gap-4">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <Camera />
               </div>
               <div>
-                <h4 className="font-semibold">Camera</h4>
+                <h4 className="font-semibold">Camera (Optional)</h4>
                 <p className="text-sm text-muted-foreground">To scan QR codes and update your profile picture.</p>
               </div>
             </div>

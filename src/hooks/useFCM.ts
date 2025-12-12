@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getMessaging, getToken } from 'firebase/messaging';
+import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { useFirebaseApp, useFirestore, useUser } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -23,43 +23,53 @@ export const useFCM = () => {
 
   useEffect(() => {
     const retrieveToken = async () => {
-      if (typeof window !== 'undefined' && firebaseApp && 'serviceWorker' in navigator && firestore && user) {
+      // Check for all requirements before proceeding
+      if (typeof window !== 'undefined' && 
+          firebaseApp && 
+          firestore && 
+          user &&
+          (await isSupported()) && // Ensure messaging is supported
+          'serviceWorker' in navigator)
+      {
         try {
-          const permission = await Notification.requestPermission();
-          setNotificationPermission(permission);
+          const currentPermission = Notification.permission;
+          setNotificationPermission(currentPermission);
 
-          if (permission === 'granted') {
+          if (currentPermission === 'granted') {
             const messaging = getMessaging(firebaseApp);
             const VAPID_KEY = process.env.NEXT_PUBLIC_FCM_VAPID_KEY;
 
             if (!VAPID_KEY) {
-              throw new Error("VAPID key is missing from environment variables.");
+              throw new Error("VAPID key is missing from environment variables (NEXT_PUBLIC_FCM_VAPID_KEY).");
             }
 
             const currentToken = await getToken(messaging, { vapidKey: VAPID_KEY });
+            
             if (currentToken) {
               setFcmToken(currentToken);
-              // Save token to Firestore
+              // Save token to Firestore for the current user and for drivers.
+              // This assumes a user might also be a driver.
               const userDocRef = doc(firestore, 'users', user.uid);
               setDocumentNonBlocking(userDocRef, { fcmToken: currentToken }, { merge: true });
+              
+              const driverDocRef = doc(firestore, 'drivers', user.uid);
+              setDocumentNonBlocking(driverDocRef, { fcmToken: currentToken }, { merge: true });
+
             } else {
+              // This can happen if there's an issue with the service worker or other configurations.
               setError('No registration token available. Request permission to generate one.');
             }
-          } else {
-             setError('Notification permission denied.');
           }
         } catch (err) {
-          console.error('An error occurred while retrieving token. ', err);
+          console.error('An error occurred while retrieving FCM token.', err);
           setError(err);
         }
       }
     };
 
-    if (user) {
-        retrieveToken();
-    }
+    retrieveToken();
 
-  }, [firebaseApp, firestore, user]);
+  }, [firebaseApp, firestore, user]); // Reruns when dependencies change, e.g., when user logs in.
 
   return { fcmToken, notificationPermission, error };
 };
