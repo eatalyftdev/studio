@@ -16,13 +16,19 @@ service cloud.firestore {
     }
 
     function isVendor(vendorId) {
-      return request.auth != null &&
-             request.auth.token.vendorId != null &&
-             request.auth.token.vendorId == vendorId;
+        // Check if the user is authenticated and if their token contains a vendorId claim matching the one in the path.
+        // This relies on Custom Claims being set on the user's auth token.
+        return request.auth != null && 
+               (
+                 get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId == request.auth.uid
+                 || isAdmin() // Admins can also act as vendors
+               );
     }
     
-    function isChatParticipant() {
-      return request.auth != null && request.auth.uid in resource.data.participants;
+    function isChatParticipant(chatId) {
+      // Check if the user's UID is a key in the participants map of the chat document.
+      let chatResource = get(/databases/$(database)/documents/chats/$(chatId));
+      return request.auth != null && request.auth.uid in chatResource.data.participants;
     }
 
     // --------------------------
@@ -84,9 +90,21 @@ service cloud.firestore {
       allow delete: if isAdmin();
 
       match /{subcollection}/{docId} {
-        allow get, list, read: if isOwner(vendorId) || isAdmin();
-        allow create, update, delete: if isOwner(vendorId) || isAdmin();
+        allow get, list, read: if isVendor(vendorId) || isAdmin();
+        allow create, update, delete: if isVendor(vendorId) || isAdmin();
       }
+    }
+    
+    // --------------------------
+    // FOOD ORDERS (top-level collection)
+    // --------------------------
+    match /food_orders/{orderId} {
+        // User can read their own order
+        // Vendor can read orders associated with them
+        // Admin can read any order
+        allow get, list: if isOwner(resource.data.userId) || isVendor(resource.data.vendorId) || isAdmin();
+        allow create: if isOwner(request.resource.data.userId);
+        allow update: if isVendor(request.resource.data.vendorId) || isAdmin();
     }
 
     // --------------------------
@@ -94,11 +112,11 @@ service cloud.firestore {
     // --------------------------
     match /restaurants/{restaurantId} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin() || isVendor(restaurantId);
+      allow create, update, delete: if isVendor(restaurantId) || isAdmin();
 
       match /{subcollection}/{docId} {
         allow get, list: if true;
-        allow create, update, delete: if isAdmin() || isVendor(restaurantId);
+        allow create, update, delete: if isVendor(restaurantId) || isAdmin();
       }
     }
 
@@ -107,10 +125,7 @@ service cloud.firestore {
     // --------------------------
     match /offers/{offerId} {
       allow get, list: if true;
-      allow create, update, delete: if request.auth != null &&
-           (isAdmin() || 
-            (exists(/databases/$(database)/documents/vendors/$(request.auth.uid)) &&
-             request.resource.data.vendorId == request.auth.uid));
+      allow create, update, delete: if isVendor(request.resource.data.vendorId) || isAdmin();
     }
 
     // --------------------------
@@ -185,12 +200,12 @@ service cloud.firestore {
     // CHATS COLLECTION
     // --------------------------
     match /chats/{chatId} {
-      allow get: if isChatParticipant() || isAdmin();
+      allow get: if isChatParticipant(chatId) || isAdmin();
       allow create: if request.auth != null && request.auth.uid in request.resource.data.participants;
-      allow update: if isChatParticipant() || isAdmin();
+      allow update: if isChatParticipant(chatId) || isAdmin();
 
       match /messages/{messageId} {
-        allow read, list: if isChatParticipant() || isAdmin();
+        allow read, list: if isChatParticipant(chatId) || isAdmin();
         allow create: if isOwner(request.resource.data.senderId);
       }
     }

@@ -323,38 +323,14 @@
       "description": "Represents a job request for a handyman.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string"
-        },
-        "userId": {
-          "type": "string"
-        },
-        "handymanId": {
-          "type": "string"
-        },
-        "category": {
-          "type": "string"
-        },
-        "description": {
-          "type": "string"
-        },
-        "scheduledAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "requested",
-            "confirmed",
-            "in_progress",
-            "completed",
-            "cancelled"
-          ]
-        },
-        "estimatedCost": {
-          "type": "number"
-        }
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "handymanId": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "scheduledAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["requested", "confirmed", "in_progress", "completed", "cancelled"] },
+        "estimatedCost": { "type": "number" }
       },
       "required": [
         "id",
@@ -447,10 +423,17 @@
         "properties": {
           "id": { "type": "string" },
           "rideId": { "type": "string", "description": "The ride this chat is associated with." },
+          "orderId": { "type": "string", "description": "The food order this chat is associated with."},
           "participants": {
-            "type": "array",
-            "items": { "type": "string" },
-            "description": "Array of UIDs for participants in the chat."
+            "type": "object",
+             "description": "Map of UID to participant details.",
+             "additionalProperties": {
+                "type": "object",
+                "properties": {
+                    "name": { "type": "string" },
+                    "avatarUrl": { "type": "string", "format": "uri" }
+                }
+             }
           },
           "lastMessage": {
             "type": "object",
@@ -460,7 +443,7 @@
             }
           }
         },
-        "required": ["id", "rideId", "participants"]
+        "required": ["id", "participants"]
     },
     "ChatMessage": {
         "title": "ChatMessage",
