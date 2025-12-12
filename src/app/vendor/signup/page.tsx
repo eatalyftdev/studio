@@ -21,7 +21,11 @@ const formSchema = z.object({
   vendorName: z.string().min(2, 'Business name is required'),
   address: z.string().min(5, 'Business address is required'),
   email: z.string().email('Please enter a valid email.'),
-  password: z.string().min(8, 'Password must be at least 8 characters.'),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters.')
+    .regex(/[a-z]/, 'Password must contain at least one lowercase letter.')
+    .regex(/[A-Z]/, 'Password must contain at least one uppercase letter.')
+    .regex(/[0-9]/, 'Password must contain at least one number.'),
 });
 
 type VendorFormValue = z.infer<typeof formSchema>;
