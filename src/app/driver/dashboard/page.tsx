@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Area, AreaChart } from 'recharts';
@@ -25,12 +26,17 @@ import {
     ChevronRight,
     Star, 
     Package,
+    Hourglass,
 } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
+import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import LoadingSpinner from '@/components/loading-spinner';
+import { doc } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
 
 const chartData = [
     { month: "Jan", earnings: 186 },
@@ -51,25 +57,64 @@ const chartConfig = {
 const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const vehicleImage = PlaceHolderImages.find(p => p.id === 'vehicle-image-red');
 
+type DriverProfile = {
+  id: string;
+  firstName: string;
+  isVerified: boolean;
+  status: 'online' | 'offline' | 'pending_approval';
+};
+
 
 export default function DriverDashboardPage() {
+    const { user, isUserLoading } = useUser();
+    const firestore = useFirestore();
+    const router = useRouter();
+
+    const driverProfileRef = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return doc(firestore, 'drivers', user.uid);
+    }, [firestore, user]);
+
+    const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
+
+    if (isUserLoading || isDriverLoading) {
+        return <LoadingSpinner />;
+    }
+
+    if (!user) {
+        router.push('/login');
+        return <LoadingSpinner />;
+    }
+    
+    // Fallback if driver doc doesn't exist for some reason
+    if (!driver) {
+        return (
+            <div className="flex flex-col items-center justify-center min-h-screen text-center">
+                <p className="text-destructive">Could not load driver profile.</p>
+                <Button onClick={() => router.push('/driver/signup')} className="mt-4">
+                    Go to Driver Signup
+                </Button>
+            </div>
+        )
+    }
+
   return (
     <div className="relative flex min-h-screen w-full flex-col pb-20">
       {/* Top App Bar */}
-      <header className="sticky top-0 z-20 flex items-center bg-background p-4 pb-2 justify-between border-b border-surface-highlight/20 backdrop-blur-md bg-opacity-90 dark:bg-opacity-90">
+      <header className="sticky top-0 z-20 flex items-center bg-background/90 p-4 pb-2 justify-between border-b border-surface-highlight/20 backdrop-blur-md dark:bg-opacity-90">
         <div className="flex items-center gap-3">
           <div className="relative">
              {driverPortrait && (
                 <Avatar className="size-10 border-2 border-primary">
                     <AvatarImage src={driverPortrait.imageUrl} alt={driverPortrait.description} />
-                    <AvatarFallback>AD</AvatarFallback>
+                    <AvatarFallback>{driver.firstName?.[0] || 'D'}</AvatarFallback>
                 </Avatar>
              )}
             <div className="absolute bottom-0 right-0 size-3 bg-green-500 rounded-full border-2 border-background-dark"></div>
           </div>
           <div className="flex flex-col">
             <h2 className="text-lg font-bold leading-tight tracking-tight">
-              Hello, Alex
+              Hello, {driver.firstName}
             </h2>
             <span className="text-xs text-white/60 font-medium flex items-center">
               Pro Driver • 4.9 <Star className="text-yellow-500 text-[10px] align-middle inline-block fill-yellow-500 ml-1" />
@@ -91,66 +136,81 @@ export default function DriverDashboardPage() {
                 <div className="absolute -right-10 -top-10 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none"></div>
                 <div className="flex items-center justify-between z-10">
                     <div className="flex flex-col gap-1">
-                        <p className="text-white text-lg font-bold leading-tight">You are Online</p>
-                        <p className="text-white/60 text-sm font-normal">Looking for rides nearby...</p>
+                        <p className="text-white text-lg font-bold leading-tight">
+                            {driver.isVerified ? 'You are Online' : 'Pending Approval'}
+                        </p>
+                        <p className="text-white/60 text-sm font-normal">
+                             {driver.isVerified ? 'Looking for rides nearby...' : 'Your account is under review.'}
+                        </p>
                     </div>
-                    <Switch defaultChecked={true} className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-surface-highlight" />
+                    <Switch defaultChecked={driver.isVerified} disabled={!driver.isVerified} className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-surface-highlight" />
                 </div>
             </div>
         </div>
 
-        {/* Active Request Card */}
-        <div className="px-4 py-2">
-          <h3 className="text-white/80 text-sm font-bold uppercase tracking-wider mb-3 ml-1">Current Request</h3>
-          <div className="rounded-xl bg-gradient-to-br from-surface-highlight to-surface-dark border border-surface-highlight/50 p-5 shadow-xl">
-            <div className="flex justify-between items-start mb-4">
-              <div className="flex gap-3 items-center">
-                <div className="bg-white/10 p-2 rounded-lg">
-                  <Package />
+        {driver.isVerified ? (
+            <div className="px-4 py-2">
+              <h3 className="text-white/80 text-sm font-bold uppercase tracking-wider mb-3 ml-1">Current Request</h3>
+              <div className="rounded-xl bg-gradient-to-br from-surface-highlight to-surface-dark border border-surface-highlight/50 p-5 shadow-xl">
+                <div className="flex justify-between items-start mb-4">
+                  <div className="flex gap-3 items-center">
+                    <div className="bg-white/10 p-2 rounded-lg">
+                      <Package />
+                    </div>
+                    <div>
+                      <p className="font-bold text-lg">Eata-X</p>
+                      <p className="text-xs text-white/50">4 min away</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-2xl font-display font-bold text-white">₣2,450</p>
+                    <p className="text-xs text-white/50">Est. Fare</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-bold text-lg">Uber-X</p>
-                  <p className="text-xs text-white/50">4 min away</p>
+                <div className="space-y-4 relative">
+                  <div className="absolute left-[11px] top-3 bottom-8 w-0.5 bg-white/10 border-l border-dashed border-white/20 h-[40px]"></div>
+                  <div className="flex gap-3 items-center">
+                    <div className="size-6 rounded-full border-2 border-primary bg-transparent shrink-0"></div>
+                    <div className="flex-1">
+                      <p className="text-xs text-white/50">Pickup</p>
+                      <p className="font-medium text-sm truncate">
+                        Italian Bistro, 5th Ave
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-3 items-center">
+                    <div className="size-6 rounded-full bg-primary flex items-center justify-center shrink-0">
+                      <div className="size-2 bg-white rounded-full"></div>
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-xs text-white/50">Dropoff</p>
+                      <p className="font-medium text-sm truncate">
+                        405 Tech Park, Block B
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <div className="text-right">
-                <p className="text-2xl font-display font-bold text-white">₣24.50</p>
-                <p className="text-xs text-white/50">Est. Fare</p>
+                <div className="flex gap-3 mt-6">
+                  <Button variant="secondary" className="flex-1 py-3 h-auto rounded-lg bg-white/5 text-white font-bold text-sm hover:bg-white/10 transition">
+                    Decline
+                  </Button>
+                  <Button className="flex-[2] py-3 h-auto rounded-lg text-white font-bold text-sm shadow-[0_0_15px_rgba(242,13,13,0.4)] hover:shadow-[0_0_20px_rgba(242,13,13,0.6)] transition">
+                    Accept Ride
+                  </Button>
+                </div>
               </div>
             </div>
-            <div className="space-y-4 relative">
-              <div className="absolute left-[11px] top-3 bottom-8 w-0.5 bg-white/10 border-l border-dashed border-white/20 h-[40px]"></div>
-              <div className="flex gap-3 items-center">
-                <div className="size-6 rounded-full border-2 border-primary bg-transparent shrink-0"></div>
-                <div className="flex-1">
-                  <p className="text-xs text-white/50">Pickup</p>
-                  <p className="font-medium text-sm truncate">
-                    Italian Bistro, 5th Ave
-                  </p>
+        ) : (
+             <div className="px-4 py-2">
+                <div className="rounded-xl bg-gradient-to-br from-yellow-500/10 to-yellow-700/10 border border-yellow-500/30 p-5 text-center">
+                    <Hourglass className="mx-auto h-10 w-10 text-yellow-400 mb-3" />
+                    <h3 className="text-lg font-bold text-white">Verification Pending</h3>
+                    <p className="text-sm text-yellow-200/80 mt-1">
+                        Your account is currently under review by our team. You will be notified once your profile is verified. You cannot accept rides until you are verified.
+                    </p>
                 </div>
-              </div>
-              <div className="flex gap-3 items-center">
-                <div className="size-6 rounded-full bg-primary flex items-center justify-center shrink-0">
-                  <div className="size-2 bg-white rounded-full"></div>
-                </div>
-                <div className="flex-1">
-                  <p className="text-xs text-white/50">Dropoff</p>
-                  <p className="font-medium text-sm truncate">
-                    405 Tech Park, Block B
-                  </p>
-                </div>
-              </div>
             </div>
-            <div className="flex gap-3 mt-6">
-              <Button variant="secondary" className="flex-1 py-3 h-auto rounded-lg bg-white/5 text-white font-bold text-sm hover:bg-white/10 transition">
-                Decline
-              </Button>
-              <Button className="flex-[2] py-3 h-auto rounded-lg text-white font-bold text-sm shadow-[0_0_15px_rgba(242,13,13,0.4)] hover:shadow-[0_0_20px_rgba(242,13,13,0.6)] transition">
-                Accept Ride
-              </Button>
-            </div>
-          </div>
-        </div>
+        )}
         
         {/* Earnings Chart */}
         <div className="px-4 py-4">
@@ -159,7 +219,7 @@ export default function DriverDashboardPage() {
                 <div className="flex justify-between items-end">
                     <div>
                         <p className="text-white/60 text-sm font-medium">Today's Earnings</p>
-                        <p className="text-white tracking-tight text-3xl font-bold mt-1">₣142.50</p>
+                        <p className="text-white tracking-tight text-3xl font-bold mt-1">₣14,250</p>
                     </div>
                     <div className="flex items-center gap-1 bg-green-500/10 px-2 py-1 rounded text-green-400 text-sm font-bold">
                         <TrendingUp className="h-4 w-4" />
@@ -251,3 +311,5 @@ export default function DriverDashboardPage() {
     </div>
   );
 }
+
+    
