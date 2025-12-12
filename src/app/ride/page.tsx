@@ -6,13 +6,12 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
-import { ArrowLeft, User as UserIcon, CreditCard, Wallet, CircleDollarSign, Search, Car, Briefcase, Gem, GraduationCap, Home, Work, Star, Check, Info, MyLocation, Add, Remove, ArrowForward } from 'lucide-react';
+import { ArrowRight, User as UserIcon, CreditCard, Wallet, CircleDollarSign, Search, Car, Briefcase, Gem, GraduationCap, Home, Work, Star, Check, Info, Locate, Plus, Minus, ArrowLeft } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
@@ -22,6 +21,7 @@ import { Label } from '@/components/ui/label';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useGeolocation } from '@/hooks/use-geolocation';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
@@ -120,7 +120,23 @@ function RidePageContent() {
     }
 
     const fare = Math.round(selectedRide.pricePerKm * estimatedDistance);
+    
+    // Create chat session first
+    const chatRef = doc(collection(firestore, 'chats'));
+    const chatData = {
+        id: chatRef.id,
+        participants: {
+            [user.uid]: {
+                name: user.displayName || 'User',
+                avatarUrl: user.photoURL || '',
+            },
+            // Driver will be added when they accept
+        },
+        lastMessage: null,
+    };
+    await setDoc(chatRef, chatData);
 
+    // Then create ride, linking the chatId
     const ridesCollectionRef = collection(firestore, 'users', user.uid, 'rides');
     const newRideRef = doc(ridesCollectionRef);
 
@@ -135,9 +151,10 @@ function RidePageContent() {
       rideClass: data.rideClass,
       paymentMethod: data.paymentMethod,
       createdAt: serverTimestamp(),
+      chatId: chatRef.id, // Link to the created chat session
     };
 
-    setDocumentNonBlocking(newRideRef, rideData, {});
+    await setDoc(newRideRef, rideData);
 
     toast({
       title: 'Ride Requested!',
@@ -145,8 +162,8 @@ function RidePageContent() {
     });
 
     setLoading(false);
-    // Optionally redirect or show a status screen
-    // router.push('/dashboard'); 
+    // Redirect to the new ride status page
+    router.push(`/ride/${newRideRef.id}`); 
   };
   
   const selectedRide = rideClasses.find(rc => rc.id === selectedRideClassId);
@@ -155,7 +172,7 @@ function RidePageContent() {
     <div className="bg-background-dark font-display text-white overflow-hidden h-screen w-full flex flex-col relative">
         {mapBgImage && (
              <div className="absolute inset-0 z-0 w-full h-full">
-                <div className="w-full h-full bg-cover bg-center opacity-60 mix-blend-overlay" style={{backgroundImage: `url("${mapBgImage.imageUrl}")`}}></div>
+                <div className="w-full h-full bg-cover bg-center opacity-60 mix-blend-overlay" style={{backgroundImage: `url("${mapBgImage.imageUrl}")`}} data-ai-hint={mapBgImage.imageHint}></div>
                 <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
                     <div className="w-4 h-4 bg-primary rounded-full relative z-10 shadow-[0_0_20px_rgba(242,13,13,0.8)] border-2 border-white"></div>
                     <div className="w-16 h-16 bg-primary/20 rounded-full absolute animate-ping"></div>
@@ -201,14 +218,14 @@ function RidePageContent() {
 
             <div className="absolute right-4 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-3 pointer-events-auto">
                 <Button type="button" variant="ghost" className="flex items-center justify-center w-10 h-10 bg-surface-dark/90 backdrop-blur rounded-lg text-white shadow-lg border border-white/10 active:scale-95 transition-transform">
-                    <MyLocation />
+                    <Locate />
                 </Button>
                 <div className="flex flex-col bg-surface-dark/90 backdrop-blur rounded-lg border border-white/10 shadow-lg overflow-hidden">
                     <Button type="button" variant="ghost" className="flex items-center justify-center w-10 h-10 text-white active:bg-white/10 transition-colors border-b border-white/10 rounded-none">
-                        <Add />
+                        <Plus />
                     </Button>
                      <Button type="button" variant="ghost" className="flex items-center justify-center w-10 h-10 text-white active:bg-white/10 transition-colors rounded-none">
-                        <Remove />
+                        <Minus />
                     </Button>
                 </div>
             </div>
@@ -258,7 +275,7 @@ function RidePageContent() {
                                                 </div>
                                             )}
                                             <div className="h-16 w-full mb-2 flex items-center justify-center">
-                                                {rideImage && <img alt={ride.name} className="object-contain drop-shadow-xl" src={rideImage.imageUrl}/>}
+                                                {rideImage && <img alt={ride.name} className="object-contain drop-shadow-xl" src={rideImage.imageUrl} data-ai-hint={rideImage.imageHint} />}
                                             </div>
                                             <div className="mt-auto">
                                                 <div className="flex justify-between items-center">
@@ -295,7 +312,7 @@ function RidePageContent() {
                         </div>
                         <Button type="submit" className="w-full bg-primary hover:bg-red-600 active:bg-red-700 text-white font-bold text-lg py-4 h-auto rounded-xl shadow-[0_4px_20px_rgba(242,13,13,0.4)] transition-all active:scale-[0.98] flex items-center justify-center gap-2 group">
                             <span>Request {selectedRide?.name}</span>
-                            <ArrowForward className="group-hover:translate-x-1 transition-transform"/>
+                            <ArrowRight className="group-hover:translate-x-1 transition-transform"/>
                         </Button>
                     </div>
                 </div>

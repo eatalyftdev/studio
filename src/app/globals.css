@@ -24,7 +24,7 @@
     --input: 0 0% 14.9%;
     --ring: 0 89% 49%;
     --radius: 0.5rem;
-    --surface-dark: 0 40% 15%;
+    --surface-dark: 0 36% 12%;
     --surface-highlight: 0 35% 20%;
   }
 
@@ -73,7 +73,8 @@
     --border: 0 36% 15%;
     --input: 0 40% 16%; /* input-bg #361818 */
     --ring: 0 89% 49%;
-    --surface-dark: 0 40% 15%;
+    --surface-dark: 0 36% 12%;
+    --surface-card: #1f1f1f;
     --surface-highlight: 0 35% 20%;
   }
 }
