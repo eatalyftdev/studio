@@ -3,11 +3,71 @@ import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { FirebaseClientProvider } from '@/firebase';
 
+const siteConfig = {
+  name: "Eatalyft Horizon",
+  url: "https://eatalyft.cm", // Replace with your actual domain
+  ogImage: "https://eatalyft.cm/og-image.png", // Replace with your actual domain
+  description: "One App, Infinite Moves. Your world of convenience in a single tap. Rides, food, deliveries, and more—all unified in the Eatalyft ecosystem.",
+  links: {
+    twitter: "https://twitter.com/eatalyft",
+    facebook: "https://facebook.com/eatalyft",
+  },
+}
+
 export const metadata: Metadata = {
-  title: 'Eatalyft Horizon',
-  description: 'One App, Infinite Moves',
-  manifest: '/manifest.json',
+  title: {
+    default: siteConfig.name,
+    template: `%s | ${siteConfig.name}`,
+  },
+  description: siteConfig.description,
+  keywords: [
+    "Eatalyft",
+    "Ride Hailing",
+    "Food Delivery",
+    "Parcel Delivery",
+    "Handyman Services",
+    "Nanny Services",
+    "Cameroon",
+    "Douala",
+    "Yaounde",
+  ],
+  authors: [
+    {
+      name: "Eatalyft",
+      url: siteConfig.url,
+    },
+  ],
+  creator: "Eatalyft",
+  manifest: "/manifest.json",
+  metadataBase: new URL(siteConfig.url),
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    url: siteConfig.url,
+    title: siteConfig.name,
+    description: siteConfig.description,
+    siteName: siteConfig.name,
+    images: [
+      {
+        url: siteConfig.ogImage,
+        width: 1200,
+        height: 630,
+        alt: siteConfig.name,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: siteConfig.name,
+    description: siteConfig.description,
+    images: [siteConfig.ogImage],
+    creator: "@eatalyft",
+  },
+  icons: {
+    icon: "/favicon.ico",
+  },
 };
+
 
 export default function RootLayout({
   children,
