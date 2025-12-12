@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Car, Menu, User as UserIcon, LogOut, Sun, Moon } from "lucide-react";
+import { Menu, User as UserIcon, LogOut, Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUser, useAuth } from "@/firebase";
 import { signOut } from "firebase/auth";
@@ -105,7 +105,6 @@ export default function Header() {
     >
       <div className="container mx-auto flex h-20 items-center justify-between px-4 md:px-6">
         <Link href="/#home" className="flex items-center gap-2 group" prefetch={false}>
-          <Car className="h-8 w-8 text-primary transition-transform duration-300 group-hover:rotate-[15deg] group-hover:scale-110" />
           <span className="text-2xl font-bold font-headline text-foreground transition-colors duration-300 group-hover:text-primary">
             Eatalyft
           </span>
@@ -184,7 +183,6 @@ export default function Header() {
                     prefetch={false}
                     onClick={() => setMobileMenuOpen(false)}
                 >
-                    <Car className="h-8 w-8 text-primary" />
                     <span className="text-2xl font-bold font-headline">
                     Eatalyft
                     </span>

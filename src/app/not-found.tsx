@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Car } from 'lucide-react';
+import { ServerCrash } from 'lucide-react';
 import Header from '@/components/header';
 import Footer from '@/components/footer';
 
@@ -12,7 +12,7 @@ export default function NotFound() {
       <Header />
       <main className="flex-1 flex items-center justify-center bg-background text-center py-16 lg:py-24">
         <div className="container mx-auto px-4">
-          <Car className="h-24 w-24 mx-auto text-destructive animate-bounce" />
+          <ServerCrash className="h-24 w-24 mx-auto text-destructive animate-bounce" />
           <h1 className="mt-8 text-5xl font-extrabold tracking-tighter sm:text-6xl md:text-7xl font-headline text-foreground">
             404 - Page Not Found
           </h1>

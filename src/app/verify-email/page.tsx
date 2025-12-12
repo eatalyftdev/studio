@@ -8,7 +8,7 @@ import { sendEmailVerification, reload } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { MailCheck, Car } from 'lucide-react';
+import { MailCheck } from 'lucide-react';
 import Link from 'next/link';
 
 export default function VerifyEmailPage() {
@@ -104,7 +104,6 @@ export default function VerifyEmailPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
       <Link href="/" className="absolute top-4 left-4 flex items-center gap-2 text-foreground">
-        <Car className="h-6 w-6" />
         <span className="font-semibold">Eatalyft Horizon</span>
       </Link>
       <Card className="w-full max-w-md text-center">

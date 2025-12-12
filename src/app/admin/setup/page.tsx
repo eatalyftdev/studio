@@ -14,7 +14,6 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { Car } from 'lucide-react';
 import Link from 'next/link';
 import LoadingSpinner from '@/components/loading-spinner';
 
@@ -110,7 +109,6 @@ export default function AdminSetupPage() {
      return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-secondary p-4">
              <Link href="/" className="absolute top-4 left-4 flex items-center gap-2 text-foreground">
-                <Car className="h-6 w-6" />
                 <span className="font-semibold">Eatalyft Horizon</span>
             </Link>
             <Card className="w-full max-w-md text-center">
@@ -132,7 +130,6 @@ export default function AdminSetupPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
        <Link href="/" className="absolute top-4 left-4 flex items-center gap-2 text-foreground">
-          <Car className="h-6 w-6" />
           <span className="font-semibold">Eatalyft Horizon</span>
         </Link>
       <Card className="w-full max-w-md">

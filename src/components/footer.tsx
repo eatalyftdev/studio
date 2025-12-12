@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Car, Facebook, Twitter, Instagram, Linkedin, Phone, MapPin } from "lucide-react";
+import { Facebook, Twitter, Instagram, Linkedin, Phone, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
@@ -15,7 +15,6 @@ export default function Footer() {
       <div className="container mx-auto grid grid-cols-1 gap-8 px-4 md:grid-cols-2 lg:grid-cols-4 md:px-6">
         <div className="flex flex-col gap-4">
           <Link href="#" className="flex items-center gap-2" prefetch={false}>
-            <Car className="h-8 w-8 text-primary" />
             <span className="text-2xl font-bold font-headline">
               Eatalyft
             </span>
