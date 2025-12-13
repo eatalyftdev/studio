@@ -75,16 +75,13 @@ export default function VendorDashboardPage() {
         return doc(firestore, 'vendors', user.uid);
     }, [user, firestore]);
 
-    // Correctly query the 'food_orders' subcollection within the specific vendor's document
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(collection(firestore, 'vendors', user.uid, 'food_orders'));
     }, [user, firestore]);
-
-    // Correctly query the 'reviews' subcollection within the specific vendor's document
+    
     const reviewQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        // Assuming reviews related to a vendor are stored under their document
         return query(collection(firestore, 'vendors', user.uid, 'reviews'), limit(1));
     }, [user, firestore]);
 
@@ -92,7 +89,6 @@ export default function VendorDashboardPage() {
     const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
     const { data: reviews, isLoading: areReviewsLoading } = useCollection<Review>(reviewQuery);
     
-    // Combined loading state
     const isLoading = isUserLoading || isVendorLoading || areOrdersLoading || areReviewsLoading;
     
     if (isLoading) {
@@ -100,7 +96,6 @@ export default function VendorDashboardPage() {
     }
 
     if (!user) {
-        // This case is handled by the layout, but as a fallback:
         router.replace('/vendor/login');
         return <LoadingSpinner />;
     }
@@ -116,7 +111,6 @@ export default function VendorDashboardPage() {
         )
     }
 
-    // Filter out placeholder documents used to initialize collections
     const filteredOrders = orders?.filter(o => o.id !== 'init') || [];
     const filteredReviews = reviews?.filter(r => r.id !== 'init') || [];
 
@@ -203,7 +197,7 @@ export default function VendorDashboardPage() {
                             <div className="flex justify-between items-start">
                                 <div>
                                     <p className="font-bold text-white">Order #{order.id.substring(0, 6)}</p>
-                                    <p className="text-xs text-white/60">{order.items.map(i => i.name).join(', ')}</p>
+                                    <p className="text-xs text-white/60">{Array.isArray(order.items) ? order.items.map(i => i.name).join(', ') : 'No items listed'}</p>
                                 </div>
                                 <span className="text-sm font-bold text-primary">₣{order.totalAmount.toFixed(2)}</span>
                             </div>
