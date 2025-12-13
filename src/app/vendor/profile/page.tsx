@@ -87,7 +87,7 @@ export default function VendorProfilePage() {
     if (vendorProfile) {
       form.reset({
         name: vendorProfile.name || '',
-        description: vendorProfile.description || 'Authentic Italian dining experience serving traditional pasta, pizza, and fine wines.',
+        description: vendorProfile.description || '',
         phoneNumber: vendorProfile.phoneNumber || '',
         email: vendorProfile.email || '',
         address: vendorProfile.address || '',
@@ -251,3 +251,5 @@ export default function VendorProfilePage() {
     </div>
   );
 }
+
+    
