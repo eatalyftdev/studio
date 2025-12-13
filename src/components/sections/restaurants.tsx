@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from "react";
@@ -17,13 +18,15 @@ import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, query } from "firebase/firestore";
 import { useGeolocation } from "@/hooks/use-geolocation";
 import { haversineDistance } from "@/lib/utils";
+import Link from "next/link";
 
 type Restaurant = {
   id: string;
   name: string;
   rating: number;
   discount?: string;
-  location: {
+  address: string;
+  location?: {
     latitude: number;
     longitude: number;
   };
@@ -35,7 +38,8 @@ export default function RestaurantsSection() {
 
     const restaurantsQuery = useMemoFirebase(() => {
       if (!firestore) return null;
-      return query(collection(firestore, 'restaurants'));
+      // Fetching from 'vendors' collection as they represent restaurants
+      return query(collection(firestore, 'vendors'));
     }, [firestore]);
 
     const { data: restaurants, isLoading } = useCollection<Restaurant>(restaurantsQuery);
@@ -44,9 +48,9 @@ export default function RestaurantsSection() {
         if (!restaurants) return [];
         if (userLocation) {
             return restaurants.filter(restaurant => {
-                if (!restaurant.location?.latitude || !restaurant.location?.longitude) return false;
+                if (!restaurant.location?.latitude || !restaurant.location?.longitude) return true; // Show vendors without location if user has location
                 const distance = haversineDistance(userLocation, restaurant.location);
-                return distance <= 6; // 6km radius
+                return distance <= 15; // Increased radius to 15km
             });
         }
         return restaurants; // Show all if location is not available
@@ -60,7 +64,7 @@ export default function RestaurantsSection() {
             Top Restaurants Near You
           </h2>
           <p className="text-lg text-muted-foreground mt-2 font-body max-w-2xl mx-auto">
-            {userLocation ? "Discover culinary excellence from top-rated restaurants within a 6km radius." : "Allow location access to see restaurants near you."}
+            {userLocation ? "Discover culinary excellence from top-rated restaurants." : "Allow location access to see restaurants near you."}
           </p>
         </div>
         <Carousel
@@ -82,7 +86,7 @@ export default function RestaurantsSection() {
               const image = PlaceHolderImages.find((img) => img.id === restaurant.id);
               return (
                 <CarouselItem key={restaurant.id} className="md:basis-1/2 lg:basis-1/3">
-                  <div className="p-1">
+                  <Link href={`/food/${restaurant.id}`} className="p-1 block">
                     <Card className="overflow-hidden group">
                       <CardContent className="p-0">
                         <div className="relative">
@@ -106,18 +110,19 @@ export default function RestaurantsSection() {
                           )}
                         </div>
                         <div className="p-4">
-                          <h3 className="text-xl font-bold font-headline">
+                          <h3 className="text-xl font-bold font-headline truncate">
                             {restaurant.name}
                           </h3>
+                          <p className="text-sm text-muted-foreground truncate">{restaurant.address}</p>
                           <div className="flex items-center gap-2 mt-2">
                             <Star className="h-5 w-5 text-yellow-400 fill-yellow-400" />
-                            <span className="font-semibold">{restaurant.rating}</span>
+                            <span className="font-semibold">{restaurant.rating || 'N/A'}</span>
                             <span className="text-sm text-muted-foreground">(500+ ratings)</span>
                           </div>
                         </div>
                       </CardContent>
                     </Card>
-                  </div>
+                  </Link>
                 </CarouselItem>
               );
             })}
