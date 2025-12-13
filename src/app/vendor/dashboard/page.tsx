@@ -75,38 +75,50 @@ export default function VendorDashboardPage() {
         return doc(firestore, 'vendors', user.uid);
     }, [user, firestore]);
 
+    // Correctly query the 'food_orders' subcollection within the specific vendor's document
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(
-            collectionGroup(firestore, 'food_orders'), 
-            where('vendorId', '==', user.uid)
-        );
+        return query(collection(firestore, 'vendors', user.uid, 'food_orders'));
     }, [user, firestore]);
 
-     const reviewQuery = useMemoFirebase(() => {
+    // Correctly query the 'reviews' subcollection within the specific vendor's document
+    const reviewQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'reviews'), where('vendorId', '==', user.uid), limit(1));
+        // Assuming reviews related to a vendor are stored under their document
+        return query(collection(firestore, 'vendors', user.uid, 'reviews'), limit(1));
     }, [user, firestore]);
 
     const { data: vendor, isLoading: isVendorLoading } = useDoc<Vendor>(vendorRef);
     const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
     const { data: reviews, isLoading: areReviewsLoading } = useCollection<Review>(reviewQuery);
     
-    if (isUserLoading || isVendorLoading || areOrdersLoading || areReviewsLoading) {
-        return <LoadingSpinner />;
+    // Combined loading state
+    const isLoading = isUserLoading || isVendorLoading || areOrdersLoading || areReviewsLoading;
+    
+    if (isLoading) {
+        return <div className="flex items-center justify-center min-h-screen">Loading dashboard...</div>;
     }
 
     if (!user) {
+        // This case is handled by the layout, but as a fallback:
         router.replace('/vendor/login');
         return <LoadingSpinner />;
     }
     
     if (!vendor && !isVendorLoading) {
-        return <div className="text-center p-8">Vendor profile not found. Contact support.</div>
+        return (
+            <div className="flex flex-col items-center justify-center min-h-screen p-4 text-center">
+                <AlertCircle className="w-12 h-12 text-destructive mb-4" />
+                <h1 className="text-2xl font-bold">Vendor Profile Not Found</h1>
+                <p className="text-muted-foreground mt-2">We couldn't find a vendor profile associated with your account. Please contact support.</p>
+                <Button onClick={() => router.push('/contact')} className="mt-6">Contact Support</Button>
+            </div>
+        )
     }
 
-    const filteredOrders = orders?.filter(o => o.id !== '_init') || [];
-    const filteredReviews = reviews?.filter(r => r.id !== '_init') || [];
+    // Filter out placeholder documents used to initialize collections
+    const filteredOrders = orders?.filter(o => o.id !== 'init') || [];
+    const filteredReviews = reviews?.filter(r => r.id !== 'init') || [];
 
   return (
     <div className="relative flex h-auto min-h-screen w-full flex-col bg-background-dark font-display overflow-x-hidden text-white">
@@ -180,33 +192,37 @@ export default function VendorDashboardPage() {
           </div>
         </section>
         
-        {filteredOrders.length > 0 && (
-          <section>
-              <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-white tracking-light text-xl font-bold leading-tight">Live Orders</h2>
-              </div>
-              <div className="flex flex-col gap-3">
-                  {filteredOrders.map(order => (
-                      <Card key={order.id} className="bg-surface-dark p-4 border border-white/5">
-                          <div className="flex justify-between items-start">
-                              <div>
-                                  <p className="font-bold text-white">Order #{order.id.substring(0, 6)}</p>
-                                  <p className="text-xs text-white/60">{order.items.map(i => i.name).join(', ')}</p>
-                              </div>
-                              <span className="text-sm font-bold text-primary">₣{order.totalAmount.toFixed(2)}</span>
-                          </div>
-                          <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
-                              <div className="flex items-center gap-2">
-                                  <Users className="text-white/60 text-sm"/>
-                                  <span className="text-xs text-white/80">{order.customerName || 'Customer'}</span>
-                              </div>
-                              <Button size="sm" variant="secondary" className="text-xs">View Details</Button>
-                          </div>
-                      </Card>
-                  ))}
-              </div>
-          </section>
-        )}
+        <section>
+            <div className="flex items-center justify-between mb-3">
+                <h2 className="text-white tracking-light text-xl font-bold leading-tight">Live Orders</h2>
+            </div>
+            {filteredOrders.length > 0 ? (
+                <div className="flex flex-col gap-3">
+                    {filteredOrders.map(order => (
+                        <Card key={order.id} className="bg-surface-dark p-4 border border-white/5">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <p className="font-bold text-white">Order #{order.id.substring(0, 6)}</p>
+                                    <p className="text-xs text-white/60">{order.items.map(i => i.name).join(', ')}</p>
+                                </div>
+                                <span className="text-sm font-bold text-primary">₣{order.totalAmount.toFixed(2)}</span>
+                            </div>
+                            <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
+                                <div className="flex items-center gap-2">
+                                    <Users className="text-white/60 text-sm"/>
+                                    <span className="text-xs text-white/80">{order.customerName || 'Customer'}</span>
+                                </div>
+                                <Button size="sm" variant="secondary" className="text-xs">View Details</Button>
+                            </div>
+                        </Card>
+                    ))}
+                </div>
+            ) : (
+                <div className="text-center py-8 bg-surface-dark rounded-xl border border-dashed border-white/10">
+                    <p className="text-muted-foreground">No active orders right now.</p>
+                </div>
+            )}
+        </section>
 
         <section>
           <div className="flex items-center justify-between mb-4">
@@ -269,5 +285,3 @@ export default function VendorDashboardPage() {
     </div>
   );
 }
-
-    
