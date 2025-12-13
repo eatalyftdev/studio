@@ -199,7 +199,7 @@ export default function VendorDashboardPage() {
                                     <p className="font-bold text-white">Order #{order.id.substring(0, 6)}</p>
                                     <p className="text-xs text-white/60">{Array.isArray(order.items) ? order.items.map(i => i.name).join(', ') : 'No items listed'}</p>
                                 </div>
-                                <span className="text-sm font-bold text-primary">₣{order.totalAmount.toFixed(2)}</span>
+                                <span className="text-sm font-bold text-primary">₣{typeof order.totalAmount === 'number' ? order.totalAmount.toFixed(2) : '0.00'}</span>
                             </div>
                             <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
                                 <div className="flex items-center gap-2">
