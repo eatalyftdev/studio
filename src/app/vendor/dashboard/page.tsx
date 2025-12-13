@@ -134,17 +134,19 @@ export default function VendorDashboardPage() {
           </span>
         </div>
         <div className="flex size-12 items-center justify-end">
-            <div className="relative cursor-pointer">
-                <Avatar className="w-10 h-10 border-2 border-primary">
-                    <AvatarImage src={user.photoURL || ''} />
-                    <AvatarFallback>{user.displayName?.[0]}</AvatarFallback>
-                </Avatar>
-                {filteredOrders.length > 0 && 
-                    <div className="absolute -top-1 -right-1 w-4 h-4 bg-primary rounded-full flex items-center justify-center text-[10px] font-bold text-white border border-background-dark">
-                        {filteredOrders.length}
-                    </div>
-                }
-            </div>
+            <Link href="/vendor/profile">
+                <div className="relative cursor-pointer">
+                    <Avatar className="w-10 h-10 border-2 border-primary">
+                        <AvatarImage src={user.photoURL || ''} />
+                        <AvatarFallback>{user.displayName?.[0]}</AvatarFallback>
+                    </Avatar>
+                    {filteredOrders.length > 0 && 
+                        <div className="absolute -top-1 -right-1 w-4 h-4 bg-primary rounded-full flex items-center justify-center text-[10px] font-bold text-white border border-background-dark">
+                            {filteredOrders.length}
+                        </div>
+                    }
+                </div>
+            </Link>
         </div>
       </header>
       
