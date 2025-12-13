@@ -521,7 +521,27 @@
       "schema": {
         "$ref": "#/entities/Vendor"
       },
-      "description": "Stores vendor and restaurant profiles."
+      "description": "Stores vendor and restaurant profiles.",
+       "subcollections": {
+        "/food_orders/{orderId}": {
+          "schema": {
+            "$ref": "#/entities/FoodOrder"
+          },
+          "description": "Stores all food orders for a specific vendor."
+        },
+        "/transactions/{transactionId}": {
+           "schema": {
+            "$ref": "#/entities/Transaction"
+          },
+          "description": "Stores all financial transactions for a specific vendor."
+        },
+         "/payouts/{payoutId}": {
+           "schema": {
+            "$ref": "#/entities/Payout"
+          },
+          "description": "Stores all payout records for a specific vendor."
+        }
+      }
     },
     "/offers/{offerId}": {
       "schema": {

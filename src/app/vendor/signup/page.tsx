@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -6,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, collection } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ const formSchema = z.object({
   ownerName: z.string().min(3, 'Owner name is required'),
   vendorName: z.string().min(2, 'Business name is required'),
   address: z.string().min(5, 'Business address is required'),
+  phoneNumber: z.string().min(1, 'Business phone number is required'),
   email: z.string().email('Please enter a valid email.'),
   password: z.string()
     .min(8, 'Password must be at least 8 characters.')
@@ -43,6 +45,7 @@ export default function VendorSignupPage() {
       ownerName: '',
       vendorName: '',
       address: '',
+      phoneNumber: '',
       email: '',
       password: '',
     },
@@ -64,7 +67,9 @@ export default function VendorSignupPage() {
       // 2. Update Auth Profile
       await updateProfile(user, { displayName: data.ownerName });
 
-      // 3. Create Vendor Document in Firestore
+      // 3. Create Vendor Document and Subcollection Placeholders in a Batch
+      const batch = writeBatch(firestore);
+
       const vendorRef = doc(firestore, 'vendors', user.uid);
       const vendorData = {
         id: user.uid,
@@ -72,9 +77,19 @@ export default function VendorSignupPage() {
         address: data.address,
         ownerId: user.uid,
         email: data.email,
+        phoneNumber: data.phoneNumber,
         status: 'pending_approval',
+        isOpen: true,
       };
-      await setDoc(vendorRef, vendorData);
+      batch.set(vendorRef, vendorData);
+
+      // Create placeholder documents in subcollections to ensure they exist
+      const initData = { init: true, createdAt: new Date() };
+      batch.set(doc(collection(vendorRef, 'food_orders')), initData);
+      batch.set(doc(collection(vendorRef, 'transactions')), initData);
+      batch.set(doc(collection(vendorRef, 'payouts')), initData);
+
+      await batch.commit();
       
       toast({
         title: 'Registration Successful!',
@@ -129,6 +144,13 @@ export default function VendorSignupPage() {
                 <FormItem>
                   <FormLabel>Business Address</FormLabel>
                   <FormControl><Input placeholder="123 Main St, Douala" {...field} disabled={loading} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}/>
+               <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Business Phone Number</FormLabel>
+                  <FormControl><Input placeholder="+237 6XX XXX XXX" type="tel" {...field} disabled={loading} /></FormControl>
                   <FormMessage />
                 </FormItem>
               )}/>
