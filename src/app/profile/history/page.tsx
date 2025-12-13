@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -16,13 +17,18 @@ type Ride = { id: string; pickupLocation: string; dropoffLocation: string; fare:
 type FoodOrder = { id: string; restaurantId: string; totalAmount: number; orderDate: any; status: string; items: { name: string; quantity: number }[] };
 type BusBooking = { id: string; busId: string; seatNumber: string; bookingDate: any; paymentStatus: string; };
 
+const mockRides: Ride[] = [
+    { id: 'ride-demo-1', pickupLocation: 'Douala Airport', dropoffLocation: 'Akwa Palace', fare: 7500, createdAt: new Date(), status: 'Completed' },
+    { id: 'ride-demo-2', pickupLocation: 'Bonapriso', dropoffLocation: 'Joss Plateau', fare: 3000, createdAt: new Date(Date.now() - 86400000), status: 'Completed' },
+];
+
 export default function HistoryPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
 
-  // RIDES FETCHING REMOVED
-  const rides = null;
+  // RIDES FETCHING REMOVED, using mock data instead
+  const rides = mockRides;
   const ridesLoading = false;
   const ridesError = null;
 
@@ -93,7 +99,18 @@ export default function HistoryPage() {
             </TabsList>
             
             <TabsContent value="rides">
-                <p className="text-center text-muted-foreground mt-8">Ride history is currently unavailable.</p>
+                 {renderContent(ridesLoading, ridesError, rides, "No ride history found.", (ride: Ride) => (
+                    <Card key={ride.id}>
+                        <CardHeader>
+                        <CardTitle className="text-base">Ride on {ride.createdAt ? format(ride.createdAt, 'PPP') : ''}</CardTitle>
+                        <CardDescription>{ride.pickupLocation} to {ride.dropoffLocation}</CardDescription>
+                        </CardHeader>
+                        <CardContent className="flex justify-between items-center">
+                        <span className="text-sm font-semibold capitalize px-2 py-1 rounded-full bg-secondary text-secondary-foreground">{ride.status}</span>
+                        <span className="text-lg font-bold">₣{ride.fare.toFixed(2)}</span>
+                        </CardContent>
+                    </Card>
+                ))}
             </TabsContent>
 
             <TabsContent value="orders">
