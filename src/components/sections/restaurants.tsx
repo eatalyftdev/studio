@@ -26,6 +26,7 @@ type Restaurant = {
   rating: number;
   discount?: string;
   address: string;
+  slogan?: string;
   location?: {
     latitude: number;
     longitude: number;
@@ -113,7 +114,7 @@ export default function RestaurantsSection() {
                           <h3 className="text-xl font-bold font-headline truncate">
                             {restaurant.name}
                           </h3>
-                          <p className="text-sm text-muted-foreground truncate">{restaurant.address}</p>
+                          <p className="text-sm text-muted-foreground truncate">{restaurant.slogan || restaurant.address}</p>
                           <div className="flex items-center gap-2 mt-2">
                             <Star className="h-5 w-5 text-yellow-400 fill-yellow-400" />
                             <span className="font-semibold">{restaurant.rating || 'N/A'}</span>
