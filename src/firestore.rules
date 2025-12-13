@@ -76,8 +76,8 @@ service cloud.firestore {
     // VENDORS COLLECTION
     // --------------------------
     match /vendors/{vendorId} {
-        // ANY user can list vendors or get a specific vendor's public profile
-        allow get, list: if true;
+        // ANY user can get a specific vendor's public profile
+        allow get: if true;
 
         // A user can create their own vendor profile.
         allow create: if isOwner(request.resource.data.ownerId);
@@ -110,6 +110,12 @@ service cloud.firestore {
         allow create, update, delete: if isVendorOwner(vendorId) || isAdmin();
       }
     }
+    
+    // Allow public listing of all vendors
+    match /vendors {
+        allow list: if true;
+    }
+
 
     // --------------------------
     // DRIVERS COLLECTION
