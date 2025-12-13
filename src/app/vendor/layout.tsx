@@ -13,8 +13,6 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     const firestore = useFirestore();
 
     const isAuthPage = pathname === '/vendor/login' || pathname === '/vendor/signup';
-    // Check for both dashboard and profile pages explicitly
-    const isVendorAppPage = pathname === '/vendor/dashboard' || pathname === '/vendor/profile';
 
     const vendorRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -24,42 +22,43 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     const { data: vendorDoc, isLoading: isVendorDocLoading } = useDoc(vendorRef);
 
     useEffect(() => {
-        if (isUserLoading || isVendorDocLoading) {
+        const isLoading = isUserLoading || isVendorDocLoading;
+        if (isLoading) {
             return;
         }
 
-        // If on an auth page, handle redirection
-        if (isAuthPage) {
-            if (user && vendorDoc) {
+        // If user is logged in and is a vendor
+        if (user && vendorDoc) {
+            // and they are on an auth page, send them to the dashboard.
+            if (isAuthPage) {
                 router.replace('/vendor/dashboard');
             }
+            // Otherwise, they are on a protected vendor page, so we let them stay.
+            return;
+        }
+
+        // If user is logged in but NOT a vendor
+        if (user && !vendorDoc) {
+             // If they are trying to access a non-auth vendor page, redirect them away.
+            if (!isAuthPage) {
+                 router.replace('/dashboard');
+            }
+            // If they are on an auth page, let them see it (e.g. they might be trying to log in as a vendor)
             return;
         }
         
-        // For all other pages, ensure user is a logged-in vendor
-        if (!user) {
+        // If no user is logged in and they are trying to access a protected page
+        if (!user && !isAuthPage) {
             router.replace('/vendor/login');
-        } else if (!vendorDoc) {
-            // User is logged in but not a vendor.
-            router.replace('/dashboard');
         }
 
-    }, [user, isUserLoading, vendorDoc, isVendorDocLoading, router, pathname, isAuthPage, isVendorAppPage]);
+    }, [user, vendorDoc, isUserLoading, isVendorDocLoading, isAuthPage, router, pathname]);
     
-    // Allow auth pages to render immediately while checks are happening or if logged out
-    if (isAuthPage) {
-        return <main>{children}</main>;
-    }
-
-    // For protected pages, show a loader until all checks pass
-    if (isUserLoading || isVendorDocLoading || !user || !vendorDoc) {
+    // Show a loader for protected pages while we check auth.
+    if (!isAuthPage && (isUserLoading || isVendorDocLoading)) {
         return <LoadingSpinner />;
     }
 
-    // All checks passed, render the protected vendor page
-    return (
-        <main>
-            {children}
-        </main>
-    );
+    // Render the children (the page)
+    return <main>{children}</main>;
 }
