@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -6,9 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import { updateProfile } from 'firebase/auth';
+import { signOut } from 'firebase/auth';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -46,6 +45,7 @@ const profileSchema = z.object({
 export default function VendorProfilePage() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
+  const auth = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -70,29 +70,36 @@ export default function VendorProfilePage() {
   });
 
   useEffect(() => {
-      if (!isUserLoading && !user) {
-          router.push('/vendor/login');
-      }
-      if (!isProfileLoading && !vendorProfile) {
-          // This might happen if a non-vendor user tries to access this page
-          // The layout should ideally catch this, but as a fallback:
-          toast({ title: "Access Denied", description: "No vendor profile found for this account.", variant: "destructive"});
-          router.push('/dashboard');
-      }
+    if (!isUserLoading && !user) {
+      router.push('/vendor/login');
+    }
+    if (!isProfileLoading && !vendorProfile) {
+      // This might happen if a non-vendor user tries to access this page
+      // The layout should ideally catch this, but as a fallback:
+      toast({ title: "Access Denied", description: "No vendor profile found for this account.", variant: "destructive"});
+      router.push('/dashboard');
+    }
   }, [isUserLoading, user, isProfileLoading, vendorProfile, router, toast]);
 
   useEffect(() => {
     if (vendorProfile) {
       form.reset({
-        name: vendorProfile.name,
+        name: vendorProfile.name || '',
         description: vendorProfile.description || 'Authentic Italian dining experience serving traditional pasta, pizza, and fine wines.',
         phoneNumber: vendorProfile.phoneNumber || '',
-        email: vendorProfile.email,
-        address: vendorProfile.address,
+        email: vendorProfile.email || '',
+        address: vendorProfile.address || '',
         isOpen: vendorProfile.isOpen,
       });
     }
   }, [vendorProfile, form]);
+  
+  const handleLogout = async () => {
+    if (auth) {
+      await signOut(auth);
+      router.push('/vendor/login');
+    }
+  };
 
   const onSubmit = async (data: z.infer<typeof profileSchema>) => {
     if (!vendorRef) return;
@@ -135,7 +142,7 @@ export default function VendorProfilePage() {
           <ArrowLeft />
         </Button>
         <h2 className="text-white text-lg font-bold leading-tight flex-1 text-center">Profile Settings</h2>
-        <Button variant="link" onClick={form.handleSubmit(onSubmit)} className="text-primary font-bold text-sm uppercase tracking-wider hover:text-white transition-colors" disabled={true}>
+        <Button variant="link" onClick={form.handleSubmit(onSubmit)} className="text-primary font-bold text-sm uppercase tracking-wider hover:text-white transition-colors" disabled={loading}>
           {loading ? 'Saving...' : 'Save'}
         </Button>
       </header>
@@ -163,20 +170,20 @@ export default function VendorProfilePage() {
                  <div className="bg-surface-dark rounded-xl border border-white/5 overflow-hidden">
                     <div className="p-4 border-b border-white/5">
                         <Label className="block text-xs font-medium text-white/60 mb-1">Restaurant Name</Label>
-                        <Controller name="name" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} disabled={true} />} />
-                        {form.formState.errors.name && <FormMessage>{form.formState.errors.name.message}</FormMessage>}
+                        <Controller name="name" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} />} />
+                        {form.formState.errors.name && <p className="text-destructive text-xs mt-1">{form.formState.errors.name.message}</p>}
                     </div>
                      <div className="p-4 border-b border-white/5">
                         <Label className="block text-xs font-medium text-white/60 mb-1">Description</Label>
-                         <Controller name="description" control={form.control} render={({ field }) => <Textarea className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm resize-none h-auto" rows={2} {...field} disabled={true} />} />
-                         {form.formState.errors.description && <FormMessage>{form.formState.errors.description.message}</FormMessage>}
+                         <Controller name="description" control={form.control} render={({ field }) => <Textarea className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm resize-none h-auto" rows={2} {...field} />} />
+                         {form.formState.errors.description && <p className="text-destructive text-xs mt-1">{form.formState.errors.description.message}</p>}
                     </div>
                     <div className="p-4">
                         <Label className="block text-xs font-medium text-white/60 mb-1">Cuisine Type</Label>
                         <div className="flex flex-wrap gap-2 mt-2">
                             <span className="px-3 py-1 rounded-full bg-surface-highlight text-white text-xs border border-white/10 flex items-center gap-1">Italian <X className="h-3 w-3 cursor-pointer"/></span>
                             <span className="px-3 py-1 rounded-full bg-surface-highlight text-white text-xs border border-white/10 flex items-center gap-1">Pizza <X className="h-3 w-3 cursor-pointer"/></span>
-                            <Button type="button" variant="outline" size="sm" className="h-auto text-xs px-3 py-1 rounded-full border-primary text-primary hover:bg-primary hover:text-white transition-colors" disabled={true}>+ Add</Button>
+                            <Button type="button" variant="outline" size="sm" className="h-auto text-xs px-3 py-1 rounded-full border-primary text-primary hover:bg-primary hover:text-white transition-colors">+ Add</Button>
                         </div>
                     </div>
                  </div>
@@ -189,8 +196,8 @@ export default function VendorProfilePage() {
                         <Phone className="text-white/40"/>
                         <div className="flex-1">
                             <Label className="block text-xs font-medium text-white/60">Phone Number</Label>
-                            <Controller name="phoneNumber" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" type="tel" {...field} disabled={true} />} />
-                            {form.formState.errors.phoneNumber && <FormMessage>{form.formState.errors.phoneNumber.message}</FormMessage>}
+                            <Controller name="phoneNumber" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" type="tel" {...field} />} />
+                            {form.formState.errors.phoneNumber && <p className="text-destructive text-xs mt-1">{form.formState.errors.phoneNumber.message}</p>}
                         </div>
                     </div>
                     <div className="p-4 flex items-center gap-3 border-b border-white/5">
@@ -204,8 +211,8 @@ export default function VendorProfilePage() {
                          <MapPin className="text-white/40"/>
                          <div className="flex-1">
                             <Label className="block text-xs font-medium text-white/60">Address</Label>
-                            <Controller name="address" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} disabled={true} />} />
-                             {form.formState.errors.address && <FormMessage>{form.formState.errors.address.message}</FormMessage>}
+                            <Controller name="address" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} />} />
+                             {form.formState.errors.address && <p className="text-destructive text-xs mt-1">{form.formState.errors.address.message}</p>}
                         </div>
                         <LocateFixed className="text-primary cursor-pointer text-lg"/>
                     </div>
@@ -220,22 +227,18 @@ export default function VendorProfilePage() {
                             <p className="text-white text-sm font-medium">Open for Orders</p>
                             <p className="text-white/40 text-xs">When off, your store won't appear in search.</p>
                          </div>
-                         <Controller name="isOpen" control={form.control} render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} disabled={true} />} />
+                         <Controller name="isOpen" control={form.control} render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} />} />
                     </div>
                 </div>
             </section>
 
              <section className="mt-4">
-                <Button variant="destructive" type="button" className="w-full bg-red-900/10 text-red-500 font-bold text-sm py-4 rounded-xl hover:bg-red-900/20 transition-colors flex items-center justify-center gap-2" disabled={true}>
+                <Button onClick={handleLogout} variant="destructive" type="button" className="w-full bg-red-900/10 text-red-500 font-bold text-sm py-4 rounded-xl hover:bg-red-900/20 transition-colors flex items-center justify-center gap-2">
                     <LogOut/> Log Out
                 </Button>
             </section>
         </form>
-
       </main>
     </div>
   );
 }
-
-// Dummy FormMessage component for type-checking, replace with your actual component
-const FormMessage = ({ children }: { children?: React.ReactNode }) => children ? <p className="text-destructive text-xs mt-1">{children}</p> : null;
