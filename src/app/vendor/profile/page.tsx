@@ -1,0 +1,237 @@
+
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import { updateProfile } from 'firebase/auth';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import LoadingSpinner from '@/components/loading-spinner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { useToast } from '@/hooks/use-toast';
+import { ArrowLeft, Camera, LogOut, Verified, Mail, Phone, MapPin, LocateFixed, ChevronRight, X } from 'lucide-react';
+import { VendorBottomNav } from '@/components/vendor/vendor-bottom-nav';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
+import Image from 'next/image';
+
+type VendorProfile = {
+    id: string;
+    name: string;
+    description: string;
+    cuisine: string[];
+    phoneNumber: string;
+    email: string;
+    address: string;
+    isVerified: boolean;
+    photoUrl?: string;
+    isOpen: boolean;
+};
+
+const profileSchema = z.object({
+  name: z.string().min(1, "Restaurant name is required."),
+  description: z.string().min(10, "Description is too short."),
+  phoneNumber: z.string().min(1, "Phone number is required."),
+  email: z.string().email("Invalid email address."),
+  address: z.string().min(1, "Address is required."),
+  isOpen: z.boolean(),
+});
+
+export default function VendorProfilePage() {
+  const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+
+  const vendorRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, `vendors/${user.uid}`);
+  }, [firestore, user]);
+
+  const { data: vendorProfile, isLoading: isProfileLoading } = useDoc<VendorProfile>(vendorRef);
+
+  const form = useForm<z.infer<typeof profileSchema>>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: {
+      name: '',
+      description: '',
+      phoneNumber: '',
+      email: '',
+      address: '',
+      isOpen: true,
+    },
+  });
+
+  useEffect(() => {
+    if (vendorProfile) {
+      form.reset({
+        name: vendorProfile.name,
+        description: vendorProfile.description || 'Authentic Italian dining experience serving traditional pasta, pizza, and fine wines.',
+        phoneNumber: vendorProfile.phoneNumber || '',
+        email: vendorProfile.email,
+        address: vendorProfile.address,
+        isOpen: vendorProfile.isOpen,
+      });
+    }
+  }, [vendorProfile, form]);
+
+  const onSubmit = async (data: z.infer<typeof profileSchema>) => {
+    if (!vendorRef) return;
+    setLoading(true);
+
+    try {
+        const dataToUpdate = {
+            name: data.name,
+            description: data.description,
+            phoneNumber: data.phoneNumber,
+            address: data.address,
+            isOpen: data.isOpen,
+        };
+
+        setDocumentNonBlocking(vendorRef, dataToUpdate, { merge: true });
+
+        toast({
+            title: 'Profile Saved',
+            description: 'Your restaurant profile has been successfully updated.',
+        });
+    } catch (error: any) {
+         toast({
+            title: 'Error',
+            description: `Could not save profile: ${error.message}`,
+            variant: 'destructive',
+        });
+    } finally {
+        setLoading(false);
+    }
+  };
+
+  if (isUserLoading || isProfileLoading) {
+    return <LoadingSpinner />;
+  }
+
+  if (!user || !vendorProfile) {
+    router.push('/vendor/login');
+    return <LoadingSpinner />;
+  }
+
+  return (
+    <div className="relative flex h-auto min-h-screen w-full flex-col bg-background-dark font-display overflow-x-hidden text-white">
+      <header className="sticky top-0 z-40 flex items-center bg-background-dark/95 backdrop-blur-md p-4 pb-4 justify-between border-b border-white/5">
+        <Button variant="ghost" size="icon" className="text-white shrink-0" onClick={() => router.back()}>
+          <ArrowLeft />
+        </Button>
+        <h2 className="text-white text-lg font-bold leading-tight flex-1 text-center">Profile Settings</h2>
+        <Button variant="link" onClick={form.handleSubmit(onSubmit)} className="text-primary font-bold text-sm uppercase tracking-wider hover:text-white transition-colors" disabled={loading}>
+          {loading ? 'Saving...' : 'Save'}
+        </Button>
+      </header>
+
+      <main className="flex-1 flex flex-col gap-6 p-4 pb-24 max-w-lg mx-auto w-full">
+        <section className="flex flex-col items-center justify-center mt-2">
+            <div className="relative group cursor-pointer">
+                <div className="w-24 h-24 rounded-full border-2 border-primary overflow-hidden">
+                    <Image alt={vendorProfile.name} className="w-full h-full object-cover" width={96} height={96} src={vendorProfile.photoUrl || 'https://lh3.googleusercontent.com/aida-public/AB6AXuBZCSsx2GYAqXCDDw0pUZZHhLp_9gF-KZ_CQzkS76gGjTcN4_nSwbD5XoBPr9SvEu30M4K2k3MdpeG57q9RGfV--WdTR99DxZBZD8_INNex61WIEFVB5bbSqtDzU3XIJx2_V1LLHQerBCK1Vm6eAixBlqD53F4bUIaoZTzG6eUXPA73jbeIcbrv7vOfWqCOfWvk06RTHNoZx2GRUoqDz38vQWquP5KIEshb0LkyKF8J3hGB0nWP3Nl90fonrP_iTZNSv61FKdsf5g'}/>
+                </div>
+                <div className="absolute bottom-0 right-0 bg-primary w-8 h-8 rounded-full flex items-center justify-center border-2 border-background-dark text-white shadow-lg">
+                    <Camera className="h-4 w-4"/>
+                </div>
+            </div>
+            <div className="flex items-center gap-2">
+                <h1 className="text-white text-xl font-bold mt-3">{vendorProfile.name}</h1>
+                {vendorProfile.isVerified && <VerifiedBadge className="mt-3"/>}
+            </div>
+            <p className="text-white/50 text-sm">Italian Cuisine • Since 1998</p>
+        </section>
+
+        <form className="space-y-6">
+            <section className="flex flex-col gap-4">
+                 <h3 className="text-[#cb9090] text-xs font-bold uppercase tracking-wider ml-1">Restaurant Details</h3>
+                 <div className="bg-surface-dark rounded-xl border border-white/5 overflow-hidden">
+                    <div className="p-4 border-b border-white/5">
+                        <Label className="block text-xs font-medium text-white/60 mb-1">Restaurant Name</Label>
+                        <Controller name="name" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} />} />
+                        <FormMessage>{form.formState.errors.name?.message}</FormMessage>
+                    </div>
+                     <div className="p-4 border-b border-white/5">
+                        <Label className="block text-xs font-medium text-white/60 mb-1">Description</Label>
+                         <Controller name="description" control={form.control} render={({ field }) => <Textarea className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm resize-none h-auto" rows={2} {...field} />} />
+                         <FormMessage>{form.formState.errors.description?.message}</FormMessage>
+                    </div>
+                    <div className="p-4">
+                        <Label className="block text-xs font-medium text-white/60 mb-1">Cuisine Type</Label>
+                        <div className="flex flex-wrap gap-2 mt-2">
+                            <span className="px-3 py-1 rounded-full bg-surface-highlight text-white text-xs border border-white/10 flex items-center gap-1">Italian <X className="h-3 w-3 cursor-pointer"/></span>
+                            <span className="px-3 py-1 rounded-full bg-surface-highlight text-white text-xs border border-white/10 flex items-center gap-1">Pizza <X className="h-3 w-3 cursor-pointer"/></span>
+                            <Button type="button" variant="outline" size="sm" className="h-auto text-xs px-3 py-1 rounded-full border-primary text-primary hover:bg-primary hover:text-white transition-colors">+ Add</Button>
+                        </div>
+                    </div>
+                 </div>
+            </section>
+            
+            <section className="flex flex-col gap-4">
+                 <h3 className="text-[#cb9090] text-xs font-bold uppercase tracking-wider ml-1">Contact & Location</h3>
+                  <div className="bg-surface-dark rounded-xl border border-white/5 overflow-hidden">
+                    <div className="p-4 flex items-center gap-3 border-b border-white/5">
+                        <Phone className="text-white/40"/>
+                        <div className="flex-1">
+                            <Label className="block text-xs font-medium text-white/60">Phone Number</Label>
+                            <Controller name="phoneNumber" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" type="tel" {...field} />} />
+                            <FormMessage>{form.formState.errors.phoneNumber?.message}</FormMessage>
+                        </div>
+                    </div>
+                    <div className="p-4 flex items-center gap-3 border-b border-white/5">
+                        <Mail className="text-white/40"/>
+                        <div className="flex-1">
+                            <Label className="block text-xs font-medium text-white/60">Email Address</Label>
+                            <Controller name="email" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" type="email" {...field} disabled />} />
+                        </div>
+                    </div>
+                    <div className="p-4 flex items-center gap-3">
+                         <MapPin className="text-white/40"/>
+                         <div className="flex-1">
+                            <Label className="block text-xs font-medium text-white/60">Address</Label>
+                            <Controller name="address" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} />} />
+                             <FormMessage>{form.formState.errors.address?.message}</FormMessage>
+                        </div>
+                        <LocateFixed className="text-primary cursor-pointer text-lg"/>
+                    </div>
+                 </div>
+            </section>
+            
+             <section className="flex flex-col gap-4">
+                 <h3 className="text-[#cb9090] text-xs font-bold uppercase tracking-wider ml-1">Store Status</h3>
+                <div className="bg-surface-dark rounded-xl border border-white/5 p-4 flex flex-col gap-4">
+                     <div className="flex items-center justify-between">
+                         <div>
+                            <p className="text-white text-sm font-medium">Open for Orders</p>
+                            <p className="text-white/40 text-xs">When off, your store won't appear in search.</p>
+                         </div>
+                         <Controller name="isOpen" control={form.control} render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} />} />
+                    </div>
+                </div>
+            </section>
+
+             <section className="mt-4">
+                <Button variant="destructive" type="button" className="w-full bg-red-900/10 text-red-500 font-bold text-sm py-4 rounded-xl hover:bg-red-900/20 transition-colors flex items-center justify-center gap-2">
+                    <LogOut/> Log Out
+                </Button>
+            </section>
+        </form>
+
+      </main>
+
+      <VendorBottomNav activeTab="Profile" setActiveTab={() => {}} />
+    </div>
+  );
+}
+
+// Dummy FormMessage component for type-checking, replace with your actual component
+const FormMessage = ({ children }: { children?: React.ReactNode }) => children ? <p className="text-destructive text-xs mt-1">{children}</p> : null;
