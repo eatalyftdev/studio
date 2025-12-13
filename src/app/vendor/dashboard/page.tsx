@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -68,6 +67,19 @@ const mockMenu = [
     { id: 'item-1c', name: 'Gelato', category: 'Dessert', price: 8.00, inStock: true, imageUrl: "https://images.unsplash.com/photo-1570197788417-0e82375c934d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHx2YW5pbGxhJTIwaWNlJTIwY3JlYW18ZW58MHx8fHwxNzY2Mzk0ODg2fDA&ixlib=rb-4.1.0&q=80&w=1080" }
 ];
 
+const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}) => (
+    <div className="flex items-center gap-2 text-xs text-white/60">
+      <span className="w-2 font-bold">{rating}</span>
+      <Progress value={percentage} indicatorClassName={
+        percentage > 80 ? 'bg-green-500' :
+        percentage > 60 ? 'bg-green-400' :
+        percentage > 40 ? 'bg-yellow-500' :
+        percentage > 20 ? 'bg-orange-500' :
+        'bg-red-500'
+      } className="h-1.5 flex-1 bg-white/10" />
+    </div>
+);
+
 export default function VendorDashboardPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
@@ -94,42 +106,48 @@ export default function VendorDashboardPage() {
     
     const isLoading = isUserLoading || isVendorLoading;
 
+    // --- All Hooks are now above any conditional returns ---
+    const totalReviews = reviews ? reviews.filter(r => r.id !== '_init').length : 0;
+    
+    const averageRating = React.useMemo(() => {
+        if (!reviews || totalReviews === 0) return 0;
+        return reviews.filter(r => r.id !== '_init').reduce((sum, review) => sum + review.rating, 0) / totalReviews;
+    }, [reviews, totalReviews]);
+
+    const ratingDistribution = React.useMemo(() => {
+        if (!reviews || totalReviews === 0) {
+            return { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+        }
+        const counts = reviews.filter(r => r.id !== '_init').reduce((acc, review) => {
+            const rating = Math.round(review.rating);
+            if (rating >= 1 && rating <= 5) {
+                acc[rating] = (acc[rating] || 0) + 1;
+            }
+            return acc;
+        }, {} as Record<number, number>);
+
+        return {
+            5: ((counts[5] || 0) / totalReviews) * 100,
+            4: ((counts[4] || 0) / totalReviews) * 100,
+            3: ((counts[3] || 0) / totalReviews) * 100,
+            2: ((counts[2] || 0) / totalReviews) * 100,
+            1: ((counts[1] || 0) / totalReviews) * 100,
+        };
+    }, [reviews, totalReviews]);
+
+
     useEffect(() => {
         if (!isLoading && (!user || !vendor)) {
             router.push('/vendor/login');
         }
     }, [isLoading, user, vendor, router]);
     
+    // --- Conditional returns are now AFTER all hooks ---
     if (isLoading || !user || !vendor) {
         return <LoadingSpinner />;
     }
     
     const filteredOrders = orders?.filter(o => o.id !== '_init') || [];
-
-    const totalReviews = reviews ? reviews.length : 0;
-    const averageRating = totalReviews > 0 
-        ? reviews!.reduce((sum, review) => sum + review.rating, 0) / totalReviews
-        : 0;
-
-    const ratingDistribution = React.useMemo(() => {
-        if (!reviews || reviews.length === 0) {
-            return { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
-        }
-        const counts = reviews.reduce((acc, review) => {
-            const rating = Math.round(review.rating);
-            acc[rating] = (acc[rating] || 0) + 1;
-            return acc;
-        }, {} as Record<number, number>);
-
-        return {
-            5: (counts[5] || 0) / totalReviews * 100,
-            4: (counts[4] || 0) / totalReviews * 100,
-            3: (counts[3] || 0) / totalReviews * 100,
-            2: (counts[2] || 0) / totalReviews * 100,
-            1: (counts[1] || 0) / totalReviews * 100,
-        };
-    }, [reviews, totalReviews]);
-
 
   return (
     <div className="relative flex h-auto min-h-screen w-full flex-col bg-background-dark font-display overflow-x-hidden text-white">
@@ -280,96 +298,102 @@ export default function VendorDashboardPage() {
            <TabsContent value="reviews">
              {areReviewsLoading ? (
                 <div className="text-center py-8"><LoadingSpinner /></div>
-            ) : totalReviews > 0 ? (
+            ) : (
                 <>
                     <section>
                         <div className="bg-surface-dark rounded-xl p-5 border border-white/5 shadow-lg shadow-black/10">
-                            <div className="flex items-start justify-between">
-                                <div className="flex flex-col">
-                                    <h3 className="text-white text-lg font-bold mb-1">Overall Rating</h3>
-                                    <div className="flex items-end gap-2">
-                                        <span className="text-5xl font-bold text-white tracking-tighter">{averageRating.toFixed(1)}</span>
-                                        <div className="flex flex-col mb-1.5">
-                                            <div className="flex text-yellow-500 text-lg mb-0.5">
-                                                {Array.from({ length: 5 }).map((_, i) => (
-                                                    <Star key={i} className={cn("fill-current", i < Math.round(averageRating) ? "text-yellow-500" : "text-white/20")} />
-                                                ))}
+                           {totalReviews > 0 ? (
+                                <div className="flex items-start justify-between">
+                                    <div className="flex flex-col">
+                                        <h3 className="text-white text-lg font-bold mb-1">Overall Rating</h3>
+                                        <div className="flex items-end gap-2">
+                                            <span className="text-5xl font-bold text-white tracking-tighter">{averageRating.toFixed(1)}</span>
+                                            <div className="flex flex-col mb-1.5">
+                                                <div className="flex text-yellow-500 text-lg mb-0.5">
+                                                    {Array.from({ length: 5 }).map((_, i) => (
+                                                        <Star key={i} className={cn("fill-current", i < Math.round(averageRating) ? "text-yellow-500" : "text-white/20")} />
+                                                    ))}
+                                                </div>
+                                                <span className="text-white/40 text-xs font-medium">{totalReviews} Review{totalReviews !== 1 && 's'}</span>
                                             </div>
-                                            <span className="text-white/40 text-xs font-medium">{totalReviews} Review{totalReviews !== 1 && 's'}</span>
                                         </div>
                                     </div>
+                                    <div className="flex-1 max-w-[160px] flex flex-col gap-1.5 pt-1">
+                                        <RatingBar rating={5} percentage={ratingDistribution[5]} />
+                                        <RatingBar rating={4} percentage={ratingDistribution[4]} />
+                                        <RatingBar rating={3} percentage={ratingDistribution[3]} />
+                                        <RatingBar rating={2} percentage={ratingDistribution[2]} />
+                                        <RatingBar rating={1} percentage={ratingDistribution[1]} />
+                                    </div>
                                 </div>
-                                <div className="flex-1 max-w-[160px] flex flex-col gap-1.5 pt-1">
-                                    <RatingBar rating={5} percentage={ratingDistribution[5]} />
-                                    <RatingBar rating={4} percentage={ratingDistribution[4]} />
-                                    <RatingBar rating={3} percentage={ratingDistribution[3]} />
-                                    <RatingBar rating={2} percentage={ratingDistribution[2]} />
-                                    <RatingBar rating={1} percentage={ratingDistribution[1]} />
+                           ) : (
+                                <div className="text-center py-4">
+                                    <p className="text-white/60 font-medium">No reviews have been made yet.</p>
                                 </div>
+                           )}
+                        </div>
+                    </section>
+                    
+                    {totalReviews > 0 && (
+                        <>
+                        <section className="sticky top-[145px] z-20 -mx-4 px-4 py-2 bg-background-dark/95 backdrop-blur-sm">
+                            <div className="flex items-center gap-3 overflow-x-auto scrollbar-hide pb-2">
+                                <Button variant="secondary" size="icon" className="shrink-0 rounded-lg bg-surface-dark border-white/10 text-white"><Settings2 /></Button>
+                                <Button className="shrink-0 rounded-lg">All Reviews</Button>
+                                <Button variant="secondary" className="shrink-0 whitespace-nowrap rounded-lg">Unreplied <span className="bg-red-500/20 text-primary text-[10px] font-bold px-1.5 py-0.5 rounded ml-1">3</span></Button>
+                                <Button variant="secondary" className="shrink-0 rounded-lg">5 Stars</Button>
                             </div>
-                        </div>
-                    </section>
-                    <section className="sticky top-[145px] z-20 -mx-4 px-4 py-2 bg-background-dark/95 backdrop-blur-sm">
-                        <div className="flex items-center gap-3 overflow-x-auto scrollbar-hide pb-2">
-                            <Button variant="secondary" size="icon" className="shrink-0 rounded-lg bg-surface-dark border-white/10 text-white"><Settings2 /></Button>
-                            <Button className="shrink-0 rounded-lg">All Reviews</Button>
-                            <Button variant="secondary" className="shrink-0 whitespace-nowrap rounded-lg">Unreplied <span className="bg-red-500/20 text-primary text-[10px] font-bold px-1.5 py-0.5 rounded ml-1">3</span></Button>
-                            <Button variant="secondary" className="shrink-0 rounded-lg">5 Stars</Button>
-                        </div>
-                        <div className="flex items-center justify-between mt-2 px-1">
-                            <p className="text-white/40 text-xs font-medium uppercase tracking-wider">Sorted by: <span className="text-white">Newest First</span></p>
-                            <SortAsc className="text-white/40 text-lg" />
-                        </div>
-                    </section>
-
-                    <section className="flex flex-col gap-4">
-                        {reviews && reviews.map(review => (
-                            <Card key={review.id} className="bg-surface-dark p-5 border border-white/5">
-                                <div className="flex items-start justify-between mb-3">
-                                    <div className="flex items-center gap-3">
-                                        <Avatar className="w-10 h-10 border border-white/10">
-                                            <AvatarImage src={review.userAvatar} />
-                                            <AvatarFallback>{(review.userName?.charAt(0) ?? "U").toUpperCase()}</AvatarFallback>
-                                        </Avatar>
-                                        <div>
-                                            <h4 className="text-white font-bold text-sm">{review.userName || 'Anonymous'}</h4>
-                                            <span className="text-[10px] text-white/40">Verified Order • {review.createdAt?.toDate().toLocaleDateString()}</span>
+                            <div className="flex items-center justify-between mt-2 px-1">
+                                <p className="text-white/40 text-xs font-medium uppercase tracking-wider">Sorted by: <span className="text-white">Newest First</span></p>
+                                <SortAsc className="text-white/40 text-lg" />
+                            </div>
+                        </section>
+                        <section className="flex flex-col gap-4">
+                            {reviews.filter(r => r.id !== '_init').map(review => (
+                                <Card key={review.id} className="bg-surface-dark p-5 border border-white/5">
+                                    <div className="flex items-start justify-between mb-3">
+                                        <div className="flex items-center gap-3">
+                                            <Avatar className="w-10 h-10 border border-white/10">
+                                                <AvatarImage src={review.userAvatar} />
+                                                <AvatarFallback>{(review.userName?.charAt(0) ?? "U").toUpperCase()}</AvatarFallback>
+                                            </Avatar>
+                                            <div>
+                                                <h4 className="text-white font-bold text-sm">{review.userName || 'Anonymous'}</h4>
+                                                <span className="text-[10px] text-white/40">Verified Order • {review.createdAt?.toDate().toLocaleDateString()}</span>
+                                            </div>
+                                        </div>
+                                        <div className="bg-surface-highlight px-2 py-1 rounded-md border border-white/5 flex text-yellow-500 text-xs">
+                                            {Array.from({length: 5}).map((_, i) => <Star key={i} className={i < review.rating ? 'fill-current' : 'text-white/20'} />)}
                                         </div>
                                     </div>
-                                    <div className="bg-surface-highlight px-2 py-1 rounded-md border border-white/5 flex text-yellow-500 text-xs">
-                                        {Array.from({length: 5}).map((_, i) => <Star key={i} className={i < review.rating ? 'fill-current' : 'text-white/20'} />)}
-                                    </div>
-                                </div>
-                                <p className="text-white/90 text-sm leading-relaxed mb-4">{review.comment}</p>
-                                {review.item && <div className="flex gap-2 mb-4"><span className="text-[10px] px-2 py-1 rounded bg-white/5 text-white/60">{review.item}</span></div>}
-                                
-                                {review.isReply ? (
-                                    <div className="bg-surface-highlight/50 rounded-lg p-3 mb-4 border-l-2 border-primary">
-                                        <div className="flex items-center justify-between mb-1">
-                                            <span className="text-primary text-xs font-bold uppercase tracking-wider flex items-center gap-1"><Utensils className="text-sm"/> You replied</span>
-                                            <span className="text-[10px] text-white/30">Yesterday</span>
+                                    <p className="text-white/90 text-sm leading-relaxed mb-4">{review.comment}</p>
+                                    {review.item && <div className="flex gap-2 mb-4"><span className="text-[10px] px-2 py-1 rounded bg-white/5 text-white/60">{review.item}</span></div>}
+                                    
+                                    {review.isReply ? (
+                                        <div className="bg-surface-highlight/50 rounded-lg p-3 mb-4 border-l-2 border-primary">
+                                            <div className="flex items-center justify-between mb-1">
+                                                <span className="text-primary text-xs font-bold uppercase tracking-wider flex items-center gap-1"><Utensils className="text-sm"/> You replied</span>
+                                                <span className="text-[10px] text-white/30">Yesterday</span>
+                                            </div>
+                                            <p className="text-white/70 text-xs italic">"{review.replyContent}"</p>
                                         </div>
-                                        <p className="text-white/70 text-xs italic">"{review.replyContent}"</p>
-                                    </div>
-                                ) : null}
+                                    ) : null}
 
-                                <div className="flex items-center gap-3 border-t border-white/5 pt-3">
-                                    <Button variant={review.isReply ? 'ghost' : 'default'} size="sm" className="flex-1 text-xs">
-                                        <Reply className="mr-2"/>{review.isReply ? 'Edit Reply' : 'Reply Now'}
-                                    </Button>
-                                    <Button variant="ghost" size="icon" className="text-white/40 hover:text-white"><MoreVertical/></Button>
-                                </div>
-                            </Card>
-                        ))}
-                    </section>
-                    <div className="flex justify-center mt-4">
-                        <Button variant="link" className="text-xs font-bold text-white/40 uppercase tracking-wider hover:text-white"><Expand className="mr-2"/>Load More</Button>
-                    </div>
+                                    <div className="flex items-center gap-3 border-t border-white/5 pt-3">
+                                        <Button variant={review.isReply ? 'ghost' : 'default'} size="sm" className="flex-1 text-xs">
+                                            <Reply className="mr-2"/>{review.isReply ? 'Edit Reply' : 'Reply Now'}
+                                        </Button>
+                                        <Button variant="ghost" size="icon" className="text-white/40 hover:text-white"><MoreVertical/></Button>
+                                    </div>
+                                </Card>
+                            ))}
+                        </section>
+                        <div className="flex justify-center mt-4">
+                            <Button variant="link" className="text-xs font-bold text-white/40 uppercase tracking-wider hover:text-white"><Expand className="mr-2"/>Load More</Button>
+                        </div>
+                        </>
+                    )}
                 </>
-            ) : (
-                <div className="text-center py-12 bg-surface-dark rounded-xl border border-dashed border-white/10">
-                    <p className="text-muted-foreground font-medium">No reviews have been made yet.</p>
-                </div>
             )}
            </TabsContent>
         </main>
@@ -381,20 +405,3 @@ export default function VendorDashboardPage() {
     </div>
   );
 }
-
-const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}) => (
-    <div className="flex items-center gap-2 text-xs text-white/60">
-      <span className="w-2 font-bold">{rating}</span>
-      <Progress value={percentage} indicatorClassName={
-        percentage > 80 ? 'bg-green-500' :
-        percentage > 60 ? 'bg-green-400' :
-        percentage > 40 ? 'bg-yellow-500' :
-        percentage > 20 ? 'bg-orange-500' :
-        'bg-red-500'
-      } className="h-1.5 flex-1 bg-white/10" />
-    </div>
-  );
-    
-
-    
-
