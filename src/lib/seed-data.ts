@@ -1,4 +1,5 @@
 
+
 // NOTE: This data is for demonstration purposes. 
 // In a real application, user creation and sensitive data would be handled securely.
 // For example, you would not hardcode user IDs or passwords.
@@ -81,6 +82,7 @@ export const restaurantsData = [
     id: "restaurant-1",
     name: "The Gourmet Spot",
     location: "123 Foodie Lane",
+    slogan: "Exquisite dining for the modern palate.",
     rating: 4.8,
     ownerId: "vendor-1",
     discount: "10% OFF",
@@ -94,6 +96,7 @@ export const restaurantsData = [
     id: "restaurant-2",
     name: "Vegan's Delight",
     location: "456 Green Way",
+    slogan: "Plant-based creations that inspire.",
     rating: 4.9,
     ownerId: "vendor-1",
     menuItems: [
@@ -106,6 +109,7 @@ export const restaurantsData = [
     id: "restaurant-3",
     name: "Pizza Palace",
     location: "789 Pizza Plaza",
+    slogan: "A slice of heaven in every bite.",
     rating: 4.6,
     ownerId: "vendor-2",
     discount: "20% OFF",

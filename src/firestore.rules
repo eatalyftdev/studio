@@ -111,9 +111,12 @@ service cloud.firestore {
       }
     }
     
-    // Allow public listing of all vendors
-    match /vendors {
-        allow list: if true;
+    // --------------------------
+    // RESTAURANTS (PUBLIC) COLLECTION
+    // --------------------------
+    match /restaurants/{restaurantId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin(); // Only admins can manage the public restaurant list
     }
 
 

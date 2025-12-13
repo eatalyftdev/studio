@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React from "react";
@@ -39,8 +40,7 @@ export default function RestaurantsSection() {
 
     const restaurantsQuery = useMemoFirebase(() => {
       if (!firestore) return null;
-      // Fetching from 'vendors' collection as they represent restaurants
-      return query(collection(firestore, 'vendors'));
+      return query(collection(firestore, 'restaurants'));
     }, [firestore]);
 
     const { data: restaurants, isLoading } = useCollection<Restaurant>(restaurantsQuery);
