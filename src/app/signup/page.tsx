@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -82,10 +83,10 @@ export default function SignupPage() {
     batch.set(userRef, userData, { merge: true });
 
     // 2. Create placeholder documents in subcollections
-    const ridesRef = doc(userRef, 'rides', '_init');
-    const foodOrdersRef = doc(userRef, 'food_orders', '_init');
-    const busBookingsRef = doc(userRef, 'bus_bookings', '_init');
-    const transactionsRef = doc(userRef, 'transactions', '_init');
+    const ridesRef = doc(collection(userRef, 'rides'), '_init');
+    const foodOrdersRef = doc(collection(userRef, 'food_orders'), '_init');
+    const busBookingsRef = doc(collection(userRef, 'bus_bookings'), '_init');
+    const transactionsRef = doc(collection(userRef, 'transactions'), '_init');
     
     const initData = { init: true, createdAt: new Date() };
     batch.set(ridesRef, initData);

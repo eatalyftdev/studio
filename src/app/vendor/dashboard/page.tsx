@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -20,8 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, limit } from 'firebase/firestore';
-import LoadingSpinner from '@/components/loading-spinner';
+import { collection, query, where, doc, collectionGroup } from 'firebase/firestore';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
@@ -76,16 +76,18 @@ export default function VendorDashboardPage() {
 
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
+        // This is the corrected query. It uses a collectionGroup query to search
+        // across all 'food_orders' subcollections, but filters them by the vendorId.
+        // This matches the security rules perfectly.
         return query(
-            collection(firestore, 'food_orders'), 
-            where('vendorId', '==', user.uid),
-            where('status', 'in', ['pending', 'preparing', 'ready'])
+            collectionGroup(firestore, 'food_orders'), 
+            where('vendorId', '==', user.uid)
         );
     }, [user, firestore]);
 
      const reviewQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'reviews'), where('vendorId', '==', user.uid), limit(1));
+        return query(collection(firestore, 'reviews'), where('vendorId', '==', user.uid));
     }, [user, firestore]);
 
     const { data: vendor, isLoading: isVendorLoading } = useDoc<Vendor>(vendorRef);
@@ -97,6 +99,8 @@ export default function VendorDashboardPage() {
     }
 
     if (!user) {
+        // This should be handled by the layout, but as a fallback
+        router.replace('/vendor/login');
         return null;
     }
     
@@ -162,7 +166,7 @@ export default function VendorDashboardPage() {
             </Card>
             <Card className="p-4 bg-surface-dark border border-white/5">
                 <p className="text-[#cb9090] text-xs font-medium uppercase tracking-wider">Active Orders</p>
-                <p className="text-white tracking-tight text-2xl font-bold">{orders?.length || 0}</p>
+                <p className="text-white tracking-tight text-2xl font-bold">{orders?.filter(o => o.id !== '_init').length || 0}</p>
                 <p className="text-[#0bda0b] text-xs font-bold">+2 vs last hr</p>
             </Card>
              <Card className="p-4 bg-surface-dark border border-white/5">
@@ -174,57 +178,6 @@ export default function VendorDashboardPage() {
                 <p className="text-white/50 text-xs">Based on 142 reviews</p>
             </Card>
           </div>
-        </section>
-
-        <section>
-            <div className="flex items-center justify-between mb-4">
-                <h2 className="text-white tracking-light text-xl font-bold leading-tight">Live Orders <span className="bg-primary text-white text-xs px-2 py-0.5 rounded-full ml-2 align-middle">{orders?.length || 0}</span></h2>
-                <Button variant="link" className="text-xs font-bold text-primary uppercase tracking-wider hover:text-white transition-colors">See All</Button>
-            </div>
-            <div className="flex flex-col gap-3">
-                {areOrdersLoading && <div className="text-center p-8">Loading activities...</div>}
-                {ordersError && <div className="text-center p-8 text-destructive flex items-center justify-center gap-2"><AlertCircle /> Could not load activities.</div>}
-                {orders && orders.length > 0 ? (
-                    orders.map(order => (
-                         <div key={order.id} className={`bg-surface-dark rounded-xl p-4 border-l-4 ${order.status === 'ready' ? 'border-primary' : 'border-yellow-500'} shadow-lg shadow-black/20`}>
-                            <div className="flex justify-between items-start mb-3">
-                                <div>
-                                    <div className="flex items-center gap-2 mb-1">
-                                        <span className={`text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wider ${order.status === 'ready' ? 'bg-primary/20 text-primary' : 'bg-yellow-500/20 text-yellow-500'}`}>{order.status}</span>
-                                        <span className="text-white/40 text-xs font-mono">#{order.id.substring(0, 8).toUpperCase()}</span>
-                                    </div>
-                                    <h3 className="text-white font-bold text-lg">{order.customerName || 'Customer'}</h3>
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-white font-bold text-lg">₣{order.totalAmount.toFixed(2)}</p>
-                                    <p className="text-white/40 text-xs">Paid</p>
-                                </div>
-                            </div>
-                            <div className="border-t border-white/5 py-3 mb-2">
-                                {order.items.map(item => (
-                                     <p key={item.name} className="text-sm text-gray-300"><span className="text-primary font-bold">{item.quantity}x</span> {item.name}</p>
-                                ))}
-                            </div>
-                            <div className="flex gap-2">
-                                {order.status === 'preparing' ? (
-                                    <button className="flex-1 bg-white/10 hover:bg-white/20 text-white py-2.5 rounded-lg font-bold text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors">
-                                        <CheckCircle className="text-lg"/> Mark Ready
-                                    </button>
-                                ) : (
-                                     <button className="flex-1 bg-primary hover:bg-red-600 text-white py-2.5 rounded-lg font-bold text-sm uppercase tracking-wide flex items-center justify-center gap-2 transition-colors">
-                                        <CheckCircle className="text-lg"/> Pickup
-                                    </button>
-                                )}
-                                <button className="px-3 bg-white/5 hover:bg-white/10 text-white rounded-lg flex items-center justify-center transition-colors">
-                                    <Printer/>
-                                </button>
-                            </div>
-                        </div>
-                    ))
-                ) : (
-                    !areOrdersLoading && <div className="text-center text-muted-foreground p-8">No active orders right now.</div>
-                )}
-            </div>
         </section>
 
         <section>
@@ -260,7 +213,7 @@ export default function VendorDashboardPage() {
                     <h2 className="text-white tracking-light text-xl font-bold leading-tight">Latest Review</h2>
                 </div>
                 {areReviewsLoading && <p>Loading review...</p>}
-                {reviews && reviews.length > 0 ? reviews.map(review => (
+                {reviews && reviews.filter(r => r.id !== '_init').length > 0 ? reviews.filter(r => r.id !== '_init').map(review => (
                      <div key={review.id} className="bg-surface-dark p-4 rounded-xl border border-white/5">
                         <div className="flex items-center justify-between mb-2">
                              <div className="flex items-center gap-2">
