@@ -26,7 +26,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, collectionGroup } from 'firebase/firestore';
+import { collection, query, where, doc, collectionGroup, orderBy } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -66,14 +66,6 @@ const mockMenu = [
     { id: 'item-1c', name: 'Gelato', category: 'Dessert', price: 8.00, inStock: true, imageUrl: "https://images.unsplash.com/photo-1570197788417-0e82375c934d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHx2YW5pbGxhJTIwaWNlJTIwY3JlYW18ZW58MHx8fHwxNzY2Mzk0ODg2fDA&ixlib=rb-4.1.0&q=80&w=1080" }
 ];
 
-const mockReviews: Review[] = [
-    { id: '1', userName: 'Emily R.', rating: 5, comment: "Absolutely obsessed with the Tiramisu! The delivery was faster than expected and the packaging kept everything perfect. Will definitely be a regular. 🍝🍷", createdAt: { toDate: () => new Date() }, userAvatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAXpKVcZ15ut7B8vw3nVyQSws4co-jZct_Qe-se8Z1ycn8sxveCTXDgqF-8htb7JkhlOu1zsGdZO2VhflU8yBEBgWDWf7ZMtYaWGPrQ0yBBlTewa-pFR8YDH2l4hDtaT6JHM0hKL-9NvL8Dv7qq9Pn5SZo8LX9cmQSfk2LsVgc0Lp_ok2Z2HiF5SmfpOX7A2v-qI9JMqiVFvYBC-6ZHYM_Vx19i8urMyrn-r6w8VxTtIU_V1nguR-2HtJXR6DrcIsRUeS3WEAD8ZA' },
-    { id: '2', userName: 'John D.', rating: 4, comment: "The Margherita Pizza was good, but slightly cold when it arrived. The crust was perfect though! Maybe consider insulated bags for longer trips?", createdAt: { toDate: () => new Date(Date.now() - 86400000) }, isReply: true, replyContent: "Hi John, thank you for the feedback! We apologize for the temperature issue. We're upgrading our delivery bags this week to ensure piping hot pizza every time. Hope you try us again!" },
-    { id: '3', userName: 'Marcus K.', rating: 2, comment: 'Portion size was very small for the price. I ordered the "Large" pasta but it looked like an appetizer. Disappointed given the hype.', createdAt: { toDate: () => new Date(Date.now() - 172800000) } },
-    { id: '4', userName: 'Sarah L.', rating: 5, comment: 'Best risotto in town!', item: 'Risotto ai Funghi', createdAt: { toDate: () => new Date(Date.now() - 259200000) } }
-];
-
-
 export default function VendorDashboardPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
@@ -88,13 +80,15 @@ export default function VendorDashboardPage() {
         if (!user || !firestore) return null;
         return query(collection(firestore, 'vendors', user.uid, 'food_orders'));
     }, [user, firestore]);
-    
-    // Using mock reviews for now
-    const reviews = mockReviews;
-    const areReviewsLoading = false;
 
+    const reviewsQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(collection(firestore, 'vendors', user.uid, 'reviews'), orderBy('createdAt', 'desc'));
+    }, [user, firestore]);
+    
     const { data: vendor, isLoading: isVendorLoading } = useDoc<Vendor>(vendorRef);
     const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
+    const { data: reviews, isLoading: areReviewsLoading } = useCollection<Review>(reviewsQuery);
     
     const isLoading = isUserLoading || isVendorLoading;
 
@@ -300,44 +294,54 @@ export default function VendorDashboardPage() {
             </section>
 
              <section className="flex flex-col gap-4">
-                {reviews.map(review => (
-                    <Card key={review.id} className="bg-surface-dark p-5 border border-white/5">
-                        <div className="flex items-start justify-between mb-3">
-                            <div className="flex items-center gap-3">
-                                <Avatar className="w-10 h-10 border border-white/10">
-                                    <AvatarImage src={review.userAvatar} />
-                                    <AvatarFallback>{review.userName.charAt(0)}</AvatarFallback>
-                                </Avatar>
-                                <div>
-                                    <h4 className="text-white font-bold text-sm">{review.userName}</h4>
-                                    <span className="text-[10px] text-white/40">Verified Order • {review.createdAt?.toDate().toLocaleDateString()}</span>
+                {areReviewsLoading ? (
+                    <div className="text-center py-8">
+                        <LoadingSpinner />
+                    </div>
+                ) : reviews && reviews.length > 0 ? (
+                    reviews.map(review => (
+                        <Card key={review.id} className="bg-surface-dark p-5 border border-white/5">
+                            <div className="flex items-start justify-between mb-3">
+                                <div className="flex items-center gap-3">
+                                    <Avatar className="w-10 h-10 border border-white/10">
+                                        <AvatarImage src={review.userAvatar} />
+                                        <AvatarFallback>{review.userName.charAt(0)}</AvatarFallback>
+                                    </Avatar>
+                                    <div>
+                                        <h4 className="text-white font-bold text-sm">{review.userName}</h4>
+                                        <span className="text-[10px] text-white/40">Verified Order • {review.createdAt?.toDate().toLocaleDateString()}</span>
+                                    </div>
+                                </div>
+                                <div className="bg-surface-highlight px-2 py-1 rounded-md border border-white/5 flex text-yellow-500 text-xs">
+                                    {Array.from({length: 5}).map((_, i) => <Star key={i} className={i < review.rating ? 'fill-current' : 'text-white/20'} />)}
                                 </div>
                             </div>
-                             <div className="bg-surface-highlight px-2 py-1 rounded-md border border-white/5 flex text-yellow-500 text-xs">
-                                {Array.from({length: 5}).map((_, i) => <Star key={i} className={i < review.rating ? 'fill-current' : 'text-white/20'} />)}
-                            </div>
-                        </div>
-                        <p className="text-white/90 text-sm leading-relaxed mb-4">{review.comment}</p>
-                        {review.item && <div className="flex gap-2 mb-4"><span className="text-[10px] px-2 py-1 rounded bg-white/5 text-white/60">{review.item}</span></div>}
-                        
-                        {review.isReply ? (
-                             <div className="bg-surface-highlight/50 rounded-lg p-3 mb-4 border-l-2 border-primary">
-                                <div className="flex items-center justify-between mb-1">
-                                    <span className="text-primary text-xs font-bold uppercase tracking-wider flex items-center gap-1"><Utensils className="text-sm"/> You replied</span>
-                                    <span className="text-[10px] text-white/30">Yesterday</span>
+                            <p className="text-white/90 text-sm leading-relaxed mb-4">{review.comment}</p>
+                            {review.item && <div className="flex gap-2 mb-4"><span className="text-[10px] px-2 py-1 rounded bg-white/5 text-white/60">{review.item}</span></div>}
+                            
+                            {review.isReply ? (
+                                <div className="bg-surface-highlight/50 rounded-lg p-3 mb-4 border-l-2 border-primary">
+                                    <div className="flex items-center justify-between mb-1">
+                                        <span className="text-primary text-xs font-bold uppercase tracking-wider flex items-center gap-1"><Utensils className="text-sm"/> You replied</span>
+                                        <span className="text-[10px] text-white/30">Yesterday</span>
+                                    </div>
+                                    <p className="text-white/70 text-xs italic">"{review.replyContent}"</p>
                                 </div>
-                                <p className="text-white/70 text-xs italic">"{review.replyContent}"</p>
-                            </div>
-                        ) : null}
+                            ) : null}
 
-                        <div className="flex items-center gap-3 border-t border-white/5 pt-3">
-                            <Button variant={review.isReply ? 'ghost' : 'default'} size="sm" className="flex-1 text-xs">
-                                <Reply className="mr-2"/>{review.isReply ? 'Edit Reply' : 'Reply Now'}
-                            </Button>
-                            <Button variant="ghost" size="icon" className="text-white/40 hover:text-white"><MoreVertical/></Button>
-                        </div>
-                    </Card>
-                ))}
+                            <div className="flex items-center gap-3 border-t border-white/5 pt-3">
+                                <Button variant={review.isReply ? 'ghost' : 'default'} size="sm" className="flex-1 text-xs">
+                                    <Reply className="mr-2"/>{review.isReply ? 'Edit Reply' : 'Reply Now'}
+                                </Button>
+                                <Button variant="ghost" size="icon" className="text-white/40 hover:text-white"><MoreVertical/></Button>
+                            </div>
+                        </Card>
+                    ))
+                ) : (
+                     <div className="text-center py-12 bg-surface-dark rounded-xl border border-dashed border-white/10">
+                        <p className="text-muted-foreground font-medium">No reviews has been made yet.</p>
+                    </div>
+                )}
             </section>
             <div className="flex justify-center mt-4">
                 <Button variant="link" className="text-xs font-bold text-white/40 uppercase tracking-wider hover:text-white"><Expand className="mr-2"/>Load More</Button>
@@ -365,4 +369,6 @@ const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}
       } className="h-1.5 flex-1 bg-white/10" />
     </div>
   );
+    
+
     
