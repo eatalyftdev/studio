@@ -176,6 +176,16 @@
         "isOpen": {
             "type": "boolean",
             "description": "Master switch to indicate if the vendor is currently accepting orders."
+        },
+        "photoUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL of the vendor's profile picture or logo."
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The timestamp when the vendor account was created."
         }
       },
       "required": [

@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc, writeBatch, collection } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, collection, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -85,11 +85,12 @@ export default function VendorSignupPage() {
         description: "",
         slogan: "",
         operatingHours: {},
+        createdAt: serverTimestamp(),
       };
       batch.set(vendorRef, vendorData);
 
       // Create placeholder documents in subcollections to ensure they exist
-      const initData = { init: true, createdAt: new Date() };
+      const initData = { init: true, createdAt: serverTimestamp() };
       batch.set(doc(collection(vendorRef, 'food_orders')), initData);
       batch.set(doc(collection(vendorRef, 'transactions')), initData);
       batch.set(doc(collection(vendorRef, 'payouts')), initData);

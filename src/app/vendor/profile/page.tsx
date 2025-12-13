@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
+import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -17,9 +17,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Camera, LogOut, Verified, Mail, Phone, MapPin, LocateFixed, ChevronRight, X } from 'lucide-react';
+import { ArrowLeft, Camera, LogOut, Verified, Mail, Phone, MapPin, LocateFixed, ChevronRight, X, Receipt } from 'lucide-react';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import Image from 'next/image';
+import { Card, CardContent } from '@/components/ui/card';
 
 type VendorProfile = {
     id: string;
@@ -33,7 +34,19 @@ type VendorProfile = {
     photoUrl?: string;
     isOpen: boolean;
     slogan?: string;
+    createdAt?: {
+        toDate: () => Date;
+    };
 };
+
+type Transaction = {
+    id: string;
+    amount: number;
+    type: 'payment' | 'credit' | 'debit' | 'payout';
+    status: 'pending' | 'completed' | 'failed';
+    transactionDate: { toDate: () => Date };
+    serviceType: string;
+}
 
 const profileSchema = z.object({
   name: z.string().min(1, "Restaurant name is required."),
@@ -58,7 +71,13 @@ export default function VendorProfilePage() {
     return doc(firestore, `vendors/${user.uid}`);
   }, [firestore, user]);
 
+  const transactionsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, `vendors/${user.uid}/transactions`), orderBy('transactionDate', 'desc'), limit(5));
+  }, [firestore, user]);
+
   const { data: vendorProfile, isLoading: isProfileLoading } = useDoc<VendorProfile>(vendorRef);
+  const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
 
   const form = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
@@ -116,13 +135,14 @@ export default function VendorProfilePage() {
   }
   
   if (!vendorProfile) {
-      // This should be caught by the layout, but as a safeguard:
       return (
           <div className="flex h-screen items-center justify-center">
               <p>Could not load vendor profile. You may not have the required permissions.</p>
           </div>
       )
   }
+
+  const registrationYear = vendorProfile.createdAt ? vendorProfile.createdAt.toDate().getFullYear() : new Date().getFullYear();
 
   return (
     <div className="relative flex h-auto min-h-screen w-full flex-col bg-background-dark font-display overflow-x-hidden text-white">
@@ -138,7 +158,7 @@ export default function VendorProfilePage() {
 
       <main className="flex-1 flex flex-col gap-6 p-4 pb-24 max-w-lg mx-auto w-full">
         <section className="flex flex-col items-center justify-center mt-2">
-            <div className="relative group cursor-pointer">
+            <div className="relative group cursor-pointer" onClick={() => toast({title: "Feature coming soon!", description: "Image uploads will be enabled in a future update."})}>
                 <div className="w-24 h-24 rounded-full border-2 border-primary overflow-hidden">
                     <Image alt={vendorProfile.name} className="w-full h-full object-cover" width={96} height={96} src={vendorProfile.photoUrl || 'https://lh3.googleusercontent.com/aida-public/AB6AXuBZCSsx2GYAqXCDDw0pUZZHhLp_9gF-KZ_CQzkS76gGjTcN4_nSwbD5XoBPr9SvEu30M4K2k3MdpeG57q9RGfV--WdTR99DxZBZD8_INNex61WIEFVB5bbSqtDzU3XIJx2_V1LLHQerBCK1Vm6eAixBlqD53F4bUIaoZTzG6eUXPA73jbeIcbrv7vOfWqCOfWvk06RTHNoZx2GRUoqDz38vQWquP5KIEshb0LkyKF8J3hGB0nWP3Nl90fonrP_iTZNSv61FKdsf5g'}/>
                 </div>
@@ -150,7 +170,8 @@ export default function VendorProfilePage() {
                 <h1 className="text-white text-xl font-bold">{vendorProfile.name}</h1>
                 {vendorProfile.isVerified && <VerifiedBadge />}
             </div>
-            <p className="text-white/50 text-sm">Italian Cuisine • Since 1998</p>
+            {vendorProfile.slogan && <p className="text-white/70 text-sm italic">"{vendorProfile.slogan}"</p>}
+            <p className="text-white/50 text-xs mt-1">Since {registrationYear}</p>
         </section>
 
         <form className="space-y-6">
@@ -226,6 +247,36 @@ export default function VendorProfilePage() {
                 </div>
             </section>
 
+             <section className="flex flex-col gap-4">
+                <h3 className="text-[#cb9090] text-xs font-bold uppercase tracking-wider ml-1">Recent Transactions</h3>
+                <Card className="bg-surface-dark border border-white/5 p-4">
+                    <CardContent className="p-0">
+                        {areTransactionsLoading ? (
+                            <p className="text-center text-white/50">Loading history...</p>
+                        ) : transactions && transactions.length > 0 ? (
+                            <div className="space-y-4">
+                                {transactions.map(tx => (
+                                    <div key={tx.id} className="flex justify-between items-center">
+                                        <div className="flex items-center gap-3">
+                                            <div className="bg-surface-highlight size-10 rounded-lg flex items-center justify-center">
+                                                <Receipt className="text-white/60"/>
+                                            </div>
+                                            <div>
+                                                <p className="font-bold text-sm capitalize">{tx.type} • {tx.serviceType}</p>
+                                                <p className="text-xs text-white/40">{tx.transactionDate.toDate().toLocaleDateString()}</p>
+                                            </div>
+                                        </div>
+                                        <p className="font-bold text-sm text-green-400">+₣{tx.amount.toFixed(2)}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-center text-white/50 py-4">No transactions yet.</p>
+                        )}
+                    </CardContent>
+                </Card>
+            </section>
+
              <section className="mt-4">
                 <Button onClick={handleLogout} variant="destructive" type="button" className="w-full bg-red-900/10 text-red-500 font-bold text-sm py-4 rounded-xl hover:bg-red-900/20 transition-colors flex items-center justify-center gap-2">
                     <LogOut/> Log Out
@@ -236,5 +287,3 @@ export default function VendorProfilePage() {
     </div>
   );
 }
-
-    
