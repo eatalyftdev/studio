@@ -64,16 +64,28 @@ export const driversData = [
 
 export const vendorsData = [
   {
-    id: "vendor-1",
-    name: "Gourmet Group",
+    id: "restaurant-1",
+    name: "The Gourmet Spot",
     address: "123 Foodie Lane, Douala",
     ownerId: "user-1", // John Doe owns this
+    slogan: "Exquisite dining for the modern palate.",
+    rating: 4.8,
   },
   {
-    id: "vendor-2",
-    name: "Pizza & Pasta Inc.",
+    id: "restaurant-2",
+    name: "Vegan's Delight",
+    address: "456 Green Way, Douala",
+    ownerId: "user-1",
+    slogan: "Plant-based creations that inspire.",
+    rating: 4.9,
+  },
+  {
+    id: "restaurant-3",
+    name: "Pizza Palace",
     address: "789 Pizza Plaza, Douala",
     ownerId: "user-2", // Jane Smith owns this
+    slogan: "A slice of heaven in every bite.",
+    rating: 4.6,
   }
 ];
 
@@ -81,7 +93,7 @@ export const restaurantsData = [
   {
     id: "restaurant-1",
     name: "The Gourmet Spot",
-    location: "123 Foodie Lane",
+    address: "123 Foodie Lane",
     slogan: "Exquisite dining for the modern palate.",
     rating: 4.8,
     ownerId: "vendor-1",
@@ -95,7 +107,7 @@ export const restaurantsData = [
   {
     id: "restaurant-2",
     name: "Vegan's Delight",
-    location: "456 Green Way",
+    address: "456 Green Way",
     slogan: "Plant-based creations that inspire.",
     rating: 4.9,
     ownerId: "vendor-1",
@@ -108,7 +120,7 @@ export const restaurantsData = [
   {
     id: "restaurant-3",
     name: "Pizza Palace",
-    location: "789 Pizza Plaza",
+    address: "789 Pizza Plaza",
     slogan: "A slice of heaven in every bite.",
     rating: 4.6,
     ownerId: "vendor-2",
@@ -263,3 +275,5 @@ export const transactionsData = [
         transactionDate: new Date()
     }
 ]
+
+  
