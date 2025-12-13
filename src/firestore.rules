@@ -46,7 +46,7 @@ service cloud.firestore {
     // ADMINS COLLECTION
     // --------------------------
     match /admins/{adminId} {
-      allow list: if isSignedIn(); // Any authenticated user can check if admins exist for setup purposes.
+      allow list: if isSignedIn();
       allow get: if isAdmin() || isOwner(adminId);
       // Only admins may create other admin docs (bootstrap admin may need special handling)
       allow create, update, delete: if isAdmin();
@@ -76,17 +76,18 @@ service cloud.firestore {
     // VENDORS COLLECTION
     // --------------------------
     match /vendors/{vendorId} {
-      // Any user can list vendors or get a specific vendor's public profile
-      allow get, list: if true;
+        // ANY user can list vendors or get a specific vendor's public profile
+        allow get, list: if true;
 
-      // A user can create a vendor profile for themselves
-      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
-      
-      // A vendor can update their own document, but cannot verify themselves. Admin can verify.
-      allow update: if (isVendorOwner(vendorId) && !("isVerified" in request.resource.data)) || isAdmin();
+        // A user can create their own vendor profile.
+        allow create: if isOwner(request.resource.data.ownerId);
 
-      // Admins or the vendor owner can delete the profile
-      allow delete: if isAdmin() || isVendorOwner(vendorId);
+        // The vendor owner can update their own document.
+        // Admins can also update any vendor document (e.g., to verify them).
+        allow update: if isVendorOwner(vendorId) || isAdmin();
+
+        // Admins or the vendor owner can delete the profile
+        allow delete: if isAdmin() || isVendorOwner(vendorId);
 
 
       // Subcollections for Vendors
@@ -118,26 +119,27 @@ service cloud.firestore {
       allow list: if isAdmin() || isSignedIn();
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       // Driver can update own doc, but not isVerified field. Admin can update anything.
-      allow update: if (isDriverOwner(driverId) && !request.resource.data.diff(resource.data).affectedKeys().has('isVerified')) || isAdmin();
+      allow update: if (isDriverOwner(driverId) && !("isVerified" in request.resource.data)) || isAdmin();
       allow delete: if isAdmin();
     }
     
     // --------------------------
-    // Food Orders (Example as a top-level collection - might be better as subcollection)
+    // Food Orders (Top-level collection for cross-vendor queries by admin)
     // --------------------------
      match /food_orders/{orderId} {
       allow get: if isAdmin() || (isSignedIn() && (resource.data.userId == request.auth.uid || isVendorOwner(resource.data.vendorId)));
+      allow list: if isAdmin(); // Only admin can list all orders across vendors
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isAdmin() || (isSignedIn() && (resource.data.userId == request.auth.uid || isVendorOwner(resource.data.vendorId)));
-      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() || isVendorOwner(resource.data.vendorId);
+      allow delete: if isAdmin() || isOwner(resource.data.userId);
     }
     
     // --------------------------
     // SETTINGS & TEMPLATES
     // --------------------------
-    match /settings/global {
-      allow get: if true;
-      allow write: if isAdmin();
+    match /settings/{docId} {
+      allow get: if true; // Allow public read for settings like 'global'
+      allow write: if isAdmin(); // Only admins can change settings
     }
 
     match /email_templates/{templateId} {

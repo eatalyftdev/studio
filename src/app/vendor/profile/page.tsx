@@ -37,7 +37,7 @@ type VendorProfile = {
 
 const profileSchema = z.object({
   name: z.string().min(1, "Restaurant name is required."),
-  description: z.string().min(10, "Description is too short."),
+  description: z.string().min(10, "Description is too short.").optional().or(z.literal('')),
   phoneNumber: z.string().min(1, "Phone number is required."),
   email: z.string().email("Invalid email address."),
   address: z.string().min(1, "Address is required."),
@@ -62,14 +62,15 @@ export default function VendorProfilePage() {
 
   const form = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
-    defaultValues: {
-      name: '',
-      description: '',
-      phoneNumber: '',
-      email: '',
-      address: '',
-      isOpen: true,
-      slogan: '',
+    // Use the `values` property to tie the form directly to the fetched data
+    values: {
+      name: vendorProfile?.name || '',
+      description: vendorProfile?.description || '',
+      phoneNumber: vendorProfile?.phoneNumber || '',
+      email: vendorProfile?.email || '',
+      address: vendorProfile?.address || '',
+      isOpen: vendorProfile?.isOpen ?? true,
+      slogan: vendorProfile?.slogan || '',
     },
   });
 
@@ -77,26 +78,13 @@ export default function VendorProfilePage() {
     if (!isUserLoading && !user) {
       router.push('/vendor/login');
     }
+    // This check is important. If the data is loaded and there's no profile, it means the user is not a vendor.
     if (!isProfileLoading && !vendorProfile) {
       toast({ title: "Access Denied", description: "No vendor profile found for this account.", variant: "destructive"});
-      router.push('/dashboard');
+      router.push('/dashboard'); // Redirect non-vendors
     }
   }, [isUserLoading, user, isProfileLoading, vendorProfile, router, toast]);
 
-  useEffect(() => {
-    if (vendorProfile) {
-      form.reset({
-        name: vendorProfile.name || '',
-        description: vendorProfile.description || '',
-        phoneNumber: vendorProfile.phoneNumber || '',
-        email: vendorProfile.email || '',
-        address: vendorProfile.address || '',
-        isOpen: vendorProfile.isOpen,
-        slogan: vendorProfile.slogan || '',
-      });
-    }
-  }, [vendorProfile, form]);
-  
   const handleLogout = async () => {
     if (auth) {
       await signOut(auth);
@@ -251,5 +239,3 @@ export default function VendorProfilePage() {
     </div>
   );
 }
-
-    
