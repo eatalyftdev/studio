@@ -17,7 +17,7 @@ import {
   Edit,
   ThumbsUp,
   X,
-  Sort,
+  SortAsc,
   Settings2,
   Expand,
 } from 'lucide-react';
@@ -301,7 +301,7 @@ export default function VendorDashboardPage() {
                 </div>
                 <div className="flex items-center justify-between mt-2 px-1">
                     <p className="text-white/40 text-xs font-medium uppercase tracking-wider">Sorted by: <span className="text-white">Newest First</span></p>
-                    <Sort className="text-white/40 text-lg" />
+                    <SortAsc className="text-white/40 text-lg" />
                 </div>
             </section>
 
@@ -369,3 +369,6 @@ const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}
       } className="h-1.5 flex-1 bg-white/10" />
     </div>
   );
+
+
+    
