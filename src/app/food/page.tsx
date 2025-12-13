@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/carousel';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { useState, useEffect } from 'react';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const categories = [
   { label: 'Trending', icon: Flame },
@@ -51,6 +52,12 @@ export default function FoodPage() {
   const firestore = useFirestore();
   const { location } = useGeolocation();
   const [address, setAddress] = useState('Locating...');
+
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
 
   useEffect(() => {
     if (location) {
@@ -80,14 +87,10 @@ export default function FoodPage() {
   const { data: trendingRestaurants, isLoading: areTrendingLoading } =
     useCollection(trendingQuery);
 
-  if (isUserLoading) {
-    return null;
+  if (isUserLoading || !user) {
+    return <LoadingSpinner />;
   }
 
-  if (!user) {
-    router.push('/login');
-    return null;
-  }
 
   return (
     <div className="flex min-h-screen flex-col bg-background pb-24">

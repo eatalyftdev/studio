@@ -27,6 +27,7 @@ export default function DashboardPage() {
   const firestore = useFirestore();
   const [welcomeQuote, setWelcomeQuote] = useState('');
   const { fcmToken, notificationPermission, error: fcmError } = useFCM();
+  const [roleChecked, setRoleChecked] = useState(false);
 
 
   const userProfileRef = useMemoFirebase(() => {
@@ -70,6 +71,7 @@ export default function DashboardPage() {
             router.replace('/vendor/dashboard');
             return;
         }
+        setRoleChecked(true); // Mark as checked only if it's a standard user
     };
     checkRoleAndRedirect();
 
@@ -88,7 +90,7 @@ export default function DashboardPage() {
   }, [user, isUserLoading, userError, router, firestore]);
 
 
-  if (isUserLoading || !user || (user.email !== 'admin@eatalyft.cm' && !user.emailVerified)) {
+  if (isUserLoading || !user || !roleChecked) {
     return <LoadingSpinner />;
   }
 

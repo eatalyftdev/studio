@@ -15,6 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const formSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -48,6 +49,12 @@ export default function EditProfilePage() {
   });
 
   useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
+
+  useEffect(() => {
     if(userProfile) {
         form.reset({
             firstName: userProfile.firstName,
@@ -63,13 +70,8 @@ export default function EditProfilePage() {
     }
   }, [user, userProfile, form]);
 
-  if (isUserLoading || isProfileLoading) {
-    return null;
-  }
-
-  if (!user) {
-    router.push('/login');
-    return null;
+  if (isUserLoading || isProfileLoading || !user) {
+    return <LoadingSpinner />;
   }
 
   const onSubmit = async (data: ProfileFormValue) => {

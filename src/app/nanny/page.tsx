@@ -18,6 +18,7 @@ import { useGeolocation } from '@/hooks/use-geolocation';
 import { Input } from '@/components/ui/input';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
+import LoadingSpinner from '@/components/loading-spinner';
 
 
 const serviceTypes = [
@@ -78,7 +79,7 @@ const mockProviders = [
 
 export default function NannyPage() {
     const router = useRouter();
-    const { user } = useUser();
+    const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
     const { location } = useGeolocation();
@@ -92,6 +93,12 @@ export default function NannyPage() {
     const dates = useMemo(generateDates, []);
     const [selectedDate, setSelectedDate] = useState(dates[0].fullDate);
     const [selectedTime, setSelectedTime] = useState('10:00');
+
+    useEffect(() => {
+        if (!isUserLoading && !user) {
+            router.push('/login');
+        }
+    }, [isUserLoading, user, router]);
 
     useEffect(() => {
         if (location) {
@@ -110,9 +117,8 @@ export default function NannyPage() {
         setSelectedReqs(prev => prev.includes(id) ? prev.filter(r => r !== id) : [...prev, id]);
     };
     
-    if (!user) {
-        router.push('/login');
-        return null;
+    if (isUserLoading || !user) {
+        return <LoadingSpinner />;
     }
 
     const handleBooking = () => {

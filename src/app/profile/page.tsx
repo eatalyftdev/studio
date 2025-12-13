@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { doc } from 'firebase/firestore';
 import { Switch } from '@/components/ui/switch';
 import { useState, useEffect } from 'react';
+import LoadingSpinner from '@/components/loading-spinner';
 
 type UserProfile = {
   walletBalance?: number;
@@ -30,6 +31,12 @@ export default function ProfilePage() {
   }, [firestore, user]);
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
 
   useEffect(() => {
     // Check initial theme from localStorage or system preference
@@ -56,13 +63,8 @@ export default function ProfilePage() {
     }
   };
 
-  if (isUserLoading || isProfileLoading) {
-    return null;
-  }
-
-  if (!user) {
-    router.push('/login');
-    return null;
+  if (isUserLoading || isProfileLoading || !user) {
+    return <LoadingSpinner />;
   }
 
   const getInitials = (displayName: string | null) => {

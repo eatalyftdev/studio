@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   BarChart,
   Receipt,
@@ -97,24 +97,15 @@ export default function VendorDashboardPage() {
     const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
     
     const isLoading = isUserLoading || isVendorLoading;
-    
-    if (isLoading) {
-        return <LoadingSpinner />;
-    }
 
-    if (!user) {
-        router.replace('/vendor/login');
-        return <LoadingSpinner />;
-    }
+    useEffect(() => {
+        if (!isLoading && (!user || !vendor)) {
+            router.push('/vendor/login');
+        }
+    }, [isLoading, user, vendor, router]);
     
-    if (!vendor && !isVendorLoading) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-screen p-4 text-center">
-                <h1 className="text-2xl font-bold">Vendor Profile Not Found</h1>
-                <p className="text-muted-foreground mt-2">We couldn't find a vendor profile associated with your account. Please contact support.</p>
-                <Button onClick={() => router.push('/contact')} className="mt-6">Contact Support</Button>
-            </div>
-        )
+    if (isLoading || !user || !vendor) {
+        return <LoadingSpinner />;
     }
     
     const filteredOrders = orders?.filter(o => o.id !== '_init') || [];
@@ -375,3 +366,4 @@ const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}
     </div>
   );
     
+

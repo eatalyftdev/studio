@@ -9,12 +9,19 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { ArrowLeft, Moon, Sun } from 'lucide-react';
 import Link from 'next/link';
+import LoadingSpinner from '@/components/loading-spinner';
 
 export default function SettingsPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const [isDarkTheme, setIsDarkTheme] = useState(true);
   const [is2faEnabled, setIs2faEnabled] = useState(false);
+
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
 
   useEffect(() => {
     // Check initial theme from localStorage or system preference
@@ -33,13 +40,8 @@ export default function SettingsPage() {
     }
   };
 
-  if (isUserLoading) {
-    return null;
-  }
-
-  if (!user) {
-    router.push('/login');
-    return null;
+  if (isUserLoading || !user) {
+    return <LoadingSpinner />;
   }
 
   return (

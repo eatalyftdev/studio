@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,6 +16,7 @@ import { ArrowLeft, Star } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const formSchema = z.object({
   comment: z.string().min(10, 'Review must be at least 10 characters.'),
@@ -40,13 +41,14 @@ export default function ReviewPage() {
     },
   });
 
-  if (isUserLoading) {
-    return null;
-  }
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
 
-  if (!user) {
-    router.push('/login');
-    return null;
+  if (isUserLoading || !user) {
+    return <LoadingSpinner />;
   }
 
   const onSubmit = async (data: ReviewFormValue) => {

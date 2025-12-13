@@ -17,6 +17,7 @@ import { addDays, format } from 'date-fns';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const serviceCategories: ServiceCategory[] = [
   { id: 'plumbing', label: 'Plumbing', icon: Wrench },
@@ -66,6 +67,12 @@ export default function HandymanPage() {
   const { data: handymen, isLoading: handymenLoading } = useCollection<Handyman>(handymenQuery);
 
   useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
+
+  useEffect(() => {
     if (location) {
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location }, (results, status) => {
@@ -79,13 +86,8 @@ export default function HandymanPage() {
   }, [location]);
 
 
-  if (isUserLoading) {
-    return null;
-  }
-
-  if (!user) {
-    router.push('/login');
-    return null;
+  if (isUserLoading || !user) {
+    return <LoadingSpinner />;
   }
 
   const handleRequest = () => {

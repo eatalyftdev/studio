@@ -11,6 +11,8 @@ import { Car, Utensils, Bus, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { useEffect } from 'react';
+import LoadingSpinner from '@/components/loading-spinner';
 
 // Simplified types based on backend.json
 type Ride = { id: string; pickupLocation: string; dropoffLocation: string; fare: number; createdAt: any; status: string; };
@@ -26,6 +28,12 @@ export default function HistoryPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
+
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
 
   // RIDES FETCHING REMOVED, using mock data instead
   const rides = mockRides;
@@ -45,13 +53,8 @@ export default function HistoryPage() {
   const { data: foodOrders, isLoading: ordersLoading, error: ordersError } = useCollection<FoodOrder>(foodOrdersQuery);
   const { data: busBookings, isLoading: bookingsLoading, error: bookingsError } = useCollection<BusBooking>(busBookingsQuery);
 
-  if (isUserLoading) {
-    return null;
-  }
-
-  if (!user) {
-    router.push('/login');
-    return null;
+  if (isUserLoading || !user) {
+    return <LoadingSpinner />;
   }
 
   const renderContent = (

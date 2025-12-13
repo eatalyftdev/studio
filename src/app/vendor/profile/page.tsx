@@ -70,6 +70,18 @@ export default function VendorProfilePage() {
   });
 
   useEffect(() => {
+      if (!isUserLoading && !user) {
+          router.push('/vendor/login');
+      }
+      if (!isProfileLoading && !vendorProfile) {
+          // This might happen if a non-vendor user tries to access this page
+          // The layout should ideally catch this, but as a fallback:
+          toast({ title: "Access Denied", description: "No vendor profile found for this account.", variant: "destructive"});
+          router.push('/dashboard');
+      }
+  }, [isUserLoading, user, isProfileLoading, vendorProfile, router, toast]);
+
+  useEffect(() => {
     if (vendorProfile) {
       form.reset({
         name: vendorProfile.name,
@@ -112,12 +124,7 @@ export default function VendorProfilePage() {
     }
   };
 
-  if (isUserLoading || isProfileLoading) {
-    return <LoadingSpinner />;
-  }
-
-  if (!user || !vendorProfile) {
-    router.push('/vendor/login');
+  if (isUserLoading || isProfileLoading || !vendorProfile) {
     return <LoadingSpinner />;
   }
 
@@ -128,7 +135,7 @@ export default function VendorProfilePage() {
           <ArrowLeft />
         </Button>
         <h2 className="text-white text-lg font-bold leading-tight flex-1 text-center">Profile Settings</h2>
-        <Button variant="link" onClick={form.handleSubmit(onSubmit)} className="text-primary font-bold text-sm uppercase tracking-wider hover:text-white transition-colors" disabled={loading}>
+        <Button variant="link" onClick={form.handleSubmit(onSubmit)} className="text-primary font-bold text-sm uppercase tracking-wider hover:text-white transition-colors" disabled={true}>
           {loading ? 'Saving...' : 'Save'}
         </Button>
       </header>
@@ -156,12 +163,12 @@ export default function VendorProfilePage() {
                  <div className="bg-surface-dark rounded-xl border border-white/5 overflow-hidden">
                     <div className="p-4 border-b border-white/5">
                         <Label className="block text-xs font-medium text-white/60 mb-1">Restaurant Name</Label>
-                        <Controller name="name" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} />} />
+                        <Controller name="name" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} disabled={true} />} />
                         {form.formState.errors.name && <FormMessage>{form.formState.errors.name.message}</FormMessage>}
                     </div>
                      <div className="p-4 border-b border-white/5">
                         <Label className="block text-xs font-medium text-white/60 mb-1">Description</Label>
-                         <Controller name="description" control={form.control} render={({ field }) => <Textarea className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm resize-none h-auto" rows={2} {...field} />} />
+                         <Controller name="description" control={form.control} render={({ field }) => <Textarea className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm resize-none h-auto" rows={2} {...field} disabled={true} />} />
                          {form.formState.errors.description && <FormMessage>{form.formState.errors.description.message}</FormMessage>}
                     </div>
                     <div className="p-4">
@@ -169,7 +176,7 @@ export default function VendorProfilePage() {
                         <div className="flex flex-wrap gap-2 mt-2">
                             <span className="px-3 py-1 rounded-full bg-surface-highlight text-white text-xs border border-white/10 flex items-center gap-1">Italian <X className="h-3 w-3 cursor-pointer"/></span>
                             <span className="px-3 py-1 rounded-full bg-surface-highlight text-white text-xs border border-white/10 flex items-center gap-1">Pizza <X className="h-3 w-3 cursor-pointer"/></span>
-                            <Button type="button" variant="outline" size="sm" className="h-auto text-xs px-3 py-1 rounded-full border-primary text-primary hover:bg-primary hover:text-white transition-colors">+ Add</Button>
+                            <Button type="button" variant="outline" size="sm" className="h-auto text-xs px-3 py-1 rounded-full border-primary text-primary hover:bg-primary hover:text-white transition-colors" disabled={true}>+ Add</Button>
                         </div>
                     </div>
                  </div>
@@ -182,7 +189,7 @@ export default function VendorProfilePage() {
                         <Phone className="text-white/40"/>
                         <div className="flex-1">
                             <Label className="block text-xs font-medium text-white/60">Phone Number</Label>
-                            <Controller name="phoneNumber" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" type="tel" {...field} />} />
+                            <Controller name="phoneNumber" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" type="tel" {...field} disabled={true} />} />
                             {form.formState.errors.phoneNumber && <FormMessage>{form.formState.errors.phoneNumber.message}</FormMessage>}
                         </div>
                     </div>
@@ -197,7 +204,7 @@ export default function VendorProfilePage() {
                          <MapPin className="text-white/40"/>
                          <div className="flex-1">
                             <Label className="block text-xs font-medium text-white/60">Address</Label>
-                            <Controller name="address" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} />} />
+                            <Controller name="address" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} disabled={true} />} />
                              {form.formState.errors.address && <FormMessage>{form.formState.errors.address.message}</FormMessage>}
                         </div>
                         <LocateFixed className="text-primary cursor-pointer text-lg"/>
@@ -213,13 +220,13 @@ export default function VendorProfilePage() {
                             <p className="text-white text-sm font-medium">Open for Orders</p>
                             <p className="text-white/40 text-xs">When off, your store won't appear in search.</p>
                          </div>
-                         <Controller name="isOpen" control={form.control} render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} />} />
+                         <Controller name="isOpen" control={form.control} render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} disabled={true} />} />
                     </div>
                 </div>
             </section>
 
              <section className="mt-4">
-                <Button variant="destructive" type="button" className="w-full bg-red-900/10 text-red-500 font-bold text-sm py-4 rounded-xl hover:bg-red-900/20 transition-colors flex items-center justify-center gap-2">
+                <Button variant="destructive" type="button" className="w-full bg-red-900/10 text-red-500 font-bold text-sm py-4 rounded-xl hover:bg-red-900/20 transition-colors flex items-center justify-center gap-2" disabled={true}>
                     <LogOut/> Log Out
                 </Button>
             </section>

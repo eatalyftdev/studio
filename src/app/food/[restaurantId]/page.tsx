@@ -12,8 +12,9 @@ import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Star, Plus, Minus, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import LoadingSpinner from '@/components/loading-spinner';
 
 // Define types based on backend.json
 type MenuItem = {
@@ -53,6 +54,12 @@ export default function RestaurantMenuPage() {
   const { data: restaurant, isLoading: isRestaurantLoading } = useDoc<Restaurant>(restaurantRef);
   const restaurantImage = PlaceHolderImages.find((img) => img.id === restaurantId);
 
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
+
   const addToCart = (item: MenuItem) => {
     setCart((prevCart) => {
       const existingItem = prevCart.find((cartItem) => cartItem.id === item.id);
@@ -88,14 +95,10 @@ export default function RestaurantMenuPage() {
     router.push(`/checkout?cart=${encodeURIComponent(cartData)}`);
   };
 
-  if (isUserLoading || isRestaurantLoading) {
-    return null;
+  if (isUserLoading || isRestaurantLoading || !user) {
+    return <LoadingSpinner />;
   }
 
-  if (!user) {
-    router.push('/login');
-    return null;
-  }
 
   if (!restaurant) {
     return (

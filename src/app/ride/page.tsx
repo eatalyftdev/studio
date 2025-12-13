@@ -75,6 +75,12 @@ function RidePageContent() {
   });
 
   useEffect(() => {
+    if (!isUserLoading && !user) {
+        router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
+
+  useEffect(() => {
     if (location) {
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location }, (results, status) => {
@@ -100,14 +106,10 @@ function RidePageContent() {
     }
   }, [pickupValue, dropoffValue]);
 
-  if (isUserLoading) {
+  if (isUserLoading || !user) {
     return <LoadingSpinner />;
   }
 
-  if (!user) {
-    router.push('/login');
-    return <LoadingSpinner />;
-  }
     
   const onSubmit = async (data: RideFormValue) => {
     setLoading(true);

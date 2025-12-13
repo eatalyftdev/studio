@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import BottomNav from '@/components/bottom-nav';
+import { useEffect } from 'react';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const services = [
   { icon: Car, title: 'Book a Ride', href: '/ride', description: 'Quick and reliable rides' },
@@ -51,13 +53,14 @@ export default function ServicesPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
 
-  if (isUserLoading) {
-    return null;
-  }
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
 
-  if (!user) {
-    router.push('/login');
-    return null;
+  if (isUserLoading || !user) {
+    return <LoadingSpinner />;
   }
 
   return (

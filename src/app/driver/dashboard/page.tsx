@@ -42,7 +42,7 @@ import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 const chartData = [
     { month: "Jan", earnings: 186 },
@@ -76,6 +76,7 @@ export default function DriverDashboardPage() {
     const firestore = useFirestore();
     const router = useRouter();
     const { toast } = useToast();
+    const [isDriver, setIsDriver] = useState<boolean | null>(null);
 
     const driverProfileRef = useMemoFirebase(() => {
         if (!firestore || !user) return null;
@@ -85,16 +86,25 @@ export default function DriverDashboardPage() {
     const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
 
     useEffect(() => {
-        if (isUserLoading || isDriverLoading) return;
+        if (isUserLoading) return;
         if (!user) {
             router.replace('/login');
             return;
         }
-        if (!driver) {
-            router.replace('/dashboard'); // Not a driver, send to user dashboard
-            return;
-        }
-    }, [user, driver, isUserLoading, isDriverLoading, router]);
+
+        const checkRoleAndRedirect = async () => {
+            if (!firestore) return;
+            const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
+            if (driverDoc.exists()) {
+                setIsDriver(true);
+            } else {
+                setIsDriver(false);
+                router.replace('/dashboard'); // Not a driver, send to user dashboard
+            }
+        };
+        checkRoleAndRedirect();
+
+    }, [user, isUserLoading, firestore, router]);
 
     const handleStatusChange = (isOnline: boolean) => {
         if (!driverProfileRef) return;
@@ -108,17 +118,12 @@ export default function DriverDashboardPage() {
     // Hardcoded rideId for demonstration. In a real app, this would come from a query of active ride requests.
     const mockRideId = 'ride-1';
 
-    if (isUserLoading || isDriverLoading) {
-        return <LoadingSpinner />;
-    }
-
-    if (!user) {
-        router.push('/login');
+    if (isUserLoading || isDriverLoading || isDriver === null) {
         return <LoadingSpinner />;
     }
     
     // Fallback if driver doc doesn't exist for some reason
-    if (!driver) {
+    if (!driver || !isDriver) {
         // The useEffect above will handle redirection
         return <LoadingSpinner />;
     }

@@ -31,6 +31,7 @@ import BottomNav from '@/components/bottom-nav';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
 import { useGeolocation } from '@/hooks/use-geolocation';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const deals = [
   {
@@ -74,12 +75,18 @@ const hotels = [
 
 export default function TravelPage() {
   const router = useRouter();
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
   const [activeTab, setActiveTab] = useState('Flights');
   const [tripType, setTripType] = useState('Round Trip');
   const [stayType, setStayType] = useState('All Stays');
   const { location } = useGeolocation();
   const [address, setAddress] = useState('Locating...');
+
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
 
   useEffect(() => {
     if (location) {
@@ -94,9 +101,8 @@ export default function TravelPage() {
     }
   }, [location]);
 
-  if (!user) {
-    router.push('/login');
-    return null;
+  if (isUserLoading || !user) {
+    return <LoadingSpinner />;
   }
 
   const getInitials = (displayName: string | null) => {

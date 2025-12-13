@@ -12,6 +12,7 @@ import { ArrowLeft, History, Mail, Package, ShieldCheck, Search, MapPin, LocateF
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
 import { useGeolocation } from '@/hooks/use-geolocation';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const packageSizes = [
     { id: 'small', label: 'Small', description: 'Docs', icon: Mail },
@@ -35,6 +36,12 @@ export default function ParcelPage() {
   const [selectedSpeed, setSelectedSpeed] = useState('express');
 
   useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [isUserLoading, user, router]);
+
+  useEffect(() => {
     if (location) {
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location }, (results, status) => {
@@ -48,13 +55,8 @@ export default function ParcelPage() {
   }, [location]);
 
 
-  if (isUserLoading) {
-    return null;
-  }
-
-  if (!user) {
-    router.push('/login');
-    return null;
+  if (isUserLoading || !user) {
+    return <LoadingSpinner />;
   }
 
   const selectedDelivery = deliverySpeeds.find(s => s.id === selectedSpeed);
