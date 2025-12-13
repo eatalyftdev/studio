@@ -47,9 +47,9 @@ const paymentMethods = [
 ]
 
 const savedPlaces = [
-    { label: 'Home', icon: Home },
-    { label: 'Work', icon: Work },
-    { label: 'Saved', icon: Star },
+    { label: 'Home', icon: Home, disabled: true },
+    { label: 'Work', icon: Work, disabled: true },
+    { label: 'Saved', icon: Star, disabled: true },
 ]
 
 function RidePageContent() {
@@ -235,7 +235,7 @@ function RidePageContent() {
             <div className="absolute bottom-0 left-0 w-full z-20 flex flex-col pointer-events-auto">
                 <div className="flex gap-3 px-4 pb-4 overflow-x-auto no-scrollbar">
                     {savedPlaces.map(place => (
-                        <Button key={place.label} variant="ghost" className="flex items-center gap-2 bg-surface-dark/90 backdrop-blur-md px-4 py-2.5 rounded-full border border-white/10 shadow-lg active:scale-95 transition-transform shrink-0 h-auto">
+                        <Button key={place.label} variant="ghost" className="flex items-center gap-2 bg-surface-dark/90 backdrop-blur-md px-4 py-2.5 rounded-full border border-white/10 shadow-lg active:scale-95 transition-transform shrink-0 h-auto" disabled={place.disabled}>
                             <place.icon className="text-primary text-[18px]"/>
                             <span className="text-sm font-medium">{place.label}</span>
                         </Button>

@@ -111,8 +111,8 @@ export default function VendorDashboardPage() {
         )
     }
 
-    const filteredOrders = orders?.filter(o => o.id !== 'init') || [];
-    const filteredReviews = reviews?.filter(r => r.id !== 'init') || [];
+    const filteredOrders = orders?.filter(o => o.id !== '_init') || [];
+    const filteredReviews = reviews?.filter(r => r.id !== '_init') || [];
 
   return (
     <div className="relative flex h-auto min-h-screen w-full flex-col bg-background-dark font-display overflow-x-hidden text-white">
@@ -157,7 +157,7 @@ export default function VendorDashboardPage() {
         <section>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-white tracking-light text-xl font-bold leading-tight">Overview Today</h2>
-            <Button variant="link" className="text-xs font-bold uppercase tracking-wider text-primary hover:text-white transition-colors">View Report</Button>
+            <Button variant="link" className="text-xs font-bold uppercase tracking-wider text-primary hover:text-white transition-colors" disabled>View Report</Button>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Card className="col-span-2 p-5 bg-gradient-to-br from-surface-highlight to-surface-dark border border-white/5 relative overflow-hidden group">
@@ -221,7 +221,7 @@ export default function VendorDashboardPage() {
         <section>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-white tracking-light text-xl font-bold leading-tight">Top Menu Items</h2>
-            <Button variant="link" className="text-xs font-bold text-primary uppercase tracking-wider hover:text-white transition-colors">Manage Menu</Button>
+            <Button variant="link" className="text-xs font-bold text-primary uppercase tracking-wider hover:text-white transition-colors" disabled>Manage Menu</Button>
           </div>
           <div className="flex overflow-x-auto gap-4 pb-4 -mx-4 px-4 scrollbar-hide">
             {mockMenu.map(item => (
@@ -264,7 +264,7 @@ export default function VendorDashboardPage() {
                             </div>
                         </div>
                          <p className="text-white/80 text-sm italic mb-3">"{review.comment}"</p>
-                        <Button variant="link" size="sm" className="text-xs font-bold text-primary p-0">
+                        <Button variant="link" size="sm" className="text-xs font-bold text-primary p-0" disabled>
                             <Reply className="mr-1 h-3 w-3"/> Reply
                         </Button>
                     </div>

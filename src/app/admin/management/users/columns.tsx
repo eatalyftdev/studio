@@ -117,13 +117,13 @@ export const columns: ColumnDef<User>[] = [
               Copy user ID
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>View details</DropdownMenuItem>
-            <DropdownMenuItem>Edit user</DropdownMenuItem>
+            <DropdownMenuItem disabled>View details</DropdownMenuItem>
+            <DropdownMenuItem disabled>Edit user</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive">
+            <DropdownMenuItem className="text-destructive" disabled>
               Delete user
             </DropdownMenuItem>
-             <DropdownMenuItem className="text-yellow-600">
+             <DropdownMenuItem className="text-yellow-600" disabled>
               Ban user
             </DropdownMenuItem>
           </DropdownMenuContent>

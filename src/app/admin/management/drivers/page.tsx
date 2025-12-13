@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useCollection, useFirestore, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
-import { collection, query, doc } from 'firebase/firestore';
+import { collection, query, doc, deleteDoc } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, ArrowUpDown } from 'lucide-react';
@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
-import { DataTable } from './data-table'; // Re-using the user data-table component
+import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 
@@ -112,8 +112,8 @@ const getColumns = (
               {driver.isVerified ? 'Un-verify Driver' : 'Verify Driver'}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>View Details</DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive" onClick={() => deleteDriver(driver.id)}>
+            <DropdownMenuItem disabled>View Details</DropdownMenuItem>
+            <DropdownMenuItem className="text-destructive" disabled onClick={() => deleteDriver(driver.id)}>
               Delete Driver
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -76,14 +76,14 @@ export default function ProfilePage() {
   const accountItems = [
     { label: 'Payment Methods', href: '/profile/wallet', icon: CreditCard, detail: 'Visa ending in 4242' },
     { label: 'Order History', href: '/profile/history', icon: History, detail: null },
-    { label: 'Saved Places', href: '#', icon: Map, detail: null },
-    { label: 'KYC Verification', href: '#', icon: Badge, detail: 'Action Required', detailColor: 'text-primary' },
+    { label: 'Saved Places', href: '#', icon: Map, detail: null, disabled: true },
+    { label: 'KYC Verification', href: '#', icon: Badge, detail: 'Action Required', detailColor: 'text-primary', disabled: true },
   ];
   
   const preferencesItems = [
     { type: 'toggle', label: 'Push Notifications', icon: Bell },
     { type: 'toggle', label: 'Dark Mode', icon: Moon },
-    { type: 'link', label: 'Security & FaceID', href: '#', icon: 'lock' },
+    { type: 'link', label: 'Security & FaceID', href: '#', icon: 'lock', disabled: true },
   ];
 
   return (
@@ -147,8 +147,8 @@ export default function ProfilePage() {
               <Card className="p-0 overflow-hidden">
                 <div className="divide-y divide-border">
                   {accountItems.map((item, index) => (
-                    <Link key={index} href={item.href}>
-                      <div className="flex items-center gap-4 p-4 hover:bg-accent cursor-pointer">
+                    <Link key={index} href={item.disabled ? '#' : item.href} aria-disabled={item.disabled} tabIndex={item.disabled ? -1 : undefined}>
+                      <div className="flex items-center gap-4 p-4 hover:bg-accent cursor-pointer aria-disabled:pointer-events-none aria-disabled:opacity-50">
                         <div className="flex items-center justify-center rounded-lg bg-secondary text-foreground shrink-0 size-10">
                           <item.icon className="h-5 w-5"/>
                         </div>
@@ -184,8 +184,8 @@ export default function ProfilePage() {
                      </div>
                      <Switch checked={isDarkTheme} onCheckedChange={toggleTheme}/>
                    </div>
-                    <Link href="#">
-                      <div className="flex items-center gap-4 p-4 hover:bg-accent cursor-pointer">
+                    <Link href="#" aria-disabled={true} tabIndex={-1}>
+                      <div className="flex items-center gap-4 p-4 hover:bg-accent cursor-pointer aria-disabled:pointer-events-none aria-disabled:opacity-50">
                         <div className="flex items-center justify-center rounded-lg bg-secondary text-foreground shrink-0 size-10">
                           <Wallet className="h-5 w-5"/>
                         </div>
@@ -201,7 +201,7 @@ export default function ProfilePage() {
 
             <div className="flex flex-col gap-4 py-4 items-center">
               <Button onClick={handleLogout} variant="secondary" className="w-full">Log Out</Button>
-              <Link href="#" className="text-sm text-muted-foreground hover:text-primary">Delete Account</Link>
+              <button disabled className="text-sm text-muted-foreground hover:text-primary disabled:opacity-50">Delete Account</button>
               <p className="text-xs text-muted-foreground/50 mt-2">EATALYFT v2.4.0</p>
             </div>
 
