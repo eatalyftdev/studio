@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -10,6 +11,15 @@ import {
   TrendingUp,
   Plus,
   Menu,
+  Reply,
+  MoreVertical,
+  Flag,
+  Edit,
+  ThumbsUp,
+  X,
+  Sort,
+  Settings2,
+  Expand,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -42,12 +52,24 @@ type Review = {
     userName: string;
     rating: number;
     comment: string;
+    createdAt?: any;
+    userAvatar?: string;
+    item?: string;
+    isReply?: boolean;
+    replyContent?: string;
 };
 
 const mockMenu = [
     { id: 'item-3a', name: 'Margherita Pizza', category: 'Main Course', price: 18.00, inStock: true, imageUrl: "https://images.unsplash.com/photo-1598023696416-0193a0bcd302?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxtYXJnaGVyaXRhJTIwcGl6emF8ZW58MHx8fHwxNzY1MzQyODcwfDA&ixlib=rb-4.1.0&q=80&w=1080" },
     { id: 'item-1b', name: 'BBQ Ribs', category: 'Main Course', price: 24.00, inStock: false, imageUrl: "https://images.unsplash.com/photo-1544025162-d76694265947?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxiYnElMjByaWJzfGVufDB8fHx8MTc2NjM5NDg1N3ww&ixlib=rb-4.1.0&q=80&w=1080" },
     { id: 'item-1c', name: 'Gelato', category: 'Dessert', price: 8.00, inStock: true, imageUrl: "https://images.unsplash.com/photo-1570197788417-0e82375c934d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHx2YW5pbGxhJTIwaWNlJTIwY3JlYW18ZW58MHx8fHwxNzY2Mzk0ODg2fDA&ixlib=rb-4.1.0&q=80&w=1080" }
+];
+
+const mockReviews: Review[] = [
+    { id: '1', userName: 'Emily R.', rating: 5, comment: "Absolutely obsessed with the Tiramisu! The delivery was faster than expected and the packaging kept everything perfect. Will definitely be a regular. 🍝🍷", createdAt: { toDate: () => new Date() }, userAvatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAXpKVcZ15ut7B8vw3nVyQSws4co-jZct_Qe-se8Z1ycn8sxveCTXDgqF-8htb7JkhlOu1zsGdZO2VhflU8yBEBgWDWf7ZMtYaWGPrQ0yBBlTewa-pFR8YDH2l4hDtaT6JHM0hKL-9NvL8Dv7qq9Pn5SZo8LX9cmQSfk2LsVgc0Lp_ok2Z2HiF5SmfpOX7A2v-qI9JMqiVFvYBC-6ZHYM_Vx19i8urMyrn-r6w8VxTtIU_V1nguR-2HtJXR6DrcIsRUeS3WEAD8ZA' },
+    { id: '2', userName: 'John D.', rating: 4, comment: "The Margherita Pizza was good, but slightly cold when it arrived. The crust was perfect though! Maybe consider insulated bags for longer trips?", createdAt: { toDate: () => new Date(Date.now() - 86400000) }, isReply: true, replyContent: "Hi John, thank you for the feedback! We apologize for the temperature issue. We're upgrading our delivery bags this week to ensure piping hot pizza every time. Hope you try us again!" },
+    { id: '3', userName: 'Marcus K.', rating: 2, comment: 'Portion size was very small for the price. I ordered the "Large" pasta but it looked like an appetizer. Disappointed given the hype.', createdAt: { toDate: () => new Date(Date.now() - 172800000) } },
+    { id: '4', userName: 'Sarah L.', rating: 5, comment: 'Best risotto in town!', item: 'Risotto ai Funghi', createdAt: { toDate: () => new Date(Date.now() - 259200000) } }
 ];
 
 
@@ -66,14 +88,12 @@ export default function VendorDashboardPage() {
         return query(collection(firestore, 'vendors', user.uid, 'food_orders'));
     }, [user, firestore]);
     
-    const reviewQuery = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
-        return query(collection(firestore, 'vendors', user.uid, 'reviews'));
-    }, [user, firestore]);
+    // Using mock reviews for now
+    const reviews = mockReviews;
+    const areReviewsLoading = false;
 
     const { data: vendor, isLoading: isVendorLoading } = useDoc<Vendor>(vendorRef);
     const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
-    const { data: reviews, isLoading: areReviewsLoading } = useCollection<Review>(reviewQuery);
     
     const isLoading = isUserLoading || isVendorLoading;
     
@@ -244,15 +264,90 @@ export default function VendorDashboardPage() {
           
            <TabsContent value="reviews">
               <section>
-                 <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-white tracking-light text-xl font-bold leading-tight">Customer Feedback</h2>
-                </div>
-                 {areReviewsLoading ? <p>Loading reviews...</p> : (
-                    <div className="text-center py-8 bg-surface-dark rounded-xl border border-dashed border-white/10">
-                        <p className="text-muted-foreground">Review management coming soon.</p>
+                <div className="bg-surface-dark rounded-xl p-5 border border-white/5 shadow-lg shadow-black/10">
+                    <div className="flex items-start justify-between">
+                        <div className="flex flex-col">
+                            <h3 className="text-white text-lg font-bold mb-1">Overall Rating</h3>
+                            <div className="flex items-end gap-2">
+                                <span className="text-5xl font-bold text-white tracking-tighter">4.9</span>
+                                <div className="flex flex-col mb-1.5">
+                                <div className="flex text-yellow-500 text-lg mb-0.5">
+                                    <Star className="fill-current" />
+                                    <Star className="fill-current" />
+                                    <Star className="fill-current" />
+                                    <Star className="fill-current" />
+                                    <Star className="fill-current" />
+                                </div>
+                                <span className="text-white/40 text-xs font-medium">142 Reviews</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex-1 max-w-[160px] flex flex-col gap-1.5 pt-1">
+                            <RatingBar rating={5} percentage={85} />
+                            <RatingBar rating={4} percentage={10} />
+                            <RatingBar rating={3} percentage={3} />
+                            <RatingBar rating={2} percentage={1} />
+                            <RatingBar rating={1} percentage={1} />
+                        </div>
                     </div>
-                 )}
-              </section>
+                </div>
+            </section>
+             <section className="sticky top-[145px] z-20 -mx-4 px-4 py-2 bg-background-dark/95 backdrop-blur-sm">
+                <div className="flex items-center gap-3 overflow-x-auto scrollbar-hide pb-2">
+                    <Button variant="secondary" size="icon" className="shrink-0 rounded-lg bg-surface-dark border-white/10 text-white"><Settings2 /></Button>
+                    <Button className="shrink-0 rounded-lg">All Reviews</Button>
+                    <Button variant="secondary" className="shrink-0 whitespace-nowrap rounded-lg">Unreplied <span className="bg-red-500/20 text-primary text-[10px] font-bold px-1.5 py-0.5 rounded ml-1">3</span></Button>
+                    <Button variant="secondary" className="shrink-0 rounded-lg">5 Stars</Button>
+                </div>
+                <div className="flex items-center justify-between mt-2 px-1">
+                    <p className="text-white/40 text-xs font-medium uppercase tracking-wider">Sorted by: <span className="text-white">Newest First</span></p>
+                    <Sort className="text-white/40 text-lg" />
+                </div>
+            </section>
+
+             <section className="flex flex-col gap-4">
+                {reviews.map(review => (
+                    <Card key={review.id} className="bg-surface-dark p-5 border border-white/5">
+                        <div className="flex items-start justify-between mb-3">
+                            <div className="flex items-center gap-3">
+                                <Avatar className="w-10 h-10 border border-white/10">
+                                    <AvatarImage src={review.userAvatar} />
+                                    <AvatarFallback>{review.userName.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <div>
+                                    <h4 className="text-white font-bold text-sm">{review.userName}</h4>
+                                    <span className="text-[10px] text-white/40">Verified Order • {review.createdAt?.toDate().toLocaleDateString()}</span>
+                                </div>
+                            </div>
+                             <div className="bg-surface-highlight px-2 py-1 rounded-md border border-white/5 flex text-yellow-500 text-xs">
+                                {Array.from({length: 5}).map((_, i) => <Star key={i} className={i < review.rating ? 'fill-current' : 'text-white/20'} />)}
+                            </div>
+                        </div>
+                        <p className="text-white/90 text-sm leading-relaxed mb-4">{review.comment}</p>
+                        {review.item && <div className="flex gap-2 mb-4"><span className="text-[10px] px-2 py-1 rounded bg-white/5 text-white/60">{review.item}</span></div>}
+                        
+                        {review.isReply ? (
+                             <div className="bg-surface-highlight/50 rounded-lg p-3 mb-4 border-l-2 border-primary">
+                                <div className="flex items-center justify-between mb-1">
+                                    <span className="text-primary text-xs font-bold uppercase tracking-wider flex items-center gap-1"><Utensils className="text-sm"/> You replied</span>
+                                    <span className="text-[10px] text-white/30">Yesterday</span>
+                                </div>
+                                <p className="text-white/70 text-xs italic">"{review.replyContent}"</p>
+                            </div>
+                        ) : null}
+
+                        <div className="flex items-center gap-3 border-t border-white/5 pt-3">
+                            <Button variant={review.isReply ? 'ghost' : 'default'} size="sm" className="flex-1 text-xs">
+                                <Reply className="mr-2"/>{review.isReply ? 'Edit Reply' : 'Reply Now'}
+                            </Button>
+                            <Button variant="ghost" size="icon" className="text-white/40 hover:text-white"><MoreVertical/></Button>
+                        </div>
+                    </Card>
+                ))}
+            </section>
+            <div className="flex justify-center mt-4">
+                <Button variant="link" className="text-xs font-bold text-white/40 uppercase tracking-wider hover:text-white"><Expand className="mr-2"/>Load More</Button>
+            </div>
            </TabsContent>
         </main>
       </Tabs>
@@ -267,6 +362,10 @@ export default function VendorDashboardPage() {
 const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}) => (
     <div className="flex items-center gap-2 text-xs text-white/60">
       <span className="w-2 font-bold">{rating}</span>
-      <Progress value={percentage} className="h-1.5 flex-1 bg-white/10" />
+      <Progress value={percentage} indicatorClassName={
+          percentage > 80 ? "bg-primary" :
+          percentage > 20 ? "bg-yellow-500" :
+          "bg-red-700"
+      } className="h-1.5 flex-1 bg-white/10" />
     </div>
   );

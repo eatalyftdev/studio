@@ -80,13 +80,10 @@ service cloud.firestore {
       allow get, list: if true;
 
       allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
-
-      allow update: if isVendorOwner(vendorId) || isAdmin();
       
       // Allow admin to update verification status, but vendor cannot.
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isVerified']) && isAdmin();
       allow update: if isVendorOwner(vendorId) && !request.resource.data.diff(resource.data).affectedKeys().has('isVerified');
-
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isVerified']) && isAdmin();
 
       allow delete: if isAdmin() || isVendorOwner(vendorId);
 

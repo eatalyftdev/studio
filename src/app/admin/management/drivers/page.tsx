@@ -114,7 +114,7 @@ const getColumns = (
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem disabled>View Details</DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive" disabled onClick={() => deleteDriver(driver.id)}>
+            <DropdownMenuItem className="text-destructive" onClick={() => deleteDriver(driver.id)}>
               Delete Driver
             </DropdownMenuItem>
           </DropdownMenuContent>
