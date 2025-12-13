@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BarChart,
   Receipt,
@@ -8,31 +8,27 @@ import {
   Star,
   Users,
   TrendingUp,
-  CheckCircle,
   Plus,
   Menu,
-  Bell,
-  Edit,
-  Reply,
-  AlertCircle,
   MoreVertical,
   Flag,
-  ChevronDown,
-  SlidersHorizontal,
   ArrowUpDown,
+  SlidersHorizontal,
+  Edit,
+  Reply,
+  ChevronDown,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, collectionGroup, limit } from 'firebase/firestore';
-import Link from 'next/link';
+import { collection, query, where, doc, collectionGroup } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
+import { VendorBottomNav } from '@/components/vendor/vendor-bottom-nav';
 
 type Vendor = {
   id: string;
@@ -43,9 +39,9 @@ type Vendor = {
 type Order = {
   id: string;
   userId: string;
-  totalAmount: number;
+  totalAmount?: number;
   status: 'pending' | 'preparing' | 'ready' | 'out for delivery' | 'delivered';
-  items: { name: string; quantity: number }[];
+  items?: { name: string; quantity: number }[];
   customerName?: string; // Assume we'll fetch this
 };
 
@@ -108,7 +104,6 @@ const mockReviews = [
   },
 ];
 
-
 const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}) => (
   <div className="flex items-center gap-2 text-xs text-white/60">
     <span className="w-2 font-bold">{rating}</span>
@@ -116,20 +111,11 @@ const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}
   </div>
 );
 
-
-const tabs = [
-    { label: 'Analytics', icon: BarChart, href: '#' },
-    { label: 'Orders', icon: Receipt, href: '#' },
-    { label: 'Menu', icon: Utensils, href: '#' },
-    { label: 'Reviews', icon: Star, href: '#' },
-    { label: 'Customers', icon: Users, href: '#' },
-];
-
-
 export default function VendorDashboardPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
+    const [activeTab, setActiveTab] = useState('Analytics');
 
     const vendorRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -143,17 +129,17 @@ export default function VendorDashboardPage() {
     
     const reviewQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'vendors', user.uid, 'reviews'), limit(1));
+        return query(collection(firestore, 'vendors', user.uid, 'reviews'));
     }, [user, firestore]);
 
     const { data: vendor, isLoading: isVendorLoading } = useDoc<Vendor>(vendorRef);
     const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
     const { data: reviews, isLoading: areReviewsLoading } = useCollection<Review>(reviewQuery);
     
-    const isLoading = isUserLoading || isVendorLoading || areOrdersLoading || areReviewsLoading;
+    const isLoading = isUserLoading || isVendorLoading;
     
     if (isLoading) {
-        return <div className="flex items-center justify-center min-h-screen">Loading dashboard...</div>;
+        return <LoadingSpinner />;
     }
 
     if (!user) {
@@ -164,7 +150,6 @@ export default function VendorDashboardPage() {
     if (!vendor && !isVendorLoading) {
         return (
             <div className="flex flex-col items-center justify-center min-h-screen p-4 text-center">
-                <AlertCircle className="w-12 h-12 text-destructive mb-4" />
                 <h1 className="text-2xl font-bold">Vendor Profile Not Found</h1>
                 <p className="text-muted-foreground mt-2">We couldn't find a vendor profile associated with your account. Please contact support.</p>
                 <Button onClick={() => router.push('/contact')} className="mt-6">Contact Support</Button>
@@ -173,7 +158,6 @@ export default function VendorDashboardPage() {
     }
 
     const filteredOrders = orders?.filter(o => o.id !== '_init') || [];
-    const filteredReviews = reviews?.filter(r => r.id !== '_init') || [];
 
   return (
     <div className="relative flex h-auto min-h-screen w-full flex-col bg-background-dark font-display overflow-x-hidden text-white">
@@ -203,18 +187,9 @@ export default function VendorDashboardPage() {
         </div>
       </header>
       
-      <Tabs defaultValue="Analytics" className="sticky top-[73px] z-30">
-        <TabsList className="bg-background-dark border-b border-[#683131] rounded-none h-auto p-0 justify-start overflow-x-auto scrollbar-hide">
-            {tabs.map(tab => (
-                <TabsTrigger key={tab.label} value={tab.label} className="flex-col min-w-[100px] h-auto data-[state=active]:border-b-primary data-[state=active]:text-white data-[state=active]:bg-transparent text-[#cb9090] border-b-[3px] border-b-transparent rounded-none py-3 px-2 hover:text-white transition-colors">
-                    <tab.icon className="text-[20px] mb-1"/>
-                    <p className="text-xs font-bold uppercase tracking-wider">{tab.label}</p>
-                </TabsTrigger>
-            ))}
-        </TabsList>
-      
-        <main className="flex-1 flex flex-col gap-6 p-4 pb-24">
-            <TabsContent value="Analytics">
+      <main className="flex-1 flex flex-col gap-6 p-4 pb-24">
+        {activeTab === 'Analytics' && (
+            <>
                 <section>
                 <div className="flex items-center justify-between mb-4">
                     <h2 className="text-white tracking-light text-xl font-bold leading-tight">Overview Today</h2>
@@ -251,7 +226,7 @@ export default function VendorDashboardPage() {
                     <div className="flex items-center justify-between mb-3">
                         <h2 className="text-white tracking-light text-xl font-bold leading-tight">Live Orders</h2>
                     </div>
-                    {filteredOrders.length > 0 ? (
+                    {areOrdersLoading ? <p>Loading orders...</p> : filteredOrders.length > 0 ? (
                         <div className="flex flex-col gap-3">
                             {filteredOrders.map(order => (
                                 <Card key={order.id} className="bg-surface-dark p-4 border border-white/5">
@@ -305,63 +280,39 @@ export default function VendorDashboardPage() {
                     ))}
                 </div>
                 </section>
-
-                <section className="grid grid-cols-1 gap-4">
-                    <div>
-                        <div className="flex items-center justify-between mb-3">
-                            <h2 className="text-white tracking-light text-xl font-bold leading-tight">Latest Review</h2>
-                        </div>
-                        {filteredReviews.length > 0 ? filteredReviews.map(review => (
-                            <div key={review.id} className="bg-surface-dark p-4 rounded-xl border border-white/5">
-                                <div className="flex items-center justify-between mb-2">
-                                    <div className="flex items-center gap-2">
-                                        <Avatar className="w-8 h-8">
-                                            <AvatarFallback>{review.userName[0]}</AvatarFallback>
-                                        </Avatar>
-                                        <p className="text-sm font-bold text-white">{review.userName}</p>
-                                    </div>
-                                    <div className="flex text-yellow-500 text-[10px]">
-                                        {Array.from({length: 5}).map((_, i) => <Star key={i} className={`h-4 w-4 ${i < review.rating ? 'fill-current' : ''}`}/>)}
+            </>
+        )}
+        
+        {activeTab === 'Reviews' && (
+            <>
+                <section>
+                    <div className="bg-surface-dark rounded-xl p-5 border border-white/5 shadow-lg shadow-black/10">
+                        <div className="flex items-start justify-between">
+                            <div className="flex flex-col">
+                                <h3 className="text-white text-lg font-bold mb-1">Overall Rating</h3>
+                                <div className="flex items-end gap-2">
+                                    <span className="text-5xl font-bold text-white tracking-tighter">4.9</span>
+                                    <div className="flex flex-col mb-1.5">
+                                        <div className="flex text-yellow-500 mb-0.5">
+                                            {[...Array(5)].map((_, i) => (
+                                            <Star key={i} className={cn('w-5 h-5', i < 4 ? 'fill-current' : '', i === 4 ? 'fill-yellow-500/50' : '')} />
+                                            ))}
+                                        </div>
+                                        <span className="text-white/40 text-xs font-medium">142 Reviews</span>
                                     </div>
                                 </div>
-                                <p className="text-white/80 text-sm italic mb-3">"{review.comment}"</p>
-                                <Button variant="link" size="sm" className="text-xs font-bold text-primary p-0" disabled>
-                                    <Reply className="mr-1 h-3 w-3"/> Reply
-                                </Button>
                             </div>
-                        )) : <p className="text-center text-sm text-muted-foreground">No reviews yet.</p>}
+                            <div className="flex-1 max-w-[160px] flex flex-col gap-1.5 pt-1">
+                                <RatingBar rating={5} percentage={85} />
+                                <RatingBar rating={4} percentage={10} />
+                                <RatingBar rating={3} percentage={3} />
+                                <RatingBar rating={2} percentage={1} />
+                                <RatingBar rating={1} percentage={1} />
+                            </div>
+                        </div>
                     </div>
                 </section>
-            </TabsContent>
-            <TabsContent value="Reviews">
-                 <section>
-                    <div className="bg-surface-dark rounded-xl p-5 border border-white/5 shadow-lg shadow-black/10">
-                    <div className="flex items-start justify-between">
-                        <div className="flex flex-col">
-                        <h3 className="text-white text-lg font-bold mb-1">Overall Rating</h3>
-                        <div className="flex items-end gap-2">
-                            <span className="text-5xl font-bold text-white tracking-tighter">4.9</span>
-                            <div className="flex flex-col mb-1.5">
-                            <div className="flex text-yellow-500 mb-0.5">
-                                {[...Array(5)].map((_, i) => (
-                                <Star key={i} className={cn('w-5 h-5', i < 4 ? 'fill-current' : '', i === 4 ? 'fill-yellow-500/50' : '')} />
-                                ))}
-                            </div>
-                            <span className="text-white/40 text-xs font-medium">142 Reviews</span>
-                            </div>
-                        </div>
-                        </div>
-                        <div className="flex-1 max-w-[160px] flex flex-col gap-1.5 pt-1">
-                            <RatingBar rating={5} percentage={85} />
-                            <RatingBar rating={4} percentage={10} />
-                            <RatingBar rating={3} percentage={3} />
-                            <RatingBar rating={2} percentage={1} />
-                            <RatingBar rating={1} percentage={1} />
-                        </div>
-                    </div>
-                    </div>
-                </section>
-                <section className="sticky top-[145px] z-20 -mx-4 px-4 py-2 bg-background-dark/95 backdrop-blur-sm">
+                <section className="sticky top-[73px] z-20 -mx-4 px-4 py-2 bg-background-dark/95 backdrop-blur-sm">
                     <div className="flex items-center gap-3 overflow-x-auto scrollbar-hide pb-2">
                         <Button variant="outline" size="icon" className="shrink-0">
                             <SlidersHorizontal />
@@ -378,7 +329,7 @@ export default function VendorDashboardPage() {
                         <ArrowUpDown className="text-white/40 h-4 w-4" />
                     </div>
                 </section>
-                 <section className="flex flex-col gap-4 mt-4">
+                <section className="flex flex-col gap-4 mt-4">
                     {mockReviews.map((review) => (
                     <article key={review.id} className={cn('bg-surface-dark rounded-xl p-5 border relative overflow-hidden', review.needsReply ? 'border-red-500/20' : 'border-white/5')}>
                         {review.needsReply && <div className="absolute top-0 right-0 w-16 h-16 bg-red-500/5 rounded-bl-full -mr-8 -mt-8"></div>}
@@ -451,11 +402,12 @@ export default function VendorDashboardPage() {
                         Load More Reviews <ChevronDown className="h-4 w-4" />
                     </Button>
                 </div>
-            </TabsContent>
-        </main>
-    </Tabs>
+            </>
+        )}
+      </main>
 
-       <Button className="fixed bottom-6 right-6 w-14 h-14 bg-primary text-white rounded-full shadow-[0_4px_20px_rgba(242,13,13,0.4)] flex items-center justify-center hover:scale-105 transition-transform z-50">
+       <VendorBottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
+       <Button className="fixed bottom-24 right-6 w-14 h-14 bg-primary text-white rounded-full shadow-[0_4px_20px_rgba(242,13,13,0.4)] flex items-center justify-center hover:scale-105 transition-transform z-50">
             <Plus className="text-2xl" />
         </Button>
     </div>
