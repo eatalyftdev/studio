@@ -36,18 +36,34 @@ export default function VendorLoginPage() {
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
+
+    if (!user.emailVerified) {
+        router.replace('/verify-email');
+        return;
+    }
+    
     const vendorDocRef = doc(firestore, 'vendors', user.uid);
     const vendorDocSnap = await getDoc(vendorDocRef);
     if (vendorDocSnap.exists()) {
-      router.push('/vendor/dashboard');
-    } else {
-      toast({
+      router.replace('/vendor/dashboard');
+      return;
+    }
+    
+    // Fallback checks for other roles
+    const adminDocRef = doc(firestore, 'admins', user.uid);
+    const adminDocSnap = await getDoc(adminDocRef);
+    if (adminDocSnap.exists()) {
+      router.replace('/admin/dashboard');
+      return;
+    }
+    
+    // If not a vendor or admin, treat as a regular user
+    router.replace('/dashboard');
+    toast({
         variant: 'destructive',
         title: 'Not a Vendor',
-        description: 'This account is not registered as a vendor.',
+        description: 'This account is not registered as a vendor. Redirecting to user dashboard.',
       });
-      auth.signOut();
-    }
   };
 
   const onSubmit = async (data: UserFormValue) => {

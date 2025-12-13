@@ -48,6 +48,7 @@ export default function DashboardPage() {
       return;
     }
     
+    // The admin user is a special case for testing and doesn't need email verification
     if (user.email !== 'admin@eatalyft.cm' && !user.emailVerified) {
       router.replace('/verify-email');
       return;
@@ -68,7 +69,7 @@ export default function DashboardPage() {
 
 
   if (isUserLoading || !user || (user.email !== 'admin@eatalyft.cm' && !user.emailVerified)) {
-    return null;
+    return <LoadingSpinner />;
   }
 
 

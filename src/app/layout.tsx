@@ -4,10 +4,11 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
-import { FirebaseClientProvider, useUser } from '@/firebase';
+import { FirebaseClientProvider, useUser, useFirestore } from '@/firebase';
 import { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { LanguageProvider } from '@/lib/i18n.tsx';
+import { doc, getDoc } from 'firebase/firestore';
 
 const siteConfig = {
   name: "Eatalyft Horizon",
@@ -81,22 +82,36 @@ function PwaRedirect() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const pathname = usePathname();
+  const firestore = useFirestore();
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.matchMedia('(display-mode: standalone)').matches) {
-      if (!isUserLoading && user && pathname === '/') {
-        // TODO: This is a simplified role check. In a real app, you would
-        // have a more robust way to determine the user's primary role.
-        if (user.email?.includes('admin')) {
-          router.replace('/admin/dashboard');
-        } else {
-          // This could be /driver/dashboard, /vendor/dashboard, etc.
-          // For now, we default to the user dashboard.
-          router.replace('/dashboard');
+    const handleRedirect = async () => {
+      if (typeof window !== 'undefined' && window.matchMedia('(display-mode: standalone)').matches) {
+        if (!isUserLoading && user && pathname === '/') {
+            if (!firestore) return;
+            // Check roles and redirect accordingly
+            const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
+            if (adminDoc.exists()) {
+                router.replace('/admin/dashboard');
+                return;
+            }
+            const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
+            if (driverDoc.exists()) {
+                router.replace('/driver/dashboard');
+                return;
+            }
+            const vendorDoc = await getDoc(doc(firestore, 'vendors', user.uid));
+            if (vendorDoc.exists()) {
+                router.replace('/vendor/dashboard');
+                return;
+            }
+            // Default to user dashboard
+            router.replace('/dashboard');
         }
       }
-    }
-  }, [user, isUserLoading, router, pathname]);
+    };
+    handleRedirect();
+  }, [user, isUserLoading, router, pathname, firestore]);
 
   return null;
 }

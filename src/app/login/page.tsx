@@ -44,8 +44,21 @@ export default function LoginPage() {
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
+    
+    // Send to verification page if email is not verified
+    if (user.email !== 'admin@eatalyft.cm' && !user.emailVerified) {
+        router.replace('/verify-email');
+        return;
+    }
 
-    // Check if the user is a driver
+    // Check for role in order: Admin -> Driver -> Vendor -> User
+    const adminDocRef = doc(firestore, 'admins', user.uid);
+    const adminDocSnap = await getDoc(adminDocRef);
+    if (adminDocSnap.exists()) {
+      router.replace('/admin/dashboard');
+      return;
+    }
+
     const driverDocRef = doc(firestore, 'drivers', user.uid);
     const driverDocSnap = await getDoc(driverDocRef);
     if (driverDocSnap.exists()) {
@@ -53,7 +66,14 @@ export default function LoginPage() {
       return;
     }
     
-    // Otherwise, redirect to the standard user dashboard
+    const vendorDocRef = doc(firestore, 'vendors', user.uid);
+    const vendorDocSnap = await getDoc(vendorDocRef);
+    if (vendorDocSnap.exists()) {
+      router.replace('/vendor/dashboard');
+      return;
+    }
+
+    // Default to standard user dashboard
     router.replace('/dashboard');
   };
 

@@ -59,6 +59,7 @@ export default function AdminLoginPage() {
       return;
     }
 
+    // Fallback checks for other roles, although this page is for admins
     const driverDocRef = doc(firestore, 'drivers', user.uid);
     const driverDocSnap = await getDoc(driverDocRef);
     if (driverDocSnap.exists()) {
@@ -66,6 +67,13 @@ export default function AdminLoginPage() {
       return;
     }
     
+    const vendorDocRef = doc(firestore, 'vendors', user.uid);
+    const vendorDocSnap = await getDoc(vendorDocRef);
+    if (vendorDocSnap.exists()) {
+        router.replace('/vendor/dashboard');
+        return;
+    }
+
     router.replace('/dashboard');
   };
 
