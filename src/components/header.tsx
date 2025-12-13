@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu, User as UserIcon, LogOut, Sun, Moon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useUser, useAuth } from "@/firebase";
+import { useUser, useAuth, useFirestore } from "@/firebase";
 import { signOut } from "firebase/auth";
 import {
   DropdownMenu,
@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { useTranslation } from "@/lib/i18n.tsx";
+import { doc, getDoc } from "firebase/firestore";
 
 const navLinks = [
   { href: "/#home", label: "nav_home" },
@@ -83,12 +84,36 @@ export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
+  const firestore = useFirestore();
   const [isClient, setIsClient] = useState(false);
   const { t } = useTranslation();
+  const [dashboardUrl, setDashboardUrl] = useState('/dashboard');
 
   useEffect(() => {
     setIsClient(true);
-  }, []);
+
+    if (user && firestore) {
+        const checkUserRole = async () => {
+            const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
+            if (adminDoc.exists()) {
+                setDashboardUrl('/admin/dashboard');
+                return;
+            }
+            const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
+            if (driverDoc.exists()) {
+                setDashboardUrl('/driver/dashboard');
+                return;
+            }
+            const vendorDoc = await getDoc(doc(firestore, 'vendors', user.uid));
+            if (vendorDoc.exists()) {
+                setDashboardUrl('/vendor/dashboard');
+                return;
+            }
+            setDashboardUrl('/dashboard');
+        };
+        checkUserRole();
+    }
+  }, [user, firestore]);
 
 
   const handleLogout = async () => {
@@ -164,7 +189,7 @@ export default function Header() {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link href="/dashboard">
+                  <Link href={dashboardUrl}>
                     <UserIcon className="mr-2 h-4 w-4" />
                     <span>{t('dashboard')}</span>
                   </Link>
@@ -223,7 +248,7 @@ export default function Header() {
                         {user ? (
                         <>
                             <Button variant="outline" asChild onClick={() => setMobileMenuOpen(false)}>
-                                <Link href="/dashboard">{t('go_to_dashboard')}</Link>
+                                <Link href={dashboardUrl}>{t('go_to_dashboard')}</Link>
                             </Button>
                             <Button variant="destructive" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>
                                 <LogOut className="mr-2 h-4 w-4" />
