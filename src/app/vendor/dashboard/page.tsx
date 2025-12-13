@@ -374,7 +374,7 @@ export default function VendorDashboardPage() {
                                     <p className="text-white/70 text-xs italic">{review.replyText}</p>
                                 </div>
                                 <div className="flex items-center gap-3 border-t border-white/5 pt-3">
-                                    <Button variant="ghost" size="sm" className="flex items-center gap-1 text-white/50 hover:text-white">
+                                    <Button variant="ghost" size="sm" className="flex items-center gap-1 text-white/50 hover:text-white" disabled>
                                         <Edit className="h-4 w-4"/> Edit Reply
                                     </Button>
                                     <div className="ml-auto flex gap-2">
@@ -386,7 +386,7 @@ export default function VendorDashboardPage() {
                             </>
                         ) : (
                             <div className="flex items-center gap-3 border-t border-white/5 pt-3 relative z-10">
-                                <Button className="flex-1" variant={review.needsReply ? 'secondary' : 'default'} size="sm">
+                                <Button className="flex-1" variant={review.needsReply ? 'secondary' : 'default'} size="sm" disabled>
                                     <Reply className="mr-2 h-4 w-4"/> {review.needsReply ? 'Reply Now' : 'Reply to Feedback'}
                                 </Button>
                                 <Button variant="ghost" size="icon" className="text-white/40 hover:text-white">
