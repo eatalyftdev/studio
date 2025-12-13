@@ -1,4 +1,3 @@
-
 'use client';
 
 import React from 'react';
@@ -131,7 +130,6 @@ export default function VendorDashboardPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
-    const [activeTab, setActiveTab] = React.useState('Analytics');
 
     const vendorRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -140,13 +138,11 @@ export default function VendorDashboardPage() {
 
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        // Correctly query the subcollection
         return query(collection(firestore, 'vendors', user.uid, 'food_orders'));
     }, [user, firestore]);
     
     const reviewQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        // Correctly query the subcollection
         return query(collection(firestore, 'vendors', user.uid, 'reviews'), limit(1));
     }, [user, firestore]);
 
@@ -207,20 +203,14 @@ export default function VendorDashboardPage() {
         </div>
       </header>
       
-      <Tabs defaultValue="Analytics" onValueChange={setActiveTab}>
-        <TabsList asChild>
-            <div className="sticky top-[73px] z-30 bg-background-dark border-b border-[#683131]">
-                <div className="flex overflow-x-auto scrollbar-hide px-2">
-                    {tabs.map(tab => (
-                        <TabsTrigger key={tab.label} value={tab.label} asChild>
-                             <div className={`flex min-w-[100px] flex-col items-center justify-center border-b-[3px] pb-3 pt-4 px-2 hover:text-white transition-colors cursor-pointer ${activeTab === tab.label ? 'border-b-primary text-white' : 'border-b-transparent text-[#cb9090]'}`}>
-                                <tab.icon className="text-[20px] mb-1"/>
-                                <p className="text-xs font-bold uppercase tracking-wider">{tab.label}</p>
-                            </div>
-                        </TabsTrigger>
-                    ))}
-                </div>
-            </div>
+      <Tabs defaultValue="Analytics" className="sticky top-[73px] z-30">
+        <TabsList className="bg-background-dark border-b border-[#683131] rounded-none h-auto p-0 justify-start overflow-x-auto scrollbar-hide">
+            {tabs.map(tab => (
+                <TabsTrigger key={tab.label} value={tab.label} className="flex-col min-w-[100px] h-auto data-[state=active]:border-b-primary data-[state=active]:text-white data-[state=active]:bg-transparent text-[#cb9090] border-b-[3px] border-b-transparent rounded-none py-3 px-2 hover:text-white transition-colors">
+                    <tab.icon className="text-[20px] mb-1"/>
+                    <p className="text-xs font-bold uppercase tracking-wider">{tab.label}</p>
+                </TabsTrigger>
+            ))}
         </TabsList>
       
         <main className="flex-1 flex flex-col gap-6 p-4 pb-24">
@@ -354,7 +344,7 @@ export default function VendorDashboardPage() {
                             <div className="flex flex-col mb-1.5">
                             <div className="flex text-yellow-500 mb-0.5">
                                 {[...Array(5)].map((_, i) => (
-                                <Star key={i} className={`w-5 h-5 ${i < 4 ? 'fill-current' : ''} ${i === 4 ? 'fill-current text-yellow-500/50' : ''}`} />
+                                <Star key={i} className={cn('w-5 h-5', i < 4 ? 'fill-current' : '', i === 4 ? 'fill-yellow-500/50' : '')} />
                                 ))}
                             </div>
                             <span className="text-white/40 text-xs font-medium">142 Reviews</span>
@@ -373,24 +363,24 @@ export default function VendorDashboardPage() {
                 </section>
                 <section className="sticky top-[145px] z-20 -mx-4 px-4 py-2 bg-background-dark/95 backdrop-blur-sm">
                     <div className="flex items-center gap-3 overflow-x-auto scrollbar-hide pb-2">
-                    <Button variant="outline" size="icon" className="shrink-0">
-                        <SlidersHorizontal />
-                    </Button>
-                    <Button className="shrink-0" variant="default">All Reviews</Button>
-                    <Button className="shrink-0 whitespace-nowrap" variant="secondary">Unreplied <span className="bg-red-500/20 text-primary text-xs font-bold px-1.5 py-0.5 rounded ml-1">3</span></Button>
-                    <Button className="shrink-0" variant="secondary">5 Stars</Button>
-                    <Button className="shrink-0" variant="secondary">Photos Only</Button>
+                        <Button variant="outline" size="icon" className="shrink-0">
+                            <SlidersHorizontal />
+                        </Button>
+                        <Button className="shrink-0" variant="default">All Reviews</Button>
+                        <Button className="shrink-0 whitespace-nowrap" variant="secondary">Unreplied <span className="bg-red-500/20 text-primary text-xs font-bold px-1.5 py-0.5 rounded ml-1">3</span></Button>
+                        <Button className="shrink-0" variant="secondary">5 Stars</Button>
+                        <Button className="shrink-0" variant="secondary">Photos Only</Button>
                     </div>
                     <div className="flex items-center justify-between mt-2 px-1">
-                    <p className="text-white/40 text-xs font-medium uppercase tracking-wider">
-                        Sorted by: <span className="text-white">Newest First</span>
-                    </p>
-                    <ArrowUpDown className="text-white/40 h-4 w-4" />
+                        <p className="text-white/40 text-xs font-medium uppercase tracking-wider">
+                            Sorted by: <span className="text-white">Newest First</span>
+                        </p>
+                        <ArrowUpDown className="text-white/40 h-4 w-4" />
                     </div>
                 </section>
                  <section className="flex flex-col gap-4 mt-4">
                     {mockReviews.map((review) => (
-                    <article key={review.id} className={`bg-surface-dark rounded-xl p-5 border ${review.needsReply ? 'border-red-500/20' : 'border-white/5'} relative overflow-hidden`}>
+                    <article key={review.id} className={cn('bg-surface-dark rounded-xl p-5 border relative overflow-hidden', review.needsReply ? 'border-red-500/20' : 'border-white/5')}>
                         {review.needsReply && <div className="absolute top-0 right-0 w-16 h-16 bg-red-500/5 rounded-bl-full -mr-8 -mt-8"></div>}
                         <div className="flex items-start justify-between mb-3 relative z-10">
                             <div className="flex items-center gap-3">
@@ -408,7 +398,7 @@ export default function VendorDashboardPage() {
                             <div className="bg-surface-highlight px-2 py-1 rounded-md border border-white/5">
                                 <div className="flex text-yellow-500">
                                     {[...Array(5)].map((_, i) => (
-                                        <Star key={i} className={`w-3.5 h-3.5 ${i < review.rating ? 'fill-current' : 'text-white/20'}`} />
+                                        <Star key={i} className={cn('w-3.5 h-3.5', i < review.rating ? 'fill-current' : 'text-white/20')} />
                                     ))}
                                 </div>
                             </div>
@@ -426,7 +416,7 @@ export default function VendorDashboardPage() {
                                 <div className="bg-surface-highlight/50 rounded-lg p-3 mb-4 border-l-2 border-primary">
                                     <div className="flex items-center justify-between mb-1">
                                         <span className="text-primary text-xs font-bold uppercase tracking-wider flex items-center gap-1">
-                                            You replied
+                                            <Utensils className="h-3 w-3" /> You replied
                                         </span>
                                         <span className="text-xs text-white/30">Yesterday</span>
                                     </div>
@@ -445,7 +435,7 @@ export default function VendorDashboardPage() {
                             </>
                         ) : (
                             <div className="flex items-center gap-3 border-t border-white/5 pt-3 relative z-10">
-                                <Button className="flex-1" variant={review.needsReply ? 'secondary' : 'default'} size="sm" disabled>
+                                <Button className="flex-1" variant={review.needsReply ? 'secondary' : 'default'} size="sm">
                                     <Reply className="mr-2 h-4 w-4"/> {review.needsReply ? 'Reply Now' : 'Reply to Feedback'}
                                 </Button>
                                 <Button variant="ghost" size="icon" className="text-white/40 hover:text-white">
@@ -462,7 +452,6 @@ export default function VendorDashboardPage() {
                     </Button>
                 </div>
             </TabsContent>
-            {/* Other tab contents can be added here */}
         </main>
     </Tabs>
 
