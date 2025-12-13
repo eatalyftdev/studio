@@ -129,13 +129,9 @@ service cloud.firestore {
       // - the customer belongs to the order (userId)
       // - the user is the vendor owner of the vendor referenced by order.vendorId
       // - admin
-      allow get: if isAdmin()
+      allow get, list: if isAdmin()
                  || (isSignedIn() && request.auth.uid == resource.data.userId)
                  || (isSignedIn() && resource.data.vendorId != null && isVendorOwner(resource.data.vendorId));
-
-      // For queries/listing: Firestore verifies that every returned document meets get/read rules above.
-      // So additional 'list' rule is not required if per-document read is defined as above.
-      allow list: if isAdmin() || isSignedIn(); // permissive for listing UI — per-document checks still enforced
 
       // Create orders:
       // - Customers create their own orders (userId == request.auth.uid)
