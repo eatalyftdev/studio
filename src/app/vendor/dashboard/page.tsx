@@ -305,10 +305,10 @@ export default function VendorDashboardPage() {
                                 <div className="flex items-center gap-3">
                                     <Avatar className="w-10 h-10 border border-white/10">
                                         <AvatarImage src={review.userAvatar} />
-                                        <AvatarFallback>{review.userName.charAt(0)}</AvatarFallback>
+                                        <AvatarFallback>{(review.userName?.charAt(0) ?? "U").toUpperCase()}</AvatarFallback>
                                     </Avatar>
                                     <div>
-                                        <h4 className="text-white font-bold text-sm">{review.userName}</h4>
+                                        <h4 className="text-white font-bold text-sm">{review.userName || "Anonymous"}</h4>
                                         <span className="text-[10px] text-white/40">Verified Order • {review.createdAt?.toDate().toLocaleDateString()}</span>
                                     </div>
                                 </div>
