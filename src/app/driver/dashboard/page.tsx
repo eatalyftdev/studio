@@ -37,11 +37,12 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import { useEffect } from 'react';
 
 const chartData = [
     { month: "Jan", earnings: 186 },
@@ -83,6 +84,18 @@ export default function DriverDashboardPage() {
 
     const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
 
+    useEffect(() => {
+        if (isUserLoading || isDriverLoading) return;
+        if (!user) {
+            router.replace('/login');
+            return;
+        }
+        if (!driver) {
+            router.replace('/dashboard'); // Not a driver, send to user dashboard
+            return;
+        }
+    }, [user, driver, isUserLoading, isDriverLoading, router]);
+
     const handleStatusChange = (isOnline: boolean) => {
         if (!driverProfileRef) return;
         const newStatus = isOnline ? 'online' : 'offline';
@@ -106,14 +119,8 @@ export default function DriverDashboardPage() {
     
     // Fallback if driver doc doesn't exist for some reason
     if (!driver) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-screen text-center">
-                <p className="text-destructive">Could not load driver profile.</p>
-                <Button onClick={() => router.push('/driver/signup')} className="mt-4">
-                    Go to Driver Signup
-                </Button>
-            </div>
-        )
+        // The useEffect above will handle redirection
+        return <LoadingSpinner />;
     }
 
   return (

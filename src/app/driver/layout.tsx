@@ -1,9 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter, notFound } from 'next/navigation';
 import { LayoutDashboard, Map, Wallet, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useEffect, ReactNode } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const navItems = [
   { href: '/driver/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -15,9 +19,52 @@ const navItems = [
 export default function DriverLayout({
   children,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
     const pathname = usePathname();
+    const router = useRouter();
+    const { user, isUserLoading } = useUser();
+    const firestore = useFirestore();
+    const [isCheckingRole, setIsCheckingRole] = useState(true);
+    const [isDriver, setIsDriver] = useState(false);
+
+    const isAuthPage = pathname === '/driver/login' || pathname === '/driver/signup';
+
+    useEffect(() => {
+        if (isUserLoading) return;
+
+        if (!user) {
+            if (!isAuthPage) {
+                router.replace('/login');
+            }
+            setIsCheckingRole(false);
+            return;
+        }
+
+        const checkDriverRole = async () => {
+            if (!firestore) {
+                setIsCheckingRole(false);
+                return;
+            }
+            const driverDocRef = doc(firestore, 'drivers', user.uid);
+            const driverDoc = await getDoc(driverDocRef);
+            if (driverDoc.exists()) {
+                setIsDriver(true);
+            }
+            setIsCheckingRole(false);
+        };
+        checkDriverRole();
+
+    }, [user, isUserLoading, firestore, router, isAuthPage, pathname]);
+
+    if (isUserLoading || isCheckingRole) {
+        return <LoadingSpinner />;
+    }
+
+    if (!isAuthPage && !isDriver) {
+        return notFound();
+    }
+    
     const showNav = navItems.some(item => item.href === pathname);
 
   return (

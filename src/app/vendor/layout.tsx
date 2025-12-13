@@ -1,62 +1,64 @@
 'use client';
 
-import React, { ReactNode, useEffect } from 'react';
+import React, { ReactNode, useEffect, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { usePathname, useRouter } from 'next/navigation';
-import { doc } from 'firebase/firestore';
+import { usePathname, useRouter, notFound } from 'next/navigation';
+import { doc, getDoc } from 'firebase/firestore';
 
 export default function VendorLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
     const router = useRouter();
     const pathname = usePathname();
     const firestore = useFirestore();
+    const [isCheckingRole, setIsCheckingRole] = useState(true);
+    const [isVendor, setIsVendor] = useState(false);
 
     const isAuthPage = pathname === '/vendor/login' || pathname === '/vendor/signup';
 
-    const vendorRef = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
-        return doc(firestore, 'vendors', user.uid);
-    }, [user, firestore]);
-
-    const { data: vendorDoc, isLoading: isVendorDocLoading } = useDoc(vendorRef);
-
     useEffect(() => {
-        const isLoading = isUserLoading || isVendorDocLoading;
-        if (isLoading) {
-            return;
-        }
+        if (isUserLoading) return;
 
-        // If user is logged in and is a vendor
-        if (user && vendorDoc) {
-            // and they are on an auth page, send them to the dashboard.
-            if (isAuthPage) {
-                router.replace('/vendor/dashboard');
-            }
-            // Otherwise, they are on a protected vendor page, so we let them stay.
-            return;
-        }
-
-        // If user is logged in but NOT a vendor
-        if (user && !vendorDoc) {
-             // If they are trying to access a non-auth vendor page, redirect them away.
+        if (!user) {
+            // If not logged in and not on an auth page, redirect to login
             if (!isAuthPage) {
-                 router.replace('/dashboard');
+                router.replace('/vendor/login');
             }
-            // If they are on an auth page, let them see it (e.g. they might be trying to log in as a vendor)
+            setIsCheckingRole(false);
             return;
         }
-        
-        // If no user is logged in and they are trying to access a protected page
-        if (!user && !isAuthPage) {
-            router.replace('/vendor/login');
-        }
 
-    }, [user, vendorDoc, isUserLoading, isVendorDocLoading, isAuthPage, router, pathname]);
-    
-    // Show a loader for protected pages while we check auth.
-    if (!isAuthPage && (isUserLoading || isVendorDocLoading)) {
+        const checkVendorRole = async () => {
+            if (!firestore) {
+                setIsCheckingRole(false);
+                return;
+            }
+            const vendorDocRef = doc(firestore, 'vendors', user.uid);
+            const vendorDoc = await getDoc(vendorDocRef);
+            if (vendorDoc.exists()) {
+                setIsVendor(true);
+            }
+            setIsCheckingRole(false);
+        };
+
+        checkVendorRole();
+
+    }, [user, isUserLoading, firestore, router, isAuthPage]);
+
+
+    if (isUserLoading || isCheckingRole) {
         return <LoadingSpinner />;
+    }
+
+    // If on a protected page (!isAuthPage) and user is not a vendor, show 404
+    if (!isAuthPage && !isVendor) {
+        return notFound();
+    }
+    
+    // If on an auth page and user is already a vendor, redirect to dashboard
+    if (isAuthPage && isVendor) {
+        router.replace('/vendor/dashboard');
+        return <LoadingSpinner />; // Show loader while redirecting
     }
 
     // Render the children (the page)

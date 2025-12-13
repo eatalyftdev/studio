@@ -1,14 +1,12 @@
-
 'use client';
 
 import { useUser, useCollection, useDoc } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useMemoFirebase } from '@/firebase/provider';
-import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
 import { useEffect, useState } from 'react';
-import { User as UserIcon } from 'lucide-react';
 import { DashboardHeader } from '@/components/dashboard/header';
 import { WalletCard } from '@/components/dashboard/wallet-card';
 import { QuickAccess } from '@/components/dashboard/quick-access';
@@ -54,6 +52,28 @@ export default function DashboardPage() {
       return;
     }
 
+    // Role-based redirect
+    const checkRoleAndRedirect = async () => {
+        if (!firestore) return;
+        const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
+        if (adminDoc.exists()) {
+            router.replace('/admin/dashboard');
+            return;
+        }
+        const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
+        if (driverDoc.exists()) {
+            router.replace('/driver/dashboard');
+            return;
+        }
+         const vendorDoc = await getDoc(doc(firestore, 'vendors', user.uid));
+        if (vendorDoc.exists()) {
+            router.replace('/vendor/dashboard');
+            return;
+        }
+    };
+    checkRoleAndRedirect();
+
+
     // Set dark mode by default for the dashboard
     document.documentElement.classList.add('dark');
     localStorage.setItem('theme', 'dark');
@@ -65,7 +85,7 @@ export default function DashboardPage() {
             .catch(console.error);
     }
 
-  }, [user, isUserLoading, userError, router]);
+  }, [user, isUserLoading, userError, router, firestore]);
 
 
   if (isUserLoading || !user || (user.email !== 'admin@eatalyft.cm' && !user.emailVerified)) {
