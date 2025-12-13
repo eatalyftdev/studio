@@ -82,13 +82,28 @@ service cloud.firestore {
       allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
       
       // Allow admin to update verification status, but vendor cannot.
-      allow update: if isVendorOwner(vendorId) && !request.resource.data.diff(resource.data).affectedKeys().has('isVerified');
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isVerified']) && isAdmin();
+      allow update: if isVendorOwner(vendorId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isVerified', 'rating']);
+      allow update: if (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isVerified']) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating'])) && isAdmin();
 
       allow delete: if isAdmin() || isVendorOwner(vendorId);
 
-      match /{subcollection}/{docId} {
-        allow get, list: if true; 
+      // Subcollections for Vendors
+      match /food_orders/{orderId} {
+        allow get, list, create, update, delete: if isVendorOwner(vendorId) || isAdmin();
+      }
+      match /transactions/{transactionId} {
+        allow get, list, create, update, delete: if isVendorOwner(vendorId) || isAdmin();
+      }
+      match /payouts/{payoutId} {
+        allow get, list, create, update, delete: if isVendorOwner(vendorId) || isAdmin();
+      }
+      match /reviews/{reviewId} {
+        allow get, list: if true;
+        allow create: if isSignedIn(); // Anyone can create a review
+        allow update, delete: if isVendorOwner(vendorId) || isAdmin() || isOwner(resource.data.userId); // Vendor, Admin, or Reviewer can manage.
+      }
+      match /menu/{itemId} {
+        allow get, list: if true;
         allow create, update, delete: if isVendorOwner(vendorId) || isAdmin();
       }
     }
@@ -106,7 +121,7 @@ service cloud.firestore {
     }
     
     // --------------------------
-    // Food Orders (Example as a top-level collection)
+    // Food Orders (Example as a top-level collection - might be better as subcollection)
     // --------------------------
      match /food_orders/{orderId} {
       allow get: if isAdmin() || (isSignedIn() && (resource.data.userId == request.auth.uid || isVendorOwner(resource.data.vendorId)));
@@ -125,6 +140,11 @@ service cloud.firestore {
 
     match /email_templates/{templateId} {
       allow get, list, write: if isAdmin();
+    }
+    
+    match /settings/menu_categories {
+      allow get: if isSignedIn(); // All signed-in users can read categories
+      allow write: if isAdmin(); // Only admins can create/update categories
     }
 
     // --------------------------

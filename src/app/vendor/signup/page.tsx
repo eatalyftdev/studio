@@ -80,6 +80,11 @@ export default function VendorSignupPage() {
         phoneNumber: data.phoneNumber,
         status: 'pending_approval',
         isOpen: true,
+        isVerified: false,
+        cuisine: [],
+        description: "",
+        slogan: "",
+        operatingHours: {},
       };
       batch.set(vendorRef, vendorData);
 
@@ -88,6 +93,9 @@ export default function VendorSignupPage() {
       batch.set(doc(collection(vendorRef, 'food_orders')), initData);
       batch.set(doc(collection(vendorRef, 'transactions')), initData);
       batch.set(doc(collection(vendorRef, 'payouts')), initData);
+      batch.set(doc(collection(vendorRef, 'reviews')), initData);
+      batch.set(doc(collection(vendorRef, 'menu')), initData);
+
 
       await batch.commit();
       

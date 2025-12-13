@@ -122,28 +122,43 @@ const AdminSidebar = () => {
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-    const { isAdmin, isLoading } = useAdmin();
-    const pathname = usePathname();
+  const { isAdmin, isLoading } = useAdmin();
+  const pathname = usePathname();
+  const router = useRouter();
 
-    // Allow setup, login and root admin pages to render without admin checks
-    if (pathname === '/admin/login' || pathname === '/admin/setup' || pathname === '/admin') {
-        return <>{children}</>;
-    }
-
+  useEffect(() => {
+    // If loading, do nothing.
     if (isLoading) {
-        return null;
+      return;
     }
 
-    // If loading has finished and the user is confirmed not to be an admin, show 404.
-    if (!isAdmin) {
-        return notFound();
+    // If not loading and not an admin, and not on a public admin page, show 404.
+    if (!isAdmin && !['/admin/login', '/admin/setup', '/admin'].includes(pathname)) {
+      notFound();
     }
+  }, [isAdmin, isLoading, pathname, router]);
 
-    // If admin, render the admin layout
-    return (
-        <SidebarProvider>
-            <AdminSidebar />
-            <SidebarInset>{children}</SidebarInset>
-        </SidebarProvider>
-    );
+  // If loading, show a loader or nothing to prevent content flash.
+  if (isLoading) {
+    return null;
+  }
+  
+  // These pages are public within the /admin route, so they don't need the sidebar.
+  if (['/admin/login', '/admin/setup', '/admin'].includes(pathname)) {
+    return <>{children}</>;
+  }
+
+  // If the user is not an admin at this point, notFound() would have been called by the effect.
+  // This helps prevent rendering the layout for non-admins.
+  if (!isAdmin) {
+    return null;
+  }
+
+  // If admin, render the admin layout with sidebar.
+  return (
+    <SidebarProvider>
+      <AdminSidebar />
+      <SidebarInset>{children}</SidebarInset>
+    </SidebarProvider>
+  );
 }
