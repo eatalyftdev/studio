@@ -50,7 +50,7 @@ service cloud.firestore {
       allow create: if isAdmin();
       allow read: if isAdmin() || isOwner(adminId);
       allow update, delete: if isAdmin();
-      allow list: if isAdmin();
+      allow list: if isSignedIn();
     }
 
     // --------------------------
@@ -133,8 +133,8 @@ service cloud.firestore {
     // --------------------------
     // SETTINGS & TEMPLATES
     // --------------------------
-    match /settings/{settingId} {
-      allow get: if isSignedIn();
+    match /settings/global {
+      allow get: if true;
       allow write: if isAdmin();
     }
 

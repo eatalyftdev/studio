@@ -366,4 +366,3 @@ const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}
     </div>
   );
     
-

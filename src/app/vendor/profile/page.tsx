@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -31,6 +32,7 @@ type VendorProfile = {
     isVerified: boolean;
     photoUrl?: string;
     isOpen: boolean;
+    slogan?: string;
 };
 
 const profileSchema = z.object({
@@ -40,6 +42,7 @@ const profileSchema = z.object({
   email: z.string().email("Invalid email address."),
   address: z.string().min(1, "Address is required."),
   isOpen: z.boolean(),
+  slogan: z.string().optional(),
 });
 
 export default function VendorProfilePage() {
@@ -66,6 +69,7 @@ export default function VendorProfilePage() {
       email: '',
       address: '',
       isOpen: true,
+      slogan: '',
     },
   });
 
@@ -74,8 +78,6 @@ export default function VendorProfilePage() {
       router.push('/vendor/login');
     }
     if (!isProfileLoading && !vendorProfile) {
-      // This might happen if a non-vendor user tries to access this page
-      // The layout should ideally catch this, but as a fallback:
       toast({ title: "Access Denied", description: "No vendor profile found for this account.", variant: "destructive"});
       router.push('/dashboard');
     }
@@ -90,6 +92,7 @@ export default function VendorProfilePage() {
         email: vendorProfile.email || '',
         address: vendorProfile.address || '',
         isOpen: vendorProfile.isOpen,
+        slogan: vendorProfile.slogan || '',
       });
     }
   }, [vendorProfile, form]);
@@ -112,6 +115,7 @@ export default function VendorProfilePage() {
             phoneNumber: data.phoneNumber,
             address: data.address,
             isOpen: data.isOpen,
+            slogan: data.slogan,
         };
 
         setDocumentNonBlocking(vendorRef, dataToUpdate, { merge: true });
@@ -177,6 +181,11 @@ export default function VendorProfilePage() {
                         <Label className="block text-xs font-medium text-white/60 mb-1">Description</Label>
                          <Controller name="description" control={form.control} render={({ field }) => <Textarea className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm resize-none h-auto" rows={2} {...field} />} />
                          {form.formState.errors.description && <p className="text-destructive text-xs mt-1">{form.formState.errors.description.message}</p>}
+                    </div>
+                     <div className="p-4 border-b border-white/5">
+                        <Label className="block text-xs font-medium text-white/60 mb-1">Slogan</Label>
+                         <Controller name="slogan" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} />} />
+                         {form.formState.errors.slogan && <p className="text-destructive text-xs mt-1">{form.formState.errors.slogan.message}</p>}
                     </div>
                     <div className="p-4">
                         <Label className="block text-xs font-medium text-white/60 mb-1">Cuisine Type</Label>
