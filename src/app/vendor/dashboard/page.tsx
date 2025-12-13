@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -104,8 +105,6 @@ export default function VendorDashboardPage() {
     const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
     const { data: reviews, isLoading: areReviewsLoading } = useCollection<Review>(reviewsQuery);
     
-    const isLoading = isUserLoading || isVendorLoading;
-
     // --- All Hooks are now above any conditional returns ---
     const totalReviews = reviews ? reviews.filter(r => r.id !== '_init').length : 0;
     
@@ -137,13 +136,13 @@ export default function VendorDashboardPage() {
 
 
     useEffect(() => {
-        if (!isLoading && (!user || !vendor)) {
+        if (!isUserLoading && !isVendorLoading && (!user || !vendor)) {
             router.push('/vendor/login');
         }
-    }, [isLoading, user, vendor, router]);
+    }, [isUserLoading, isVendorLoading, user, vendor, router]);
     
     // --- Conditional returns are now AFTER all hooks ---
-    if (isLoading || !user || !vendor) {
+    if (isUserLoading || isVendorLoading || !user || !vendor) {
         return <LoadingSpinner />;
     }
     
@@ -158,10 +157,17 @@ export default function VendorDashboardPage() {
         </Button>
         <div className="flex flex-col items-center flex-1">
           <h2 className="text-white text-lg font-bold leading-tight tracking-tight">{vendor?.name}</h2>
-          <span className="flex items-center gap-1 text-[10px] font-bold text-[#0bda0b] uppercase tracking-wider">
-            <span className="block w-1.5 h-1.5 rounded-full bg-[#0bda0b] animate-pulse"></span>
-            Open for Orders
-          </span>
+            {vendor.isOpen ? (
+                <span className="flex items-center gap-1 text-[10px] font-bold text-[#0bda0b] uppercase tracking-wider">
+                    <span className="block w-1.5 h-1.5 rounded-full bg-[#0bda0b] animate-pulse"></span>
+                    Open for Orders
+                </span>
+            ) : (
+                <span className="flex items-center gap-1 text-[10px] font-bold text-red-500 uppercase tracking-wider">
+                    <span className="block w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                    Closed
+                </span>
+            )}
         </div>
         <div className="flex size-12 items-center justify-end">
             <Link href="/vendor/profile">
@@ -405,3 +411,5 @@ export default function VendorDashboardPage() {
     </div>
   );
 }
+
+    
