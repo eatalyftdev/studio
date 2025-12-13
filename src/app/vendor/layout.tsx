@@ -13,6 +13,8 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     const firestore = useFirestore();
 
     const isAuthPage = pathname === '/vendor/login' || pathname === '/vendor/signup';
+    // Check for both dashboard and profile pages explicitly
+    const isVendorAppPage = pathname === '/vendor/dashboard' || pathname === '/vendor/profile';
 
     const vendorRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -26,35 +28,35 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
             return;
         }
 
+        // If on an auth page, handle redirection
         if (isAuthPage) {
-            // If on an auth page but already a logged-in vendor, redirect to dashboard
             if (user && vendorDoc) {
                 router.replace('/vendor/dashboard');
             }
             return;
         }
-
-        // If not on an auth page, user must be logged in and be a vendor
+        
+        // For all other pages, ensure user is a logged-in vendor
         if (!user) {
             router.replace('/vendor/login');
         } else if (!vendorDoc) {
-            // Logged in, but not a vendor. Redirect to user dashboard.
+            // User is logged in but not a vendor.
             router.replace('/dashboard');
         }
 
-    }, [user, isUserLoading, vendorDoc, isVendorDocLoading, router, pathname, isAuthPage]);
+    }, [user, isUserLoading, vendorDoc, isVendorDocLoading, router, pathname, isAuthPage, isVendorAppPage]);
     
-    // If we're on an auth page, just render the content. The useEffect handles redirection.
+    // Allow auth pages to render immediately while checks are happening or if logged out
     if (isAuthPage) {
         return <main>{children}</main>;
     }
 
-    // For protected pages, show a loader until all checks are complete
+    // For protected pages, show a loader until all checks pass
     if (isUserLoading || isVendorDocLoading || !user || !vendorDoc) {
         return <LoadingSpinner />;
     }
 
-    // If all checks pass, render the protected page
+    // All checks passed, render the protected vendor page
     return (
         <main>
             {children}
