@@ -21,10 +21,11 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, collectionGroup } from 'firebase/firestore';
+import { collection, query, where, doc, collectionGroup, limit } from 'firebase/firestore';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import LoadingSpinner from '@/components/loading-spinner';
 
 type Vendor = {
   id: string;
@@ -76,9 +77,6 @@ export default function VendorDashboardPage() {
 
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        // This is the corrected query. It uses a collectionGroup query to search
-        // across all 'food_orders' subcollections, but filters them by the vendorId.
-        // This matches the security rules perfectly.
         return query(
             collectionGroup(firestore, 'food_orders'), 
             where('vendorId', '==', user.uid)
@@ -87,26 +85,28 @@ export default function VendorDashboardPage() {
 
      const reviewQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'reviews'), where('vendorId', '==', user.uid));
+        return query(collection(firestore, 'reviews'), where('vendorId', '==', user.uid), limit(1));
     }, [user, firestore]);
 
     const { data: vendor, isLoading: isVendorLoading } = useDoc<Vendor>(vendorRef);
-    const { data: orders, isLoading: areOrdersLoading, error: ordersError } = useCollection<Order>(ordersQuery);
+    const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
     const { data: reviews, isLoading: areReviewsLoading } = useCollection<Review>(reviewQuery);
     
-    if (isUserLoading || isVendorLoading) {
-        return null;
+    if (isUserLoading || isVendorLoading || areOrdersLoading || areReviewsLoading) {
+        return <LoadingSpinner />;
     }
 
     if (!user) {
-        // This should be handled by the layout, but as a fallback
         router.replace('/vendor/login');
-        return null;
+        return <LoadingSpinner />;
     }
     
     if (!vendor && !isVendorLoading) {
         return <div className="text-center p-8">Vendor profile not found. Contact support.</div>
     }
+
+    const filteredOrders = orders?.filter(o => o.id !== '_init') || [];
+    const filteredReviews = reviews?.filter(r => r.id !== '_init') || [];
 
   return (
     <div className="relative flex h-auto min-h-screen w-full flex-col bg-background-dark font-display overflow-x-hidden text-white">
@@ -127,9 +127,9 @@ export default function VendorDashboardPage() {
                     <AvatarImage src={user.photoURL || ''} />
                     <AvatarFallback>{user.displayName?.[0]}</AvatarFallback>
                 </Avatar>
-                {orders && orders.length > 0 && 
+                {filteredOrders.length > 0 && 
                     <div className="absolute -top-1 -right-1 w-4 h-4 bg-primary rounded-full flex items-center justify-center text-[10px] font-bold text-white border border-background-dark">
-                        {orders.length}
+                        {filteredOrders.length}
                     </div>
                 }
             </div>
@@ -166,7 +166,7 @@ export default function VendorDashboardPage() {
             </Card>
             <Card className="p-4 bg-surface-dark border border-white/5">
                 <p className="text-[#cb9090] text-xs font-medium uppercase tracking-wider">Active Orders</p>
-                <p className="text-white tracking-tight text-2xl font-bold">{orders?.filter(o => o.id !== '_init').length || 0}</p>
+                <p className="text-white tracking-tight text-2xl font-bold">{filteredOrders.length}</p>
                 <p className="text-[#0bda0b] text-xs font-bold">+2 vs last hr</p>
             </Card>
              <Card className="p-4 bg-surface-dark border border-white/5">
@@ -179,6 +179,34 @@ export default function VendorDashboardPage() {
             </Card>
           </div>
         </section>
+        
+        {filteredOrders.length > 0 && (
+          <section>
+              <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-white tracking-light text-xl font-bold leading-tight">Live Orders</h2>
+              </div>
+              <div className="flex flex-col gap-3">
+                  {filteredOrders.map(order => (
+                      <Card key={order.id} className="bg-surface-dark p-4 border border-white/5">
+                          <div className="flex justify-between items-start">
+                              <div>
+                                  <p className="font-bold text-white">Order #{order.id.substring(0, 6)}</p>
+                                  <p className="text-xs text-white/60">{order.items.map(i => i.name).join(', ')}</p>
+                              </div>
+                              <span className="text-sm font-bold text-primary">₣{order.totalAmount.toFixed(2)}</span>
+                          </div>
+                          <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
+                              <div className="flex items-center gap-2">
+                                  <Users className="text-white/60 text-sm"/>
+                                  <span className="text-xs text-white/80">{order.customerName || 'Customer'}</span>
+                              </div>
+                              <Button size="sm" variant="secondary" className="text-xs">View Details</Button>
+                          </div>
+                      </Card>
+                  ))}
+              </div>
+          </section>
+        )}
 
         <section>
           <div className="flex items-center justify-between mb-4">
@@ -212,8 +240,7 @@ export default function VendorDashboardPage() {
                  <div className="flex items-center justify-between mb-3">
                     <h2 className="text-white tracking-light text-xl font-bold leading-tight">Latest Review</h2>
                 </div>
-                {areReviewsLoading && <p>Loading review...</p>}
-                {reviews && reviews.filter(r => r.id !== '_init').length > 0 ? reviews.filter(r => r.id !== '_init').map(review => (
+                {filteredReviews.length > 0 ? filteredReviews.map(review => (
                      <div key={review.id} className="bg-surface-dark p-4 rounded-xl border border-white/5">
                         <div className="flex items-center justify-between mb-2">
                              <div className="flex items-center gap-2">
@@ -242,3 +269,5 @@ export default function VendorDashboardPage() {
     </div>
   );
 }
+
+    
