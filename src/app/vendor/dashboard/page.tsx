@@ -17,9 +17,9 @@ import {
   Edit,
   ThumbsUp,
   X,
-  SortAsc,
   Settings2,
   Expand,
+  SortAsc,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -31,6 +31,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Progress } from '@/components/ui/progress';
+import Link from 'next/link';
 
 type Vendor = {
   id: string;
@@ -133,7 +134,7 @@ export default function VendorDashboardPage() {
           </span>
         </div>
         <div className="flex size-12 items-center justify-end">
-            <div className="relative cursor-pointer">
+            <Link href="/vendor/profile" className="relative cursor-pointer">
                 <Avatar className="w-10 h-10 border-2 border-primary">
                     <AvatarImage src={user.photoURL || ''} />
                     <AvatarFallback>{user.displayName?.[0]}</AvatarFallback>
@@ -143,7 +144,7 @@ export default function VendorDashboardPage() {
                         {filteredOrders.length}
                     </div>
                 }
-            </div>
+            </Link>
         </div>
       </header>
       
@@ -362,13 +363,11 @@ export default function VendorDashboardPage() {
 const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}) => (
     <div className="flex items-center gap-2 text-xs text-white/60">
       <span className="w-2 font-bold">{rating}</span>
-      <Progress value={percentage} indicatorClassName={
-          percentage > 80 ? "bg-primary" :
-          percentage > 20 ? "bg-yellow-500" :
-          "bg-red-700"
-      } className="h-1.5 flex-1 bg-white/10" />
+      <Progress value={percentage} className="h-1.5 flex-1 bg-white/10" />
     </div>
   );
 
+
+    
 
     
