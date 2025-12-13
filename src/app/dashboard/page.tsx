@@ -14,7 +14,6 @@ import { WalletCard } from '@/components/dashboard/wallet-card';
 import { QuickAccess } from '@/components/dashboard/quick-access';
 import { PromoBanner } from '@/components/dashboard/promo-banner';
 import BottomNav from '@/components/bottom-nav';
-import { LiveActivity } from '@/components/dashboard/live-activity';
 import { RecentActivity } from '@/components/dashboard/recent-activity';
 import { generateWelcomeQuote } from '@/ai/flows/quote-flow';
 import { useFCM } from '@/hooks/useFCM';
@@ -69,7 +68,7 @@ export default function DashboardPage() {
 
 
   if (isUserLoading || !user || (user.email !== 'admin@eatalyft.cm' && !user.emailVerified)) {
-    return <LoadingSpinner />;
+    return null;
   }
 
 
@@ -89,7 +88,6 @@ export default function DashboardPage() {
             )}
             <WalletCard walletBalance={userProfile?.walletBalance} points={userProfile?.points} />
             <QuickAccess />
-            <LiveActivity />
             <PromoBanner />
             <RecentActivity />
         </main>
