@@ -62,28 +62,16 @@ export default function VendorProfilePage() {
 
   const form = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
-    // Use the `values` property to tie the form directly to the fetched data
     values: {
       name: vendorProfile?.name || '',
       description: vendorProfile?.description || '',
       phoneNumber: vendorProfile?.phoneNumber || '',
-      email: vendorProfile?.email || '',
+      email: vendorProfile?.email || user?.email || '',
       address: vendorProfile?.address || '',
       isOpen: vendorProfile?.isOpen ?? true,
       slogan: vendorProfile?.slogan || '',
     },
   });
-
-  useEffect(() => {
-    if (!isUserLoading && !user) {
-      router.push('/vendor/login');
-    }
-    // This check is important. If the data is loaded and there's no profile, it means the user is not a vendor.
-    if (!isProfileLoading && !vendorProfile) {
-      toast({ title: "Access Denied", description: "No vendor profile found for this account.", variant: "destructive"});
-      router.push('/dashboard'); // Redirect non-vendors
-    }
-  }, [isUserLoading, user, isProfileLoading, vendorProfile, router, toast]);
 
   const handleLogout = async () => {
     if (auth) {
@@ -123,8 +111,17 @@ export default function VendorProfilePage() {
     }
   };
 
-  if (isUserLoading || isProfileLoading || !vendorProfile) {
+  if (isUserLoading || isProfileLoading) {
     return <LoadingSpinner />;
+  }
+  
+  if (!vendorProfile) {
+      // This should be caught by the layout, but as a safeguard:
+      return (
+          <div className="flex h-screen items-center justify-center">
+              <p>Could not load vendor profile. You may not have the required permissions.</p>
+          </div>
+      )
   }
 
   return (
@@ -239,3 +236,5 @@ export default function VendorProfilePage() {
     </div>
   );
 }
+
+    
