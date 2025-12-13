@@ -46,11 +46,10 @@ service cloud.firestore {
     // ADMINS COLLECTION
     // --------------------------
     match /admins/{adminId} {
+      allow list: if isSignedIn(); // Any authenticated user can check if admins exist for setup purposes.
+      allow get: if isAdmin() || isOwner(adminId);
       // Only admins may create other admin docs (bootstrap admin may need special handling)
-      allow create: if isAdmin();
-      allow read: if isAdmin() || isOwner(adminId);
-      allow update, delete: if isAdmin();
-      allow list: if isSignedIn();
+      allow create, update, delete: if isAdmin();
     }
 
     // --------------------------
@@ -77,15 +76,18 @@ service cloud.firestore {
     // VENDORS COLLECTION
     // --------------------------
     match /vendors/{vendorId} {
+      // Any user can list vendors or get a specific vendor's public profile
       allow get, list: if true;
 
+      // A user can create a vendor profile for themselves
       allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
       
-      // Allow admin to update verification status, but vendor cannot.
-      allow update: if isVendorOwner(vendorId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isVerified', 'rating']);
-      allow update: if (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isVerified']) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating'])) && isAdmin();
+      // A vendor can update their own document, but cannot verify themselves. Admin can verify.
+      allow update: if (isVendorOwner(vendorId) && !("isVerified" in request.resource.data)) || isAdmin();
 
+      // Admins or the vendor owner can delete the profile
       allow delete: if isAdmin() || isVendorOwner(vendorId);
+
 
       // Subcollections for Vendors
       match /food_orders/{orderId} {
