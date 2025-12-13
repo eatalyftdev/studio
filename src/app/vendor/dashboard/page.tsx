@@ -31,6 +31,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Progress } from '@/components/ui/progress';
+import Link from 'next/link';
 
 type Vendor = {
   id: string;
@@ -148,7 +149,7 @@ export default function VendorDashboardPage() {
       </header>
       
       <Tabs defaultValue="analytics" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 sticky top-[73px] z-30 bg-background-dark rounded-none border-b border-[#683131] h-auto p-0">
+        <TabsList className="grid w-full grid-cols-4 sticky top-[73px] z-30 bg-background-dark rounded-none border-b border-white/5 h-auto p-0">
           <TabsTrigger value="analytics" className="flex-col h-auto py-3 gap-1 rounded-none data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none text-white/40">
             <BarChart />
             <span className="text-xs font-bold uppercase tracking-wider">Analytics</span>
@@ -372,4 +373,3 @@ const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}
     </div>
   );
     
-```

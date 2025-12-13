@@ -143,9 +143,9 @@ export default function VendorProfilePage() {
                     <Camera className="h-4 w-4"/>
                 </div>
             </div>
-            <div className="flex items-center gap-2">
-                <h1 className="text-white text-xl font-bold mt-3">{vendorProfile.name}</h1>
-                {vendorProfile.isVerified && <VerifiedBadge className="mt-3"/>}
+             <div className="flex items-center gap-2 mt-3">
+                <h1 className="text-white text-xl font-bold">{vendorProfile.name}</h1>
+                {vendorProfile.isVerified && <VerifiedBadge />}
             </div>
             <p className="text-white/50 text-sm">Italian Cuisine • Since 1998</p>
         </section>
