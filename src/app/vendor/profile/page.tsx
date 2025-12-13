@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -18,7 +17,6 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft, Camera, LogOut, Verified, Mail, Phone, MapPin, LocateFixed, ChevronRight, X } from 'lucide-react';
-import { VendorBottomNav } from '@/components/vendor/vendor-bottom-nav';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import Image from 'next/image';
 
@@ -158,12 +156,12 @@ export default function VendorProfilePage() {
                     <div className="p-4 border-b border-white/5">
                         <Label className="block text-xs font-medium text-white/60 mb-1">Restaurant Name</Label>
                         <Controller name="name" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} />} />
-                        <FormMessage>{form.formState.errors.name?.message}</FormMessage>
+                        {form.formState.errors.name && <FormMessage>{form.formState.errors.name.message}</FormMessage>}
                     </div>
                      <div className="p-4 border-b border-white/5">
                         <Label className="block text-xs font-medium text-white/60 mb-1">Description</Label>
                          <Controller name="description" control={form.control} render={({ field }) => <Textarea className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm resize-none h-auto" rows={2} {...field} />} />
-                         <FormMessage>{form.formState.errors.description?.message}</FormMessage>
+                         {form.formState.errors.description && <FormMessage>{form.formState.errors.description.message}</FormMessage>}
                     </div>
                     <div className="p-4">
                         <Label className="block text-xs font-medium text-white/60 mb-1">Cuisine Type</Label>
@@ -184,7 +182,7 @@ export default function VendorProfilePage() {
                         <div className="flex-1">
                             <Label className="block text-xs font-medium text-white/60">Phone Number</Label>
                             <Controller name="phoneNumber" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" type="tel" {...field} />} />
-                            <FormMessage>{form.formState.errors.phoneNumber?.message}</FormMessage>
+                            {form.formState.errors.phoneNumber && <FormMessage>{form.formState.errors.phoneNumber.message}</FormMessage>}
                         </div>
                     </div>
                     <div className="p-4 flex items-center gap-3 border-b border-white/5">
@@ -199,7 +197,7 @@ export default function VendorProfilePage() {
                          <div className="flex-1">
                             <Label className="block text-xs font-medium text-white/60">Address</Label>
                             <Controller name="address" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} />} />
-                             <FormMessage>{form.formState.errors.address?.message}</FormMessage>
+                             {form.formState.errors.address && <FormMessage>{form.formState.errors.address.message}</FormMessage>}
                         </div>
                         <LocateFixed className="text-primary cursor-pointer text-lg"/>
                     </div>
@@ -227,8 +225,6 @@ export default function VendorProfilePage() {
         </form>
 
       </main>
-
-      <VendorBottomNav activeTab="Profile" setActiveTab={() => {}} />
     </div>
   );
 }

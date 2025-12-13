@@ -28,7 +28,7 @@ import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
-import { VendorBottomNav } from '@/components/vendor/vendor-bottom-nav';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 type Vendor = {
   id: string;
@@ -111,11 +111,11 @@ const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}
   </div>
 );
 
-export default function VendorDashboardPage() {
+// Added activeTab prop from the layout
+export default function VendorDashboardPage({ activeTab }: { activeTab?: string }) {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
-    const [activeTab, setActiveTab] = useState('Analytics');
 
     const vendorRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -221,68 +221,72 @@ export default function VendorDashboardPage() {
                     </Card>
                 </div>
                 </section>
-                
-                <section>
-                    <div className="flex items-center justify-between mb-3">
-                        <h2 className="text-white tracking-light text-xl font-bold leading-tight">Live Orders</h2>
-                    </div>
-                    {areOrdersLoading ? <p>Loading orders...</p> : filteredOrders.length > 0 ? (
-                        <div className="flex flex-col gap-3">
-                            {filteredOrders.map(order => (
-                                <Card key={order.id} className="bg-surface-dark p-4 border border-white/5">
-                                    <div className="flex justify-between items-start">
-                                        <div>
-                                            <p className="font-bold text-white">Order #{order.id.substring(0, 6)}</p>
-                                            <p className="text-xs text-white/60">{Array.isArray(order.items) ? order.items.map(i => i.name).join(', ') : 'No items listed'}</p>
-                                        </div>
-                                        <span className="text-sm font-bold text-primary">₣{typeof order.totalAmount === 'number' ? order.totalAmount.toFixed(2) : '0.00'}</span>
-                                    </div>
-                                    <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
-                                        <div className="flex items-center gap-2">
-                                            <Users className="text-white/60 text-sm"/>
-                                            <span className="text-xs text-white/80">{order.customerName || 'Customer'}</span>
-                                        </div>
-                                        <Button size="sm" variant="secondary" className="text-xs">View Details</Button>
-                                    </div>
-                                </Card>
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="text-center py-8 bg-surface-dark rounded-xl border border-dashed border-white/10">
-                            <p className="text-muted-foreground">No active orders right now.</p>
-                        </div>
-                    )}
-                </section>
-
-                <section>
-                <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-white tracking-light text-xl font-bold leading-tight">Top Menu Items</h2>
-                    <Button variant="link" className="text-xs font-bold text-primary uppercase tracking-wider hover:text-white transition-colors" disabled>Manage Menu</Button>
-                </div>
-                <div className="flex overflow-x-auto gap-4 pb-4 -mx-4 px-4 scrollbar-hide">
-                    {mockMenu.map(item => (
-                        <div key={item.id} className="min-w-[160px] bg-surface-dark rounded-xl overflow-hidden border border-white/5">
-                            <div className="relative h-32 w-full">
-                                <Image alt={item.name} src={item.imageUrl} fill className="w-full h-full object-cover" />
-                                <div className={`absolute top-2 right-2 backdrop-blur-sm rounded-full px-2 py-0.5 ${item.inStock ? 'bg-black/60' : 'bg-primary'}`}>
-                                    <p className="text-[10px] text-white font-bold">{item.inStock ? 'In Stock' : 'Low Stock'}</p>
-                                </div>
-                            </div>
-                            <div className="p-3">
-                                <h4 className="text-white font-bold text-sm truncate">{item.name}</h4>
-                                <p className="text-white/60 text-xs mb-2">{item.category}</p>
-                                <div className="flex items-center justify-between">
-                                    <p className="text-primary font-bold">₣{item.price.toFixed(2)}</p>
-                                    <Edit className="text-white/40 text-sm cursor-pointer hover:text-white"/>
-                                </div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
-                </section>
             </>
         )}
         
+        {activeTab === 'Orders' && (
+            <section>
+                <div className="flex items-center justify-between mb-3">
+                    <h2 className="text-white tracking-light text-xl font-bold leading-tight">Live Orders</h2>
+                </div>
+                {areOrdersLoading ? <p>Loading orders...</p> : filteredOrders.length > 0 ? (
+                    <div className="flex flex-col gap-3">
+                        {filteredOrders.map(order => (
+                            <Card key={order.id} className="bg-surface-dark p-4 border border-white/5">
+                                <div className="flex justify-between items-start">
+                                    <div>
+                                        <p className="font-bold text-white">Order #{order.id.substring(0, 6)}</p>
+                                        <p className="text-xs text-white/60">{Array.isArray(order.items) ? order.items.map(i => i.name).join(', ') : 'No items listed'}</p>
+                                    </div>
+                                    <span className="text-sm font-bold text-primary">₣{typeof order.totalAmount === 'number' ? order.totalAmount.toFixed(2) : '0.00'}</span>
+                                </div>
+                                <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
+                                    <div className="flex items-center gap-2">
+                                        <Users className="text-white/60 text-sm"/>
+                                        <span className="text-xs text-white/80">{order.customerName || 'Customer'}</span>
+                                    </div>
+                                    <Button size="sm" variant="secondary" className="text-xs">View Details</Button>
+                                </div>
+                            </Card>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="text-center py-8 bg-surface-dark rounded-xl border border-dashed border-white/10">
+                        <p className="text-muted-foreground">No active orders right now.</p>
+                    </div>
+                )}
+            </section>
+        )}
+
+        {activeTab === 'Menu' && (
+            <section>
+            <div className="flex items-center justify-between mb-4">
+                <h2 className="text-white tracking-light text-xl font-bold leading-tight">Top Menu Items</h2>
+                <Button variant="link" className="text-xs font-bold text-primary uppercase tracking-wider hover:text-white transition-colors" disabled>Manage Menu</Button>
+            </div>
+            <div className="flex overflow-x-auto gap-4 pb-4 -mx-4 px-4 scrollbar-hide">
+                {mockMenu.map(item => (
+                    <div key={item.id} className="min-w-[160px] bg-surface-dark rounded-xl overflow-hidden border border-white/5">
+                        <div className="relative h-32 w-full">
+                            <Image alt={item.name} src={item.imageUrl} fill className="w-full h-full object-cover" />
+                            <div className={`absolute top-2 right-2 backdrop-blur-sm rounded-full px-2 py-0.5 ${item.inStock ? 'bg-black/60' : 'bg-primary'}`}>
+                                <p className="text-[10px] text-white font-bold">{item.inStock ? 'In Stock' : 'Low Stock'}</p>
+                            </div>
+                        </div>
+                        <div className="p-3">
+                            <h4 className="text-white font-bold text-sm truncate">{item.name}</h4>
+                            <p className="text-white/60 text-xs mb-2">{item.category}</p>
+                            <div className="flex items-center justify-between">
+                                <p className="text-primary font-bold">₣{item.price.toFixed(2)}</p>
+                                <Edit className="text-white/40 text-sm cursor-pointer hover:text-white"/>
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+            </section>
+        )}
+
         {activeTab === 'Reviews' && (
             <>
                 <section>
@@ -406,7 +410,6 @@ export default function VendorDashboardPage() {
         )}
       </main>
 
-       <VendorBottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
        <Button className="fixed bottom-24 right-6 w-14 h-14 bg-primary text-white rounded-full shadow-[0_4px_20px_rgba(242,13,13,0.4)] flex items-center justify-center hover:scale-105 transition-transform z-50">
             <Plus className="text-2xl" />
         </Button>
