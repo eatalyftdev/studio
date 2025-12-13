@@ -31,7 +31,6 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Progress } from '@/components/ui/progress';
-import Link from 'next/link';
 
 type Vendor = {
   id: string;
@@ -134,7 +133,7 @@ export default function VendorDashboardPage() {
           </span>
         </div>
         <div className="flex size-12 items-center justify-end">
-            <Link href="/vendor/profile" className="relative cursor-pointer">
+            <div className="relative cursor-pointer">
                 <Avatar className="w-10 h-10 border-2 border-primary">
                     <AvatarImage src={user.photoURL || ''} />
                     <AvatarFallback>{user.displayName?.[0]}</AvatarFallback>
@@ -144,7 +143,7 @@ export default function VendorDashboardPage() {
                         {filteredOrders.length}
                     </div>
                 }
-            </Link>
+            </div>
         </div>
       </header>
       
@@ -363,11 +362,14 @@ export default function VendorDashboardPage() {
 const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}) => (
     <div className="flex items-center gap-2 text-xs text-white/60">
       <span className="w-2 font-bold">{rating}</span>
-      <Progress value={percentage} className="h-1.5 flex-1 bg-white/10" />
+      <Progress value={percentage} indicatorClassName={
+        percentage > 80 ? 'bg-green-500' :
+        percentage > 60 ? 'bg-green-400' :
+        percentage > 40 ? 'bg-yellow-500' :
+        percentage > 20 ? 'bg-orange-500' :
+        'bg-red-500'
+      } className="h-1.5 flex-1 bg-white/10" />
     </div>
   );
-
-
     
-
-    
+```
