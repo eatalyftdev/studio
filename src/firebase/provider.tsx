@@ -3,7 +3,7 @@
 import React, { DependencyList, createContext, useContext, ReactNode, useMemo, useState, useEffect } from 'react';
 import { FirebaseApp } from 'firebase/app';
 import { Firestore } from 'firebase/firestore';
-import { Auth, User, onAuthStateChanged } from 'firebase/auth';
+import { Auth, User, onAuthStateChanged, reauthenticateWithCredential, EmailAuthProvider, AuthCredential } from 'firebase/auth';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener'
 
 interface FirebaseProviderProps {
@@ -30,6 +30,7 @@ export interface FirebaseContextState {
   user: User | null;
   isUserLoading: boolean; // True during initial auth check
   userError: Error | null; // Error from auth listener
+  reauthenticate: (password: string) => Promise<void>;
 }
 
 // Return type for useFirebase()
@@ -40,6 +41,7 @@ export interface FirebaseServicesAndUser {
   user: User | null;
   isUserLoading: boolean;
   userError: Error | null;
+  reauthenticate: (password: string) => Promise<void>;
 }
 
 // Return type for useUser() - specific to user auth state
@@ -47,6 +49,7 @@ export interface UserHookResult { // Renamed from UserAuthHookResult for consist
   user: User | null;
   isUserLoading: boolean;
   userError: Error | null;
+  reauthenticate: (password: string) => Promise<void>;
 }
 
 // React Context
@@ -66,6 +69,14 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     isUserLoading: true, // Start loading until first auth event
     userError: null,
   });
+  
+  const reauthenticate = async (password: string) => {
+    if (!userAuthState.user || !userAuthState.user.email) {
+      throw new Error("User not logged in or email not available.");
+    }
+    const credential = EmailAuthProvider.credential(userAuthState.user.email, password);
+    await reauthenticateWithCredential(userAuthState.user, credential);
+  };
 
   // Effect to subscribe to Firebase auth state changes
   useEffect(() => {
@@ -100,6 +111,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
       user: userAuthState.user,
       isUserLoading: userAuthState.isUserLoading,
       userError: userAuthState.userError,
+      reauthenticate,
     };
   }, [firebaseApp, firestore, auth, userAuthState]);
 
@@ -133,6 +145,7 @@ export const useFirebase = (): FirebaseServicesAndUser => {
     user: context.user,
     isUserLoading: context.isUserLoading,
     userError: context.userError,
+    reauthenticate: context.reauthenticate,
   };
 };
 
@@ -171,6 +184,6 @@ export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T | 
  * @returns {UserHookResult} Object with user, isUserLoading, userError.
  */
 export const useUser = (): UserHookResult => { // Renamed from useAuthUser
-  const { user, isUserLoading, userError } = useFirebase(); // Leverages the main hook
-  return { user, isUserLoading, userError };
+  const { user, isUserLoading, userError, reauthenticate } = useFirebase(); // Leverages the main hook
+  return { user, isUserLoading, userError, reauthenticate };
 };

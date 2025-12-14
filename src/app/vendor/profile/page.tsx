@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -7,8 +6,8 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
-import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
-import { signOut } from 'firebase/auth';
+import { doc, collection, query, orderBy, limit, deleteDoc } from 'firebase/firestore';
+import { signOut, deleteUser } from 'firebase/auth';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -17,11 +16,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Camera, LogOut, Verified, Mail, Phone, MapPin, LocateFixed, ChevronRight, X, Receipt, Wallet } from 'lucide-react';
+import { ArrowLeft, Camera, LogOut, Verified, Mail, Phone, MapPin, LocateFixed, ChevronRight, X, Receipt, Wallet, AlertTriangle } from 'lucide-react';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import Image from 'next/image';
 import { Card, CardContent } from '@/components/ui/card';
 import Link from 'next/link';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { EmailAuthProvider } from 'firebase/auth';
 
 type VendorProfile = {
     id: string;
@@ -59,13 +61,22 @@ const profileSchema = z.object({
   slogan: z.string().optional(),
 });
 
+const passwordSchema = z.object({
+  password: z.string().min(1, "Password is required."),
+});
+
 export default function VendorProfilePage() {
-  const { user, isUserLoading } = useUser();
+  const { user, isUserLoading, reauthenticate } = useUser();
   const firestore = useFirestore();
   const auth = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isReauthDialogOpen, setIsReauthDialogOpen] = useState(false);
+  const [reauthPassword, setReauthPassword] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+
 
   const vendorRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -130,6 +141,43 @@ export default function VendorProfilePage() {
         setLoading(false);
     }
   };
+  
+   const handleDeleteAccount = async () => {
+    setIsDeleting(true);
+
+    try {
+        await reauthenticate(reauthPassword);
+
+        // Delete Firestore document
+        if (vendorRef) {
+            await deleteDoc(vendorRef);
+        }
+
+        // Delete Firebase Auth user
+        if (user) {
+            await deleteUser(user);
+        }
+
+        toast({
+            title: "Account Deleted",
+            description: "Your account has been permanently deleted.",
+        });
+
+        setIsReauthDialogOpen(false);
+        setIsDeleteDialogOpen(false);
+        router.push('/');
+
+    } catch (error: any) {
+         toast({
+            variant: "destructive",
+            title: "Deletion Failed",
+            description: error.message === 'auth/wrong-password' ? 'Incorrect password. Please try again.' : `Could not delete your account: ${error.message}`,
+        });
+    } finally {
+        setIsDeleting(false);
+        setReauthPassword('');
+    }
+  };
 
   if (isUserLoading || isProfileLoading) {
     return <LoadingSpinner />;
@@ -146,6 +194,7 @@ export default function VendorProfilePage() {
   const registrationYear = vendorProfile.createdAt ? vendorProfile.createdAt.toDate().getFullYear() : new Date().getFullYear();
 
   return (
+    <>
     <div className="relative flex h-auto min-h-screen w-full flex-col bg-background-dark font-display overflow-x-hidden text-white">
       <header className="sticky top-0 z-40 flex items-center bg-background-dark/95 backdrop-blur-md p-4 pb-4 justify-between border-b border-white/5">
         <Button variant="ghost" size="icon" className="text-white shrink-0" onClick={() => router.back()}>
@@ -291,13 +340,67 @@ export default function VendorProfilePage() {
                 </Card>
             </section>
 
-             <section className="mt-4">
-                <Button onClick={handleLogout} variant="destructive" type="button" className="w-full bg-red-900/10 text-red-500 font-bold text-sm py-4 rounded-xl hover:bg-red-900/20 transition-colors flex items-center justify-center gap-2">
+             <section className="mt-4 flex flex-col gap-3">
+                <Button onClick={handleLogout} variant="secondary" type="button" className="w-full bg-surface-dark text-white font-bold text-sm py-4 rounded-xl hover:bg-surface-highlight transition-colors flex items-center justify-center gap-2">
                     <LogOut/> Log Out
+                </Button>
+                <Button onClick={() => setIsDeleteDialogOpen(true)} variant="destructive" type="button" className="w-full bg-red-900/10 text-red-500 font-bold text-sm py-4 rounded-xl hover:bg-red-900/20 transition-colors">
+                    Delete Account
                 </Button>
             </section>
         </form>
       </main>
     </div>
+
+    <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+                This action cannot be undone. This will permanently delete your
+                account and remove all your data from our servers.
+            </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+                className="bg-destructive hover:bg-destructive/90"
+                onClick={() => {
+                    setIsDeleteDialogOpen(false);
+                    setIsReauthDialogOpen(true);
+                }}
+            >
+                Continue
+            </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+
+    <Dialog open={isReauthDialogOpen} onOpenChange={setIsReauthDialogOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Re-authentication Required</DialogTitle>
+                <DialogDescription>
+                    For your security, please enter your password to confirm account deletion.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+                <Input
+                    type="password"
+                    placeholder="Enter your password"
+                    value={reauthPassword}
+                    onChange={(e) => setReauthPassword(e.target.value)}
+                />
+            </div>
+            <DialogFooter>
+                <Button variant="outline" onClick={() => setIsReauthDialogOpen(false)}>Cancel</Button>
+                <Button variant="destructive" onClick={handleDeleteAccount} disabled={isDeleting}>
+                    {isDeleting ? 'Deleting...' : 'Confirm & Delete'}
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+
+    </>
   );
 }
