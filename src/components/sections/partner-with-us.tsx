@@ -104,7 +104,7 @@ export default function PartnerWithUsSection() {
                 </CardHeader>
                 <CardContent>
                     <Button asChild className="group/btn">
-                        <Link href="/driver/signup">
+                        <Link href="/signup/driver">
                             Sign Up to Drive <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover/btn:translate-x-1" />
                         </Link>
                     </Button>
@@ -167,4 +167,6 @@ export default function PartnerWithUsSection() {
     </section>
   );
 }
+    
+
     

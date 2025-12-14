@@ -33,7 +33,7 @@
     },
     "Driver": {
       "title": "Driver",
-      "description": "Represents a driver or delivery agent partner.",
+      "description": "Represents a driver for ride-hailing services.",
       "type": "object",
       "properties": {
         "id": {
@@ -86,6 +86,73 @@
         "walletBalance": {
             "type": "number",
             "description": "The driver's current account balance."
+        }
+      },
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "email",
+        "phoneNumber",
+        "vehicleDetails",
+        "status"
+      ]
+    },
+    "Agent": {
+      "title": "Agent",
+      "description": "Represents a delivery agent partner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique identifier for the agent, matching their Firebase Auth UID."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The agent's first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The agent's last name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The agent's email address."
+        },
+        "phoneNumber": {
+            "type": "string",
+            "description": "The agent's mobile phone number."
+        },
+        "vehicleDetails": {
+          "type": "object",
+          "description": "Information about the agent's vehicle.",
+          "properties": {
+            "type": { "type": "string" },
+            "model": { "type": "string" },
+            "licensePlate": { "type": "string" }
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": ["online", "offline", "pending_approval", "suspended"],
+          "description": "The agent's current status."
+        },
+        "rating": {
+          "type": "number",
+          "description": "The agent's average rating."
+        },
+        "totalTrips": {
+          "type": "number",
+          "description": "The total number of trips completed by the agent."
+        },
+        "isVerified": {
+          "type": "boolean",
+          "description": "Indicates if the agent has been verified by an admin."
+        },
+        "walletBalance": {
+            "type": "number",
+            "description": "The agent's current account balance."
         }
       },
       "required": [
@@ -506,11 +573,11 @@
     },
      "Payout": {
         "title": "Payout",
-        "description": "Represents a payout transaction to a vendor or driver.",
+        "description": "Represents a payout transaction to a vendor or agent.",
         "type": "object",
         "properties": {
             "id": { "type": "string" },
-            "partnerId": { "type": "string", "description": "The UID of the vendor or driver." },
+            "partnerId": { "type": "string", "description": "The UID of the vendor or agent." },
             "amount": { "type": "number" },
             "status": { "type": "string", "enum": ["pending", "completed", "failed"] },
             "requestDate": { "type": "string", "format": "date-time" },
@@ -690,31 +757,35 @@
       "schema": {
         "$ref": "#/entities/Driver"
       },
-      "description": "Stores driver partner profiles.",
+      "description": "Stores driver partner profiles for ride-hailing.",
       "subcollections": {
-        "/food_orders/{orderId}": {
-          "schema": {
-            "$ref": "#/entities/FoodOrder"
-          },
-          "description": "Stores all food orders assigned to a specific driver."
+        "reviews": {
+          "schema": { "$ref": "#/entities/Review" },
+          "description": "Reviews for this driver."
+        }
+      }
+    },
+    "/agents/{agentId}": {
+      "schema": {
+        "$ref": "#/entities/Agent"
+      },
+      "description": "Stores delivery agent partner profiles.",
+      "subcollections": {
+        "food_orders": {
+          "schema": { "$ref": "#/entities/FoodOrder" },
+          "description": "Food orders assigned to this agent."
         },
-        "/transactions/{transactionId}": {
-          "schema": {
-            "$ref": "#/entities/Transaction"
-          },
-          "description": "Stores all financial transactions for a specific driver."
+        "transactions": {
+          "schema": { "$ref": "#/entities/Transaction" },
+          "description": "Financial transactions for this agent."
         },
-        "/payouts/{payoutId}": {
-          "schema": {
-            "$ref": "#/entities/Payout"
-          },
-          "description": "Stores all payout records for a specific driver."
+        "payouts": {
+          "schema": { "$ref": "#/entities/Payout" },
+          "description": "Payout records for this agent."
         },
-        "/reviews/{reviewId}": {
-          "schema": {
-            "$ref": "#/entities/Review"
-          },
-          "description": "Stores reviews specific to this driver."
+        "reviews": {
+          "schema": { "$ref": "#/entities/Review" },
+          "description": "Reviews for this agent."
         }
       }
     },
@@ -730,29 +801,29 @@
       },
       "description": "Stores vendor and restaurant profiles.",
        "subcollections": {
-        "/food_orders/{orderId}": {
+        "food_orders": {
           "schema": {
             "$ref": "#/entities/FoodOrder"
           },
           "description": "Stores all food orders for a specific vendor."
         },
-        "/transactions/{transactionId}": {
+        "transactions": {
            "schema": {
             "$ref": "#/entities/Transaction"
           },
           "description": "Stores all financial transactions for a specific vendor."
         },
-         "/payouts/{payoutId}": {
+         "payouts": {
            "schema": {
             "$ref": "#/entities/Payout"
           },
           "description": "Stores all payout records for a specific vendor."
         },
-        "/reviews/{reviewId}": {
+        "reviews": {
             "schema": { "$ref": "#/entities/Review" },
             "description": "Stores reviews specific to this vendor."
         },
-        "/menu/{itemId}": {
+        "menu": {
             "schema": { "$ref": "#/entities/MenuItem" },
             "description": "The vendor's menu items."
         }
@@ -837,3 +908,5 @@
     }
   }
 }
+
+    

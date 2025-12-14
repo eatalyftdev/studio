@@ -96,6 +96,8 @@ function DriverRegistrationForm() {
                 status: 'pending_approval',
                 rating: 0,
                 totalTrips: 0,
+                isVerified: false,
+                walletBalance: 0,
             };
             await setDoc(driverRef, driverData);
             
@@ -295,3 +297,5 @@ export default function DriverRegistrationPage() {
         </Suspense>
     );
 }
+
+    

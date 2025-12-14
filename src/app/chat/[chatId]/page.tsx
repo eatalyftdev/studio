@@ -34,7 +34,7 @@ type ChatSession = {
     id: string;
     rideId: string;
     userId: string;
-    agentId: string;
+    driverId: string;
     participants: {
         [key: string]: {
             name: string;
@@ -90,7 +90,7 @@ export default function ChatPage() {
     setNewMessage('');
 
     // Send notification to the other user
-    const recipientId = user.uid === chatSession.userId ? chatSession.agentId : chatSession.userId;
+    const recipientId = user.uid === chatSession.userId ? chatSession.driverId : chatSession.userId;
     const senderName = user.displayName || 'Eatalyft User';
     
     // We don't await this, let it run in the background
@@ -105,7 +105,7 @@ export default function ChatPage() {
 
   const isSentByCurrentUser = (senderId: string) => user?.uid === senderId;
   
-  const otherParticipantId = user && chatSession ? (user.uid === chatSession.userId ? chatSession.agentId : chatSession.userId) : null;
+  const otherParticipantId = user && chatSession ? (user.uid === chatSession.userId ? chatSession.driverId : chatSession.userId) : null;
   const otherParticipant = otherParticipantId ? chatSession?.participants[otherParticipantId] : null;
 
   if (isUserLoading || isChatLoading) {
@@ -224,5 +224,7 @@ export default function ChatPage() {
     </div>
   );
 }
+
+    
 
     

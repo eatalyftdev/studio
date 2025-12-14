@@ -25,9 +25,9 @@ export const usersData = [
   },
 ];
 
-export const agentsData = [
+export const driversData = [
   {
-    id: "agent-1",
+    id: "driver-1",
     firstName: "Alex",
     lastName: "Raymond",
     email: "alex.raymond@example.com",
@@ -43,8 +43,11 @@ export const agentsData = [
     isVerified: true,
     currentLocation: { latitude: 4.05, longitude: 9.71 }
   },
+];
+
+export const agentsData = [
   {
-    id: "agent-2",
+    id: "agent-1",
     firstName: "Maria",
     lastName: "Garcia",
     email: "maria.garcia@example.com",
@@ -179,7 +182,7 @@ export const ridesData = [
     {
         id: "ride-1",
         userId: "user-1",
-        driverId: "agent-1",
+        driverId: "driver-1",
         pickupLocation: "Douala International Airport",
         dropoffLocation: "Sable, Bonapriso",
         fare: 8500,
@@ -275,5 +278,7 @@ export const transactionsData = [
         transactionDate: new Date()
     }
 ]
+
+    
 
     
