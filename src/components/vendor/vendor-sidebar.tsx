@@ -82,6 +82,14 @@ export default function VendorSidebar() {
         <SidebarFooter>
             <SidebarMenu>
                  <SidebarMenuItem>
+                    <Link href="/vendor/profile" passHref>
+                        <SidebarMenuButton isActive={pathname === '/vendor/profile'} tooltip="My Profile">
+                            <UserIcon />
+                            <span>My Profile</span>
+                        </SidebarMenuButton>
+                    </Link>
+                 </SidebarMenuItem>
+                 <SidebarMenuItem>
                     <SidebarMenuButton onClick={handleLogout} tooltip="Log Out">
                         <Power/>
                         <span>Log Out</span>
