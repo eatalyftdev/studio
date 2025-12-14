@@ -191,6 +191,10 @@
           "type": "number",
           "description": "The vendor's average rating from user reviews."
         },
+        "walletBalance": {
+            "type": "number",
+            "description": "The vendor's current account balance."
+        },
         "location": {
           "type": "object",
           "properties": {
@@ -205,6 +209,54 @@
         "name",
         "address",
         "ownerId"
+      ]
+    },
+    "Restaurant": {
+      "title": "Restaurant",
+      "description": "Represents the public-facing profile of a restaurant.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique identifier for the restaurant, matching the vendor ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the restaurant."
+        },
+        "address": {
+          "type": "string",
+          "description": "The restaurant's physical address."
+        },
+        "slogan": {
+          "type": "string",
+          "description": "The business's slogan or tagline."
+        },
+        "rating": {
+          "type": "number",
+          "description": "The restaurant's average rating from user reviews."
+        },
+        "location": {
+          "type": "object",
+          "properties": {
+            "latitude": { "type": "number" },
+            "longitude": { "type": "number" }
+          },
+          "description": "The geographical coordinates of the restaurant."
+        },
+        "discount": {
+          "type": "string",
+          "description": "A promotional discount string like '10% OFF'."
+        },
+        "menuItems": {
+          "type": "array",
+          "items": { "$ref": "#/entities/MenuItem" }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "address"
       ]
     },
     "Offer": {
@@ -675,6 +727,12 @@
             "description": "The vendor's menu items."
         }
       }
+    },
+    "/restaurants/{restaurantId}": {
+      "schema": {
+        "$ref": "#/entities/Restaurant"
+      },
+      "description": "Public-facing profiles of restaurants for easy querying."
     },
     "/offers/{offerId}": {
       "schema": {

@@ -2,9 +2,13 @@
 
 import React, { ReactNode, useEffect, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { usePathname, useRouter, notFound } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
+import { SidebarProvider } from '@/components/ui/sidebar';
+import VendorSidebar from '@/components/vendor/vendor-sidebar';
+import { SidebarInset } from '@/components/ui/sidebar';
+
 
 export default function VendorLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
@@ -20,7 +24,6 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
         if (isUserLoading) return;
 
         if (!user) {
-            // If not logged in and not on an auth page, redirect to login
             if (!isAuthPage) {
                 router.replace('/vendor/login');
             }
@@ -37,30 +40,40 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
             const vendorDoc = await getDoc(vendorDocRef);
             if (vendorDoc.exists()) {
                 setIsVendor(true);
+            } else {
+                // If not a vendor, redirect to user dashboard
+                // but don't show 404 for the auth pages themselves
+                if (!isAuthPage) {
+                    router.replace('/dashboard');
+                }
             }
             setIsCheckingRole(false);
         };
 
         checkVendorRole();
 
-    }, [user, isUserLoading, firestore, router, isAuthPage]);
+    }, [user, isUserLoading, firestore, router, isAuthPage, pathname]);
 
 
     if (isUserLoading || isCheckingRole) {
         return <LoadingSpinner />;
     }
 
-    // If on a protected page (!isAuthPage) and user is not a vendor, show 404
+    // If on a protected page and not a vendor, show 404
     if (!isAuthPage && !isVendor) {
         return notFound();
     }
     
-    // If on an auth page and user is already a vendor, redirect to dashboard
-    if (isAuthPage && isVendor) {
-        router.replace('/vendor/dashboard');
-        return <LoadingSpinner />; // Show loader while redirecting
+    // If on an auth page, just render the page without the layout
+    if (isAuthPage) {
+        return <main>{children}</main>;
     }
-
-    // Render the children (the page)
-    return <main>{children}</main>;
+    
+    // If we reach here, it's a vendor on a protected page. Render the layout.
+    return (
+        <SidebarProvider>
+            <VendorSidebar />
+            <SidebarInset>{children}</SidebarInset>
+        </SidebarProvider>
+    );
 }
