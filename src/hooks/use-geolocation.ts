@@ -20,33 +20,32 @@ export function useGeolocation(): GeolocationState {
   });
 
   useEffect(() => {
-    if (!navigator.geolocation) {
-      setState(prevState => ({
-        ...prevState,
-        error: 'Geolocation is not supported by your browser.',
-      }));
-      return;
+    // This code now runs only on the client, inside useEffect.
+    if (typeof window !== 'undefined' && 'geolocation' in navigator) {
+        const onSuccess = (position: GeolocationPosition) => {
+            setState({
+                location: {
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude,
+                },
+                error: null,
+            });
+        };
+
+        const onError = (error: GeolocationPositionError) => {
+            setState(prevState => ({
+                ...prevState,
+                error: error.message,
+            }));
+        };
+
+        navigator.geolocation.getCurrentPosition(onSuccess, onError);
+    } else {
+        setState(prevState => ({
+            ...prevState,
+            error: 'Geolocation is not supported by your browser.',
+        }));
     }
-
-    const onSuccess = (position: GeolocationPosition) => {
-      setState({
-        location: {
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        },
-        error: null,
-      });
-    };
-
-    const onError = (error: GeolocationPositionError) => {
-      setState(prevState => ({
-        ...prevState,
-        error: error.message,
-      }));
-    };
-
-    navigator.geolocation.getCurrentPosition(onSuccess, onError);
-
   }, []);
 
   return state;

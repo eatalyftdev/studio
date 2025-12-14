@@ -1,14 +1,14 @@
-
 'use client';
 
 import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
-import { FirebaseClientProvider, useUser, useFirestore } from '@/firebase';
+import { FirebaseClientProvider } from '@/firebase';
 import { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { LanguageProvider } from '@/lib/i18n.tsx';
 import { doc, getDoc } from 'firebase/firestore';
+import { useUser, useFirestore } from '@/firebase';
 
 const siteConfig = {
   name: "Eatalyft Horizon",
@@ -86,6 +86,7 @@ function PwaRedirect() {
 
   useEffect(() => {
     const handleRedirect = async () => {
+      // This logic will only run on the client
       if (typeof window !== 'undefined' && window.matchMedia('(display-mode: standalone)').matches) {
         if (!isUserLoading && user && pathname === '/') {
             if (!firestore) return;
@@ -116,6 +117,7 @@ function PwaRedirect() {
   return null;
 }
 
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -138,7 +140,7 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <FirebaseClientProvider>
           <LanguageProvider>
-            <PwaRedirect />
+             <PwaRedirect />
             {children}
           </LanguageProvider>
         </FirebaseClientProvider>

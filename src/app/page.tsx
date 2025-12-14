@@ -54,7 +54,7 @@ export default function Home() {
         <DownloadAppSection />
       </main>
       <Footer />
-      <Button asChild className="fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-2xl z-40 animate-bounce">
+       <Button asChild className="fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-2xl z-40 animate-bounce">
           <Link href={whatsappLink} target="_blank">
               <MessageSquare className="h-8 w-8" />
               <span className="sr-only">Chat on WhatsApp</span>
