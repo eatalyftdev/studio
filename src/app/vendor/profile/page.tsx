@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -37,6 +38,7 @@ type VendorProfile = {
     photoUrl?: string;
     isOpen: boolean;
     slogan?: string;
+    walletBalance?: number;
     createdAt?: {
         toDate: () => Date;
     };
@@ -103,6 +105,18 @@ export default function VendorProfilePage() {
       slogan: vendorProfile?.slogan || '',
     },
   });
+
+  useEffect(() => {
+    // Lazy migration for existing vendors without a walletBalance
+    if (vendorProfile && typeof vendorProfile.walletBalance === 'undefined' && vendorRef) {
+        setDocumentNonBlocking(vendorRef, { walletBalance: 0 }, { merge: true });
+        toast({
+            title: "Wallet Activated",
+            description: "Your vendor wallet has been initialized.",
+        });
+    }
+  }, [vendorProfile, vendorRef, toast]);
+
 
   const handleLogout = async () => {
     if (auth) {
