@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo } from 'react';
@@ -6,7 +7,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, HelpCircle, TrendingUp, Wallet, ArrowOutward, AttachMoney, Bolt, Ship, Star } from 'lucide-react';
+import { ArrowLeft, HelpCircle, TrendingUp, Wallet, ArrowRight, DollarSign as AttachMoney, Bolt, Ship, Star } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -98,7 +99,7 @@ export default function AgentWalletPage() {
                 <h1 className="text-5xl font-bold leading-tight tracking-tighter mb-6 relative z-10">₣ {agentProfile?.walletBalance?.toFixed(2) || '0.00'}</h1>
                 <Button onClick={() => router.push('/agent/payouts')} className="group flex cursor-pointer items-center justify-center overflow-hidden rounded-xl h-12 px-8 bg-primary text-white text-base font-bold leading-normal tracking-wide shadow-lg shadow-primary/30 active:scale-95 transition-all duration-200 w-[200px]">
                     <span className="mr-2">Withdraw Funds</span>
-                    <ArrowOutward className="group-hover:translate-x-1 transition-transform h-5 w-5" />
+                    <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5" />
                 </Button>
             </div>
 
