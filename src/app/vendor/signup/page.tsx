@@ -91,9 +91,10 @@ export default function VendorSignupPage() {
 
       // Create placeholder documents in subcollections to ensure they exist
       const initData = { init: true, createdAt: serverTimestamp() };
+      const payoutInitData = { init: true, requestDate: serverTimestamp(), amount: 0, status: 'Completed' };
       batch.set(doc(collection(vendorRef, 'food_orders')), initData);
       batch.set(doc(collection(vendorRef, 'transactions')), initData);
-      batch.set(doc(collection(vendorRef, 'payouts')), initData);
+      batch.set(doc(collection(vendorRef, 'payouts')), payoutInitData);
       batch.set(doc(collection(vendorRef, 'reviews')), initData);
       batch.set(doc(collection(vendorRef, 'menu')), initData);
 
