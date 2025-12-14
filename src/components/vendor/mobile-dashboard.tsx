@@ -14,10 +14,14 @@ import { useDoc, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import LoadingSpinner from '../loading-spinner';
 import { Badge } from '../ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
+import { VerifiedBadge } from '../ui/verified-badge';
 
 type VendorProfile = {
   name: string;
   isOpen: boolean;
+  isVerified: boolean;
+  photoUrl?: string;
 };
 
 export default function MobileVendorDashboard() {
@@ -46,9 +50,17 @@ export default function MobileVendorDashboard() {
                 </Badge>
             )}
         </div>
-        <Button asChild variant="ghost" size="icon">
-            <Link href="/vendor/profile"><Settings /></Link>
-        </Button>
+        <Link href="/vendor/profile" className="relative group">
+            <Avatar className="h-10 w-10 border-2 border-primary">
+                <AvatarImage src={vendorProfile?.photoUrl || user?.photoURL || ''} />
+                <AvatarFallback>{vendorProfile?.name?.[0] || user?.displayName?.[0]}</AvatarFallback>
+            </Avatar>
+            {vendorProfile?.isVerified && 
+                <div className="absolute -bottom-1 -right-1">
+                    <VerifiedBadge />
+                </div>
+            }
+        </Link>
        </div>
         <Tabs defaultValue="dashboard" className="w-full">
         <TabsList className="grid w-full grid-cols-4 h-16">
