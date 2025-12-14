@@ -7,7 +7,7 @@ import { columns } from './columns';
 import { DataTable } from './data-table';
 import { User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
@@ -118,7 +118,7 @@ export default function UsersPage() {
 
     const { data: users, isLoading } = useCollection<User>(usersQuery);
 
-    const handleDeleteUser = async (userId: string) => {
+    const handleDeleteUser = useCallback(async (userId: string) => {
         if (!firestore) return;
         if (confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
             try {
@@ -135,7 +135,7 @@ export default function UsersPage() {
                 });
             }
         }
-    };
+    }, [firestore, toast]);
     
     const tableColumns = useMemo(() => columns(handleDeleteUser), [handleDeleteUser]);
 
