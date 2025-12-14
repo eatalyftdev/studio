@@ -139,7 +139,7 @@ export default function PayoutsPage() {
                                 {filteredPayouts.map(payout => (
                                     <TableRow key={payout.id}>
                                         <TableCell className="font-mono">#{payout.id.substring(0, 6)}...</TableCell>
-                                        <TableCell>{format(payout.requestDate.toDate(), 'PPP')}</TableCell>
+                                        <TableCell>{payout.requestDate ? format(payout.requestDate.toDate(), 'PPP') : ''}</TableCell>
                                         <TableCell><Badge variant={payout.status === 'Completed' ? 'default' : 'secondary'}>{payout.status}</Badge></TableCell>
                                         <TableCell className="text-right font-bold">₣{payout.amount.toLocaleString()}</TableCell>
                                     </TableRow>
