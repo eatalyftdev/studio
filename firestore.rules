@@ -135,7 +135,8 @@ service cloud.firestore {
       allow get: if isAdmin() || isDriverOwner(driverId);
       allow list: if isAdmin() || isSignedIn();
       allow create: if isSignedIn();
-      allow update: if (isDriverOwner(driverId) && !("isVerified" in request.resource.data)) || isAdmin();
+      // Driver can update own doc, but cannot change their verification status. Admin can update anything.
+      allow update: if (isDriverOwner(driverId) && request.resource.data.isVerified == resource.data.isVerified) || isAdmin();
       allow delete: if isAdmin();
 
        match /reviews/{reviewId} {
@@ -154,8 +155,8 @@ service cloud.firestore {
       allow list: if isAdmin() || isSignedIn();
       allow create: if isSignedIn(); // Allow any authenticated user to create an agent profile for themselves
       
-      // Agent can update own doc, but not isVerified field. Admin can update anything.
-      allow update: if (isAgentOwner(agentId) && !("isVerified" in request.resource.data)) || isAdmin();
+      // Agent can update own doc, but not change isVerified field. Admin can update anything.
+      allow update: if (isAgentOwner(agentId) && request.resource.data.isVerified == resource.data.isVerified) || isAdmin();
       allow delete: if isAdmin();
 
       // Subcollections for Agents
