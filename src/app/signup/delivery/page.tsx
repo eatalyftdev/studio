@@ -2,6 +2,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 
 export default function DeliverySignupPage() {
   const router = useRouter();
@@ -188,6 +189,14 @@ export default function DeliverySignupPage() {
             arrow_forward
           </span>
         </button>
+        <div className="mt-4 text-center">
+            <p className="text-xs text-gray-500 dark:text-text-secondary">
+                Already have an account?{' '}
+                <Link href="/signup/delivery/login" className="text-primary font-bold hover:underline">
+                    Log in
+                </Link>
+            </p>
+        </div>
       </div>
     </div>
   );
