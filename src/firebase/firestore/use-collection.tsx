@@ -63,12 +63,11 @@ export function useCollection<T = any>(
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
-    // 🟨 HARD GUARD: If the query/ref is null, undefined, or invalid, do not proceed.
     if (!memoizedTargetRefOrQuery) {
-      setData(null);
-      setIsLoading(false);
-      setError(null);
-      return;
+        setData(null);
+        setIsLoading(false);
+        setError(null);
+        return;
     }
     
     let path: string | null = null;
@@ -90,7 +89,7 @@ export function useCollection<T = any>(
     if (!path || path.trim() === '' || path.trim() === '/') {
         setData(null);
         setIsLoading(false);
-        setError(null); // Not a real error, just an invalid call.
+        setError(null);
         if (process.env.NODE_ENV === 'development') {
             console.warn('Blocked an invalid root-level Firestore query in useCollection.');
         }
@@ -115,24 +114,18 @@ export function useCollection<T = any>(
       (error: FirestoreError) => {
         // 🔇 SILENTLY IGNORE permission-denied errors on root paths during hydration.
         if (error.code === 'permission-denied' && (path === '/' || path === '')) {
-            // This is expected noise, not a real error.
             return;
         }
 
         // For all other errors, including legitimate permission issues on valid paths,
-        // create a contextual error and log it.
-        const contextualError = new FirestorePermissionError({
+        // log it, but don't crash the app with a thrown error.
+        console.error('[Firestore useCollection] Subscription error:', new FirestorePermissionError({
           operation: 'list',
           path,
-        });
-
-        console.error('[Firestore useCollection] Subscription error:', contextualError);
-        setError(contextualError);
+        }));
+        setError(error);
         setData(null);
         setIsLoading(false);
-        
-        // Globally emit for a higher-level error boundary if needed.
-        errorEmitter.emit('permission-error', contextualError);
       }
     );
 
