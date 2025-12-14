@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -19,7 +20,7 @@ import { collection, query } from 'firebase/firestore';
 import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
-import { Card } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 
 type MenuItem = {
     id: string;
