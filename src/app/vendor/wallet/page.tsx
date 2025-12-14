@@ -1,8 +1,9 @@
+
 'use client';
 
 import React from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
