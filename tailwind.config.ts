@@ -18,7 +18,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ["Space Grotesk", "sans-serif"],
+        display: ["Manrope", "sans-serif"],
         body: ["Noto Sans", "sans-serif"],
         code: ['monospace'],
       },
@@ -63,7 +63,8 @@ export default {
           '4': 'hsl(var(--chart-4))',
           '5': 'hsl(var(--chart-5))',
         },
-        "card-dark": "#2f1616",
+        "card-dark": "#2d1b1b",
+        "card-border": "#492222",
       },
       borderRadius: {
         lg: "0.75rem", 
@@ -114,3 +115,5 @@ export default {
   },
   plugins: [require('tailwindcss-animate')],
 } satisfies Config;
+
+    

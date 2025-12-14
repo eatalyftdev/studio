@@ -11,6 +11,7 @@ import { usePathname, useRouter, notFound } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 const AdminSidebar = () => {
     const pathname = usePathname();
@@ -126,42 +127,45 @@ const AdminSidebar = () => {
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { isAdmin, isLoading } = useAdmin();
   const pathname = usePathname();
+  const isMobile = useIsMobile();
 
   useEffect(() => {
-    // If loading, do nothing. Wait for the check to complete.
     if (isLoading) {
       return;
     }
 
-    // These pages are public within the /admin route.
     const publicAdminPages = ['/admin/login', '/admin/setup', '/admin'];
     if (publicAdminPages.includes(pathname)) {
         return;
     }
 
-    // If not on a public admin page and the user is not an admin, show 404.
     if (!isAdmin) {
       notFound();
     }
   }, [isAdmin, isLoading, pathname]);
 
-  // While checking, show a loader to prevent content flashing.
   if (isLoading) {
     return <LoadingSpinner />;
   }
   
-  // These pages are public and don't get the sidebar.
   if (['/admin/login', '/admin/setup', '/admin'].includes(pathname)) {
     return <>{children}</>;
   }
 
-  // If we've finished loading and the user is not an admin,
-  // notFound() will have been triggered by the effect. Render nothing to prevent layout flash.
   if (!isAdmin) {
     return null;
   }
+  
+  // For mobile, we render the children directly, and the mobile dashboard will have its own header with a trigger.
+  if (isMobile) {
+    return (
+        <SidebarProvider>
+            <AdminSidebar/>
+            {children}
+        </SidebarProvider>
+    );
+  }
 
-  // If admin, render the admin layout with sidebar.
   return (
     <SidebarProvider>
       <AdminSidebar />
