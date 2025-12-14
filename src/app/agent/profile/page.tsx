@@ -137,12 +137,14 @@ export default function AgentProfilePage() {
                                 <AvatarFallback className="text-4xl">{agent.firstName?.[0]}{agent.lastName?.[0]}</AvatarFallback>
                             </Avatar>
                              {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1" />}
-                            <div className="absolute bottom-0 right-0 bg-primary text-white text-xs font-bold px-2 py-0.5 rounded-full border-2 border-background-dark flex items-center gap-1">
-                                <span>{agent.rating.toFixed(1)}</span> <Star className="h-2.5 w-2.5"/>
-                            </div>
                         </div>
                         <div className="flex flex-col items-center justify-center">
-                            <p className="text-2xl font-bold text-center">{agent.firstName} '{agent.vehicleDetails.type}' {agent.lastName}</p>
+                            <div className="flex items-center gap-2">
+                                <p className="text-2xl font-bold text-center">{agent.firstName} '{agent.vehicleDetails.type}' {agent.lastName}</p>
+                                <div className="bg-primary text-white text-xs font-bold px-2 py-0.5 rounded-full border-2 border-background-dark flex items-center gap-1">
+                                    <span>{agent.rating.toFixed(1)}</span> <Star className="h-2.5 w-2.5"/>
+                                </div>
+                            </div>
                             <p className="text-[#cb9090] text-sm font-normal text-center mt-1">Elite Partner • Member since {agent.createdAt ? format(agent.createdAt.toDate(), 'yyyy') : ''}</p>
                         </div>
                     </div>
