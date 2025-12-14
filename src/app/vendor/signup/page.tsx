@@ -81,6 +81,7 @@ export default function VendorSignupPage() {
         status: 'pending_approval',
         isOpen: true,
         isVerified: false,
+        walletBalance: 0,
         cuisine: [],
         description: "",
         slogan: "",
@@ -194,3 +195,5 @@ export default function VendorSignupPage() {
     </div>
   );
 }
+
+    
