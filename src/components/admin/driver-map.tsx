@@ -24,6 +24,8 @@ const mapOptions = {
   zoomControl: true,
 };
 
+const libraries: ('places')[] = ['places'];
+
 type Driver = {
     id: string;
     firstName: string;
@@ -41,6 +43,7 @@ export default function DriverMap() {
 
   const { isLoaded, loadError } = useLoadScript({
     googleMapsApiKey: googleMapsApiKey || '',
+    libraries,
   });
 
   const driversQuery = useMemoFirebase(() => {
