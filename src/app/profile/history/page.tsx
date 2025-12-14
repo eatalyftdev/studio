@@ -13,10 +13,11 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useEffect } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
+import { FoodOrderCard } from '@/components/food-order-card';
 
 // Simplified types based on backend.json
 type Ride = { id: string; pickupLocation: string; dropoffLocation: string; fare: number; createdAt: any; status: string; };
-type FoodOrder = { id: string; restaurantId: string; totalAmount: number; orderDate: any; status: string; items: { name: string; quantity: number }[] };
+type FoodOrder = { id: string; vendorId: string; totalAmount: number; orderDate: any; status: string; items: { name: string; quantity: number }[] };
 type BusBooking = { id: string; busId: string; seatNumber: string; bookingDate: any; paymentStatus: string; };
 
 const mockRides: Ride[] = [
@@ -118,16 +119,7 @@ export default function HistoryPage() {
 
             <TabsContent value="orders">
                 {renderContent(ordersLoading, ordersError, foodOrders, "No food order history found.", (order: FoodOrder) => (
-                    <Card key={order.id}>
-                        <CardHeader>
-                        <CardTitle className="text-base">Order on {order.orderDate ? format(order.orderDate.toDate(), 'PPP') : ''}</CardTitle>
-                        <CardDescription>{order.items.map(i => `${i.quantity}x ${i.name}`).join(', ')}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex justify-between items-center">
-                        <span className="text-sm font-semibold capitalize px-2 py-1 rounded-full bg-secondary text-secondary-foreground">{order.status}</span>
-                        <span className="text-lg font-bold">₣{order.totalAmount.toFixed(2)}</span>
-                        </CardContent>
-                    </Card>
+                    <FoodOrderCard key={order.id} order={order} />
                 ))}
             </TabsContent>
             

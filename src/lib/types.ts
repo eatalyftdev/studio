@@ -7,3 +7,9 @@ export type User = {
     walletBalance: number;
     paymentHistoryIds?: string[];
 };
+
+export type Vendor = {
+    id: string;
+    name: string;
+    // Add other vendor properties as needed
+};
