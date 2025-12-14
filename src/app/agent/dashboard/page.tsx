@@ -35,6 +35,7 @@ import {
     Settings,
     Home,
     QrCode,
+    Utensils,
 } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Switch } from '@/components/ui/switch';
@@ -299,5 +300,3 @@ export default function AgentDashboardPage() {
     </div>
   );
 }
-
-    
