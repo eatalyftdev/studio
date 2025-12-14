@@ -3,8 +3,8 @@ export type User = {
     firstName: string;
     lastName: string;
     email: string;
-    phoneNumber: string;
-    walletBalance: number;
+    phoneNumber?: string;
+    walletBalance?: number;
     paymentHistoryIds?: string[];
 };
 

@@ -12,10 +12,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Badge } from '@/components/ui/badge';
 import { User } from '@/lib/types';
 
-export const columns: ColumnDef<User>[] = [
+export const columns = (deleteUser: (userId: string) => void): ColumnDef<User>[] => [
   {
     id: 'select',
     header: ({ table }) => (
@@ -70,6 +69,7 @@ export const columns: ColumnDef<User>[] = [
   {
     accessorKey: 'phoneNumber',
     header: 'Phone Number',
+    cell: ({ row }) => row.original.phoneNumber || 'N/A',
   },
   {
     accessorKey: 'walletBalance',
@@ -87,10 +87,10 @@ export const columns: ColumnDef<User>[] = [
         )
     },
     cell: ({ row }) => {
-      const amount = parseFloat(row.getValue('walletBalance'))
+      const amount = parseFloat(String(row.getValue('walletBalance') || 0))
       const formatted = new Intl.NumberFormat('en-US', {
         style: 'currency',
-        currency: 'F', // Using a placeholder for Francs
+        currency: 'F', // Using a placeholder
       }).format(amount).replace('F', '₣');
  
       return <div className="text-right font-medium">{formatted}</div>
@@ -117,14 +117,9 @@ export const columns: ColumnDef<User>[] = [
               Copy user ID
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem disabled>View details</DropdownMenuItem>
             <DropdownMenuItem disabled>Edit user</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive" disabled>
+            <DropdownMenuItem className="text-destructive" onClick={() => deleteUser(user.id)}>
               Delete user
-            </DropdownMenuItem>
-             <DropdownMenuItem className="text-yellow-600" disabled>
-              Ban user
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

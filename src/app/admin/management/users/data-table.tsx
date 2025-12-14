@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -29,12 +28,14 @@ interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
   filterColumn?: string;
+  onAddClick?: () => void;
 }
 
 export function DataTable<TData, TValue>({
   columns,
   data,
-  filterColumn = 'email'
+  filterColumn = 'email',
+  onAddClick
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
@@ -68,7 +69,7 @@ export function DataTable<TData, TValue>({
             }
             className="max-w-sm"
             />
-            <Button>Add New</Button>
+            {onAddClick && <Button onClick={onAddClick}>Add New</Button>}
       </div>
       <div className="rounded-md border">
         <Table>
