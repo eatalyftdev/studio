@@ -22,7 +22,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, collectionGroup, orderBy, addDoc } from 'firebase/firestore';
+import { collection, query, where, doc, collectionGroup, orderBy, addDoc, getDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -40,6 +40,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 type Vendor = {
   id: string;
@@ -51,7 +52,7 @@ type Order = {
   id: string;
   userId: string;
   totalAmount: number;
-  status: 'pending' | 'preparing' | 'ready' | 'out for delivery' | 'delivered';
+  status: 'pending' | 'preparing' | 'ready' | 'out_for_delivery' | 'delivered' | 'cancelled';
   items?: { name: string; quantity: number }[];
   customerName?: string; // Assume we'll fetch this
 };
@@ -196,11 +197,87 @@ function AddMenuItemForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     )
 }
 
+const OrderCard = ({ order, onStatusChange }: { order: Order, onStatusChange: (orderId: string, status: Order['status']) => void }) => {
+    const firestore = useFirestore();
+    const [customerName, setCustomerName] = useState('Customer');
+
+    useEffect(() => {
+        if (!firestore || !order.userId) return;
+
+        const fetchUserName = async () => {
+            const userRef = doc(firestore, 'users', order.userId);
+            const userSnap = await getDoc(userRef);
+            if (userSnap.exists()) {
+                const userData = userSnap.data();
+                setCustomerName(userData.firstName || 'Customer');
+            }
+        };
+
+        fetchUserName();
+    }, [firestore, order.userId]);
+    
+    const nextStatusMap: Record<string, Order['status']> = {
+        pending: 'preparing',
+        preparing: 'ready',
+        ready: 'out_for_delivery',
+    };
+
+    const nextActionText: Record<string, string> = {
+        pending: 'Accept Order',
+        preparing: 'Mark as Ready',
+        ready: 'Mark as Picked Up',
+    }
+
+    const nextStatus = nextStatusMap[order.status];
+    const actionText = nextActionText[order.status];
+    
+    return (
+        <Card className="bg-surface-dark p-4 border border-white/5">
+            <div className="flex justify-between items-start">
+                <div>
+                    <p className="font-bold text-white">Order #{order.id.substring(0, 6)}</p>
+                    <p className="text-xs text-white/60">{order.items?.map(i => `${i.quantity}x ${i.name}`).join(', ') || 'No items listed'}</p>
+                </div>
+                <span className="text-sm font-bold text-primary">₣{typeof order.totalAmount === 'number' ? order.totalAmount.toFixed(2) : '0.00'}</span>
+            </div>
+            <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
+                <div className="flex items-center gap-2">
+                    <Users className="text-white/60 text-sm"/>
+                    <span className="text-xs text-white/80">{customerName}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                    {nextStatus && actionText && (
+                        <Button size="sm" variant="secondary" onClick={() => onStatusChange(order.id, nextStatus)}>
+                            {actionText}
+                        </Button>
+                    )}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button size="icon" variant="ghost" className="h-8 w-8">
+                                <MoreVertical />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                            <DropdownMenuItem onSelect={() => onStatusChange(order.id, 'pending')}>Mark as Pending</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onStatusChange(order.id, 'preparing')}>Mark as Preparing</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onStatusChange(order.id, 'ready')}>Mark as Ready</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onStatusChange(order.id, 'out_for_delivery')}>Mark as Picked Up</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onStatusChange(order.id, 'delivered')} className="text-green-500">Mark as Delivered</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onStatusChange(order.id, 'cancelled')} className="text-destructive">Cancel Order</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+            </div>
+        </Card>
+    );
+};
+
 
 export default function VendorDashboardPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
+    const { toast } = useToast();
     const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
 
     const vendorRef = useMemoFirebase(() => {
@@ -210,7 +287,7 @@ export default function VendorDashboardPage() {
 
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'vendors', user.uid, 'food_orders'));
+        return query(collection(firestore, 'vendors', user.uid, 'food_orders'), orderBy('orderDate', 'desc'));
     }, [user, firestore]);
 
     const reviewsQuery = useMemoFirebase(() => {
@@ -257,9 +334,17 @@ export default function VendorDashboardPage() {
         };
     }, [reviews, totalReviews]);
 
+    const { activeOrders, pastOrders } = React.useMemo(() => {
+        const active = ['pending', 'preparing', 'ready', 'out_for_delivery'];
+        return {
+            activeOrders: orders?.filter(o => active.includes(o.status)) || [],
+            pastOrders: orders?.filter(o => !active.includes(o.status)) || [],
+        };
+    }, [orders]);
+
 
     useEffect(() => {
-        if (!isUserLoading && !isVendorLoading && (!user || !vendor)) {
+        if (!isUserLoading && isVendorLoading === false && (!user || !vendor)) {
             router.push('/vendor/login');
         }
     }, [isUserLoading, isVendorLoading, user, vendor, router]);
@@ -269,8 +354,17 @@ export default function VendorDashboardPage() {
         return <LoadingSpinner />;
     }
     
-    const filteredOrders = orders?.filter(o => o.id !== '_init') || [];
     const filteredMenuItems = menuItems?.filter(i => i.id !== '_init') || [];
+
+    const handleStatusChange = (orderId: string, status: Order['status']) => {
+        if (!user || !firestore) return;
+        const orderRef = doc(firestore, 'vendors', user.uid, 'food_orders', orderId);
+        setDocumentNonBlocking(orderRef, { status }, { merge: true });
+        toast({
+            title: "Order Status Updated",
+            description: `Order #${orderId.substring(0,6)} is now ${status}.`,
+        });
+    };
 
   return (
     <Dialog open={isAddMenuOpen} onOpenChange={setIsAddMenuOpen}>
@@ -301,9 +395,9 @@ export default function VendorDashboardPage() {
                             <AvatarImage src={user.photoURL || ''} />
                             <AvatarFallback>{user.displayName?.[0]}</AvatarFallback>
                         </Avatar>
-                        {filteredOrders.length > 0 && 
+                        {activeOrders.length > 0 && 
                             <div className="absolute -top-1 -right-1 w-4 h-4 bg-primary rounded-full flex items-center justify-center text-[10px] font-bold text-white border border-background-dark">
-                                {filteredOrders.length}
+                                {activeOrders.length}
                             </div>
                         }
                     </div>
@@ -351,7 +445,7 @@ export default function VendorDashboardPage() {
                     </Card>
                     <Card className="p-4 bg-surface-dark border border-white/5">
                         <p className="text-[#cb9090] text-xs font-medium uppercase tracking-wider">Active Orders</p>
-                        <p className="text-white tracking-tight text-2xl font-bold">{filteredOrders.length}</p>
+                        <p className="text-white tracking-tight text-2xl font-bold">{activeOrders.length}</p>
                         <p className="text-[#0bda0b] text-xs font-bold">+2 vs last hr</p>
                     </Card>
                     <Card className="p-4 bg-surface-dark border border-white/5">
@@ -366,35 +460,33 @@ export default function VendorDashboardPage() {
                 </section>
             </TabsContent>
             
-            <TabsContent value="orders">
+            <TabsContent value="orders" className="space-y-6">
                 <section>
-                    <div className="flex items-center justify-between mb-3">
-                        <h2 className="text-white tracking-light text-xl font-bold leading-tight">Live Orders</h2>
-                    </div>
-                    {areOrdersLoading ? <p>Loading orders...</p> : filteredOrders.length > 0 ? (
+                    <h2 className="text-white tracking-light text-xl font-bold leading-tight mb-3">Active Orders ({activeOrders.length})</h2>
+                    {areOrdersLoading ? <p>Loading orders...</p> : activeOrders.length > 0 ? (
                         <div className="flex flex-col gap-3">
-                            {filteredOrders.map(order => (
-                                <Card key={order.id} className="bg-surface-dark p-4 border border-white/5">
-                                    <div className="flex justify-between items-start">
-                                        <div>
-                                            <p className="font-bold text-white">Order #{order.id.substring(0, 6)}</p>
-                                            <p className="text-xs text-white/60">{Array.isArray(order.items) ? order.items.map(i => i.name).join(', ') : 'No items listed'}</p>
-                                        </div>
-                                        <span className="text-sm font-bold text-primary">₣{typeof order.totalAmount === 'number' ? order.totalAmount.toFixed(2) : '0.00'}</span>
-                                    </div>
-                                    <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
-                                        <div className="flex items-center gap-2">
-                                            <Users className="text-white/60 text-sm"/>
-                                            <span className="text-xs text-white/80">{order.customerName || 'Customer'}</span>
-                                        </div>
-                                        <Button size="sm" variant="secondary" className="text-xs">View Details</Button>
-                                    </div>
-                                </Card>
+                            {activeOrders.map(order => (
+                                <OrderCard key={order.id} order={order} onStatusChange={handleStatusChange} />
                             ))}
                         </div>
                     ) : (
                         <div className="text-center py-8 bg-surface-dark rounded-xl border border-dashed border-white/10">
                             <p className="text-muted-foreground">No active orders right now.</p>
+                        </div>
+                    )}
+                </section>
+
+                 <section>
+                    <h2 className="text-white tracking-light text-xl font-bold leading-tight mb-3">Order History</h2>
+                    {areOrdersLoading ? <p>Loading history...</p> : pastOrders.length > 0 ? (
+                        <div className="flex flex-col gap-3">
+                             {pastOrders.map(order => (
+                                <OrderCard key={order.id} order={order} onStatusChange={handleStatusChange} />
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="text-center py-8 bg-surface-dark rounded-xl border border-dashed border-white/10">
+                            <p className="text-muted-foreground">No past orders yet.</p>
                         </div>
                     )}
                 </section>
@@ -426,7 +518,7 @@ export default function VendorDashboardPage() {
                                     <div className="flex-1 min-w-0">
                                         <div className="flex justify-between items-start mb-1">
                                             <h4 className="text-white font-bold text-base truncate pr-2">{item.name}</h4>
-                                            <p className="text-primary font-bold text-sm">₣{typeof item.price === 'number' ? item.price.toFixed(2) : '0.00'}</p>
+                                            <p className="text-primary font-bold text-sm">₣{item.price ? item.price.toFixed(2) : '0.00'}</p>
                                         </div>
                                         <p className="text-white/40 text-xs line-clamp-1 mb-2 font-body">{item.description}</p>
                                         <div className="flex items-center justify-between">
