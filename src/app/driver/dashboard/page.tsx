@@ -29,6 +29,12 @@ import {
     Hourglass,
     Phone,
     MessageSquare,
+    Bolt,
+    Map,
+    History,
+    Settings,
+    Home,
+    QrCode,
 } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Switch } from '@/components/ui/switch';
@@ -61,7 +67,9 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
-const vehicleImage = PlaceHolderImages.find(p => p.id === 'vehicle-image-red');
+const pizzaImage = PlaceHolderImages.find(p => p.id === 'item-3b');
+const mapImage = PlaceHolderImages.find(p => p.id === 'map-background');
+
 
 type DriverProfile = {
   id: string;
@@ -115,240 +123,179 @@ export default function DriverDashboardPage() {
         });
     };
     
-    // Hardcoded rideId for demonstration. In a real app, this would come from a query of active ride requests.
-    const mockRideId = 'ride-1';
-
     if (isUserLoading || isDriverLoading || isDriver === null) {
         return <LoadingSpinner />;
     }
     
-    // Fallback if driver doc doesn't exist for some reason
     if (!driver || !isDriver) {
-        // The useEffect above will handle redirection
         return <LoadingSpinner />;
     }
 
   return (
     <div className="relative flex min-h-screen w-full flex-col pb-20">
-      {/* Top App Bar */}
-      <header className="sticky top-0 z-20 flex items-center bg-background/90 p-4 pb-2 justify-between border-b border-surface-highlight/20 backdrop-blur-md dark:bg-opacity-90">
+      <header className="p-5 pb-2 flex items-center justify-between sticky top-0 z-20 bg-background-dark/95 backdrop-blur-sm transition-all duration-300">
         <div className="flex items-center gap-3">
           <div className="relative">
              {driverPortrait && (
-                <Avatar className="size-10 border-2 border-primary">
+                <Avatar className="size-10 border-2 border-surface-highlight">
                     <AvatarImage src={driverPortrait.imageUrl} alt={driverPortrait.description} />
                     <AvatarFallback>{driver.firstName?.[0] || 'D'}</AvatarFallback>
                 </Avatar>
              )}
             <div className="absolute bottom-0 right-0 size-3 bg-green-500 rounded-full border-2 border-background-dark"></div>
           </div>
-          <div className="flex flex-col">
-            <h2 className="text-lg font-bold leading-tight tracking-tight">
-              Hello, {driver.firstName}
+          <div>
+            <p className="text-xs text-white/60 font-medium">Welcome back,</p>
+            <h2 className="text-lg font-bold leading-none">
+              {driver.firstName}
             </h2>
-            <span className="text-xs text-white/60 font-medium flex items-center">
-              Pro Driver • 4.9 <Star className="text-yellow-500 text-[10px] align-middle inline-block fill-yellow-500 ml-1" />
-            </span>
           </div>
         </div>
-        <div className="flex items-center justify-end">
-          <Button variant="ghost" size="icon" className="flex items-center justify-center rounded-full size-10 bg-surface-highlight hover:bg-surface-highlight/80 transition-colors text-white relative">
-            <Bell />
-            <span className="absolute top-2 right-2 size-2 bg-primary rounded-full"></span>
-          </Button>
-        </div>
+        <button className="flex items-center justify-center size-10 rounded-full bg-surface-dark/50 hover:bg-surface-highlight transition-colors text-white relative">
+            <Bell className="text-[22px]" />
+            <span className="absolute top-2 right-2.5 size-2 bg-primary rounded-full"></span>
+        </button>
       </header>
 
-      <main className="flex-1 space-y-4 p-4">
-        {/* Status & Availability */}
-        <div className="px-4 pt-4 pb-2">
-            <div className="flex flex-col gap-4 rounded-xl border border-surface-highlight bg-surface-dark p-5 shadow-lg relative overflow-hidden">
-                <div className="absolute -right-10 -top-10 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none"></div>
-                <div className="flex items-center justify-between z-10">
-                    <div className="flex flex-col gap-1">
-                        <p className="text-white text-lg font-bold leading-tight capitalize">
-                             {driver.status === 'pending_approval' ? 'Pending Approval' : `You are ${driver.status}`}
-                        </p>
-                        <p className="text-white/60 text-sm font-normal">
-                             {driver.isVerified ? (driver.status === 'online' ? 'Looking for rides nearby...' : 'You are not accepting rides.') : 'Your account is under review.'}
-                        </p>
+      <main className="flex-1 space-y-2">
+        <div className="px-5 py-2">
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-white/5 bg-surface-dark p-4 shadow-lg">
+                <div className="flex flex-col">
+                    <p className="text-white text-base font-bold">{driver.status === 'online' ? 'Go Offline' : 'Go Online'}</p>
+                    <p className="text-white/50 text-xs font-normal">You are currently {driver.status}</p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                    <input checked={driver.status === 'online'} onChange={(e) => handleStatusChange(e.target.checked)} className="sr-only peer" type="checkbox" value=""/>
+                    <div className="w-12 h-7 bg-surface-highlight peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-primary"></div>
+                </label>
+            </div>
+        </div>
+
+        <div className="px-5 py-4">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-[#8f0606] p-6 shadow-xl shadow-primary/20">
+                <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-3xl"></div>
+                <div className="relative z-10 flex flex-col gap-1">
+                    <div className="flex items-start justify-between">
+                        <p className="text-white/80 text-sm font-medium">Today's Earnings</p>
+                        <div className="flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 backdrop-blur-md">
+                            <TrendingUp className="text-[14px] text-green-300" />
+                            <span className="text-xs font-bold text-white">+12%</span>
+                        </div>
                     </div>
-                    <Switch 
-                        checked={driver.status === 'online'} 
-                        onCheckedChange={handleStatusChange}
-                        disabled={!driver.isVerified} 
-                        className="data-[state=checked]:bg-primary data-[state=unchecked]:bg-surface-highlight" />
+                    <div className="flex items-baseline gap-1 mt-2">
+                        <h1 className="text-4xl font-bold text-white tracking-tight">₣14,250.50</h1>
+                    </div>
+                    <div className="mt-4 h-1 w-full rounded-full bg-black/20 overflow-hidden">
+                        <div className="h-full w-3/4 rounded-full bg-white/90 shadow-[0_0_10px_rgba(255,255,255,0.5)]"></div>
+                    </div>
+                    <p className="mt-2 text-xs text-white/60">Goal: ₣20,000.00</p>
                 </div>
             </div>
         </div>
 
-        {driver.isVerified ? (
-            <div className="px-4 py-2">
-              <h3 className="text-white/80 text-sm font-bold uppercase tracking-wider mb-3 ml-1">Current Request</h3>
-              <div className="rounded-xl bg-gradient-to-br from-surface-highlight to-surface-dark border border-surface-highlight/50 p-5 shadow-xl">
-                <div className="flex justify-between items-start mb-4">
-                  <div className="flex gap-3 items-center">
-                    <div className="bg-white/10 p-2 rounded-lg">
-                      <Package />
-                    </div>
-                    <div>
-                      <p className="font-bold text-lg">Eata-X</p>
-                      <p className="text-xs text-white/50">4 min away</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-2xl font-display font-bold text-white">₣2,450</p>
-                    <p className="text-xs text-white/50">Est. Fare</p>
-                  </div>
-                </div>
-                <div className="space-y-4 relative">
-                  <div className="absolute left-[11px] top-3 bottom-8 w-0.5 bg-white/10 border-l border-dashed border-white/20 h-[40px]"></div>
-                  <div className="flex gap-3 items-center">
-                    <div className="size-6 rounded-full border-2 border-primary bg-transparent shrink-0"></div>
-                    <div className="flex-1">
-                      <p className="text-xs text-white/50">Pickup</p>
-                      <p className="font-medium text-sm truncate">
-                        Italian Bistro, 5th Ave
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex gap-3 items-center">
-                    <div className="size-6 rounded-full bg-primary flex items-center justify-center shrink-0">
-                      <div className="size-2 bg-white rounded-full"></div>
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-xs text-white/50">Dropoff</p>
-                      <p className="font-medium text-sm truncate">
-                        405 Tech Park, Block B
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex gap-3 mt-6">
-                    <Button variant="outline" size="icon" asChild>
-                        <a href="tel:+237676998732">
-                           <Phone />
-                        </a>
-                    </Button>
-                     <Button variant="outline" size="icon" asChild>
-                        <Link href="/chat/ride-123">
-                           <MessageSquare />
-                        </Link>
-                    </Button>
-                  <Button className="flex-[2] py-3 h-auto rounded-lg text-white font-bold text-sm shadow-[0_0_15px_rgba(242,13,13,0.4)] hover:shadow-[0_0_20px_rgba(242,13,13,0.6)] transition" onClick={() => router.push(`/driver/ride/${mockRideId}`)}>
-                    Accept Ride
-                  </Button>
-                </div>
-              </div>
+        <div className="px-5 pt-2 pb-4">
+            <div className="flex items-center justify-between mb-3">
+                <h3 className="text-lg font-bold">Daily Metrics</h3>
             </div>
-        ) : (
-             <div className="px-4 py-2">
-                <div className="rounded-xl bg-gradient-to-br from-yellow-500/10 to-yellow-700/10 border border-yellow-500/30 p-5 text-center">
-                    <Hourglass className="mx-auto h-10 w-10 text-yellow-400 mb-3" />
-                    <h3 className="text-lg font-bold text-white">Verification Pending</h3>
-                    <p className="text-sm text-yellow-200/80 mt-1">
-                        Your account is currently under review by our team. You will be notified once your profile is verified. You cannot accept rides until you are verified.
-                    </p>
-                </div>
-            </div>
-        )}
-        
-        {/* Earnings Chart */}
-        <div className="px-4 py-4">
-            <h3 className="text-white/80 text-sm font-bold uppercase tracking-wider mb-3 ml-1">Income Trend</h3>
-            <div className="flex flex-col gap-2 rounded-xl bg-surface-dark border border-surface-highlight/50 p-5">
-                <div className="flex justify-between items-end">
-                    <div>
-                        <p className="text-white/60 text-sm font-medium">Today's Earnings</p>
-                        <p className="text-white tracking-tight text-3xl font-bold mt-1">₣14,250</p>
-                    </div>
-                    <div className="flex items-center gap-1 bg-green-500/10 px-2 py-1 rounded text-green-400 text-sm font-bold">
-                        <TrendingUp className="h-4 w-4" />
-                        <span>+15%</span>
-                    </div>
-                </div>
-                 <ChartContainer config={chartConfig} className="w-full h-[120px] mt-4">
-                    <AreaChart
-                        accessibilityLayer
-                        data={chartData}
-                        margin={{ left: 0, right: 0, top: 0, bottom: 0 }}
-                    >
-                        <defs>
-                        <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="var(--color-earnings)" stopOpacity={0.4}/>
-                            <stop offset="95%" stopColor="var(--color-earnings)" stopOpacity={0}/>
-                        </linearGradient>
-                        </defs>
-                        <ChartTooltip
-                            cursor={false}
-                            content={<ChartTooltipContent indicator="dot" hideLabel />}
-                        />
-                        <Area dataKey="earnings" type="natural" fill="url(#chartGradient)" stroke="var(--color-earnings)" stackId="a" />
-                    </AreaChart>
-                </ChartContainer>
-                <div className="flex justify-between text-xs text-white/30 font-medium mt-2">
-                    <span>8 AM</span>
-                    <span>10 AM</span>
-                    <span>12 PM</span>
-                    <span>2 PM</span>
-                    <span>4 PM</span>
-                </div>
-            </div>
-        </div>
-
-        {/* Stats Grid */}
-        <div className="px-4 py-2">
             <div className="grid grid-cols-2 gap-3">
-                <div className="bg-surface-highlight/40 rounded-xl p-4 flex flex-col items-center justify-center text-center">
-                    <div className="bg-yellow-500/20 p-2 rounded-full mb-2"><Star className="text-yellow-500" /></div>
-                    <p className="text-xl font-bold text-white">4.95</p>
-                    <p className="text-xs text-white/50 uppercase tracking-wide">Rating</p>
+                <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
+                    <div className="flex items-center gap-2 text-white/50">
+                        <Package className="text-[20px]" />
+                        <span className="text-xs font-medium uppercase tracking-wider">Trips</span>
+                    </div>
+                    <p className="text-xl font-bold">12</p>
                 </div>
-                <div className="bg-surface-highlight/40 rounded-xl p-4 flex flex-col items-center justify-center text-center">
-                     <div className="bg-green-500/20 p-2 rounded-full mb-2"><CheckCircle className="text-green-500" /></div>
-                    <p className="text-xl font-bold text-white">98%</p>
-                    <p className="text-xs text-white/50 uppercase tracking-wide">Acceptance</p>
+                <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
+                    <div className="flex items-center gap-2 text-white/50">
+                        <Hourglass className="text-[20px]" />
+                        <span className="text-xs font-medium uppercase tracking-wider">Hours</span>
+                    </div>
+                    <p className="text-xl font-bold">4.5h</p>
                 </div>
-                 <div className="bg-surface-highlight/40 rounded-xl p-4 flex flex-col items-center justify-center text-center">
-                    <div className="bg-blue-500/20 p-2 rounded-full mb-2"><Package className="text-blue-500" /></div>
-                    <p className="text-xl font-bold text-white">1,240</p>
-                    <p className="text-xs text-white/50 uppercase tracking-wide">Total Trips</p>
+                <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
+                    <div className="flex items-center gap-2 text-white/50">
+                        <Star className="text-[20px]" />
+                        <span className="text-xs font-medium uppercase tracking-wider">Rating</span>
+                    </div>
+                    <p className="text-xl font-bold flex items-center gap-1">4.9 <span className="text-yellow-500 text-sm">★</span></p>
                 </div>
-                <div className="bg-surface-highlight/40 rounded-xl p-4 flex flex-col items-center justify-center text-center">
-                    <div className="bg-purple-500/20 p-2 rounded-full mb-2"><Wallet className="text-purple-500" /></div>
-                    <p className="text-xl font-bold text-white">99%</p>
-                    <p className="text-xs text-white/50 uppercase tracking-wide">On-Time</p>
+                <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
+                    <div className="flex items-center gap-2 text-white/50">
+                        <Bolt className="text-[20px]" />
+                        <span className="text-xs font-medium uppercase tracking-wider">Energy</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <p className="text-xl font-bold">82%</p>
+                        <div className="h-2 w-8 rounded-full bg-surface-highlight overflow-hidden">
+                            <div className="h-full w-[82%] bg-green-500"></div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
-        
-        {/* Management Menu */}
-        <div className="px-4 py-4 mb-4">
-            <h3 className="text-white/80 text-sm font-bold uppercase tracking-wider mb-3 ml-1">Management</h3>
-            <div className="flex flex-col gap-2">
-                 <button className="flex items-center gap-4 p-4 rounded-xl bg-surface-dark border border-surface-highlight/30 hover:bg-surface-highlight/50 transition w-full text-left group">
-                    <div className="relative size-12 shrink-0 rounded-lg overflow-hidden bg-white/5">
-                        {vehicleImage && <Image src={vehicleImage.imageUrl} alt={vehicleImage.description} fill className="object-cover" />}
+
+        <div className="px-5 py-2">
+            <h3 className="text-lg font-bold mb-3 px-1">Active Delivery</h3>
+            <div className="relative w-full rounded-2xl overflow-hidden shadow-lg border border-white/10 group">
+                {mapImage && 
+                    <Image src={mapImage.imageUrl} alt="Map" fill className="object-cover transition-transform duration-700 group-hover:scale-105" />
+                }
+                <div className="absolute inset-0 bg-background-dark/30"></div>
+                <div className="absolute bottom-3 left-3 right-3 bg-surface-dark/95 backdrop-blur-md p-4 rounded-xl border border-white/10">
+                    <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center gap-3">
+                            <div className="size-10 bg-primary/20 rounded-lg flex items-center justify-center text-primary">
+                                <Utensils />
+                            </div>
+                            <div>
+                                <h4 className="font-bold text-sm">Cyber Sushi</h4>
+                                <p className="text-xs text-white/60">Sector 4 • 2.1km away</p>
+                            </div>
+                        </div>
+                        <span className="bg-yellow-500/20 text-yellow-500 text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider">Pick up</span>
                     </div>
-                    <div className="flex-1 min-w-0">
-                        <p className="text-white font-bold text-sm">Tesla Model 3</p>
-                        <p className="text-white/50 text-xs">Red • EATA-99</p>
+                    <Button className="w-full bg-primary hover:bg-red-600 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2 text-sm transition-colors">
+                        <Map className="text-[18px]" />
+                        Start Navigation
+                    </Button>
+                </div>
+            </div>
+        </div>
+
+        <div className="px-5 pt-6 pb-4">
+            <div className="flex items-center justify-between mb-3 px-1">
+                <h3 className="text-lg font-bold">New Requests</h3>
+                <span className="bg-primary/20 text-primary text-xs font-bold px-2 py-1 rounded-full">1 New</span>
+            </div>
+            <div className="bg-surface-dark rounded-xl p-4 border border-white/5 relative overflow-hidden">
+                <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
+                <div className="flex justify-between items-start mb-4 pl-2">
+                    <div className="flex items-center gap-3">
+                        {pizzaImage &&
+                            <Image src={pizzaImage.imageUrl} alt="Pizza" width={48} height={48} className="size-12 rounded-lg object-cover" />
+                        }
+                        <div>
+                            <h4 className="font-bold">Pizza Planet</h4>
+                            <div className="flex items-center gap-2 mt-0.5">
+                                <span className="text-xs text-white/50 flex items-center gap-1"><Map className="text-[12px]" /> 3.2km</span>
+                                <span className="text-white/20">•</span>
+                                <span className="text-xs text-white/50">2 items</span>
+                            </div>
+                        </div>
                     </div>
-                    <ChevronRight className="text-white/30 group-hover:text-primary transition-colors" />
-                </button>
-                <button className="flex items-center gap-4 p-4 rounded-xl bg-surface-dark border border-surface-highlight/30 hover:bg-surface-highlight/50 transition w-full text-left group">
-                    <div className="size-12 shrink-0 rounded-lg bg-surface-highlight flex items-center justify-center">
-                        <PersonStanding className="text-white/80" />
+                    <div className="text-right">
+                        <p className="text-xl font-bold text-white">₣15.00</p>
+                        <p className="text-[10px] text-white/40 uppercase font-bold tracking-wider">Est. Earnings</p>
                     </div>
-                    <div className="flex-1 min-w-0">
-                        <p className="text-white font-bold text-sm">Profile Settings</p>
-                        <p className="text-white/50 text-xs">Personal info, Bio</p>
-                    </div>
-                    <ChevronRight className="text-white/30 group-hover:text-primary transition-colors" />
-                </button>
+                </div>
+                <div className="grid grid-cols-2 gap-3 pl-2">
+                    <Button variant="outline" className="py-2.5 rounded-lg border-white/10 text-white/60 font-medium text-sm hover:bg-white/5 transition-colors">Decline</Button>
+                    <Button className="py-2.5 rounded-lg bg-primary text-white font-bold text-sm hover:bg-red-600 shadow-lg shadow-primary/20 transition-colors">Accept</Button>
+                </div>
             </div>
         </div>
       </main>
+
     </div>
   );
 }
