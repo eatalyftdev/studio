@@ -44,9 +44,9 @@ export default function VendorSidebar() {
                 <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
                 <AvatarFallback>{user?.displayName?.[0]}</AvatarFallback>
               </Avatar>
-              <span className="text-lg font-semibold">Vendor Portal</span>
+              <span className="text-lg font-semibold group-data-[state=collapsed]:hidden">Vendor Portal</span>
             </div>
-             <SidebarTrigger />
+             <SidebarTrigger className="md:flex" />
           </div>
         </SidebarHeader>
         <SidebarContent>
