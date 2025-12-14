@@ -7,7 +7,7 @@ import { columns } from './columns';
 import { DataTable } from './data-table';
 import { User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
@@ -137,7 +137,7 @@ export default function UsersPage() {
         }
     };
     
-    const tableColumns = useMemo(() => columns(handleDeleteUser), []);
+    const tableColumns = useMemo(() => columns(handleDeleteUser), [handleDeleteUser]);
 
   return (
     <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
