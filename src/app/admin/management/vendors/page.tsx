@@ -122,7 +122,7 @@ export default function VendorsPage() {
 
   const { data: vendors, isLoading } = useCollection<Vendor>(vendorsQuery);
 
-  const toggleVerification = (vendor: Vendor) => {
+  const toggleVerification = React.useCallback((vendor: Vendor) => {
     if (!firestore) return;
     const vendorRef = doc(firestore, 'vendors', vendor.id);
     const newVerificationStatus = !vendor.isVerified;
@@ -133,17 +133,17 @@ export default function VendorsPage() {
       title: `Vendor ${newVerificationStatus ? 'Verified' : 'Un-verified'}`,
       description: `${vendor.name}'s verification status has been updated.`,
     });
-  };
+  }, [firestore, toast]);
 
-  const deleteVendor = (vendorId: string) => {
+  const deleteVendor = React.useCallback((vendorId: string) => {
     toast({
       title: 'Action not implemented',
       description: 'Vendor deletion has not been implemented yet.',
       variant: 'destructive',
     });
-  };
+  }, [toast]);
   
-  const columns = React.useMemo(() => getColumns(toggleVerification, deleteVendor), [firestore]);
+  const columns = React.useMemo(() => getColumns(toggleVerification, deleteVendor), [toggleVerification, deleteVendor]);
 
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
