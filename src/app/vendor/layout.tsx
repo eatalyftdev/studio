@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { ReactNode, useEffect, useState } from 'react';
@@ -8,7 +9,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import VendorSidebar from '@/components/vendor/vendor-sidebar';
 import { SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
-
+import { useIsMobile } from '@/hooks/use-mobile';
 
 export default function VendorLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
@@ -17,6 +18,7 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     const firestore = useFirestore();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isVendor, setIsVendor] = useState(false);
+    const isMobile = useIsMobile();
 
     const isAuthPage = pathname === '/vendor/login' || pathname === '/vendor/signup';
 
@@ -41,8 +43,6 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
             if (vendorDoc.exists()) {
                 setIsVendor(true);
             } else {
-                // If not a vendor, redirect to user dashboard
-                // but don't show 404 for the auth pages themselves
                 if (!isAuthPage) {
                     router.replace('/dashboard');
                 }
@@ -59,17 +59,18 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
         return <LoadingSpinner />;
     }
 
-    // If on a protected page and not a vendor, show 404
     if (!isAuthPage && !isVendor) {
         return notFound();
     }
     
-    // If on an auth page, just render the page without the layout
     if (isAuthPage) {
         return <main>{children}</main>;
     }
     
-    // If we reach here, it's a vendor on a protected page. Render the layout.
+    if (isMobile) {
+        return <main>{children}</main>
+    }
+
     return (
         <SidebarProvider>
             <VendorSidebar />
