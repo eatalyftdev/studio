@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -425,7 +426,7 @@ export default function VendorDashboardPage() {
                                     <div className="flex-1 min-w-0">
                                         <div className="flex justify-between items-start mb-1">
                                             <h4 className="text-white font-bold text-base truncate pr-2">{item.name}</h4>
-                                            <p className="text-primary font-bold text-sm">₣{item.price.toFixed(2)}</p>
+                                            <p className="text-primary font-bold text-sm">₣{typeof item.price === 'number' ? item.price.toFixed(2) : '0.00'}</p>
                                         </div>
                                         <p className="text-white/40 text-xs line-clamp-1 mb-2 font-body">{item.description}</p>
                                         <div className="flex items-center justify-between">
