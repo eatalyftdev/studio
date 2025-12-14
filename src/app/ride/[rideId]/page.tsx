@@ -16,14 +16,14 @@ import Link from 'next/link';
 type Ride = {
     id: string;
     userId: string;
-    driverId: string;
+    agentId: string;
     pickupLocation: string;
     dropoffLocation: string;
     status: string;
     chatId: string;
 };
 
-type Driver = {
+type Agent = {
     id: string;
     firstName: string;
     lastName: string;
@@ -33,7 +33,7 @@ type Driver = {
         color: string;
         licensePlate: string;
     };
-    photoUrl?: string; // Add this if you store driver photos
+    photoUrl?: string; // Add this if you store agent photos
     phoneNumber?: string;
 };
 
@@ -45,16 +45,16 @@ export default function RideStatusPage() {
     const firestore = useFirestore();
 
     const [ride, setRide] = useState<Ride | null>(null);
-    const [driver, setDriver] = useState<Driver | null>(null);
+    const [agent, setAgent] = useState<Agent | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
     const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
-    const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
+    const agentPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 
     useEffect(() => {
         if (!user || !firestore || !rideId) return;
 
-        const fetchRideAndDriver = async () => {
+        const fetchRideAndAgent = async () => {
             setIsLoading(true);
             try {
                 // 1. Fetch Ride Document
@@ -71,22 +71,22 @@ export default function RideStatusPage() {
                 const rideData = rideSnap.data() as Ride;
                 setRide(rideData);
 
-                // 2. Fetch Driver Document if driverId exists
-                if (rideData.driverId) {
-                    const driverRef = doc(firestore, 'drivers', rideData.driverId);
-                    const driverSnap = await getDoc(driverRef);
-                    if (driverSnap.exists()) {
-                        setDriver(driverSnap.data() as Driver);
+                // 2. Fetch Agent Document if agentId exists
+                if (rideData.agentId) {
+                    const agentRef = doc(firestore, 'agents', rideData.agentId);
+                    const agentSnap = await getDoc(agentRef);
+                    if (agentSnap.exists()) {
+                        setAgent(agentSnap.data() as Agent);
                     }
                 }
             } catch (error) {
-                console.error("Error fetching ride/driver data:", error);
+                console.error("Error fetching ride/agent data:", error);
             } finally {
                 setIsLoading(false);
             }
         };
 
-        fetchRideAndDriver();
+        fetchRideAndAgent();
 
     }, [user, firestore, rideId]);
     
@@ -106,11 +106,11 @@ export default function RideStatusPage() {
         )
     }
 
-    // Fallback data if driver isn't assigned yet
-    const displayDriverName = driver ? `${driver.firstName} ${driver.lastName?.charAt(0)}.` : "Assigning...";
-    const displayVehicle = driver ? `${driver.vehicleDetails.model}` : 'Finding match...';
-    const displayLicense = driver ? `${driver.vehicleDetails.licensePlate}` : '';
-    const displayRating = driver ? driver.rating : 'N/A';
+    // Fallback data if agent isn't assigned yet
+    const displayAgentName = agent ? `${agent.firstName} ${agent.lastName?.charAt(0)}.` : "Assigning...";
+    const displayVehicle = agent ? `${agent.vehicleDetails.model}` : 'Finding match...';
+    const displayLicense = agent ? `${agent.vehicleDetails.licensePlate}` : '';
+    const displayRating = agent ? agent.rating : 'N/A';
     
     return (
         <div className="bg-background-dark font-display antialiased min-h-screen flex flex-col overflow-hidden relative group/design-root">
@@ -156,18 +156,18 @@ export default function RideStatusPage() {
                             <CheckCircle className="text-primary text-[28px] animate-pulse" />
                             <h1 className="text-white tracking-tight text-2xl font-bold uppercase leading-tight">Ride Accepted!</h1>
                         </div>
-                        <p className="text-[#cb9090] text-sm font-medium">Your driver is on the way</p>
+                        <p className="text-[#cb9090] text-sm font-medium">Your agent is on the way</p>
                     </div>
 
                     <div className="flex flex-col gap-4 rounded-xl border border-[#683131] bg-[#2a1313] p-4 shadow-lg mb-6">
                         <div className="flex items-center gap-4">
                              <Avatar className="h-16 w-16 rounded-full border-2 border-[#683131]">
-                                <AvatarImage src={driver?.photoUrl || driverPortrait?.imageUrl} />
-                                <AvatarFallback>{displayDriverName.charAt(0)}</AvatarFallback>
+                                <AvatarImage src={agent?.photoUrl || agentPortrait?.imageUrl} />
+                                <AvatarFallback>{displayAgentName.charAt(0)}</AvatarFallback>
                              </Avatar>
                             <div className="flex flex-col flex-1 justify-center overflow-hidden">
                                 <div className="flex justify-between items-start">
-                                    <p className="text-white text-lg font-bold leading-tight tracking-[-0.015em] truncate">{displayDriverName}</p>
+                                    <p className="text-white text-lg font-bold leading-tight tracking-[-0.015em] truncate">{displayAgentName}</p>
                                     <span className="text-[#cb9090] text-xs font-bold bg-[#683131]/20 px-2 py-1 rounded border border-[#683131]/50">{displayLicense}</span>
                                 </div>
                                 <p className="text-[#cb9090] text-sm font-normal leading-normal mt-0.5">{displayVehicle}</p>
@@ -186,7 +186,7 @@ export default function RideStatusPage() {
                         </div>
                     </div>
                     
-                    <div className="grid grid-cols-[1fr_2fr] gap-3 mt-auto">
+                    <div className="grid grid-cols-2 gap-3 mt-auto">
                         <Button asChild variant="outline" className="relative flex flex-col items-center justify-center gap-1 h-[72px] rounded-xl border-[#683131] bg-[#231010] hover:bg-[#2f1616] group">
                            <Link href={`/chat/${ride.chatId}`}>
                              <MessageSquare className="text-white group-hover:text-primary transition-colors" />
@@ -197,13 +197,10 @@ export default function RideStatusPage() {
                             </span>
                            </Link>
                         </Button>
-                        <Button asChild className="flex items-center justify-center gap-3 h-[72px] rounded-xl">
-                            <a href={`tel:${driver?.phoneNumber || ''}`}>
+                        <Button asChild className="flex flex-col items-center justify-center gap-1 h-[72px] rounded-xl">
+                            <a href={`tel:${agent?.phoneNumber || ''}`}>
                                 <Phone className="text-[28px]" />
-                                <div className="flex flex-col items-start">
-                                    <span className="text-sm font-bold uppercase tracking-wider leading-none">Call Driver</span>
-                                    <span className="text-[10px] opacity-80 font-normal mt-0.5">Tap to connect</span>
-                                </div>
+                                <span className="text-xs font-bold uppercase tracking-wider leading-none">Call Agent</span>
                             </a>
                         </Button>
                     </div>
@@ -223,3 +220,4 @@ export default function RideStatusPage() {
     );
 }
 
+    

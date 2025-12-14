@@ -29,12 +29,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Check driver ownership: drivers/{driverId}.userId == request.auth.uid OR driver doc id equals uid
-    function isDriverOwner(driverId) {
+    // Check agent ownership: agents/{agentId}.userId == request.auth.uid OR agent doc id equals uid
+    function isAgentOwner(agentId) {
       return isSignedIn() &&
-             exists(/databases/$(database)/documents/drivers/$(driverId)) &&
-             ( get(/databases/$(database)/documents/drivers/$(driverId)).data.userId == request.auth.uid
-               || request.auth.uid == driverId );
+             exists(/databases/$(database)/documents/agents/$(agentId)) &&
+             ( get(/databases/$(database)/documents/agents/$(agentId)).data.userId == request.auth.uid
+               || request.auth.uid == agentId );
     }
 
     // Optional: ensure email verified if you require it for certain operations
@@ -121,31 +121,31 @@ service cloud.firestore {
 
 
     // --------------------------
-    // DRIVERS COLLECTION
+    // AGENTS COLLECTION
     // --------------------------
-    match /drivers/{driverId} {
-      allow get: if isAdmin() || isDriverOwner(driverId);
+    match /agents/{agentId} {
+      allow get: if isAdmin() || isAgentOwner(agentId);
       allow list: if isAdmin() || isSignedIn();
-      allow create: if isSignedIn(); // Allow any authenticated user to create a driver profile for themselves
+      allow create: if isSignedIn(); // Allow any authenticated user to create a agent profile for themselves
       
-      // Driver can update own doc, but not isVerified field. Admin can update anything.
-      allow update: if (isDriverOwner(driverId) && !("isVerified" in request.resource.data)) || isAdmin();
+      // Agent can update own doc, but not isVerified field. Admin can update anything.
+      allow update: if (isAgentOwner(agentId) && !("isVerified" in request.resource.data)) || isAdmin();
       allow delete: if isAdmin();
 
-      // Subcollections for Drivers
+      // Subcollections for Agents
       match /food_orders/{orderId} {
-        allow get, list, create, update, delete: if isDriverOwner(driverId) || isAdmin();
+        allow get, list, create, update, delete: if isAgentOwner(agentId) || isAdmin();
       }
       match /transactions/{transactionId} {
-        allow get, list, create, update, delete: if isDriverOwner(driverId) || isAdmin();
+        allow get, list, create, update, delete: if isAgentOwner(agentId) || isAdmin();
       }
       match /payouts/{payoutId} {
-        allow get, list, create, update, delete: if isDriverOwner(driverId) || isAdmin();
+        allow get, list, create, update, delete: if isAgentOwner(agentId) || isAdmin();
       }
       match /reviews/{reviewId} {
         allow get, list: if true;
         allow create: if isSignedIn();
-        allow update, delete: if isDriverOwner(driverId) || isAdmin() || isOwner(resource.data.userId);
+        allow update, delete: if isAgentOwner(agentId) || isAdmin() || isOwner(resource.data.userId);
       }
     }
     
@@ -211,3 +211,5 @@ service cloud.firestore {
     // Default deny all other paths
   }
 }
+
+    

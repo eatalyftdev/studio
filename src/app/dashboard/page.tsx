@@ -62,9 +62,9 @@ export default function DashboardPage() {
             router.replace('/admin/dashboard');
             return;
         }
-        const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
-        if (driverDoc.exists()) {
-            router.replace('/driver/dashboard');
+        const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
+        if (agentDoc.exists()) {
+            router.replace('/agent/dashboard');
             return;
         }
          const vendorDoc = await getDoc(doc(firestore, 'vendors', user.uid));
@@ -119,3 +119,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    

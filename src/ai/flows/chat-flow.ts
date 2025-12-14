@@ -47,10 +47,10 @@ const sendChatNotificationFlow = ai.defineFlow(
       if (userDoc.exists && userDoc.data()?.fcmToken) {
         fcmToken = userDoc.data()?.fcmToken;
       } else {
-        // If not found, try the 'drivers' collection
-        const driverDoc = await db.collection('drivers').doc(recipientId).get();
-        if (driverDoc.exists && driverDoc.data()?.fcmToken) {
-          fcmToken = driverDoc.data()?.fcmToken;
+        // If not found, try the 'agents' collection
+        const agentDoc = await db.collection('agents').doc(recipientId).get();
+        if (agentDoc.exists && agentDoc.data()?.fcmToken) {
+          fcmToken = agentDoc.data()?.fcmToken;
         }
       }
       
@@ -106,3 +106,5 @@ const sendChatNotificationFlow = ai.defineFlow(
     }
   }
 );
+
+    

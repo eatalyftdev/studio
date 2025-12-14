@@ -52,7 +52,6 @@ export default function DeliverySignupPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [step, setStep] = useState(1);
 
   const form = useForm<DeliveryFormValue>({
     resolver: zodResolver(formSchema),
@@ -82,9 +81,8 @@ export default function DeliverySignupPage() {
         const lastName = lastNameParts.join(' ');
         await updateProfile(user, { displayName: data.fullName });
 
-        // We use the 'drivers' collection for delivery partners as well
-        const driverRef = doc(firestore, 'drivers', user.uid);
-        const driverData = {
+        const agentRef = doc(firestore, 'agents', user.uid);
+        const agentData = {
             id: user.uid,
             firstName: firstName,
             lastName: lastName,
@@ -100,15 +98,16 @@ export default function DeliverySignupPage() {
             rating: 0,
             totalTrips: 0,
             isVerified: false,
+            walletBalance: 0,
         };
-        await setDoc(driverRef, driverData);
+        await setDoc(agentRef, agentData);
         
         toast({
             title: 'Registration Submitted!',
             description: "Your application is now under review. We'll notify you shortly.",
         });
 
-        router.push('/driver/dashboard');
+        router.push('/agent/dashboard');
 
     } catch (error: any) {
         toast({

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -60,10 +61,10 @@ export default function AdminLoginPage() {
     }
 
     // Fallback checks for other roles, although this page is for admins
-    const driverDocRef = doc(firestore, 'drivers', user.uid);
-    const driverDocSnap = await getDoc(driverDocRef);
-    if (driverDocSnap.exists()) {
-      router.replace('/driver/dashboard');
+    const agentDocRef = doc(firestore, 'agents', user.uid);
+    const agentDocSnap = await getDoc(agentDocRef);
+    if (agentDocSnap.exists()) {
+      router.replace('/agent/dashboard');
       return;
     }
     
@@ -153,3 +154,5 @@ export default function AdminLoginPage() {
     </div>
   );
 }
+
+    

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -51,7 +52,7 @@ export default function LoginPage() {
         return;
     }
 
-    // Check for role in order: Admin -> Driver -> Vendor -> User
+    // Check for role in order: Admin -> Agent -> Vendor -> User
     const adminDocRef = doc(firestore, 'admins', user.uid);
     const adminDocSnap = await getDoc(adminDocRef);
     if (adminDocSnap.exists()) {
@@ -59,10 +60,10 @@ export default function LoginPage() {
       return;
     }
 
-    const driverDocRef = doc(firestore, 'drivers', user.uid);
-    const driverDocSnap = await getDoc(driverDocRef);
-    if (driverDocSnap.exists()) {
-      router.replace('/driver/dashboard');
+    const agentDocRef = doc(firestore, 'agents', user.uid);
+    const agentDocSnap = await getDoc(agentDocRef);
+    if (agentDocSnap.exists()) {
+      router.replace('/agent/dashboard');
       return;
     }
     
@@ -244,3 +245,5 @@ export default function LoginPage() {
     />
   );
 }
+
+    

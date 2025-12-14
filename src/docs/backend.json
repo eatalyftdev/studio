@@ -31,35 +31,35 @@
         "email"
       ]
     },
-    "Driver": {
-      "title": "Driver",
-      "description": "Represents a driver partner.",
+    "Agent": {
+      "title": "Agent",
+      "description": "Represents a delivery agent partner.",
       "type": "object",
       "properties": {
         "id": {
           "type": "string",
-          "description": "The unique identifier for the driver, matching their Firebase Auth UID."
+          "description": "The unique identifier for the agent, matching their Firebase Auth UID."
         },
         "firstName": {
           "type": "string",
-          "description": "The driver's first name."
+          "description": "The agent's first name."
         },
         "lastName": {
           "type": "string",
-          "description": "The driver's last name."
+          "description": "The agent's last name."
         },
         "email": {
           "type": "string",
           "format": "email",
-          "description": "The driver's email address."
+          "description": "The agent's email address."
         },
         "phoneNumber": {
             "type": "string",
-            "description": "The driver's mobile phone number."
+            "description": "The agent's mobile phone number."
         },
         "vehicleDetails": {
           "type": "object",
-          "description": "Information about the driver's vehicle.",
+          "description": "Information about the agent's vehicle.",
           "properties": {
             "type": { "type": "string" },
             "model": { "type": "string" },
@@ -69,19 +69,23 @@
         "status": {
           "type": "string",
           "enum": ["online", "offline", "pending_approval", "suspended"],
-          "description": "The driver's current status."
+          "description": "The agent's current status."
         },
         "rating": {
           "type": "number",
-          "description": "The driver's average rating."
+          "description": "The agent's average rating."
         },
         "totalTrips": {
           "type": "number",
-          "description": "The total number of trips completed by the driver."
+          "description": "The total number of trips completed by the agent."
         },
         "isVerified": {
           "type": "boolean",
-          "description": "Indicates if the driver has been verified by an admin."
+          "description": "Indicates if the agent has been verified by an admin."
+        },
+        "walletBalance": {
+            "type": "number",
+            "description": "The agent's current account balance."
         }
       },
       "required": [
@@ -502,11 +506,11 @@
     },
      "Payout": {
         "title": "Payout",
-        "description": "Represents a payout transaction to a vendor or driver.",
+        "description": "Represents a payout transaction to a vendor or agent.",
         "type": "object",
         "properties": {
             "id": { "type": "string" },
-            "partnerId": { "type": "string", "description": "The UID of the vendor or driver." },
+            "partnerId": { "type": "string", "description": "The UID of the vendor or agent." },
             "amount": { "type": "number" },
             "status": { "type": "string", "enum": ["pending", "completed", "failed"] },
             "requestDate": { "type": "string", "format": "date-time" },
@@ -649,8 +653,8 @@
       "properties": {
         "id": { "type": "string" },
         "userId": { "type": "string" },
-        "targetId": { "type": "string", "description": "ID of the item being reviewed (e.g., vendorId, driverId, itemId)." },
-        "targetType": { "type": "string", "enum": ["vendor", "driver", "item", "app"] },
+        "targetId": { "type": "string", "description": "ID of the item being reviewed (e.g., vendorId, agentId, itemId)." },
+        "targetType": { "type": "string", "enum": ["vendor", "agent", "item", "app"] },
         "rating": { "type": "number", "description": "Star rating from 1 to 5." },
         "comment": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" }
@@ -682,11 +686,37 @@
       },
       "description": "Stores a user's ride history."
     },
-    "/drivers/{driverId}": {
+    "/agents/{agentId}": {
       "schema": {
-        "$ref": "#/entities/Driver"
+        "$ref": "#/entities/Agent"
       },
-      "description": "Stores driver partner profiles."
+      "description": "Stores delivery agent partner profiles.",
+      "subcollections": {
+        "/food_orders/{orderId}": {
+          "schema": {
+            "$ref": "#/entities/FoodOrder"
+          },
+          "description": "Stores all food orders assigned to a specific agent."
+        },
+        "/transactions/{transactionId}": {
+          "schema": {
+            "$ref": "#/entities/Transaction"
+          },
+          "description": "Stores all financial transactions for a specific agent."
+        },
+        "/payouts/{payoutId}": {
+          "schema": {
+            "$ref": "#/entities/Payout"
+          },
+          "description": "Stores all payout records for a specific agent."
+        },
+        "/reviews/{reviewId}": {
+          "schema": {
+            "$ref": "#/entities/Review"
+          },
+          "description": "Stores reviews specific to this agent."
+        }
+      }
     },
     "/admins/{adminId}": {
       "schema": {

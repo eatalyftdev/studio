@@ -1,8 +1,9 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { useUser, useFirestore, useDoc } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -16,7 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 type Ride = {
     id: string;
     userId: string;
-    driverId: string;
+    agentId: string;
     pickupLocation: string;
     dropoffLocation: string;
     status: string;
@@ -25,7 +26,7 @@ type Ride = {
     duration?: number;
 };
 
-type Driver = {
+type Agent = {
     id: string;
     firstName: string;
     lastName: string;
@@ -50,19 +51,19 @@ export default function RideCompletePage() {
     const { toast } = useToast();
 
     const [ride, setRide] = useState<Ride | null>(null);
-    const [driver, setDriver] = useState<Driver | null>(null);
+    const [agent, setAgent] = useState<Agent | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     
     const [rating, setRating] = useState(4);
     const [selectedTip, setSelectedTip] = useState(3);
     const [selectedFeedback, setSelectedFeedback] = useState<string[]>(["Good Conversation"]);
 
-    const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-1');
+    const agentPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 
     useEffect(() => {
         if (!user || !firestore || !rideId) return;
 
-        const fetchRideAndDriver = async () => {
+        const fetchRideAndAgent = async () => {
             setIsLoading(true);
             try {
                 // In a real app, the ride might be in a top-level collection.
@@ -79,21 +80,21 @@ export default function RideCompletePage() {
                 const rideData = { id: rideSnap.id, ...rideSnap.data() } as Ride;
                 setRide(rideData);
 
-                if (rideData.driverId) {
-                    const driverRef = doc(firestore, 'drivers', rideData.driverId);
-                    const driverSnap = await getDoc(driverRef);
-                    if (driverSnap.exists()) {
-                        setDriver({ id: driverSnap.id, ...driverSnap.data() } as Driver);
+                if (rideData.agentId) {
+                    const agentRef = doc(firestore, 'agents', rideData.agentId);
+                    const agentSnap = await getDoc(agentRef);
+                    if (agentSnap.exists()) {
+                        setAgent({ id: agentSnap.id, ...agentSnap.data() } as Agent);
                     }
                 }
             } catch (error) {
-                console.error("Error fetching ride/driver data:", error);
+                console.error("Error fetching ride/agent data:", error);
             } finally {
                 setIsLoading(false);
             }
         };
 
-        fetchRideAndDriver();
+        fetchRideAndAgent();
 
     }, [user, firestore, rideId]);
 
@@ -140,9 +141,9 @@ export default function RideCompletePage() {
         )
     }
 
-    const displayDriverName = driver ? `${driver.firstName} ${driver.lastName?.charAt(0)}.` : "Your Driver";
-    const vehicleName = driver ? driver.vehicleDetails.model : 'Car';
-    const licensePlate = driver ? driver.vehicleDetails.licensePlate : '';
+    const displayAgentName = agent ? `${agent.firstName} ${agent.lastName?.charAt(0)}.` : "Your Agent";
+    const vehicleName = agent ? agent.vehicleDetails.model : 'Car';
+    const licensePlate = agent ? agent.vehicleDetails.licensePlate : '';
     const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
 
 
@@ -162,14 +163,14 @@ export default function RideCompletePage() {
                 <section className="flex flex-col items-center pt-4">
                     <div className="relative mb-4">
                         <Avatar className="h-28 w-28 border-4 border-primary p-1 bg-surface-dark">
-                            <AvatarImage src={driver?.photoUrl || driverPortrait?.imageUrl} alt={displayDriverName} />
-                             <AvatarFallback>{displayDriverName.charAt(0)}</AvatarFallback>
+                            <AvatarImage src={agent?.photoUrl || agentPortrait?.imageUrl} alt={displayAgentName} />
+                             <AvatarFallback>{displayAgentName.charAt(0)}</AvatarFallback>
                         </Avatar>
                         <div className="absolute bottom-0 right-0 flex items-center justify-center bg-primary text-white text-xs font-bold px-2 py-1 rounded-full shadow-lg border-2 border-background">
-                            {driver?.rating.toFixed(1) || '4.9'} <Star className="text-[14px] ml-0.5 fill-current"/>
+                            {agent?.rating.toFixed(1) || '4.9'} <Star className="text-[14px] ml-0.5 fill-current"/>
                         </div>
                     </div>
-                    <h2 className="text-2xl font-bold text-center">Driven by {driver?.firstName || 'Alex'}</h2>
+                    <h2 className="text-2xl font-bold text-center">Driven by {agent?.firstName || 'Alex'}</h2>
                     <p className="text-muted-foreground text-sm mt-1 text-center">{vehicleName} • <span className="font-mono text-primary">{licensePlate}</span></p>
                 </section>
 
@@ -250,3 +251,5 @@ export default function RideCompletePage() {
         </div>
     );
 }
+
+    

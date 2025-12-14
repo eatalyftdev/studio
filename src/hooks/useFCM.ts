@@ -56,8 +56,8 @@ export const useFCM = () => {
               let userDocRef;
               if (isAdmin) {
                 userDocRef = doc(firestore, 'admins', user.uid);
-              } else if (await isDriver(user.uid)) {
-                userDocRef = doc(firestore, 'drivers', user.uid);
+              } else if (await isAgent(user.uid)) {
+                userDocRef = doc(firestore, 'agents', user.uid);
               } else {
                 userDocRef = doc(firestore, 'users', user.uid);
               }
@@ -75,12 +75,12 @@ export const useFCM = () => {
       }
     };
 
-    // Helper to check if a user is a driver
-    const isDriver = async (uid: string) => {
+    // Helper to check if a user is a agent
+    const isAgent = async (uid: string) => {
         if (!firestore) return false;
         try {
-            const driverDoc = await doc(firestore, 'drivers', uid).get();
-            return driverDoc.exists();
+            const agentDoc = await doc(firestore, 'agents', uid).get();
+            return agentDoc.exists();
         } catch {
             return false;
         }
@@ -93,3 +93,5 @@ export const useFCM = () => {
 
   return { fcmToken, notificationPermission, error };
 };
+
+    
