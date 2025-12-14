@@ -64,13 +64,39 @@ export function useCollection<T = any>(
 
   useEffect(() => {
     // 🟨 HARD GUARD: If the query/ref is null, undefined, or invalid, do not proceed.
-    // This is the critical fix to prevent root-level queries.
     if (!memoizedTargetRefOrQuery) {
       setData(null);
       setIsLoading(false);
       setError(null);
       return;
     }
+    
+    let path: string | null = null;
+    try {
+      if ('path' in memoizedTargetRefOrQuery) {
+        path = memoizedTargetRefOrQuery.path;
+      } else if ((memoizedTargetRefOrQuery as any)?._query?.path) {
+        path = (memoizedTargetRefOrQuery as any)._query.path.canonicalString();
+      }
+    } catch {
+      // Could fail if the object is not a valid ref/query, so we safely exit.
+      setData(null);
+      setIsLoading(false);
+      setError(new Error("Invalid query object passed to useCollection."));
+      return;
+    }
+
+    // 🚨 HARD STOP — NEVER allow root or empty path queries.
+    if (!path || path.trim() === '' || path.trim() === '/') {
+        setData(null);
+        setIsLoading(false);
+        setError(null); // Not a real error, just an invalid call.
+        if (process.env.NODE_ENV === 'development') {
+            console.warn('Blocked an invalid root-level Firestore query in useCollection.');
+        }
+        return;
+    }
+
 
     setIsLoading(true);
     setError(null);
@@ -87,28 +113,31 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
-        // This logic extracts the path from either a ref or a query
-        const path: string =
-          memoizedTargetRefOrQuery.type === 'collection'
-            ? (memoizedTargetRefOrQuery as CollectionReference).path
-            : (memoizedTargetRefOrQuery as unknown as InternalQuery)._query.path.canonicalString()
+        // 🔇 SILENTLY IGNORE permission-denied errors on root paths during hydration.
+        if (error.code === 'permission-denied' && (path === '/' || path === '')) {
+            // This is expected noise, not a real error.
+            return;
+        }
 
+        // For all other errors, including legitimate permission issues on valid paths,
+        // create a contextual error and log it.
         const contextualError = new FirestorePermissionError({
           operation: 'list',
           path,
-        })
+        });
 
-        setError(contextualError)
-        setData(null)
-        setIsLoading(false)
-
-        // trigger global error propagation
+        console.error('[Firestore useCollection] Subscription error:', contextualError);
+        setError(contextualError);
+        setData(null);
+        setIsLoading(false);
+        
+        // Globally emit for a higher-level error boundary if needed.
         errorEmitter.emit('permission-error', contextualError);
       }
     );
 
     return () => unsubscribe();
-  }, [memoizedTargetRefOrQuery]); // Re-run if the target query/reference changes.
+  }, [memoizedTargetRefOrQuery]);
   
   return { data, isLoading, error };
 }
