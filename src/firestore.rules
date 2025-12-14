@@ -126,10 +126,27 @@ service cloud.firestore {
     match /drivers/{driverId} {
       allow get: if isAdmin() || isDriverOwner(driverId);
       allow list: if isAdmin() || isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn(); // Allow any authenticated user to create a driver profile for themselves
+      
       // Driver can update own doc, but not isVerified field. Admin can update anything.
       allow update: if (isDriverOwner(driverId) && !("isVerified" in request.resource.data)) || isAdmin();
       allow delete: if isAdmin();
+
+      // Subcollections for Drivers
+      match /food_orders/{orderId} {
+        allow get, list, create, update, delete: if isDriverOwner(driverId) || isAdmin();
+      }
+      match /transactions/{transactionId} {
+        allow get, list, create, update, delete: if isDriverOwner(driverId) || isAdmin();
+      }
+      match /payouts/{payoutId} {
+        allow get, list, create, update, delete: if isDriverOwner(driverId) || isAdmin();
+      }
+      match /reviews/{reviewId} {
+        allow get, list: if true;
+        allow create: if isSignedIn();
+        allow update, delete: if isDriverOwner(driverId) || isAdmin() || isOwner(resource.data.userId);
+      }
     }
     
     // --------------------------

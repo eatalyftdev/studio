@@ -33,7 +33,7 @@
     },
     "Driver": {
       "title": "Driver",
-      "description": "Represents a driver partner.",
+      "description": "Represents a driver or delivery agent partner.",
       "type": "object",
       "properties": {
         "id": {
@@ -82,6 +82,10 @@
         "isVerified": {
           "type": "boolean",
           "description": "Indicates if the driver has been verified by an admin."
+        },
+        "walletBalance": {
+            "type": "number",
+            "description": "The driver's current account balance."
         }
       },
       "required": [
@@ -190,6 +194,10 @@
         "rating": {
           "type": "number",
           "description": "The vendor's average rating from user reviews."
+        },
+        "walletBalance": {
+            "type": "number",
+            "description": "The vendor's current account balance."
         },
         "location": {
           "type": "object",
@@ -682,7 +690,33 @@
       "schema": {
         "$ref": "#/entities/Driver"
       },
-      "description": "Stores driver partner profiles."
+      "description": "Stores driver partner profiles.",
+      "subcollections": {
+        "/food_orders/{orderId}": {
+          "schema": {
+            "$ref": "#/entities/FoodOrder"
+          },
+          "description": "Stores all food orders assigned to a specific driver."
+        },
+        "/transactions/{transactionId}": {
+          "schema": {
+            "$ref": "#/entities/Transaction"
+          },
+          "description": "Stores all financial transactions for a specific driver."
+        },
+        "/payouts/{payoutId}": {
+          "schema": {
+            "$ref": "#/entities/Payout"
+          },
+          "description": "Stores all payout records for a specific driver."
+        },
+        "/reviews/{reviewId}": {
+          "schema": {
+            "$ref": "#/entities/Review"
+          },
+          "description": "Stores reviews specific to this driver."
+        }
+      }
     },
     "/admins/{adminId}": {
       "schema": {
@@ -803,5 +837,3 @@
     }
   }
 }
-
-  
