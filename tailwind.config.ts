@@ -1,3 +1,4 @@
+
 import type {Config} from 'tailwindcss';
 
 export default {
@@ -62,6 +63,7 @@ export default {
           '4': 'hsl(var(--chart-4))',
           '5': 'hsl(var(--chart-5))',
         },
+        "card-dark": "#2f1616",
       },
       borderRadius: {
         lg: "0.75rem", 

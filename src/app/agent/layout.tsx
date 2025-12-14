@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, notFound } from 'next/navigation';
-import { Home, Wallet, History, Settings, QrCode } from 'lucide-react';
+import { Home, Wallet, History, Settings, QrCode, User as UserIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { ReactNode, useState, useEffect } from 'react';
@@ -15,7 +15,7 @@ const navItems = [
   { href: '/agent/wallet', label: 'Wallet', icon: Wallet },
   { href: '/agent/scan', label: 'Scan', icon: QrCode, isCentral: true },
   { href: '/agent/history', label: 'History', icon: History },
-  { href: '/agent/settings', label: 'Settings', icon: Settings },
+  { href: '/agent/profile', label: 'Profile', icon: UserIcon },
 ];
 
 export default function AgentLayout({
@@ -68,7 +68,7 @@ export default function AgentLayout({
     }
     
     // Only show nav on the main dashboard page for this design
-    const showNav = pathname === '/agent/dashboard';
+    const showNav = ['/agent/dashboard', '/agent/profile'].includes(pathname);
 
   return (
     <div>

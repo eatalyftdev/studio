@@ -1,0 +1,222 @@
+
+'use client';
+
+import React, { useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useToast } from '@/hooks/use-toast';
+import LoadingSpinner from '@/components/loading-spinner';
+import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Bell, Settings, Star, Wallet, Package2, CheckCircle, BellRing, User, MessageSquare, Power, Receipt, Banknote, Bike, Ship, Truck } from 'lucide-react';
+import { format } from 'date-fns';
+
+type AgentProfile = {
+    id: string;
+    firstName: string;
+    lastName: string;
+    status: 'online' | 'offline';
+    rating: number;
+    isVerified: boolean;
+    photoUrl?: string;
+    vehicleDetails: {
+        type: string;
+        model: string;
+        licensePlate: string;
+    };
+    createdAt: {
+        toDate: () => Date;
+    };
+};
+
+type AgentTransaction = {
+    id: string;
+    amount: number;
+    details: string;
+    status: 'Delivered' | 'Cancelled';
+    orderDate: {
+        toDate: () => Date;
+    };
+    feedback?: string;
+};
+
+const TransactionRow = ({ tx }: { tx: AgentTransaction }) => {
+    return (
+        <div className="group flex flex-col gap-3 bg-card-dark rounded-xl p-4 border border-white/5 active:scale-[0.98] transition-transform">
+            <div className="flex justify-between items-start">
+                <div className="flex gap-3">
+                    <div className="size-10 rounded-lg bg-[#492222] flex items-center justify-center shrink-0 text-primary">
+                        <Receipt />
+                    </div>
+                    <div>
+                        <h4 className="font-bold text-base leading-tight">{tx.details}</h4>
+                        <p className="text-xs text-gray-400 mt-0.5">Order #{tx.id.substring(0, 4)} • {format(tx.orderDate.toDate(), 'p')}</p>
+                    </div>
+                </div>
+                <div className="text-right">
+                    <p className="font-bold text-primary text-lg leading-tight">+₣ {tx.amount.toFixed(2)}</p>
+                    <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full mt-1 ${tx.status === 'Delivered' ? 'bg-green-500/10 text-green-500' : 'bg-destructive/10 text-destructive'}`}>
+                        {tx.status}
+                    </span>
+                </div>
+            </div>
+            {tx.feedback && (
+                <div className="flex items-center gap-2 pt-3 border-t border-dashed border-white/10 mt-1">
+                    <Star className="text-yellow-500 text-sm"/>
+                    <p className="text-xs italic text-gray-300">"{tx.feedback}"</p>
+                </div>
+            )}
+        </div>
+    );
+};
+
+const VehicleIcon = ({ type }: { type: string }) => {
+    switch (type) {
+        case 'bike': return <Bike className="text-sm"/>;
+        case 'truck': return <Truck className="text-sm"/>;
+        case 'van': return <Ship className="text-sm"/>; // Using Ship for Van
+        default: return <Bike className="text-sm"/>;
+    }
+}
+
+export default function AgentProfilePage() {
+    const { user, isUserLoading } = useUser();
+    const firestore = useFirestore();
+    const router = useRouter();
+    const { toast } = useToast();
+
+    const agentRef = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return doc(firestore, 'agents', user.uid);
+    }, [user, firestore]);
+    
+    const transactionsQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(collection(firestore, 'agents', user.uid, 'food_orders'), orderBy('orderDate', 'desc'), limit(3));
+    }, [user, firestore]);
+
+    const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentRef);
+    const { data: transactions, isLoading: areTransactionsLoading } = useCollection<AgentTransaction>(transactionsQuery);
+
+    const handleStatusChange = (isOnline: boolean) => {
+        if (!agentRef) return;
+        const newStatus = isOnline ? 'online' : 'offline';
+        setDocumentNonBlocking(agentRef, { status: newStatus }, { merge: true });
+        toast({ title: `You are now ${newStatus}` });
+    };
+
+    if (isUserLoading || isAgentLoading) {
+        return <LoadingSpinner />;
+    }
+
+    if (!agent) {
+        return <div className="text-center p-8">Could not load agent profile.</div>;
+    }
+
+    return (
+        <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-24">
+            <header className="sticky top-0 z-50 flex items-center bg-background-dark/90 backdrop-blur-md p-4 pb-2 justify-between border-b border-white/5">
+                <h2 className="text-xl font-bold leading-tight flex-1 uppercase">Profile</h2>
+                <div className="flex items-center justify-end gap-3">
+                    <button className="flex items-center justify-center rounded-full size-10 hover:bg-white/10 text-white transition-colors">
+                        <Bell />
+                    </button>
+                    <button className="flex items-center justify-center rounded-full size-10 hover:bg-white/10 text-white transition-colors">
+                        <Settings />
+                    </button>
+                </div>
+            </header>
+            
+            <main className="flex flex-col w-full p-4 pt-2 gap-6">
+                <div className="flex w-full flex-col gap-4 items-center">
+                    <div className="flex gap-4 flex-col items-center relative">
+                        <div className="relative">
+                            <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full"></div>
+                             <Avatar className="relative h-32 w-32 border-4 border-background-dark">
+                                <AvatarImage src={agent.photoUrl} alt={`${agent.firstName} ${agent.lastName}`} />
+                                <AvatarFallback className="text-4xl">{agent.firstName[0]}{agent.lastName[0]}</AvatarFallback>
+                            </Avatar>
+                            <div className="absolute bottom-0 right-0 bg-primary text-white text-xs font-bold px-2 py-0.5 rounded-full border-2 border-background-dark flex items-center gap-1">
+                                <span>{agent.rating.toFixed(1)}</span> <Star className="h-2.5 w-2.5"/>
+                            </div>
+                        </div>
+                        <div className="flex flex-col items-center justify-center">
+                            <p className="text-2xl font-bold text-center">{agent.firstName} '{agent.vehicleDetails.type}' {agent.lastName}</p>
+                            <p className="text-[#cb9090] text-sm font-normal text-center mt-1">Elite Partner • Member since {agent.createdAt ? format(agent.createdAt.toDate(), 'yyyy') : ''}</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div className="flex gap-3 justify-center flex-wrap">
+                    <div className="flex h-8 shrink-0 items-center justify-center gap-x-2 rounded-full bg-[#492222] px-4 border border-white/10">
+                        <VehicleIcon type={agent.vehicleDetails.type} />
+                        <p className="text-xs font-bold uppercase tracking-wide">{agent.vehicleDetails.model}</p>
+                    </div>
+                    <div className="flex h-8 shrink-0 items-center justify-center gap-x-2 rounded-full bg-[#492222] px-4 border border-white/10">
+                        <p className="text-xs font-bold uppercase tracking-wide">{agent.vehicleDetails.licensePlate}</p>
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-4 bg-card-dark p-4 rounded-xl shadow-sm border border-white/5">
+                    <div className="flex items-center gap-4 flex-1">
+                        <div className="text-white flex items-center justify-center rounded-lg bg-primary shrink-0 size-10 shadow-[0_0_15px_rgba(242,13,13,0.4)]">
+                            <Power />
+                        </div>
+                        <div className="flex flex-col">
+                            <p className="text-base font-bold leading-none">Status</p>
+                            <p className={`text-xs font-medium mt-1 ${agent.status === 'online' ? 'text-primary' : 'text-gray-400'}`}>{agent.status === 'online' ? 'READY FOR ORDERS' : 'CURRENTLY OFFLINE'}</p>
+                        </div>
+                    </div>
+                    <div className="shrink-0">
+                        <Switch checked={agent.status === 'online'} onCheckedChange={handleStatusChange} />
+                    </div>
+                </div>
+            
+                <div className="flex gap-3 px-0 overflow-x-auto no-scrollbar pb-2">
+                    <div className="flex min-w-[140px] flex-1 flex-col gap-1 rounded-xl p-4 bg-card-dark border border-white/5 shadow-sm">
+                        <div className="flex items-center gap-2 mb-2 text-[#cb9090]">
+                            <Wallet className="h-4 w-4"/>
+                            <p className="text-xs font-bold uppercase tracking-wider">Earnings</p>
+                        </div>
+                        <p className="text-2xl font-bold leading-tight">₣ 1,240</p>
+                        <p className="text-[10px] text-green-500 font-bold">+12% vs yesterday</p>
+                    </div>
+                    <div className="flex min-w-[140px] flex-1 flex-col gap-1 rounded-xl p-4 bg-card-dark border border-white/5 shadow-sm">
+                        <div className="flex items-center gap-2 mb-2 text-[#cb9090]">
+                             <Package2 className="h-4 w-4"/>
+                            <p className="text-xs font-bold uppercase tracking-wider">Trips</p>
+                        </div>
+                        <p className="text-2xl font-bold leading-tight">12</p>
+                        <p className="text-[10px] text-gray-400 font-medium">Goal: 20</p>
+                    </div>
+                     <div className="flex min-w-[140px] flex-1 flex-col gap-1 rounded-xl p-4 bg-card-dark border border-white/5 shadow-sm">
+                        <div className="flex items-center gap-2 mb-2 text-[#cb9090]">
+                           <CheckCircle className="h-4 w-4"/>
+                            <p className="text-xs font-bold uppercase tracking-wider">Accept</p>
+                        </div>
+                        <p className="text-2xl font-bold leading-tight text-primary">98%</p>
+                        <p className="text-[10px] text-gray-400 font-medium">Elite Tier</p>
+                    </div>
+                </div>
+
+                <div className="flex flex-col mt-2">
+                    <div className="flex items-center justify-between mb-4">
+                        <h3 className="text-sm font-bold uppercase tracking-widest text-[#cb9090]">Mission Log</h3>
+                        <button className="text-xs font-bold text-primary hover:text-red-400 uppercase tracking-wide">View All</button>
+                    </div>
+                    {areTransactionsLoading ? (
+                        <p className="text-center text-gray-400">Loading missions...</p>
+                    ) : (
+                        <div className="flex flex-col gap-3">
+                            {transactions && transactions.map(tx => <TransactionRow key={tx.id} tx={tx} />)}
+                        </div>
+                    )}
+                </div>
+            </main>
+        </div>
+    );
+}
+
