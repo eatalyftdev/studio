@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from 'react';
@@ -18,11 +19,12 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUser } from '@/firebase';
 import { Badge } from '@/components/ui/badge';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import DispatchPanel from '@/components/admin/dispatch-panel';
 
 
 const MobileAdminDashboard = () => {
@@ -130,19 +132,12 @@ const MobileAdminDashboard = () => {
                 </div>
 
                 <div className="mt-4 px-5">
-                    <Card className="bg-card-dark p-5 rounded-2xl border-card-border shadow-sm">
-                        <CardContent className="p-0">
-                             <div className="flex items-center justify-between mb-6">
-                                <div>
-                                    <h3 className="text-lg font-bold text-white">Analytics</h3>
-                                    <p className="text-xs text-gray-400">Transaction Volume</p>
-                                </div>
-                                <div className="flex bg-black/30 p-1 rounded-lg">
-                                    <button className="px-3 py-1.5 rounded-md text-[10px] font-bold bg-primary text-white shadow-sm transition-all">Daily</button>
-                                    <button className="px-3 py-1.5 rounded-md text-[10px] font-bold text-gray-400 hover:text-white transition-all">Weekly</button>
-                                </div>
-                            </div>
-                            {/* The chart can be rendered here */}
+                     <Card className="bg-card-dark rounded-2xl border-card-border shadow-sm">
+                        <CardHeader>
+                            <CardTitle>Live Dispatch Panel</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <DispatchPanel />
                         </CardContent>
                     </Card>
                 </div>
@@ -231,8 +226,5 @@ const MobileAdminDashboard = () => {
             </main>
         </div>
     );
-};
-
-export default MobileAdminDashboard;
 
     
