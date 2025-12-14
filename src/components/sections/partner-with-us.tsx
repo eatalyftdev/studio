@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 export default function PartnerWithUsSection() {
     const driverImg = PlaceHolderImages.find(img => img.id === 'partner-driver');
     const vendorImg = PlaceHolderImages.find(img => img.id === 'partner-vendor');
+    const deliveryImg = PlaceHolderImages.find(img => img.id === 'logistics-bike');
     const { user } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
@@ -85,7 +86,7 @@ export default function PartnerWithUsSection() {
             Join our thriving ecosystem of partners and unlock new opportunities for your business and career.
           </p>
         </div>
-        <div className="grid md:grid-cols-2 gap-8">
+        <div className="grid md:grid-cols-3 gap-8">
             <Card className="overflow-hidden group bg-card">
                 {driverImg && (
                     <Image 
@@ -98,13 +99,36 @@ export default function PartnerWithUsSection() {
                     />
                 )}
                 <CardHeader>
-                    <CardTitle className="font-headline text-2xl">Become a Driver or Delivery Agent</CardTitle>
-                    <CardDescription>Earn on your own schedule. Be your own boss with the flexibility to drive or deliver when you want.</CardDescription>
+                    <CardTitle className="font-headline text-2xl">Become a Driver</CardTitle>
+                    <CardDescription>Earn on your own schedule. Be your own boss with the flexibility to drive when you want.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Button asChild className="group/btn">
                         <Link href="/driver/signup">
                             Sign Up to Drive <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover/btn:translate-x-1" />
+                        </Link>
+                    </Button>
+                </CardContent>
+            </Card>
+            <Card className="overflow-hidden group bg-card">
+                {deliveryImg && (
+                    <Image 
+                        src={deliveryImg.imageUrl}
+                        alt={deliveryImg.description}
+                        width={800}
+                        height={400}
+                        className="w-full h-64 object-cover group-hover:scale-105 transition-transform duration-300"
+                        data-ai-hint={deliveryImg.imageHint}
+                    />
+                )}
+                <CardHeader>
+                    <CardTitle className="font-headline text-2xl">Join the Delivery Fleet</CardTitle>
+                    <CardDescription>Deliver packages and food orders. A great way to earn with a bike or scooter.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Button asChild className="group/btn">
+                        <Link href="/signup/delivery">
+                            Join the Fleet <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover/btn:translate-x-1" />
                         </Link>
                     </Button>
                 </CardContent>
