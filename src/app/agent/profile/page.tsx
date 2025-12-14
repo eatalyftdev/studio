@@ -13,6 +13,41 @@ import { Switch } from '@/components/ui/switch';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Bell, Settings, Star, Wallet, Package2, CheckCircle, BellRing, User, MessageSquare, Power, Receipt, Banknote, Bike, Ship, Truck } from 'lucide-react';
 import { format } from 'date-fns';
+import { Order } from '@/lib/types';
+
+
+const TransactionRow = ({ tx }: { tx: Order }) => {
+    return (
+        <div className="group flex flex-col gap-3 bg-card-dark rounded-xl p-4 border border-white/5 active:scale-[0.98] transition-transform">
+            <div className="flex justify-between items-start">
+                <div className="flex gap-3">
+                    <div className="size-10 rounded-lg bg-[#492222] flex items-center justify-center shrink-0 text-primary">
+                        <Receipt />
+                    </div>
+                    <div>
+                        <h4 className="font-bold text-base leading-tight capitalize">{tx.orderType} Delivery</h4>
+                        <p className="text-xs text-gray-400 mt-0.5">Order #{tx.orderId.substring(0, 6)} • {format(tx.createdAt.toDate(), 'p')}</p>
+                    </div>
+                </div>
+                <div className="text-right">
+                    <p className="font-bold text-primary text-lg leading-tight">+₣ {tx.totalAmount.toFixed(2)}</p>
+                    <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full mt-1 ${tx.status === 'delivered' ? 'bg-green-500/10 text-green-500' : 'bg-destructive/10 text-destructive'}`}>
+                        {tx.status}
+                    </span>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const VehicleIcon = ({ type }: { type: string }) => {
+    switch (type) {
+        case 'bike': return <Bike className="text-sm"/>;
+        case 'truck': return <Truck className="text-sm"/>;
+        case 'van': return <Ship className="text-sm"/>; // Using Ship for Van
+        default: return <Bike className="text-sm"/>;
+    }
+}
 
 type AgentProfile = {
     id: string;
@@ -32,56 +67,6 @@ type AgentProfile = {
     };
 };
 
-type AgentTransaction = {
-    id: string;
-    amount: number;
-    details: string;
-    status: 'Delivered' | 'Cancelled';
-    orderDate: {
-        toDate: () => Date;
-    };
-    feedback?: string;
-};
-
-const TransactionRow = ({ tx }: { tx: AgentTransaction }) => {
-    return (
-        <div className="group flex flex-col gap-3 bg-card-dark rounded-xl p-4 border border-white/5 active:scale-[0.98] transition-transform">
-            <div className="flex justify-between items-start">
-                <div className="flex gap-3">
-                    <div className="size-10 rounded-lg bg-[#492222] flex items-center justify-center shrink-0 text-primary">
-                        <Receipt />
-                    </div>
-                    <div>
-                        <h4 className="font-bold text-base leading-tight">{tx.details}</h4>
-                        <p className="text-xs text-gray-400 mt-0.5">Order #{tx.id.substring(0, 4)} • {format(tx.orderDate.toDate(), 'p')}</p>
-                    </div>
-                </div>
-                <div className="text-right">
-                    <p className="font-bold text-primary text-lg leading-tight">+₣ {tx.amount.toFixed(2)}</p>
-                    <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full mt-1 ${tx.status === 'Delivered' ? 'bg-green-500/10 text-green-500' : 'bg-destructive/10 text-destructive'}`}>
-                        {tx.status}
-                    </span>
-                </div>
-            </div>
-            {tx.feedback && (
-                <div className="flex items-center gap-2 pt-3 border-t border-dashed border-white/10 mt-1">
-                    <Star className="text-yellow-500 text-sm"/>
-                    <p className="text-xs italic text-gray-300">"{tx.feedback}"</p>
-                </div>
-            )}
-        </div>
-    );
-};
-
-const VehicleIcon = ({ type }: { type: string }) => {
-    switch (type) {
-        case 'bike': return <Bike className="text-sm"/>;
-        case 'truck': return <Truck className="text-sm"/>;
-        case 'van': return <Ship className="text-sm"/>; // Using Ship for Van
-        default: return <Bike className="text-sm"/>;
-    }
-}
-
 export default function AgentProfilePage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
@@ -93,13 +78,13 @@ export default function AgentProfilePage() {
         return doc(firestore, 'agents', user.uid);
     }, [user, firestore]);
     
-    const transactionsQuery = useMemoFirebase(() => {
+    const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'agents', user.uid, 'food_orders'), orderBy('orderDate', 'desc'), limit(3));
+        return query(collection(firestore, 'agents', user.uid, 'orders'), orderBy('createdAt', 'desc'), limit(3));
     }, [user, firestore]);
 
     const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentRef);
-    const { data: transactions, isLoading: areTransactionsLoading } = useCollection<AgentTransaction>(transactionsQuery);
+    const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
 
     const handleStatusChange = (isOnline: boolean) => {
         if (!agentRef) return;
@@ -207,11 +192,11 @@ export default function AgentProfilePage() {
                         <h3 className="text-sm font-bold uppercase tracking-widest text-[#cb9090]">Mission Log</h3>
                         <button className="text-xs font-bold text-primary hover:text-red-400 uppercase tracking-wide">View All</button>
                     </div>
-                    {areTransactionsLoading ? (
+                    {areOrdersLoading ? (
                         <p className="text-center text-gray-400">Loading missions...</p>
                     ) : (
                         <div className="flex flex-col gap-3">
-                            {transactions && transactions.map(tx => <TransactionRow key={tx.id} tx={tx} />)}
+                            {orders && orders.map(tx => <TransactionRow key={tx.id} tx={tx} />)}
                         </div>
                     )}
                 </div>
@@ -219,4 +204,3 @@ export default function AgentProfilePage() {
         </div>
     );
 }
-

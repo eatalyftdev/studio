@@ -54,21 +54,32 @@
           "description": "The driver's email address."
         },
         "phoneNumber": {
-            "type": "string",
-            "description": "The driver's mobile phone number."
+          "type": "string",
+          "description": "The driver's mobile phone number."
         },
         "vehicleDetails": {
           "type": "object",
           "description": "Information about the driver's vehicle.",
           "properties": {
-            "type": { "type": "string" },
-            "model": { "type": "string" },
-            "licensePlate": { "type": "string" }
+            "type": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "licensePlate": {
+              "type": "string"
+            }
           }
         },
         "status": {
           "type": "string",
-          "enum": ["online", "offline", "pending_approval", "suspended"],
+          "enum": [
+            "online",
+            "offline",
+            "pending_approval",
+            "suspended"
+          ],
           "description": "The driver's current status."
         },
         "rating": {
@@ -84,8 +95,8 @@
           "description": "Indicates if the driver has been verified by an admin."
         },
         "walletBalance": {
-            "type": "number",
-            "description": "The driver's current account balance."
+          "type": "number",
+          "description": "The driver's current account balance."
         }
       },
       "required": [
@@ -121,21 +132,32 @@
           "description": "The agent's email address."
         },
         "phoneNumber": {
-            "type": "string",
-            "description": "The agent's mobile phone number."
+          "type": "string",
+          "description": "The agent's mobile phone number."
         },
         "vehicleDetails": {
           "type": "object",
           "description": "Information about the agent's vehicle.",
           "properties": {
-            "type": { "type": "string" },
-            "model": { "type": "string" },
-            "licensePlate": { "type": "string" }
+            "type": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "licensePlate": {
+              "type": "string"
+            }
           }
         },
         "status": {
           "type": "string",
-          "enum": ["online", "offline", "pending_approval", "suspended"],
+          "enum": [
+            "online",
+            "offline",
+            "pending_approval",
+            "suspended"
+          ],
           "description": "The agent's current status."
         },
         "rating": {
@@ -151,8 +173,8 @@
           "description": "Indicates if the agent has been verified by an admin."
         },
         "walletBalance": {
-            "type": "number",
-            "description": "The agent's current account balance."
+          "type": "number",
+          "description": "The agent's current account balance."
         }
       },
       "required": [
@@ -220,57 +242,71 @@
           "description": "Indicates if the vendor has been verified by an admin."
         },
         "slogan": {
-            "type": "string",
-            "description": "The business's slogan or tagline."
+          "type": "string",
+          "description": "The business's slogan or tagline."
         },
         "description": {
-            "type": "string",
-            "description": "A detailed description of the business."
+          "type": "string",
+          "description": "A detailed description of the business."
         },
         "cuisine": {
-            "type": "array",
-            "items": { "type": "string" },
-            "description": "An array of cuisine types the vendor offers (e.g., 'Italian', 'Pizza')."
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "An array of cuisine types the vendor offers (e.g., 'Italian', 'Pizza')."
         },
         "operatingHours": {
+          "type": "object",
+          "description": "An object detailing the opening and closing times for each day of the week.",
+          "additionalProperties": {
             "type": "object",
-            "description": "An object detailing the opening and closing times for each day of the week.",
-            "additionalProperties": {
-                "type": "object",
-                "properties": {
-                    "open": { "type": "string", "format": "time" },
-                    "close": { "type": "string", "format": "time" },
-                    "isOpen": { "type": "boolean" }
-                }
+            "properties": {
+              "open": {
+                "type": "string",
+                "format": "time"
+              },
+              "close": {
+                "type": "string",
+                "format": "time"
+              },
+              "isOpen": {
+                "type": "boolean"
+              }
             }
+          }
         },
         "isOpen": {
-            "type": "boolean",
-            "description": "Master switch to indicate if the vendor is currently accepting orders."
+          "type": "boolean",
+          "description": "Master switch to indicate if the vendor is currently accepting orders."
         },
         "photoUrl": {
-            "type": "string",
-            "format": "uri",
-            "description": "URL of the vendor's profile picture or logo."
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the vendor's profile picture or logo."
         },
         "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "The timestamp when the vendor account was created."
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the vendor account was created."
         },
         "rating": {
           "type": "number",
           "description": "The vendor's average rating from user reviews."
         },
         "walletBalance": {
-            "type": "number",
-            "description": "The vendor's current account balance."
+          "type": "number",
+          "description": "The vendor's current account balance."
         },
         "location": {
           "type": "object",
           "properties": {
-            "latitude": { "type": "number" },
-            "longitude": { "type": "number" }
+            "latitude": {
+              "type": "number"
+            },
+            "longitude": {
+              "type": "number"
+            }
           },
           "description": "The geographical coordinates of the vendor."
         }
@@ -310,8 +346,12 @@
         "location": {
           "type": "object",
           "properties": {
-            "latitude": { "type": "number" },
-            "longitude": { "type": "number" }
+            "latitude": {
+              "type": "number"
+            },
+            "longitude": {
+              "type": "number"
+            }
           },
           "description": "The geographical coordinates of the restaurant."
         },
@@ -321,7 +361,9 @@
         },
         "menuItems": {
           "type": "array",
-          "items": { "$ref": "#/entities/MenuItem" }
+          "items": {
+            "$ref": "#/entities/MenuItem"
+          }
         }
       },
       "required": [
@@ -501,14 +543,38 @@
       "description": "Represents a job request for a handyman.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "handymanId": { "type": "string" },
-        "category": { "type": "string" },
-        "description": { "type": "string" },
-        "scheduledAt": { "type": "string", "format": "date-time" },
-        "status": { "type": "string", "enum": ["requested", "confirmed", "in_progress", "completed", "cancelled"] },
-        "estimatedCost": { "type": "number" }
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "handymanId": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "scheduledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "confirmed",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "estimatedCost": {
+          "type": "number"
+        }
       },
       "required": [
         "id",
@@ -525,208 +591,585 @@
       "description": "Represents a nanny or cleaning service professional.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "firstName": { "type": "string" },
-        "lastName": { "type": "string" },
-        "serviceType": { "type": "string", "enum": ["nanny", "cleaning", "both"] },
-        "rating": { "type": "number" },
-        "jobsCompleted": { "type": "number" },
-        "ratePerHour": { "type": "number" },
-        "profileImageUrl": { "type": "string", "format": "uri" },
-        "isVerified": { "type": "boolean" },
-        "specialties": { "type": "array", "items": { "type": "string" }}
+        "id": {
+          "type": "string"
+        },
+        "firstName": {
+          "type": "string"
+        },
+        "lastName": {
+          "type": "string"
+        },
+        "serviceType": {
+          "type": "string",
+          "enum": [
+            "nanny",
+            "cleaning",
+            "both"
+          ]
+        },
+        "rating": {
+          "type": "number"
+        },
+        "jobsCompleted": {
+          "type": "number"
+        },
+        "ratePerHour": {
+          "type": "number"
+        },
+        "profileImageUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "isVerified": {
+          "type": "boolean"
+        },
+        "specialties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       },
-      "required": ["id", "firstName", "lastName", "serviceType", "ratePerHour"]
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "serviceType",
+        "ratePerHour"
+      ]
     },
     "NannyJob": {
       "title": "NannyJob",
       "description": "Represents a job request for a nanny or cleaner.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "nannyId": { "type": "string" },
-        "serviceType": { "type": "string", "enum": ["nanny", "cleaning"] },
-        "duration": { "type": "number", "description": "Duration in hours" },
-        "specialRequirements": { "type": "array", "items": { "type": "string" }},
-        "scheduledAt": { "type": "string", "format": "date-time" },
-        "status": { "type": "string", "enum": ["requested", "confirmed", "in_progress", "completed", "cancelled"] },
-        "totalCost": { "type": "number" }
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "nannyId": {
+          "type": "string"
+        },
+        "serviceType": {
+          "type": "string",
+          "enum": [
+            "nanny",
+            "cleaning"
+          ]
+        },
+        "duration": {
+          "type": "number",
+          "description": "Duration in hours"
+        },
+        "specialRequirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scheduledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "confirmed",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "totalCost": {
+          "type": "number"
+        }
       },
-      "required": ["id", "userId", "nannyId", "serviceType", "duration", "scheduledAt", "status"]
+      "required": [
+        "id",
+        "userId",
+        "nannyId",
+        "serviceType",
+        "duration",
+        "scheduledAt",
+        "status"
+      ]
     },
     "Transaction": {
-        "title": "Transaction",
-        "description": "Represents a financial transaction within the system.",
-        "type": "object",
-        "properties": {
-            "id": { "type": "string" },
-            "userId": { "type": "string" },
-            "amount": { "type": "number" },
-            "type": { "type": "string", "enum": ["payment", "credit", "debit", "payout"] },
-            "status": { "type": "string", "enum": ["pending", "completed", "failed"] },
-            "serviceType": { "type": "string" },
-            "serviceId": { "type": "string" },
-            "transactionDate": { "type": "string", "format": "date-time" }
+      "title": "Transaction",
+      "description": "Represents a financial transaction within the system.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
         },
-        "required": ["id", "userId", "amount", "type", "status", "transactionDate"]
+        "userId": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "payment",
+            "credit",
+            "debit",
+            "payout"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "completed",
+            "failed"
+          ]
+        },
+        "serviceType": {
+          "type": "string"
+        },
+        "serviceId": {
+          "type": "string"
+        },
+        "transactionDate": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "amount",
+        "type",
+        "status",
+        "transactionDate"
+      ]
     },
-     "Payout": {
-        "title": "Payout",
-        "description": "Represents a payout transaction to a vendor or agent.",
-        "type": "object",
-        "properties": {
-            "id": { "type": "string" },
-            "partnerId": { "type": "string", "description": "The UID of the vendor or agent." },
-            "amount": { "type": "number" },
-            "status": { "type": "string", "enum": ["pending", "completed", "failed"] },
-            "requestDate": { "type": "string", "format": "date-time" },
-            "completionDate": { "type": "string", "format": "date-time" }
+    "Payout": {
+      "title": "Payout",
+      "description": "Represents a payout transaction to a vendor or agent.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
         },
-        "required": ["id", "partnerId", "amount", "status", "requestDate"]
+        "partnerId": {
+          "type": "string",
+          "description": "The UID of the vendor or agent."
+        },
+        "amount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "completed",
+            "failed"
+          ]
+        },
+        "requestDate": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completionDate": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "partnerId",
+        "amount",
+        "status",
+        "requestDate"
+      ]
     },
     "SystemSettings": {
-        "title": "System Settings",
-        "description": "Global settings for the application.",
-        "type": "object",
-        "properties": {
-            "deliveryFee": {
-                "type": "number",
-                "description": "The default delivery fee for food and parcel services."
-            }
+      "title": "System Settings",
+      "description": "Global settings for the application.",
+      "type": "object",
+      "properties": {
+        "deliveryFee": {
+          "type": "number",
+          "description": "The default delivery fee for food and parcel services."
         }
+      }
     },
     "EmailTemplate": {
       "title": "Email Template",
       "description": "Represents an editable email template.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "subject": { "type": "string" },
-        "htmlContent": { "type": "string" }
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "htmlContent": {
+          "type": "string"
+        }
       },
-      "required": ["id", "name", "subject", "htmlContent"]
+      "required": [
+        "id",
+        "name",
+        "subject",
+        "htmlContent"
+      ]
     },
     "Chat": {
-        "title": "Chat",
-        "description": "Represents a chat session between two users.",
-        "type": "object",
-        "properties": {
-          "id": { "type": "string" },
-          "rideId": { "type": "string", "description": "The ride this chat is associated with." },
-          "orderId": { "type": "string", "description": "The food order this chat is associated with."},
-          "participants": {
-            "type": "object",
-             "description": "Map of UID to participant details.",
-             "additionalProperties": {
-                "type": "object",
-                "properties": {
-                    "name": { "type": "string" },
-                    "avatarUrl": { "type": "string", "format": "uri" }
-                }
-             }
-          },
-          "lastMessage": {
+      "title": "Chat",
+      "description": "Represents a chat session between two users.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "rideId": {
+          "type": "string",
+          "description": "The ride this chat is associated with."
+        },
+        "orderId": {
+          "type": "string",
+          "description": "The food order this chat is associated with."
+        },
+        "participants": {
+          "type": "object",
+          "description": "Map of UID to participant details.",
+          "additionalProperties": {
             "type": "object",
             "properties": {
-              "text": { "type": "string" },
-              "timestamp": { "type": "string", "format": "date-time" }
+              "name": {
+                "type": "string"
+              },
+              "avatarUrl": {
+                "type": "string",
+                "format": "uri"
+              }
             }
           }
         },
-        "required": ["id", "participants"]
+        "lastMessage": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      },
+      "required": [
+        "id",
+        "participants"
+      ]
     },
     "ChatMessage": {
-        "title": "ChatMessage",
-        "description": "Represents a single message within a chat session.",
-        "type": "object",
-        "properties": {
-          "id": { "type": "string" },
-          "senderId": { "type": "string" },
-          "text": { "type": "string" },
-          "timestamp": { "type": "string", "format": "date-time" },
-          "read": { "type": "boolean" }
+      "title": "ChatMessage",
+      "description": "Represents a single message within a chat session.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
         },
-        "required": ["id", "senderId", "text", "timestamp"]
+        "senderId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "read": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "senderId",
+        "text",
+        "timestamp"
+      ]
     },
-     "Ride": {
+    "Ride": {
       "title": "Ride",
       "description": "Represents a single ride request and its details.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "driverId": { "type": "string" },
-        "pickupLocation": { "type": "string" },
-        "dropoffLocation": { "type": "string" },
-        "fare": { "type": "number" },
-        "status": { "type": "string", "enum": ["requested", "accepted", "in_progress", "completed", "cancelled"] },
-        "rideClass": { "type": "string" },
-        "paymentMethod": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "chatId": { "type": "string" },
-        "rating": { "type": "number" },
-        "tip": { "type": "number" },
-        "feedbackTags": { "type": "array", "items": { "type": "string" } }
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "driverId": {
+          "type": "string"
+        },
+        "pickupLocation": {
+          "type": "string"
+        },
+        "dropoffLocation": {
+          "type": "string"
+        },
+        "fare": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "accepted",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ]
+        },
+        "rideClass": {
+          "type": "string"
+        },
+        "paymentMethod": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "chatId": {
+          "type": "string"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "tip": {
+          "type": "number"
+        },
+        "feedbackTags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       },
-      "required": ["id", "userId", "pickupLocation", "dropoffLocation", "fare", "status", "createdAt"]
+      "required": [
+        "id",
+        "userId",
+        "pickupLocation",
+        "dropoffLocation",
+        "fare",
+        "status",
+        "createdAt"
+      ]
     },
     "FoodOrder": {
       "title": "Food Order",
       "description": "Represents a single food order from a vendor.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "vendorId": { "type": "string" },
-        "items": { "type": "array", "items": { "$ref": "#/entities/MenuItem" }},
-        "totalAmount": { "type": "number" },
-        "status": { "type": "string", "enum": ["pending", "preparing", "ready", "out_for_delivery", "delivered", "cancelled"]},
-        "orderDate": { "type": "string", "format": "date-time" },
-        "deliveryAddress": { "type": "string" }
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "vendorId": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/entities/MenuItem"
+          }
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "preparing",
+            "ready",
+            "out_for_delivery",
+            "delivered",
+            "cancelled"
+          ]
+        },
+        "orderDate": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "deliveryAddress": {
+          "type": "string"
+        }
       },
-      "required": ["id", "userId", "vendorId", "items", "totalAmount", "status", "orderDate"]
+      "required": [
+        "id",
+        "userId",
+        "vendorId",
+        "items",
+        "totalAmount",
+        "status",
+        "orderDate"
+      ]
     },
     "MenuItem": {
-        "title": "Menu Item",
-        "description": "A single item on a vendor's menu.",
-        "type": "object",
-        "properties": {
-            "id": { "type": "string" },
-            "name": { "type": "string" },
-            "description": { "type": "string" },
-            "price": { "type": "number" },
-            "category": { "type": "string" },
-            "imageUrl": { "type": "string", "format": "uri" },
-            "inStock": { "type": "boolean" }
+      "title": "Menu Item",
+      "description": "A single item on a vendor's menu.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
         },
-        "required": ["id", "name", "price", "category", "inStock"]
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "price": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string"
+        },
+        "imageUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "inStock": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "price",
+        "category",
+        "inStock"
+      ]
     },
     "ItemCategory": {
-        "title": "Item Category",
-        "description": "A category for menu items, managed by an admin.",
-        "type": "object",
-        "properties": {
-            "id": { "type": "string" },
-            "name": { "type": "string" }
+      "title": "Item Category",
+      "description": "A category for menu items, managed by an admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
         },
-        "required": ["id", "name"]
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
     },
     "Review": {
       "title": "Review",
       "description": "Represents a user review for a service or vendor.",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "targetId": { "type": "string", "description": "ID of the item being reviewed (e.g., vendorId, driverId, itemId)." },
-        "targetType": { "type": "string", "enum": ["vendor", "driver", "item", "app"] },
-        "rating": { "type": "number", "description": "Star rating from 1 to 5." },
-        "comment": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "targetId": {
+          "type": "string",
+          "description": "ID of the item being reviewed (e.g., vendorId, agentId, itemId)."
+        },
+        "targetType": {
+          "type": "string",
+          "enum": [
+            "vendor",
+            "driver",
+            "agent",
+            "item",
+            "app"
+          ]
+        },
+        "rating": {
+          "type": "number",
+          "description": "Star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "userId", "targetId", "targetType", "rating", "comment", "createdAt"]
+      "required": [
+        "id",
+        "userId",
+        "targetId",
+        "targetType",
+        "rating",
+        "comment",
+        "createdAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A generic order assigned to an agent, such as a food delivery or parcel.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "description": "The unique ID of the original order (e.g., foodOrderId)."
+        },
+        "userId": {
+          "type": "string"
+        },
+        "orderType": {
+          "type": "string",
+          "enum": [
+            "food",
+            "parcel"
+          ],
+          "description": "The type of order."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "The total value or earnings from the order."
+        },
+        "status": {
+          "type": "string",
+          "description": "Current status of the order."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "details": {
+          "type": "object",
+          "description": "An object containing details specific to the order type."
+        }
+      },
+      "required": [
+        "orderId",
+        "userId",
+        "orderType",
+        "totalAmount",
+        "status",
+        "createdAt"
+      ]
     }
   },
   "auth": {
@@ -760,7 +1203,9 @@
       "description": "Stores driver partner profiles for ride-hailing.",
       "subcollections": {
         "reviews": {
-          "schema": { "$ref": "#/entities/Review" },
+          "schema": {
+            "$ref": "#/entities/Review"
+          },
           "description": "Reviews for this driver."
         }
       }
@@ -771,20 +1216,28 @@
       },
       "description": "Stores delivery agent partner profiles.",
       "subcollections": {
-        "food_orders": {
-          "schema": { "$ref": "#/entities/FoodOrder" },
-          "description": "Food orders assigned to this agent."
+        "orders": {
+          "schema": {
+            "$ref": "#/entities/Order"
+          },
+          "description": "A unified log of all jobs (food, parcel, etc.) assigned to this agent."
         },
         "transactions": {
-          "schema": { "$ref": "#/entities/Transaction" },
+          "schema": {
+            "$ref": "#/entities/Transaction"
+          },
           "description": "Financial transactions for this agent."
         },
         "payouts": {
-          "schema": { "$ref": "#/entities/Payout" },
+          "schema": {
+            "$ref": "#/entities/Payout"
+          },
           "description": "Payout records for this agent."
         },
         "reviews": {
-          "schema": { "$ref": "#/entities/Review" },
+          "schema": {
+            "$ref": "#/entities/Review"
+          },
           "description": "Reviews for this agent."
         }
       }
@@ -800,7 +1253,7 @@
         "$ref": "#/entities/Vendor"
       },
       "description": "Stores vendor and restaurant profiles.",
-       "subcollections": {
+      "subcollections": {
         "food_orders": {
           "schema": {
             "$ref": "#/entities/FoodOrder"
@@ -808,24 +1261,28 @@
           "description": "Stores all food orders for a specific vendor."
         },
         "transactions": {
-           "schema": {
+          "schema": {
             "$ref": "#/entities/Transaction"
           },
           "description": "Stores all financial transactions for a specific vendor."
         },
-         "payouts": {
-           "schema": {
+        "payouts": {
+          "schema": {
             "$ref": "#/entities/Payout"
           },
           "description": "Stores all payout records for a specific vendor."
         },
         "reviews": {
-            "schema": { "$ref": "#/entities/Review" },
-            "description": "Stores reviews specific to this vendor."
+          "schema": {
+            "$ref": "#/entities/Review"
+          },
+          "description": "Stores reviews specific to this vendor."
         },
         "menu": {
-            "schema": { "$ref": "#/entities/MenuItem" },
-            "description": "The vendor's menu items."
+          "schema": {
+            "$ref": "#/entities/MenuItem"
+          },
+          "description": "The vendor's menu items."
         }
       }
     },
@@ -877,11 +1334,16 @@
       },
       "description": "Stores global system settings like default fees."
     },
-     "/settings/menu_categories": {
+    "/settings/menu_categories": {
       "schema": {
         "type": "object",
         "properties": {
-          "categories": { "type": "array", "items": { "$ref": "#/entities/ItemCategory" } }
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/entities/ItemCategory"
+            }
+          }
         }
       },
       "description": "Global list of menu item categories managed by admins."
@@ -897,7 +1359,7 @@
         "$ref": "#/entities/Chat"
       },
       "description": "Stores chat sessions between users.",
-       "subcollections": {
+      "subcollections": {
         "/messages/{messageId}": {
           "schema": {
             "$ref": "#/entities/ChatMessage"
@@ -908,5 +1370,3 @@
     }
   }
 }
-
-    

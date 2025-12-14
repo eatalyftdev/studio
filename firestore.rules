@@ -4,206 +4,234 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // --------------------------
-    // Helper functions
+    // Helper / role-check functions
     // --------------------------
-    function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+    // Check signed-in
+    function isSignedIn() {
+      return request.auth != null;
     }
 
+    // Check admin by existence of admin doc (admins/{uid})
     function isAdmin() {
-      return request.auth != null &&
+      return isSignedIn() &&
              exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    function isVendor(vendorId) {
-      return request.auth != null &&
-             request.auth.token.vendorId != null &&
-             request.auth.token.vendorId == vendorId;
-    }
-    
-    function isChatParticipant() {
-      return request.auth != null && request.auth.uid in resource.data.participants;
+    // Check vendor ownership: vendor document at /vendors/{vendorId} has ownerId == current uid
+    function isVendorOwner(vendorId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/vendors/$(vendorId)) &&
+             get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId == request.auth.uid;
     }
 
-    // --------------------------
-    // USERS COLLECTION
-    // --------------------------
-    match /users/{userId} {
-      
-      // User can read & update only their own profile
-      allow read, update: if isOwner(userId);
-
-      // A user can create their own user profile
-      allow create: if request.auth != null;
-
-      // Admin override for user profiles
-      allow get, update, delete: if isAdmin();
-
-      // Subcollections: rides, orders, transactions, parcels, etc.
-      match /{subcollection}/{docId} {
-
-        // ANYONE can list the documents in a subcollection.
-        allow list: if true;
-        
-        // The owner can read and write their own documents.
-        allow read, create, update, delete: if isOwner(userId);
-
-        // Admin override for read/write.
-        allow read, update, delete: if isAdmin();
-      }
+    // Check if the current user owns the provided userId
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
     }
 
-    // --------------------------
-    // DRIVERS COLLECTION
-    // --------------------------
-    match /drivers/{driverId} {
-      allow get, list, read: if isOwner(driverId) || isAdmin();
-      allow create: if isOwner(driverId);
-      // Allow driver to update ONLY if they are not verified.
-      // Admins can always update.
-      allow update: if (isOwner(driverId) && resource.data.isVerified == false) || isAdmin();
-      allow delete: if isAdmin();
+    // Check agent ownership: agents/{agentId}.userId == request.auth.uid OR agent doc id equals uid
+    function isAgentOwner(agentId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/agents/$(agentId)) &&
+             ( get(/databases/$(database)/documents/agents/$(agentId)).data.userId == request.auth.uid
+               || request.auth.uid == agentId );
+    }
+
+    function isDriverOwner(driverId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/drivers/$(driverId)) &&
+             ( get(/databases/$(database)/documents/drivers/$(driverId)).data.userId == request.auth.uid
+                || request.auth.uid == driverId);
+    }
+
+    // Optional: ensure email verified if you require it for certain operations
+    function isEmailVerified() {
+      return isSignedIn() && (request.auth.token.email_verified == true);
     }
 
     // --------------------------
     // ADMINS COLLECTION
     // --------------------------
     match /admins/{adminId} {
-      allow list: if true;
-      allow read: if isAdmin() || isOwner(adminId);
+      allow list: if isSignedIn();
+      allow get: if isAdmin() || isOwner(adminId);
+      // Only admins may create other admin docs (bootstrap admin may need special handling)
       allow create, update, delete: if isAdmin();
+    }
+
+    // --------------------------
+    // USERS COLLECTION
+    // --------------------------
+    match /users/{userId} {
+      // Users can read & edit their own profile
+      allow get, update: if isOwner(userId);
+      allow create: if isSignedIn(); // create profile after signup
+
+      // Admins can manage any user profile
+      allow read, update, delete, list: if isAdmin();
+
+      // Subcollections (rides, orders, transactions, etc.)
+      match /{subcollection}/{docId} {
+        // Owner may read/write documents that reference them
+        allow read, create, update, delete: if isOwner(userId) || isAdmin();
+        // Listing subcollections allowed for owner & admin
+        allow list: if isOwner(userId) || isAdmin();
+      }
     }
 
     // --------------------------
     // VENDORS COLLECTION
     // --------------------------
     match /vendors/{vendorId} {
-      allow get, list: if request.auth != null;
-      allow create: if isOwner(request.resource.data.ownerId);
-      allow update: if isOwner(resource.data.ownerId) || isAdmin();
-      allow delete: if isAdmin();
+        // ANY user can get a specific vendor's public profile
+        allow get: if true;
 
-      match /{subcollection}/{docId} {
-        allow get, list, read: if isOwner(vendorId) || isAdmin();
-        allow create, update, delete: if isOwner(vendorId) || isAdmin();
+        // A user can create their own vendor profile.
+        allow create: if isOwner(request.resource.data.ownerId);
+
+        // The vendor owner can update their own document.
+        // Admins can also update any vendor document (e.g., to verify them).
+        allow update: if isVendorOwner(vendorId) || isAdmin();
+
+        // Admins or the vendor owner can delete the profile
+        allow delete: if isAdmin() || isVendorOwner(vendorId);
+
+
+      // Subcollections for Vendors
+      match /food_orders/{orderId} {
+        allow get, list, create, update, delete: if isVendorOwner(vendorId) || isAdmin();
       }
-    }
-
-    // --------------------------
-    // RESTAURANTS COLLECTION
-    // --------------------------
-    match /restaurants/{restaurantId} {
-      allow get, list: if true;
-      allow create, update, delete: if isAdmin() || isVendor(restaurantId);
-
-      match /{subcollection}/{docId} {
+      match /transactions/{transactionId} {
+        allow get, list, create, update, delete: if isVendorOwner(vendorId) || isAdmin();
+      }
+      match /payouts/{payoutId} {
+        allow get, list, create, update, delete: if isVendorOwner(vendorId) || isAdmin();
+      }
+      match /reviews/{reviewId} {
         allow get, list: if true;
-        allow create, update, delete: if isAdmin() || isVendor(restaurantId);
+        allow create: if isSignedIn(); // Anyone can create a review
+        allow update, delete: if isVendorOwner(vendorId) || isAdmin() || isOwner(resource.data.userId); // Vendor, Admin, or Reviewer can manage.
       }
-    }
-
-    // --------------------------
-    // OFFERS COLLECTION
-    // --------------------------
-    match /offers/{offerId} {
-      allow get, list: if true;
-      allow create, update, delete: if request.auth != null &&
-           (isAdmin() || 
-            (exists(/databases/$(database)/documents/vendors/$(request.auth.uid)) &&
-             request.resource.data.vendorId == request.auth.uid));
-    }
-
-    // --------------------------
-    // PARCELS COLLECTION
-    // --------------------------
-    match /parcels/{parcelId} {
-      allow get, list, read: if isOwner(resource.data.userId) || isAdmin();
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isOwner(resource.data.userId) || isAdmin();
-    }
-
-    // --------------------------
-    // HANDYMAN COLLECTIONS
-    // --------------------------
-    match /handymen/{handymanId} {
-      allow get, list: if request.auth != null;
-      allow create, update, delete: if isAdmin();
-    }
-
-    match /handyman_jobs/{jobId} {
-      allow get, list, read, update: if isOwner(resource.data.userId) || isOwner(resource.data.handymanId) || isAdmin();
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow delete: if isAdmin();
-    }
-
-    // --------------------------
-    // NANNY/CLEANING COLLECTIONS
-    // --------------------------
-    match /nannies/{nannyId} {
-      allow get, list: if request.auth != null;
-      allow create, update, delete: if isAdmin();
-    }
-
-    match /nanny_jobs/{jobId} {
-      allow get, list, read, update: if isOwner(resource.data.userId) || isOwner(resource.data.nannyId) || isAdmin();
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
-      allow delete: if isAdmin();
+      match /menu/{itemId} {
+        allow get, list: if true;
+        allow create, update, delete: if isVendorOwner(vendorId) || isAdmin();
+      }
     }
     
     // --------------------------
-    // PROPERTIES COLLECTION
+    // RESTAURANTS (PUBLIC) COLLECTION
     // --------------------------
-    match /properties/{propertyId} {
+    match /restaurants/{restaurantId} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if isAdmin(); // Only admins can manage the public restaurant list
     }
 
     // --------------------------
-    // HOTELS COLLECTION
+    // DRIVERS COLLECTION (For Rides)
     // --------------------------
-    match /hotels/{hotelId} {
-      allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+    match /drivers/{driverId} {
+      allow get: if isAdmin() || isDriverOwner(driverId);
+      allow list: if isAdmin() || isSignedIn();
+      allow create: if isSignedIn();
+      allow update: if (isDriverOwner(driverId) && !("isVerified" in request.resource.data)) || isAdmin();
+      allow delete: if isAdmin();
+
+       match /reviews/{reviewId} {
+        allow get, list: if true;
+        allow create: if isSignedIn();
+        allow update, delete: if isDriverOwner(driverId) || isAdmin() || isOwner(resource.data.userId);
+      }
     }
 
-    // --------------------------
-    // SETTINGS COLLECTION
-    // --------------------------
-    match /settings/{settingId} {
-      allow get: if request.auth != null;
-      allow write: if isAdmin();
-    }
 
     // --------------------------
-    // EMAIL TEMPLATES COLLECTION
+    // AGENTS COLLECTION
     // --------------------------
+    match /agents/{agentId} {
+      allow get: if isAdmin() || isAgentOwner(agentId);
+      allow list: if isAdmin() || isSignedIn();
+      allow create: if isSignedIn(); // Allow any authenticated user to create an agent profile for themselves
+      
+      // Agent can update own doc, but not isVerified field. Admin can update anything.
+      allow update: if (isAgentOwner(agentId) && !("isVerified" in request.resource.data)) || isAdmin();
+      allow delete: if isAdmin();
+
+      // Subcollections for Agents
+      match /orders/{orderId} {
+        allow get, list, create, update, delete: if isAgentOwner(agentId) || isAdmin();
+      }
+      match /transactions/{transactionId} {
+        allow get, list, create, update, delete: if isAgentOwner(agentId) || isAdmin();
+      }
+      match /payouts/{payoutId} {
+        allow get, list, create, update, delete: if isAgentOwner(agentId) || isAdmin();
+      }
+      match /reviews/{reviewId} {
+        allow get, list: if true;
+        allow create: if isSignedIn();
+        allow update, delete: if isAgentOwner(agentId) || isAdmin() || isOwner(resource.data.userId);
+      }
+    }
+    
+    // --------------------------
+    // Food Orders (Top-level collection for cross-vendor queries by admin)
+    // --------------------------
+     match /food_orders/{orderId} {
+      allow get: if isAdmin() || (isSignedIn() && (resource.data.userId == request.auth.uid || isVendorOwner(resource.data.vendorId)));
+      allow list: if isAdmin(); // Only admin can list all orders across vendors
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAdmin() || isVendorOwner(resource.data.vendorId);
+      allow delete: if isAdmin() || isOwner(resource.data.userId);
+    }
+    
+    // --------------------------
+    // SETTINGS & TEMPLATES
+    // --------------------------
+    match /settings/{docId} {
+      allow get: if true; // Allow public read for settings like 'global'
+      allow write: if isAdmin(); // Only admins can change settings
+    }
+
     match /email_templates/{templateId} {
       allow get, list, write: if isAdmin();
     }
     
+    match /settings/menu_categories {
+      allow get: if isSignedIn(); // All signed-in users can read categories
+      allow write: if isAdmin(); // Only admins can create/update categories
+    }
+
     // --------------------------
-    // CHATS COLLECTION
+    // CHATS & MESSAGES
     // --------------------------
     match /chats/{chatId} {
-      allow get: if isChatParticipant() || isAdmin();
-      allow create: if request.auth != null; // Further checks can be done in backend logic
+      allow create: if isSignedIn();
+      allow get, list: if isAdmin() || (isSignedIn() && request.auth.uid in resource.data.participants);
 
       match /messages/{messageId} {
-        allow read, list: if isChatParticipant() || isAdmin();
-        allow create: if isOwner(request.resource.data.senderId);
+        allow create: if isSignedIn() && request.resource.data.senderId == request.auth.uid;
+        allow read, list: if isAdmin() || (isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+        allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.senderId);
       }
     }
 
-
     // --------------------------
-    // REVIEWS COLLECTION
+    // REVIEWS
     // --------------------------
     match /reviews/{reviewId} {
       allow get, list: if true;
-      allow create: if request.auth != null;
-      allow update, delete: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.userId);
     }
+
+    // --------------------------
+    // OFFERS / PROMOS
+    // --------------------------
+    match /offers/{offerId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Default deny all other paths
   }
 }
-
-  
