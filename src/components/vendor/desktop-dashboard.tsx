@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { AreaChart, Area } from 'recharts';
+import { AreaChart, Area, XAxis, CartesianGrid } from 'recharts';
 import {
   DollarSign,
   ShoppingCart,
@@ -192,17 +192,52 @@ export default function DesktopVendorDashboard() {
             <CardHeader>
                 <CardTitle>Sales Overview (Last 30 Days)</CardTitle>
             </CardHeader>
-            <CardContent className="pl-2 h-[350px]">
-                <ChartContainer config={chartConfig} className="w-full h-full">
-                    <AreaChart accessibilityLayer data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+            <CardContent className="h-[350px] w-full p-2">
+                 <ChartContainer config={chartConfig} className="w-full h-full">
+                    <AreaChart
+                        data={chartData}
+                        margin={{
+                            top: 5,
+                            right: 10,
+                            left: 10,
+                            bottom: 0,
+                        }}
+                    >
                         <defs>
-                            <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="var(--color-sales)" stopOpacity={0.8}/>
-                                <stop offset="95%" stopColor="var(--color-sales)" stopOpacity={0}/>
+                            <linearGradient id="fillSales" x1="0" y1="0" x2="0" y2="1">
+                                <stop
+                                    offset="5%"
+                                    stopColor="hsl(var(--primary))"
+                                    stopOpacity={0.8}
+                                />
+                                <stop
+                                    offset="95%"
+                                    stopColor="hsl(var(--primary))"
+                                    stopOpacity={0.1}
+                                />
                             </linearGradient>
                         </defs>
-                        <ChartTooltip cursor={{fill: 'hsla(var(--primary) / 0.1)'}} content={<ChartTooltipContent indicator="dot" />} />
-                        <Area type="monotone" dataKey="sales" stroke="var(--color-sales)" fillOpacity={1} fill="url(#colorSales)" />
+                         <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted/50" />
+                        <XAxis
+                            dataKey="date"
+                            tickLine={false}
+                            axisLine={false}
+                            tickMargin={8}
+                            tickFormatter={(value) => value.slice(0, 3)}
+                        />
+                        <ChartTooltip
+                            cursor={{
+                                fill: "hsla(var(--primary) / 0.1)",
+                            }}
+                            content={<ChartTooltipContent indicator="dot" />}
+                        />
+                        <Area
+                            dataKey="sales"
+                            type="natural"
+                            fill="url(#fillSales)"
+                            stroke="hsl(var(--primary))"
+                            stackId="a"
+                        />
                     </AreaChart>
                 </ChartContainer>
             </CardContent>
