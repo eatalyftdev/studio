@@ -7,7 +7,7 @@ import { usePathname, useRouter, notFound } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import VendorSidebar from '@/components/vendor/vendor-sidebar';
-import { SidebarInset } from '@/components/ui/sidebar';
+import { SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
 
 
 export default function VendorLayout({ children }: { children: ReactNode }) {
@@ -73,7 +73,9 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     return (
         <SidebarProvider>
             <VendorSidebar />
-            <SidebarInset>{children}</SidebarInset>
+            <SidebarInset>
+                {children}
+            </SidebarInset>
         </SidebarProvider>
     );
 }

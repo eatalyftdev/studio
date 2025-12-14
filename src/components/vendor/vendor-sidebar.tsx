@@ -37,12 +37,15 @@ export default function VendorSidebar() {
     return (
       <Sidebar collapsible="icon" variant="sidebar" side="left">
         <SidebarHeader>
-          <div className="flex items-center gap-2 p-2">
-            <Avatar>
-              <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
-              <AvatarFallback>{user?.displayName?.[0]}</AvatarFallback>
-            </Avatar>
-            <span className="text-lg font-semibold">Vendor Portal</span>
+          <div className="flex items-center justify-between p-2">
+            <div className="flex items-center gap-2">
+              <Avatar>
+                <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
+                <AvatarFallback>{user?.displayName?.[0]}</AvatarFallback>
+              </Avatar>
+              <span className="text-lg font-semibold">Vendor Portal</span>
+            </div>
+             <SidebarTrigger className="md:hidden" />
           </div>
         </SidebarHeader>
         <SidebarContent>
