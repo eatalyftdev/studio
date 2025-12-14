@@ -48,6 +48,11 @@ service cloud.firestore {
     function isEmailVerified() {
       return isSignedIn() && (request.auth.token.email_verified == true);
     }
+    
+    // Global Admin Override: Admins can do anything to any document.
+    match /{path=**} {
+      allow read, write: if isAdmin();
+    }
 
     // --------------------------
     // ADMINS COLLECTION
@@ -56,9 +61,7 @@ service cloud.firestore {
       // Allow reading list to check if any admin exists for setup.
       // This is safe as it doesn't expose document data.
       allow list: if true;
-      allow get: if isAdmin() || isOwner(adminId);
-      // Only admins may create other admin docs (bootstrap admin may need special handling)
-      allow create, update, delete: if isAdmin();
+      allow get: if isOwner(adminId);
     }
 
     // --------------------------
@@ -69,15 +72,12 @@ service cloud.firestore {
       allow get, update: if isOwner(userId);
       allow create: if isSignedIn(); // create profile after signup
 
-      // Admins can manage any user profile
-      allow read, update, delete, list: if isAdmin();
-
       // Subcollections (rides, orders, transactions, etc.)
       match /{subcollection}/{docId} {
         // Owner may read/write documents that reference them
-        allow read, create, update, delete: if isOwner(userId) || isAdmin();
-        // Listing subcollections allowed for owner & admin
-        allow list: if isOwner(userId) || isAdmin();
+        allow read, create, update, delete: if isOwner(userId);
+        // Listing subcollections allowed for owner
+        allow list: if isOwner(userId);
       }
     }
 
@@ -92,31 +92,30 @@ service cloud.firestore {
         allow create: if isOwner(request.resource.data.ownerId);
 
         // The vendor owner can update their own document.
-        // Admins can also update any vendor document (e.g., to verify them).
-        allow update: if isVendorOwner(vendorId) || isAdmin();
+        allow update: if isVendorOwner(vendorId);
 
-        // Admins or the vendor owner can delete the profile
-        allow delete: if isAdmin() || isVendorOwner(vendorId);
+        // Vendor owner can delete the profile
+        allow delete: if isVendorOwner(vendorId);
 
 
       // Subcollections for Vendors
       match /food_orders/{orderId} {
-        allow get, list, create, update, delete: if isVendorOwner(vendorId) || isAdmin();
+        allow get, list, create, update, delete: if isVendorOwner(vendorId);
       }
       match /transactions/{transactionId} {
-        allow get, list, create, update, delete: if isVendorOwner(vendorId) || isAdmin();
+        allow get, list, create, update, delete: if isVendorOwner(vendorId);
       }
       match /payouts/{payoutId} {
-        allow get, list, create, update, delete: if isVendorOwner(vendorId) || isAdmin();
+        allow get, list, create, update, delete: if isVendorOwner(vendorId);
       }
       match /reviews/{reviewId} {
         allow get, list: if true;
         allow create: if isSignedIn(); // Anyone can create a review
-        allow update, delete: if isVendorOwner(vendorId) || isAdmin() || isOwner(resource.data.userId); // Vendor, Admin, or Reviewer can manage.
+        allow update, delete: if isVendorOwner(vendorId) || isOwner(resource.data.userId); // Vendor or Reviewer can manage.
       }
       match /menu/{itemId} {
         allow get, list: if true;
-        allow create, update, delete: if isVendorOwner(vendorId) || isAdmin();
+        allow create, update, delete: if isVendorOwner(vendorId);
       }
     }
     
@@ -125,26 +124,23 @@ service cloud.firestore {
     // --------------------------
     match /restaurants/{restaurantId} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin(); // Only admins can manage the public restaurant list
     }
 
     // --------------------------
     // DRIVERS COLLECTION (For Rides)
     // --------------------------
     match /drivers/{driverId} {
-      allow get: if isAdmin() || isDriverOwner(driverId);
-      allow list: if isAdmin() || isSignedIn();
+      allow get: if isDriverOwner(driverId);
+      allow list: if isSignedIn();
       allow create: if isSignedIn();
-      // Driver can update own doc, but cannot change their verification status. Admin can update anything.
+      // Driver can update own doc, but cannot change their verification status.
       allow update: if (isDriverOwner(driverId) && request.resource.data.isVerified == resource.data.isVerified && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['rating', 'totalTrips'])) 
-        || (isDriverOwner(driverId) && request.resource.data.diff(resource.data).changedKeys().hasOnly(['status', 'lastSeen'])) 
-        || isAdmin();
-      allow delete: if isAdmin();
+        || (isDriverOwner(driverId) && request.resource.data.diff(resource.data).changedKeys().hasOnly(['status', 'lastSeen']));
 
        match /reviews/{reviewId} {
         allow get, list: if true;
         allow create: if isSignedIn();
-        allow update, delete: if isDriverOwner(driverId) || isAdmin() || isOwner(resource.data.userId);
+        allow update, delete: if isDriverOwner(driverId) || isOwner(resource.data.userId);
       }
     }
 
@@ -153,30 +149,28 @@ service cloud.firestore {
     // AGENTS COLLECTION
     // --------------------------
     match /agents/{agentId} {
-      allow get: if isAdmin() || isAgentOwner(agentId);
-      allow list: if isAdmin() || isSignedIn();
+      allow get: if isAgentOwner(agentId);
+      allow list: if isSignedIn();
       allow create: if isSignedIn(); // Allow any authenticated user to create an agent profile for themselves
       
-      // Agent can update own doc, but not change isVerified field. Admin can update anything.
+      // Agent can update own doc, but not change isVerified field.
       allow update: if (isAgentOwner(agentId) && request.resource.data.isVerified == resource.data.isVerified && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['rating', 'totalTrips'])) 
-        || (isAgentOwner(agentId) && request.resource.data.diff(resource.data).changedKeys().hasOnly(['status', 'lastSeen'])) 
-        || isAdmin();
-      allow delete: if isAdmin();
+        || (isAgentOwner(agentId) && request.resource.data.diff(resource.data).changedKeys().hasOnly(['status', 'lastSeen']));
 
       // Subcollections for Agents
       match /orders/{orderId} {
-        allow get, list, create, update, delete: if isAgentOwner(agentId) || isAdmin();
+        allow get, list, create, update, delete: if isAgentOwner(agentId);
       }
       match /transactions/{transactionId} {
-        allow get, list, create, update, delete: if isAgentOwner(agentId) || isAdmin();
+        allow get, list, create, update, delete: if isAgentOwner(agentId);
       }
       match /payouts/{payoutId} {
-        allow get, list, create, update, delete: if isAgentOwner(agentId) || isAdmin();
+        allow get, list, create, update, delete: if isAgentOwner(agentId);
       }
       match /reviews/{reviewId} {
         allow get, list: if true;
         allow create: if isSignedIn();
-        allow update, delete: if isAgentOwner(agentId) || isAdmin() || isOwner(resource.data.userId);
+        allow update, delete: if isAgentOwner(agentId) || isOwner(resource.data.userId);
       }
     }
     
@@ -184,11 +178,10 @@ service cloud.firestore {
     // Food Orders (Top-level collection for cross-vendor queries by admin)
     // --------------------------
      match /food_orders/{orderId} {
-      allow get: if isAdmin() || (isSignedIn() && (resource.data.userId == request.auth.uid || isVendorOwner(resource.data.vendorId)));
-      allow list: if isAdmin(); // Only admin can list all orders across vendors
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isVendorOwner(resource.data.vendorId));
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isAdmin() || isVendorOwner(resource.data.vendorId);
-      allow delete: if isAdmin() || isOwner(resource.data.userId);
+      allow update: if isVendorOwner(resource.data.vendorId);
+      allow delete: if isOwner(resource.data.userId);
     }
     
     // --------------------------
@@ -196,16 +189,10 @@ service cloud.firestore {
     // --------------------------
     match /settings/{docId} {
       allow get: if true; // Allow public read for settings like 'global'
-      allow write: if isAdmin(); // Only admins can change settings
-    }
-
-    match /email_templates/{templateId} {
-      allow get, list, write: if isAdmin();
     }
     
     match /settings/menu_categories {
-      allow get: if isSignedIn(); // All signed-in users can read categories
-      allow write: if isAdmin(); // Only admins can create/update categories
+      allow get: if isSignedIn();
     }
 
     // --------------------------
@@ -213,12 +200,12 @@ service cloud.firestore {
     // --------------------------
     match /chats/{chatId} {
       allow create: if isSignedIn();
-      allow get, list: if isAdmin() || (isSignedIn() && request.auth.uid in resource.data.participants);
+      allow get, list: if isSignedIn() && request.auth.uid in resource.data.participants;
 
       match /messages/{messageId} {
         allow create: if isSignedIn() && request.resource.data.senderId == request.auth.uid;
-        allow read, list: if isAdmin() || (isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
-        allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.senderId);
+        allow read, list: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        allow update, delete: if isSignedIn() && request.auth.uid == resource.data.senderId;
       }
     }
 
@@ -228,7 +215,7 @@ service cloud.firestore {
     match /reviews/{reviewId} {
       allow get, list: if true;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isAdmin() || (isSignedIn() && request.auth.uid == resource.data.userId);
+      allow update, delete: if isSignedIn() && request.auth.uid == resource.data.userId;
     }
 
     // --------------------------
@@ -236,9 +223,7 @@ service cloud.firestore {
     // --------------------------
     match /offers/{offerId} {
       allow get, list: if true;
-      allow create, update, delete: if isAdmin();
     }
 
-    // Default deny all other paths
   }
 }
