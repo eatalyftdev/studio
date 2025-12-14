@@ -1,7 +1,7 @@
 
 {
-  "name": "Eatalyft Horizon",
-  "short_name": "Eatalyft",
+  "name": "Eatalyft",
+  "short_name": "Elyft",
   "description": "One App, Infinite Moves. Your world of convenience in a single tap.",
   "start_url": "/",
   "display": "standalone",

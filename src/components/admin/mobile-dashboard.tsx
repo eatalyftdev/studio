@@ -132,7 +132,7 @@ const MobileAdminDashboard = () => {
                 </div>
 
                 <div className="mt-4 px-5">
-                     <Card className="bg-card-dark rounded-2xl border-card-border shadow-sm">
+                    <Card className="bg-card-dark rounded-2xl border-card-border shadow-sm">
                         <CardHeader>
                             <CardTitle>Live Dispatch Panel</CardTitle>
                         </CardHeader>
@@ -229,5 +229,3 @@ const MobileAdminDashboard = () => {
 };
 
 export default MobileAdminDashboard;
-
-    
