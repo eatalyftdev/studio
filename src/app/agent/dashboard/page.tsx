@@ -36,7 +36,7 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -96,7 +96,7 @@ export default function AgentDashboardPage() {
     const handleStatusChange = (isOnline: boolean) => {
         if (!agentProfileRef) return;
         const newStatus = isOnline ? 'online' : 'offline';
-        setDocumentNonBlocking(agentProfileRef, { status: newStatus }, { merge: true });
+        setDocumentNonBlocking(agentProfileRef, { status: newStatus, lastSeen: serverTimestamp() }, { merge: true });
         toast({
             title: `You are now ${newStatus}`,
         });

@@ -17,6 +17,9 @@ type DispatchItem = {
     category?: string;
     description?: string;
     dropoffLocation?: string;
+    createdAt?: {
+        toDate: () => Date;
+    };
 };
 
 type Driver = {
@@ -24,7 +27,21 @@ type Driver = {
     firstName: string;
     lastName: string;
     status: 'online' | 'offline' | 'pending_approval';
+    lastSeen: {
+        toDate: () => Date;
+    }
 };
+
+function formatRelativeTime(date: Date) {
+    const now = new Date();
+    const seconds = Math.round((now.getTime() - date.getTime()) / 1000);
+    const minutes = Math.round(seconds / 60);
+
+    if (seconds < 60) {
+        return `${seconds}s ago`;
+    }
+    return `${minutes} min ago`;
+}
 
 function ActivityList({ queryRef, emptyMessage }: { queryRef: any, emptyMessage: string }) {
     const { data, isLoading, error } = useCollection<DispatchItem>(queryRef);
@@ -54,7 +71,9 @@ function ActivityList({ queryRef, emptyMessage }: { queryRef: any, emptyMessage:
                         </div>
                         <div className="text-right">
                              <Badge variant="default" className="capitalize">{item.status}</Badge>
-                             <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1"><Clock className="h-3 w-3" /> 2 min ago</p>
+                             {item.createdAt && (
+                                <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1"><Clock className="h-3 w-3" /> {formatRelativeTime(item.createdAt.toDate())}</p>
+                             )}
                         </div>
                     </CardContent>
                 </Card>
@@ -83,7 +102,12 @@ function DriverList({ queryRef, emptyMessage }: { queryRef: any, emptyMessage: s
             {data.map((driver) => (
                 <Card key={driver.id} className="bg-secondary">
                     <CardContent className="p-3 flex justify-between items-center">
-                        <p className="font-bold">{driver.firstName} {driver.lastName}</p>
+                         <div>
+                            <p className="font-bold">{driver.firstName} {driver.lastName}</p>
+                            {driver.lastSeen && (
+                                <p className="text-xs text-muted-foreground mt-1">Last seen: {formatRelativeTime(driver.lastSeen.toDate())}</p>
+                            )}
+                        </div>
                         <Badge variant={driver.status === 'online' ? 'default' : 'secondary'} className="capitalize">{driver.status}</Badge>
                     </CardContent>
                 </Card>

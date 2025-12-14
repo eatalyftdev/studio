@@ -35,6 +35,7 @@ import {
     Settings,
     Home,
     QrCode,
+    Utensils,
 } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Switch } from '@/components/ui/switch';
@@ -43,7 +44,7 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -117,7 +118,7 @@ export default function DriverDashboardPage() {
     const handleStatusChange = (isOnline: boolean) => {
         if (!driverProfileRef) return;
         const newStatus = isOnline ? 'online' : 'offline';
-        setDocumentNonBlocking(driverProfileRef, { status: newStatus }, { merge: true });
+        setDocumentNonBlocking(driverProfileRef, { status: newStatus, lastSeen: serverTimestamp() }, { merge: true });
         toast({
             title: `You are now ${newStatus}`,
         });

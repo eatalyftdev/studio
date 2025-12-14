@@ -4,7 +4,7 @@
 import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
+import { doc, collection, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -92,7 +92,7 @@ export default function AgentProfilePage() {
     const handleStatusChange = (isOnline: boolean) => {
         if (!agentRef) return;
         const newStatus = isOnline ? 'online' : 'offline';
-        setDocumentNonBlocking(agentRef, { status: newStatus }, { merge: true });
+        setDocumentNonBlocking(agentRef, { status: newStatus, lastSeen: serverTimestamp() }, { merge: true });
         toast({ title: `You are now ${newStatus}` });
     };
     
