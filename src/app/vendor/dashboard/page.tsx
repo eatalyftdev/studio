@@ -1,13 +1,11 @@
-
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, AreaChart, Area, CartesianGrid } from 'recharts';
 import {
-  BarChart,
   Receipt,
   Utensils,
   Star,
-  Users,
   TrendingUp,
   Plus,
   Menu,
@@ -15,10 +13,11 @@ import {
   Edit,
   EyeOff,
   CloudUpload,
-  ChevronDown,
+  DollarSign,
+  ShoppingCart,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
@@ -41,6 +40,9 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartConfig } from '@/components/ui/chart';
+import { format, subDays, startOfMonth, endOfMonth, getDay, isWithinInterval } from 'date-fns';
+
 
 type Vendor = {
   id: string;
@@ -55,6 +57,9 @@ type Order = {
   status: 'pending' | 'preparing' | 'ready' | 'out_for_delivery' | 'delivered' | 'cancelled';
   items?: { name: string; quantity: number }[];
   customerName?: string; // Assume we'll fetch this
+  orderDate: {
+    toDate: () => Date;
+  };
 };
 
 type Review = {
@@ -62,7 +67,7 @@ type Review = {
     userName: string;
     rating: number;
     comment: string;
-    createdAt?: any;
+    createdAt?: { toDate: () => Date };
     userAvatar?: string;
     item?: string;
     isReply?: boolean;
@@ -85,7 +90,6 @@ const menuItemSchema = z.object({
   category: z.string().min(1, "Category is required"),
   description: z.string().optional(),
   inStock: z.boolean().default(true),
-  // imageUrl: z.string().url().optional(),
 });
 
 type MenuItemFormValue = z.infer<typeof menuItemSchema>;
@@ -125,7 +129,8 @@ function AddMenuItemForm({ onFormSubmit }: { onFormSubmit: () => void }) {
         setIsSubmitting(true);
         try {
             const menuCollectionRef = collection(firestore, `vendors/${user.uid}/menu`);
-            await addDocumentNonBlocking(menuCollectionRef, data);
+            const docRef = await addDoc(menuCollectionRef, data);
+            await setDocumentNonBlocking(docRef, { id: docRef.id }, { merge: true });
             toast({ title: "Menu Item Added", description: `${data.name} has been added to your menu.` });
             form.reset();
             onFormSubmit(); // Close dialog on success
@@ -242,7 +247,7 @@ const OrderCard = ({ order, onStatusChange }: { order: Order, onStatusChange: (o
             </div>
             <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/10">
                 <div className="flex items-center gap-2">
-                    <Users className="text-white/60 text-sm"/>
+                    <User className="text-white/60 text-sm"/>
                     <span className="text-xs text-white/80">{customerName}</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -271,6 +276,13 @@ const OrderCard = ({ order, onStatusChange }: { order: Order, onStatusChange: (o
         </Card>
     );
 };
+
+const chartConfig = {
+  sales: {
+    label: "Sales",
+    color: "hsl(var(--primary))",
+  },
+} satisfies ChartConfig;
 
 
 export default function VendorDashboardPage() {
@@ -304,8 +316,68 @@ export default function VendorDashboardPage() {
     const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
     const { data: reviews, isLoading: areReviewsLoading } = useCollection<Review>(reviewsQuery);
     const { data: menuItems, isLoading: areMenuItemsLoading } = useCollection<MenuItem>(menuQuery);
+
+    const { totalRevenue, revenueGrowth, totalOrders, chartData } = useMemo(() => {
+        if (!orders) {
+            return { totalRevenue: 0, revenueGrowth: 0, totalOrders: 0, chartData: [] };
+        }
+
+        const now = new Date();
+        const startOfCurrentMonth = startOfMonth(now);
+        const endOfCurrentMonth = endOfMonth(now);
+        const startOfPreviousMonth = startOfMonth(subDays(startOfCurrentMonth, 1));
+        const endOfPreviousMonth = endOfMonth(startOfPreviousMonth);
+
+        let currentMonthRevenue = 0;
+        let previousMonthRevenue = 0;
+        let currentMonthOrders = 0;
+
+        const salesByDay: { [key: string]: number } = {};
+        const thirtyDaysAgo = subDays(now, 29);
+
+        orders.forEach(order => {
+            if (order.id === '_init' || !order.orderDate) return;
+            const orderDate = order.orderDate.toDate();
+
+            if (isWithinInterval(orderDate, { start: startOfCurrentMonth, end: endOfCurrentMonth })) {
+                currentMonthOrders++;
+                if (order.status === 'delivered') {
+                    currentMonthRevenue += order.totalAmount;
+                }
+            } else if (isWithinInterval(orderDate, { start: startOfPreviousMonth, end: endOfPreviousMonth })) {
+                if (order.status === 'delivered') {
+                    previousMonthRevenue += order.totalAmount;
+                }
+            }
+            
+            if (isWithinInterval(orderDate, { start: thirtyDaysAgo, end: now }) && order.status === 'delivered') {
+                 const day = format(orderDate, 'MMM d');
+                 salesByDay[day] = (salesByDay[day] || 0) + order.totalAmount;
+            }
+        });
+        
+        const growth = previousMonthRevenue > 0
+            ? ((currentMonthRevenue - previousMonthRevenue) / previousMonthRevenue) * 100
+            : currentMonthRevenue > 0 ? 100 : 0;
+            
+        const chartDataPoints = Array.from({ length: 30 }, (_, i) => {
+            const date = subDays(now, i);
+            const day = format(date, 'MMM d');
+            return {
+                date: day,
+                sales: salesByDay[day] || 0,
+            };
+        }).reverse();
+
+        return {
+            totalRevenue: currentMonthRevenue,
+            revenueGrowth: growth,
+            totalOrders: currentMonthOrders,
+            chartData: chartDataPoints,
+        };
+
+    }, [orders]);
     
-    // --- All Hooks are now above any conditional returns ---
     const totalReviews = reviews ? reviews.filter(r => r.id !== '_init').length : 0;
     
     const averageRating = React.useMemo(() => {
@@ -337,8 +409,8 @@ export default function VendorDashboardPage() {
     const { activeOrders, pastOrders } = React.useMemo(() => {
         const active = ['pending', 'preparing', 'ready', 'out_for_delivery'];
         return {
-            activeOrders: orders?.filter(o => active.includes(o.status)) || [],
-            pastOrders: orders?.filter(o => !active.includes(o.status)) || [],
+            activeOrders: orders?.filter(o => o.id !== '_init' && active.includes(o.status)) || [],
+            pastOrders: orders?.filter(o => o.id !== '_init' && !active.includes(o.status)) || [],
         };
     }, [orders]);
 
@@ -349,7 +421,6 @@ export default function VendorDashboardPage() {
         }
     }, [isUserLoading, isVendorLoading, user, vendor, router]);
     
-    // --- Conditional returns are now AFTER all hooks ---
     if (isUserLoading || isVendorLoading || !user || !vendor) {
         return <LoadingSpinner />;
     }
@@ -369,7 +440,6 @@ export default function VendorDashboardPage() {
   return (
     <Dialog open={isAddMenuOpen} onOpenChange={setIsAddMenuOpen}>
         <div className="relative flex h-auto min-h-screen w-full flex-col bg-background-dark font-display overflow-x-hidden text-white">
-        {/* Top App Bar */}
         <header className="sticky top-0 z-40 flex items-center bg-background-dark/95 backdrop-blur-md p-4 pb-2 justify-between border-b border-white/5">
             <Button variant="ghost" size="icon" className="text-white shrink-0">
             <Menu className="text-3xl" />
@@ -429,24 +499,24 @@ export default function VendorDashboardPage() {
             <TabsContent value="analytics">
                 <section>
                 <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-white tracking-light text-xl font-bold leading-tight">Overview Today</h2>
-                    <Button variant="link" className="text-xs font-bold uppercase tracking-wider text-primary hover:text-white transition-colors" disabled>View Report</Button>
+                    <h2 className="text-white tracking-light text-xl font-bold leading-tight">This Month's Overview</h2>
+                    <Button variant="link" className="text-xs font-bold uppercase tracking-wider text-primary hover:text-white transition-colors" disabled>View Reports</Button>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                     <Card className="col-span-2 p-5 bg-gradient-to-br from-surface-highlight to-surface-dark border border-white/5 relative overflow-hidden group">
-                        <Receipt className="absolute right-0 top-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity text-6xl text-primary"/>
+                        <DollarSign className="absolute right-0 top-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity text-6xl text-primary"/>
                         <p className="text-[#cb9090] text-sm font-medium uppercase tracking-wider">Total Revenue</p>
                         <div className="flex items-end gap-3">
-                            <p className="text-white tracking-tight text-3xl font-bold">₣1,250.00</p>
-                            <div className="flex items-center text-[#0bda0b] text-sm font-bold bg-[#0bda0b]/10 px-2 py-0.5 rounded mb-1">
-                                <TrendingUp className="text-sm mr-0.5"/> 12%
+                            <p className="text-white tracking-tight text-3xl font-bold">₣{totalRevenue.toLocaleString()}</p>
+                            <div className={cn("flex items-center text-sm font-bold bg-opacity-10 px-2 py-0.5 rounded mb-1", revenueGrowth >= 0 ? "text-green-400 bg-green-400" : "text-red-400 bg-red-400")}>
+                                <TrendingUp className="text-sm mr-0.5"/> {revenueGrowth.toFixed(1)}%
                             </div>
                         </div>
                     </Card>
                     <Card className="p-4 bg-surface-dark border border-white/5">
-                        <p className="text-[#cb9090] text-xs font-medium uppercase tracking-wider">Active Orders</p>
-                        <p className="text-white tracking-tight text-2xl font-bold">{activeOrders.length}</p>
-                        <p className="text-[#0bda0b] text-xs font-bold">+2 vs last hr</p>
+                        <p className="text-[#cb9090] text-xs font-medium uppercase tracking-wider">Total Orders</p>
+                        <p className="text-white tracking-tight text-2xl font-bold">{totalOrders}</p>
+                        <p className="text-white/50 text-xs">{activeOrders.length} active</p>
                     </Card>
                     <Card className="p-4 bg-surface-dark border border-white/5">
                         <p className="text-[#cb9090] text-xs font-medium uppercase tracking-wider">Avg Rating</p>
@@ -454,9 +524,32 @@ export default function VendorDashboardPage() {
                         <p className="text-white tracking-tight text-2xl font-bold">{averageRating.toFixed(1)}</p>
                         <Star className="text-yellow-500 text-sm fill-current" />
                         </div>
-                        <p className="text-white/50 text-xs">Based on {totalReviews} reviews</p>
+                        <p className="text-white/50 text-xs">From {totalReviews} reviews</p>
                     </Card>
                 </div>
+                </section>
+                <section className="mt-6">
+                     <Card className="col-span-1 lg:col-span-4 bg-surface-dark border border-white/5">
+                        <CardHeader>
+                            <CardTitle className="text-white">Sales Overview (Last 30 Days)</CardTitle>
+                        </CardHeader>
+                        <CardContent className="pl-2 h-[250px]">
+                            <ChartContainer config={chartConfig} className="w-full h-full">
+                                <AreaChart accessibilityLayer data={chartData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                                    <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
+                                    <XAxis dataKey="date" tick={{ fill: 'rgba(255,255,255,0.6)' }} tickLine={{ stroke: 'rgba(255,255,255,0.2)' }} axisLine={{ stroke: 'rgba(255,255,255,0.2)' }} />
+                                    <ChartTooltip cursor={{fill: 'rgba(255,255,255,0.1)'}} content={<ChartTooltipContent indicator="dot" />} />
+                                    <defs>
+                                        <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="var(--color-sales)" stopOpacity={0.8}/>
+                                            <stop offset="95%" stopColor="var(--color-sales)" stopOpacity={0}/>
+                                        </linearGradient>
+                                    </defs>
+                                    <Area type="monotone" dataKey="sales" stroke="var(--color-sales)" fillOpacity={1} fill="url(#colorSales)" />
+                                </AreaChart>
+                            </ChartContainer>
+                        </CardContent>
+                    </Card>
                 </section>
             </TabsContent>
             
@@ -633,3 +726,5 @@ export default function VendorDashboardPage() {
     </Dialog>
   );
 }
+
+    
