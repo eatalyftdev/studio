@@ -15,6 +15,7 @@ import {
   CloudUpload,
   DollarSign,
   ShoppingCart,
+  User,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -129,8 +130,9 @@ function AddMenuItemForm({ onFormSubmit }: { onFormSubmit: () => void }) {
         setIsSubmitting(true);
         try {
             const menuCollectionRef = collection(firestore, `vendors/${user.uid}/menu`);
-            const docRef = await addDoc(menuCollectionRef, data);
-            await setDocumentNonBlocking(docRef, { id: docRef.id }, { merge: true });
+            addDocumentNonBlocking(menuCollectionRef, data).then(docRef => {
+                 setDocumentNonBlocking(docRef, { id: docRef.id }, { merge: true });
+            });
             toast({ title: "Menu Item Added", description: `${data.name} has been added to your menu.` });
             form.reset();
             onFormSubmit(); // Close dialog on success
@@ -500,7 +502,9 @@ export default function VendorDashboardPage() {
                 <section>
                 <div className="flex items-center justify-between mb-4">
                     <h2 className="text-white tracking-light text-xl font-bold leading-tight">This Month's Overview</h2>
-                    <Button variant="link" className="text-xs font-bold uppercase tracking-wider text-primary hover:text-white transition-colors" disabled>View Reports</Button>
+                    <Button asChild variant="link" className="text-xs font-bold uppercase tracking-wider text-primary hover:text-white transition-colors">
+                        <Link href="/vendor/reports/orders">View Reports</Link>
+                    </Button>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                     <Card className="col-span-2 p-5 bg-gradient-to-br from-surface-highlight to-surface-dark border border-white/5 relative overflow-hidden group">
@@ -726,5 +730,3 @@ export default function VendorDashboardPage() {
     </Dialog>
   );
 }
-
-    

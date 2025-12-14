@@ -1,0 +1,174 @@
+
+'use client';
+
+import * as React from 'react';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy, doc, getDoc } from 'firebase/firestore';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { ColumnDef } from '@tanstack/react-table';
+import { MoreHorizontal, ArrowUpDown } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Badge } from '@/components/ui/badge';
+import { DataTable } from '@/app/admin/management/users/data-table';
+import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
+import LoadingSpinner from '@/components/loading-spinner';
+import { format } from 'date-fns';
+
+type Order = {
+  id: string;
+  userId: string;
+  totalAmount: number;
+  status: string;
+  items?: { name: string; quantity: number }[];
+  orderDate: { toDate: () => Date };
+};
+
+const UserDisplay = ({ userId }: { userId: string }) => {
+  const firestore = useFirestore();
+  const [name, setName] = React.useState('Loading...');
+  
+  React.useEffect(() => {
+    if (!firestore || !userId) return;
+    const userRef = doc(firestore, 'users', userId);
+    getDoc(userRef).then(docSnap => {
+      if (docSnap.exists()) {
+        setName(docSnap.data().firstName || 'Customer');
+      } else {
+        setName('Unknown User');
+      }
+    });
+  }, [firestore, userId]);
+  
+  return <span>{name}</span>;
+};
+
+const getColumns = (
+    toast: (options: any) => void
+): ColumnDef<Order>[] => [
+  {
+    accessorKey: 'id',
+    header: ({ column }) => (
+      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
+        Order ID <ArrowUpDown className="ml-2 h-4 w-4" />
+      </Button>
+    ),
+    cell: ({ row }) => <span className="font-mono">#{row.original.id.substring(0, 6)}...</span>,
+  },
+  {
+    accessorKey: 'userId',
+    header: 'Customer',
+    cell: ({ row }) => <UserDisplay userId={row.original.userId} />,
+  },
+   {
+    accessorKey: 'orderDate',
+    header: 'Date',
+    cell: ({ row }) => format(row.original.orderDate.toDate(), 'PPP'),
+  },
+  {
+    accessorKey: 'status',
+    header: 'Status',
+    cell: ({ row }) => <Badge variant={row.original.status === 'delivered' ? 'default' : 'secondary'} className="capitalize">{row.original.status}</Badge>,
+  },
+  {
+    accessorKey: 'totalAmount',
+    header: ({ column }) => (
+        <div className="text-right">
+            <Button
+                variant="ghost"
+                onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+            >
+                Amount
+                <ArrowUpDown className="ml-2 h-4 w-4" />
+            </Button>
+        </div>
+    ),
+    cell: ({ row }) => <div className="text-right font-bold">₣{row.original.totalAmount.toFixed(2)}</div>,
+  },
+  {
+    id: 'actions',
+    cell: ({ row }) => {
+      const order = row.original;
+      return (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="h-8 w-8 p-0">
+              <span className="sr-only">Open menu</span>
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+            <DropdownMenuItem onClick={() => {
+                const itemsList = order.items?.map(i => `${i.quantity}x ${i.name}`).join(', ') || 'No items listed';
+                toast({
+                    title: `Order #${order.id.substring(0,6)}`,
+                    description: itemsList,
+                });
+            }}>
+              View Details
+            </DropdownMenuItem>
+             <DropdownMenuItem disabled>Contact Customer</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      );
+    },
+  },
+];
+
+export default function VendorOrderReportsPage() {
+  const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const ordersQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, 'vendors', user.uid, 'food_orders'), orderBy('orderDate', 'desc'));
+  }, [firestore, user]);
+
+  const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
+
+  const columns = React.useMemo(() => getColumns(toast), [toast]);
+
+  if (isUserLoading || areOrdersLoading) {
+      return <LoadingSpinner />
+  }
+
+  if (!user) {
+      router.push('/vendor/login');
+      return <LoadingSpinner />;
+  }
+  
+  const filteredOrders = orders?.filter(o => o.id !== '_init') || [];
+
+  return (
+    <div className="flex-1 space-y-4 p-4 pt-6 md:p-8 bg-background-dark min-h-screen text-white">
+       <div className="flex items-center justify-between mb-6">
+            <h2 className="text-3xl font-bold tracking-tight">Order Reports</h2>
+             <Button variant="outline" onClick={() => router.back()}>Back to Dashboard</Button>
+       </div>
+      <Card className="bg-surface-dark border-white/5">
+        <CardHeader>
+          <CardTitle>All Orders</CardTitle>
+          <CardDescription className="text-white/60">View and manage all historical orders for your restaurant.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {filteredOrders ? (
+            <DataTable columns={columns} data={filteredOrders} filterColumn="id" />
+          ) : (
+            <p>No orders found.</p>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
