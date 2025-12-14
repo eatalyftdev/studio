@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from 'react';
@@ -45,7 +46,7 @@ export default function VendorSidebar() {
               </Avatar>
               <span className="text-lg font-semibold">Vendor Portal</span>
             </div>
-             <SidebarTrigger className="md:hidden" />
+             <SidebarTrigger />
           </div>
         </SidebarHeader>
         <SidebarContent>

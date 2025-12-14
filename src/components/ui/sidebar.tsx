@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -263,11 +264,7 @@ const SidebarTrigger = React.forwardRef<
   React.ElementRef<typeof Button>,
   React.ComponentProps<typeof Button>
 >(({ className, onClick, ...props }, ref) => {
-  const { isMobile, toggleSidebar } = useSidebar()
-
-  if (!isMobile) {
-    return null;
-  }
+  const { toggleSidebar } = useSidebar()
 
   return (
     <Button
