@@ -29,18 +29,9 @@ const formSchema = z.object({
     .regex(/[a-z]/, 'Password must contain at least one lowercase letter.')
     .regex(/[A-Z]/, 'Password must contain at least one uppercase letter.')
     .regex(/[0-9]/, 'Password must contain at least one number.'),
-  vehicleType: z.string(),
-  licensePlate: z.string().min(1, 'License plate is required'),
-  vehicleModel: z.string().min(1, 'Vehicle model is required'),
 });
 
 type DriverFormValue = z.infer<typeof formSchema>;
-
-const vehicleTypes = [
-    { id: 'car', label: 'Car', icon: Car },
-    { id: 'scooter', label: 'Scooter', icon: Bike },
-];
-
 
 function DriverRegistrationForm() {
     const router = useRouter();
@@ -56,9 +47,6 @@ function DriverRegistrationForm() {
             email: '',
             phoneNumber: '',
             password: '',
-            vehicleType: 'car',
-            licensePlate: '',
-            vehicleModel: '',
         }
     });
     
@@ -89,9 +77,9 @@ function DriverRegistrationForm() {
                 email: data.email,
                 phoneNumber: data.phoneNumber,
                 vehicleDetails: {
-                    type: data.vehicleType,
-                    model: data.vehicleModel,
-                    licensePlate: data.licensePlate,
+                    type: 'car',
+                    model: 'Not Set',
+                    licensePlate: 'Not Set',
                 },
                 status: 'pending_approval',
                 rating: 0,
@@ -214,60 +202,6 @@ function DriverRegistrationForm() {
                             )}/>
                         </div>
                         
-                        <div className="h-px bg-border w-full"></div>
-                        
-                        {/* Vehicle Info */}
-                        <div className="space-y-5">
-                            <div className="flex items-center gap-2">
-                                <Car className="text-primary text-xl" />
-                                <h3 className="text-lg font-bold tracking-tight">Vehicle Information</h3>
-                            </div>
-                            <FormField control={form.control} name="vehicleType" render={({ field }) => (
-                                <FormItem>
-                                <RadioGroup onValueChange={field.onChange} value={field.value} className="grid grid-cols-3 gap-3">
-                                     {vehicleTypes.map((type) => (
-                                        <FormItem key={type.id}>
-                                            <FormControl>
-                                                <Label className={cn("cursor-pointer relative flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all h-24", field.value === type.id ? 'border-primary bg-primary/10' : 'border-border bg-card')}>
-                                                    <RadioGroupItem value={type.id} className="sr-only" />
-                                                    <type.icon className={cn("text-3xl mb-1", field.value === type.id ? 'text-primary' : 'text-muted-foreground')} />
-                                                    <span className={cn("text-xs font-bold", field.value === type.id ? 'text-primary' : 'text-muted-foreground')}>{type.label}</span>
-                                                </Label>
-                                            </FormControl>
-                                        </FormItem>
-                                     ))}
-                                </RadioGroup>
-                                 <FormMessage />
-                                 </FormItem>
-                            )}/>
-                            <FormField control={form.control} name="licensePlate" render={({ field }) => (
-                                <FormItem>
-                                    <div className="relative group">
-                                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                            <Pin className="text-muted-foreground group-focus-within:text-primary transition-colors" />
-                                        </div>
-                                        <FormControl>
-                                            <Input className="pl-12 pr-4 py-6 rounded-xl text-base uppercase tracking-widest font-mono" placeholder="License Plate" {...field} />
-                                        </FormControl>
-                                    </div>
-                                    <FormMessage />
-                                </FormItem>
-                            )}/>
-                            <FormField control={form.control} name="vehicleModel" render={({ field }) => (
-                                <FormItem>
-                                     <div className="relative group">
-                                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                            <Ship className="text-muted-foreground group-focus-within:text-primary transition-colors" />
-                                        </div>
-                                        <FormControl>
-                                            <Input className="pl-12 pr-4 py-6 rounded-xl text-base" placeholder="Vehicle Model (e.g. Toyota Yaris)" {...field} />
-                                        </FormControl>
-                                    </div>
-                                    <FormMessage />
-                                </FormItem>
-                            )}/>
-                        </div>
-                        
                         <div className="pt-24">
                             <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-background via-background to-transparent z-40">
                                 <div className="max-w-lg mx-auto w-full flex flex-col gap-3">
@@ -297,5 +231,3 @@ export default function DriverRegistrationPage() {
         </Suspense>
     );
 }
-
-    
