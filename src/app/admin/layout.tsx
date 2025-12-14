@@ -10,6 +10,7 @@ import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Sett
 import { usePathname, useRouter, notFound } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const AdminSidebar = () => {
     const pathname = usePathname();
@@ -125,32 +126,37 @@ const AdminSidebar = () => {
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { isAdmin, isLoading } = useAdmin();
   const pathname = usePathname();
-  const router = useRouter();
 
   useEffect(() => {
-    // If loading, do nothing.
+    // If loading, do nothing. Wait for the check to complete.
     if (isLoading) {
       return;
     }
 
-    // If not loading and not an admin, and not on a public admin page, show 404.
-    if (!isAdmin && !['/admin/login', '/admin/setup', '/admin'].includes(pathname)) {
+    // These pages are public within the /admin route.
+    const publicAdminPages = ['/admin/login', '/admin/setup', '/admin'];
+    if (publicAdminPages.includes(pathname)) {
+        return;
+    }
+
+    // If not on a public admin page and the user is not an admin, show 404.
+    if (!isAdmin) {
       notFound();
     }
-  }, [isAdmin, isLoading, pathname, router]);
+  }, [isAdmin, isLoading, pathname]);
 
-  // If loading, show a loader or nothing to prevent content flash.
+  // While checking, show a loader to prevent content flashing.
   if (isLoading) {
-    return null;
+    return <LoadingSpinner />;
   }
   
-  // These pages are public within the /admin route, so they don't need the sidebar.
+  // These pages are public and don't get the sidebar.
   if (['/admin/login', '/admin/setup', '/admin'].includes(pathname)) {
     return <>{children}</>;
   }
 
-  // If the user is not an admin at this point, notFound() would have been called by the effect.
-  // This helps prevent rendering the layout for non-admins.
+  // If we've finished loading and the user is not an admin,
+  // notFound() will have been triggered by the effect. Render nothing to prevent layout flash.
   if (!isAdmin) {
     return null;
   }
@@ -163,5 +169,3 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     </SidebarProvider>
   );
 }
-
-    

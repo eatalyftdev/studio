@@ -87,7 +87,7 @@ export default function Header() {
   const firestore = useFirestore();
   const [isClient, setIsClient] = useState(false);
   const { t } = useTranslation();
-  const [dashboardUrl, setDashboardUrl] = useState('/dashboard');
+  const [dashboardUrl, setDashboardUrl] = useState('/login');
 
   useEffect(() => {
     setIsClient(true);
@@ -99,9 +99,9 @@ export default function Header() {
                 setDashboardUrl('/admin/dashboard');
                 return;
             }
-            const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
-            if (driverDoc.exists()) {
-                setDashboardUrl('/driver/dashboard');
+            const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
+            if (agentDoc.exists()) {
+                setDashboardUrl('/agent/dashboard');
                 return;
             }
             const vendorDoc = await getDoc(doc(firestore, 'vendors', user.uid));
@@ -109,9 +109,17 @@ export default function Header() {
                 setDashboardUrl('/vendor/dashboard');
                 return;
             }
+             const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
+            if (driverDoc.exists()) {
+                setDashboardUrl('/driver/dashboard');
+                return;
+            }
+            // Default user
             setDashboardUrl('/dashboard');
         };
         checkUserRole();
+    } else if (!user) {
+        setDashboardUrl('/login');
     }
   }, [user, firestore]);
 

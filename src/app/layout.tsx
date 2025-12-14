@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { Metadata } from 'next';
@@ -96,7 +97,12 @@ function PwaRedirect() {
                 router.replace('/admin/dashboard');
                 return;
             }
-            const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
+            const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
+            if (agentDoc.exists()) {
+                router.replace('/agent/dashboard');
+                return;
+            }
+             const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
             if (driverDoc.exists()) {
                 router.replace('/driver/dashboard');
                 return;

@@ -72,6 +72,11 @@ export default function DashboardPage() {
             router.replace('/vendor/dashboard');
             return;
         }
+        const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
+        if (driverDoc.exists()) {
+            router.replace('/driver/dashboard');
+            return;
+        }
         setRoleChecked(true); // Mark as checked only if it's a standard user
     };
     checkRoleAndRedirect();
@@ -119,5 +124,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    

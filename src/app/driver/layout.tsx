@@ -30,13 +30,13 @@ export default function DriverLayout({
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isDriver, setIsDriver] = useState(false);
 
-    const isAuthPage = pathname === '/driver/login' || pathname === '/signup/delivery';
+    const isAuthPage = pathname === '/driver/login' || pathname === '/signup/driver' || pathname === '/signup/driver/register';
 
     useEffect(() => {
         if (isUserLoading) return;
 
         if (!user) {
-            if (!isAuthPage && pathname !== '/signup/delivery/login') {
+            if (!isAuthPage) {
                 router.replace('/login');
             }
             setIsCheckingRole(false);
@@ -52,6 +52,10 @@ export default function DriverLayout({
             const driverDoc = await getDoc(driverDocRef);
             if (driverDoc.exists()) {
                 setIsDriver(true);
+            } else {
+                 if (!isAuthPage) {
+                   notFound();
+                }
             }
             setIsCheckingRole(false);
         };
@@ -63,7 +67,7 @@ export default function DriverLayout({
         return <LoadingSpinner />;
     }
 
-    if (!isAuthPage && !isDriver && pathname !== '/signup/delivery/login') {
+    if (!isAuthPage && !isDriver) {
         return notFound();
     }
     

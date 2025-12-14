@@ -44,7 +44,7 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
                 setIsVendor(true);
             } else {
                 if (!isAuthPage) {
-                    router.replace('/dashboard');
+                   notFound();
                 }
             }
             setIsCheckingRole(false);

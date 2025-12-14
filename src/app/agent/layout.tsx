@@ -36,7 +36,7 @@ export default function AgentLayout({
         if (isUserLoading) return;
 
         if (!user) {
-            if (!isAuthPage && pathname !== '/signup/delivery/login') {
+            if (!isAuthPage) {
                 router.replace('/login');
             }
             setIsCheckingRole(false);
@@ -52,6 +52,10 @@ export default function AgentLayout({
             const agentDoc = await getDoc(agentDocRef);
             if (agentDoc.exists()) {
                 setIsAgent(true);
+            } else {
+                if (!isAuthPage) {
+                   notFound();
+                }
             }
             setIsCheckingRole(false);
         };
@@ -63,11 +67,10 @@ export default function AgentLayout({
         return <LoadingSpinner />;
     }
 
-    if (!isAuthPage && !isAgent && pathname !== '/signup/delivery/login') {
+    if (!isAuthPage && !isAgent) {
         return notFound();
     }
     
-    // Only show nav on the main dashboard page for this design
     const showNav = ['/agent/dashboard', '/agent/profile'].includes(pathname);
 
   return (
@@ -102,5 +105,3 @@ export default function AgentLayout({
     </div>
   );
 }
-
-    
