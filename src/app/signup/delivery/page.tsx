@@ -173,13 +173,13 @@ export default function DeliverySignupPage() {
           />
           <p className="text-xs text-gray-500 dark:text-text-secondary leading-normal font-body">
             I agree to the{' '}
-            <a className="text-foreground dark:text-white underline decoration-primary decoration-2 underline-offset-2" href="#">
+            <Link className="text-foreground dark:text-white underline decoration-primary decoration-2 underline-offset-2" href="/terms">
               Terms of Service
-            </a>{' '}
+            </Link>{' '}
             and{' '}
-            <a className="text-foreground dark:text-white underline decoration-primary decoration-2 underline-offset-2" href="#">
+            <Link className="text-foreground dark:text-white underline decoration-primary decoration-2 underline-offset-2" href="/privacy">
               Privacy Policy
-            </a>{' '}
+            </Link>{' '}
             of EATALYFT.
           </p>
         </label>
