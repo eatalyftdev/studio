@@ -1,7 +1,5 @@
-
 'use client';
 
-import { Area, AreaChart } from 'recharts';
 import {
   Card,
   CardContent,
@@ -9,12 +7,6 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card';
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  ChartConfig,
-} from '@/components/ui/chart';
 import {
     CheckCircle,
     TrendingUp,
@@ -38,7 +30,6 @@ import {
     Utensils,
 } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
@@ -48,24 +39,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
-
-const chartData = [
-    { month: "Jan", earnings: 186 },
-    { month: "Feb", earnings: 305 },
-    { month: "Mar", earnings: 237 },
-    { month: "Apr", earnings: 200 },
-    { month: "May", earnings: 280 },
-    { month: "Jun", earnings: 320 },
-]
-
-const chartConfig = {
-  earnings: {
-    label: 'Earnings',
-    color: 'hsl(var(--primary))',
-  },
-} satisfies ChartConfig;
 
 const agentPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const pizzaImage = PlaceHolderImages.find(p => p.id === 'item-3b');

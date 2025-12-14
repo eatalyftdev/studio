@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -71,7 +70,7 @@ export default function AgentLayout({
         return notFound();
     }
     
-    const showNav = ['/agent/dashboard', '/agent/profile'].includes(pathname);
+    const showNav = ['/agent/dashboard', '/agent/profile', '/agent/wallet', '/agent/history'].includes(pathname);
 
   return (
     <div>
@@ -80,7 +79,7 @@ export default function AgentLayout({
         <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background-dark/95 backdrop-blur-lg border-t border-white/5 max-w-md mx-auto">
             <div className="flex items-center justify-around h-20 pb-2">
             {navItems.map((item) => {
-                const isActive = item.href === pathname;
+                const isActive = item.isCentral ? false : pathname.startsWith(item.href);
                 
                 if (item.isCentral) {
                     return (
