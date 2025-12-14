@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 type Agent = {
   id: string;
@@ -31,6 +32,7 @@ type Agent = {
   phoneNumber: string;
   status: 'online' | 'offline' | 'pending_approval' | 'suspended';
   isVerified: boolean;
+  photoUrl?: string;
 };
 
 const getColumns = (
@@ -66,9 +68,15 @@ const getColumns = (
     cell: ({ row }) => {
         const agent = row.original;
         return (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
+                 <div className="relative">
+                    <Avatar className="h-9 w-9">
+                        <AvatarImage src={agent.photoUrl} alt={agent.firstName} />
+                        <AvatarFallback>{agent.firstName?.[0]}{agent.lastName?.[0]}</AvatarFallback>
+                    </Avatar>
+                    {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 h-4 w-4"/>}
+                </div>
                 <span>{`${agent.firstName} ${agent.lastName}`}</span>
-                {agent.isVerified && <VerifiedBadge />}
             </div>
         )
     }
@@ -178,5 +186,3 @@ export default function DeliveryAgentsPage() {
     </div>
   );
 }
-
-    

@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -40,6 +41,7 @@ import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect, useState } from 'react';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 const agentPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const pizzaImage = PlaceHolderImages.find(p => p.id === 'item-3b');
@@ -51,6 +53,7 @@ type AgentProfile = {
   firstName: string;
   isVerified: boolean;
   status: 'online' | 'offline' | 'pending_approval';
+  photoUrl?: string;
 };
 
 
@@ -82,7 +85,8 @@ export default function AgentDashboardPage() {
                 setIsAgent(true);
             } else {
                 setIsAgent(false);
-                router.replace('/dashboard'); // Not a agent, send to user dashboard
+                 // This check is in the layout now, but as a fallback
+                router.replace('/dashboard');
             }
         };
         checkRoleAndRedirect();
@@ -111,13 +115,11 @@ export default function AgentDashboardPage() {
       <header className="p-5 pb-2 flex items-center justify-between sticky top-0 z-20 bg-background-dark/95 backdrop-blur-sm transition-all duration-300">
         <div className="flex items-center gap-3">
           <div className="relative">
-             {agentPortrait && (
-                <Avatar className="size-10 border-2 border-surface-highlight">
-                    <AvatarImage src={agentPortrait.imageUrl} alt={agentPortrait.description} />
-                    <AvatarFallback>{agent.firstName?.[0] || 'D'}</AvatarFallback>
-                </Avatar>
-             )}
-            <div className="absolute bottom-0 right-0 size-3 bg-green-500 rounded-full border-2 border-background-dark"></div>
+             <Avatar className="size-10 border-2 border-surface-highlight">
+                <AvatarImage src={agent.photoUrl || agentPortrait?.imageUrl} alt={agent.firstName} />
+                <AvatarFallback>{agent.firstName?.[0] || 'A'}</AvatarFallback>
+            </Avatar>
+            {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1" />}
           </div>
           <div>
             <p className="text-xs text-white/60 font-medium">Welcome back,</p>

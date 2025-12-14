@@ -7,25 +7,27 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, HelpCircle, TrendingUp, Wallet, ArrowRight, DollarSign as AttachMoney, Bolt, Ship, Star } from 'lucide-react';
+import { ArrowLeft, HelpCircle, TrendingUp, Wallet, ArrowRight, Star } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Order } from '@/lib/types';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 
 type AgentProfile = {
   walletBalance: number;
   photoUrl?: string;
   displayName?: string;
+  isVerified?: boolean;
 };
 
 const TransactionRow = ({ tx }: { tx: Order }) => {
     
     const getIcon = (type: string) => {
-        if(type.includes('bonus')) return <Bolt className="h-5 w-5"/>;
-        if(type.includes('tip')) return <Star className="h-5 w-5"/>;
-        return <Ship className="h-5 w-5"/>;
+        if(type?.includes('bonus')) return <Bolt className="h-5 w-5"/>;
+        if(type?.includes('tip')) return <Star className="h-5 w-5"/>;
+        return <Receipt className="h-5 w-5"/>;
     }
 
     return (
@@ -76,11 +78,12 @@ export default function AgentWalletPage() {
   return (
     <div className="relative flex h-full min-h-screen w-full max-w-md mx-auto flex-col overflow-hidden pb-20 bg-background-dark">
         <header className="sticky top-0 z-20 flex items-center bg-background-dark/80 backdrop-blur-md p-4 pb-2 justify-between border-b border-white/5">
-            <Link href="/agent/profile">
+            <Link href="/agent/profile" className="relative">
                 <Avatar className="size-10 shrink-0 border-2 border-primary">
                     <AvatarImage src={agentProfile?.photoUrl || user.photoURL || ''} />
                     <AvatarFallback>{user.displayName?.[0]}</AvatarFallback>
                 </Avatar>
+                 {agentProfile?.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1"/>}
             </Link>
             <h2 className="text-lg font-bold leading-tight tracking-tight flex-1 text-center pl-2">My Wallet</h2>
             <div className="flex items-center justify-end gap-2">

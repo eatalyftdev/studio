@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useMemo } from 'react';
@@ -14,6 +15,7 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Bell, Settings, Star, Wallet, Package2, CheckCircle, BellRing, User, MessageSquare, Power, Receipt, Banknote, Bike, Ship, Truck } from 'lucide-react';
 import { format } from 'date-fns';
 import { Order } from '@/lib/types';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 
 const TransactionRow = ({ tx }: { tx: Order }) => {
@@ -134,6 +136,7 @@ export default function AgentProfilePage() {
                                 <AvatarImage src={agent.photoUrl} alt={`${agent.firstName} ${agent.lastName}`} />
                                 <AvatarFallback className="text-4xl">{agent.firstName?.[0]}{agent.lastName?.[0]}</AvatarFallback>
                             </Avatar>
+                             {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1" />}
                             <div className="absolute bottom-0 right-0 bg-primary text-white text-xs font-bold px-2 py-0.5 rounded-full border-2 border-background-dark flex items-center gap-1">
                                 <span>{agent.rating.toFixed(1)}</span> <Star className="h-2.5 w-2.5"/>
                             </div>

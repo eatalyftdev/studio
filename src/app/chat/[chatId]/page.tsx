@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { sendChatNotification } from '@/ai/flows/chat-flow';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 
 type Message = {
@@ -30,16 +31,20 @@ type Message = {
   read: boolean;
 };
 
+type Participant = {
+    name: string;
+    avatarUrl?: string;
+    isVerified?: boolean;
+}
+
 type ChatSession = {
     id: string;
     rideId: string;
     userId: string;
-    driverId: string;
+    driverId?: string; // For rides
+    agentId?: string; // For deliveries
     participants: {
-        [key: string]: {
-            name: string;
-            avatarUrl?: string;
-        }
+        [key: string]: Participant;
     }
 }
 
@@ -90,7 +95,9 @@ export default function ChatPage() {
     setNewMessage('');
 
     // Send notification to the other user
-    const recipientId = user.uid === chatSession.userId ? chatSession.driverId : chatSession.userId;
+    const recipientId = Object.keys(chatSession.participants).find(id => id !== user.uid);
+    if (!recipientId) return;
+
     const senderName = user.displayName || 'Eatalyft User';
     
     // We don't await this, let it run in the background
@@ -105,7 +112,7 @@ export default function ChatPage() {
 
   const isSentByCurrentUser = (senderId: string) => user?.uid === senderId;
   
-  const otherParticipantId = user && chatSession ? (user.uid === chatSession.userId ? chatSession.driverId : chatSession.userId) : null;
+  const otherParticipantId = user && chatSession ? Object.keys(chatSession.participants).find(id => id !== user.uid) : null;
   const otherParticipant = otherParticipantId ? chatSession?.participants[otherParticipantId] : null;
 
   if (isUserLoading || isChatLoading) {
@@ -136,6 +143,7 @@ export default function ChatPage() {
                     <AvatarImage src={otherParticipant.avatarUrl} alt={otherParticipant.name} />
                     <AvatarFallback>{otherParticipant.name[0]}</AvatarFallback>
                 </Avatar>
+                {otherParticipant.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1" />}
                 <div className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-background bg-green-500"></div>
                 </div>
                 <div className="flex min-w-0 flex-col">
@@ -224,7 +232,3 @@ export default function ChatPage() {
     </div>
   );
 }
-
-    
-
-    
