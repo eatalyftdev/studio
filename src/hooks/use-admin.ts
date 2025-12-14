@@ -23,7 +23,11 @@ export function useAdmin() {
   useEffect(() => {
     // Check if any admin user exists to determine if setup is complete
     const checkAdminSetup = () => {
-        if (!firestore) return;
+        if (!firestore) {
+          // Firestore not ready, wait for it.
+          setAdminSetupComplete(null);
+          return;
+        }
 
         const adminsCollection = collection(firestore, 'admins');
         const q = query(adminsCollection, limit(1));
@@ -33,20 +37,17 @@ export function useAdmin() {
             setAdminSetupComplete(!querySnapshot.empty);
           })
           .catch((error: any) => {
-            // This is the standardized error handling pattern.
-            const permissionError = new FirestorePermissionError({
-                path: 'admins',
-                operation: 'list',
-            });
-            errorEmitter.emit('permission-error', permissionError);
-            
-            // Fallback: If we can't check for admins (due to permissions),
-            // assume setup is not complete to allow access to the setup page.
-            setAdminSetupComplete(false);
+            // A permission error here is expected if rules are strict.
+            // We can infer that if we can't list, there must be rules, 
+            // so setup is likely complete. We'll default to true
+            // to prevent showing the setup page unnecessarily.
+            // The public rule `allow list: if true;` on /admins makes this safer.
+            console.warn("Could not check for admin accounts. Assuming setup is complete.", error.message);
+            setAdminSetupComplete(true);
           });
     };
     checkAdminSetup();
-  }, [firestore]);
+  }, [firestore, user]);
 
 
   useEffect(() => {

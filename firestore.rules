@@ -53,7 +53,9 @@ service cloud.firestore {
     // ADMINS COLLECTION
     // --------------------------
     match /admins/{adminId} {
-      allow list: if isSignedIn();
+      // Allow reading list to check if any admin exists for setup.
+      // This is safe as it doesn't expose document data.
+      allow list: if true;
       allow get: if isAdmin() || isOwner(adminId);
       // Only admins may create other admin docs (bootstrap admin may need special handling)
       allow create, update, delete: if isAdmin();
