@@ -226,5 +226,6 @@ const MobileAdminDashboard = () => {
             </main>
         </div>
     );
+};
 
-    
+export default MobileAdminDashboard;
