@@ -1,10 +1,10 @@
-
 'use client';
 
 import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
+import { signOut } from 'firebase/auth';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -26,7 +26,7 @@ const TransactionRow = ({ tx }: { tx: Order }) => {
                     </div>
                     <div>
                         <h4 className="font-bold text-base leading-tight capitalize">{tx.orderType} Delivery</h4>
-                        <p className="text-xs text-gray-400 mt-0.5">Order #{tx.orderId.substring(0, 6)} • {format(tx.createdAt.toDate(), 'p')}</p>
+                        <p className="text-xs text-gray-400 mt-0.5">Order #{tx.orderId.substring(0, 6)} • {tx.createdAt ? format(tx.createdAt.toDate(), 'p') : ''}</p>
                     </div>
                 </div>
                 <div className="text-right">
@@ -71,6 +71,7 @@ export default function AgentProfilePage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
+    const auth = useAuth();
     const { toast } = useToast();
 
     const agentRef = useMemoFirebase(() => {
@@ -92,6 +93,13 @@ export default function AgentProfilePage() {
         setDocumentNonBlocking(agentRef, { status: newStatus }, { merge: true });
         toast({ title: `You are now ${newStatus}` });
     };
+    
+    const handleLogout = async () => {
+        if (auth) {
+            await signOut(auth);
+            router.push('/login');
+        }
+    };
 
     if (isUserLoading || isAgentLoading) {
         return <LoadingSpinner />;
@@ -100,6 +108,8 @@ export default function AgentProfilePage() {
     if (!agent) {
         return <div className="text-center p-8">Could not load agent profile.</div>;
     }
+    
+    const filteredOrders = orders?.filter(o => o.id !== '_init');
 
     return (
         <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-24">
@@ -122,7 +132,7 @@ export default function AgentProfilePage() {
                             <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full"></div>
                              <Avatar className="relative h-32 w-32 border-4 border-background-dark">
                                 <AvatarImage src={agent.photoUrl} alt={`${agent.firstName} ${agent.lastName}`} />
-                                <AvatarFallback className="text-4xl">{agent.firstName[0]}{agent.lastName[0]}</AvatarFallback>
+                                <AvatarFallback className="text-4xl">{agent.firstName?.[0]}{agent.lastName?.[0]}</AvatarFallback>
                             </Avatar>
                             <div className="absolute bottom-0 right-0 bg-primary text-white text-xs font-bold px-2 py-0.5 rounded-full border-2 border-background-dark flex items-center gap-1">
                                 <span>{agent.rating.toFixed(1)}</span> <Star className="h-2.5 w-2.5"/>
@@ -196,10 +206,17 @@ export default function AgentProfilePage() {
                         <p className="text-center text-gray-400">Loading missions...</p>
                     ) : (
                         <div className="flex flex-col gap-3">
-                            {orders && orders.map(tx => <TransactionRow key={tx.id} tx={tx} />)}
+                            {filteredOrders && filteredOrders.length > 0 ? (
+                                filteredOrders.map(tx => <TransactionRow key={tx.id} tx={tx} />)
+                            ) : (
+                                <p className="text-center text-gray-400 py-4">No recent missions found.</p>
+                            )}
                         </div>
                     )}
                 </div>
+                 <Button onClick={handleLogout} variant="secondary" className="w-full mt-4 bg-card-dark">
+                    Log Out
+                </Button>
             </main>
         </div>
     );

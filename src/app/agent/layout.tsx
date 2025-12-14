@@ -70,7 +70,7 @@ export default function AgentLayout({
         return notFound();
     }
     
-    const showNav = ['/agent/dashboard', '/agent/profile', '/agent/wallet', '/agent/history'].includes(pathname);
+    const showNav = !isAuthPage;
 
   return (
     <div>
