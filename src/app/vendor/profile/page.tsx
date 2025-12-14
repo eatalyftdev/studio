@@ -17,10 +17,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Camera, LogOut, Verified, Mail, Phone, MapPin, LocateFixed, ChevronRight, X, Receipt } from 'lucide-react';
+import { ArrowLeft, Camera, LogOut, Verified, Mail, Phone, MapPin, LocateFixed, ChevronRight, X, Receipt, Wallet } from 'lucide-react';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import Image from 'next/image';
 import { Card, CardContent } from '@/components/ui/card';
+import Link from 'next/link';
 
 type VendorProfile = {
     id: string;
@@ -175,6 +176,19 @@ export default function VendorProfilePage() {
         </section>
 
         <form className="space-y-6">
+            <section>
+                 <div className="bg-surface-dark rounded-xl border border-white/5 overflow-hidden">
+                     <Link href="/vendor/wallet" className="p-4 flex items-center gap-3 border-b border-white/5 cursor-pointer hover:bg-white/5 transition-colors">
+                        <Wallet className="text-white/40"/>
+                        <div className="flex-1">
+                            <p className="font-bold text-sm text-white">Wallet & Payouts</p>
+                            <p className="text-xs text-white/60">View balance and manage payouts</p>
+                        </div>
+                        <ChevronRight className="text-white/40"/>
+                    </Link>
+                 </div>
+            </section>
+            
             <section className="flex flex-col gap-4">
                  <h3 className="text-[#cb9090] text-xs font-bold uppercase tracking-wider ml-1">Restaurant Details</h3>
                  <div className="bg-surface-dark rounded-xl border border-white/5 overflow-hidden">
