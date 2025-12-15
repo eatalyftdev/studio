@@ -14,10 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import Link from 'next/link';
-import { ArrowLeft, Badge, Mail, User, Phone, Pin, Ship, Car, Bike, Rocket } from 'lucide-react';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
+import { ArrowLeft, Badge, Mail, User, Phone, Pin, Car } from 'lucide-react';
 import LoadingSpinner from '@/components/loading-spinner';
 
 const formSchema = z.object({
@@ -29,6 +26,8 @@ const formSchema = z.object({
     .regex(/[a-z]/, 'Password must contain at least one lowercase letter.')
     .regex(/[A-Z]/, 'Password must contain at least one uppercase letter.')
     .regex(/[0-9]/, 'Password must contain at least one number.'),
+  vehicleModel: z.string().min(1, 'Vehicle model is required'),
+  licensePlate: z.string().min(1, 'License plate is required'),
 });
 
 type DriverFormValue = z.infer<typeof formSchema>;
@@ -47,6 +46,8 @@ function DriverRegistrationForm() {
             email: '',
             phoneNumber: '',
             password: '',
+            vehicleModel: '',
+            licensePlate: '',
         }
     });
     
@@ -78,8 +79,8 @@ function DriverRegistrationForm() {
                 phoneNumber: data.phoneNumber,
                 vehicleDetails: {
                     type: 'car',
-                    model: 'Not Set',
-                    licensePlate: 'Not Set',
+                    model: data.vehicleModel,
+                    licensePlate: data.licensePlate,
                 },
                 status: 'pending_approval',
                 rating: 0,
@@ -195,6 +196,41 @@ function DriverRegistrationForm() {
                                         </div>
                                         <FormControl>
                                             <Input className="pl-12 pr-4 py-6 rounded-xl text-base" placeholder="Create Password" type="password" {...field} />
+                                        </FormControl>
+                                    </div>
+                                    <FormMessage />
+                                </FormItem>
+                            )}/>
+                        </div>
+                        
+                        <div className="h-px bg-border w-full"></div>
+                        
+                        <div className="space-y-5">
+                            <div className="flex items-center gap-2">
+                                <Car className="text-primary text-xl" />
+                                <h3 className="text-lg font-bold tracking-tight">Vehicle Information</h3>
+                            </div>
+                            <FormField control={form.control} name="vehicleModel" render={({ field }) => (
+                                <FormItem>
+                                     <div className="relative group">
+                                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                            <Car className="text-muted-foreground group-focus-within:text-primary transition-colors" />
+                                        </div>
+                                        <FormControl>
+                                            <Input className="pl-12 pr-4 py-6 rounded-xl text-base" placeholder="Vehicle Model (e.g. Toyota Yaris)" {...field} />
+                                        </FormControl>
+                                    </div>
+                                    <FormMessage />
+                                </FormItem>
+                            )}/>
+                            <FormField control={form.control} name="licensePlate" render={({ field }) => (
+                                <FormItem>
+                                    <div className="relative group">
+                                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                            <Pin className="text-muted-foreground group-focus-within:text-primary transition-colors" />
+                                        </div>
+                                        <FormControl>
+                                            <Input className="pl-12 pr-4 py-6 rounded-xl text-base uppercase tracking-widest font-mono" placeholder="License Plate" {...field} />
                                         </FormControl>
                                     </div>
                                     <FormMessage />
