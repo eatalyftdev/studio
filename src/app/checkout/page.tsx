@@ -12,7 +12,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { ArrowLeft, Wallet, Check, CreditCard, Lock, Plus } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { doc, collection, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, writeBatch, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Suspense } from 'react';
@@ -25,8 +25,10 @@ type CartItem = {
     quantity: number;
 };
 
-type WalletData = {
-  balance: number;
+type UserProfile = {
+  wallet: {
+    balance: number;
+  }
 };
 
 type SystemSettings = {
@@ -57,17 +59,17 @@ function CheckoutFlow() {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('eatapay');
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const walletRef = useMemoFirebase(() => {
+  const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return doc(firestore, `wallets/${user.uid}`);
+    return doc(firestore, 'users', user.uid);
   }, [firestore, user]);
   
   const settingsRef = useMemoFirebase(() => {
     if (!firestore) return null;
     return doc(firestore, 'settings', 'global');
-    }, [firestore]);
+  }, [firestore]);
 
-  const { data: walletData, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
   const { data: systemSettings, isLoading: areSettingsLoading } = useDoc<SystemSettings>(settingsRef);
 
   useEffect(() => {
@@ -98,12 +100,12 @@ function CheckoutFlow() {
   const totalAmount = subtotal + serviceFee + deliveryFee - discount;
 
   const handlePayment = async () => {
-     if (!user || !firestore || !walletData) {
+     if (!user || !firestore || !userProfileRef || !userProfile?.wallet) {
         toast({ title: "Error", description: "You must be logged in to complete the payment.", variant: 'destructive'});
         return;
     }
 
-    if (walletData.balance < totalAmount) {
+    if (userProfile.wallet.balance < totalAmount) {
         toast({ title: "Insufficient Balance", description: "Please top up your EataPay wallet.", variant: 'destructive'});
         return;
     }
@@ -111,16 +113,12 @@ function CheckoutFlow() {
     setIsProcessing(true);
     
     try {
-        const batch = writeBatch(firestore);
-        
         // 1. Deduct from user's wallet
-        const newBalance = walletData.balance - totalAmount;
-        batch.update(walletRef, { balance: newBalance });
+        const newBalance = userProfile.wallet.balance - totalAmount;
+        await updateDoc(userProfileRef, { 'wallet.balance': newBalance, 'wallet.updatedAt': serverTimestamp() });
 
-        // 2. Create a transaction record
-        const transactionRef = doc(collection(firestore, 'wallets', user.uid, 'transactions'));
+        // 2. Create a transaction record in user's subcollection
         const transactionData = {
-            id: transactionRef.id,
             amount: totalAmount,
             type: 'debit',
             status: 'completed',
@@ -134,10 +132,11 @@ function CheckoutFlow() {
                 discount: discount
             }
         };
-        batch.set(transactionRef, transactionData);
+        const transactionsColRef = collection(firestore, 'users', user.uid, 'transactions');
+        await addDoc(transactionsColRef, transactionData);
+        
 
         // 3. Create the actual order/ride/job document
-        // This part would be more specific based on `serviceType`
         if (serviceType === 'Food Order' && cart.length > 0) {
             const orderData = {
                 userId: user.uid,
@@ -148,23 +147,22 @@ function CheckoutFlow() {
                 orderDate: serverTimestamp(),
                 deliveryAddress: '123 Main St, Douala', // Placeholder
             };
-            await addDoc(collection(firestore, 'food_orders'), orderData);
+            const foodOrdersColRef = collection(firestore, 'users', user.uid, 'food_orders');
+            await addDoc(foodOrdersColRef, orderData);
         }
 
-        await batch.commit();
-        
         toast({ title: "Payment Successful!", description: "Your order has been placed." });
         router.push('/dashboard');
 
     } catch (error: any) {
+        console.error("Payment Error:", error);
         toast({ title: "Payment Failed", description: error.message, variant: 'destructive' });
     } finally {
         setIsProcessing(false);
     }
   };
 
-
-  if (isUserLoading || isWalletLoading || areSettingsLoading) {
+  if (isUserLoading || isProfileLoading || areSettingsLoading) {
     return null;
   }
 
@@ -222,7 +220,7 @@ function CheckoutFlow() {
                     <div>
                         <p className={cn("text-xs", selectedPaymentMethod === method.id ? 'text-white/80' : 'text-muted-foreground')}>{method.id === 'eatapay' ? 'Balance' : 'Linked'}</p>
                         <p className={cn("text-lg font-bold", selectedPaymentMethod === method.id && 'text-white')}>
-                            {method.id === 'eatapay' ? `₣${walletData?.balance.toFixed(2)}` : method.description}
+                            {method.id === 'eatapay' ? `₣${userProfile?.wallet.balance.toFixed(2)}` : method.description}
                         </p>
                     </div>
                      {selectedPaymentMethod === method.id && (

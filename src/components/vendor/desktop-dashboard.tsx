@@ -37,14 +37,12 @@ type Review = {
     rating: number;
 };
 
-
 const chartConfig = {
   sales: {
     label: "Sales",
     color: "hsl(var(--primary))",
   },
 } satisfies ChartConfig;
-
 
 export default function DesktopVendorDashboard() {
     const { user, isUserLoading } = useUser();
@@ -53,7 +51,7 @@ export default function DesktopVendorDashboard() {
 
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'vendors', user.uid, 'food_orders'), orderBy('orderDate', 'desc'));
+        return query(collection(firestore, `users/${user.uid}/food_orders`), orderBy('orderDate', 'desc'));
     }, [user, firestore]);
 
     const reviewsQuery = useMemoFirebase(() => {

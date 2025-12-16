@@ -7,9 +7,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, getDocs, serverTimestamp, collection, query, where, limit } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
-import { useAdmin } from '@/hooks/use-admin';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,7 +16,6 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import LoadingSpinner from '@/components/loading-spinner';
-import { ensureWallet } from '@/lib/wallets';
 
 const formSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -34,23 +32,19 @@ export default function AdminSetupPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  
-  // A simplified check: assumes if an admin user exists, setup is complete.
   const [setupComplete, setSetupComplete] = useState<boolean | null>(null);
 
    useEffect(() => {
     if (!firestore) return;
     const checkAdminExists = async () => {
-        // We are checking for a document with a predictable ID.
-        // A more robust check might query for any document where role === 'admin'.
-        const adminDocRef = doc(firestore, 'users', 'admin-user-1'); 
+        const usersRef = collection(firestore, 'users');
+        const q = query(usersRef, where('role', '==', 'admin'), limit(1));
         try {
-            const adminDoc = await getDoc(adminDocRef);
-            setSetupComplete(adminDoc.exists());
+            const querySnapshot = await getDocs(q);
+            setSetupComplete(!querySnapshot.empty);
         } catch (e) {
-            // This might fail if rules are restrictive, but for setup, it should be open.
-            // Assuming failure means no admin exists.
-            setSetupComplete(false);
+            console.error("Error checking for admin:", e);
+            setSetupComplete(false); // Assume not complete if there's an error
         }
     };
     checkAdminExists();
@@ -82,7 +76,6 @@ export default function AdminSetupPage() {
       return;
     }
 
-
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
@@ -99,9 +92,14 @@ export default function AdminSetupPage() {
         lastName: data.lastName,
         email: data.email,
         createdAt: serverTimestamp(),
+        wallet: { // Create wallet inline
+            balance: 0,
+            currency: "XAF",
+            locked: false,
+            updatedAt: serverTimestamp(),
+        }
       };
       await setDoc(userDocRef, adminUserData);
-      await ensureWallet(firestore, user.uid, 'admin');
 
       toast({
         title: 'Admin Account Created',

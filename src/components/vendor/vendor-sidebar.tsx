@@ -46,7 +46,7 @@ export default function VendorSidebar() {
               </Avatar>
               <span className="text-lg font-semibold group-data-[state=collapsed]:hidden">Vendor Portal</span>
             </div>
-             <SidebarTrigger className="md:flex" />
+             <SidebarTrigger className="md:flex hidden" />
           </div>
         </SidebarHeader>
         <SidebarContent>

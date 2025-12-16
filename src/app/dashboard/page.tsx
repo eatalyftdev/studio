@@ -5,7 +5,7 @@ import { useUser, useCollection, useDoc } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useMemoFirebase } from '@/firebase/provider';
-import { collection, query, orderBy, limit, doc, getDoc } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
 import { useEffect, useState } from 'react';
 import { DashboardHeader } from '@/components/dashboard/header';
@@ -18,8 +18,10 @@ import { generateWelcomeQuote } from '@/ai/flows/quote-flow';
 import { useFCM } from '@/hooks/useFCM';
 
 type UserProfile = {
-  walletBalance?: number;
-  points?: number;
+  wallet: {
+    balance: number;
+    points: number;
+  };
   role?: string;
 };
 
@@ -29,18 +31,16 @@ export default function DashboardPage() {
   const firestore = useFirestore();
   const [welcomeQuote, setWelcomeQuote] = useState('');
   const { fcmToken, notificationPermission, error: fcmError } = useFCM();
-  const [roleChecked, setRoleChecked] = useState(false);
-
-
+  
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return doc(firestore, `users/${user.uid}`);
+    return doc(firestore, 'users', user.uid);
   }, [firestore, user]);
 
-  const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
 
   useEffect(() => {
-    if (isUserLoading) {
+    if (isUserLoading || isProfileLoading) {
       return; 
     }
 
@@ -49,74 +49,53 @@ export default function DashboardPage() {
       return;
     }
     
-    const checkRoleAndRedirect = async () => {
-        if (!firestore || !userProfile) {
-            // Wait for userProfile to be loaded
-            if (!isUserLoading && user) {
-                // If user is loaded but profile is not, it might be a new user.
-                // Let's assume 'user' role for now. The page will re-render when profile loads.
-                setRoleChecked(true); 
-            }
-            return;
-        };
-
-        const role = userProfile.role;
-
-        switch (role) {
-            case 'admin':
-                router.replace('/admin/dashboard');
-                break;
-            case 'agent':
-                router.replace('/agent/dashboard');
-                break;
-            case 'vendor':
-                router.replace('/vendor/dashboard');
-                break;
-            case 'driver':
-                router.replace('/driver/dashboard');
-                break;
-            case 'user':
-            default:
-                // It's a standard user, check for email verification.
-                if (!user.emailVerified) {
-                    const isSocial = user.providerData.some(p => p.providerId !== 'password');
-                    if (!isSocial) {
-                        router.replace('/verify-email');
-                        return;
-                    }
+    // Once user and profile are loaded, check role
+    const role = userProfile?.role;
+    switch (role) {
+        case 'admin':
+            router.replace('/admin/dashboard');
+            break;
+        case 'agent':
+            router.replace('/agent/dashboard');
+            break;
+        case 'vendor':
+            router.replace('/vendor/dashboard');
+            break;
+        case 'driver':
+            router.replace('/driver/dashboard');
+            break;
+        case 'user':
+        default:
+            // It's a standard user, check for email verification.
+            if (!user.emailVerified) {
+                const isSocial = user.providerData.some(p => p.providerId !== 'password');
+                if (!isSocial) {
+                    router.replace('/verify-email');
+                    return;
                 }
-                setRoleChecked(true); // Allow rendering for verified or social users
-                break;
-        }
-    };
-    
-    checkRoleAndRedirect();
+            }
+            // Allow rendering for verified or social users
+            document.documentElement.classList.add('dark');
+            localStorage.setItem('theme', 'dark');
 
-  }, [user, userProfile, isUserLoading, userError, router, firestore]);
-
-  useEffect(() => {
-    if (roleChecked && user) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-
-      if (user.displayName) {
-          generateWelcomeQuote({ name: user.displayName.split(' ')[0] })
-              .then(output => setWelcomeQuote(output.quote))
-              .catch(console.error);
-      }
+            if (user.displayName) {
+                generateWelcomeQuote({ name: user.displayName.split(' ')[0] })
+                    .then(output => setWelcomeQuote(output.quote))
+                    .catch(console.error);
+            }
+            break;
     }
-  }, [roleChecked, user]);
+  }, [user, userProfile, isUserLoading, isProfileLoading, userError, router]);
 
 
-  if (isUserLoading || !user || !roleChecked) {
+  if (isUserLoading || isProfileLoading || !user || !userProfile) {
     return <LoadingSpinner />;
   }
 
-
-  const getFirstName = (displayName: string | null) => {
-    if (!displayName) return 'User';
-    return displayName.split(' ')[0];
-  };
+  // Final check to prevent rendering for non-user roles before redirect
+  if (userProfile.role !== 'user') {
+      return <LoadingSpinner />;
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-display pb-24">
@@ -127,7 +106,7 @@ export default function DashboardPage() {
                     <p className="text-lg text-muted-foreground italic">"{welcomeQuote}"</p>
                 </div>
             )}
-            <WalletCard walletBalance={userProfile?.walletBalance} points={userProfile?.points} />
+            <WalletCard walletBalance={userProfile.wallet?.balance} points={userProfile.wallet?.points} />
             <QuickAccess />
             <PromoBanner />
             <RecentActivity />

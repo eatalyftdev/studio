@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { useAuth, useFirestore } from '@/firebase';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -31,7 +31,7 @@ export default function AdminLoginPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const { isAdmin, isLoading: isAdminLoading, user } = useAdmin();
+  const { isAdmin, isLoading: isAdminLoading } = useAdmin();
 
   const form = useForm<UserFormValue>({
     resolver: zodResolver(formSchema),
@@ -48,6 +48,7 @@ export default function AdminLoginPage() {
   }, [isAdmin, isAdminLoading, router]);
 
   const handleLoginSuccess = async (loggedInUser: User) => {
+    if (!firestore) return;
     try {
         const userDocRef = doc(firestore, 'users', loggedInUser.uid);
         const userDoc = await getDoc(userDocRef);
@@ -103,6 +104,7 @@ export default function AdminLoginPage() {
       return <LoadingSpinner />;
   }
 
+  // If already admin, useEffect will redirect.
   if (isAdmin) {
     return <LoadingSpinner />;
   }
