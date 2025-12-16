@@ -57,6 +57,12 @@ service cloud.firestore {
     match /settings/{doc=**} {
       allow get: if isSignedIn();
     }
+    
+    // Admins collection can be read by admins only for setup check.
+    // This rule is safe because the isAdmin() function itself is secure.
+     match /admins/{adminId} {
+        allow get, list: if isAdmin();
+    }
 
     /* ==========================
        USERS
@@ -203,11 +209,6 @@ service cloud.firestore {
         allow read, write: if isSignedIn() &&
           request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
       }
-    }
-    
-    // Explicitly deny access to the admins collection for non-admins
-    match /admins/{adminId} {
-        allow read, write: if isAdmin();
     }
   }
 }

@@ -85,7 +85,7 @@ export default function AdminSetupPage() {
       // 4. Show success and redirect to the dashboard
       toast({
         title: 'Admin Account Created',
-        description: "IMPORTANT: You won't have admin access until the associated Cloud Function sets your custom claim. Refresh after a minute, then log in.",
+        description: "IMPORTANT: You may not have admin access until the associated Cloud Function sets your custom claim. Refresh after a minute, then log in.",
         duration: 10000,
       });
 

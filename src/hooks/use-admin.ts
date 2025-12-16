@@ -13,7 +13,7 @@ export function useAdmin() {
   const [adminSetupComplete, setAdminSetupComplete] = useState<boolean | null>(null);
 
   useEffect(() => {
-    // This effect determines if the initial admin setup has been done.
+    // This effect determines if the initial admin setup has been done by checking if the /admins collection is empty.
     const checkAdminSetup = () => {
         if (!firestore) {
           setAdminSetupComplete(null);
@@ -28,13 +28,17 @@ export function useAdmin() {
             setAdminSetupComplete(!querySnapshot.empty);
           })
           .catch(() => {
-            // If rules deny access (which they will for non-admins), assume setup is complete.
-            // This is a safe fallback to prevent non-admins from accessing the setup page.
+            // A permission error for a non-admin is expected. 
+            // In this case, we can assume setup IS complete, as a non-admin shouldn't see the setup page anyway.
             setAdminSetupComplete(true);
           });
     };
-    checkAdminSetup();
-  }, [firestore]);
+    
+    // Only run this check if we haven't determined admin status yet.
+    if (adminSetupComplete === null) {
+        checkAdminSetup();
+    }
+  }, [firestore, adminSetupComplete]);
 
 
   useEffect(() => {
