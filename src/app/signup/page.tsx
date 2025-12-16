@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, sendEmailVerification, FacebookAuthProvider, OAuthProvider, User } from 'firebase/auth';
-import { doc, setDoc, writeBatch } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, collection, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { AuthForm } from '@/components/auth-form';
@@ -77,18 +77,18 @@ export default function SignupPage() {
       email: user.email,
       phoneNumber: additionalData.phoneNumber || user.phoneNumber || '',
       walletBalance: 0,
-      paymentHistoryIds: [],
-      createdAt: new Date(),
+      points: 0,
+      createdAt: serverTimestamp(),
     };
     batch.set(userRef, userData, { merge: true });
 
-    // 2. Create placeholder documents in subcollections
+    // 2. Create placeholder documents in subcollections to initialize them
     const ridesRef = doc(collection(userRef, 'rides'), '_init');
     const foodOrdersRef = doc(collection(userRef, 'food_orders'), '_init');
     const busBookingsRef = doc(collection(userRef, 'bus_bookings'), '_init');
     const transactionsRef = doc(collection(userRef, 'transactions'), '_init');
     
-    const initData = { init: true, createdAt: new Date() };
+    const initData = { init: true, createdAt: serverTimestamp() };
     batch.set(ridesRef, initData);
     batch.set(foodOrdersRef, initData);
     batch.set(busBookingsRef, initData);
