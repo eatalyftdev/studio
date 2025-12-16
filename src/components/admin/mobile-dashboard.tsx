@@ -1,7 +1,7 @@
 
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Bell,
   Search,
@@ -21,14 +21,57 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useUser } from '@/firebase';
+import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, collectionGroup, query, where } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import DispatchPanel from '@/components/admin/dispatch-panel';
+import LoadingSpinner from '../loading-spinner';
+
+type Ride = {
+  id: string;
+  fare: number;
+  status: string;
+};
 
 
 const MobileAdminDashboard = () => {
-    const { user } = useUser();
+    const { user, isUserLoading: isAuthLoading } = useUser();
+    const firestore = useFirestore();
+
+    const usersQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'users'));
+    }, [firestore]);
+
+    const completedRidesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collectionGroup(firestore, 'rides'), where('status', '==', 'completed'));
+    }, [firestore]);
+
+    const activeRidesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collectionGroup(firestore, 'rides'), where('status', 'in', ['requested', 'accepted', 'in_progress']));
+    }, [firestore]);
+
+    const { data: users, isLoading: areUsersLoading } = useCollection(usersQuery);
+    const { data: completedRides, isLoading: areRidesLoading } = useCollection<Ride>(completedRidesQuery);
+    const { data: activeRides, isLoading: areActiveRidesLoading } = useCollection<Ride>(activeRidesQuery);
+
+    const { totalRevenue, totalUsers, totalActiveRides } = useMemo(() => {
+        const revenue = completedRides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
+        return {
+            totalRevenue: revenue,
+            totalUsers: users?.length || 0,
+            totalActiveRides: activeRides?.length || 0,
+        };
+    }, [completedRides, users, activeRides]);
+
+    const isLoading = isAuthLoading || areUsersLoading || areRidesLoading || areActiveRidesLoading;
+
+    if (isLoading) {
+        return <LoadingSpinner />;
+    }
 
     const pendingApprovals = [
         { name: 'D. Johnson', type: 'License Renewal', time: '2h ago' },
@@ -106,7 +149,7 @@ const MobileAdminDashboard = () => {
                         </div>
                         <div>
                             <span className="text-sm font-medium text-gray-400">Total Revenue</span>
-                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">₣124.5k</p>
+                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">₣{totalRevenue.toLocaleString()}</p>
                         </div>
                     </div>
                      <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
@@ -116,7 +159,7 @@ const MobileAdminDashboard = () => {
                         </div>
                         <div>
                             <span className="text-sm font-medium text-gray-400">Active Users</span>
-                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">8,402</p>
+                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalUsers.toLocaleString()}</p>
                         </div>
                     </div>
                      <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
@@ -126,7 +169,7 @@ const MobileAdminDashboard = () => {
                         </div>
                         <div>
                             <span className="text-sm font-medium text-gray-400">Active Rides</span>
-                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">342</p>
+                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalActiveRides.toLocaleString()}</p>
                         </div>
                     </div>
                 </div>
@@ -229,3 +272,5 @@ const MobileAdminDashboard = () => {
 };
 
 export default MobileAdminDashboard;
+
+    
