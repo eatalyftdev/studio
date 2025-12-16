@@ -35,6 +35,7 @@ import {
 import DispatchPanel from '@/components/admin/dispatch-panel';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, collectionGroup, query, where } from 'firebase/firestore';
+import ActivityFeed from './activity-feed';
 
 const chartData = [
   { month: 'January', desktop: 186, mobile: 80 },
@@ -55,13 +56,6 @@ const chartConfig = {
     color: 'hsl(var(--chart-2))',
   },
 } satisfies ChartConfig;
-
-const recentOrders = [
-    { id: 'ORD001', user: 'John Doe', amount: 250, status: 'Delivered', service: 'Eatz' },
-    { id: 'ORD002', user: 'Jane Smith', amount: 150, status: 'On The Way', service: 'LyftGo' },
-    { id: 'ORD003', user: 'Sam Green', amount: 350, status: 'Preparing', service: 'Eatz' },
-    { id: 'ORD004', user: 'Alice Brown', amount: 450, status: 'Pending', service: 'Parcel' },
-];
 
 type Ride = {
   id: string;
@@ -198,36 +192,7 @@ export default function DesktopAdminDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="col-span-1 lg:col-span-3">
-          <CardHeader>
-            <CardTitle>Recent Orders</CardTitle>
-            <CardDescription>
-              You have {recentOrders.length} recent orders.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                    <TableHead>User</TableHead>
-                    <TableHead>Service</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {recentOrders.map(order => (
-                         <TableRow key={order.id}>
-                            <TableCell>{order.user}</TableCell>
-                            <TableCell>{order.service}</TableCell>
-                            <TableCell><Badge variant={order.status === 'Delivered' ? 'default' : 'secondary'}>{order.status}</Badge></TableCell>
-                            <TableCell className="text-right">₣{order.amount.toFixed(2)}</TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+        <ActivityFeed />
       </div>
        <Card>
         <CardHeader>
