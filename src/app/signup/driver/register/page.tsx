@@ -12,7 +12,7 @@ import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import Link from 'next/link';
 import { ArrowLeft, Badge, Mail, User, Phone, Pin, Car } from 'lucide-react';
 import LoadingSpinner from '@/components/loading-spinner';
