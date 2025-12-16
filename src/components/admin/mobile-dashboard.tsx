@@ -90,7 +90,7 @@ const MobileAdminDashboard = () => {
         <div className="w-full max-w-md mx-auto font-display bg-background">
             <header className="sticky top-0 z-50 flex items-center justify-between px-4 py-3 bg-background/95 backdrop-blur-md border-b border-card-border shadow-sm">
                 <div className="flex items-center gap-3">
-                    <SidebarTrigger className="text-white flex items-center justify-center rounded-full p-2 hover:bg-white/10 active:scale-95 transition-all"/>
+                    <SidebarTrigger />
                     <div className="flex flex-col">
                         <h1 className="text-xl font-extrabold tracking-tighter text-primary leading-none">EATALYFT</h1>
                         <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest leading-none mt-0.5">Admin</span>
@@ -272,5 +272,3 @@ const MobileAdminDashboard = () => {
 };
 
 export default MobileAdminDashboard;
-
-    
