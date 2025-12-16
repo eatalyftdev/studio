@@ -15,9 +15,11 @@ import { Switch } from '@/components/ui/switch';
 import { useState, useEffect } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 
-type WalletData = {
-  balance?: number;
-  points?: number;
+type UserProfile = {
+  wallet: {
+    balance?: number;
+    points?: number;
+  };
 };
 
 export default function ProfilePage() {
@@ -27,12 +29,12 @@ export default function ProfilePage() {
   const firestore = useFirestore();
   const [isDarkTheme, setIsDarkTheme] = useState(true);
 
-  const walletRef = useMemoFirebase(() => {
+  const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return doc(firestore, `wallets/${user.uid}`);
+    return doc(firestore, `users/${user.uid}`);
   }, [firestore, user]);
 
-  const { data: walletData, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -65,7 +67,7 @@ export default function ProfilePage() {
     }
   };
 
-  if (isUserLoading || isWalletLoading || !user) {
+  if (isUserLoading || isProfileLoading || !user) {
     return <LoadingSpinner />;
   }
 
@@ -134,12 +136,12 @@ export default function ProfilePage() {
                 </Card>
                 <Card className="flex-1 min-w-[100px] flex flex-col gap-1 p-4 items-center text-center">
                     <div className="p-2 bg-primary/10 rounded-full mb-1 text-primary"><Star className="h-6 w-6"/></div>
-                    <p className="text-2xl font-bold">{walletData?.points || 0}</p>
+                    <p className="text-2xl font-bold">{userProfile?.wallet?.points || 0}</p>
                     <p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">Points</p>
                 </Card>
                 <Card className="flex-1 min-w-[100px] flex flex-col gap-1 p-4 items-center text-center">
                      <div className="p-2 bg-primary/10 rounded-full mb-1 text-primary"><Wallet className="h-6 w-6"/></div>
-                    <p className="text-2xl font-bold">₣{walletData?.balance?.toFixed(0) ?? '0'}</p>
+                    <p className="text-2xl font-bold">₣{userProfile?.wallet?.balance?.toFixed(0) ?? '0'}</p>
                     <p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">Balance</p>
                 </Card>
             </div>

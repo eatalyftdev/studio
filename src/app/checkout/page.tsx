@@ -123,7 +123,7 @@ function CheckoutFlow() {
             type: 'debit',
             status: 'completed',
             details: `Payment for ${serviceType}`,
-            timestamp: serverTimestamp(),
+            transactionDate: serverTimestamp(),
             items: cart.length > 0 ? cart : null,
             fees: {
                 subtotal: subtotal,

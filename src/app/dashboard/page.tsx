@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useUser, useCollection, useDoc } from '@/firebase';
+import { useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useMemoFirebase } from '@/firebase/provider';
@@ -16,6 +16,7 @@ import BottomNav from '@/components/bottom-nav';
 import { RecentActivity } from '@/components/dashboard/recent-activity';
 import { generateWelcomeQuote } from '@/ai/flows/quote-flow';
 import { useFCM } from '@/hooks/useFCM';
+import { useDoc } from '@/firebase';
 
 type UserProfile = {
   wallet: {
