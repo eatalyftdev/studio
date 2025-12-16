@@ -31,7 +31,8 @@ function PwaRedirect() {
 
   useEffect(() => {
     const handleRedirect = async () => {
-      if (typeof window !== 'undefined' && window.matchMedia('(display-mode: standalone)').matches) {
+      // This logic now runs only on the client, inside useEffect
+      if (window.matchMedia('(display-mode: standalone)').matches) {
         if (!isUserLoading && user && pathname === '/') {
             if (!firestore) return; // Guard clause to ensure firestore is initialized
             const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
