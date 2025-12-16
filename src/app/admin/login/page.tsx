@@ -16,6 +16,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { useAdmin } from '@/hooks/use-admin';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -30,7 +31,7 @@ export default function AdminLoginPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const { isAdmin, isLoading: isAdminLoading } = useAdmin();
+  const { isAdmin, isLoading: isAdminLoading, user } = useAdmin();
 
   const form = useForm<UserFormValue>({
     resolver: zodResolver(formSchema),
@@ -46,36 +47,27 @@ export default function AdminLoginPage() {
     }
   }, [isAdmin, isAdminLoading, router]);
 
-  if (isAdminLoading || (!isAdminLoading && isAdmin)) {
-    return null;
-  }
-
-  const handleLoginSuccess = async (user: User) => {
-    if (!firestore) return;
-
-    const adminDocRef = doc(firestore, 'admins', user.uid);
-    const adminDocSnap = await getDoc(adminDocRef);
-    if (adminDocSnap.exists()) {
-      router.replace('/admin/dashboard');
-      return;
+  const handleLoginSuccess = async (loggedInUser: User) => {
+    try {
+        const idTokenResult = await loggedInUser.getIdTokenResult(true); // Force refresh
+        if (idTokenResult.claims.admin) {
+            router.replace('/admin/dashboard');
+        } else {
+             toast({
+                variant: 'destructive',
+                title: 'Access Denied',
+                description: 'This account does not have administrator privileges.',
+            });
+            await auth?.signOut();
+        }
+    } catch(error: any) {
+         toast({
+          variant: 'destructive',
+          title: 'Authentication Error',
+          description: 'Could not verify admin status. Please try again.',
+      });
+       await auth?.signOut();
     }
-
-    // Fallback checks for other roles, although this page is for admins
-    const agentDocRef = doc(firestore, 'agents', user.uid);
-    const agentDocSnap = await getDoc(agentDocRef);
-    if (agentDocSnap.exists()) {
-      router.replace('/agent/dashboard');
-      return;
-    }
-    
-    const vendorDocRef = doc(firestore, 'vendors', user.uid);
-    const vendorDocSnap = await getDoc(vendorDocRef);
-    if (vendorDocSnap.exists()) {
-        router.replace('/vendor/dashboard');
-        return;
-    }
-
-    router.replace('/dashboard');
   };
 
   const onSubmit = async (data: UserFormValue) => {
@@ -104,6 +96,15 @@ export default function AdminLoginPage() {
       setLoading(false);
     }
   };
+  
+  if (isAdminLoading) {
+      return <LoadingSpinner />;
+  }
+
+  // If user is already logged in and is an admin, redirect them.
+  if (isAdmin) {
+    return <LoadingSpinner />;
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
@@ -154,5 +155,3 @@ export default function AdminLoginPage() {
     </div>
   );
 }
-
-    

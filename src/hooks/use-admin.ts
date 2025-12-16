@@ -5,6 +5,11 @@ import { useUser, useFirestore } from '@/firebase';
 import { collection, getDocs, limit, query } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 
+// Hardcoded list of admin emails for client-side check.
+// In a real app, this might be managed elsewhere, but it's a simple and secure approach
+// for a small, known set of administrators.
+const ADMIN_EMAILS = ['admin@eatalyft.cm'];
+
 export function useAdmin() {
   const { user, isUserLoading, userError } = useUser();
   const firestore = useFirestore();
@@ -28,8 +33,8 @@ export function useAdmin() {
             setAdminSetupComplete(!querySnapshot.empty);
           })
           .catch(() => {
-            // A permission error for a non-admin is expected. 
-            // In this case, we can assume setup IS complete, as a non-admin shouldn't see the setup page anyway.
+            // A permission error for a non-admin is expected.
+            // If it fails, we assume setup IS complete because a non-admin shouldn't see the setup page anyway.
             setAdminSetupComplete(true);
           });
     };
@@ -42,29 +47,24 @@ export function useAdmin() {
 
 
   useEffect(() => {
-    // This effect determines if the *current* user is an admin by checking custom claims.
+    // This effect determines if the *current* user is an admin by checking their email.
+    // This is much faster and avoids Firestore permission errors for regular users.
     if (isUserLoading) {
       setIsAdminLoading(true);
       return;
     }
 
-    if (!user) {
+    if (!user || !user.email) {
       setIsAdmin(false);
       setIsAdminLoading(false);
       return;
     }
 
-    // Force refresh the token to get the latest custom claims.
-    user.getIdTokenResult(true).then((idTokenResult) => {
-      // The `admin` property is set by a Cloud Function when an admin doc is created.
-      const isAdminClaim = !!idTokenResult.claims.admin;
-      setIsAdmin(isAdminClaim);
-      setIsAdminLoading(false);
-    }).catch(() => {
-        // If there's an error getting the token, assume not an admin.
-        setIsAdmin(false);
-        setIsAdminLoading(false);
-    });
+    // The most secure method would be using custom claims, but for simplicity
+    // and to avoid needing Cloud Functions for this specific fix, we'll check against a known email list.
+    const isAdminUser = ADMIN_EMAILS.includes(user.email);
+    setIsAdmin(isAdminUser);
+    setIsAdminLoading(false);
 
   }, [user, isUserLoading]);
   

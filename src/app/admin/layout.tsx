@@ -124,44 +124,55 @@ const AdminSidebar = () => {
     );
 };
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
   const { isAdmin, isLoading } = useAdmin();
   const pathname = usePathname();
-  const isMobile = useIsMobile();
+  const router = useRouter();
 
   useEffect(() => {
+    // Wait until the admin status is determined
     if (isLoading) {
       return;
     }
 
-    const publicAdminPages = ['/admin/login', '/admin/setup', '/admin'];
-    if (publicAdminPages.includes(pathname)) {
-        return;
-    }
-
+    // If the user is not an admin, deny access by showing a 404 page.
     if (!isAdmin) {
       notFound();
     }
-  }, [isAdmin, isLoading, pathname]);
+  }, [isAdmin, isLoading, pathname, router]);
 
+  // While loading, show a spinner to prevent content flash.
   if (isLoading) {
     return <LoadingSpinner />;
   }
-  
-  if (['/admin/login', '/admin/setup', '/admin'].includes(pathname)) {
+
+  // If the user is an admin, render the requested page.
+  if (isAdmin) {
     return <>{children}</>;
   }
 
-  if (!isAdmin) {
-    return null;
-  }
+  // Fallback, should not be reached if logic is correct.
+  return null;
+}
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isMobile = useIsMobile();
+
+  // These pages are public within the /admin route and don't need the auth guard.
+  const publicAdminPages = ['/admin/login', '/admin/setup', '/admin'];
+  const isPublicPage = publicAdminPages.includes(pathname);
   
+  if (isPublicPage) {
+    return <>{children}</>;
+  }
+
   // For mobile, we render the children directly, and the mobile dashboard will have its own header with a trigger.
   if (isMobile) {
     return (
         <SidebarProvider>
             <AdminSidebar/>
-            {children}
+            <AdminAuthGuard>{children}</AdminAuthGuard>
         </SidebarProvider>
     );
   }
@@ -169,7 +180,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <SidebarProvider>
       <AdminSidebar />
-      <SidebarInset>{children}</SidebarInset>
+      <SidebarInset>
+        <AdminAuthGuard>{children}</AdminAuthGuard>
+      </SidebarInset>
     </SidebarProvider>
   );
 }
