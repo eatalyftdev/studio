@@ -20,6 +20,7 @@ import { useFCM } from '@/hooks/useFCM';
 type UserProfile = {
   walletBalance?: number;
   points?: number;
+  role?: string;
 };
 
 export default function DashboardPage() {
@@ -48,61 +49,63 @@ export default function DashboardPage() {
       return;
     }
     
-    // Custom claim check for admin role
-    user.getIdTokenResult().then(idTokenResult => {
-        if (idTokenResult.claims.admin) {
-            router.replace('/admin/dashboard');
+    const checkRoleAndRedirect = async () => {
+        if (!firestore || !userProfile) {
+            // Wait for userProfile to be loaded
+            if (!isUserLoading && user) {
+                // If user is loaded but profile is not, it might be a new user.
+                // Let's assume 'user' role for now. The page will re-render when profile loads.
+                setRoleChecked(true); 
+            }
             return;
-        }
-
-        // If not an admin, check for other roles
-        const checkOtherRoles = async () => {
-             if (!firestore) return;
-             const [agentDoc, vendorDoc, driverDoc] = await Promise.all([
-                getDoc(doc(firestore, 'agents', user.uid)),
-                getDoc(doc(firestore, 'vendors', user.uid)),
-                getDoc(doc(firestore, 'drivers', user.uid)),
-            ]);
-
-            if (agentDoc.exists()) {
-                router.replace('/agent/dashboard');
-                return;
-            }
-            if (vendorDoc.exists()) {
-                router.replace('/vendor/dashboard');
-                return;
-            }
-            if (driverDoc.exists()) {
-                router.replace('/driver/dashboard');
-                return;
-            }
-            
-            // If no other role, it's a standard user.
-            // But first, check for email verification.
-            if (!user.emailVerified) {
-                router.replace('/verify-email');
-                return;
-            }
-
-            setRoleChecked(true);
         };
-        
-        checkOtherRoles();
-    });
 
+        const role = userProfile.role;
 
-    // Set dark mode by default for the dashboard
-    document.documentElement.classList.add('dark');
-    localStorage.setItem('theme', 'dark');
+        switch (role) {
+            case 'admin':
+                router.replace('/admin/dashboard');
+                break;
+            case 'agent':
+                router.replace('/agent/dashboard');
+                break;
+            case 'vendor':
+                router.replace('/vendor/dashboard');
+                break;
+            case 'driver':
+                router.replace('/driver/dashboard');
+                break;
+            case 'user':
+            default:
+                // It's a standard user, check for email verification.
+                if (!user.emailVerified) {
+                    const isSocial = user.providerData.some(p => p.providerId !== 'password');
+                    if (!isSocial) {
+                        router.replace('/verify-email');
+                        return;
+                    }
+                }
+                setRoleChecked(true); // Allow rendering for verified or social users
+                break;
+        }
+    };
+    
+    checkRoleAndRedirect();
 
-    // Generate welcome quote
-    if (user.displayName) {
-        generateWelcomeQuote({ name: user.displayName.split(' ')[0] })
-            .then(output => setWelcomeQuote(output.quote))
-            .catch(console.error);
+  }, [user, userProfile, isUserLoading, userError, router, firestore]);
+
+  useEffect(() => {
+    if (roleChecked && user) {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
+
+      if (user.displayName) {
+          generateWelcomeQuote({ name: user.displayName.split(' ')[0] })
+              .then(output => setWelcomeQuote(output.quote))
+              .catch(console.error);
+      }
     }
-
-  }, [user, isUserLoading, userError, router, firestore]);
+  }, [roleChecked, user]);
 
 
   if (isUserLoading || !user || !roleChecked) {

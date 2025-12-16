@@ -24,8 +24,6 @@ export async function ensureWallet(firestore: Firestore, userId: string, role: s
         const walletSnap = await getDoc(walletRef);
         
         if (!walletSnap.exists()) {
-            // Wallet does not exist, so let's create it.
-            // The security rule will ensure this only happens once.
             const walletData = {
                 ownerId: userId,
                 balance: 0,

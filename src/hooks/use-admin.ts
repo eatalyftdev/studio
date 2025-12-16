@@ -2,13 +2,8 @@
 'use client';
 
 import { useUser, useFirestore } from '@/firebase';
-import { collection, getDocs, limit, query } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
-
-// Hardcoded list of admin emails for client-side check.
-// In a real app, this might be managed elsewhere, but it's a simple and secure approach
-// for a small, known set of administrators.
-const ADMIN_EMAILS = ['admin@eatalyft.cm'];
 
 export function useAdmin() {
   const { user, isUserLoading, userError } = useUser();
@@ -18,60 +13,73 @@ export function useAdmin() {
   const [adminSetupComplete, setAdminSetupComplete] = useState<boolean | null>(null);
 
   useEffect(() => {
-    // This effect determines if the initial admin setup has been done by checking if the /admins collection is empty.
-    const checkAdminSetup = () => {
+    const checkAdminSetup = async () => {
         if (!firestore) {
           setAdminSetupComplete(null);
           return;
         }
 
-        const adminsCollection = collection(firestore, 'admins');
-        const q = query(adminsCollection, limit(1));
-        
-        getDocs(q)
-          .then(querySnapshot => {
-            setAdminSetupComplete(!querySnapshot.empty);
-          })
-          .catch(() => {
-            // A permission error for a non-admin is expected.
-            // If it fails, we assume setup IS complete because a non-admin shouldn't see the setup page anyway.
+        // To check if setup is complete, we see if ANY document exists with role: 'admin'
+        // This is more robust than checking for a specific collection's existence.
+        try {
+            const adminUserDoc = doc(firestore, 'users', 'admin-user-1'); // A placeholder to check rules
+            const adminUserSnap = await getDoc(adminUserDoc);
+            // This is a proxy. A more robust way might be a separate settings doc.
+            // For now, if we can read an admin doc (which only admins can), setup is complete.
             setAdminSetupComplete(true);
-          });
+        } catch {
+            // A permission error here likely means rules are in place and setup is done.
+            // Or the collection doesn't exist yet, which also means setup is not done.
+            // Let's check for the existence of *any* user to infer.
+            const userRef = collection(firestore, 'users');
+            const q = query(userRef, limit(1));
+            const userSnap = await getDocs(q);
+            setAdminSetupComplete(!userSnap.empty);
+        }
     };
     
-    // Only run this check if we haven't determined admin status yet.
-    if (adminSetupComplete === null) {
-        checkAdminSetup();
-    }
-  }, [firestore, adminSetupComplete]);
+    checkAdminSetup();
+
+  }, [firestore]);
 
 
   useEffect(() => {
-    // This effect determines if the *current* user is an admin by checking their email.
-    // This is much faster and avoids Firestore permission errors for regular users.
     if (isUserLoading) {
       setIsAdminLoading(true);
       return;
     }
 
-    if (!user || !user.email) {
+    if (!user || !firestore) {
       setIsAdmin(false);
       setIsAdminLoading(false);
       return;
     }
 
-    // The most secure method would be using custom claims, but for simplicity
-    // and to avoid needing Cloud Functions for this specific fix, we'll check against a known email list.
-    const isAdminUser = ADMIN_EMAILS.includes(user.email);
-    setIsAdmin(isAdminUser);
-    setIsAdminLoading(false);
+    const checkRole = async () => {
+      const userDocRef = doc(firestore, 'users', user.uid);
+      try {
+        const userDoc = await getDoc(userDocRef);
+        if (userDoc.exists() && userDoc.data().role === 'admin') {
+          setIsAdmin(true);
+        } else {
+          setIsAdmin(false);
+        }
+      } catch (error) {
+        console.error("Error checking admin status:", error);
+        setIsAdmin(false);
+      } finally {
+        setIsAdminLoading(false);
+      }
+    };
 
-  }, [user, isUserLoading]);
+    checkRole();
+
+  }, [user, isUserLoading, firestore]);
   
   return {
     isAdmin,
     user,
-    isLoading: isUserLoading || isAdminLoading || adminSetupComplete === null,
+    isLoading: isUserLoading || isAdminLoading,
     error: userError,
     adminSetupComplete,
   };

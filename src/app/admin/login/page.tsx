@@ -49,8 +49,10 @@ export default function AdminLoginPage() {
 
   const handleLoginSuccess = async (loggedInUser: User) => {
     try {
-        const idTokenResult = await loggedInUser.getIdTokenResult(true); // Force refresh
-        if (idTokenResult.claims.admin) {
+        const userDocRef = doc(firestore, 'users', loggedInUser.uid);
+        const userDoc = await getDoc(userDocRef);
+
+        if (userDoc.exists() && userDoc.data().role === 'admin') {
             router.replace('/admin/dashboard');
         } else {
              toast({
@@ -73,7 +75,7 @@ export default function AdminLoginPage() {
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
     
-    if (!auth) {
+    if (!auth || !firestore) {
         toast({
             variant: 'destructive',
             title: 'Authentication Error',
@@ -101,7 +103,6 @@ export default function AdminLoginPage() {
       return <LoadingSpinner />;
   }
 
-  // If user is already logged in and is an admin, redirect them.
   if (isAdmin) {
     return <LoadingSpinner />;
   }

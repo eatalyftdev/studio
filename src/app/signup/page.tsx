@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, sendEmailVerification, FacebookAuthProvider, OAuthProvider, User } from 'firebase/auth';
-import { doc, setDoc, writeBatch, collection, serverTimestamp, getDoc } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, serverTimestamp, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { AuthForm } from '@/components/auth-form';
@@ -71,12 +71,13 @@ export default function SignupPage() {
 
     const batch = writeBatch(firestore);
 
-    // 1. Create the main user document
     const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
     const lastName = lastNameParts.join(' ');
     
     const userData = {
-      id: user.uid,
+      uid: user.uid,
+      role: "user",
+      active: true,
       firstName: additionalData.firstName || firstName || '',
       lastName: additionalData.lastName || lastName || '',
       email: user.email,
@@ -84,25 +85,14 @@ export default function SignupPage() {
       createdAt: serverTimestamp(),
     };
     batch.set(userRef, userData);
-
-    // 2. Initialize wallet
-    const walletRef = doc(firestore, 'wallets', user.uid);
-    const walletData = {
-        ownerId: user.uid,
-        balance: 0,
-        currency: "XAF",
-        role: 'user',
-        createdAt: serverTimestamp(),
-    };
-    batch.set(walletRef, walletData);
-
-    // 3. Commit the batch
+    
     await batch.commit();
+    await ensureWallet(firestore, user.uid, 'user');
   };
 
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
-    if (!auth) return;
+    if (!auth || !firestore) return;
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
@@ -112,9 +102,9 @@ export default function SignupPage() {
           displayName: `${data.firstName} ${data.lastName}`,
         });
 
-        await sendEmailVerification(user);
-
         await saveUserToFirestore(user, { firstName: data.firstName, lastName: data.lastName, phoneNumber: data.phoneNumber });
+        
+        await sendEmailVerification(user);
         
         router.push('/verify-email');
       }
@@ -135,8 +125,8 @@ export default function SignupPage() {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
       await saveUserToFirestore(user);
-      await ensureWallet(firestore, user.uid, 'user');
       
+      // Social sign in implies verified email, so we can redirect to dashboard
       router.push('/dashboard');
 
     } catch (error: any) {

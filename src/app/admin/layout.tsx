@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarGroup, SidebarGroupLabel, SidebarFooter } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
@@ -126,48 +126,39 @@ const AdminSidebar = () => {
 
 const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
   const { isAdmin, isLoading } = useAdmin();
-  const pathname = usePathname();
   const router = useRouter();
 
   useEffect(() => {
-    // Wait until the admin status is determined
     if (isLoading) {
       return;
     }
-
-    // If the user is not an admin, deny access by showing a 404 page.
     if (!isAdmin) {
-      notFound();
+      router.replace('/admin/login');
     }
-  }, [isAdmin, isLoading, pathname, router]);
+  }, [isAdmin, isLoading, router]);
 
-  // While loading, show a spinner to prevent content flash.
   if (isLoading) {
     return <LoadingSpinner />;
   }
 
-  // If the user is an admin, render the requested page.
   if (isAdmin) {
     return <>{children}</>;
   }
-
-  // Fallback, should not be reached if logic is correct.
-  return null;
+  
+  return <LoadingSpinner />;
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isMobile = useIsMobile();
 
-  // These pages are public within the /admin route and don't need the auth guard.
-  const publicAdminPages = ['/admin/login', '/admin/setup', '/admin'];
-  const isPublicPage = publicAdminPages.includes(pathname);
+  const publicAdminPages = ['/admin/login', '/admin/setup'];
+  const isPublicPage = publicAdminPages.includes(pathname) || pathname === '/admin';
   
   if (isPublicPage) {
     return <>{children}</>;
   }
 
-  // For mobile, we render the children directly, and the mobile dashboard will have its own header with a trigger.
   if (isMobile) {
     return (
         <SidebarProvider>

@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
 import { Button } from '@/components/ui/button';
@@ -17,11 +17,12 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import LoadingSpinner from '@/components/loading-spinner';
+import { ensureWallet } from '@/lib/wallets';
 
 const formSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
   lastName: z.string().min(1, 'Last name is required'),
-  email: z.string().email('Please enter a valid email.'),
+  email: z.string().email('Please enter a valid email.').default('admin@eatalyft.cm'),
   password: z.string().min(8, 'Password must be at least 8 characters.'),
 });
 
@@ -33,14 +34,35 @@ export default function AdminSetupPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const { adminSetupComplete, isLoading } = useAdmin();
+  
+  // A simplified check: assumes if an admin user exists, setup is complete.
+  const [setupComplete, setSetupComplete] = useState<boolean | null>(null);
+
+   useEffect(() => {
+    if (!firestore) return;
+    const checkAdminExists = async () => {
+        // We are checking for a document with a predictable ID.
+        // A more robust check might query for any document where role === 'admin'.
+        const adminDocRef = doc(firestore, 'users', 'admin-user-1'); 
+        try {
+            const adminDoc = await getDoc(adminDocRef);
+            setSetupComplete(adminDoc.exists());
+        } catch (e) {
+            // This might fail if rules are restrictive, but for setup, it should be open.
+            // Assuming failure means no admin exists.
+            setSetupComplete(false);
+        }
+    };
+    checkAdminExists();
+  }, [firestore]);
+
 
   const form = useForm<SetupFormValue>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       firstName: '',
       lastName: '',
-      email: '',
+      email: 'admin@eatalyft.cm',
       password: '',
     },
   });
@@ -53,7 +75,7 @@ export default function AdminSetupPage() {
       setLoading(false);
       return;
     }
-     if (adminSetupComplete) {
+     if (setupComplete) {
       toast({ variant: 'destructive', title: 'Setup Already Completed', description: 'An admin account already exists.' });
       setLoading(false);
       router.push('/admin/login');
@@ -62,30 +84,28 @@ export default function AdminSetupPage() {
 
 
     try {
-      // 1. Create the user in Firebase Auth
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
       
-      // 2. Update the user's Auth profile
       const displayName = `${data.firstName} ${data.lastName}`;
       await updateProfile(user, { displayName });
 
-      // 3. Create the corresponding document in the 'admins' collection
-      // IMPORTANT: In a real app, a Cloud Function would listen for the creation of this
-      // document and set the `admin: true` custom claim on the user's auth token.
-      // Without this Cloud Function, the user will not have admin privileges.
-      const adminRef = doc(firestore, 'admins', user.uid);
-      const adminData = {
+      const userDocRef = doc(firestore, 'users', user.uid);
+      const adminUserData = {
+        uid: user.uid,
+        role: "admin",
+        active: true,
+        firstName: data.firstName,
+        lastName: data.lastName,
         email: data.email,
-        role: 'superadmin',
-        displayName: displayName,
+        createdAt: serverTimestamp(),
       };
-      await setDoc(adminRef, adminData);
+      await setDoc(userDocRef, adminUserData);
+      await ensureWallet(firestore, user.uid, 'admin');
 
-      // 4. Show success and redirect to the dashboard
       toast({
         title: 'Admin Account Created',
-        description: "IMPORTANT: You may not have admin access until the associated Cloud Function sets your custom claim. Refresh after a minute, then log in.",
+        description: "Your superadmin account is ready. Please log in.",
         duration: 10000,
       });
 
@@ -103,12 +123,11 @@ export default function AdminSetupPage() {
     }
   };
   
-  if (isLoading) {
+  if (setupComplete === null) {
     return <LoadingSpinner />;
   }
   
-  // If setup is already complete, render a message and a link to the login page.
-  if (adminSetupComplete) {
+  if (setupComplete) {
      return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-secondary p-4">
              <Link href="/" className="absolute top-4 left-4 flex items-center gap-2 text-foreground">
@@ -129,7 +148,6 @@ export default function AdminSetupPage() {
      )
   }
 
-  // If setup is not complete, render the setup form.
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
        <Link href="/" className="absolute top-4 left-4 flex items-center gap-2 text-foreground">

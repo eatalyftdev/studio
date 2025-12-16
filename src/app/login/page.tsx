@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -9,7 +9,7 @@ import * as z from 'zod';
 import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, FacebookAuthProvider, OAuthProvider, User } from 'firebase/auth';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { AuthForm } from '@/components/auth-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -47,40 +47,36 @@ export default function LoginPage() {
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
     
-    // Send to verification page if email is not verified
-    if (user.email !== 'admin@eatalyft.cm' && !user.emailVerified) {
+    // Send to verification page if email is not verified (for non-admin email/pass users)
+    const isSocialSignIn = user.providerData.some(p => p.providerId !== 'password');
+    if (!isSocialSignIn && user.email !== 'admin@eatalyft.cm' && !user.emailVerified) {
         router.replace('/verify-email');
         return;
     }
 
-    // Check for role in order: Admin -> Agent -> Vendor -> User
-    const adminDocRef = doc(firestore, 'admins', user.uid);
-    const adminDocSnap = await getDoc(adminDocRef);
-    if (adminDocSnap.exists()) {
-      await ensureWallet(firestore, user.uid, 'admin');
-      router.replace('/admin/dashboard');
-      return;
-    }
+    const userRef = doc(firestore, 'users', user.uid);
+    const userDoc = await getDoc(userRef);
+    const role = userDoc.exists() ? userDoc.data().role : 'user'; // Default to 'user'
 
-    const agentDocRef = doc(firestore, 'agents', user.uid);
-    const agentDocSnap = await getDoc(agentDocRef);
-    if (agentDocSnap.exists()) {
-      await ensureWallet(firestore, user.uid, 'agent');
-      router.replace('/agent/dashboard');
-      return;
-    }
-    
-    const vendorDocRef = doc(firestore, 'vendors', user.uid);
-    const vendorDocSnap = await getDoc(vendorDocRef);
-    if (vendorDocSnap.exists()) {
-      await ensureWallet(firestore, user.uid, 'vendor');
-      router.replace('/vendor/dashboard');
-      return;
-    }
+    await ensureWallet(firestore, user.uid, role);
 
-    // Default to standard user dashboard
-    await ensureWallet(firestore, user.uid, 'user');
-    router.replace('/dashboard');
+    switch (role) {
+      case 'admin':
+        router.replace('/admin/dashboard');
+        break;
+      case 'agent':
+        router.replace('/agent/dashboard');
+        break;
+      case 'vendor':
+        router.replace('/vendor/dashboard');
+        break;
+      case 'driver':
+        router.replace('/driver/dashboard');
+        break;
+      default:
+        router.replace('/dashboard');
+        break;
+    }
   };
 
   const saveUserToFirestore = async (user: any) => {
@@ -88,22 +84,23 @@ export default function LoginPage() {
     const userRef = doc(firestore, 'users', user.uid);
     const userSnap = await getDoc(userRef);
 
-    // Only create a new user doc if one doesn't exist
     if (!userSnap.exists()) {
       const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
       const lastName = lastNameParts.join(' ');
       
       const userData = {
-        id: user.uid,
+        uid: user.uid,
+        role: "user",
+        active: true,
         firstName: firstName,
         lastName: lastName,
         email: user.email,
         phoneNumber: user.phoneNumber || '',
-        walletBalance: 0,
-        paymentHistoryIds: [],
+        createdAt: serverTimestamp(),
       };
       
-      await setDoc(userRef, userData, { merge: true });
+      await setDoc(userRef, userData);
+      await ensureWallet(firestore, user.uid, 'user');
     }
   };
 
