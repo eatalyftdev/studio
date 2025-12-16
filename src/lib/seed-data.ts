@@ -77,6 +77,12 @@ export const driversData = [
     isVerified: true,
     currentLocation: { latitude: 4.05, longitude: 9.71 }
   },
+  {
+    id: "placeholder",
+    activity: [
+      { id: "_init" }
+    ]
+  }
 ];
 
 export const agentsData = [
@@ -97,6 +103,12 @@ export const agentsData = [
     isVerified: true,
     currentLocation: { latitude: 4.06, longitude: 9.72 }
   },
+  {
+    id: "placeholder",
+    activity: [
+      { id: "_init" }
+    ]
+  }
 ];
 
 export const vendorsData = [
@@ -312,7 +324,3 @@ export const transactionsData = [
         transactionDate: new Date()
     }
 ]
-
-    
-
-    

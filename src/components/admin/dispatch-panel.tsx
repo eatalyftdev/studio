@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
@@ -154,7 +153,7 @@ export default function DispatchPanel() {
     
     const foodOrdersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collectionGroup(firestore, 'food_orders'), where('status', 'in', ['pending', 'preparing', 'out for delivery']));
+        return query(collectionGroup(firestore, 'food_orders'), where('status', 'in', ['pending', 'preparing', 'out_for_delivery']));
     }, [firestore]);
 
     const parcelsQuery = useMemoFirebase(() => {
