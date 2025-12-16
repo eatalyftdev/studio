@@ -16,7 +16,6 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Mail, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { ensureWallet } from '@/lib/wallets';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -47,18 +46,20 @@ export default function LoginPage() {
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
     
-    // Send to verification page if email is not verified (for non-admin email/pass users)
     const isSocialSignIn = user.providerData.some(p => p.providerId !== 'password');
-    if (!isSocialSignIn && user.email !== 'admin@eatalyft.cm' && !user.emailVerified) {
-        router.replace('/verify-email');
-        return;
+    if (!isSocialSignIn && !user.emailVerified) {
+        const userDocRef = doc(firestore, 'users', user.uid);
+        const userDoc = await getDoc(userDocRef);
+        // Exception for admin account to bypass email verification
+        if (!userDoc.exists() || userDoc.data().role !== 'admin') {
+            router.replace('/verify-email');
+            return;
+        }
     }
 
-    const userRef = doc(firestore, 'users', user.uid);
-    const userDoc = await getDoc(userRef);
-    const role = userDoc.exists() ? userDoc.data().role : 'user'; // Default to 'user'
-
-    await ensureWallet(firestore, user.uid, role);
+    const userDocRef = doc(firestore, 'users', user.uid);
+    const userDoc = await getDoc(userDocRef);
+    const role = userDoc.exists() ? userDoc.data().role : 'user';
 
     switch (role) {
       case 'admin':
@@ -97,10 +98,15 @@ export default function LoginPage() {
         email: user.email,
         phoneNumber: user.phoneNumber || '',
         createdAt: serverTimestamp(),
+        wallet: {
+            balance: 0,
+            currency: "XAF",
+            locked: false,
+            updatedAt: serverTimestamp(),
+        }
       };
       
       await setDoc(userRef, userData);
-      await ensureWallet(firestore, user.uid, 'user');
     }
   };
 

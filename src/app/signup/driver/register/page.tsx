@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,6 @@ import { Form, FormControl, FormField, FormItem, FormMessage } from '@/component
 import Link from 'next/link';
 import { ArrowLeft, Badge, Mail, User, Phone, Pin, Car } from 'lucide-react';
 import LoadingSpinner from '@/components/loading-spinner';
-import { ensureWallet } from '@/lib/wallets';
 
 const formSchema = z.object({
   fullName: z.string().min(3, 'Full name is required'),
@@ -70,7 +69,28 @@ function DriverRegistrationForm() {
             const lastName = lastNameParts.join(' ');
             await updateProfile(user, { displayName: data.fullName });
 
-            // 3. Create Driver Document in Firestore
+            // 3. Create central user doc
+            const userRef = doc(firestore, 'users', user.uid);
+            const centralUserData = {
+                uid: user.uid,
+                role: "driver",
+                active: true,
+                firstName: firstName,
+                lastName: lastName,
+                email: data.email,
+                phoneNumber: data.phoneNumber,
+                createdAt: serverTimestamp(),
+                wallet: {
+                    balance: 0,
+                    currency: "XAF",
+                    locked: false,
+                    updatedAt: serverTimestamp(),
+                }
+            };
+            await setDoc(userRef, centralUserData);
+
+
+            // 4. Create Driver Document in Firestore
             const driverRef = doc(firestore, 'drivers', user.uid);
             const driverData = {
                 id: user.uid,
@@ -89,9 +109,6 @@ function DriverRegistrationForm() {
                 isVerified: false,
             };
             await setDoc(driverRef, driverData);
-            
-            // 4. Ensure wallet exists
-            await ensureWallet(firestore, user.uid, 'driver');
             
             toast({
                 title: 'Registration Successful!',

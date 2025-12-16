@@ -15,7 +15,6 @@ import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/comp
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, Mail, User as UserIcon, Phone } from 'lucide-react';
-import { ensureWallet } from '@/lib/wallets';
 
 const formSchema = z
   .object({
@@ -67,9 +66,7 @@ export default function SignupPage() {
     const userRef = doc(firestore, 'users', user.uid);
     const userSnap = await getDoc(userRef);
 
-    if (userSnap.exists()) return; // Don't overwrite existing user data on social sign-in
-
-    const batch = writeBatch(firestore);
+    if (userSnap.exists()) return;
 
     const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
     const lastName = lastNameParts.join(' ');
@@ -83,11 +80,15 @@ export default function SignupPage() {
       email: user.email,
       phoneNumber: additionalData.phoneNumber || user.phoneNumber || '',
       createdAt: serverTimestamp(),
+      wallet: {
+        balance: 0,
+        currency: "XAF",
+        locked: false,
+        updatedAt: serverTimestamp(),
+      }
     };
-    batch.set(userRef, userData);
     
-    await batch.commit();
-    await ensureWallet(firestore, user.uid, 'user');
+    await setDoc(userRef, userData);
   };
 
   const onSubmit = async (data: UserFormValue) => {
@@ -126,7 +127,6 @@ export default function SignupPage() {
       const user = result.user;
       await saveUserToFirestore(user);
       
-      // Social sign in implies verified email, so we can redirect to dashboard
       router.push('/dashboard');
 
     } catch (error: any) {

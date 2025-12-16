@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,6 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
-import { ensureWallet } from '@/lib/wallets';
 
 const VanIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M19 17h2v-5h-4v-1h-2v1H8v-1H6v1H2v5h2"/><path d="M10 17v-5"/><path d="M4 17v-5"/><rect width="20" height="9" x="2" y="3" rx="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg>
@@ -82,6 +81,27 @@ export default function DeliverySignupPage() {
         const lastName = lastNameParts.join(' ');
         await updateProfile(user, { displayName: data.fullName });
 
+        // Create central user doc
+        const userRef = doc(firestore, 'users', user.uid);
+        const centralUserData = {
+            uid: user.uid,
+            role: "agent",
+            active: true,
+            firstName: firstName,
+            lastName: lastName,
+            email: data.email,
+            phoneNumber: data.phoneNumber,
+            createdAt: serverTimestamp(),
+            wallet: {
+                balance: 0,
+                currency: "XAF",
+                locked: false,
+                updatedAt: serverTimestamp(),
+            }
+        };
+        await setDoc(userRef, centralUserData);
+
+
         const agentRef = doc(firestore, 'agents', user.uid);
         const agentData = {
             id: user.uid,
@@ -101,8 +121,6 @@ export default function DeliverySignupPage() {
             isVerified: false,
         };
         await setDoc(agentRef, agentData);
-        
-        await ensureWallet(firestore, user.uid, 'agent');
         
         toast({
             title: 'Registration Submitted!',

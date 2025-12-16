@@ -16,7 +16,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import Link from 'next/link';
 import { ArrowLeft, Building, Mail, User, Phone, MapPin } from 'lucide-react';
-import { ensureWallet } from '@/lib/wallets';
 
 const formSchema = z.object({
   ownerName: z.string().min(3, 'Owner name is required'),
@@ -68,9 +67,33 @@ export default function VendorSignupPage() {
       // 2. Update Auth Profile
       await updateProfile(user, { displayName: data.ownerName });
 
-      // 3. Create Vendor Document and Subcollection Placeholders in a Batch
+      // 3. Create Documents in a Batch
       const batch = writeBatch(firestore);
+      
+      // Central User Document
+      const userRef = doc(firestore, 'users', user.uid);
+      const [firstName, ...lastNameParts] = data.ownerName.split(' ');
+      const lastName = lastNameParts.join(' ');
+      const centralUserData = {
+          uid: user.uid,
+          role: "vendor",
+          active: true,
+          firstName: firstName,
+          lastName: lastName,
+          email: data.email,
+          phoneNumber: data.phoneNumber,
+          createdAt: serverTimestamp(),
+          wallet: {
+            balance: 0,
+            currency: "XAF",
+            locked: false,
+            updatedAt: serverTimestamp(),
+          }
+      };
+      batch.set(userRef, centralUserData);
 
+
+      // Vendor-specific Document
       const vendorRef = doc(firestore, 'vendors', user.uid);
       const vendorData = {
         id: user.uid,
@@ -90,9 +113,6 @@ export default function VendorSignupPage() {
       };
       batch.set(vendorRef, vendorData);
       
-      // 4. Ensure Wallet exists
-      await ensureWallet(firestore, user.uid, 'vendor');
-
       // Create placeholder documents in subcollections to ensure they exist
       const initData = { init: true, createdAt: serverTimestamp() };
       const payoutInitData = { init: true, requestDate: serverTimestamp(), amount: 0, status: 'Completed' };
