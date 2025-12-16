@@ -15,13 +15,12 @@ import { ArrowRight, User as UserIcon, CreditCard, Wallet, CircleDollarSign, Sea
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
-import { LocationInput } from '@/components/location-input';
 import { useLoadScript } from '@react-google-maps/api';
 import { Label } from '@/components/ui/label';
-import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import Image from 'next/image';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
@@ -340,10 +339,6 @@ export default function RidePage() {
           </div>
       );
   }
-
-  if (!isLoaded) {
-      return <LoadingSpinner />;
-  }
   
   if (!apiKey) {
     return (
@@ -351,6 +346,10 @@ export default function RidePage() {
         <p>Google Maps API key is missing. Please add it to your environment variables to enable location services.</p>
       </div>
     );
+  }
+
+  if (!isLoaded) {
+    return <LoadingSpinner />;
   }
 
   return <RidePageContent />;
