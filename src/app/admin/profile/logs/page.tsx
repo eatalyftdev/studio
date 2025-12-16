@@ -1,7 +1,8 @@
 
 'use client';
 
-import { useAdmin, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useAdmin } from '@/hooks/use-admin';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Clock, Info, Shield, User } from 'lucide-react';
@@ -95,4 +96,3 @@ export default function AdminLogsPage() {
     </div>
   );
 }
-
