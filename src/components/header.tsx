@@ -87,46 +87,58 @@ export default function Header() {
   const firestore = useFirestore();
   const [isClient, setIsClient] = useState(false);
   const { t } = useTranslation();
-  const [dashboardUrl, setDashboardUrl] = useState('/login');
+  const [dashboardUrl, setDashboardUrl] = useState<string | null>(null);
 
   useEffect(() => {
     setIsClient(true);
 
-    if (user && firestore) {
-        const checkUserRole = async () => {
-            const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
-            if (adminDoc.exists()) {
-                setDashboardUrl('/admin/dashboard');
-                return;
+    const checkUserRole = async () => {
+        if (!user || !firestore) {
+            setDashboardUrl('/login');
+            return;
+        }
+
+        try {
+            const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
+            if (userDocSnap.exists()) {
+                const userData = userDocSnap.data();
+                switch (userData.role) {
+                    case 'admin':
+                        setDashboardUrl('/admin/dashboard');
+                        break;
+                    case 'agent':
+                        setDashboardUrl('/agent/dashboard');
+                        break;
+                    case 'vendor':
+                        setDashboardUrl('/vendor/dashboard');
+                        break;
+                    case 'driver':
+                        setDashboardUrl('/driver/dashboard');
+                        break;
+                    default:
+                        setDashboardUrl('/dashboard');
+                }
+            } else {
+                 // Fallback for users that might exist in other collections but not 'users'
+                 // This can be adapted based on your specific logic for partner-only signups
+                 setDashboardUrl('/dashboard');
             }
-            const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
-            if (agentDoc.exists()) {
-                setDashboardUrl('/agent/dashboard');
-                return;
-            }
-            const vendorDoc = await getDoc(doc(firestore, 'vendors', user.uid));
-            if (vendorDoc.exists()) {
-                setDashboardUrl('/vendor/dashboard');
-                return;
-            }
-             const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
-            if (driverDoc.exists()) {
-                setDashboardUrl('/driver/dashboard');
-                return;
-            }
-            // Default user
-            setDashboardUrl('/dashboard');
-        };
+        } catch (error) {
+            console.error("Error checking user role:", error);
+            setDashboardUrl('/dashboard'); // Default to user dashboard on error
+        }
+    };
+
+    if (!isUserLoading) {
         checkUserRole();
-    } else if (!user) {
-        setDashboardUrl('/login');
     }
-  }, [user, firestore]);
+  }, [user, isUserLoading, firestore]);
 
 
   const handleLogout = async () => {
     if (auth) {
       await signOut(auth);
+      setDashboardUrl('/login');
     }
   };
 
@@ -196,8 +208,8 @@ export default function Header() {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href={dashboardUrl}>
+                <DropdownMenuItem asChild disabled={!dashboardUrl}>
+                  <Link href={dashboardUrl || '#'}>
                     <UserIcon className="mr-2 h-4 w-4" />
                     <span>{t('dashboard')}</span>
                   </Link>
@@ -255,8 +267,8 @@ export default function Header() {
                 <div className="flex flex-col gap-4 border-t pt-6 mt-auto">
                         {user ? (
                         <>
-                            <Button variant="outline" asChild onClick={() => setMobileMenuOpen(false)}>
-                                <Link href={dashboardUrl}>{t('go_to_dashboard')}</Link>
+                            <Button variant="outline" asChild onClick={() => setMobileMenuOpen(false)} disabled={!dashboardUrl}>
+                                <Link href={dashboardUrl || '#'}>{t('go_to_dashboard')}</Link>
                             </Button>
                             <Button variant="destructive" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>
                                 <LogOut className="mr-2 h-4 w-4" />
