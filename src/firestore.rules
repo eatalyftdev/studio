@@ -48,18 +48,26 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // --------------------------
-    // Public Access Rules
-    // --------------------------
-    match /settings/global {
-      allow get: if true; // Allow public read for settings like maintenance mode
+    // Default Read Access: Allow any signed-in user to read from most collections.
+    // This is a broad rule that simplifies development. For production, you might
+    // want to tighten this on a per-collection basis.
+    match /{path=**} {
+        allow read: if isSignedIn();
     }
 
-    // All other reads are denied unless explicitly allowed for authenticated users.
-    match /{path=**} {
-      allow read: if isSignedIn();
+    // --------------------------
+    // Public Access Rules (No sign-in required)
+    // --------------------------
+    match /settings/global {
+      allow get: if true; 
     }
-    
+     match /restaurants/{restaurantId} {
+      allow get, list: if true;
+    }
+     match /offers/{offerId} {
+      allow get, list: if true;
+    }
+
     // --------------------------
     // ADMINS COLLECTION
     // --------------------------
@@ -76,8 +84,7 @@ service cloud.firestore {
       allow create: if isSignedIn();
 
       match /{subcollection}/{docId} {
-        allow read, create, update, delete: if isOwner(userId);
-        allow list: if isOwner(userId);
+        allow write: if isOwner(userId);
       }
     }
 
@@ -85,45 +92,31 @@ service cloud.firestore {
     // VENDORS COLLECTION
     // --------------------------
     match /vendors/{vendorId} {
-      allow get: if true;
       allow create: if isOwner(request.resource.data.ownerId);
-      allow update: if isVendorOwner(vendorId) || isAdmin();
+      allow update: if isVendorOwner(vendorId);
       allow delete: if isVendorOwner(vendorId);
 
       match /{subcollection}/{docId} {
-        allow read, write: if isVendorOwner(vendorId);
+        allow write: if isVendorOwner(vendorId);
       }
-      match /reviews/{reviewId} {
-        allow get, list: if true;
+       match /reviews/{reviewId} {
         allow create: if isSignedIn();
         allow update, delete: if isVendorOwner(vendorId) || isOwner(resource.data.userId);
       }
       match /menu/{itemId} {
-        allow get, list: if true;
         allow create, update, delete: if isVendorOwner(vendorId);
       }
-    }
-    
-    // --------------------------
-    // RESTAURANTS (PUBLIC) COLLECTION
-    // --------------------------
-    match /restaurants/{restaurantId} {
-      allow get, list: if true;
     }
 
     // --------------------------
     // DRIVERS COLLECTION
     // --------------------------
     match /drivers/{driverId} {
-      allow get: if isDriverOwner(driverId);
-      allow list: if isSignedIn();
       allow create: if isSignedIn();
       allow update: if (isDriverOwner(driverId) && request.resource.data.isVerified == resource.data.isVerified && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['rating', 'totalTrips'])) 
-        || (isDriverOwner(driverId) && request.resource.data.diff(resource.data).changedKeys().hasOnly(['status', 'lastSeen']))
-        || isAdmin();
+        || (isDriverOwner(driverId) && request.resource.data.diff(resource.data).changedKeys().hasOnly(['status', 'lastSeen']));
 
        match /reviews/{reviewId} {
-        allow get, list: if true;
         allow create: if isSignedIn();
         allow update, delete: if isDriverOwner(driverId) || isOwner(resource.data.userId);
       }
@@ -133,18 +126,14 @@ service cloud.firestore {
     // AGENTS COLLECTION
     // --------------------------
     match /agents/{agentId} {
-      allow get: if isAgentOwner(agentId);
-      allow list: if isSignedIn();
       allow create: if isSignedIn();
       allow update: if (isAgentOwner(agentId) && request.resource.data.isVerified == resource.data.isVerified && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['rating', 'totalTrips'])) 
-        || (isAgentOwner(agentId) && request.resource.data.diff(resource.data).changedKeys().hasOnly(['status', 'lastSeen']))
-        || isAdmin();
+        || (isAgentOwner(agentId) && request.resource.data.diff(resource.data).changedKeys().hasOnly(['status', 'lastSeen']));
 
       match /{subcollection}/{docId} {
-        allow read, write: if isAgentOwner(agentId);
+        allow write: if isAgentOwner(agentId);
       }
       match /reviews/{reviewId} {
-        allow get, list: if true;
         allow create: if isSignedIn();
         allow update, delete: if isAgentOwner(agentId) || isOwner(resource.data.userId);
       }
@@ -154,7 +143,6 @@ service cloud.firestore {
     // Food Orders
     // --------------------------
      match /food_orders/{orderId} {
-      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isVendorOwner(resource.data.vendorId));
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update: if isVendorOwner(resource.data.vendorId);
       allow delete: if isOwner(resource.data.userId);
@@ -165,11 +153,9 @@ service cloud.firestore {
     // --------------------------
     match /chats/{chatId} {
       allow create: if isSignedIn();
-      allow get, list: if isSignedIn() && request.auth.uid in resource.data.participants;
-
+      
       match /messages/{messageId} {
         allow create: if isSignedIn() && request.resource.data.senderId == request.auth.uid;
-        allow read, list: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
         allow update, delete: if isSignedIn() && request.auth.uid == resource.data.senderId;
       }
     }
@@ -178,17 +164,8 @@ service cloud.firestore {
     // REVIEWS
     // --------------------------
     match /reviews/{reviewId} {
-      allow get, list: if true;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update, delete: if isSignedIn() && request.auth.uid == resource.data.userId;
     }
-
-    // --------------------------
-    // OFFERS / PROMOS
-    // --------------------------
-    match /offers/{offerId} {
-      allow get, list: if true;
-    }
-
   }
 }
