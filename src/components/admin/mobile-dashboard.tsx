@@ -21,13 +21,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, collectionGroup, query, where } from 'firebase/firestore';
+import { useUser, useCollection, useFirestore, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
+import { collection, collectionGroup, query, where, doc } from 'firebase/firestore';
 import { Badge } from '@/components/ui/badge';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import DispatchPanel from '@/components/admin/dispatch-panel';
 import LoadingSpinner from '../loading-spinner';
 import ActivityFeed from './activity-feed';
+import { useToast } from '@/hooks/use-toast';
+import { formatDistanceToNow } from 'date-fns';
 
 type Ride = {
   id: string;
@@ -35,11 +37,19 @@ type Ride = {
   status: string;
 };
 
+type PendingPartner = {
+    id: string;
+    type: 'Driver' | 'Agent' | 'Vendor';
+    name: string;
+    createdAt?: { toDate: () => Date };
+};
 
 const MobileAdminDashboard = () => {
     const { user, isUserLoading: isAuthLoading } = useUser();
     const firestore = useFirestore();
+    const { toast } = useToast();
 
+    // --- Data for Stats Cards ---
     const usersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'users'));
@@ -54,10 +64,18 @@ const MobileAdminDashboard = () => {
         if (!firestore) return null;
         return query(collectionGroup(firestore, 'rides'), where('status', 'in', ['requested', 'accepted', 'in_progress']));
     }, [firestore]);
+    
+    // --- Data for Pending Approvals ---
+    const pendingDriversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers'), where('status', '==', 'pending_approval')) : null, [firestore]);
+    const pendingAgentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents'), where('status', '==', 'pending_approval')) : null, [firestore]);
+    // Add more queries here for vendors, handymen etc. as needed
 
     const { data: users, isLoading: areUsersLoading } = useCollection(usersQuery);
     const { data: completedRides, isLoading: areRidesLoading } = useCollection<Ride>(completedRidesQuery);
     const { data: activeRides, isLoading: areActiveRidesLoading } = useCollection<Ride>(activeRidesQuery);
+    const { data: pendingDrivers, isLoading: driversPendingLoading } = useCollection(pendingDriversQuery);
+    const { data: pendingAgents, isLoading: agentsPendingLoading } = useCollection(pendingAgentsQuery);
+
 
     const { totalRevenue, totalUsers, totalActiveRides } = useMemo(() => {
         const revenue = completedRides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
@@ -68,17 +86,34 @@ const MobileAdminDashboard = () => {
         };
     }, [completedRides, users, activeRides]);
 
-    const isLoading = isAuthLoading || areUsersLoading || areRidesLoading || areActiveRidesLoading;
+    const pendingApprovals: PendingPartner[] = useMemo(() => {
+        const drivers = pendingDrivers?.map(d => ({ id: d.id, type: 'Driver', name: `${d.firstName} ${d.lastName}`, createdAt: d.createdAt })) || [];
+        const agents = pendingAgents?.map(a => ({ id: a.id, type: 'Agent', name: `${a.firstName} ${a.lastName}`, createdAt: a.createdAt })) || [];
+        return [...drivers, ...agents].sort((a,b) => (b.createdAt?.toDate()?.getTime() || 0) - (a.createdAt?.toDate()?.getTime() || 0));
+    }, [pendingDrivers, pendingAgents]);
+
+    const handleApprove = (partner: PendingPartner) => {
+        if (!firestore) return;
+        
+        let collectionName: 'drivers' | 'agents' = 'drivers';
+        if (partner.type === 'Agent') {
+            collectionName = 'agents';
+        }
+
+        const partnerRef = doc(firestore, collectionName, partner.id);
+        setDocumentNonBlocking(partnerRef, { status: 'offline', isVerified: true }, { merge: true });
+        
+        toast({
+            title: `${partner.type} Approved!`,
+            description: `${partner.name} is now a verified partner.`,
+        });
+    };
+    
+    const isLoading = isAuthLoading || areUsersLoading || areRidesLoading || areActiveRidesLoading || driversPendingLoading || agentsPendingLoading;
 
     if (isLoading) {
         return <LoadingSpinner />;
     }
-
-    const pendingApprovals = [
-        { name: 'D. Johnson', type: 'License Renewal', time: '2h ago' },
-        { name: 'M. Kova', type: 'Vehicle Insp.', time: '5h ago' },
-        { name: 'A. Smith', type: 'Profile Edit', time: '1d ago' },
-    ];
     
     return (
         <div className="w-full max-w-md mx-auto font-display bg-background">
@@ -180,7 +215,7 @@ const MobileAdminDashboard = () => {
                 </div>
 
                 <div className="mt-6 px-5">
-                     <details className="group bg-card-dark rounded-2xl border border-card-border overflow-hidden shadow-sm">
+                     <details className="group bg-card-dark rounded-2xl border border-card-border overflow-hidden shadow-sm" open={pendingApprovals.length > 0}>
                         <summary className="flex items-center justify-between p-4 cursor-pointer active:bg-white/5 transition-colors">
                             <div className="flex items-center gap-3">
                                 <div className="flex items-center justify-center size-8 rounded-full bg-orange-500/10 text-orange-500"><Clock/></div>
@@ -189,28 +224,32 @@ const MobileAdminDashboard = () => {
                             <ChevronDown className="text-gray-400 group-open:rotate-180 transition-transform" />
                         </summary>
                          <div className="border-t border-card-border">
-                            <div className="overflow-x-auto no-scrollbar">
-                               <table className="w-full text-left text-sm whitespace-nowrap">
-                                    <thead className="bg-black/20 text-xs font-semibold text-gray-400 uppercase tracking-wide">
-                                        <tr>
-                                            <th className="px-4 py-3">Driver</th>
-                                            <th className="px-4 py-3">Type</th>
-                                            <th className="px-4 py-3 text-right">Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-card-border">
-                                        {pendingApprovals.map(item => (
-                                            <tr key={item.name}>
-                                                <td className="px-4 py-3 font-medium text-white">{item.name}</td>
-                                                <td className="px-4 py-3 text-gray-500">{item.type}</td>
-                                                <td className="px-4 py-3 text-right">
-                                                    <button className="text-primary font-bold text-xs bg-primary/10 px-3 py-1.5 rounded-full">Review</button>
-                                                </td>
+                             {pendingApprovals.length > 0 ? (
+                                <div className="overflow-x-auto no-scrollbar">
+                                <table className="w-full text-left text-sm whitespace-nowrap">
+                                        <thead className="bg-black/20 text-xs font-semibold text-gray-400 uppercase tracking-wide">
+                                            <tr>
+                                                <th className="px-4 py-3">Partner</th>
+                                                <th className="px-4 py-3">Type</th>
+                                                <th className="px-4 py-3 text-right">Action</th>
                                             </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                                        </thead>
+                                        <tbody className="divide-y divide-card-border">
+                                            {pendingApprovals.map(item => (
+                                                <tr key={item.id}>
+                                                    <td className="px-4 py-3 font-medium text-white">{item.name}</td>
+                                                    <td className="px-4 py-3 text-gray-500">{item.type}</td>
+                                                    <td className="px-4 py-3 text-right">
+                                                        <Button size="sm" variant="secondary" onClick={() => handleApprove(item)}>Approve</Button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                             ) : (
+                                <p className="text-center text-gray-500 p-6">No pending approvals.</p>
+                             )}
                         </div>
                     </details>
                 </div>
@@ -243,5 +282,3 @@ const MobileAdminDashboard = () => {
 };
 
 export default MobileAdminDashboard;
-
-    
