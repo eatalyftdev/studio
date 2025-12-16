@@ -15,8 +15,12 @@ import { Input } from '@/components/ui/input';
 import Image from 'next/image';
 
 type UserProfile = {
-  walletBalance: number;
+  walletBalance?: number;
 };
+
+type WalletData = {
+    balance: number;
+}
 
 type Transaction = {
     id: string;
@@ -41,20 +45,20 @@ export default function WalletPage() {
   const router = useRouter();
   const firestore = useFirestore();
 
-  const userRef = useMemoFirebase(() => {
+  const walletRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return doc(firestore, `users/${user.uid}`);
+    return doc(firestore, 'wallets', user.uid);
   }, [firestore, user]);
   
   const transactionsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, `users/${user.uid}/transactions`), orderBy('transactionDate', 'desc'), limit(4));
+    return query(collection(firestore, `wallets/${user.uid}/transactions`), orderBy('timestamp', 'desc'), limit(4));
   }, [firestore, user]);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userRef);
+  const { data: walletData, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
 
-  if (isUserLoading || isProfileLoading) {
+  if (isUserLoading || isWalletLoading) {
     return <LoadingSpinner />;
   }
 
@@ -87,7 +91,7 @@ export default function WalletPage() {
         <div className="relative flex flex-col items-center pt-6 pb-8 px-4">
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-64 bg-primary/20 rounded-full blur-[80px] -z-10 pointer-events-none"></div>
             <span className="text-muted-foreground text-sm font-medium tracking-wide mb-1">Total Balance</span>
-            <h1 className="tracking-tighter text-[42px] font-extrabold leading-tight">₣{userProfile?.walletBalance?.toFixed(2) ?? '0.00'}</h1>
+            <h1 className="tracking-tighter text-[42px] font-extrabold leading-tight">₣{walletData?.balance?.toFixed(2) ?? '0.00'}</h1>
             <div className="flex items-center gap-2 mt-2 bg-green-500/10 px-3 py-1 rounded-full">
                 <TrendingUp className="text-green-400 h-4 w-4" />
                 <span className="text-green-400 text-xs font-bold">+2.5% this week</span>

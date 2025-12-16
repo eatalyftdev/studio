@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, sendEmailVerification, FacebookAuthProvider, OAuthProvider, User } from 'firebase/auth';
-import { doc, setDoc, writeBatch, collection, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, writeBatch, collection, serverTimestamp, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { AuthForm } from '@/components/auth-form';
@@ -15,6 +15,7 @@ import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/comp
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, Mail, User as UserIcon, Phone } from 'lucide-react';
+import { ensureWallet } from '@/lib/wallets';
 
 const formSchema = z
   .object({
@@ -63,10 +64,14 @@ export default function SignupPage() {
   const saveUserToFirestore = async (user: User, additionalData: { [key: string]: any } = {}) => {
     if (!firestore) return;
     
+    const userRef = doc(firestore, 'users', user.uid);
+    const userSnap = await getDoc(userRef);
+
+    if (userSnap.exists()) return; // Don't overwrite existing user data on social sign-in
+
     const batch = writeBatch(firestore);
 
     // 1. Create the main user document
-    const userRef = doc(firestore, 'users', user.uid);
     const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
     const lastName = lastNameParts.join(' ');
     
@@ -76,23 +81,20 @@ export default function SignupPage() {
       lastName: additionalData.lastName || lastName || '',
       email: user.email,
       phoneNumber: additionalData.phoneNumber || user.phoneNumber || '',
-      walletBalance: 0,
-      points: 0,
       createdAt: serverTimestamp(),
     };
-    batch.set(userRef, userData, { merge: true });
+    batch.set(userRef, userData);
 
-    // 2. Create placeholder documents in subcollections to initialize them
-    const ridesRef = doc(collection(userRef, 'rides'), '_init');
-    const foodOrdersRef = doc(collection(userRef, 'food_orders'), '_init');
-    const busBookingsRef = doc(collection(userRef, 'bus_bookings'), '_init');
-    const transactionsRef = doc(collection(userRef, 'transactions'), '_init');
-    
-    const initData = { init: true, createdAt: serverTimestamp() };
-    batch.set(ridesRef, initData);
-    batch.set(foodOrdersRef, initData);
-    batch.set(busBookingsRef, initData);
-    batch.set(transactionsRef, initData);
+    // 2. Initialize wallet
+    const walletRef = doc(firestore, 'wallets', user.uid);
+    const walletData = {
+        ownerId: user.uid,
+        balance: 0,
+        currency: "XAF",
+        role: 'user',
+        createdAt: serverTimestamp(),
+    };
+    batch.set(walletRef, walletData);
 
     // 3. Commit the batch
     await batch.commit();
@@ -128,14 +130,13 @@ export default function SignupPage() {
   };
 
   const handleSocialSignIn = async (provider: GoogleAuthProvider | FacebookAuthProvider | OAuthProvider) => {
-    if (!auth) return;
+    if (!auth || !firestore) return;
     try {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
       await saveUserToFirestore(user);
+      await ensureWallet(firestore, user.uid, 'user');
       
-      // Social providers usually give verified emails. We can trust them and proceed.
-      // This avoids sending users to the verify-email page unnecessarily.
       router.push('/dashboard');
 
     } catch (error: any) {

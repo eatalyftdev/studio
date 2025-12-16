@@ -16,6 +16,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import Link from 'next/link';
 import { ArrowLeft, Badge, Mail, User, Phone, Pin, Car } from 'lucide-react';
 import LoadingSpinner from '@/components/loading-spinner';
+import { ensureWallet } from '@/lib/wallets';
 
 const formSchema = z.object({
   fullName: z.string().min(3, 'Full name is required'),
@@ -86,9 +87,11 @@ function DriverRegistrationForm() {
                 rating: 0,
                 totalTrips: 0,
                 isVerified: false,
-                walletBalance: 0,
             };
             await setDoc(driverRef, driverData);
+            
+            // 4. Ensure wallet exists
+            await ensureWallet(firestore, user.uid, 'driver');
             
             toast({
                 title: 'Registration Successful!',

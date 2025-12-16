@@ -16,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import Link from 'next/link';
 import { ArrowLeft, Building, Mail, User, Phone, MapPin } from 'lucide-react';
+import { ensureWallet } from '@/lib/wallets';
 
 const formSchema = z.object({
   ownerName: z.string().min(3, 'Owner name is required'),
@@ -81,7 +82,6 @@ export default function VendorSignupPage() {
         status: 'pending_approval',
         isOpen: true,
         isVerified: false,
-        walletBalance: 0,
         cuisine: [],
         description: "",
         slogan: "",
@@ -89,6 +89,9 @@ export default function VendorSignupPage() {
         createdAt: serverTimestamp(),
       };
       batch.set(vendorRef, vendorData);
+      
+      // 4. Ensure Wallet exists
+      await ensureWallet(firestore, user.uid, 'vendor');
 
       // Create placeholder documents in subcollections to ensure they exist
       const initData = { init: true, createdAt: serverTimestamp() };
@@ -98,7 +101,6 @@ export default function VendorSignupPage() {
       batch.set(doc(collection(vendorRef, 'payouts')), payoutInitData);
       batch.set(doc(collection(vendorRef, 'reviews')), initData);
       batch.set(doc(collection(vendorRef, 'menu')), initData);
-
 
       await batch.commit();
       
@@ -195,5 +197,3 @@ export default function VendorSignupPage() {
     </div>
   );
 }
-
-    

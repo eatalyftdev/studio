@@ -16,6 +16,7 @@ import { doc, collection, writeBatch, serverTimestamp } from 'firebase/firestore
 import { useToast } from '@/hooks/use-toast';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Suspense } from 'react';
+import { addDoc } from 'firebase/firestore';
 
 type CartItem = {
     id: string;
@@ -24,8 +25,8 @@ type CartItem = {
     quantity: number;
 };
 
-type UserProfile = {
-  walletBalance: number;
+type WalletData = {
+  balance: number;
 };
 
 type SystemSettings = {
@@ -56,9 +57,9 @@ function CheckoutFlow() {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('eatapay');
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const userRef = useMemoFirebase(() => {
+  const walletRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return doc(firestore, `users/${user.uid}`);
+    return doc(firestore, `wallets/${user.uid}`);
   }, [firestore, user]);
   
   const settingsRef = useMemoFirebase(() => {
@@ -66,7 +67,7 @@ function CheckoutFlow() {
     return doc(firestore, 'settings', 'global');
     }, [firestore]);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userRef);
+  const { data: walletData, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
   const { data: systemSettings, isLoading: areSettingsLoading } = useDoc<SystemSettings>(settingsRef);
 
   useEffect(() => {
@@ -97,12 +98,12 @@ function CheckoutFlow() {
   const totalAmount = subtotal + serviceFee + deliveryFee - discount;
 
   const handlePayment = async () => {
-     if (!user || !firestore || !userProfile) {
+     if (!user || !firestore || !walletData) {
         toast({ title: "Error", description: "You must be logged in to complete the payment.", variant: 'destructive'});
         return;
     }
 
-    if (userProfile.walletBalance < totalAmount) {
+    if (walletData.balance < totalAmount) {
         toast({ title: "Insufficient Balance", description: "Please top up your EataPay wallet.", variant: 'destructive'});
         return;
     }
@@ -113,19 +114,18 @@ function CheckoutFlow() {
         const batch = writeBatch(firestore);
         
         // 1. Deduct from user's wallet
-        const userDocRef = doc(firestore, 'users', user.uid);
-        const newBalance = userProfile.walletBalance - totalAmount;
-        batch.update(userDocRef, { walletBalance: newBalance });
+        const newBalance = walletData.balance - totalAmount;
+        batch.update(walletRef, { balance: newBalance });
 
         // 2. Create a transaction record
-        const transactionRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
+        const transactionRef = doc(collection(firestore, 'wallets', user.uid, 'transactions'));
         const transactionData = {
             id: transactionRef.id,
             amount: totalAmount,
             type: 'debit',
             status: 'completed',
             details: `Payment for ${serviceType}`,
-            transactionDate: serverTimestamp(),
+            timestamp: serverTimestamp(),
             items: cart.length > 0 ? cart : null,
             fees: {
                 subtotal: subtotal,
@@ -138,7 +138,18 @@ function CheckoutFlow() {
 
         // 3. Create the actual order/ride/job document
         // This part would be more specific based on `serviceType`
-        // For now, we'll just log the transaction.
+        if (serviceType === 'Food Order' && cart.length > 0) {
+            const orderData = {
+                userId: user.uid,
+                vendorId: searchParams.get('vendorId'), // Assuming vendorId is passed in query
+                items: cart,
+                totalAmount: totalAmount,
+                status: 'pending',
+                orderDate: serverTimestamp(),
+                deliveryAddress: '123 Main St, Douala', // Placeholder
+            };
+            await addDoc(collection(firestore, 'food_orders'), orderData);
+        }
 
         await batch.commit();
         
@@ -153,7 +164,7 @@ function CheckoutFlow() {
   };
 
 
-  if (isUserLoading || isProfileLoading || areSettingsLoading) {
+  if (isUserLoading || isWalletLoading || areSettingsLoading) {
     return null;
   }
 
@@ -211,7 +222,7 @@ function CheckoutFlow() {
                     <div>
                         <p className={cn("text-xs", selectedPaymentMethod === method.id ? 'text-white/80' : 'text-muted-foreground')}>{method.id === 'eatapay' ? 'Balance' : 'Linked'}</p>
                         <p className={cn("text-lg font-bold", selectedPaymentMethod === method.id && 'text-white')}>
-                            {method.id === 'eatapay' ? `₣${userProfile?.walletBalance.toFixed(2)}` : method.description}
+                            {method.id === 'eatapay' ? `₣${walletData?.balance.toFixed(2)}` : method.description}
                         </p>
                     </div>
                      {selectedPaymentMethod === method.id && (

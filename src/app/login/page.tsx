@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Mail, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
+import { ensureWallet } from '@/lib/wallets';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -56,6 +57,7 @@ export default function LoginPage() {
     const adminDocRef = doc(firestore, 'admins', user.uid);
     const adminDocSnap = await getDoc(adminDocRef);
     if (adminDocSnap.exists()) {
+      await ensureWallet(firestore, user.uid, 'admin');
       router.replace('/admin/dashboard');
       return;
     }
@@ -63,6 +65,7 @@ export default function LoginPage() {
     const agentDocRef = doc(firestore, 'agents', user.uid);
     const agentDocSnap = await getDoc(agentDocRef);
     if (agentDocSnap.exists()) {
+      await ensureWallet(firestore, user.uid, 'agent');
       router.replace('/agent/dashboard');
       return;
     }
@@ -70,11 +73,13 @@ export default function LoginPage() {
     const vendorDocRef = doc(firestore, 'vendors', user.uid);
     const vendorDocSnap = await getDoc(vendorDocRef);
     if (vendorDocSnap.exists()) {
+      await ensureWallet(firestore, user.uid, 'vendor');
       router.replace('/vendor/dashboard');
       return;
     }
 
     // Default to standard user dashboard
+    await ensureWallet(firestore, user.uid, 'user');
     router.replace('/dashboard');
   };
 
@@ -245,5 +250,3 @@ export default function LoginPage() {
     />
   );
 }
-
-    
