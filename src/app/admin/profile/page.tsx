@@ -94,6 +94,19 @@ export default function AdminProfilePage() {
         toast({ variant: 'destructive', title: 'Error updating password', description: 'Please log out and log back in to change your password.' });
     }
   };
+  
+  const handleBiometricToggle = (enabled: boolean) => {
+    if (enabled) {
+      toast({
+        title: 'Biometric Login Enabled (Simulated)',
+        description: 'In a real app, this would prompt for device biometrics to register for future logins.',
+      });
+    } else {
+      toast({
+        title: 'Biometric Login Disabled',
+      });
+    }
+  };
 
   const handleLogout = async () => {
     if (auth) {
@@ -118,7 +131,6 @@ export default function AdminProfilePage() {
     <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 bg-background text-foreground">
       <div className="flex items-center justify-between">
         <h2 className="text-3xl font-bold tracking-tight">Admin Profile</h2>
-        <Button variant="outline" disabled>Edit Profile</Button>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -255,7 +267,7 @@ export default function AdminProfilePage() {
                         </div>
                         <span className="font-medium text-base">Biometric Login</span>
                     </div>
-                    <Switch disabled />
+                    <Switch onCheckedChange={handleBiometricToggle} />
                 </div>
               </CardContent>
             </Card>
