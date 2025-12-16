@@ -1,5 +1,7 @@
+
 'use client';
 
+import React, { useMemo } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis } from 'recharts';
 import {
   Card,
@@ -31,6 +33,8 @@ import {
   Users,
 } from 'lucide-react';
 import DispatchPanel from '@/components/admin/dispatch-panel';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, collectionGroup, query, where } from 'firebase/firestore';
 
 const chartData = [
   { month: 'January', desktop: 186, mobile: 80 },
@@ -59,13 +63,47 @@ const recentOrders = [
     { id: 'ORD004', user: 'Alice Brown', amount: 450, status: 'Pending', service: 'Parcel' },
 ];
 
-export default function DesktopAdminDashboard() {
-  const { isAdmin, isLoading } = useAdmin();
+type Ride = {
+  id: string;
+  fare: number;
+  status: string;
+};
 
-  if (isLoading) {
+export default function DesktopAdminDashboard() {
+  const { isAdmin, isLoading: isAdminLoading } = useAdmin();
+  const firestore = useFirestore();
+
+  const usersQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'users'));
+  }, [firestore]);
+  
+  const ridesQuery = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return query(collectionGroup(firestore, 'rides'), where('status', '==', 'completed'));
+  }, [firestore]);
+
+  const ordersQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collectionGroup(firestore, 'food_orders'));
+  }, [firestore]);
+
+
+  const { data: users, isLoading: areUsersLoading } = useCollection(usersQuery);
+  const { data: rides, isLoading: areRidesLoading } = useCollection<Ride>(ridesQuery);
+  const { data: orders, isLoading: areOrdersLoading } = useCollection(ordersQuery);
+
+  const totalRevenue = useMemo(() => {
+      return rides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
+  }, [rides]);
+
+  const totalUsers = users?.length || 0;
+  const totalOrders = orders?.filter(o => o.id !== '_init').length || 0;
+
+  if (isAdminLoading || areUsersLoading || areRidesLoading || areOrdersLoading) {
     return (
       <div className="flex h-full items-center justify-center">
-        <p>Loading...</p>
+        <p>Loading Dashboard...</p>
       </div>
     );
   }
@@ -89,9 +127,9 @@ export default function DesktopAdminDashboard() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">₣45,231.89</div>
+            <div className="text-2xl font-bold">₣{totalRevenue.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground">
-              +20.1% from last month
+              From all completed rides
             </p>
           </CardContent>
         </Card>
@@ -101,9 +139,9 @@ export default function DesktopAdminDashboard() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">+2350</div>
+            <div className="text-2xl font-bold">+{totalUsers}</div>
             <p className="text-xs text-muted-foreground">
-              +180.1% from last month
+              Registered users on the platform
             </p>
           </CardContent>
         </Card>
@@ -113,8 +151,10 @@ export default function DesktopAdminDashboard() {
             <ShoppingCart className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">+12,234</div>
-            <p className="text-xs text-muted-foreground">+19% from last month</p>
+            <div className="text-2xl font-bold">+{totalOrders}</div>
+            <p className="text-xs text-muted-foreground">
+              Across all vendors
+            </p>
           </CardContent>
         </Card>
         <Card>
