@@ -1,25 +1,27 @@
 
 'use client';
 
-import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import BottomNav from '@/components/bottom-nav';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { LogOut, ChevronRight, User as UserIcon, History, Settings, LifeBuoy, Wallet, Star, Verified, CreditCard, Map, Badge, Bell, Moon, ArrowLeft, Sun } from 'lucide-react';
+import { LogOut, ChevronRight, User as UserIcon, History, Settings, LifeBuoy, Wallet, Star, CreditCard, Map, Badge, Bell, Moon, ArrowLeft, Sun, Car } from 'lucide-react';
 import Link from 'next/link';
-import { doc } from 'firebase/firestore';
+import { doc, collection, query } from 'firebase/firestore';
 import { Switch } from '@/components/ui/switch';
 import { useState, useEffect } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
+import { Ride } from '@/lib/types';
 
 type UserProfile = {
   wallet: {
     balance?: number;
     points?: number;
   };
+  isVerified?: boolean; // Assuming a verification status might exist
 };
 
 export default function ProfilePage() {
@@ -34,7 +36,14 @@ export default function ProfilePage() {
     return doc(firestore, `users/${user.uid}`);
   }, [firestore, user]);
 
+  const ridesQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, `users/${user.uid}/rides`));
+  }, [firestore, user]);
+
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+  const { data: rides, isLoading: areRidesLoading } = useCollection<Ride>(ridesQuery);
+  const totalRides = rides ? rides.filter(r => r.id !== '_init').length : 0;
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -43,7 +52,6 @@ export default function ProfilePage() {
   }, [isUserLoading, user, router]);
 
   useEffect(() => {
-    // Check initial theme from localStorage or system preference
     const isDark = document.documentElement.classList.contains('dark');
     setIsDarkTheme(isDark);
   }, []);
@@ -67,7 +75,7 @@ export default function ProfilePage() {
     }
   };
 
-  if (isUserLoading || isProfileLoading || !user) {
+  if (isUserLoading || isProfileLoading || areRidesLoading || !user) {
     return <LoadingSpinner />;
   }
 
@@ -117,10 +125,12 @@ export default function ProfilePage() {
             </div>
             <div className="flex flex-col items-center justify-center gap-1 mb-6">
                 <h1 className="text-2xl font-bold">{user.displayName}</h1>
-                <div className="flex items-center gap-2 bg-secondary px-3 py-1 rounded-full">
-                    <Verified className="h-4 w-4 text-primary" />
-                    <p className="text-muted-foreground text-sm font-medium">Gold Member • 4.9 ★</p>
-                </div>
+                {userProfile?.isVerified && (
+                  <div className="flex items-center gap-2 bg-secondary px-3 py-1 rounded-full">
+                      <Star className="h-4 w-4 text-primary" />
+                      <p className="text-muted-foreground text-sm font-medium">Gold Member • 4.9 ★</p>
+                  </div>
+                )}
             </div>
             <Button className="w-full" asChild>
                 <Link href="/profile/edit">Edit Profile</Link>
@@ -130,8 +140,8 @@ export default function ProfilePage() {
           <section className="px-4 mb-8">
             <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
                 <Card className="flex-1 min-w-[100px] flex flex-col gap-1 p-4 items-center text-center">
-                    <div className="p-2 bg-primary/10 rounded-full mb-1 text-primary"><History className="h-6 w-6"/></div>
-                    <p className="text-2xl font-bold">342</p>
+                    <div className="p-2 bg-primary/10 rounded-full mb-1 text-primary"><Car className="h-6 w-6"/></div>
+                    <p className="text-2xl font-bold">{totalRides}</p>
                     <p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">Total Rides</p>
                 </Card>
                 <Card className="flex-1 min-w-[100px] flex flex-col gap-1 p-4 items-center text-center">

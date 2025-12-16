@@ -8,6 +8,15 @@ export type User = {
     paymentHistoryIds?: string[];
 };
 
+export type Ride = {
+    id: string;
+    pickupLocation: string;
+    dropoffLocation: string;
+    fare: number;
+    createdAt: any;
+    status: string;
+};
+
 export type Vendor = {
     id: string;
     name: string;

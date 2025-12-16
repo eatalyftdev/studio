@@ -30,7 +30,7 @@ export function WalletCard({ walletBalance, points }: WalletCardProps) {
                 <div className="flex justify-between items-start">
                     <div className="flex flex-col">
                         <span className="text-muted-foreground text-xs font-medium uppercase tracking-widest mb-1">Total Balance</span>
-                        <h3 className="text-white text-3xl font-bold tracking-tight">₣{walletBalance?.toFixed(2) || '0.00'}</h3>
+                        <h3 className="text-white text-3xl font-bold tracking-tight">₣{walletBalance?.toFixed(2) ?? '0.00'}</h3>
                     </div>
                     <div className="bg-white/10 backdrop-blur-sm px-3 py-1 rounded-lg border border-white/10 flex items-center gap-2">
                         <Star className="h-4 w-4 text-yellow-400" />
@@ -51,5 +51,3 @@ export function WalletCard({ walletBalance, points }: WalletCardProps) {
         </section>
     );
 }
-
-    

@@ -1,8 +1,7 @@
 
 'use client';
 
-import { useUser, useDoc, useCollection } from '@/firebase';
-import { useFirestore, useMemoFirebase } from '@/firebase/provider';
+import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
@@ -18,6 +17,8 @@ type UserProfile = {
   wallet: {
     balance: number;
   };
+  displayName?: string;
+  photoURL?: string;
 };
 
 type Transaction = {
