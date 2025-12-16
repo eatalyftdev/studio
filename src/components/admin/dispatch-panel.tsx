@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Car, Package, Utensils, Wrench, Clock, AlertCircle, Wifi, WifiOff, User } from 'lucide-react';
 import DriverMap from './driver-map';
 import { Badge } from '../ui/badge';
-import React from 'react';
+import React, { useMemo } from 'react';
 
 type DispatchItem = {
     id: string;
