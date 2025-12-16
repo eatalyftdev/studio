@@ -19,6 +19,8 @@ import {
   Package,
   Wrench,
   ShoppingCart,
+  Truck,
+  BedDouble,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -53,25 +55,13 @@ const MobileAdminDashboard = () => {
     const { toast } = useToast();
 
     // --- Data for Stats Cards ---
-    const usersQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'users'));
-    }, [firestore]);
-
-    const completedRidesQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collectionGroup(firestore, 'rides'), where('status', '==', 'completed'));
-    }, [firestore]);
-
-    const activeRidesQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collectionGroup(firestore, 'rides'), where('status', 'in', ['requested', 'accepted', 'in_progress']));
-    }, [firestore]);
-    
-    const vendorsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'vendors'));
-      }, [firestore]);
+    const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users')) : null, [firestore]);
+    const completedRidesQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'rides'), where('status', '==', 'completed')) : null, [firestore]);
+    const activeRidesQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'rides'), where('status', 'in', ['requested', 'accepted', 'in_progress'])) : null, [firestore]);
+    const vendorsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'vendors')) : null, [firestore]);
+    const agentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents')) : null, [firestore]);
+    const handymenQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'handymen')) : null, [firestore]);
+    const hotelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'hotels')) : null, [firestore]); // Assuming a 'hotels' collection
 
     // --- Data for Pending Approvals ---
     const pendingDriversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers'), where('status', '==', 'pending_approval')) : null, [firestore]);
@@ -82,20 +72,27 @@ const MobileAdminDashboard = () => {
     const { data: completedRides, isLoading: areRidesLoading } = useCollection<Ride>(completedRidesQuery);
     const { data: activeRides, isLoading: areActiveRidesLoading } = useCollection<Ride>(activeRidesQuery);
     const { data: vendors, isLoading: areVendorsLoading } = useCollection(vendorsQuery);
+    const { data: agents, isLoading: areAgentsLoading } = useCollection(agentsQuery);
+    const { data: handymen, isLoading: areHandymenLoading } = useCollection(handymenQuery);
+    const { data: hotels, isLoading: areHotelsLoading } = useCollection(hotelsQuery);
+
     const { data: pendingDrivers, isLoading: driversPendingLoading } = useCollection(pendingDriversQuery);
     const { data: pendingAgents, isLoading: agentsPendingLoading } = useCollection(pendingAgentsQuery);
     const { data: pendingVendors, isLoading: vendorsPendingLoading } = useCollection(pendingVendorsQuery);
 
 
-    const { totalRevenue, totalUsers, totalActiveRides, totalVendors } = useMemo(() => {
+    const { totalRevenue, totalUsers, totalActiveRides, totalVendors, totalAgents, totalHandymen, totalHotels } = useMemo(() => {
         const revenue = completedRides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
         return {
             totalRevenue: revenue,
             totalUsers: users?.length || 0,
             totalActiveRides: activeRides?.length || 0,
             totalVendors: vendors?.filter(v => v.id !== '_init').length || 0,
+            totalAgents: agents?.filter(a => a.id !== '_init').length || 0,
+            totalHandymen: handymen?.filter(h => h.id !== '_init').length || 0,
+            totalHotels: hotels?.length || 0,
         };
-    }, [completedRides, users, activeRides, vendors]);
+    }, [completedRides, users, activeRides, vendors, agents, handymen, hotels]);
 
     const pendingApprovals: PendingPartner[] = useMemo(() => {
         const drivers = pendingDrivers?.map(d => ({ id: d.id, type: 'Driver' as const, name: `${d.firstName} ${d.lastName}`, createdAt: d.createdAt })) || [];
@@ -107,7 +104,7 @@ const MobileAdminDashboard = () => {
     const handleApprove = (partner: PendingPartner) => {
         if (!firestore) return;
         
-        let collectionName: 'drivers' | 'agents' | 'vendors';
+        let collectionName: 'drivers' | 'agents' | 'vendors' | 'handymen';
         let newStatus: string;
 
         switch(partner.type) {
@@ -122,6 +119,10 @@ const MobileAdminDashboard = () => {
             case 'Vendor':
                 collectionName = 'vendors';
                 newStatus = 'active'; 
+                break;
+            case 'Handyman':
+                collectionName = 'handymen';
+                newStatus = 'available';
                 break;
             default:
                 toast({
@@ -141,7 +142,7 @@ const MobileAdminDashboard = () => {
         });
     };
     
-    const isLoading = isAuthLoading || areUsersLoading || areRidesLoading || areActiveRidesLoading || driversPendingLoading || agentsPendingLoading || vendorsPendingLoading || areVendorsLoading;
+    const isLoading = isAuthLoading || areUsersLoading || areRidesLoading || areActiveRidesLoading || driversPendingLoading || agentsPendingLoading || vendorsPendingLoading || areVendorsLoading || areAgentsLoading || areHandymenLoading || areHotelsLoading;
 
     if (isLoading) {
         return <LoadingSpinner />;
@@ -223,6 +224,15 @@ const MobileAdminDashboard = () => {
                             <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalUsers.toLocaleString()}</p>
                         </div>
                     </div>
+                    <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
+                        <div className="flex justify-between items-start">
+                            <div className="p-2 rounded-xl bg-red-500/10 text-red-500 ring-1 ring-red-500/20"><Truck /></div>
+                        </div>
+                        <div>
+                            <span className="text-sm font-medium text-gray-400">Total Agents</span>
+                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalAgents.toLocaleString()}</p>
+                        </div>
+                    </div>
                      <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
                         <div className="flex justify-between items-start">
                             <div className="p-2 rounded-xl bg-orange-500/10 text-orange-500 ring-1 ring-orange-500/20"><Car /></div>
@@ -240,6 +250,24 @@ const MobileAdminDashboard = () => {
                         <div>
                             <span className="text-sm font-medium text-gray-400">Total Vendors</span>
                             <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalVendors.toLocaleString()}</p>
+                        </div>
+                    </div>
+                     <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
+                        <div className="flex justify-between items-start">
+                            <div className="p-2 rounded-xl bg-yellow-500/10 text-yellow-500 ring-1 ring-yellow-500/20"><Wrench /></div>
+                        </div>
+                        <div>
+                            <span className="text-sm font-medium text-gray-400">Handymen</span>
+                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalHandymen.toLocaleString()}</p>
+                        </div>
+                    </div>
+                     <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
+                        <div className="flex justify-between items-start">
+                            <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500 ring-1 ring-indigo-500/20"><BedDouble /></div>
+                        </div>
+                        <div>
+                            <span className="text-sm font-medium text-gray-400">Hotels</span>
+                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalHotels.toLocaleString()}</p>
                         </div>
                     </div>
                 </div>
@@ -323,3 +351,5 @@ const MobileAdminDashboard = () => {
 };
 
 export default MobileAdminDashboard;
+
+    
