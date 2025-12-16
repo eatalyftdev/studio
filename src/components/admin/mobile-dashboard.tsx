@@ -3,6 +3,12 @@
 
 import React, { useMemo } from 'react';
 import {
+  AreaChart,
+  Area,
+  XAxis,
+  CartesianGrid
+} from 'recharts';
+import {
   Bell,
   Search,
   SlidersHorizontal,
@@ -34,12 +40,26 @@ import DispatchPanel from '@/components/admin/dispatch-panel';
 import LoadingSpinner from '../loading-spinner';
 import ActivityFeed from './activity-feed';
 import { useToast } from '@/hooks/use-toast';
-import { formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow, format, subDays } from 'date-fns';
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  ChartConfig,
+} from '@/components/ui/chart';
 
 type Ride = {
   id: string;
   fare: number;
   status: string;
+  createdAt: { toDate: () => Date };
+};
+
+type Order = {
+  id: string;
+  totalAmount: number;
+  status: string;
+  orderDate: { toDate: () => Date };
 };
 
 type PendingPartner = {
@@ -49,6 +69,13 @@ type PendingPartner = {
     createdAt?: { toDate: () => Date };
 };
 
+const chartConfig = {
+  sales: {
+    label: "Sales",
+    color: "hsl(var(--primary))",
+  },
+} satisfies ChartConfig;
+
 const MobileAdminDashboard = () => {
     const { user, isUserLoading: isAuthLoading } = useUser();
     const firestore = useFirestore();
@@ -57,11 +84,12 @@ const MobileAdminDashboard = () => {
     // --- Data for Stats Cards ---
     const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users')) : null, [firestore]);
     const completedRidesQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'rides'), where('status', '==', 'completed')) : null, [firestore]);
+    const deliveredOrdersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders'), where('status', '==', 'delivered')) : null, [firestore]);
     const activeRidesQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'rides'), where('status', 'in', ['requested', 'accepted', 'in_progress'])) : null, [firestore]);
     const vendorsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'vendors')) : null, [firestore]);
     const agentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents')) : null, [firestore]);
     const handymenQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'handymen')) : null, [firestore]);
-    const hotelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'hotels')) : null, [firestore]); // Assuming a 'hotels' collection
+    const hotelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'hotels')) : null, [firestore]);
 
     // --- Data for Pending Approvals ---
     const pendingDriversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers'), where('status', '==', 'pending_approval')) : null, [firestore]);
@@ -70,6 +98,7 @@ const MobileAdminDashboard = () => {
 
     const { data: users, isLoading: areUsersLoading } = useCollection(usersQuery);
     const { data: completedRides, isLoading: areRidesLoading } = useCollection<Ride>(completedRidesQuery);
+    const { data: deliveredOrders, isLoading: areDeliveredOrdersLoading } = useCollection<Order>(deliveredOrdersQuery);
     const { data: activeRides, isLoading: areActiveRidesLoading } = useCollection<Ride>(activeRidesQuery);
     const { data: vendors, isLoading: areVendorsLoading } = useCollection(vendorsQuery);
     const { data: agents, isLoading: areAgentsLoading } = useCollection(agentsQuery);
@@ -80,11 +109,11 @@ const MobileAdminDashboard = () => {
     const { data: pendingAgents, isLoading: agentsPendingLoading } = useCollection(pendingAgentsQuery);
     const { data: pendingVendors, isLoading: vendorsPendingLoading } = useCollection(pendingVendorsQuery);
 
-
     const { totalRevenue, totalUsers, totalActiveRides, totalVendors, totalAgents, totalHandymen, totalHotels } = useMemo(() => {
-        const revenue = completedRides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
+        const rideRevenue = completedRides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
+        const orderRevenue = deliveredOrders?.reduce((sum, order) => sum + (order.totalAmount || 0), 0) || 0;
         return {
-            totalRevenue: revenue,
+            totalRevenue: rideRevenue + orderRevenue,
             totalUsers: users?.length || 0,
             totalActiveRides: activeRides?.length || 0,
             totalVendors: vendors?.filter(v => v.id !== '_init').length || 0,
@@ -92,7 +121,32 @@ const MobileAdminDashboard = () => {
             totalHandymen: handymen?.filter(h => h.id !== '_init').length || 0,
             totalHotels: hotels?.length || 0,
         };
-    }, [completedRides, users, activeRides, vendors, agents, handymen, hotels]);
+    }, [completedRides, deliveredOrders, users, activeRides, vendors, agents, handymen, hotels]);
+    
+     const analyticsChartData = useMemo(() => {
+        const combinedTransactions = [
+            ...(completedRides || []).map(r => ({ date: r.createdAt?.toDate(), amount: r.fare })),
+            ...(deliveredOrders || []).map(o => ({ date: o.orderDate?.toDate(), amount: o.totalAmount })),
+        ].filter(t => t.date);
+
+        const salesByDay: { [key: string]: number } = {};
+        const now = new Date();
+        const daysToShow = 7;
+
+        combinedTransactions.forEach(tx => {
+            if (tx.date >= subDays(now, daysToShow - 1)) {
+                const day = format(tx.date, 'eee'); // M, T, W...
+                salesByDay[day] = (salesByDay[day] || 0) + tx.amount;
+            }
+        });
+        
+        return Array.from({ length: 7 }, (_, i) => {
+            const date = subDays(now, 6 - i);
+            const day = format(date, 'eee');
+            return { day, sales: salesByDay[day] || 0 };
+        });
+
+    }, [completedRides, deliveredOrders]);
 
     const pendingApprovals: PendingPartner[] = useMemo(() => {
         const drivers = pendingDrivers?.map(d => ({ id: d.id, type: 'Driver' as const, name: `${d.firstName} ${d.lastName}`, createdAt: d.createdAt })) || [];
@@ -104,7 +158,7 @@ const MobileAdminDashboard = () => {
     const handleApprove = (partner: PendingPartner) => {
         if (!firestore) return;
         
-        let collectionName: 'drivers' | 'agents' | 'vendors' | 'handymen';
+        let collectionName: 'drivers' | 'agents' | 'vendors' | 'handymen' | undefined;
         let newStatus: string;
 
         switch(partner.type) {
@@ -133,6 +187,7 @@ const MobileAdminDashboard = () => {
                 return;
         }
 
+        if (!collectionName) return;
         const partnerRef = doc(firestore, collectionName, partner.id);
         setDocumentNonBlocking(partnerRef, { status: newStatus, isVerified: true }, { merge: true });
         
@@ -142,7 +197,7 @@ const MobileAdminDashboard = () => {
         });
     };
     
-    const isLoading = isAuthLoading || areUsersLoading || areRidesLoading || areActiveRidesLoading || driversPendingLoading || agentsPendingLoading || vendorsPendingLoading || areVendorsLoading || areAgentsLoading || areHandymenLoading || areHotelsLoading;
+    const isLoading = isAuthLoading || areUsersLoading || areRidesLoading || areActiveRidesLoading || driversPendingLoading || agentsPendingLoading || vendorsPendingLoading || areVendorsLoading || areAgentsLoading || areHandymenLoading || areHotelsLoading || areDeliveredOrdersLoading;
 
     if (isLoading) {
         return <LoadingSpinner />;
@@ -272,7 +327,44 @@ const MobileAdminDashboard = () => {
                     </div>
                 </div>
 
-                <div className="mt-4 px-5">
+                 <div className="mt-4 px-5">
+                    <Card className="bg-card-dark rounded-2xl border-card-border shadow-sm">
+                        <CardHeader>
+                            <CardTitle>Analytics (Daily)</CardTitle>
+                        </CardHeader>
+                        <CardContent className="h-[200px] p-0 pr-4">
+                            <ChartContainer config={chartConfig} className="w-full h-full">
+                                <AreaChart
+                                    data={analyticsChartData}
+                                    margin={{ top: 5, right: 0, left: 0, bottom: 0 }}
+                                >
+                                    <defs>
+                                        <linearGradient id="fillSalesMobile" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
+                                            <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.1}/>
+                                        </linearGradient>
+                                    </defs>
+                                    <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-card-border" />
+                                    <XAxis
+                                        dataKey="day"
+                                        tickLine={false}
+                                        axisLine={false}
+                                        tickMargin={8}
+                                        tickFormatter={(value) => value.charAt(0)}
+                                        className="text-xs fill-gray-400"
+                                    />
+                                    <ChartTooltip
+                                        cursor={false}
+                                        content={<ChartTooltipContent indicator="dot" formatter={(value) => `₣${(Number(value) / 1000).toFixed(1)}k`} className="bg-black/80 backdrop-blur-sm" />}
+                                    />
+                                    <Area dataKey="sales" type="monotone" fill="url(#fillSalesMobile)" stroke="hsl(var(--primary))" strokeWidth={2} />
+                                </AreaChart>
+                            </ChartContainer>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                <div className="mt-6 px-5">
                     <Card className="bg-card-dark rounded-2xl border-card-border shadow-sm">
                         <CardHeader>
                             <CardTitle>Live Dispatch Panel</CardTitle>
@@ -351,5 +443,6 @@ const MobileAdminDashboard = () => {
 };
 
 export default MobileAdminDashboard;
+
 
     
