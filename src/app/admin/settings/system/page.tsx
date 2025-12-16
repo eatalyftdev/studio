@@ -6,14 +6,17 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect } from 'react';
+import { AlertTriangle } from 'lucide-react';
 
 type SystemSettings = {
     deliveryFee: number;
+    maintenanceMode?: boolean;
 }
 
 export default function SystemSettingsPage() {
@@ -29,12 +32,13 @@ export default function SystemSettingsPage() {
 
   const [deliveryFee, setDeliveryFee] = useState<number | string>('');
   const [googleMapsApiKey, setGoogleMapsApiKey] = useState('');
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
 
   useEffect(() => {
     if (systemSettings) {
       setDeliveryFee(systemSettings.deliveryFee);
+      setMaintenanceMode(systemSettings.maintenanceMode || false);
     }
-    // Fetch API key from environment variable on the client side
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '';
     setGoogleMapsApiKey(apiKey);
   }, [systemSettings]);
@@ -51,14 +55,21 @@ export default function SystemSettingsPage() {
   };
   
   const handleSaveGoogleMapsKey = () => {
-      // In a real application, this would securely update the environment variable on the server.
-      // For this environment, we will show a toast as a confirmation.
       toast({
           title: "API Key Updated (Simulated)",
           description: "In a production environment, this would securely update the server's environment variables."
       });
   }
 
+  const handleMaintenanceModeToggle = (enabled: boolean) => {
+    if (!settingsRef) return;
+    setMaintenanceMode(enabled);
+    setDocumentNonBlocking(settingsRef, { maintenanceMode: enabled }, { merge: true });
+    toast({
+        title: `Maintenance Mode ${enabled ? 'Enabled' : 'Disabled'}`,
+        description: `The platform is now ${enabled ? 'offline' : 'online'}.`,
+    });
+  }
 
   return (
     <div className="flex-1 space-y-6 p-4 pt-6 md:p-8">
@@ -68,6 +79,18 @@ export default function SystemSettingsPage() {
            <CardDescription>General system settings and maintenance.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
+           <Card className="border-destructive">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-destructive"><AlertTriangle /> Maintenance Mode</CardTitle>
+                    <CardDescription className="text-destructive/80">
+                        Enabling maintenance mode will make the site unavailable to all non-admin users.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="flex items-center justify-between">
+                    <Label htmlFor="maintenance-mode" className="font-bold">{maintenanceMode ? 'Platform is OFFLINE' : 'Platform is ONLINE'}</Label>
+                    <Switch id="maintenance-mode" checked={maintenanceMode} onCheckedChange={handleMaintenanceModeToggle} />
+                </CardContent>
+            </Card>
           <Card>
             <CardHeader>
               <CardTitle>Seed Firestore Database</CardTitle>

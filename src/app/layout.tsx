@@ -9,75 +9,19 @@ import { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { LanguageProvider } from '@/lib/i18n.tsx';
 import { doc, getDoc } from 'firebase/firestore';
-import { useUser, useFirestore } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import MaintenancePage from './maintenance/page';
 
 const siteConfig = {
   name: "Eatalyft Horizon",
-  url: "https://eatalyft.cm", // Replace with your actual domain
-  ogImage: "https://eatalyft.cm/og-image.png", // Replace with your actual domain
+  url: "https://eatalyft.cm",
+  ogImage: "https://eatalyft.cm/og-image.png",
   description: "One App, Infinite Moves. Your world of convenience in a single tap. Rides, food, deliveries, and more—all unified in the Eatalyft ecosystem.",
   links: {
     twitter: "https://twitter.com/eatalyft",
     facebook: "https://www.facebook.com/Eatalyft/",
   },
 }
-
-/*
-export const metadata: Metadata = {
-  title: {
-    default: siteConfig.name,
-    template: `%s | ${siteConfig.name}`,
-  },
-  description: siteConfig.description,
-  keywords: [
-    "Eatalyft",
-    "Ride Hailing",
-    "Food Delivery",
-    "Parcel Delivery",
-    "Handyman Services",
-    "Nanny Services",
-    "Cameroon",
-    "Douala",
-    "Yaounde",
-  ],
-  authors: [
-    {
-      name: "Eatalyft",
-      url: siteConfig.url,
-    },
-  ],
-  creator: "Eatalyft",
-  manifest: "/manifest.json",
-  metadataBase: new URL(siteConfig.url),
-  openGraph: {
-    type: "website",
-    locale: "en_US",
-    url: siteConfig.url,
-    title: siteConfig.name,
-    description: siteConfig.description,
-    siteName: siteConfig.name,
-    images: [
-      {
-        url: siteConfig.ogImage,
-        width: 1200,
-        height: 630,
-        alt: siteConfig.name,
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: siteConfig.name,
-    description: siteConfig.description,
-    images: [siteConfig.ogImage],
-    creator: "@eatalyft",
-  },
-  icons: {
-    icon: "/favicon.ico",
-    apple: "/icons/icon-192x192.png",
-  },
-};
-*/
 
 function PwaRedirect() {
   const { user, isUserLoading } = useUser();
@@ -87,11 +31,9 @@ function PwaRedirect() {
 
   useEffect(() => {
     const handleRedirect = async () => {
-      // This logic will only run on the client
       if (typeof window !== 'undefined' && window.matchMedia('(display-mode: standalone)').matches) {
         if (!isUserLoading && user && pathname === '/') {
             if (!firestore) return;
-            // Check roles and redirect accordingly
             const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
             if (adminDoc.exists()) {
                 router.replace('/admin/dashboard');
@@ -112,7 +54,6 @@ function PwaRedirect() {
                 router.replace('/vendor/dashboard');
                 return;
             }
-            // Default to user dashboard
             router.replace('/dashboard');
         }
       }
@@ -121,6 +62,50 @@ function PwaRedirect() {
   }, [user, isUserLoading, router, pathname, firestore]);
 
   return null;
+}
+
+function AppInitializer({ children }: { children: React.ReactNode }) {
+  const firestore = useFirestore();
+  const { user } = useUser();
+  
+  const settingsRef = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return doc(firestore, 'settings', 'global');
+  }, [firestore]);
+
+  const { data: settings, isLoading } = useDoc(settingsRef);
+
+  const isAdmin = user && user.email === 'admin@eatalyft.cm';
+
+  if (isLoading) {
+    return (
+        <html lang="en" suppressHydrationWarning>
+            <body><Toaster /></body>
+        </html>
+    );
+  }
+
+  if (settings?.maintenanceMode && !isAdmin) {
+     return (
+        <html lang="en" suppressHydrationWarning>
+            <head>
+            <link rel="manifest" href="/manifest.json" />
+            <meta name="theme-color" content="#180a0a" />
+            </head>
+            <body className="font-body antialiased">
+                <MaintenancePage />
+                <Toaster />
+            </body>
+        </html>
+    );
+  }
+  
+  return (
+    <>
+      <PwaRedirect />
+      {children}
+    </>
+  );
 }
 
 
@@ -146,8 +131,9 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <FirebaseClientProvider>
           <LanguageProvider>
-             <PwaRedirect />
-            {children}
+            <AppInitializer>
+              {children}
+            </AppInitializer>
           </LanguageProvider>
         </FirebaseClientProvider>
         <Toaster />
