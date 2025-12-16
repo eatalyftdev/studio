@@ -11,7 +11,7 @@ import { useFirestore, useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
-import { ArrowRight, User as UserIcon, CreditCard, Wallet, CircleDollarSign, Search, Car, Briefcase, Gem, GraduationCap, Home, Work, Star, Check, Info, Locate, Plus, Minus, ArrowLeft } from 'lucide-react';
+import { ArrowRight, User as UserIcon, CreditCard, Wallet, CircleDollarSign, Search, Car, Briefcase, Gem, GraduationCap, Home, Star, Check, Info, Locate, Plus, Minus, ArrowLeft } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
@@ -48,7 +48,7 @@ const paymentMethods = [
 
 const savedPlaces = [
     { label: 'Home', icon: Home, disabled: true },
-    { label: 'Work', icon: Work, disabled: true },
+    { label: 'Work', icon: Briefcase, disabled: true },
     { label: 'Saved', icon: Star, disabled: true },
 ]
 
