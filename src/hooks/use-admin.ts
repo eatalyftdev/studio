@@ -2,11 +2,8 @@
 'use client';
 
 import { useUser, useFirestore } from '@/firebase';
-import { doc, collection, getDocs, limit, query } from 'firebase/firestore';
+import { collection, getDocs, limit, query } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
-
-// Hardcoded list of admin emails. This is more secure than querying the 'admins' collection.
-const ADMIN_EMAILS = ['admin@eatalyft.cm', 'admin@admin.com'];
 
 export function useAdmin() {
   const { user, isUserLoading, userError } = useUser();
@@ -28,12 +25,11 @@ export function useAdmin() {
         
         getDocs(q)
           .then(querySnapshot => {
-            // If the query returns any documents, setup is complete.
             setAdminSetupComplete(!querySnapshot.empty);
           })
-          .catch((error: any) => {
-            // On permission error, we assume setup is complete to prevent setup page access.
-            console.warn("Could not check for admin accounts. Assuming setup is complete.", error.message);
+          .catch(() => {
+            // If rules deny access (which they will for non-admins), assume setup is complete.
+            // This is a safe fallback to prevent non-admins from accessing the setup page.
             setAdminSetupComplete(true);
           });
     };
@@ -42,18 +38,29 @@ export function useAdmin() {
 
 
   useEffect(() => {
-    // This effect determines if the *current* user is an admin.
+    // This effect determines if the *current* user is an admin by checking custom claims.
     if (isUserLoading) {
       setIsAdminLoading(true);
       return;
     }
 
-    if (user && user.email && ADMIN_EMAILS.includes(user.email)) {
-      setIsAdmin(true);
-    } else {
+    if (!user) {
       setIsAdmin(false);
+      setIsAdminLoading(false);
+      return;
     }
-    setIsAdminLoading(false);
+
+    // Force refresh the token to get the latest custom claims.
+    user.getIdTokenResult(true).then((idTokenResult) => {
+      // The `admin` property is set by a Cloud Function when an admin doc is created.
+      const isAdminClaim = !!idTokenResult.claims.admin;
+      setIsAdmin(isAdminClaim);
+      setIsAdminLoading(false);
+    }).catch(() => {
+        // If there's an error getting the token, assume not an admin.
+        setIsAdmin(false);
+        setIsAdminLoading(false);
+    });
 
   }, [user, isUserLoading]);
   

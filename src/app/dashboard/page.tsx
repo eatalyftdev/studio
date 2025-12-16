@@ -48,45 +48,48 @@ export default function DashboardPage() {
       return;
     }
     
-    if (user.email !== 'admin@eatalyft.cm' && !user.emailVerified) {
-      router.replace('/verify-email');
-      return;
-    }
-
-    // Role-based redirect
-    const checkRoleAndRedirect = async () => {
-        if (!firestore) return;
-
-        // Run all role checks in parallel to speed up loading
-        const [adminDoc, agentDoc, vendorDoc, driverDoc] = await Promise.all([
-            getDoc(doc(firestore, 'admins', user.uid)),
-            getDoc(doc(firestore, 'agents', user.uid)),
-            getDoc(doc(firestore, 'vendors', user.uid)),
-            getDoc(doc(firestore, 'drivers', user.uid)),
-        ]);
-
-        if (adminDoc.exists()) {
+    // Custom claim check for admin role
+    user.getIdTokenResult().then(idTokenResult => {
+        if (idTokenResult.claims.admin) {
             router.replace('/admin/dashboard');
             return;
         }
-        if (agentDoc.exists()) {
-            router.replace('/agent/dashboard');
-            return;
-        }
-        if (vendorDoc.exists()) {
-            router.replace('/vendor/dashboard');
-            return;
-        }
-        if (driverDoc.exists()) {
-            router.replace('/driver/dashboard');
-            return;
-        }
+
+        // If not an admin, check for other roles
+        const checkOtherRoles = async () => {
+             if (!firestore) return;
+             const [agentDoc, vendorDoc, driverDoc] = await Promise.all([
+                getDoc(doc(firestore, 'agents', user.uid)),
+                getDoc(doc(firestore, 'vendors', user.uid)),
+                getDoc(doc(firestore, 'drivers', user.uid)),
+            ]);
+
+            if (agentDoc.exists()) {
+                router.replace('/agent/dashboard');
+                return;
+            }
+            if (vendorDoc.exists()) {
+                router.replace('/vendor/dashboard');
+                return;
+            }
+            if (driverDoc.exists()) {
+                router.replace('/driver/dashboard');
+                return;
+            }
+            
+            // If no other role, it's a standard user.
+            // But first, check for email verification.
+            if (!user.emailVerified) {
+                router.replace('/verify-email');
+                return;
+            }
+
+            setRoleChecked(true);
+        };
         
-        // If no other role is found, it's a standard user.
-        setRoleChecked(true); 
-    };
-    
-    checkRoleAndRedirect();
+        checkOtherRoles();
+    });
+
 
     // Set dark mode by default for the dashboard
     document.documentElement.classList.add('dark');

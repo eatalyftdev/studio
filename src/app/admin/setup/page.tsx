@@ -53,6 +53,13 @@ export default function AdminSetupPage() {
       setLoading(false);
       return;
     }
+     if (adminSetupComplete) {
+      toast({ variant: 'destructive', title: 'Setup Already Completed', description: 'An admin account already exists.' });
+      setLoading(false);
+      router.push('/admin/login');
+      return;
+    }
+
 
     try {
       // 1. Create the user in Firebase Auth
@@ -64,6 +71,9 @@ export default function AdminSetupPage() {
       await updateProfile(user, { displayName });
 
       // 3. Create the corresponding document in the 'admins' collection
+      // IMPORTANT: In a real app, a Cloud Function would listen for the creation of this
+      // document and set the `admin: true` custom claim on the user's auth token.
+      // Without this Cloud Function, the user will not have admin privileges.
       const adminRef = doc(firestore, 'admins', user.uid);
       const adminData = {
         email: data.email,
@@ -75,10 +85,11 @@ export default function AdminSetupPage() {
       // 4. Show success and redirect to the dashboard
       toast({
         title: 'Admin Account Created',
-        description: 'Redirecting you to the dashboard...',
+        description: "IMPORTANT: You won't have admin access until the associated Cloud Function sets your custom claim. Refresh after a minute, then log in.",
+        duration: 10000,
       });
 
-      router.push('/admin/dashboard');
+      router.push('/admin/login');
 
     } catch (error: any) {
       console.error('Admin setup failed:', error);
