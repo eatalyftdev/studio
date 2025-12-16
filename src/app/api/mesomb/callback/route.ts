@@ -4,15 +4,9 @@ import * as admin from 'firebase-admin';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
 // Initialize Firebase Admin SDK
-// Make sure to set up your service account credentials in your environment variables
+// This will automatically use the credentials provided by the App Hosting environment.
 if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert({
-      projectId: process.env.FIREBASE_PROJECT_ID,
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-    }),
-  });
+  admin.initializeApp();
 }
 
 const db = getFirestore();
@@ -34,7 +28,7 @@ export async function POST(request: NextRequest) {
     if (querySnapshot.empty) {
       console.error(`Transaction with trxID: ${trxID} not found.`);
       // Return a success response to MeSomb to prevent retries, even if we can't find the transaction.
-      return NextResponse.json({ success: true, message: 'Transaction not found, but acknowledged.' });
+      return new Response(null, { status: 200 });
     }
 
     const transactionDoc = querySnapshot.docs[0];

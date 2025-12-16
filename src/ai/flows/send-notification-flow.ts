@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A flow to send a push notification via FCM.
@@ -12,9 +13,6 @@ import * as admin from 'firebase-admin';
 
 // Initialize Firebase Admin SDK if not already initialized
 if (!admin.apps.length) {
-    // In a real production environment, you would use environment variables
-    // or Google Cloud's built-in service account authentication.
-    // For this example, we assume the environment is configured.
     admin.initializeApp();
 }
 
