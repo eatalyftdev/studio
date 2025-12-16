@@ -82,19 +82,29 @@ export default function DesktopAdminDashboard() {
     return query(collectionGroup(firestore, 'food_orders'));
   }, [firestore]);
 
+  const vendorsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'vendors'));
+  }, [firestore]);
+
 
   const { data: users, isLoading: areUsersLoading } = useCollection(usersQuery);
   const { data: rides, isLoading: areRidesLoading } = useCollection<Ride>(ridesQuery);
   const { data: orders, isLoading: areOrdersLoading } = useCollection(ordersQuery);
+  const { data: vendors, isLoading: areVendorsLoading } = useCollection(vendorsQuery);
 
-  const totalRevenue = useMemo(() => {
-      return rides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
-  }, [rides]);
+  const { totalRevenue, totalUsers, totalOrders, totalVendors } = useMemo(() => {
+      const revenue = rides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
+      const usersCount = users?.length || 0;
+      const ordersCount = orders?.filter(o => o.id !== '_init').length || 0;
+      const vendorsCount = vendors?.filter(v => v.id !== '_init').length || 0;
+      return { totalRevenue: revenue, totalUsers: usersCount, totalOrders: ordersCount, totalVendors: vendorsCount };
+  }, [rides, users, orders, vendors]);
 
-  const totalUsers = users?.length || 0;
-  const totalOrders = orders?.filter(o => o.id !== '_init').length || 0;
 
-  if (isAdminLoading || areUsersLoading || areRidesLoading || areOrdersLoading) {
+  const isLoading = isAdminLoading || areUsersLoading || areRidesLoading || areOrdersLoading || areVendorsLoading;
+
+  if (isLoading) {
     return (
       <div className="flex h-full items-center justify-center">
         <p>Loading Dashboard...</p>
@@ -157,9 +167,9 @@ export default function DesktopAdminDashboard() {
             <Package className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">+573</div>
+            <div className="text-2xl font-bold">+{totalVendors}</div>
             <p className="text-xs text-muted-foreground">
-              +201 since last hour
+              Verified and pending partners
             </p>
           </CardContent>
         </Card>

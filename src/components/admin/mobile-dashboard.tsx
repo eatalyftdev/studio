@@ -18,6 +18,7 @@ import {
   FileText,
   Package,
   Wrench,
+  ShoppingCart,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -67,6 +68,11 @@ const MobileAdminDashboard = () => {
         return query(collectionGroup(firestore, 'rides'), where('status', 'in', ['requested', 'accepted', 'in_progress']));
     }, [firestore]);
     
+    const vendorsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'vendors'));
+      }, [firestore]);
+
     // --- Data for Pending Approvals ---
     const pendingDriversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers'), where('status', '==', 'pending_approval')) : null, [firestore]);
     const pendingAgentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents'), where('status', '==', 'pending_approval')) : null, [firestore]);
@@ -75,19 +81,21 @@ const MobileAdminDashboard = () => {
     const { data: users, isLoading: areUsersLoading } = useCollection(usersQuery);
     const { data: completedRides, isLoading: areRidesLoading } = useCollection<Ride>(completedRidesQuery);
     const { data: activeRides, isLoading: areActiveRidesLoading } = useCollection<Ride>(activeRidesQuery);
+    const { data: vendors, isLoading: areVendorsLoading } = useCollection(vendorsQuery);
     const { data: pendingDrivers, isLoading: driversPendingLoading } = useCollection(pendingDriversQuery);
     const { data: pendingAgents, isLoading: agentsPendingLoading } = useCollection(pendingAgentsQuery);
     const { data: pendingVendors, isLoading: vendorsPendingLoading } = useCollection(pendingVendorsQuery);
 
 
-    const { totalRevenue, totalUsers, totalActiveRides } = useMemo(() => {
+    const { totalRevenue, totalUsers, totalActiveRides, totalVendors } = useMemo(() => {
         const revenue = completedRides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
         return {
             totalRevenue: revenue,
             totalUsers: users?.length || 0,
             totalActiveRides: activeRides?.length || 0,
+            totalVendors: vendors?.filter(v => v.id !== '_init').length || 0,
         };
-    }, [completedRides, users, activeRides]);
+    }, [completedRides, users, activeRides, vendors]);
 
     const pendingApprovals: PendingPartner[] = useMemo(() => {
         const drivers = pendingDrivers?.map(d => ({ id: d.id, type: 'Driver' as const, name: `${d.firstName} ${d.lastName}`, createdAt: d.createdAt })) || [];
@@ -99,8 +107,8 @@ const MobileAdminDashboard = () => {
     const handleApprove = (partner: PendingPartner) => {
         if (!firestore) return;
         
-        let collectionName: 'drivers' | 'agents' | 'vendors' | null = null;
-        let newStatus: string = 'offline';
+        let collectionName: 'drivers' | 'agents' | 'vendors';
+        let newStatus: string;
 
         switch(partner.type) {
             case 'Driver':
@@ -113,9 +121,8 @@ const MobileAdminDashboard = () => {
                 break;
             case 'Vendor':
                 collectionName = 'vendors';
-                newStatus = 'active'; // Or 'open', depending on your schema
+                newStatus = 'active'; 
                 break;
-            // Add cases for Handyman, Hotels etc. here
             default:
                 toast({
                     title: 'Error',
@@ -134,7 +141,7 @@ const MobileAdminDashboard = () => {
         });
     };
     
-    const isLoading = isAuthLoading || areUsersLoading || areRidesLoading || areActiveRidesLoading || driversPendingLoading || agentsPendingLoading || vendorsPendingLoading;
+    const isLoading = isAuthLoading || areUsersLoading || areRidesLoading || areActiveRidesLoading || driversPendingLoading || agentsPendingLoading || vendorsPendingLoading || areVendorsLoading;
 
     if (isLoading) {
         return <LoadingSpinner />;
@@ -226,6 +233,15 @@ const MobileAdminDashboard = () => {
                             <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalActiveRides.toLocaleString()}</p>
                         </div>
                     </div>
+                    <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
+                        <div className="flex justify-between items-start">
+                            <div className="p-2 rounded-xl bg-purple-500/10 text-purple-500 ring-1 ring-purple-500/20"><ShoppingCart /></div>
+                        </div>
+                        <div>
+                            <span className="text-sm font-medium text-gray-400">Total Vendors</span>
+                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalVendors.toLocaleString()}</p>
+                        </div>
+                    </div>
                 </div>
 
                 <div className="mt-4 px-5">
@@ -307,5 +323,3 @@ const MobileAdminDashboard = () => {
 };
 
 export default MobileAdminDashboard;
-
-    
