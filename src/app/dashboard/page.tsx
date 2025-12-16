@@ -85,8 +85,8 @@ export default function DashboardPage() {
         // If no other role is found, it's a standard user.
         setRoleChecked(true); 
     };
+    
     checkRoleAndRedirect();
-
 
     // Set dark mode by default for the dashboard
     document.documentElement.classList.add('dark');

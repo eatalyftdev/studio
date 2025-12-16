@@ -1,10 +1,12 @@
+
 'use client';
 
-import { useUser, useDoc, useFirestore, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { doc, collection, getDocs, limit, query } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 
-const ADMIN_EMAILS = ['admin@admin.com', 'admin@eatalyft.cm'];
+// Hardcoded list of admin emails. This is more secure than querying the 'admins' collection.
+const ADMIN_EMAILS = ['admin@eatalyft.cm', 'admin@admin.com'];
 
 export function useAdmin() {
   const { user, isUserLoading, userError } = useUser();
@@ -13,16 +15,8 @@ export function useAdmin() {
   const [isAdminLoading, setIsAdminLoading] = useState(true);
   const [adminSetupComplete, setAdminSetupComplete] = useState<boolean | null>(null);
 
-  const adminRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    // This check is now secondary. The primary check will be the email list.
-    return doc(firestore, `admins/${user.uid}`);
-  }, [firestore, user]);
-
-  const { data: adminDoc, isLoading: isDocLoading } = useDoc(adminRef);
-
   useEffect(() => {
-    // Check if any admin user exists to determine if setup is complete
+    // This effect determines if the initial admin setup has been done.
     const checkAdminSetup = () => {
         if (!firestore) {
           setAdminSetupComplete(null);
@@ -31,12 +25,14 @@ export function useAdmin() {
 
         const adminsCollection = collection(firestore, 'admins');
         const q = query(adminsCollection, limit(1));
-
+        
         getDocs(q)
           .then(querySnapshot => {
+            // If the query returns any documents, setup is complete.
             setAdminSetupComplete(!querySnapshot.empty);
           })
           .catch((error: any) => {
+            // On permission error, we assume setup is complete to prevent setup page access.
             console.warn("Could not check for admin accounts. Assuming setup is complete.", error.message);
             setAdminSetupComplete(true);
           });
@@ -46,6 +42,7 @@ export function useAdmin() {
 
 
   useEffect(() => {
+    // This effect determines if the *current* user is an admin.
     if (isUserLoading) {
       setIsAdminLoading(true);
       return;

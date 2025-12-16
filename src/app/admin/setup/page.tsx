@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -43,15 +44,6 @@ export default function AdminSetupPage() {
       password: '',
     },
   });
-
-  useEffect(() => {
-    // This effect now only handles redirecting if setup is already complete.
-    // The redirect after successful setup is handled in the onSubmit function.
-    if (!isLoading && adminSetupComplete) {
-      router.replace('/admin/login');
-    }
-  }, [adminSetupComplete, isLoading, router]);
-
 
   const onSubmit = async (data: SetupFormValue) => {
     setLoading(true);

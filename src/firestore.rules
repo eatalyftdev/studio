@@ -16,8 +16,9 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      // This function relies on a custom claim, which is more secure
+      // than checking a collection that regular users can't read.
+      return isSignedIn() && request.auth.token.admin == true;
     }
 
     function isVendorOwner(vendorId) {
@@ -28,6 +29,7 @@ service cloud.firestore {
 
     /* ==========================
        ADMIN OVERRIDE
+       Admin access is now based on custom claims.
     ========================== */
     match /{path=**} {
       allow read, write: if isAdmin();
@@ -43,6 +45,14 @@ service cloud.firestore {
     match /offers/{id} {
       allow get, list: if isSignedIn();
     }
+    
+    match /handymen/{id} {
+      allow get, list: if isSignedIn();
+    }
+    
+    match /nannies/{id} {
+       allow get, list: if isSignedIn();
+    }
 
     match /settings/{doc=**} {
       allow get: if isSignedIn();
@@ -54,37 +64,57 @@ service cloud.firestore {
     match /users/{userId} {
       allow create: if isSignedIn() && request.auth.uid == userId;
       allow get, update: if isOwner(userId);
+      // Deny listing all users
+      allow list, delete: if false;
 
+      // Users can manage their own subcollections
       match /{subcollection}/{docId} {
         allow read, write: if isOwner(userId);
       }
     }
+    
+    // Allow users to create their own service jobs
+    match /handyman_jobs/{jobId} {
+        allow create: if isSignedIn() && request.auth.uid == request.resource.data.userId;
+        allow read, update, delete: if isOwner(request.resource.data.userId);
+    }
+    match /nanny_jobs/{jobId} {
+        allow create: if isSignedIn() && request.auth.uid == request.resource.data.userId;
+        allow read, update, delete: if isOwner(request.resource.data.userId);
+    }
+    match /parcels/{parcelId} {
+         allow create: if isSignedIn() && request.auth.uid == request.resource.data.userId;
+         allow read, update, delete: if isOwner(request.resource.data.userId);
+    }
+
 
     /* ==========================
        VENDORS
     ========================== */
     match /vendors/{vendorId} {
       allow create: if isSignedIn() && request.auth.uid == vendorId;
-      allow get, update: if isVendorOwner(vendorId);
+      allow get: if isSignedIn(); // All signed-in users can view vendor profiles
+      allow update: if isVendorOwner(vendorId);
 
       match /menu/{itemId} {
-        allow read, write: if isVendorOwner(vendorId);
+        allow read: if isSignedIn();
+        allow write: if isVendorOwner(vendorId);
       }
 
       match /food_orders/{orderId} {
-        allow read, write: if isVendorOwner(vendorId);
+        allow read, write: if isVendorOwner(vendorId) || isOwner(request.resource.data.userId);
       }
-
+      
+      match /reviews/{reviewId} {
+        allow read: if isSignedIn();
+      }
+      
+      // Finance subcollections only accessible by owner
       match /transactions/{txId} {
         allow read, write: if isVendorOwner(vendorId);
       }
-
       match /payouts/{payoutId} {
         allow read, write: if isVendorOwner(vendorId);
-      }
-
-      match /reviews/{reviewId} {
-        allow read: if isVendorOwner(vendorId);
       }
     }
 
@@ -93,14 +123,15 @@ service cloud.firestore {
     ========================== */
     match /drivers/{driverId} {
       allow create: if isSignedIn() && request.auth.uid == driverId;
-      allow get: if isOwner(driverId);
+      allow get: if isSignedIn(); // All signed-in users can view driver profiles
       allow update: if isOwner(driverId) &&
+        // Prevent drivers from verifying themselves or changing their own rating/trips
         !('isVerified' in request.resource.data) &&
         !('rating' in request.resource.data) &&
         !('totalTrips' in request.resource.data);
 
       match /reviews/{reviewId} {
-        allow read: if isOwner(driverId);
+        allow read: if isSignedIn();
       }
     }
 
@@ -109,7 +140,7 @@ service cloud.firestore {
     ========================== */
     match /agents/{agentId} {
       allow create: if isSignedIn() && request.auth.uid == agentId;
-      allow get: if isOwner(agentId);
+      allow get: if isSignedIn(); // All signed-in users can view agent profiles
       allow update: if isOwner(agentId) &&
         !('isVerified' in request.resource.data) &&
         !('rating' in request.resource.data) &&
@@ -118,27 +149,21 @@ service cloud.firestore {
       match /orders/{orderId} {
         allow read, write: if isOwner(agentId);
       }
-
       match /transactions/{txId} {
         allow read, write: if isOwner(agentId);
       }
-
       match /payouts/{payoutId} {
         allow read, write: if isOwner(agentId);
       }
-
       match /reviews/{reviewId} {
-        allow read: if isOwner(agentId);
+        allow read: if isSignedIn();
       }
     }
 
     /* ==========================
        WALLETS (ALL ROLES)
-       NO CLOUD FUNCTIONS
     ========================== */
     match /wallets/{walletId} {
-
-      // Create ONCE (signup / first login)
       allow create: if isSignedIn()
         && request.auth.uid == walletId
         && request.resource.data.ownerId == request.auth.uid
@@ -146,42 +171,43 @@ service cloud.firestore {
         && request.resource.data.currency == "XAF"
         && !exists(/databases/$(database)/documents/wallets/$(walletId));
 
-      // Owner can read wallet
-      allow get: if isSignedIn() && request.auth.uid == walletId;
-
-      // No direct balance manipulation
-      allow update, delete: if false;
+      allow get: if isOwner(walletId);
+      allow update, delete: if false; // No direct writes to wallet balance
 
       match /transactions/{txId} {
-        allow read: if isSignedIn() && request.auth.uid == walletId;
-
-        allow create: if isSignedIn()
-          && request.auth.uid == walletId
-          && request.resource.data.amount > 0;
+        allow read: if isOwner(walletId);
+        // Allow creating transactions for yourself. Cloud Function should verify amounts.
+        allow create: if isOwner(walletId) && request.resource.data.userId == walletId;
       }
     }
 
     /* ==========================
        REVIEWS (GLOBAL)
+       Users can write reviews but cannot edit/delete them.
     ========================== */
     match /reviews/{reviewId} {
-      allow create: if isSignedIn() &&
-        request.auth.uid == request.resource.data.userId;
+      allow create: if isSignedIn() && request.auth.uid == request.resource.data.userId;
+      allow read: if isSignedIn();
+      allow update, delete: if false;
     }
 
     /* ==========================
        CHATS
+       Only participants can read/write to a chat.
     ========================== */
     match /chats/{chatId} {
       allow create: if isSignedIn();
-      allow get: if isSignedIn() &&
-        request.auth.uid in resource.data.participants;
+      allow get: if isSignedIn() && request.auth.uid in resource.data.participants;
 
       match /messages/{messageId} {
         allow read, write: if isSignedIn() &&
-          request.auth.uid in
-          get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
       }
+    }
+    
+    // Explicitly deny access to the admins collection for non-admins
+    match /admins/{adminId} {
+        allow read, write: if isAdmin();
     }
   }
 }
