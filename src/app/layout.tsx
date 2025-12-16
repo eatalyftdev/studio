@@ -33,7 +33,7 @@ function PwaRedirect() {
     const handleRedirect = async () => {
       if (typeof window !== 'undefined' && window.matchMedia('(display-mode: standalone)').matches) {
         if (!isUserLoading && user && pathname === '/') {
-            if (!firestore) return;
+            if (!firestore) return; // Guard clause to ensure firestore is initialized
             const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
             if (adminDoc.exists()) {
                 router.replace('/admin/dashboard');
