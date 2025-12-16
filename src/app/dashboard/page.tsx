@@ -48,7 +48,6 @@ export default function DashboardPage() {
       return;
     }
     
-    // The admin user is a special case for testing and doesn't need email verification
     if (user.email !== 'admin@eatalyft.cm' && !user.emailVerified) {
       router.replace('/verify-email');
       return;
@@ -57,27 +56,34 @@ export default function DashboardPage() {
     // Role-based redirect
     const checkRoleAndRedirect = async () => {
         if (!firestore) return;
-        const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
+
+        // Run all role checks in parallel to speed up loading
+        const [adminDoc, agentDoc, vendorDoc, driverDoc] = await Promise.all([
+            getDoc(doc(firestore, 'admins', user.uid)),
+            getDoc(doc(firestore, 'agents', user.uid)),
+            getDoc(doc(firestore, 'vendors', user.uid)),
+            getDoc(doc(firestore, 'drivers', user.uid)),
+        ]);
+
         if (adminDoc.exists()) {
             router.replace('/admin/dashboard');
             return;
         }
-        const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
         if (agentDoc.exists()) {
             router.replace('/agent/dashboard');
             return;
         }
-         const vendorDoc = await getDoc(doc(firestore, 'vendors', user.uid));
         if (vendorDoc.exists()) {
             router.replace('/vendor/dashboard');
             return;
         }
-        const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
         if (driverDoc.exists()) {
             router.replace('/driver/dashboard');
             return;
         }
-        setRoleChecked(true); // Mark as checked only if it's a standard user
+        
+        // If no other role is found, it's a standard user.
+        setRoleChecked(true); 
     };
     checkRoleAndRedirect();
 
