@@ -17,6 +17,7 @@ import {
   ChevronRight,
   LogOut,
   MailWarning,
+  User as UserIcon
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -29,20 +30,77 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { Separator } from '@/components/ui/separator';
-import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
+import { useAdmin } from '@/hooks/use-admin';
+import { useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
+import { doc, setDoc } from 'firebase/firestore';
+import { signOut, updatePassword } from 'firebase/auth';
+import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { useToast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 
 export default function AdminProfilePage() {
   const { user } = useAdmin();
+  const auth = useAuth();
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  
+  const [phone, setPhone] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
+
+  const adminDocRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'admins', user.uid);
+  }, [firestore, user]);
+
+  const { data: adminDoc } = useDoc<{phoneNumber?: string}>(adminDocRef);
+
+  useEffect(() => {
+    if (adminDoc?.phoneNumber) {
+      setPhone(adminDoc.phoneNumber);
+    }
+  }, [adminDoc]);
+
+  const handleSavePhone = async () => {
+    if (!adminDocRef) return;
+    try {
+      await setDoc(adminDocRef, { phoneNumber: phone }, { merge: true });
+      toast({ title: 'Success', description: 'Phone number updated successfully.' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Error', description: error.message });
+    }
+  };
+  
+  const handlePasswordChange = async () => {
+    if (!user) {
+        toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in.' });
+        return;
+    }
+    if (newPassword.length < 6) {
+         toast({ variant: 'destructive', title: 'Error', description: 'Password must be at least 6 characters.' });
+        return;
+    }
+
+    try {
+        await updatePassword(user, newPassword);
+        toast({ title: 'Success', description: 'Password changed successfully.' });
+        setNewPassword('');
+        setIsPasswordDialogOpen(false);
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Error updating password', description: 'Please log out and log back in to change your password.' });
+    }
+  };
+
+  const handleLogout = async () => {
+    if (auth) {
+      await signOut(auth);
+      router.push('/admin/login');
+    }
+  };
 
   // Helper to get initials from display name
   const getInitials = (displayName: string | null | undefined) => {
@@ -57,45 +115,35 @@ export default function AdminProfilePage() {
   };
 
   return (
-    <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 font-display bg-background-dark text-white">
-      {/* Header */}
+    <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 bg-background text-foreground">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" className="md:hidden">
-                 <ArrowLeft />
-            </Button>
-            <h2 className="text-3xl font-bold tracking-tight">Admin Profile</h2>
-        </div>
-        <Button variant="outline">Edit Profile</Button>
+        <h2 className="text-3xl font-bold tracking-tight">Admin Profile</h2>
+        <Button variant="outline" disabled>Edit Profile</Button>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Left Column: Profile Card */}
         <div className="lg:col-span-1">
-          <Card className="bg-surface-dark border-white/5">
+          <Card className="bg-secondary">
             <CardContent className="flex flex-col items-center p-6 gap-5">
               <div className="relative group cursor-pointer">
                 <Avatar className="h-32 w-32 ring-4 ring-primary/20 shadow-xl">
                   <AvatarImage
-                    src={user?.photoURL || 'https://lh3.googleusercontent.com/aida-public/AB6AXuCCpXkQq8ozW_Vtkz0iu1bEy4PMdCwm5EmhIN1qmhgZB1Mz1B7SLliMPNvoCvLO2wNGWOnFhoZwVPLj9rBpyvARVu8TXRpWHlT_u19MxyPHrBD6GRWqVJS07SZ1JrcqCWpKwzONgcguhphVk1I0bCNnBr239EoSBAjOVmT7nXD_aFIE_M8W7VTYd4tRC6Hny6SYGQoUMYiGJSfcIIBzJZ2EAQFKDUcerTqcyZUK-oezDqWjDvjFC5xXKYo-SljloYji2pRa8sbOQQ'}
+                    src={user?.photoURL || ''}
                     alt={user?.displayName || 'Admin'}
                   />
                   <AvatarFallback>{getInitials(user?.displayName)}</AvatarFallback>
                 </Avatar>
-                <div className="absolute bottom-1 right-1 bg-primary text-white rounded-full p-1.5 shadow-lg border-2 border-background-dark">
+                <div className="absolute bottom-1 right-1 bg-primary text-white rounded-full p-1.5 shadow-lg border-2 border-background">
                   <Pencil className="h-4 w-4" />
                 </div>
               </div>
               <div className="flex flex-col items-center justify-center gap-1">
-                <h1 className="text-white text-2xl font-bold text-center">
-                  {user?.displayName || 'Alex Admin'}
+                <h1 className="text-2xl font-bold text-center">
+                  {user?.displayName || 'Admin User'}
                 </h1>
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full bg-primary/20 text-primary text-xs font-bold uppercase tracking-wider border border-primary/20">
-                    Fleet Manager
-                  </span>
-                  <span className="text-gray-400 text-sm font-medium">
-                    ID: EAT-9921
+                    Administrator
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 mt-2">
@@ -109,10 +157,8 @@ export default function AdminProfilePage() {
           </Card>
         </div>
 
-        {/* Right Column: Settings */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Personal Information */}
-          <Card className="bg-surface-dark border-white/5">
+          <Card className="bg-secondary">
             <CardHeader>
               <CardTitle className="text-sm font-bold uppercase tracking-wider opacity-70">
                 Personal Information
@@ -120,72 +166,79 @@ export default function AdminProfilePage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex flex-col gap-1.5">
-                <Label className="text-gray-300 text-sm font-medium pl-1">
+                <Label className="text-muted-foreground text-sm font-medium pl-1">
                   Email Address
                 </Label>
-                <div className="flex w-full items-center rounded-xl bg-surface-input border-transparent focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-all overflow-hidden h-12">
-                  <Mail className="text-gray-400 pl-4 h-5 w-5" />
+                <div className="flex w-full items-center rounded-xl bg-card border-border focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-all overflow-hidden h-12">
+                  <Mail className="text-muted-foreground pl-4 h-5 w-5" />
                   <Input
-                    className="w-full bg-transparent border-none text-white placeholder-gray-400 focus:ring-0 text-base py-2 pl-3 pr-4"
+                    className="w-full bg-transparent border-none placeholder-muted-foreground focus:ring-0 text-base py-2 pl-3 pr-4"
                     readOnly
                     type="email"
-                    value={user?.email || 'alex.admin@eatalyft.com'}
+                    value={user?.email || 'loading...'}
                   />
-                  <BadgeCheck className="text-green-500 pr-4 h-5 w-5" />
+                  {user?.emailVerified && <BadgeCheck className="text-green-500 pr-4 h-5 w-5" />}
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label className="text-gray-300 text-sm font-medium pl-1">
+                <Label className="text-muted-foreground text-sm font-medium pl-1">
                   Phone Number
                 </Label>
-                <div className="flex w-full items-center rounded-xl bg-surface-input border-transparent focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-all overflow-hidden h-12">
-                  <Phone className="text-gray-400 pl-4 h-5 w-5" />
+                <div className="flex w-full items-center rounded-xl bg-card border-border focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-all overflow-hidden h-12">
+                  <Phone className="text-muted-foreground pl-4 h-5 w-5" />
                   <Input
-                    className="w-full bg-transparent border-none text-white placeholder-gray-400 focus:ring-0 text-base py-2 pl-3 pr-4"
+                    className="w-full bg-transparent border-none placeholder-muted-foreground focus:ring-0 text-base py-2 pl-3 pr-4"
                     type="tel"
-                    defaultValue="+1 (555) 000-9921"
+                    placeholder="No phone number set"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
                   />
-                </div>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-gray-300 text-sm font-medium pl-1">
-                  Department
-                </Label>
-                <div className="relative flex w-full items-center rounded-xl bg-surface-input border-transparent overflow-hidden h-12">
-                  <Building className="text-gray-400 pl-4 h-5 w-5" />
-                  <Select defaultValue="ops">
-                    <SelectTrigger className="w-full bg-transparent border-none text-white focus:ring-0 text-base py-2 pl-3 pr-10 appearance-none h-full">
-                       <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="ops">Regional Operations</SelectItem>
-                        <SelectItem value="fleet">Fleet Management</SelectItem>
-                        <SelectItem value="security">Security & Compliance</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Button variant="ghost" onClick={handleSavePhone} className="mr-2">Save</Button>
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          {/* Security & Preferences */}
           <div className="grid md:grid-cols-2 gap-6">
-            <Card className="bg-surface-dark border-white/5">
+            <Card className="bg-secondary">
               <CardHeader>
                 <CardTitle className="text-sm font-bold uppercase tracking-wider opacity-70">
                   Security Center
                 </CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col divide-y divide-white/5">
-                 <Link href="#" className="flex items-center justify-between py-3 hover:bg-white/5 transition-colors">
-                    <div className="flex items-center gap-3">
-                        <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-500/10 text-blue-500">
-                           <Lock className="h-4 w-4" />
+              <CardContent className="flex flex-col divide-y divide-border">
+                 <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
+                    <DialogTrigger asChild>
+                        <button className="flex items-center justify-between py-3 hover:bg-muted/50 transition-colors text-left w-full">
+                            <div className="flex items-center gap-3">
+                                <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-500/10 text-blue-500">
+                                <Lock className="h-4 w-4" />
+                                </div>
+                                <span className="font-medium text-base">Change Password</span>
+                            </div>
+                            <ChevronRight className="text-muted-foreground h-5 w-5" />
+                        </button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Change Password</DialogTitle>
+                        </DialogHeader>
+                        <div className="space-y-2">
+                             <Label htmlFor="new-password">New Password</Label>
+                             <Input 
+                                id="new-password"
+                                type="password"
+                                value={newPassword}
+                                onChange={(e) => setNewPassword(e.target.value)}
+                                placeholder="Enter a new password"
+                             />
                         </div>
-                        <span className="font-medium text-base">Change Password</span>
-                    </div>
-                     <ChevronRight className="text-gray-400 h-5 w-5" />
-                </Link>
+                        <DialogFooter>
+                            <Button variant="outline" onClick={() => setIsPasswordDialogOpen(false)}>Cancel</Button>
+                            <Button onClick={handlePasswordChange}>Save Password</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                 </Dialog>
                 <div className="flex items-center justify-between py-3">
                     <div className="flex items-center gap-3">
                         <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary">
@@ -202,17 +255,17 @@ export default function AdminProfilePage() {
                         </div>
                         <span className="font-medium text-base">Biometric Login</span>
                     </div>
-                    <Switch />
+                    <Switch disabled />
                 </div>
               </CardContent>
             </Card>
-            <Card className="bg-surface-dark border-white/5">
+            <Card className="bg-secondary">
               <CardHeader>
                 <CardTitle className="text-sm font-bold uppercase tracking-wider opacity-70">
                   Preferences
                 </CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col divide-y divide-white/5">
+              <CardContent className="flex flex-col divide-y divide-border">
                 <div className="flex items-center justify-between py-3">
                     <div className="flex items-center gap-3">
                         <div className="flex items-center justify-center w-8 h-8 rounded-full bg-orange-500/10 text-orange-500">
@@ -222,34 +275,21 @@ export default function AdminProfilePage() {
                     </div>
                     <Switch defaultChecked />
                 </div>
-                 <div className="flex items-center justify-between py-3">
+                 <Link href="/admin/profile/logs" className="flex items-center justify-between py-3 hover:bg-muted/50 transition-colors">
                     <div className="flex items-center gap-3">
-                        <div className="flex items-center justify-center w-8 h-8 rounded-full bg-teal-500/10 text-teal-500">
-                           <MailWarning className="h-4 w-4" />
-                        </div>
-                        <span className="font-medium text-base">Email Alerts</span>
-                    </div>
-                    <Switch />
-                </div>
-                 <Link href="#" className="flex items-center justify-between py-3 hover:bg-white/5 transition-colors">
-                    <div className="flex items-center gap-3">
-                        <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gray-500/10 text-gray-300">
+                        <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gray-500/10 text-muted-foreground">
                             <History className="h-4 w-4" />
                         </div>
                         <span className="font-medium text-base">View Access Logs</span>
                     </div>
-                    <ChevronRight className="text-gray-400 h-5 w-5" />
+                    <ChevronRight className="text-muted-foreground h-5 w-5" />
                 </Link>
               </CardContent>
             </Card>
           </div>
-          {/* Footer Actions */}
             <div className="flex items-center justify-end gap-4 pt-4">
-                <Button variant="destructive" className="bg-red-900/20 text-red-500 hover:bg-red-900/30">
-                    Delete Account
-                </Button>
-                <Button variant="outline" className="border-primary text-primary hover:bg-primary hover:text-white">
-                    <LogOut className="mr-2" />
+                <Button variant="outline" onClick={handleLogout} className="border-primary text-primary hover:bg-primary hover:text-white">
+                    <LogOut className="mr-2 h-4 w-4" />
                     Sign Out
                 </Button>
             </div>
@@ -258,5 +298,3 @@ export default function AdminProfilePage() {
     </div>
   );
 }
-
-    
