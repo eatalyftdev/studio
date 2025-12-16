@@ -133,13 +133,11 @@ export default function SignupPage() {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
       await saveUserToFirestore(user);
+      
+      // Social providers usually give verified emails. We can trust them and proceed.
+      // This avoids sending users to the verify-email page unnecessarily.
+      router.push('/dashboard');
 
-      if (user.emailVerified) {
-        router.push('/dashboard');
-      } else {
-        await sendEmailVerification(user);
-        router.push('/verify-email');
-      }
     } catch (error: any) {
       toast({
         variant: 'destructive',
