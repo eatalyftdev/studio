@@ -16,6 +16,8 @@ import {
   UserX,
   Megaphone,
   FileText,
+  Package,
+  Wrench,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,7 +41,7 @@ type Ride = {
 
 type PendingPartner = {
     id: string;
-    type: 'Driver' | 'Agent' | 'Vendor';
+    type: 'Driver' | 'Agent' | 'Vendor' | 'Handyman';
     name: string;
     createdAt?: { toDate: () => Date };
 };
@@ -68,13 +70,14 @@ const MobileAdminDashboard = () => {
     // --- Data for Pending Approvals ---
     const pendingDriversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers'), where('status', '==', 'pending_approval')) : null, [firestore]);
     const pendingAgentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents'), where('status', '==', 'pending_approval')) : null, [firestore]);
-    // Add more queries here for vendors, handymen etc. as needed
+    const pendingVendorsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'vendors'), where('status', '==', 'pending_approval')) : null, [firestore]);
 
     const { data: users, isLoading: areUsersLoading } = useCollection(usersQuery);
     const { data: completedRides, isLoading: areRidesLoading } = useCollection<Ride>(completedRidesQuery);
     const { data: activeRides, isLoading: areActiveRidesLoading } = useCollection<Ride>(activeRidesQuery);
     const { data: pendingDrivers, isLoading: driversPendingLoading } = useCollection(pendingDriversQuery);
     const { data: pendingAgents, isLoading: agentsPendingLoading } = useCollection(pendingAgentsQuery);
+    const { data: pendingVendors, isLoading: vendorsPendingLoading } = useCollection(pendingVendorsQuery);
 
 
     const { totalRevenue, totalUsers, totalActiveRides } = useMemo(() => {
@@ -87,21 +90,43 @@ const MobileAdminDashboard = () => {
     }, [completedRides, users, activeRides]);
 
     const pendingApprovals: PendingPartner[] = useMemo(() => {
-        const drivers = pendingDrivers?.map(d => ({ id: d.id, type: 'Driver', name: `${d.firstName} ${d.lastName}`, createdAt: d.createdAt })) || [];
-        const agents = pendingAgents?.map(a => ({ id: a.id, type: 'Agent', name: `${a.firstName} ${a.lastName}`, createdAt: a.createdAt })) || [];
-        return [...drivers, ...agents].sort((a,b) => (b.createdAt?.toDate()?.getTime() || 0) - (a.createdAt?.toDate()?.getTime() || 0));
-    }, [pendingDrivers, pendingAgents]);
+        const drivers = pendingDrivers?.map(d => ({ id: d.id, type: 'Driver' as const, name: `${d.firstName} ${d.lastName}`, createdAt: d.createdAt })) || [];
+        const agents = pendingAgents?.map(a => ({ id: a.id, type: 'Agent' as const, name: `${a.firstName} ${a.lastName}`, createdAt: a.createdAt })) || [];
+        const vendors = pendingVendors?.map(v => ({ id: v.id, type: 'Vendor' as const, name: v.name, createdAt: v.createdAt })) || [];
+        return [...drivers, ...agents, ...vendors].sort((a,b) => (b.createdAt?.toDate()?.getTime() || 0) - (a.createdAt?.toDate()?.getTime() || 0));
+    }, [pendingDrivers, pendingAgents, pendingVendors]);
 
     const handleApprove = (partner: PendingPartner) => {
         if (!firestore) return;
         
-        let collectionName: 'drivers' | 'agents' = 'drivers';
-        if (partner.type === 'Agent') {
-            collectionName = 'agents';
+        let collectionName: 'drivers' | 'agents' | 'vendors' | null = null;
+        let newStatus: string = 'offline';
+
+        switch(partner.type) {
+            case 'Driver':
+                collectionName = 'drivers';
+                newStatus = 'offline';
+                break;
+            case 'Agent':
+                collectionName = 'agents';
+                newStatus = 'offline';
+                break;
+            case 'Vendor':
+                collectionName = 'vendors';
+                newStatus = 'active'; // Or 'open', depending on your schema
+                break;
+            // Add cases for Handyman, Hotels etc. here
+            default:
+                toast({
+                    title: 'Error',
+                    description: `Unknown partner type: ${partner.type}`,
+                    variant: 'destructive',
+                });
+                return;
         }
 
         const partnerRef = doc(firestore, collectionName, partner.id);
-        setDocumentNonBlocking(partnerRef, { status: 'offline', isVerified: true }, { merge: true });
+        setDocumentNonBlocking(partnerRef, { status: newStatus, isVerified: true }, { merge: true });
         
         toast({
             title: `${partner.type} Approved!`,
@@ -109,7 +134,7 @@ const MobileAdminDashboard = () => {
         });
     };
     
-    const isLoading = isAuthLoading || areUsersLoading || areRidesLoading || areActiveRidesLoading || driversPendingLoading || agentsPendingLoading;
+    const isLoading = isAuthLoading || areUsersLoading || areRidesLoading || areActiveRidesLoading || driversPendingLoading || agentsPendingLoading || vendorsPendingLoading;
 
     if (isLoading) {
         return <LoadingSpinner />;
@@ -282,3 +307,5 @@ const MobileAdminDashboard = () => {
 };
 
 export default MobileAdminDashboard;
+
+    
