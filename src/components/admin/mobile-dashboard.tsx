@@ -27,6 +27,7 @@ import { Badge } from '@/components/ui/badge';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import DispatchPanel from '@/components/admin/dispatch-panel';
 import LoadingSpinner from '../loading-spinner';
+import ActivityFeed from './activity-feed';
 
 type Ride = {
   id: string;
@@ -77,13 +78,6 @@ const MobileAdminDashboard = () => {
         { name: 'D. Johnson', type: 'License Renewal', time: '2h ago' },
         { name: 'M. Kova', type: 'Vehicle Insp.', time: '5h ago' },
         { name: 'A. Smith', type: 'Profile Edit', time: '1d ago' },
-    ];
-
-    const recentActivity = [
-        { type: 'Ride', icon: Car, id: '#4092', user: 'Alex M.', amount: '₣4500', status: 'Completed', statusColor: 'bg-green-500', time: '2 mins ago' },
-        { type: 'New User', icon: Users, id: 'Sarah J.', user: 'Basic', amount: 'Verified', statusColor: 'bg-blue-500', time: '15 mins ago' },
-        { type: 'Payment', icon: DollarSign, id: 'Order #8821', user: 'Failed', amount: '₣1250', statusColor: 'bg-red-500', time: '42 mins ago' },
-        { type: 'Fleet', icon: Car, id: 'Zone B', user: 'System', amount: 'High Demand', statusColor: 'bg-orange-500', time: '1 hr ago' },
     ];
     
     return (
@@ -240,30 +234,7 @@ const MobileAdminDashboard = () => {
                 </div>
 
                 <div className="mt-8 px-5">
-                    <div className="flex items-center justify-between mb-4">
-                        <h3 className="text-lg font-bold text-white">Recent Activity</h3>
-                        <button className="text-xs font-bold text-primary hover:text-primary/80 transition-colors">View All</button>
-                    </div>
-                    <div className="flex flex-col gap-3">
-                        {recentActivity.map((activity, i) => (
-                             <div key={i} className="relative overflow-hidden flex items-center justify-between p-3.5 rounded-xl bg-card-dark border border-card-border shadow-sm active:scale-[0.99] transition-transform">
-                                <div className={`absolute left-0 top-0 bottom-0 w-1 ${activity.statusColor}`}></div>
-                                <div className="flex items-center gap-3 pl-2">
-                                    <div className="size-10 rounded-full bg-[#3a2222] flex items-center justify-center text-white border border-white/5">
-                                        <activity.icon className="text-lg" />
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-bold text-white">{activity.type} {activity.id}</p>
-                                        <p className="text-[10px] text-gray-400 font-medium mt-0.5">{activity.time} • {activity.user}</p>
-                                    </div>
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-sm font-bold text-white">{activity.amount}</p>
-                                    <Badge variant="default" className={`text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 mt-0.5 ${activity.statusColor} text-white`}>{activity.status}</Badge>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
+                   <ActivityFeed />
                 </div>
                 <div className="h-8"></div>
             </main>
@@ -272,3 +243,5 @@ const MobileAdminDashboard = () => {
 };
 
 export default MobileAdminDashboard;
+
+    
