@@ -5,6 +5,7 @@ import { Button } from "../ui/button";
 import { Plus, Scan, Star } from "lucide-react";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import Image from "next/image";
+import Link from "next/link";
 
 type WalletCardProps = {
     walletBalance?: number;
@@ -38,9 +39,11 @@ export function WalletCard({ walletBalance, points }: WalletCardProps) {
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
-                    <Button className="flex-1 h-11 rounded-xl active:scale-[0.98]">
-                        <Plus className="h-5 w-5" />
-                        Top Up
+                    <Button asChild className="flex-1 h-11 rounded-xl active:scale-[0.98]">
+                        <Link href="/profile/wallet">
+                            <Plus className="h-5 w-5" />
+                            Top Up
+                        </Link>
                     </Button>
                     <Button variant="secondary" className="flex-1 h-11 rounded-xl bg-white/10 hover:bg-white/20 text-white backdrop-blur-sm border border-white/10 active:scale-[0.98]">
                         <Scan className="h-5 w-5" />
