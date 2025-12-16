@@ -1,4 +1,3 @@
-
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -63,25 +62,25 @@ service cloud.firestore {
       allow read: if isOwner(uid) || isAdmin();
 
       // Update profile ONLY (no wallet)
-      allow update: if (isOwner(uid) || isAdmin())
-        && !("wallet" in request.resource.data)
-        && !("role" in request.resource.data); // Prevent role escalation
+      allow update: if isOwner(uid)
+        && !("wallet" in request.resource.data);
 
-      // USER WALLET TOP-UP ONLY (for adding funds)
-      // This rule is specific and safe.
+      // USER WALLET TOP-UP ONLY
       allow update: if isOwner(uid)
         && isUser()
-        && request.resource.data.wallet.balance >= resource.data.wallet.balance
-        && request.resource.data.wallet.currency == resource.data.wallet.currency
+        && request.resource.data.wallet.balance
+           >= resource.data.wallet.balance
+        && request.resource.data.wallet.currency
+           == resource.data.wallet.currency
         && request.resource.data.wallet.locked == false;
 
-      // Admin full control for updates
+      // Admin full control
       allow update: if isAdmin();
 
-      allow delete: if false; // Users cannot delete their own accounts
+      allow delete: if false;
 
       /* =========================
-         🚕 RIDES (subcollection)
+         🚕 RIDES
       ========================= */
       match /rides/{rideId} {
         allow create: if isOwner(uid);
@@ -93,7 +92,7 @@ service cloud.firestore {
       }
 
       /* =========================
-         🍔 FOOD ORDERS (subcollection)
+         🍔 FOOD ORDERS
       ========================= */
       match /food_orders/{orderId} {
         allow create: if isOwner(uid);
@@ -105,7 +104,7 @@ service cloud.firestore {
       }
 
       /* =========================
-         📦 PARCELS (subcollection)
+         📦 PARCELS
       ========================= */
       match /parcels/{parcelId} {
         allow create: if isOwner(uid);
@@ -118,7 +117,7 @@ service cloud.firestore {
       }
 
       /* =========================
-         🚌 BUS TICKETS (subcollection)
+         🚌 BUS TICKETS
       ========================= */
       match /bus_tickets/{ticketId} {
         allow create: if isOwner(uid);
@@ -126,7 +125,7 @@ service cloud.firestore {
       }
 
       /* =========================
-         🛠 HANDYMAN JOBS (subcollection)
+         🛠 HANDYMAN JOBS
       ========================= */
       match /handyman_jobs/{jobId} {
         allow create: if isOwner(uid);
@@ -138,7 +137,7 @@ service cloud.firestore {
       }
     }
     
-     /* =========================
+    /* =========================
        📦 TOP-LEVEL COLLECTIONS
     ========================= */
     
@@ -151,6 +150,14 @@ service cloud.firestore {
     }
     match /vendors/{vendorId} {
        allow read, write: if isAdmin();
+    }
+
+    /* =========================
+       SETTINGS & CONFIG
+    ========================= */
+    match /settings/{settingId} {
+        allow read: if signedIn();
+        allow write: if isAdmin();
     }
 
     /* =========================
@@ -186,5 +193,6 @@ service cloud.firestore {
 
       allow update: if isAdmin();
     }
+
   }
 }

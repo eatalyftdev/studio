@@ -3,3 +3,4 @@
 import './flows/quote-flow';
 import './flows/send-notification-flow';
 import './flows/chat-flow';
+import './flows/payment-flow';
