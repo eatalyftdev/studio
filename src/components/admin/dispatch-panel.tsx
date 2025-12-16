@@ -5,9 +5,10 @@ import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collectionGroup, query, where, collection } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Car, Package, Utensils, Wrench, User, Clock, AlertCircle, Users, Wifi, WifiOff } from 'lucide-react';
+import { Car, Package, Utensils, Wrench, Clock, AlertCircle, Wifi, WifiOff, User } from 'lucide-react';
 import DriverMap from './driver-map';
 import { Badge } from '../ui/badge';
+import React from 'react';
 
 type DispatchItem = {
     id: string;
@@ -22,12 +23,13 @@ type DispatchItem = {
     };
 };
 
-type Driver = {
+type DriverOrAgent = {
     id: string;
+    type: 'driver' | 'agent';
     firstName: string;
     lastName: string;
     status: 'online' | 'offline' | 'pending_approval';
-    lastSeen: {
+    lastSeen?: {
         toDate: () => Date;
     }
 };
@@ -82,33 +84,57 @@ function ActivityList({ queryRef, emptyMessage }: { queryRef: any, emptyMessage:
     );
 }
 
-function DriverList({ queryRef, emptyMessage }: { queryRef: any, emptyMessage: string }) {
-    const { data, isLoading, error } = useCollection<Driver>(queryRef);
+function FleetList({ status }: { status: 'online' | 'offline' }) {
+    const firestore = useFirestore();
 
-    if (isLoading) {
-        return <div className="text-center p-8">Loading drivers...</div>;
+    const driversQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'drivers'), where('status', '==', status));
+    }, [firestore, status]);
+
+    const agentsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'agents'), where('status', '==', status));
+    }, [firestore, status]);
+
+    const { data: drivers, isLoading: driversLoading, error: driversError } = useCollection<DriverOrAgent>(driversQuery);
+    const { data: agents, isLoading: agentsLoading, error: agentsError } = useCollection<DriverOrAgent>(agentsQuery);
+
+    const combinedList = useMemo(() => {
+        const d = (drivers || []).map(driver => ({ ...driver, type: 'driver' as const }));
+        const a = (agents || []).map(agent => ({ ...agent, type: 'agent' as const }));
+        return [...d, ...a].sort((x, y) => (y.lastSeen?.toDate()?.getTime() || 0) - (x.lastSeen?.toDate()?.getTime() || 0));
+    }, [drivers, agents]);
+
+    if (driversLoading || agentsLoading) {
+        return <div className="text-center p-8">Loading fleet...</div>;
     }
 
-    if (error) {
-        return <div className="text-center p-8 text-destructive flex items-center justify-center gap-2"><AlertCircle /> Could not load drivers.</div>;
+    if (driversError || agentsError) {
+        return <div className="text-center p-8 text-destructive flex items-center justify-center gap-2"><AlertCircle /> Could not load fleet.</div>;
     }
 
-    if (!data || data.length === 0) {
-        return <p className="text-center text-muted-foreground p-8">{emptyMessage}</p>;
+    if (combinedList.length === 0) {
+        return <p className="text-center text-muted-foreground p-8">{status === 'online' ? 'No one is currently online.' : 'Everyone is online.'}</p>;
     }
 
     return (
         <div className="space-y-3">
-            {data.map((driver) => (
-                <Card key={driver.id} className="bg-secondary">
+            {combinedList.map((person) => (
+                <Card key={person.id} className="bg-secondary">
                     <CardContent className="p-3 flex justify-between items-center">
-                         <div>
-                            <p className="font-bold">{driver.firstName} {driver.lastName}</p>
-                            {driver.lastSeen && (
-                                <p className="text-xs text-muted-foreground mt-1">Last seen: {formatRelativeTime(driver.lastSeen.toDate())}</p>
-                            )}
+                        <div className="flex items-center gap-3">
+                             <div className={`p-2 rounded-full ${person.type === 'driver' ? 'bg-blue-500/10 text-blue-500' : 'bg-green-500/10 text-green-500'}`}>
+                                {person.type === 'driver' ? <Car className="h-4 w-4" /> : <Package className="h-4 w-4" />}
+                            </div>
+                            <div>
+                                <p className="font-bold">{person.firstName} {person.lastName}</p>
+                                {status === 'offline' && person.lastSeen && (
+                                    <p className="text-xs text-muted-foreground mt-1">Last seen: {formatRelativeTime(person.lastSeen.toDate())}</p>
+                                )}
+                            </div>
                         </div>
-                        <Badge variant={driver.status === 'online' ? 'default' : 'secondary'} className="capitalize">{driver.status}</Badge>
+                        <Badge variant={person.status === 'online' ? 'default' : 'secondary'} className="capitalize">{person.status}</Badge>
                     </CardContent>
                 </Card>
             ))}
@@ -141,16 +167,6 @@ export default function DispatchPanel() {
         return query(collection(firestore, 'handyman_jobs'), where('status', 'in', ['requested', 'confirmed', 'in_progress']));
     }, [firestore]);
 
-    const onlineDriversQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'drivers'), where('status', '==', 'online'));
-    }, [firestore]);
-
-    const offlineDriversQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'drivers'), where('status', '==', 'offline'));
-    }, [firestore]);
-
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -158,7 +174,7 @@ export default function DispatchPanel() {
              <Tabs defaultValue="activity">
                 <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="activity">Live Activity</TabsTrigger>
-                    <TabsTrigger value="tracking">Driver Tracking</TabsTrigger>
+                    <TabsTrigger value="tracking">Fleet Tracking</TabsTrigger>
                 </TabsList>
                 <TabsContent value="activity">
                      <Tabs defaultValue="rides" className="mt-4">
@@ -189,10 +205,10 @@ export default function DispatchPanel() {
                             <TabsTrigger value="offline" className="gap-2"><WifiOff /> Offline</TabsTrigger>
                          </TabsList>
                          <TabsContent value="online" className="max-h-[450px] overflow-y-auto pr-2">
-                            <DriverList queryRef={onlineDriversQuery} emptyMessage="No drivers are currently online." />
+                            <FleetList status="online" />
                          </TabsContent>
                          <TabsContent value="offline" className="max-h-[450px] overflow-y-auto pr-2">
-                            <DriverList queryRef={offlineDriversQuery} emptyMessage="All drivers are online." />
+                            <FleetList status="offline" />
                          </TabsContent>
                     </Tabs>
                 </TabsContent>
