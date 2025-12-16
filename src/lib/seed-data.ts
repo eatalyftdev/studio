@@ -4,6 +4,40 @@
 // In a real application, user creation and sensitive data would be handled securely.
 // For example, you would not hardcode user IDs or passwords.
 
+export const adminsData = [
+  {
+    id: 'admin-user-1',
+    email: 'admin@eatalyft.cm',
+    role: 'superadmin',
+    displayName: 'Alex Admin',
+    phoneNumber: '+237676998732'
+  }
+];
+
+export const adminLogsData = [
+  {
+    adminId: 'admin-user-1',
+    action: 'Admin Login',
+    details: 'Successful login from new device.',
+    ipAddress: '192.168.1.1',
+    timestamp: new Date(Date.now() - 3600000), // 1 hour ago
+  },
+   {
+    adminId: 'admin-user-1',
+    action: 'User Management',
+    details: 'Suspended user account: user-2 (Jane Smith)',
+    ipAddress: '192.168.1.1',
+    timestamp: new Date(Date.now() - (2 * 3600000)), // 2 hours ago
+  },
+  {
+    adminId: 'admin-user-1',
+    action: 'System Change',
+    details: 'Updated global delivery fee to ₣750.',
+    ipAddress: '192.168.1.1',
+    timestamp: new Date(Date.now() - (5 * 3600000)), // 5 hours ago
+  }
+];
+
 export const usersData = [
   {
     id: "user-1",

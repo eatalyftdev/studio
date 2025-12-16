@@ -21,6 +21,8 @@ import {
   handymenData,
   handymanJobsData,
   transactionsData,
+  adminsData,
+  adminLogsData,
 } from '@/lib/seed-data';
 
 export default function SeedPage() {
@@ -52,6 +54,17 @@ export default function SeedPage() {
     try {
       const batch = writeBatch(firestore);
       let totalDocs = 0;
+
+      // Seed Admins & Logs
+      adminsData.forEach(admin => {
+        batch.set(doc(firestore, 'admins', admin.id), admin);
+        totalDocs++;
+        adminLogsData.filter(log => log.adminId === admin.id).forEach(log => {
+           const logRef = doc(collection(firestore, `admins/${admin.id}/logs`));
+           batch.set(logRef, {...log, id: logRef.id });
+           totalDocs++;
+        });
+      });
 
       // Seed Users
       usersData.forEach(item => {
