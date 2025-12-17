@@ -5,48 +5,54 @@ import { useUser, useFirestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 
+type AdminConfig = {
+  adminSetupComplete: boolean | null;
+}
+
 export function useAdmin() {
   const { user, isUserLoading, userError } = useUser();
   const firestore = useFirestore();
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [adminSetupComplete, setAdminSetupComplete] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (isUserLoading) {
+    if (isUserLoading || !firestore) {
       setIsLoading(true);
       return;
     }
 
-    if (!user || !firestore) {
-      setIsAdmin(false);
-      setIsLoading(false);
-      return;
-    }
-
-    const checkRole = async () => {
+    const checkAdminStatus = async () => {
       setIsLoading(true);
-      const userDocRef = doc(firestore, 'users', user.uid);
-      try {
-        const userDoc = await getDoc(userDocRef);
-        if (userDoc.exists() && userDoc.data().role === 'admin') {
-          setIsAdmin(true);
-        } else {
+      // First, check if the admin setup has been completed at all.
+      const settingsDocRef = doc(firestore, 'settings', 'admin_config');
+      const settingsDoc = await getDoc(settingsDocRef);
+      const setupFinished = settingsDoc.exists() && settingsDoc.data().adminSetupComplete === true;
+      setAdminSetupComplete(setupFinished);
+
+      // If setup is complete and a user is logged in, check if they are an admin.
+      if (setupFinished && user) {
+        const adminDocRef = doc(firestore, 'admins', user.uid);
+        try {
+          const adminDoc = await getDoc(adminDocRef);
+          setIsAdmin(adminDoc.exists());
+        } catch (error) {
+          console.error("Error checking admin status:", error);
           setIsAdmin(false);
         }
-      } catch (error) {
-        console.error("Error checking admin status:", error);
+      } else {
         setIsAdmin(false);
-      } finally {
-        setIsLoading(false);
       }
+      setIsLoading(false);
     };
 
-    checkRole();
+    checkAdminStatus();
 
   }, [user, isUserLoading, firestore]);
   
   return {
     isAdmin,
+    adminSetupComplete,
     user,
     isLoading: isUserLoading || isLoading,
     error: userError,

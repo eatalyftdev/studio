@@ -50,10 +50,10 @@ export default function AdminLoginPage() {
   const handleLoginSuccess = async (loggedInUser: User) => {
     if (!firestore) return;
     try {
-        const userDocRef = doc(firestore, 'users', loggedInUser.uid);
-        const userDoc = await getDoc(userDocRef);
+        const adminDocRef = doc(firestore, 'admins', loggedInUser.uid);
+        const adminDoc = await getDoc(adminDocRef);
 
-        if (userDoc.exists() && userDoc.data().role === 'admin') {
+        if (adminDoc.exists()) {
             router.replace('/admin/dashboard');
         } else {
              toast({

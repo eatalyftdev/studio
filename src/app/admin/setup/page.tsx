@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc, getDocs, serverTimestamp, collection, query, where, limit } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +16,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import LoadingSpinner from '@/components/loading-spinner';
+import { useAdmin } from '@/hooks/use-admin';
 
 const formSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -32,24 +33,7 @@ export default function AdminSetupPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [setupComplete, setSetupComplete] = useState<boolean | null>(null);
-
-   useEffect(() => {
-    if (!firestore) return;
-    const checkAdminExists = async () => {
-        const usersRef = collection(firestore, 'users');
-        const q = query(usersRef, where('role', '==', 'admin'), limit(1));
-        try {
-            const querySnapshot = await getDocs(q);
-            setSetupComplete(!querySnapshot.empty);
-        } catch (e) {
-            console.error("Error checking for admin:", e);
-            setSetupComplete(false); // Assume not complete if there's an error
-        }
-    };
-    checkAdminExists();
-  }, [firestore]);
-
+  const { adminSetupComplete, isLoading: isSetupCheckLoading } = useAdmin();
 
   const form = useForm<SetupFormValue>({
     resolver: zodResolver(formSchema),
@@ -69,7 +53,7 @@ export default function AdminSetupPage() {
       setLoading(false);
       return;
     }
-     if (setupComplete) {
+     if (adminSetupComplete) {
       toast({ variant: 'destructive', title: 'Setup Already Completed', description: 'An admin account already exists.' });
       setLoading(false);
       router.push('/admin/login');
@@ -83,6 +67,9 @@ export default function AdminSetupPage() {
       const displayName = `${data.firstName} ${data.lastName}`;
       await updateProfile(user, { displayName });
 
+      const batch = writeBatch(firestore);
+
+      // Create main /users/{uid} doc
       const userDocRef = doc(firestore, 'users', user.uid);
       const adminUserData = {
         uid: user.uid,
@@ -92,14 +79,22 @@ export default function AdminSetupPage() {
         lastName: data.lastName,
         email: data.email,
         createdAt: serverTimestamp(),
-        wallet: { // Create wallet inline
-            balance: 0,
-            currency: "XAF",
-            locked: false,
-            updatedAt: serverTimestamp(),
-        }
       };
-      await setDoc(userDocRef, adminUserData);
+      batch.set(userDocRef, adminUserData);
+
+      // Create /admins/{uid} doc
+      const adminDocRef = doc(firestore, 'admins', user.uid);
+      batch.set(adminDocRef, {
+        id: user.uid,
+        email: data.email,
+        role: 'superadmin',
+      });
+      
+      // Set the flag that setup is complete
+      const settingsRef = doc(firestore, 'settings', 'admin_config');
+      batch.set(settingsRef, { adminSetupComplete: true });
+
+      await batch.commit();
 
       toast({
         title: 'Admin Account Created',
@@ -121,11 +116,11 @@ export default function AdminSetupPage() {
     }
   };
   
-  if (setupComplete === null) {
+  if (isSetupCheckLoading) {
     return <LoadingSpinner />;
   }
   
-  if (setupComplete) {
+  if (adminSetupComplete) {
      return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-secondary p-4">
              <Link href="/" className="absolute top-4 left-4 flex items-center gap-2 text-foreground">
