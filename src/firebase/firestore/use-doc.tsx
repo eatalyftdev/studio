@@ -1,3 +1,4 @@
+
 'use client';
     
 import { useState, useEffect } from 'react';
@@ -71,17 +72,13 @@ export function useDoc<T = any>(
       },
       (err: FirestoreError) => {
         console.error(`Firestore Error on path: ${memoizedDocRef.path}`, err);
-        const contextualError = new FirestorePermissionError({
-          path: memoizedDocRef.path,
-          operation: 'get',
-        });
-        errorEmitter.emit('permission-error', contextualError);
-        setError(err); // Keep the original error for the hook consumer
+        setError(err);
         setData(null);
         setIsLoading(false);
       }
     );
 
+    // Direct cleanup without timeout
     return () => {
       unsubscribe();
     };
