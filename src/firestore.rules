@@ -41,8 +41,8 @@ service cloud.firestore {
       // Users can read and update their own profiles.
       allow read, update: if isOwner(uid);
 
-      // Root Admins can delete users
-      allow delete: if isRootAdmin();
+      // Root Admins can delete users and list all users
+      allow delete, list: if isRootAdmin();
 
       // Subcollections
       match /{subcollection}/{docId} {
