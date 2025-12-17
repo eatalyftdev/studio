@@ -9,8 +9,6 @@ import {
   FirestoreError,
   DocumentSnapshot,
 } from 'firebase/firestore';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 
 /** Utility type to add an 'id' field to a given type T. */
 type WithId<T> = T & { id: string };
@@ -78,10 +76,8 @@ export function useDoc<T = any>(
       }
     );
 
-    // Direct cleanup without timeout
-    return () => {
-      unsubscribe();
-    };
+    // Correct cleanup: return the unsubscribe function directly.
+    return unsubscribe;
   }, [memoizedDocRef]);
 
   return { data, isLoading, error };
