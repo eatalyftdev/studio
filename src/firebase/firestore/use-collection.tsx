@@ -112,22 +112,21 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (error: FirestoreError) => {
-        // Handle permission-denied errors by creating a structured error object.
-        if (error.code === 'permission-denied') {
-            const contextualError = new FirestorePermissionError({
-                operation: 'list',
-                path: path || 'unknown path',
-            });
-            setError(contextualError);
-             // Also emit for global handling if needed
-            errorEmitter.emit('permission-error', contextualError);
-        } else {
-            // Handle other Firestore errors
-            setError(error);
-        }
-        
+        // Simple error handling to prevent race conditions.
+        console.error(`Firestore Error on path: ${path}`, error);
+        setError(error);
         setData(null);
         setIsLoading(false);
+        
+        // Optionally, create and emit a contextual error for global handling,
+        // but keep the primary logic simple.
+        if (error.code === 'permission-denied' && path) {
+          const contextualError = new FirestorePermissionError({
+              operation: 'list',
+              path: path,
+          });
+          errorEmitter.emit('permission-error', contextualError);
+        }
       }
     );
 
