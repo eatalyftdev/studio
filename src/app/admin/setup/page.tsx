@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile, signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
@@ -53,25 +53,21 @@ export default function AdminSetupPage() {
       setLoading(false);
       return;
     }
-     if (adminSetupComplete) {
-      toast({ variant: 'destructive', title: 'Setup Already Completed', description: 'An admin account already exists.' });
-      setLoading(false);
-      router.push('/admin/login');
-      return;
-    }
 
     try {
+      // Step 1: Create the user in Firebase Auth
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
       
       const displayName = `${data.firstName} ${data.lastName}`;
       await updateProfile(user, { displayName });
 
+      // Step 2: Create all required Firestore documents in a single atomic batch
       const batch = writeBatch(firestore);
 
-      // Create main /users/{uid} doc
+      // Doc 1: The main user record in the `/users` collection
       const userDocRef = doc(firestore, 'users', user.uid);
-      const adminUserData = {
+      batch.set(userDocRef, {
         id: user.uid,
         role: "admin",
         firstName: data.firstName,
@@ -83,10 +79,9 @@ export default function AdminSetupPage() {
             currency: "XAF",
             locked: false,
         }
-      };
-      batch.set(userDocRef, adminUserData);
+      });
 
-      // Create /admins/{uid} doc
+      // Doc 2: The admin record in the `/admins` collection
       const adminDocRef = doc(firestore, 'admins', user.uid);
       batch.set(adminDocRef, {
         id: user.uid,
@@ -94,22 +89,28 @@ export default function AdminSetupPage() {
         role: 'superadmin',
       });
       
+      // This commit will be validated against Firestore rules.
+      // The rules allow this because the `isAdminBootstrap` flag is true.
       await batch.commit();
+
+      // Step 3: Automatically sign the user in and redirect
+      await signInWithEmailAndPassword(auth, data.email, data.password);
 
       toast({
         title: 'Admin Account Created',
-        description: "Your superadmin account is ready. Please log in.",
-        duration: 10000,
+        description: "Setup complete! Redirecting to the dashboard.",
+        duration: 5000,
       });
 
-      router.push('/admin/login');
+      // The redirection will be handled by the useAdmin hook watching the auth state
+      router.push('/admin/dashboard');
 
     } catch (error: any) {
       console.error('Admin setup failed:', error);
       toast({
         variant: 'destructive',
         title: 'Setup Failed',
-        description: error.message || 'An unexpected error occurred.',
+        description: error.message || 'An unexpected error occurred. Check Firestore rules and console for details.',
       });
     } finally {
       setLoading(false);
@@ -120,7 +121,6 @@ export default function AdminSetupPage() {
     return <LoadingSpinner />;
   }
   
-  // This check is now reliable because the hook is fixed.
   if (adminSetupComplete) {
      return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-secondary p-4">

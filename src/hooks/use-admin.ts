@@ -13,53 +13,50 @@ export function useAdmin() {
   const [adminSetupComplete, setAdminSetupComplete] = useState<boolean | null>(null);
 
   useEffect(() => {
-    // This effect runs once when the component mounts or dependencies change.
     const checkAdminStatus = async () => {
-      // Don't proceed until auth state is resolved and firestore is available.
+      setIsLoading(true);
       if (isUserLoading || !firestore) {
+        // We can't do anything until auth is resolved.
+        // Let the loading state reflect that.
         return;
       }
 
-      // We are now past the initial auth loading. Start our specific loading.
-      setIsLoading(true);
-      
       try {
-        // Check if any admin account has ever been created.
-        const adminsCollectionRef = collection(firestore, 'admins');
-        const q = query(adminsCollectionRef, limit(1));
-        const adminSnapshot = await getDoc(q);
+        // Check if any admin account has ever been created by checking the collection.
+        const adminsQuery = query(collection(firestore, 'admins'), limit(1));
+        const adminSnapshot = await getDoc(adminsQuery);
         const setupFinished = !adminSnapshot.empty;
         setAdminSetupComplete(setupFinished);
 
-        // If a user is logged in, check if they are specifically an admin.
         if (user) {
+          // If a user is logged in, check if they are an admin.
           const adminDocRef = doc(firestore, 'admins', user.uid);
           const adminDoc = await getDoc(adminDocRef);
           setIsAdmin(adminDoc.exists());
         } else {
+          // No user, so not an admin.
           setIsAdmin(false);
         }
       } catch (error) {
-        console.error("Error in useAdmin hook:", error);
-        // Set to default non-admin state in case of error
+        console.error("Error checking admin status in useAdmin:", error);
         setAdminSetupComplete(null);
         setIsAdmin(false);
       } finally {
-        // This is crucial: ensure isLoading is set to false after all checks.
         setIsLoading(false);
       }
     };
 
     checkAdminStatus();
-
   }, [user, isUserLoading, firestore]);
+
+  // Combine auth loading and our internal loading.
+  const combinedLoading = isUserLoading || isLoading;
   
   return {
     isAdmin,
     adminSetupComplete,
     user,
-    // The overall loading state depends on both initial auth and our specific admin checks.
-    isLoading: isUserLoading || isLoading,
+    isLoading: combinedLoading,
     error: userError,
   };
 }
