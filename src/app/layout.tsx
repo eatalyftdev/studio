@@ -102,6 +102,12 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -124,7 +130,7 @@ export default function RootLayout({
             </AppInitializer>
           </LanguageProvider>
         </FirebaseClientProvider>
-        <Toaster />
+        {isMounted && <Toaster />}
       </body>
     </html>
   );
