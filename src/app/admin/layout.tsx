@@ -7,7 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
 import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Wrench, Sparkles, Ticket, Building, BedDouble, Mail } from 'lucide-react';
-import { usePathname, useRouter, notFound } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -127,32 +127,40 @@ const AdminSidebar = () => {
 const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
   const { isAdmin, isLoading } = useAdmin();
   const router = useRouter();
+  const [isAllowed, setIsAllowed] = useState(false);
 
   useEffect(() => {
+    // Wait until the authentication check is complete
     if (isLoading) {
       return;
     }
+    
+    // If not an admin, redirect to the login page
     if (!isAdmin) {
       router.replace('/admin/login');
+      return;
     }
+
+    // If admin, grant access and allow rendering
+    setIsAllowed(true);
+
   }, [isAdmin, isLoading, router]);
 
-  if (isLoading) {
+  // While checking or if not allowed, render a loading spinner.
+  // This prevents the children (the dashboard) from mounting prematurely.
+  if (!isAllowed) {
     return <LoadingSpinner />;
   }
 
-  if (isAdmin) {
-    return <>{children}</>;
-  }
-  
-  return <LoadingSpinner />;
+  // Once allowed, render the dashboard components.
+  return <>{children}</>;
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isMobile = useIsMobile();
 
-  const publicAdminPages = ['/admin/login', '/admin/setup'];
+  const publicAdminPages = ['/admin/login'];
   const isPublicPage = publicAdminPages.includes(pathname) || pathname === '/admin';
   
   if (isPublicPage) {
