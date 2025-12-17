@@ -22,102 +22,127 @@ service cloud.firestore {
     }
 
     /* =========================
-       👤 USERS (ROOT)
+       USER MANAGEMENT
     ========================= */
+    
+    match /users {
+      allow list: if isRootAdmin();
+    }
 
     match /users/{uid} {
-      // Admins can read any user profile. Users can only read their own.
-      allow read: if isRootAdmin() || isOwner(uid);
-
-      // New users can create their own profile.
+      allow get: if isRootAdmin() || isOwner(uid);
       allow create: if isOwner(uid);
-
-      // Admins can update anything. Users can update their own profile.
       allow update: if isRootAdmin() || isOwner(uid);
-
-      // Only admins can delete users.
       allow delete: if isRootAdmin();
 
-      // Subcollections
       match /{subcollection}/{docId} {
         allow read, write: if isRootAdmin() || isOwner(uid);
       }
     }
     
     /* =========================
-       PARTNER & PUBLIC COLLECTIONS
+       ADMIN & SETTINGS
     ========================= */
+
+    match /admins {
+      allow list: if isRootAdmin();
+    }
     
     match /admins/{adminId} {
-      allow read, write: if isRootAdmin();
+      allow get, write: if isRootAdmin();
     }
     
     match /settings/{settingId} {
-        allow read: if signedIn() || isRootAdmin();
+        allow read: if signedIn();
         allow write: if isRootAdmin();
     }
     
-    match /restaurants/{restaurantId} {
-      allow read: if true; // Publicly readable
-      allow write: if isRootAdmin();
-    }
+    /* =========================
+       PARTNER & PUBLIC COLLECTIONS
+    ========================= */
 
-    match /offers/{offerId} {
-      allow read: if true; // Publicly readable
-      allow write: if isRootAdmin();
+    match /drivers {
+      allow list: if isRootAdmin();
+    }
+    match /drivers/{driverId} {
+        allow get, write: if isRootAdmin() || isOwner(driverId);
     }
     
+    match /agents {
+      allow list: if isRootAdmin();
+    }
+    match /agents/{agentId} {
+        allow get, write: if isRootAdmin() || isOwner(agentId);
+    }
+
+    match /vendors {
+      allow list: if isRootAdmin();
+    }
     match /vendors/{vendorId} {
+        allow get: if isRootAdmin() || isOwner(vendorId);
         allow create: if isOwner(vendorId);
-        allow read, write: if isOwner(vendorId) || isRootAdmin();
+        allow update, delete: if isRootAdmin() || isOwner(vendorId);
         
         match /{subcollection}/{docId} {
             allow read, write: if isOwner(vendorId) || isRootAdmin();
         }
     }
-    
-    match /drivers/{driverId} {
-        allow create: if isOwner(driverId);
-        allow read, write: if isOwner(driverId) || isRootAdmin();
-        
-        match /{subcollection}/{docId} {
-            allow read, write: if isOwner(driverId) || isRootAdmin();
-        }
-    }
-    
-    match /agents/{agentId} {
-        allow create: if isOwner(agentId);
-        allow read, write: if isOwner(agentId) || isRootAdmin();
 
-        match /{subcollection}/{docId} {
-            allow read, write: if isOwner(agentId) || isRootAdmin();
-        }
+    match /restaurants {
+      allow list: if isRootAdmin() || signedIn();
+    }
+    match /restaurants/{restaurantId} {
+      allow get: if true;
+      allow write: if isRootAdmin();
+    }
+
+    match /offers {
+      allow list: if isRootAdmin() || signedIn();
+    }
+    match /offers/{offerId} {
+      allow get: if true;
+      allow write: if isRootAdmin();
     }
     
     /* =========================
        SERVICE-SPECIFIC COLLECTIONS
     ========================= */
 
+    match /rides {
+      allow list: if isRootAdmin();
+    }
     match /rides/{rideId} {
-      allow read: if isRootAdmin() || signedIn(); // Signed in users can potentially read ride details
+      allow read: if isRootAdmin() || signedIn();
       allow write: if isRootAdmin() || isOwner(resource.data.userId);
     }
     
+    match /food_orders {
+      allow list: if isRootAdmin();
+    }
     match /food_orders/{orderId} {
       allow read, create: if isRootAdmin() || signedIn();
       allow write: if isRootAdmin() || isOwner(resource.data.userId);
     }
     
+    match /parcels {
+      allow list: if isRootAdmin();
+    }
     match /parcels/{parcelId} {
       allow read, create: if isRootAdmin() || signedIn();
       allow write: if isRootAdmin() || isOwner(resource.data.userId);
     }
 
+    match /handyman_jobs {
+      allow list: if isRootAdmin();
+    }
     match /handyman_jobs/{jobId} {
       allow read, create: if isRootAdmin() || signedIn();
       allow write: if isRootAdmin() || isOwner(resource.data.userId);
     }
 
+    match /nanny_jobs {
+      allow list: if isRootAdmin();
+    }
     match /nanny_jobs/{jobId} {
       allow read, create: if isRootAdmin() || signedIn();
       allow write: if isRootAdmin() || isOwner(resource.data.userId);
@@ -130,6 +155,5 @@ service cloud.firestore {
          allow read, write: if isRootAdmin() || (signedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.participants[request.auth.uid] != null);
       }
     }
-    
   }
 }
