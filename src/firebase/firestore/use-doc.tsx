@@ -87,8 +87,7 @@ export function useDoc<T = any>(
     );
 
     return () => {
-      // Delay the unsubscribe call slightly to avoid race conditions in Strict Mode.
-      setTimeout(() => unsubscribe(), 1);
+      unsubscribe();
     };
   }, [memoizedDocRef]); // Re-run if the memoizedDocRef changes.
 
