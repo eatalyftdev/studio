@@ -9,6 +9,8 @@ import {
   QuerySnapshot,
   CollectionReference,
 } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 /** Utility type to add an 'id' field to a given type T. */
 export type WithId<T> = T & { id: string };
@@ -43,7 +45,7 @@ export function useCollection<T = any>(
   type StateDataType = ResultItemType[] | null;
 
   const [data, setData] = useState<StateDataType>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true); // Start as loading
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
   useEffect(() => {
@@ -69,7 +71,13 @@ export function useCollection<T = any>(
         setIsLoading(false);
       },
       (err: FirestoreError) => {
-        console.error(`Firestore Error on query:`, err);
+        const path = 'path' in memoizedTargetRefOrQuery ? memoizedTargetRefOrQuery.path : 'unknown_path';
+        console.error(`Firestore Error on query at path: ${path}`, err);
+        const contextualError = new FirestorePermissionError({
+          operation: 'list',
+          path: path,
+        });
+        errorEmitter.emit('permission-error', contextualError);
         setError(err);
         setData(null);
         setIsLoading(false);
