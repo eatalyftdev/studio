@@ -94,10 +94,6 @@ export default function AdminSetupPage() {
         role: 'superadmin',
       });
       
-      // Set the flag that setup is complete
-      const settingsRef = doc(firestore, 'settings', 'admin_config');
-      batch.set(settingsRef, { adminSetupComplete: true });
-
       await batch.commit();
 
       toast({

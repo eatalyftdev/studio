@@ -6,7 +6,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 
 type AdminConfig = {
-  adminSetupComplete: boolean | null;
+  adminSetup: boolean;
 }
 
 export function useAdmin() {
@@ -24,14 +24,14 @@ export function useAdmin() {
 
     const checkAdminStatus = async () => {
       setIsLoading(true);
-      // First, check if the admin setup has been completed at all.
-      const settingsDocRef = doc(firestore, 'settings', 'admin_config');
-      const settingsDoc = await getDoc(settingsDocRef);
-      const setupFinished = settingsDoc.exists() && settingsDoc.data().adminSetupComplete === true;
+      // Check if the bootstrap flag is set.
+      const bootstrapDocRef = doc(firestore, 'system', 'bootstrap');
+      const bootstrapDoc = await getDoc(bootstrapDocRef);
+      const setupFinished = bootstrapDoc.exists(); // If the doc exists, we assume setup has run.
       setAdminSetupComplete(setupFinished);
 
-      // If setup is complete and a user is logged in, check if they are an admin.
-      if (setupFinished && user) {
+      // If a user is logged in, check if they are an admin.
+      if (user) {
         const adminDocRef = doc(firestore, 'admins', user.uid);
         try {
           const adminDoc = await getDoc(adminDocRef);

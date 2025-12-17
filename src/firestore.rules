@@ -1,5 +1,6 @@
 
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -19,6 +20,13 @@ service cloud.firestore {
       // An admin is a user whose UID exists as a document ID in the /admins collection.
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    
+    // NEW: Helper function for one-time admin bootstrap
+    function isAdminBootstrap() {
+      return exists(/databases/$(database)/documents/system/bootstrap)
+        && get(/databases/$(database)/documents/system/bootstrap)
+            .data.adminSetup == true;
+    }
 
     /* =========================
        🔑 ADMIN OVERRIDE
@@ -34,8 +42,20 @@ service cloud.firestore {
     ========================= */
 
     match /users/{uid} {
-      // Allow user creation by anyone signed in (e.g., during sign up).
-      allow create: if isOwner(uid);
+      // UPDATED: New user creation rule with bootstrap logic
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.role in [
+          "user", "driver", "vendor", "agent", "admin"
+        ]
+        && request.resource.data.wallet.balance == 0
+        && request.resource.data.wallet.currency == "XAF"
+        && request.resource.data.wallet.locked == false
+        && (
+          request.resource.data.role != "admin"
+          || isAdmin()
+          || isAdminBootstrap()
+        );
 
       // Users can read and update their own profiles.
       allow read, update: if isOwner(uid);
@@ -53,23 +73,22 @@ service cloud.firestore {
        ADMINS
     ========================= */
     match /admins/{adminId} {
-      // Allow a user to create the *first* admin document only if no admins exist.
-      allow create: if isOwner(adminId) && !exists(/databases/$(database)/documents/settings/admin_config);
-      allow read: if isOwner(adminId); // Admins can read their own admin entry.
-      // No direct updates or deletes to the admin collection from clients.
-      allow update, delete: if false;
+      // Allow creation if it's part of the bootstrap process OR if an existing admin is doing it.
+      allow create: if isAdminBootstrap() || isAdmin();
+      allow read: if isOwner(adminId) || isAdmin();
+      allow update, delete: if isAdmin();
     }
     
     /* =========================
-       SETTINGS & CONFIG
+       SYSTEM & SETTINGS
     ========================= */
+    match /system/{docId} {
+      // Only admins can manage system documents like the bootstrap flag.
+      allow read, write: if isAdmin();
+    }
+    
     match /settings/{settingId} {
         allow read: if signedIn();
-        
-        // Allow writing to 'admin_config' only if it doesn't exist yet (for setup).
-        allow write: if settingId == 'admin_config' && !exists(/databases/$(database)/documents/settings/admin_config);
-        
-        // Admins can write to any other settings.
         allow write: if isAdmin();
     }
     
@@ -88,13 +107,13 @@ service cloud.firestore {
        PARTNER COLLECTIONS
     ========================= */
     match /vendors/{vendorId} {
-        allow read, write: if isOwner(vendorId);
+        allow read, write: if isOwner(vendorId) || isAdmin();
     }
      match /drivers/{driverId} {
-        allow read, write: if isOwner(driverId);
+        allow read, write: if isOwner(driverId) || isAdmin();
     }
      match /agents/{agentId} {
-        allow read, write: if isOwner(agentId);
+        allow read, write: if isOwner(driverId) || isAdmin();
     }
   }
 }
