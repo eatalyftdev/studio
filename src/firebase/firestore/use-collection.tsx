@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -10,8 +9,6 @@ import {
   QuerySnapshot,
   CollectionReference,
 } from 'firebase/firestore';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
 
 /** Utility type to add an 'id' field to a given type T. */
 export type WithId<T> = T & { id: string };
@@ -26,27 +23,14 @@ export interface UseCollectionResult<T> {
   error: FirestoreError | Error | null; // Error object, or null.
 }
 
-/* Internal implementation of Query:
-  https://github.com/firebase/firebase-js-sdk/blob/c5f08a9bc5da0d2b0207802c972d53724ccef055/packages/firestore/src/lite-api/reference.ts#L143
-*/
-export interface InternalQuery extends Query<DocumentData> {
-  _query: {
-    path: {
-      canonicalString(): string;
-      toString(): string;
-    }
-  }
-}
-
 /**
  * React hook to subscribe to a Firestore collection or query in real-time.
  * Handles nullable references/queries.
- * 
  *
  * IMPORTANT! YOU MUST MEMOIZE the inputted memoizedTargetRefOrQuery or BAD THINGS WILL HAPPEN
  * use useMemo to memoize it per React guidence.  Also make sure that it's dependencies are stable
  * references
- *  
+ *
  * @template T Optional type for document data. Defaults to any.
  * @param {CollectionReference<DocumentData> | Query<DocumentData> | null | undefined} targetRefOrQuery -
  * The Firestore CollectionReference or Query. Waits if null/undefined.
@@ -70,33 +54,6 @@ export function useCollection<T = any>(
         return;
     }
     
-    let path: string | null = null;
-    try {
-      if ('path' in memoizedTargetRefOrQuery) {
-        path = memoizedTargetRefOrQuery.path;
-      } else if ((memoizedTargetRefOrQuery as any)?._query?.path) {
-        path = (memoizedTargetRefOrQuery as any)._query.path.canonicalString();
-      }
-    } catch {
-      // Could fail if the object is not a valid ref/query, so we safely exit.
-      setData(null);
-      setIsLoading(false);
-      setError(new Error("Invalid query object passed to useCollection."));
-      return;
-    }
-
-    // 🚨 HARD STOP — NEVER allow root or empty path queries.
-    if (!path || path.trim() === '' || path.trim() === '/') {
-        setData(null);
-        setIsLoading(false);
-        setError(null);
-        if (process.env.NODE_ENV === 'development') {
-            console.warn('Blocked an invalid root-level Firestore query in useCollection.');
-        }
-        return;
-    }
-
-
     setIsLoading(true);
     setError(null);
 
@@ -111,22 +68,11 @@ export function useCollection<T = any>(
         setError(null);
         setIsLoading(false);
       },
-      (error: FirestoreError) => {
-        // Simple error handling to prevent race conditions.
-        console.error(`Firestore Error on path: ${path}`, error);
-        setError(error);
+      (err: FirestoreError) => {
+        console.error(`Firestore Error on query:`, err);
+        setError(err);
         setData(null);
         setIsLoading(false);
-        
-        // Optionally, create and emit a contextual error for global handling,
-        // but keep the primary logic simple.
-        if (error.code === 'permission-denied' && path) {
-          const contextualError = new FirestorePermissionError({
-              operation: 'list',
-              path: path,
-          });
-          errorEmitter.emit('permission-error', contextualError);
-        }
       }
     );
 

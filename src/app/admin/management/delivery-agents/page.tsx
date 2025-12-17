@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -23,6 +22,7 @@ import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 type Agent = {
   id: string;
@@ -67,11 +67,12 @@ const getColumns = (
     ),
     cell: ({ row }) => {
         const agent = row.original;
+        const fallbackImage = PlaceHolderImages.find(p => p.id === 'driver-portrait');
         return (
             <div className="flex items-center gap-3">
                  <div className="relative">
                     <Avatar className="h-9 w-9">
-                        <AvatarImage src={agent.photoUrl} alt={agent.firstName} />
+                        <AvatarImage src={agent.photoUrl || fallbackImage?.imageUrl} alt={agent.firstName} />
                         <AvatarFallback>{agent.firstName?.[0]}{agent.lastName?.[0]}</AvatarFallback>
                     </Avatar>
                     {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 h-4 w-4"/>}
@@ -166,6 +167,8 @@ export default function DeliveryAgentsPage() {
   };
   
   const columns = React.useMemo(() => getColumns(toggleVerification, deleteAgent), [firestore]);
+  
+  const filteredAgents = agents?.filter(agent => agent.id !== 'placeholder');
 
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
@@ -176,8 +179,8 @@ export default function DeliveryAgentsPage() {
         </CardHeader>
         <CardContent>
           {isLoading && <p>Loading agents...</p>}
-          {agents ? (
-            <DataTable columns={columns} data={agents} filterColumn="email" />
+          {filteredAgents ? (
+            <DataTable columns={columns} data={filteredAgents} filterColumn="email" />
           ) : (
             <p>No agents found.</p>
           )}

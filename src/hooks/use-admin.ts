@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser } from '@/firebase';
@@ -11,8 +10,7 @@ export function useAdmin() {
   const { user, isUserLoading, userError } = useUser();
   const [isAdmin, setIsAdmin] = useState(false);
   
-  // The concept of 'admin setup complete' is no longer needed with this approach.
-  // The system is always "setup" as the admin is predefined.
+  // The concept of 'admin setup complete' is always true with this approach.
   const adminSetupComplete = true;
 
   useEffect(() => {

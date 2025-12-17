@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -159,6 +158,8 @@ export default function DriversPage() {
   
   const columns = React.useMemo(() => getColumns(toggleVerification, deleteDriver), [firestore]);
 
+  const filteredDrivers = drivers?.filter(d => d.id !== 'placeholder');
+
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
       <Card>
@@ -168,8 +169,8 @@ export default function DriversPage() {
         </CardHeader>
         <CardContent>
           {isLoading && <p>Loading drivers...</p>}
-          {drivers ? (
-            <DataTable columns={columns} data={drivers} filterColumn="email" />
+          {filteredDrivers ? (
+            <DataTable columns={columns} data={filteredDrivers} filterColumn="email" />
           ) : (
             <p>No drivers found.</p>
           )}
@@ -178,5 +179,3 @@ export default function DriversPage() {
     </div>
   );
 }
-
-    
