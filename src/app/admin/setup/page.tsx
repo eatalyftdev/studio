@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -72,9 +71,8 @@ export default function AdminSetupPage() {
       // Create main /users/{uid} doc
       const userDocRef = doc(firestore, 'users', user.uid);
       const adminUserData = {
-        uid: user.uid,
+        id: user.uid,
         role: "admin",
-        active: true,
         firstName: data.firstName,
         lastName: data.lastName,
         email: data.email,
@@ -83,7 +81,6 @@ export default function AdminSetupPage() {
             balance: 0,
             currency: "XAF",
             locked: false,
-            updatedAt: serverTimestamp(),
         }
       };
       batch.set(userDocRef, adminUserData);

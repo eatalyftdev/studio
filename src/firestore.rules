@@ -54,8 +54,7 @@ service cloud.firestore {
     ========================= */
     match /admins/{adminId} {
       // Allow a user to create the *first* admin document only if no admins exist.
-      // This is crucial for the initial setup process.
-      allow create: if isOwner(adminId) && !exists(/databases/$(database)/documents/admins);
+      allow create: if isOwner(adminId) && !exists(/databases/$(database)/documents/settings/admin_config);
       allow read: if isOwner(adminId); // Admins can read their own admin entry.
       // No direct updates or deletes to the admin collection from clients.
       allow update, delete: if false;
