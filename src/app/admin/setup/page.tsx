@@ -79,6 +79,12 @@ export default function AdminSetupPage() {
         lastName: data.lastName,
         email: data.email,
         createdAt: serverTimestamp(),
+        wallet: {
+            balance: 0,
+            currency: "XAF",
+            locked: false,
+            updatedAt: serverTimestamp(),
+        }
       };
       batch.set(userDocRef, adminUserData);
 
