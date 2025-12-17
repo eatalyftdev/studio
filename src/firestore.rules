@@ -10,92 +10,55 @@ service cloud.firestore {
     function signedIn() {
       return request.auth != null;
     }
-
-    function isUser(uid) {
-      return exists(/databases/$(database)/documents/users/$(uid));
-    }
-
-    function userDoc(uid) {
-      return get(/databases/$(database)/documents/users/$(uid));
-    }
-
-    function role() {
-      return signedIn() ? userDoc(request.auth.uid).data.role : null;
-    }
-
-    function isAdmin() {
-      return role() == "admin";
-    }
-
+    
     function isOwner(uid) {
       return signedIn() && request.auth.uid == uid;
     }
-    
-    // Check if the write is coming from a trusted server environment
-    function isServer() {
-      return request.auth == null; // Simplistic check; better with custom claims if possible
+
+    function isAdmin() {
+      // An admin is a user whose UID exists as a document ID in the /admins collection.
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+    /* =========================
+       🔑 ADMIN OVERRIDE
+    ========================= */
+
+    // Admins have god-mode. They can read and write anything.
+    match /{path=**} {
+      allow read, write: if isAdmin();
+    }
+    
     /* =========================
        👤 USERS (ROOT)
     ========================= */
 
     match /users/{uid} {
+      // Allow user creation by anyone signed in (e.g., during sign up).
+      allow create: if isOwner(uid);
 
-      // Create account + wallet
-      allow create: if signedIn()
-        && request.auth.uid == uid
-        && request.resource.data.role in ["user", "driver", "vendor", "agent", "admin"]
-        && request.resource.data.wallet.balance == 0
-        && request.resource.data.wallet.currency == "XAF"
-        && request.resource.data.wallet.locked == false;
+      // Users can read and update their own profiles.
+      allow read, update: if isOwner(uid);
 
-      // Read own profile
-      allow read: if isOwner(uid) || isAdmin();
-
-      // Update profile ONLY (no wallet)
-      allow update: if isOwner(uid) && !("wallet" in request.resource.data);
-
-      // SERVER can update wallet balance (for top-ups)
-      allow update: if isServer() && 'wallet.balance' in request.resource.data;
-
-      // Admin can update anything
-      allow update: if isAdmin();
-
+      // No one can delete user documents directly.
       allow delete: if false;
 
-      /* =========================
-         SUBCOLLECTIONS
-      ========================= */
-      match /transactions/{transactionId} {
-          allow create: if isOwner(uid);
-          allow read: if isOwner(uid) || isAdmin();
-          allow update: if isServer() || isAdmin(); // Server can update status from webhook
-      }
-
-      match /rides/{rideId} {
-        allow create: if isOwner(uid);
-        allow read, update: if isAdmin() || isOwner(uid) || request.auth.uid == resource.data.driverId;
-      }
-      
-      match /food_orders/{orderId} {
-        allow create: if isOwner(uid);
-        allow read, update: if isAdmin() || isOwner(uid) || request.auth.uid == resource.data.vendorId;
+      // Subcollections
+      match /{subcollection}/{docId} {
+        allow read, write: if isOwner(uid);
       }
     }
     
-     /* =========================
-       📦 PARTNER COLLECTIONS
+    /* =========================
+       ADMINS
     ========================= */
-    match /drivers/{driverId} { allow read, write: if isAdmin(); }
-    match /agents/{agentId} { allow read, write: if isAdmin(); }
-    match /vendors/{vendorId} { 
-      allow read, write: if isAdmin() || isOwner(vendorId); 
-
-      // Vendor subcollections
-      match /{subcollection}/{docId} {
-        allow read, write: if isAdmin() || isOwner(vendorId);
-      }
+    match /admins/{adminId} {
+      // Allow a user to create the *first* admin document only if no admins exist.
+      // This is crucial for the initial setup process.
+      allow create: if isOwner(adminId) && !exists(/databases/$(database)/documents/admins);
+      allow read: if isOwner(adminId); // Admins can read their own admin entry.
+      // No direct updates or deletes to the admin collection from clients.
+      allow update, delete: if false;
     }
     
     /* =========================
@@ -103,7 +66,36 @@ service cloud.firestore {
     ========================= */
     match /settings/{settingId} {
         allow read: if signedIn();
+        
+        // Allow writing to 'admin_config' only if it doesn't exist yet (for setup).
+        allow write: if settingId == 'admin_config' && !exists(/databases/$(database)/documents/settings/admin_config);
+        
+        // Admins can write to any other settings.
         allow write: if isAdmin();
+    }
+    
+    /* =========================
+       PUBLIC COLLECTIONS
+    ========================= */
+     match /restaurants/{restaurantId} {
+      allow get, list: if true;
+    }
+
+    match /offers/{offerId} {
+      allow get, list: if true;
+    }
+    
+    /* =========================
+       PARTNER COLLECTIONS
+    ========================= */
+    match /vendors/{vendorId} {
+        allow read, write: if isOwner(vendorId);
+    }
+     match /drivers/{driverId} {
+        allow read, write: if isOwner(driverId);
+    }
+     match /agents/{agentId} {
+        allow read, write: if isOwner(agentId);
     }
   }
 }
