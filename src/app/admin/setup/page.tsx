@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile, signInWithEmailAndPassword } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, setDoc, writeBatch } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -62,36 +62,15 @@ export default function AdminSetupPage() {
       const displayName = `${data.firstName} ${data.lastName}`;
       await updateProfile(user, { displayName });
 
-      // Step 2: Create all required Firestore documents in a single atomic batch
-      const batch = writeBatch(firestore);
-
-      // Doc 1: The main user record in the `/users` collection
-      const userDocRef = doc(firestore, 'users', user.uid);
-      batch.set(userDocRef, {
-        id: user.uid,
-        role: "admin",
-        firstName: data.firstName,
-        lastName: data.lastName,
-        email: data.email,
-        createdAt: serverTimestamp(),
-        wallet: {
-            balance: 0,
-            currency: "XAF",
-            locked: false,
-        }
-      });
-
-      // Doc 2: The admin record in the `/admins` collection
+      // Step 2: Create the admin record in the `/admins` collection.
+      // This is the ONLY database write needed for an admin.
       const adminDocRef = doc(firestore, 'admins', user.uid);
-      batch.set(adminDocRef, {
+      await setDoc(adminDocRef, {
         id: user.uid,
         email: data.email,
         role: 'superadmin',
+        displayName: displayName,
       });
-      
-      // This commit will be validated against Firestore rules.
-      // The rules allow this because the `isAdminBootstrap` flag is true.
-      await batch.commit();
 
       // Step 3: Automatically sign the user in and redirect
       await signInWithEmailAndPassword(auth, data.email, data.password);
@@ -101,8 +80,8 @@ export default function AdminSetupPage() {
         description: "Setup complete! Redirecting to the dashboard.",
         duration: 5000,
       });
-
-      // The redirection will be handled by the useAdmin hook watching the auth state
+      
+      // The useAdmin hook will detect the new admin status and handle the redirect
       router.push('/admin/dashboard');
 
     } catch (error: any) {
