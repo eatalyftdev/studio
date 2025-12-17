@@ -130,29 +130,32 @@ const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
   const [isAllowed, setIsAllowed] = useState(false);
 
   useEffect(() => {
-    // Wait until the authentication check is complete
+    // This effect runs only when the authentication state (isLoading, isAdmin) changes.
+    // It does not depend on any dashboard data.
     if (isLoading) {
-      return;
+      return; // Wait until the authentication check is complete.
     }
     
-    // If not an admin, redirect to the login page
     if (!isAdmin) {
+      // If the user is not an admin, redirect them to the login page.
       router.replace('/admin/login');
       return;
     }
 
-    // If admin, grant access and allow rendering
+    // If the user is an admin, grant access and allow rendering of the children.
+    // This state change happens only once per successful authentication.
     setIsAllowed(true);
 
   }, [isAdmin, isLoading, router]);
 
-  // While checking or if not allowed, render a loading spinner.
-  // This prevents the children (the dashboard) from mounting prematurely.
+  // While checking authentication or if not allowed, render a loading spinner.
+  // This prevents the children (the dashboard) from mounting prematurely and
+  // avoids any visual flicker.
   if (!isAllowed) {
     return <LoadingSpinner />;
   }
 
-  // Once allowed, render the dashboard components.
+  // Once access is granted, render the dashboard components.
   return <>{children}</>;
 }
 
