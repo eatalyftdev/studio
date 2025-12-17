@@ -13,35 +13,41 @@ export function useAdmin() {
   const [adminSetupComplete, setAdminSetupComplete] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (isUserLoading || !firestore) {
-      setIsLoading(true);
-      return;
-    }
-
+    // This effect runs once when the component mounts or dependencies change.
     const checkAdminStatus = async () => {
+      // Don't proceed until auth state is resolved and firestore is available.
+      if (isUserLoading || !firestore) {
+        return;
+      }
+
+      // We are now past the initial auth loading. Start our specific loading.
       setIsLoading(true);
       
-      // Check if any admin account has ever been created.
-      const adminsCollectionRef = collection(firestore, 'admins');
-      const q = query(adminsCollectionRef, limit(1));
-      const adminSnapshot = await getDoc(q);
-      const setupFinished = !adminSnapshot.empty;
-      setAdminSetupComplete(setupFinished);
+      try {
+        // Check if any admin account has ever been created.
+        const adminsCollectionRef = collection(firestore, 'admins');
+        const q = query(adminsCollectionRef, limit(1));
+        const adminSnapshot = await getDoc(q);
+        const setupFinished = !adminSnapshot.empty;
+        setAdminSetupComplete(setupFinished);
 
-      // If a user is logged in, check if they are an admin.
-      if (user) {
-        const adminDocRef = doc(firestore, 'admins', user.uid);
-        try {
+        // If a user is logged in, check if they are specifically an admin.
+        if (user) {
+          const adminDocRef = doc(firestore, 'admins', user.uid);
           const adminDoc = await getDoc(adminDocRef);
           setIsAdmin(adminDoc.exists());
-        } catch (error) {
-          console.error("Error checking admin status:", error);
+        } else {
           setIsAdmin(false);
         }
-      } else {
+      } catch (error) {
+        console.error("Error in useAdmin hook:", error);
+        // Set to default non-admin state in case of error
+        setAdminSetupComplete(null);
         setIsAdmin(false);
+      } finally {
+        // This is crucial: ensure isLoading is set to false after all checks.
+        setIsLoading(false);
       }
-      setIsLoading(false);
     };
 
     checkAdminStatus();
@@ -52,6 +58,7 @@ export function useAdmin() {
     isAdmin,
     adminSetupComplete,
     user,
+    // The overall loading state depends on both initial auth and our specific admin checks.
     isLoading: isUserLoading || isLoading,
     error: userError,
   };

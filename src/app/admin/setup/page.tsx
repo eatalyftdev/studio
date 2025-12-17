@@ -120,6 +120,7 @@ export default function AdminSetupPage() {
     return <LoadingSpinner />;
   }
   
+  // This check is now reliable because the hook is fixed.
   if (adminSetupComplete) {
      return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-secondary p-4">
