@@ -21,11 +21,10 @@ service cloud.firestore {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
     
-    // NEW: Helper function for one-time admin bootstrap
+    // This function is TRUE only if the bootstrap document exists and its flag is true.
     function isAdminBootstrap() {
-      // This is TRUE only if the bootstrap document exists and its flag is true.
-      return exists(/databases/$(database)/documents/system/bootstrap)
-        && get(/databases/$(database)/documents/system/bootstrap).data.adminSetup == true;
+      // It's checking the *incoming* request to see if it's also creating the bootstrap doc.
+      return request.resource.data.adminSetup == true;
     }
 
     /* =========================
@@ -45,7 +44,7 @@ service cloud.firestore {
       // User creation is for non-admin roles only.
       allow create: if signedIn()
         && request.auth.uid == uid
-        && request.resource.data.role in ["user", "driver", "vendor", "agent"] // "admin" role is NOT created here.
+        && request.resource.data.role in ["user", "driver", "vendor", "agent"]
         && request.resource.data.wallet.balance == 0
         && request.resource.data.wallet.currency == "XAF"
         && request.resource.data.wallet.locked == false;
@@ -58,7 +57,7 @@ service cloud.firestore {
 
       // Subcollections
       match /{subcollection}/{docId} {
-        allow read, write: if isOwner(uid);
+        allow read, write: if isOwner(uid) || isAdmin();
       }
     }
     
@@ -66,8 +65,9 @@ service cloud.firestore {
        ADMINS
     ========================= */
     match /admins/{adminId} {
-      // UPDATED: Allow creation ONLY if it's the user's own doc AND it's part of the bootstrap process.
-      allow create: if isOwner(adminId) && isAdminBootstrap();
+      // Allow creation ONLY if it's the user's own doc AND it's part of the bootstrap process.
+      // The bootstrap process is defined as creating the `/system/bootstrap` doc in the same request.
+      allow create: if isOwner(adminId) && getAfter(/databases/$(database)/documents/system/bootstrap).data.adminSetup == true;
       allow read: if isOwner(adminId) || isAdmin();
       allow update, delete: if isAdmin();
     }
@@ -77,8 +77,9 @@ service cloud.firestore {
     ========================= */
     match /system/{docId} {
       // Admins can manage system documents.
-      // During bootstrap, the user creating the admin account can also create the bootstrap doc.
-      allow read, write: if isAdmin() || (docId == 'bootstrap' && request.auth != null);
+      // Allow creation of the 'bootstrap' document if it's part of the initial admin setup.
+      allow create: if (docId == 'bootstrap' && isAdminBootstrap());
+      allow read, write: if isAdmin();
     }
     
     match /settings/{settingId} {

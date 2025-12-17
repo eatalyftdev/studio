@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile, signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc, writeBatch } from 'firebase/firestore';
-import { useAuth, useFirestore } from '@/firebase';
+import { useAuth, useFirestore, useAdmin } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,7 +16,6 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import LoadingSpinner from '@/components/loading-spinner';
-import { useAdmin } from '@/hooks/use-admin';
 
 const formSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -61,18 +60,28 @@ export default function AdminSetupPage() {
       
       const displayName = `${data.firstName} ${data.lastName}`;
       await updateProfile(user, { displayName });
+      
+      // Step 2: Prepare a batched write for Firestore
+      const batch = writeBatch(firestore);
 
-      // Step 2: Create the admin record in the `/admins` collection.
-      // This is the ONLY database write needed for an admin.
+      // Doc 1: The /admins/{uid} document
       const adminDocRef = doc(firestore, 'admins', user.uid);
-      await setDoc(adminDocRef, {
+      batch.set(adminDocRef, {
         id: user.uid,
         email: data.email,
         role: 'superadmin',
         displayName: displayName,
       });
 
-      // Step 3: Automatically sign the user in and redirect
+      // Doc 2: The /system/bootstrap document.
+      // This document MUST be part of the same transaction to satisfy security rules.
+      const bootstrapDocRef = doc(firestore, 'system', 'bootstrap');
+      batch.set(bootstrapDocRef, { adminSetup: true });
+      
+      // Step 3: Commit the batch
+      await batch.commit();
+
+      // Step 4: Automatically sign the user in and redirect
       await signInWithEmailAndPassword(auth, data.email, data.password);
 
       toast({

@@ -16,12 +16,16 @@ export default function AdminRootPage() {
     }
 
     if (adminSetupComplete === false) {
+      // If setup is not complete, go to setup page
       router.replace('/admin/setup');
     } else if (adminSetupComplete === true) {
+      // If setup is complete, go to login page
       router.replace('/admin/login');
     }
+    // If adminSetupComplete is null (which can happen on an error), do nothing and stay on a loading screen.
     
   }, [adminSetupComplete, isLoading, router]);
 
+  // Always show a loading spinner while the logic runs
   return <LoadingSpinner />;
 }

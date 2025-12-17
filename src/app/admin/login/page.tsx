@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { signInWithEmailAndPassword, User } from 'firebase/auth';
-import { useAuth, useFirestore } from '@/firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { useAuth } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -40,6 +40,8 @@ export default function AdminLoginPage() {
   });
 
   useEffect(() => {
+    // This effect will run when isAdmin or isAdminLoading changes.
+    // If the loading is done and the user is confirmed to be an admin, redirect.
     if (!isAdminLoading && isAdmin) {
       router.replace('/admin/dashboard');
     }
@@ -59,9 +61,11 @@ export default function AdminLoginPage() {
     }
 
     try {
-      // Just sign in. The useAdmin hook will handle redirection.
+      // Just sign in. The useAdmin hook and the useEffect above will handle redirection.
       await signInWithEmailAndPassword(auth, data.email, data.password);
-      // The useEffect above will trigger the redirect once isAdmin becomes true.
+      // After successful sign-in, the onAuthStateChanged listener will fire,
+      // which will trigger the useAdmin hook to re-evaluate, setting isAdmin to true.
+      // The useEffect will then catch this change and redirect.
     } catch (error: any) {
        toast({
           variant: 'destructive',
@@ -77,7 +81,8 @@ export default function AdminLoginPage() {
       return <LoadingSpinner />;
   }
 
-  // If already admin, useEffect will redirect.
+  // If already admin, the useEffect will handle the redirect.
+  // We can show a spinner while that happens.
   if (isAdmin) {
     return <LoadingSpinner />;
   }

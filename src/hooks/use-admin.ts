@@ -2,7 +2,7 @@
 'use client';
 
 import { useUser, useFirestore } from '@/firebase';
-import { doc, getDoc, collection, query, limit } from 'firebase/firestore';
+import { doc, getDoc, collection, query, getDocs, limit } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 
 export function useAdmin() {
@@ -15,33 +15,41 @@ export function useAdmin() {
   useEffect(() => {
     const checkAdminStatus = async () => {
       setIsLoading(true);
-      if (isUserLoading || !firestore) {
-        // We can't do anything until auth is resolved.
-        // Let the loading state reflect that.
+
+      // Can't do anything without Firestore.
+      if (!firestore) {
+        setIsLoading(false);
         return;
       }
-
+      
       try {
-        // Check if any admin account has ever been created by checking the collection.
+        // First, check if the setup has ever been completed by looking for ANY admin doc.
         const adminsQuery = query(collection(firestore, 'admins'), limit(1));
-        const adminSnapshot = await getDoc(adminsQuery);
+        const adminSnapshot = await getDocs(adminsQuery);
         const setupFinished = !adminSnapshot.empty;
         setAdminSetupComplete(setupFinished);
 
+        // If auth state is still loading, we wait.
+        if (isUserLoading) {
+            return;
+        }
+
+        // If a user is logged in, check if their UID exists in the /admins collection.
         if (user) {
-          // If a user is logged in, check if they are an admin.
           const adminDocRef = doc(firestore, 'admins', user.uid);
           const adminDoc = await getDoc(adminDocRef);
           setIsAdmin(adminDoc.exists());
         } else {
-          // No user, so not an admin.
+          // No user, so they can't be an admin.
           setIsAdmin(false);
         }
+
       } catch (error) {
         console.error("Error checking admin status in useAdmin:", error);
         setAdminSetupComplete(null);
         setIsAdmin(false);
       } finally {
+        // This check is complete. Auth might still be loading, but this part is done.
         setIsLoading(false);
       }
     };
@@ -49,7 +57,7 @@ export function useAdmin() {
     checkAdminStatus();
   }, [user, isUserLoading, firestore]);
 
-  // Combine auth loading and our internal loading.
+  // The hook is loading if either the initial auth check is happening OR our specific admin checks are happening.
   const combinedLoading = isUserLoading || isLoading;
   
   return {
