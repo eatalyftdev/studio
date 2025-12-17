@@ -16,18 +16,12 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // NEW: Helper function to check if a user is an admin.
     function isAdmin() {
       // An admin is a user whose UID exists as a document ID in the /admins collection.
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
     
-    // NEW: Helper function for one-time admin bootstrap
-    function isAdminBootstrap() {
-      // This is TRUE only if the bootstrap document exists and its flag is true.
-      return exists(/databases/$(database)/documents/system/bootstrap)
-        && get(/databases/$(database)/documents/system/bootstrap).data.adminSetup == true;
-    }
-
     /* =========================
        🔑 ADMIN OVERRIDE
     ========================= */
@@ -42,20 +36,10 @@ service cloud.firestore {
     ========================= */
 
     match /users/{uid} {
-      // UPDATED: New user creation rule with bootstrap logic
-      allow create: if signedIn()
-        && request.auth.uid == uid
-        && request.resource.data.role in ["user", "driver", "vendor", "agent", "admin"]
-        && request.resource.data.wallet.balance == 0
-        && request.resource.data.wallet.currency == "XAF"
-        && request.resource.data.wallet.locked == false
-        // A user can be created with role "admin" ONLY if it's the bootstrap process
-        // OR if an existing admin is creating another admin.
-        && (request.resource.data.role != "admin" || isAdmin() || isAdminBootstrap());
-
       // Users can read and update their own profiles.
       allow read, update: if isOwner(uid);
-
+      // Users can create their own profile document.
+      allow create: if isOwner(uid);
       // No one can delete user documents directly.
       allow delete: if false;
 
@@ -69,9 +53,11 @@ service cloud.firestore {
        ADMINS
     ========================= */
     match /admins/{adminId} {
-      // UPDATED: Allow creation if it's part of the bootstrap process OR if an existing admin is doing it.
-      allow create: if isOwner(adminId) && (isAdminBootstrap() || isAdmin());
-      allow read: if isOwner(adminId) || isAdmin();
+      // Only existing admins can create new admins.
+      allow create: if isAdmin();
+      // Admins can read their own record or other admin records.
+      allow read: if isAdmin();
+      // Only admins can update or delete other admin records.
       allow update, delete: if isAdmin();
     }
     
@@ -80,8 +66,7 @@ service cloud.firestore {
     ========================= */
     match /system/{docId} {
       // Admins can manage system documents.
-      // During bootstrap, the user creating the admin account can also create the bootstrap doc.
-      allow read, write: if isAdmin() || (docId == 'bootstrap' && request.auth != null);
+      allow read, write: if isAdmin();
     }
     
     match /settings/{settingId} {
@@ -120,8 +105,23 @@ service cloud.firestore {
     }
     
      match /agents/{agentId} {
-        allow create: if isOwner(agentId); // Changed from driverId
+        allow create: if isOwner(agentId);
         allow read, write: if isOwner(agentId) || isAdmin();
     }
+    
+     /* =========================
+       CHAT
+    ========================= */
+
+    match /chats/{chatId} {
+      // Participants of a chat can read and write to the chat document.
+      allow read, write: if signedIn() && request.auth.uid in resource.data.participants;
+      
+      match /messages/{messageId} {
+         // Participants can read and write messages within their chat.
+         allow read, write: if get(/databases/$(database)/documents/chats/$(chatId)).data.participants[request.auth.uid] != null;
+      }
+    }
+
   }
 }
