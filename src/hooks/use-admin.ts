@@ -14,27 +14,26 @@ export function useAdmin() {
 
   useEffect(() => {
     const checkAdminStatus = async () => {
+      // Start loading
       setIsLoading(true);
 
-      // Can't do anything without Firestore.
+      // Can't do anything without Firestore instance.
       if (!firestore) {
         setIsLoading(false);
+        setAdminSetupComplete(null); // Unknown state
         return;
       }
       
       try {
-        // First, check if the setup has ever been completed by looking for ANY admin doc.
+        // 1. Check if the setup has ever been completed by looking for ANY admin doc.
+        // This is the most reliable signal.
         const adminsQuery = query(collection(firestore, 'admins'), limit(1));
         const adminSnapshot = await getDocs(adminsQuery);
         const setupFinished = !adminSnapshot.empty;
         setAdminSetupComplete(setupFinished);
 
-        // If auth state is still loading, we wait.
-        if (isUserLoading) {
-            return;
-        }
-
-        // If a user is logged in, check if their UID exists in the /admins collection.
+        // 2. If a user is logged in, check if they are an admin.
+        // This runs regardless of auth loading state, but will only find an admin if `user` is present.
         if (user) {
           const adminDocRef = doc(firestore, 'admins', user.uid);
           const adminDoc = await getDoc(adminDocRef);
@@ -49,15 +48,16 @@ export function useAdmin() {
         setAdminSetupComplete(null);
         setIsAdmin(false);
       } finally {
-        // This check is complete. Auth might still be loading, but this part is done.
+        // This hook's specific loading is done.
         setIsLoading(false);
       }
     };
 
     checkAdminStatus();
-  }, [user, isUserLoading, firestore]);
+    // This effect should re-run whenever the user's auth state changes.
+  }, [user, firestore]);
 
-  // The hook is loading if either the initial auth check is happening OR our specific admin checks are happening.
+  // The overall loading state is true if the auth state is still loading OR this hook's internal check is loading.
   const combinedLoading = isUserLoading || isLoading;
   
   return {

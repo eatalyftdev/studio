@@ -9,14 +9,14 @@ import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile, signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc, writeBatch } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
-import { useAdmin } from '@/hooks/use-admin';
+import { useToast } from '@/hooks/use-toast';
+import Link from 'next/link';
+import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { useToast } from '@/hooks/use-toast';
-import Link from 'next/link';
-import LoadingSpinner from '@/components/loading-spinner';
+import { useAdmin } from '@/hooks/use-admin';
 
 const formSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -74,10 +74,14 @@ export default function AdminSetupPage() {
         displayName: displayName,
       });
 
-      // This write will only succeed if the bootstrap flag is true, due to security rules.
+      // Doc 2: The bootstrap document to disable future setups
+      const bootstrapDocRef = doc(firestore, 'system', 'bootstrap');
+      batch.set(bootstrapDocRef, { adminSetup: true });
+      
+      // Step 3: Commit the batch. This will succeed only if the rules pass.
       await batch.commit();
 
-      // Step 3: Automatically sign the user in and redirect
+      // Step 4: Automatically sign the user in and redirect
       await signInWithEmailAndPassword(auth, data.email, data.password);
 
       toast({

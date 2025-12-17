@@ -21,10 +21,11 @@ service cloud.firestore {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
     
-    // This function is TRUE only if the bootstrap document exists and its flag is true.
+    // NEW: Helper function for one-time admin bootstrap
     function isAdminBootstrap() {
-      // It's checking the *incoming* request to see if it's also creating the bootstrap doc.
-      return request.resource.data.adminSetup == true;
+      // This is TRUE only if the bootstrap document does NOT exist yet.
+      // This allows the first admin write to also create this doc.
+      return !exists(/databases/$(database)/documents/system/bootstrap);
     }
 
     /* =========================
@@ -37,7 +38,7 @@ service cloud.firestore {
     }
     
     /* =========================
-       👤 USERS (ROOT) - Admins are NOT users.
+       👤 USERS (ROOT)
     ========================= */
 
     match /users/{uid} {
@@ -66,8 +67,8 @@ service cloud.firestore {
     ========================= */
     match /admins/{adminId} {
       // Allow creation ONLY if it's the user's own doc AND it's part of the bootstrap process.
-      // The bootstrap process is defined as creating the `/system/bootstrap` doc in the same request.
-      allow create: if isOwner(adminId) && getAfter(/databases/$(database)/documents/system/bootstrap).data.adminSetup == true;
+      // The `isAdminBootstrap()` function will only be true for the very first write.
+      allow create: if isOwner(adminId) && isAdminBootstrap();
       allow read: if isOwner(adminId) || isAdmin();
       allow update, delete: if isAdmin();
     }
@@ -76,8 +77,7 @@ service cloud.firestore {
        SYSTEM & SETTINGS
     ========================= */
     match /system/{docId} {
-      // Admins can manage system documents.
-      // Allow creation of the 'bootstrap' document if it's part of the initial admin setup.
+      // Allow creation of the 'bootstrap' document as part of the initial admin setup.
       allow create: if (docId == 'bootstrap' && isAdminBootstrap());
       allow read, write: if isAdmin();
     }
