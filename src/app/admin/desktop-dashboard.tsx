@@ -131,7 +131,8 @@ export default function DesktopAdminDashboard() {
         return { day, sales: salesByDay[day] || 0 };
     });
 
-  }, [completedRides, deliveredOrders, analyticsTimespan]);
+  // By stringifying the data, we create a stable dependency for the memoization
+  }, [JSON.stringify(completedRides), JSON.stringify(deliveredOrders), analyticsTimespan]);
 
 
   const isLoading = isAdminLoading || areUsersLoading || areRidesLoading || areAllOrdersLoading || areVendorsLoading || areDeliveredOrdersLoading;
@@ -304,4 +305,3 @@ export default function DesktopAdminDashboard() {
     </div>
   );
 }
-
