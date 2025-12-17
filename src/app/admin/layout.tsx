@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarGroup, SidebarGroupLabel, SidebarFooter } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
@@ -25,7 +25,7 @@ const AdminSidebar = () => {
       }
     };
   
-    const menuItems = [
+    const menuItems = useMemo(() => [
       { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
       {
         group: 'Management',
@@ -51,11 +51,11 @@ const AdminSidebar = () => {
           { href: '/admin/settings/system', label: 'System', icon: Settings },
         ],
       },
-    ];
+    ], []);
 
-    const accountItems = [
+    const accountItems = useMemo(() => [
         { href: '/admin/profile', label: 'Account', icon: UserIcon },
-    ];
+    ], []);
   
     return (
       <Sidebar collapsible="icon" variant="sidebar" side="left">
@@ -127,35 +127,26 @@ const AdminSidebar = () => {
 const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
   const { isAdmin, isLoading } = useAdmin();
   const router = useRouter();
-  const [isAllowed, setIsAllowed] = useState(false);
 
   useEffect(() => {
-    // This effect runs only when the authentication state (isLoading, isAdmin) changes.
-    // It does not depend on any dashboard data.
-    if (isLoading) {
-      return; // Wait until the authentication check is complete.
-    }
-    
-    if (!isAdmin) {
-      // If the user is not an admin, redirect them to the login page.
+    // If auth state is determined and the user is NOT an admin, redirect.
+    if (!isLoading && !isAdmin) {
       router.replace('/admin/login');
-      return;
     }
-
-    // If the user is an admin, grant access and allow rendering of the children.
-    // This state change happens only once per successful authentication.
-    setIsAllowed(true);
-
   }, [isAdmin, isLoading, router]);
 
-  // While checking authentication or if not allowed, render a loading spinner.
-  // This prevents the children (the dashboard) from mounting prematurely and
-  // avoids any visual flicker.
-  if (!isAllowed) {
+  // While checking authentication, show a loading spinner.
+  if (isLoading) {
     return <LoadingSpinner />;
   }
 
-  // Once access is granted, render the dashboard components.
+  // If not admin, the effect above will have triggered a redirect.
+  // Render nothing to prevent a flash of content.
+  if (!isAdmin) {
+    return null;
+  }
+
+  // If the checks pass, render the children (the dashboard).
   return <>{children}</>;
 }
 
