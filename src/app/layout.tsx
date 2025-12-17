@@ -12,6 +12,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import MaintenancePage from './maintenance/page';
 import LoadingSpinner from '@/components/loading-spinner';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 
 const siteConfig = {
   name: "Eatalyft Horizon",
@@ -125,6 +126,7 @@ export default function RootLayout({
           </LanguageProvider>
         </FirebaseClientProvider>
         <Toaster />
+        <SpeedInsights />
       </body>
     </html>
   );
