@@ -8,7 +8,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile, signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc, writeBatch } from 'firebase/firestore';
-import { useAuth, useFirestore, useAdmin } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
+import { useAdmin } from '@/hooks/use-admin';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -73,15 +74,10 @@ export default function AdminSetupPage() {
         displayName: displayName,
       });
 
-      // Doc 2: The /system/bootstrap document.
-      // This document MUST be part of the same transaction to satisfy security rules.
-      const bootstrapDocRef = doc(firestore, 'system', 'bootstrap');
-      batch.set(bootstrapDocRef, { adminSetup: true });
-      
-      // Step 3: Commit the batch
+      // This write will only succeed if the bootstrap flag is true, due to security rules.
       await batch.commit();
 
-      // Step 4: Automatically sign the user in and redirect
+      // Step 3: Automatically sign the user in and redirect
       await signInWithEmailAndPassword(auth, data.email, data.password);
 
       toast({
@@ -90,7 +86,6 @@ export default function AdminSetupPage() {
         duration: 5000,
       });
       
-      // The useAdmin hook will detect the new admin status and handle the redirect
       router.push('/admin/dashboard');
 
     } catch (error: any) {
