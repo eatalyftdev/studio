@@ -3,6 +3,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import * as admin from 'firebase-admin';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
+// This line is crucial for Next.js build
+export const dynamic = 'force-dynamic';
+
 // Initialize Firebase Admin SDK
 // This will automatically use the credentials provided by the App Hosting environment.
 if (!admin.apps.length) {
@@ -23,6 +26,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Find the original transaction in Firestore using the trxID
+    // Since transactions are in a subcollection, we must query all transaction collections.
     const querySnapshot = await db.collectionGroup('transactions').where('id', '==', trxID).limit(1).get();
 
     if (querySnapshot.empty) {
@@ -38,34 +42,29 @@ export async function POST(request: NextRequest) {
     // --- Update Transaction Status ---
     const transactionRef = transactionDoc.ref;
     
-    if (status === 'SUCCESS') {
-      // Use a Firestore transaction to ensure atomicity
-      await db.runTransaction(async (t) => {
+    // Use a Firestore transaction to ensure atomicity
+    await db.runTransaction(async (t) => {
         const userRef = db.collection('users').doc(userId);
-        const userDoc = await t.get(userRef);
-
-        if (!userDoc.exists) {
-          throw new Error(`User with ID: ${userId} not found.`);
-        }
         
         // 1. Update the transaction status
-        t.update(transactionRef, { status: 'completed' });
-        
-        // 2. Update the user's wallet balance
-        // Note: FieldValue.increment() is atomic
-        t.update(userRef, { 
-          'wallet.balance': FieldValue.increment(amount),
-          'wallet.updatedAt': FieldValue.serverTimestamp()
-        });
-      });
-      
-      console.log(`Successfully credited ₣${amount} to user ${userId}.`);
+        if (status === 'SUCCESS') {
+            t.update(transactionRef, { status: 'completed' });
+            
+            // 2. Update the user's wallet balance
+            // Note: FieldValue.increment() is atomic
+            t.update(userRef, { 
+                'wallet.balance': FieldValue.increment(amount),
+                'wallet.updatedAt': FieldValue.serverTimestamp()
+            });
 
-    } else {
-      // If status is FAILED, CANCELED, etc.
-      await transactionRef.update({ status: 'failed', mesombStatus: status });
-      console.log(`Transaction ${trxID} for user ${userId} failed with status: ${status}.`);
-    }
+             console.log(`Successfully credited ₣${amount} to user ${userId}.`);
+
+        } else {
+             // If status is FAILED, CANCELED, etc.
+            t.update(transactionRef, { status: 'failed', mesombStatus: status });
+            console.log(`Transaction ${trxID} for user ${userId} failed with status: ${status}.`);
+        }
+    });
 
     // Respond to MeSomb that we've received the callback
     // MeSomb expects an empty body with a 200 status code to stop retrying.
