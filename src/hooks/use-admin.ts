@@ -1,70 +1,34 @@
 
 'use client';
 
-import { useUser, useFirestore } from '@/firebase';
-import { doc, getDoc, collection, query, getDocs, limit } from 'firebase/firestore';
+import { useUser } from '@/firebase';
 import { useEffect, useState } from 'react';
+
+// Hard-coded list of root admin UIDs
+const ROOT_ADMIN_UIDS = ["RH3WWddMBzO71Ty7LmcxoP3bzy23"];
 
 export function useAdmin() {
   const { user, isUserLoading, userError } = useUser();
-  const firestore = useFirestore();
   const [isAdmin, setIsAdmin] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [adminSetupComplete, setAdminSetupComplete] = useState<boolean | null>(null);
+  
+  // The concept of 'admin setup complete' is no longer needed with this approach.
+  // The system is always "setup" as the admin is predefined.
+  const adminSetupComplete = true;
 
   useEffect(() => {
-    const checkAdminStatus = async () => {
-      // Start loading
-      setIsLoading(true);
+    // As soon as we know the user's state, we can determine if they are an admin.
+    if (!isUserLoading && user) {
+      setIsAdmin(ROOT_ADMIN_UIDS.includes(user.uid));
+    } else {
+      setIsAdmin(false);
+    }
+  }, [user, isUserLoading]);
 
-      // Can't do anything without Firestore instance.
-      if (!firestore) {
-        setIsLoading(false);
-        setAdminSetupComplete(null); // Unknown state
-        return;
-      }
-      
-      try {
-        // 1. Check if the setup has ever been completed by looking for ANY admin doc.
-        // This is the most reliable signal.
-        const adminsQuery = query(collection(firestore, 'admins'), limit(1));
-        const adminSnapshot = await getDocs(adminsQuery);
-        const setupFinished = !adminSnapshot.empty;
-        setAdminSetupComplete(setupFinished);
-
-        // 2. If a user is logged in, check if they are an admin.
-        // This runs regardless of auth loading state, but will only find an admin if `user` is present.
-        if (user) {
-          const adminDocRef = doc(firestore, 'admins', user.uid);
-          const adminDoc = await getDoc(adminDocRef);
-          setIsAdmin(adminDoc.exists());
-        } else {
-          // No user, so they can't be an admin.
-          setIsAdmin(false);
-        }
-
-      } catch (error) {
-        console.error("Error checking admin status in useAdmin:", error);
-        setAdminSetupComplete(null);
-        setIsAdmin(false);
-      } finally {
-        // This hook's specific loading is done.
-        setIsLoading(false);
-      }
-    };
-
-    checkAdminStatus();
-    // This effect should re-run whenever the user's auth state changes.
-  }, [user, firestore]);
-
-  // The overall loading state is true if the auth state is still loading OR this hook's internal check is loading.
-  const combinedLoading = isUserLoading || isLoading;
-  
   return {
     isAdmin,
     adminSetupComplete,
     user,
-    isLoading: combinedLoading,
+    isLoading: isUserLoading, // The loading state is now directly tied to the user auth state.
     error: userError,
   };
 }

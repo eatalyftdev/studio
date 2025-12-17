@@ -3,29 +3,21 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAdmin } from '@/hooks/use-admin';
 import LoadingSpinner from '@/components/loading-spinner';
 
+// This page now acts as a simple guard.
+// If not logged in, it will redirect to login.
+// If logged in, the useUser hook in other pages will handle role checks.
 export default function AdminRootPage() {
-  const { adminSetupComplete, isLoading } = useAdmin();
   const router = useRouter();
 
   useEffect(() => {
-    if (isLoading) {
-      return; // Wait until loading is complete
-    }
+    // The admin system no longer has a "setup" state.
+    // The default action is to go to the login page.
+    // If a user is already logged in and is an admin, the dashboard will handle it.
+    router.replace('/admin/login');
+  }, [router]);
 
-    if (adminSetupComplete === false) {
-      // If setup is not complete, go to setup page
-      router.replace('/admin/setup');
-    } else if (adminSetupComplete === true) {
-      // If setup is complete, go to login page
-      router.replace('/admin/login');
-    }
-    // If adminSetupComplete is null (which can happen on an error), do nothing and stay on a loading screen.
-    
-  }, [adminSetupComplete, isLoading, router]);
-
-  // Always show a loading spinner while the logic runs
+  // Show a loading spinner while redirecting.
   return <LoadingSpinner />;
 }

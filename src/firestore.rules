@@ -5,7 +5,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /* =========================
-       🔧 HELPER FUNCTIONS
+       HELPER FUNCTIONS
     ========================= */
 
     function signedIn() {
@@ -16,16 +16,9 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
-    function isAdmin() {
-      // An admin is a user whose UID exists as a document ID in the /admins collection.
-      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
-    }
-    
-    // NEW: Helper function for one-time admin bootstrap
-    function isAdminBootstrap() {
-      // This is TRUE only if the bootstrap document does NOT exist yet.
-      // This allows the first admin write to also create this doc.
-      return !exists(/databases/$(database)/documents/system/bootstrap);
+    // New Root Admin check based on a hard-coded UID list
+    function isRootAdmin() {
+      return signedIn() && request.auth.uid in ["RH3WWddMBzO71Ty7LmcxoP3bzy23"];
     }
 
     /* =========================
@@ -34,7 +27,7 @@ service cloud.firestore {
 
     // Admins have god-mode. They can read and write anything.
     match /{path=**} {
-      allow read, write: if isAdmin();
+      allow read, write: if isRootAdmin();
     }
     
     /* =========================
@@ -43,48 +36,37 @@ service cloud.firestore {
 
     match /users/{uid} {
       // User creation is for non-admin roles only.
-      allow create: if signedIn()
-        && request.auth.uid == uid
-        && request.resource.data.role in ["user", "driver", "vendor", "agent"]
-        && request.resource.data.wallet.balance == 0
-        && request.resource.data.wallet.currency == "XAF"
-        && request.resource.data.wallet.locked == false;
+      allow create: if signedIn() && request.auth.uid == uid;
 
       // Users can read and update their own profiles.
       allow read, update: if isOwner(uid);
 
-      // No one can delete user documents directly.
-      allow delete: if false;
+      // Root Admins can delete users
+      allow delete: if isRootAdmin();
 
       // Subcollections
       match /{subcollection}/{docId} {
-        allow read, write: if isOwner(uid) || isAdmin();
+        allow read, write: if isOwner(uid) || isRootAdmin();
       }
     }
     
     /* =========================
-       ADMINS
+       ADMINS - Kept for structure, but access is controlled by isRootAdmin
     ========================= */
     match /admins/{adminId} {
-      // Allow creation ONLY if it's the user's own doc AND it's part of the bootstrap process.
-      // The `isAdminBootstrap()` function will only be true for the very first write.
-      allow create: if isOwner(adminId) && isAdminBootstrap();
-      allow read: if isOwner(adminId) || isAdmin();
-      allow update, delete: if isAdmin();
+      allow read, write: if isRootAdmin();
     }
     
     /* =========================
        SYSTEM & SETTINGS
     ========================= */
     match /system/{docId} {
-      // Allow creation of the 'bootstrap' document as part of the initial admin setup.
-      allow create: if (docId == 'bootstrap' && isAdminBootstrap());
-      allow read, write: if isAdmin();
+      allow read, write: if isRootAdmin();
     }
     
     match /settings/{settingId} {
         allow read: if signedIn();
-        allow write: if isAdmin();
+        allow write: if isRootAdmin();
     }
     
     /* =========================
@@ -102,24 +84,22 @@ service cloud.firestore {
        PARTNER COLLECTIONS
     ========================= */
     match /vendors/{vendorId} {
-        // Allow create if it's the user's own vendor profile.
         allow create: if isOwner(vendorId);
-        allow read, update, delete: if isOwner(vendorId) || isAdmin();
+        allow read, write: if isOwner(vendorId) || isRootAdmin();
         
-        // Subcollections for vendors
         match /{subcollection}/{docId} {
-            allow read, write: if isOwner(vendorId) || isAdmin();
+            allow read, write: if isOwner(vendorId) || isRootAdmin();
         }
     }
     
      match /drivers/{driverId} {
         allow create: if isOwner(driverId);
-        allow read, write: if isOwner(driverId) || isAdmin();
+        allow read, write: if isOwner(driverId) || isRootAdmin();
     }
     
      match /agents/{agentId} {
         allow create: if isOwner(agentId);
-        allow read, write: if isOwner(agentId) || isAdmin();
+        allow read, write: if isOwner(agentId) || isRootAdmin();
     }
   }
 }
