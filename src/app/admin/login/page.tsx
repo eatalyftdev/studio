@@ -7,8 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { useAuth, useFirestore, useUser } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -28,7 +27,6 @@ type UserFormValue = z.infer<typeof formSchema>;
 export default function AdminLoginPage() {
   const router = useRouter();
   const auth = useAuth();
-  const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
@@ -47,36 +45,10 @@ export default function AdminLoginPage() {
     }
   }, [isAdmin, isAdminLoading, router]);
 
-  const handleLoginSuccess = async (loggedInUser: User) => {
-    if (!firestore) return;
-    try {
-        const adminDocRef = doc(firestore, 'admins', loggedInUser.uid);
-        const adminDoc = await getDoc(adminDocRef);
-
-        if (adminDoc.exists()) {
-            router.replace('/admin/dashboard');
-        } else {
-             toast({
-                variant: 'destructive',
-                title: 'Access Denied',
-                description: 'This account does not have administrator privileges.',
-            });
-            await auth?.signOut();
-        }
-    } catch(error: any) {
-         toast({
-          variant: 'destructive',
-          title: 'Authentication Error',
-          description: 'Could not verify admin status. Please try again.',
-      });
-       await auth?.signOut();
-    }
-  };
-
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
     
-    if (!auth || !firestore) {
+    if (!auth) {
         toast({
             variant: 'destructive',
             title: 'Authentication Error',
@@ -87,8 +59,9 @@ export default function AdminLoginPage() {
     }
 
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
-      await handleLoginSuccess(userCredential.user);
+      // Just sign in. The useAdmin hook will handle redirection.
+      await signInWithEmailAndPassword(auth, data.email, data.password);
+      // The useEffect above will trigger the redirect once isAdmin becomes true.
     } catch (error: any) {
        toast({
           variant: 'destructive',
