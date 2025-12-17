@@ -114,14 +114,23 @@ export function useCollection<T = any>(
       (error: FirestoreError) => {
         // 🔇 SILENTLY IGNORE permission-denied errors on root paths.
         if (error.code === 'permission-denied' && (path === '/' || path === '')) {
+            setData(null);
+            setIsLoading(false);
+            setError(null);
             return;
         }
+        
+        const contextualError = new FirestorePermissionError({
+          operation: 'list',
+          path: path,
+        });
 
-        // For all other legitimate errors, log them, but don't crash the app.
-        console.warn('[Firestore useCollection] Subscription error on path:', path, error);
-        setError(error);
+        setError(contextualError);
         setData(null);
         setIsLoading(false);
+
+        // trigger global error propagation
+        errorEmitter.emit('permission-error', contextualError);
       }
     );
 
