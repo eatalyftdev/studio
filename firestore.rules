@@ -1,185 +1,119 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /* ==========================
-       HELPER FUNCTIONS
-    ========================== */
-    function isSignedIn() {
+    /* =========================
+       🔧 HELPER FUNCTIONS
+    ========================= */
+
+    function signedIn() {
       return request.auth != null;
     }
-
-    function isOwner(id) {
-      return isSignedIn() && request.auth.uid == id;
+    
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
     }
 
     function isAdmin() {
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      // An admin is a user whose UID exists as a document ID in the /admins collection.
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    
+    // NEW: Helper function for one-time admin bootstrap
+    function isAdminBootstrap() {
+      return exists(/databases/$(database)/documents/system/bootstrap)
+        && get(/databases/$(database)/documents/system/bootstrap)
+            .data.adminSetup == true;
     }
 
-    function isVendorOwner(vendorId) {
-      return isSignedIn() &&
-        (request.auth.uid == vendorId ||
-         get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId == request.auth.uid);
-    }
+    /* =========================
+       🔑 ADMIN OVERRIDE
+    ========================= */
 
-    /* ==========================
-       ADMIN OVERRIDE
-    ========================== */
+    // Admins have god-mode. They can read and write anything.
     match /{path=**} {
       allow read, write: if isAdmin();
     }
+    
+    /* =========================
+       👤 USERS (ROOT)
+    ========================= */
 
-    /* ==========================
-       PUBLIC / SEMI-PUBLIC
-    ========================== */
-    match /restaurants/{id} {
-      allow get, list: if isSignedIn();
-    }
+    match /users/{uid} {
+      // UPDATED: New user creation rule with bootstrap logic
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.role in [
+          "user", "driver", "vendor", "agent", "admin"
+        ]
+        && request.resource.data.wallet.balance == 0
+        && request.resource.data.wallet.currency == "XAF"
+        && request.resource.data.wallet.locked == false
+        && (
+          request.resource.data.role != "admin"
+          || isAdmin()
+          || isAdminBootstrap()
+        );
 
-    match /offers/{id} {
-      allow get, list: if isSignedIn();
-    }
+      // Users can read and update their own profiles.
+      allow read, update: if isOwner(uid);
 
-    match /settings/{doc=**} {
-      allow get: if isSignedIn();
-    }
+      // No one can delete user documents directly.
+      allow delete: if false;
 
-    /* ==========================
-       USERS
-    ========================== */
-    match /users/{userId} {
-      allow create: if isSignedIn() && request.auth.uid == userId;
-      allow get, update: if isOwner(userId);
-
+      // Subcollections
       match /{subcollection}/{docId} {
-        allow read, write: if isOwner(userId);
+        allow read, write: if isOwner(uid);
       }
     }
+    
+    /* =========================
+       ADMINS
+    ========================= */
+    match /admins/{adminId} {
+      // Allow creation if it's part of the bootstrap process OR if an existing admin is doing it.
+      allow create: if isAdminBootstrap() || isAdmin();
+      allow read: if isOwner(adminId) || isAdmin();
+      allow update, delete: if isAdmin();
+    }
+    
+    /* =========================
+       SYSTEM & SETTINGS
+    ========================= */
+    match /system/{docId} {
+      // Only admins can manage system documents like the bootstrap flag.
+      allow read, write: if isAdmin();
+    }
+    
+    match /settings/{settingId} {
+        allow read: if signedIn();
+        allow write: if isAdmin();
+    }
+    
+    /* =========================
+       PUBLIC COLLECTIONS
+    ========================= */
+     match /restaurants/{restaurantId} {
+      allow get, list: if true;
+    }
 
-    /* ==========================
-       VENDORS
-    ========================== */
+    match /offers/{offerId} {
+      allow get, list: if true;
+    }
+    
+    /* =========================
+       PARTNER COLLECTIONS
+    ========================= */
     match /vendors/{vendorId} {
-      allow create: if isSignedIn() && request.auth.uid == vendorId;
-      allow get, update: if isVendorOwner(vendorId);
-
-      match /menu/{itemId} {
-        allow read, write: if isVendorOwner(vendorId);
-      }
-
-      match /food_orders/{orderId} {
-        allow read, write: if isVendorOwner(vendorId);
-      }
-
-      match /transactions/{txId} {
-        allow read, write: if isVendorOwner(vendorId);
-      }
-
-      match /payouts/{payoutId} {
-        allow read, write: if isVendorOwner(vendorId);
-      }
-
-      match /reviews/{reviewId} {
-        allow read: if isVendorOwner(vendorId);
-      }
+        allow read, write: if isOwner(vendorId) || isAdmin();
     }
-
-    /* ==========================
-       DRIVERS
-    ========================== */
-    match /drivers/{driverId} {
-      allow create: if isSignedIn() && request.auth.uid == driverId;
-      allow get: if isOwner(driverId);
-      allow update: if isOwner(driverId) &&
-        !('isVerified' in request.resource.data) &&
-        !('rating' in request.resource.data) &&
-        !('totalTrips' in request.resource.data);
-
-      match /reviews/{reviewId} {
-        allow read: if isOwner(driverId);
-      }
+     match /drivers/{driverId} {
+        allow read, write: if isOwner(driverId) || isAdmin();
     }
-
-    /* ==========================
-       AGENTS
-    ========================== */
-    match /agents/{agentId} {
-      allow create: if isSignedIn() && request.auth.uid == agentId;
-      allow get, update: if isOwner(agentId) &&
-        !('isVerified' in request.resource.data) &&
-        !('rating' in request.resource.data) &&
-        !('totalTrips' in request.resource.data);
-
-      match /orders/{orderId} {
-        allow read, write: if isOwner(agentId);
-      }
-
-      match /transactions/{txId} {
-        allow read, write: if isOwner(agentId);
-      }
-
-      match /payouts/{payoutId} {
-        allow read, write: if isOwner(agentId);
-      }
-
-      match /reviews/{reviewId} {
-        allow read: if isOwner(agentId);
-      }
-    }
-
-    /* ==========================
-       WALLETS (ALL ROLES)
-       NO CLOUD FUNCTIONS
-    ========================== */
-    match /wallets/{walletId} {
-
-      // Create ONCE (signup / first login)
-      allow create: if isSignedIn()
-        && request.auth.uid == walletId
-        && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.balance == 0
-        && request.resource.data.currency == "XAF"
-        && !exists(/databases/$(database)/documents/wallets/$(walletId));
-
-      // Owner can read wallet
-      allow get: if isSignedIn() && request.auth.uid == walletId;
-
-      // No direct balance manipulation
-      allow update, delete: if false;
-
-      match /transactions/{txId} {
-        allow read: if isSignedIn() && request.auth.uid == walletId;
-
-        allow create: if isSignedIn()
-          && request.auth.uid == walletId
-          && request.resource.data.amount > 0;
-      }
-    }
-
-    /* ==========================
-       REVIEWS (GLOBAL)
-    ========================== */
-    match /reviews/{reviewId} {
-      allow create: if isSignedIn() &&
-        request.auth.uid == request.resource.data.userId;
-    }
-
-    /* ==========================
-       CHATS
-    ========================== */
-    match /chats/{chatId} {
-      allow create: if isSignedIn();
-      allow get: if isSignedIn() &&
-        request.auth.uid in resource.data.participants;
-
-      match /messages/{messageId} {
-        allow read, write: if isSignedIn() &&
-          request.auth.uid in
-          get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
-      }
+     match /agents/{agentId} {
+        allow read, write: if isOwner(driverId) || isAdmin();
     }
   }
 }
