@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -10,7 +11,7 @@ service cloud.firestore {
     function signedIn() {
       return request.auth != null;
     }
-
+    
     function isOwner(uid) {
       return signedIn() && request.auth.uid == uid;
     }
@@ -21,32 +22,26 @@ service cloud.firestore {
     }
 
     /* =========================
-       ADMIN OVERRIDE
-       Admins have god-mode. They can read and write anything.
-    ========================= */
-    match /{path=**} {
-      allow read, write: if isRootAdmin();
-    }
-    
-    /* =========================
        COLLECTION LIST RULES (FOR ADMIN DASHBOARD QUERIES)
     ========================= */
     
-    match /users { allow list: if isRootAdmin(); }
-    match /drivers { allow list: if isRootAdmin(); }
-    match /agents { allow list: if isRootAdmin(); }
-    match /vendors { allow list: if isRootAdmin(); }
-    match /restaurants { allow list: if isRootAdmin() || signedIn(); }
-    match /offers { allow list: if isRootAdmin() || signedIn(); }
-    match /parcels { allow list: if isRootAdmin(); }
-    match /handymen { allow list: if isRootAdmin(); }
-    match /handyman_jobs { allow list: if isRootAdmin(); }
-    match /nannies { allow list: if isRootAdmin(); }
-    match /nanny_jobs { allow list: if isRootAdmin(); }
-    match /rides { allow list: if isRootAdmin(); }
-    match /food_orders { allow list: if isRootAdmin(); }
-    match /chats { allow list: if isRootAdmin(); }
-    match /admins { allow list: if isRootAdmin(); }
+    match /users/{document=**} { allow read, write: if isRootAdmin(); }
+    match /drivers/{document=**} { allow read, write: if isRootAdmin(); }
+    match /agents/{document=**} { allow read, write: if isRootAdmin(); }
+    match /vendors/{document=**} { allow read, write: if isRootAdmin(); }
+    match /restaurants/{document=**} { allow read, write: if isRootAdmin(); }
+    match /offers/{document=**} { allow read, write: if isRootAdmin(); }
+    match /parcels/{document=**} { allow read, write: if isRootAdmin(); }
+    match /handymen/{document=**} { allow read, write: if isRootAdmin(); }
+    match /handyman_jobs/{document=**} { allow read, write: if isRootAdmin(); }
+    match /nannies/{document=**} { allow read, write: if isRootAdmin(); }
+    match /nanny_jobs/{document=**} { allow read, write: if isRootAdmin(); }
+    match /rides/{document=**} { allow read, write: if isRootAdmin(); }
+    match /food_orders/{document=**} { allow read, write: if isRootAdmin(); }
+    match /chats/{document=**} { allow read, write: if isRootAdmin(); }
+    match /admins/{document=**} { allow read, write: if isRootAdmin(); }
+    match /settings/{document=**} { allow read, write: if isRootAdmin(); }
+
 
     /* =========================
        USER MANAGEMENT
@@ -126,11 +121,11 @@ service cloud.firestore {
     ========================= */
 
     match /restaurants/{restaurantId} {
-      allow get: if true;
+      allow get, list: if signedIn();
     }
 
     match /offers/{offerId} {
-      allow get: if true;
+      allow get, list: if signedIn();
     }
     
     match /parcels/{parcelId} {
