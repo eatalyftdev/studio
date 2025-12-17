@@ -20,7 +20,7 @@ type WithId<T> = T & { id: string };
 export interface UseDocResult<T> {
   data: WithId<T> | null; // Document data with ID, or null.
   isLoading: boolean;       // True if loading.
-  error: FirestoreError | Error | null; // Error object, or null.
+  error: FirestoreError | null; // Error object, or null.
 }
 
 /**
@@ -38,47 +38,35 @@ export interface UseDocResult<T> {
  * @returns {UseDocResult<T>} Object with data, isLoading, error.
  */
 export function useDoc<T = any>(
-  memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
+  docRef: DocumentReference<DocumentData>,
 ): UseDocResult<T> {
-  type StateDataType = WithId<T> | null;
-
-  const [data, setData] = useState<StateDataType>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true); // Start as loading
-  const [error, setError] = useState<FirestoreError | Error | null>(null);
+  const [data, setData] = useState<WithId<T> | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<FirestoreError | null>(null);
 
   useEffect(() => {
-    if (!memoizedDocRef) {
-      setData(null);
-      setIsLoading(false);
-      setError(null);
-      return;
-    }
-
     setIsLoading(true);
     setError(null);
 
     const unsubscribe = onSnapshot(
-      memoizedDocRef,
+      docRef,
       (snapshot: DocumentSnapshot<DocumentData>) => {
         if (snapshot.exists()) {
           setData({ ...(snapshot.data() as T), id: snapshot.id });
         } else {
           setData(null);
         }
-        setError(null);
         setIsLoading(false);
       },
       (err: FirestoreError) => {
-        console.error(`Firestore Error on path: ${memoizedDocRef.path}`, err);
+        console.error(`Firestore document error on path: ${docRef.path}`, err);
         setError(err);
-        setData(null);
         setIsLoading(false);
       }
     );
 
-    // Correct cleanup: return the unsubscribe function directly.
     return unsubscribe;
-  }, [memoizedDocRef]);
+  }, [docRef]);
 
   return { data, isLoading, error };
 }
