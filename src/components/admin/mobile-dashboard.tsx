@@ -85,6 +85,7 @@ const MobileAdminDashboard = () => {
     const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users')) : null, [firestore]);
     const completedRidesQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'rides'), where('status', '==', 'completed')) : null, [firestore]);
     const deliveredOrdersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders'), where('status', '==', 'delivered')) : null, [firestore]);
+    const allOrdersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders')) : null, [firestore]);
     const activeRidesQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'rides'), where('status', 'in', ['requested', 'accepted', 'in_progress'])) : null, [firestore]);
     const vendorsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'vendors')) : null, [firestore]);
     const agentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents')) : null, [firestore]);
@@ -99,6 +100,7 @@ const MobileAdminDashboard = () => {
     const { data: users, isLoading: areUsersLoading } = useCollection(usersQuery);
     const { data: completedRides, isLoading: areRidesLoading } = useCollection<Ride>(completedRidesQuery);
     const { data: deliveredOrders, isLoading: areDeliveredOrdersLoading } = useCollection<Order>(deliveredOrdersQuery);
+    const { data: allOrders, isLoading: areAllOrdersLoading } = useCollection(allOrdersQuery);
     const { data: activeRides, isLoading: areActiveRidesLoading } = useCollection<Ride>(activeRidesQuery);
     const { data: vendors, isLoading: areVendorsLoading } = useCollection(vendorsQuery);
     const { data: agents, isLoading: areAgentsLoading } = useCollection(agentsQuery);
@@ -109,19 +111,21 @@ const MobileAdminDashboard = () => {
     const { data: pendingAgents, isLoading: agentsPendingLoading } = useCollection(pendingAgentsQuery);
     const { data: pendingVendors, isLoading: vendorsPendingLoading } = useCollection(pendingVendorsQuery);
 
-    const { totalRevenue, totalUsers, totalActiveRides, totalVendors, totalAgents, totalHandymen, totalHotels } = useMemo(() => {
+    const { totalRevenue, totalUsers, totalActiveRides, totalVendors, totalOrders, totalAgents, totalHandymen, totalHotels } = useMemo(() => {
         const rideRevenue = completedRides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
         const orderRevenue = deliveredOrders?.reduce((sum, order) => sum + (order.totalAmount || 0), 0) || 0;
+        const ordersCount = allOrders?.filter(o => o.id !== '_init').length || 0;
         return {
             totalRevenue: rideRevenue + orderRevenue,
             totalUsers: users?.length || 0,
             totalActiveRides: activeRides?.length || 0,
+            totalOrders: ordersCount,
             totalVendors: vendors?.filter(v => v.id !== '_init').length || 0,
             totalAgents: agents?.filter(a => a.id !== '_init').length || 0,
             totalHandymen: handymen?.filter(h => h.id !== '_init').length || 0,
             totalHotels: hotels?.length || 0,
         };
-    }, [completedRides, deliveredOrders, users, activeRides, vendors, agents, handymen, hotels]);
+    }, [completedRides, deliveredOrders, allOrders, users, activeRides, vendors, agents, handymen, hotels]);
     
      const analyticsChartData = useMemo(() => {
         const combinedTransactions = [
@@ -197,7 +201,7 @@ const MobileAdminDashboard = () => {
         });
     };
     
-    const isLoading = isAuthLoading || areUsersLoading || areRidesLoading || areActiveRidesLoading || driversPendingLoading || agentsPendingLoading || vendorsPendingLoading || areVendorsLoading || areAgentsLoading || areHandymenLoading || areHotelsLoading || areDeliveredOrdersLoading;
+    const isLoading = isAuthLoading || areUsersLoading || areRidesLoading || areActiveRidesLoading || driversPendingLoading || agentsPendingLoading || vendorsPendingLoading || areVendorsLoading || areAgentsLoading || areHandymenLoading || areHotelsLoading || areDeliveredOrdersLoading || areAllOrdersLoading;
 
     if (isLoading) {
         return <LoadingSpinner />;
@@ -281,11 +285,11 @@ const MobileAdminDashboard = () => {
                     </div>
                     <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
                         <div className="flex justify-between items-start">
-                            <div className="p-2 rounded-xl bg-red-500/10 text-red-500 ring-1 ring-red-500/20"><Truck /></div>
+                            <div className="p-2 rounded-xl bg-red-500/10 text-red-500 ring-1 ring-red-500/20"><ShoppingCart /></div>
                         </div>
                         <div>
-                            <span className="text-sm font-medium text-gray-400">Total Agents</span>
-                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalAgents.toLocaleString()}</p>
+                            <span className="text-sm font-medium text-gray-400">Total Orders</span>
+                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalOrders.toLocaleString()}</p>
                         </div>
                     </div>
                      <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
@@ -300,7 +304,7 @@ const MobileAdminDashboard = () => {
                     </div>
                     <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
                         <div className="flex justify-between items-start">
-                            <div className="p-2 rounded-xl bg-purple-500/10 text-purple-500 ring-1 ring-purple-500/20"><ShoppingCart /></div>
+                            <div className="p-2 rounded-xl bg-purple-500/10 text-purple-500 ring-1 ring-purple-500/20"><Package /></div>
                         </div>
                         <div>
                             <span className="text-sm font-medium text-gray-400">Total Vendors</span>
