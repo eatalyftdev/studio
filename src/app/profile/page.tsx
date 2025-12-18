@@ -3,25 +3,24 @@
 
 import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent } from '@/components/ui/card';
-import BottomNav from '@/components/bottom-nav';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { LogOut, ChevronRight, User as UserIcon, History, Settings, LifeBuoy, Wallet, Star, CreditCard, Map, Badge, Bell, Moon, ArrowLeft, Sun, Car } from 'lucide-react';
+import { LogOut, ChevronRight, User as UserIcon, History, Settings, LifeBuoy, Wallet, Star, CreditCard, Map, Badge, Bell, Moon, ArrowLeft, Sun, Car, Edit, Shield, Languages, BookOpen, HelpCircle } from 'lucide-react';
 import Link from 'next/link';
 import { doc, collection, query } from 'firebase/firestore';
-import { Switch } from '@/components/ui/switch';
 import { useState, useEffect } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Ride } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import BottomNav from '@/components/bottom-nav';
 
 type UserProfile = {
   wallet: {
     balance?: number;
     points?: number;
   };
-  isVerified?: boolean; // Assuming a verification status might exist
+  isVerified?: boolean;
 };
 
 export default function ProfilePage() {
@@ -29,7 +28,6 @@ export default function ProfilePage() {
   const auth = useAuth();
   const router = useRouter();
   const firestore = useFirestore();
-  const [isDarkTheme, setIsDarkTheme] = useState(true);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -51,23 +49,6 @@ export default function ProfilePage() {
     }
   }, [isUserLoading, user, router]);
 
-  useEffect(() => {
-    const isDark = document.documentElement.classList.contains('dark');
-    setIsDarkTheme(isDark);
-  }, []);
-
-  const toggleTheme = (checked: boolean) => {
-    setIsDarkTheme(checked);
-    if (checked) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
-    }
-  };
-
-
   const handleLogout = async () => {
     if (auth) {
       await signOut(auth);
@@ -87,143 +68,146 @@ export default function ProfilePage() {
     return `${first}${last}`.toUpperCase();
   };
   
-  const accountItems = [
-    { label: 'Payment Methods', href: '/profile/wallet', icon: CreditCard, detail: 'Visa ending in 4242' },
-    { label: 'Order History', href: '/profile/history', icon: History, detail: null },
-    { label: 'Saved Places', href: '#', icon: Map, detail: null, disabled: true },
-    { label: 'KYC Verification', href: '#', icon: Badge, detail: 'Action Required', detailColor: 'text-primary', disabled: true },
+  const quickActions = [
+    { label: 'Payment', href: '/profile/wallet', icon: CreditCard, detail: 'Manage cards' },
+    { label: 'Saved Places', href: '#', icon: Map, detail: 'Home & Work', disabled: true },
+    { label: 'Promos', href: '#', icon: 'local_offer', detail: '2 Active', disabled: true },
+    { label: 'Ride History', href: '/profile/history', icon: History, detail: 'Past trips' },
+  ];
+
+  const preferenceItems = [
+    { label: 'Notifications', href: '/profile/settings', icon: Bell },
+    { label: 'Security', href: '/profile/settings', icon: Shield, detail: 'Enabled' },
+    { label: 'Language', href: '/profile/settings', icon: Languages, detail: 'English' },
   ];
   
-  const preferencesItems = [
-    { type: 'toggle', label: 'Push Notifications', icon: Bell },
-    { type: 'toggle', label: 'Dark Mode', icon: Moon },
-    { type: 'link', label: 'Security & FaceID', href: '#', icon: 'lock', disabled: true },
+  const supportItems = [
+    { label: 'Help Center', href: '/contact', icon: HelpCircle },
+    { label: 'Terms of Service', href: '/terms', icon: BookOpen },
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-       <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-md border-b">
-        <div className="container mx-auto flex h-16 items-center">
-          <Button variant="ghost" size="icon" onClick={() => router.back()}>
-              <ArrowLeft />
-              <span className="sr-only">Back</span>
-          </Button>
-          <h1 className="text-lg font-bold flex-1 text-center pr-10">Profile &amp; Settings</h1>
-        </div>
-      </header>
-      <main className="flex-1 pb-24">
-        <div className="container mx-auto max-w-2xl">
-          <section className="flex flex-col items-center pt-6 pb-8 px-4 w-full">
-            <div className="relative mb-4 group">
-                <Avatar className="h-28 w-28 ring-4 ring-background shadow-xl">
-                  <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? 'User'} />
-                  <AvatarFallback className="text-4xl">{getInitials(user.displayName)}</AvatarFallback>
-                </Avatar>
-                <div className="absolute bottom-0 right-0 bg-primary text-white rounded-full p-1.5 ring-4 ring-background flex items-center justify-center">
-                    <UserIcon className="h-4 w-4" />
-                </div>
-            </div>
-            <div className="flex flex-col items-center justify-center gap-1 mb-6">
-                <h1 className="text-2xl font-bold">{user.displayName}</h1>
-                {userProfile?.isVerified && (
-                  <div className="flex items-center gap-2 bg-secondary px-3 py-1 rounded-full">
-                      <Star className="h-4 w-4 text-primary" />
-                      <p className="text-muted-foreground text-sm font-medium">Gold Member • 4.9 ★</p>
-                  </div>
-                )}
-            </div>
-            <Button className="w-full" asChild>
-                <Link href="/profile/edit">Edit Profile</Link>
+    <div className="relative flex flex-col h-full min-h-screen w-full max-w-md mx-auto overflow-hidden border-x border-border shadow-2xl bg-background">
+      <header className="sticky top-0 z-20 bg-background/90 backdrop-blur-md px-4 py-3 flex items-center justify-between border-b border-white/5">
+        <Button variant="ghost" size="icon" className="w-10 h-10 rounded-full" onClick={() => router.back()}>
+          <ArrowLeft />
+        </Button>
+        <h1 className="text-lg font-bold tracking-tight">My Account</h1>
+         <Link href="/profile/settings">
+            <Button variant="ghost" size="icon" className="w-10 h-10 rounded-full">
+                <Settings />
             </Button>
-          </section>
+        </Link>
+      </header>
 
-          <section className="px-4 mb-8">
-            <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
-                <Card className="flex-1 min-w-[100px] flex flex-col gap-1 p-4 items-center text-center">
-                    <div className="p-2 bg-primary/10 rounded-full mb-1 text-primary"><Car className="h-6 w-6"/></div>
-                    <p className="text-2xl font-bold">{totalRides}</p>
-                    <p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">Total Rides</p>
-                </Card>
-                <Card className="flex-1 min-w-[100px] flex flex-col gap-1 p-4 items-center text-center">
-                    <div className="p-2 bg-primary/10 rounded-full mb-1 text-primary"><Star className="h-6 w-6"/></div>
-                    <p className="text-2xl font-bold">{userProfile?.wallet?.points || 0}</p>
-                    <p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">Points</p>
-                </Card>
-                <Card className="flex-1 min-w-[100px] flex flex-col gap-1 p-4 items-center text-center">
-                     <div className="p-2 bg-primary/10 rounded-full mb-1 text-primary"><Wallet className="h-6 w-6"/></div>
-                    <p className="text-2xl font-bold">₣{userProfile?.wallet?.balance?.toFixed(0) ?? '0'}</p>
-                    <p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">Balance</p>
-                </Card>
-            </div>
-          </section>
-          
-          <div className="flex flex-col gap-6 px-4">
-            <div className="flex flex-col gap-2">
-              <h3 className="text-muted-foreground text-sm font-bold uppercase tracking-widest pl-2">Account</h3>
-              <Card className="p-0 overflow-hidden">
-                <div className="divide-y divide-border">
-                  {accountItems.map((item, index) => (
-                    <Link key={index} href={item.disabled ? '#' : item.href} aria-disabled={item.disabled} tabIndex={item.disabled ? -1 : undefined}>
-                      <div className="flex items-center gap-4 p-4 hover:bg-accent cursor-pointer aria-disabled:pointer-events-none aria-disabled:opacity-50">
-                        <div className="flex items-center justify-center rounded-lg bg-secondary text-foreground shrink-0 size-10">
-                          <item.icon className="h-5 w-5"/>
-                        </div>
-                        <div className="flex flex-col flex-1">
-                          <p className="font-medium">{item.label}</p>
-                          {item.detail && <p className={`text-xs ${item.detailColor || 'text-muted-foreground'}`}>{item.detail}</p>}
-                        </div>
-                         {item.detailColor ? <Badge className="h-5 w-5 text-primary" /> : <ChevronRight className="h-5 w-5 text-muted-foreground" />}
-                      </div>
-                    </Link>
-                  ))}
+      <main className="flex-1 overflow-y-auto pb-24 no-scrollbar">
+        <div className="px-4 pt-6 pb-2">
+            <div className="flex flex-col items-center gap-5">
+                <div className="relative group cursor-pointer">
+                     <div className="w-28 h-28 rounded-full p-1 border-2 border-primary border-dashed">
+                        <Avatar className="w-full h-full">
+                            <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? 'User'} />
+                            <AvatarFallback className="text-4xl">{getInitials(user.displayName)}</AvatarFallback>
+                        </Avatar>
+                     </div>
+                     <Link href="/profile/edit" className="absolute bottom-0 right-0 bg-primary text-white rounded-full p-1.5 shadow-lg border-2 border-background-dark flex items-center justify-center">
+                        <Edit className="h-4 w-4" />
+                     </Link>
                 </div>
-              </Card>
+                <div className="text-center space-y-1">
+                    <h2 className="text-2xl font-bold tracking-tight">{user.displayName || 'Eatalyft User'}</h2>
+                     <div className="flex items-center justify-center gap-2">
+                        {userProfile?.isVerified && (
+                           <>
+                            <Star className="text-amber-400 text-lg fill-current"/>
+                            <span className="text-primary font-semibold text-sm uppercase tracking-wider">Gold Member</span>
+                           </>
+                        )}
+                    </div>
+                </div>
+                <Button className="w-full max-w-[200px] h-10 rounded-full bg-primary hover:bg-red-600 active:scale-95 transition-all text-white font-bold text-sm shadow-[0_4px_14px_0_rgba(242,13,13,0.39)]" asChild>
+                    <Link href="/profile/edit">Edit Profile</Link>
+                </Button>
             </div>
-
-             <div className="flex flex-col gap-2">
-              <h3 className="text-muted-foreground text-sm font-bold uppercase tracking-widest pl-2">Preferences</h3>
-              <Card className="p-0 overflow-hidden">
-                 <div className="divide-y divide-border">
-                   <div className="flex items-center p-4">
-                     <div className="flex items-center gap-4 flex-1">
-                        <div className="flex items-center justify-center rounded-lg bg-secondary text-foreground shrink-0 size-10"><Bell className="h-5 w-5"/></div>
-                        <p className="font-medium">Push Notifications</p>
-                     </div>
-                     <Switch defaultChecked/>
-                   </div>
-                   <div className="flex items-center p-4">
-                     <div className="flex items-center gap-4 flex-1">
-                        <div className="flex items-center justify-center rounded-lg bg-secondary text-foreground shrink-0 size-10">
-                           {isDarkTheme ? <Moon className="h-5 w-5"/> : <Sun className="h-5 w-5"/>}
-                        </div>
-                        <p className="font-medium">Dark Mode</p>
-                     </div>
-                     <Switch checked={isDarkTheme} onCheckedChange={toggleTheme}/>
-                   </div>
-                    <Link href="#" aria-disabled={true} tabIndex={-1}>
-                      <div className="flex items-center gap-4 p-4 hover:bg-accent cursor-pointer aria-disabled:pointer-events-none aria-disabled:opacity-50">
-                        <div className="flex items-center justify-center rounded-lg bg-secondary text-foreground shrink-0 size-10">
-                          <Wallet className="h-5 w-5"/>
-                        </div>
-                        <div className="flex flex-col flex-1">
-                          <p className="font-medium">Security &amp; FaceID</p>
-                        </div>
-                        <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                      </div>
-                    </Link>
-                 </div>
-              </Card>
-            </div>
-
-            <div className="flex flex-col gap-4 py-4 items-center">
-              <Button onClick={handleLogout} variant="secondary" className="w-full">Log Out</Button>
-              <button disabled className="text-sm text-muted-foreground hover:text-primary disabled:opacity-50">Delete Account</button>
-              <p className="text-xs text-muted-foreground/50 mt-2">EATALYFT v2.4.0</p>
-            </div>
-
-          </div>
-
         </div>
+
+        <div className="px-4 py-6">
+            <div className="grid grid-cols-3 gap-3">
+                <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-card-dark border border-white/5 shadow-sm">
+                    <span className="text-2xl font-bold text-white">{totalRides}</span>
+                    <span className="text-xs text-gray-400 font-medium uppercase tracking-wide mt-1">Rides</span>
+                </div>
+                <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-card-dark border border-white/5 shadow-sm">
+                    <span className="text-2xl font-bold text-white">{userProfile?.wallet?.points?.toLocaleString() || 0}</span>
+                    <span className="text-xs text-gray-400 font-medium uppercase tracking-wide mt-1">Points</span>
+                </div>
+                <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-card-dark border border-white/5 shadow-sm">
+                    <div className="flex items-center gap-1">
+                        <span className="text-2xl font-bold text-white">4.9</span>
+                        <Star className="text-amber-400 text-sm fill-current" />
+                    </div>
+                    <span className="text-xs text-gray-400 font-medium uppercase tracking-wide mt-1">Rating</span>
+                </div>
+            </div>
+        </div>
+        
+        <div className="px-4 pb-6">
+             <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4 pl-1">Quick Actions</h3>
+             <div className="grid grid-cols-2 gap-3">
+                {quickActions.map(action => (
+                    <Link key={action.label} href={action.href} className={cn("group flex flex-col gap-3 p-4 rounded-xl bg-card-dark border border-white/5 active:bg-white/10 transition-colors text-left", action.disabled && "opacity-50 pointer-events-none")}>
+                       <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
+                            <action.icon/>
+                        </div>
+                        <div>
+                            <p className="font-bold text-sm text-white">{action.label}</p>
+                            <p className="text-xs text-gray-400">{action.detail}</p>
+                        </div>
+                    </Link>
+                ))}
+             </div>
+        </div>
+
+         <div className="px-4 space-y-6">
+            <div>
+                <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-3 pl-1">Preferences</h3>
+                <div className="flex flex-col rounded-xl bg-card-dark border border-white/5 overflow-hidden">
+                    {preferenceItems.map(item => (
+                        <Link href={item.href} key={item.label} className="flex items-center justify-between p-4 border-b border-white/5 last:border-b-0 active:bg-white/5 cursor-pointer">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 rounded-lg bg-white/10 text-white"><item.icon /></div>
+                                <span className="font-medium text-white">{item.label}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                {item.detail && <span className="text-xs text-green-500 font-bold">{item.detail}</span>}
+                                <ChevronRight className="text-gray-400 h-4 w-4" />
+                            </div>
+                        </Link>
+                    ))}
+                </div>
+            </div>
+            <div>
+                <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-3 pl-1">Support</h3>
+                <div className="flex flex-col rounded-xl bg-card-dark border border-white/5 overflow-hidden">
+                     {supportItems.map(item => (
+                        <Link href={item.href} key={item.label} className="flex items-center justify-between p-4 border-b border-white/5 last:border-b-0 active:bg-white/5 cursor-pointer">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 rounded-lg bg-white/10 text-white"><item.icon /></div>
+                                <span className="font-medium text-white">{item.label}</span>
+                            </div>
+                            <ChevronRight className="text-gray-400 h-4 w-4" />
+                        </Link>
+                    ))}
+                </div>
+            </div>
+             <div className="pt-2 pb-6 flex flex-col gap-4">
+                <Button onClick={handleLogout} variant="destructive" className="w-full py-3 rounded-xl border border-red-500/30 bg-transparent text-red-400 font-bold hover:bg-red-500/10 transition-colors">
+                    Log Out
+                </Button>
+                <p className="text-center text-xs text-gray-600 font-medium">EATALYFT v2.0.1 (Build 450)</p>
+            </div>
+        </div>
+
       </main>
       <BottomNav />
     </div>

@@ -18,7 +18,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ["Space Grotesk", "sans-serif"],
+        display: ["Manrope", "sans-serif"],
         body: ["Noto Sans", "sans-serif"],
         code: ['monospace'],
       },

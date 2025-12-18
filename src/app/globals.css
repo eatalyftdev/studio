@@ -54,9 +54,9 @@
   }
 
   .dark {
-    --background: 0 0% 7.1%;
+    --background: 0 33% 8.4%;
     --foreground: 0 0% 98%;
-    --card: 0 0% 13.7%;
+    --card: 0 43% 12.4%;
     --card-foreground: 0 0% 98%;
     --popover: 0 0% 3.9%;
     --popover-foreground: 0 0% 98%;
@@ -73,10 +73,10 @@
     --border: 0 0% 14.9%;
     --input: 0 0% 14.9%;
     --ring: 0 72.2% 50.6%;
-    --background-dark: #120505;
-    --surface-dark: #231010;
-    --card-dark: #341818;
-    --surface-highlight: #492222;
+    --background-dark: hsl(0, 43%, 8%);
+    --surface-dark: hsl(0, 33%, 12%);
+    --card-dark: hsl(0, 43%, 12%);
+    --surface-highlight: hsl(0, 33%, 18%);
   }
 }
 
