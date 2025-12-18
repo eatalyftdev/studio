@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -168,7 +169,7 @@ export default function DeliveryAgentsPage() {
   
   const columns = React.useMemo(() => getColumns(toggleVerification, deleteAgent), [firestore]);
   
-  const filteredAgents = agents?.filter(agent => agent.id !== 'placeholder');
+  const filteredAgents = agents?.filter(agent => agent.id !== '_init');
 
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">

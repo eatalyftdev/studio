@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -21,6 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 type Driver = {
   id: string;
@@ -30,6 +32,7 @@ type Driver = {
   phoneNumber: string;
   status: 'online' | 'offline' | 'pending_approval' | 'suspended';
   isVerified: boolean;
+  photoUrl?: string;
 };
 
 const getColumns = (
@@ -65,9 +68,15 @@ const getColumns = (
     cell: ({ row }) => {
         const driver = row.original;
         return (
-            <div className="flex items-center gap-2">
-                <span>{`${driver.firstName} ${driver.lastName}`}</span>
-                {driver.isVerified && <VerifiedBadge />}
+            <div className="flex items-center gap-3">
+                 <Avatar className="h-9 w-9">
+                    <AvatarImage src={driver.photoUrl} alt={driver.firstName} />
+                    <AvatarFallback>{driver.firstName?.[0]}{driver.lastName?.[0]}</AvatarFallback>
+                </Avatar>
+                <div className="flex items-center gap-2">
+                    <span>{`${driver.firstName} ${driver.lastName}`}</span>
+                    {driver.isVerified && <VerifiedBadge />}
+                </div>
             </div>
         )
     }
@@ -88,11 +97,6 @@ const getColumns = (
     accessorKey: 'status',
     header: 'Status',
     cell: ({ row }) => <Badge variant={row.original.status === 'online' ? 'default' : 'secondary'} className="capitalize">{row.original.status}</Badge>,
-  },
-  {
-    accessorKey: 'isVerified',
-    header: 'Verified',
-    cell: ({ row }) => (row.original.isVerified ? 'Yes' : 'No'),
   },
   {
     id: 'actions',
@@ -158,7 +162,7 @@ export default function DriversPage() {
   
   const columns = React.useMemo(() => getColumns(toggleVerification, deleteDriver), [firestore]);
 
-  const filteredDrivers = drivers?.filter(d => d.id !== 'placeholder');
+  const filteredDrivers = drivers?.filter(d => d.id !== '_init');
 
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">

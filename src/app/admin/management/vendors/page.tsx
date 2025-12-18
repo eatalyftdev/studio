@@ -21,13 +21,17 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 
 type Vendor = {
   id: string;
   name: string;
-  email: string;
+  email?: string;
   address: string;
   isVerified: boolean;
+  status: 'active' | 'pending_approval' | 'suspended';
+  photoUrl?: string;
 };
 
 const getColumns = (
@@ -63,9 +67,15 @@ const getColumns = (
     cell: ({ row }) => {
         const vendor = row.original;
         return (
-            <div className="flex items-center gap-2">
-                <span>{vendor.name}</span>
-                {vendor.isVerified && <VerifiedBadge />}
+            <div className="flex items-center gap-3">
+                 <Avatar className="h-9 w-9">
+                    <AvatarImage src={vendor.photoUrl} alt={vendor.name} />
+                    <AvatarFallback>{vendor.name?.[0]}</AvatarFallback>
+                </Avatar>
+                <div className="flex items-center gap-2">
+                    <span>{vendor.name}</span>
+                    {vendor.isVerified && <VerifiedBadge />}
+                </div>
             </div>
         )
     }
@@ -77,10 +87,16 @@ const getColumns = (
         Email <ArrowUpDown className="ml-2 h-4 w-4" />
       </Button>
     ),
+     cell: ({ row }) => row.original.email || 'N/A',
   },
   {
     accessorKey: 'address',
     header: 'Address',
+  },
+  {
+    accessorKey: 'status',
+    header: 'Status',
+    cell: ({ row }) => <Badge variant={row.original.status === 'active' ? 'default' : 'secondary'} className="capitalize">{row.original.status?.replace('_', ' ')}</Badge>,
   },
   {
     id: 'actions',
@@ -145,6 +161,8 @@ export default function VendorsPage() {
   
   const columns = React.useMemo(() => getColumns(toggleVerification, deleteVendor), [toggleVerification, deleteVendor]);
 
+  const filteredVendors = vendors?.filter(v => v.id !== '_init');
+
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
       <Card>
@@ -154,8 +172,8 @@ export default function VendorsPage() {
         </CardHeader>
         <CardContent>
           {isLoading && <p>Loading vendors...</p>}
-          {vendors ? (
-            <DataTable columns={columns} data={vendors} filterColumn="name" />
+          {filteredVendors ? (
+            <DataTable columns={columns} data={filteredVendors} filterColumn="name" />
           ) : (
             <p>No vendors found.</p>
           )}
