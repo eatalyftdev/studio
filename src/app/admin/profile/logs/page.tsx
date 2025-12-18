@@ -1,14 +1,14 @@
 'use client';
 
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import React, { useState, useEffect } from 'react';
+import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Clock, Info, Shield, User } from 'lucide-react';
+import { ArrowLeft, Clock, Info, Shield, User, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { collection, query, orderBy, limit, getDocs, startAfter, DocumentSnapshot, DocumentData } from 'firebase/firestore';
 import { format } from 'date-fns';
-import React from 'react';
 
 type AdminLog = {
   id: string;
@@ -35,19 +35,53 @@ const colorMap: { [key: string]: string } = {
 export default function AdminLogsPage() {
     const router = useRouter();
     const firestore = useFirestore();
+    const [logs, setLogs] = useState<AdminLog[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [lastVisible, setLastVisible] = useState<DocumentSnapshot<DocumentData> | null>(null);
+    const [hasMore, setHasMore] = useState(true);
 
-    const logsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'system/logs'), orderBy('createdAt', 'desc'));
+    const fetchLogs = async (loadMore = false) => {
+        if (!firestore) return;
+        setIsLoading(true);
+
+        try {
+            let logsQuery;
+            if (loadMore && lastVisible) {
+                logsQuery = query(collection(firestore, 'system/logs'), orderBy('createdAt', 'desc'), startAfter(lastVisible), limit(20));
+            } else {
+                logsQuery = query(collection(firestore, 'system/logs'), orderBy('createdAt', 'desc'), limit(20));
+            }
+
+            const documentSnapshots = await getDocs(logsQuery);
+            const newLogs = documentSnapshots.docs.map(doc => ({ id: doc.id, ...doc.data() } as AdminLog)).filter(log => log.id !== '_init');
+
+            if (loadMore) {
+                setLogs(prev => [...prev, ...newLogs]);
+            } else {
+                setLogs(newLogs);
+            }
+
+            if (documentSnapshots.docs.length < 20) {
+                setHasMore(false);
+            }
+
+            const lastDoc = documentSnapshots.docs[documentSnapshots.docs.length - 1];
+            setLastVisible(lastDoc);
+
+        } catch (error) {
+            console.error("Error fetching logs:", error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchLogs();
     }, [firestore]);
 
-    const { data: logs, isLoading: areLogsLoading } = useCollection<AdminLog>(logsQuery);
-
-    if (areLogsLoading) {
+    if (isLoading && logs.length === 0) {
         return <LoadingSpinner />;
     }
-    
-    const filteredLogs = logs?.filter(log => log.id !== '_init');
 
   return (
     <div className="flex-1 space-y-6 p-4 pt-6 md:p-8">
@@ -64,8 +98,8 @@ export default function AdminLogsPage() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {filteredLogs && filteredLogs.length > 0 ? (
-                filteredLogs.map(log => {
+            {logs && logs.length > 0 ? (
+                logs.map(log => {
                     const Icon = iconMap[log.action] || Info;
                     return (
                         <div key={log.id} className="flex items-start gap-4 p-4 rounded-lg bg-secondary">
@@ -89,6 +123,14 @@ export default function AdminLogsPage() {
                 </div>
             )}
           </div>
+          {hasMore && (
+            <div className="mt-6 text-center">
+                <Button onClick={() => fetchLogs(true)} disabled={isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Load More
+                </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

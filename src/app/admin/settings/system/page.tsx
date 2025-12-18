@@ -6,12 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
+import { doc, collection } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Power } from 'lucide-react';
 
 type MaintenanceSettings = {
     enabled: boolean;
@@ -21,6 +21,12 @@ type MaintenanceSettings = {
 type FrontendSettings = {
     appName?: string;
     supportEmail?: string;
+}
+
+type FeatureFlag = {
+    id: string;
+    enabled: boolean;
+    description: string;
 }
 
 export default function SystemSettingsPage() {
@@ -37,8 +43,14 @@ export default function SystemSettingsPage() {
     return doc(firestore, 'system/settings/frontend', 'main');
   }, [firestore]);
 
+  const featuresQuery = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return collection(firestore, 'system/settings/features');
+  }, [firestore]);
+
   const { data: maintenanceSettings, isLoading: maintenanceLoading } = useDoc<MaintenanceSettings>(maintenanceRef);
   const { data: frontendSettings, isLoading: frontendLoading } = useDoc<FrontendSettings>(frontendRef);
+  const { data: features, isLoading: featuresLoading } = useCollection<FeatureFlag>(featuresQuery);
 
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [appName, setAppName] = useState('');
@@ -66,6 +78,17 @@ export default function SystemSettingsPage() {
     if (!frontendRef) return;
     setDocumentNonBlocking(frontendRef, { appName }, { merge: true });
     toast({ title: "Settings Saved", description: "App name has been updated." });
+  };
+  
+  const handleFeatureToggle = (flag: FeatureFlag) => {
+    if (!firestore) return;
+    const featureRef = doc(firestore, 'system/settings/features', flag.id);
+    const newStatus = !flag.enabled;
+    setDocumentNonBlocking(featureRef, { enabled: newStatus }, { merge: true });
+    toast({
+        title: "Feature Flag Updated",
+        description: `${flag.id} is now ${newStatus ? 'ENABLED' : 'DISABLED'}.`,
+    });
   };
 
   return (
@@ -107,6 +130,31 @@ export default function SystemSettingsPage() {
                    </div>
                 </CardContent>
               </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Feature Flags</CardTitle>
+                    <CardDescription>Enable or disable specific features across the platform in real-time.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {featuresLoading ? <p>Loading features...</p> : (
+                        <div className="space-y-4">
+                            {features?.map(flag => (
+                                <div key={flag.id} className="flex items-center justify-between p-3 rounded-lg bg-secondary">
+                                    <div>
+                                        <p className="font-medium capitalize">{flag.id.replace(/_/g, ' ')}</p>
+                                        <p className="text-xs text-muted-foreground">{flag.description}</p>
+                                    </div>
+                                    <Switch
+                                        checked={flag.enabled}
+                                        onCheckedChange={() => handleFeatureToggle(flag)}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
 
           <Card>
             <CardHeader>
