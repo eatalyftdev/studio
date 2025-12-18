@@ -83,14 +83,20 @@ export default function VendorSignupPage() {
           email: data.email,
           phoneNumber: data.phoneNumber,
           createdAt: serverTimestamp(),
-          wallet: {
-            balance: 0,
-            currency: "XAF",
-            locked: false,
-            updatedAt: serverTimestamp(),
-          }
       };
       batch.set(userRef, centralUserData);
+      
+       // Wallet Document
+      const walletRef = doc(firestore, 'wallets', user.uid);
+      const walletData = {
+          uid: user.uid,
+          role: "vendor",
+          balance: 0,
+          currency: "XAF",
+          status: "active",
+          updatedAt: serverTimestamp(),
+      };
+      batch.set(walletRef, walletData);
 
 
       // Vendor-specific Document

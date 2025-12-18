@@ -62,7 +62,7 @@ export default function SignupPage() {
 
   const saveUserToFirestore = async (user: User, additionalData: { [key: string]: any } = {}) => {
     if (!firestore) return;
-    
+
     const userRef = doc(firestore, 'users', user.uid);
     const userSnap = await getDoc(userRef);
 
@@ -70,6 +70,8 @@ export default function SignupPage() {
 
     const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
     const lastName = lastNameParts.join(' ');
+    
+    const batch = writeBatch(firestore);
     
     const userData = {
       uid: user.uid,
@@ -80,16 +82,24 @@ export default function SignupPage() {
       email: user.email,
       phoneNumber: additionalData.phoneNumber || user.phoneNumber || '',
       createdAt: serverTimestamp(),
-      wallet: {
+    };
+    batch.set(userRef, userData);
+
+    // Create wallet document in /wallets collection
+    const walletRef = doc(firestore, 'wallets', user.uid);
+    const walletData = {
+        uid: user.uid,
+        role: "user",
         balance: 0,
         currency: "XAF",
-        locked: false,
+        status: "active",
         updatedAt: serverTimestamp(),
-      }
     };
+    batch.set(walletRef, walletData);
     
-    await setDoc(userRef, userData);
+    await batch.commit();
   };
+
 
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);

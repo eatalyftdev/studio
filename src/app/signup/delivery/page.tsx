@@ -1,13 +1,13 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -81,6 +81,8 @@ export default function DeliverySignupPage() {
         const lastName = lastNameParts.join(' ');
         await updateProfile(user, { displayName: data.fullName });
 
+        const batch = writeBatch(firestore);
+
         // Create central user doc
         const userRef = doc(firestore, 'users', user.uid);
         const centralUserData = {
@@ -92,16 +94,22 @@ export default function DeliverySignupPage() {
             email: data.email,
             phoneNumber: data.phoneNumber,
             createdAt: serverTimestamp(),
-            wallet: {
-                balance: 0,
-                currency: "XAF",
-                locked: false,
-                updatedAt: serverTimestamp(),
-            }
         };
-        await setDoc(userRef, centralUserData);
+        batch.set(userRef, centralUserData);
+        
+        // Create wallet doc
+        const walletRef = doc(firestore, 'wallets', user.uid);
+        const walletData = {
+            uid: user.uid,
+            role: "agent",
+            balance: 0,
+            currency: "XAF",
+            status: "active",
+            updatedAt: serverTimestamp(),
+        };
+        batch.set(walletRef, walletData);
 
-
+        // Create agent doc
         const agentRef = doc(firestore, 'agents', user.uid);
         const agentData = {
             id: user.uid,
@@ -119,8 +127,11 @@ export default function DeliverySignupPage() {
             rating: 0,
             totalTrips: 0,
             isVerified: false,
+            createdAt: serverTimestamp(),
         };
-        await setDoc(agentRef, agentData);
+        batch.set(agentRef, agentData);
+        
+        await batch.commit();
         
         toast({
             title: 'Registration Submitted!',

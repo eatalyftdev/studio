@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -69,6 +69,8 @@ function DriverRegistrationForm() {
             const lastName = lastNameParts.join(' ');
             await updateProfile(user, { displayName: data.fullName });
 
+            const batch = writeBatch(firestore);
+
             // 3. Create central user doc
             const userRef = doc(firestore, 'users', user.uid);
             const centralUserData = {
@@ -80,17 +82,22 @@ function DriverRegistrationForm() {
                 email: data.email,
                 phoneNumber: data.phoneNumber,
                 createdAt: serverTimestamp(),
-                wallet: {
-                    balance: 0,
-                    currency: "XAF",
-                    locked: false,
-                    updatedAt: serverTimestamp(),
-                }
             };
-            await setDoc(userRef, centralUserData);
+            batch.set(userRef, centralUserData);
+            
+            // 4. Create Wallet doc
+            const walletRef = doc(firestore, 'wallets', user.uid);
+            const walletData = {
+                uid: user.uid,
+                role: "driver",
+                balance: 0,
+                currency: "XAF",
+                status: "active",
+                updatedAt: serverTimestamp(),
+            };
+            batch.set(walletRef, walletData);
 
-
-            // 4. Create Driver Document in Firestore
+            // 5. Create Driver Document in Firestore
             const driverRef = doc(firestore, 'drivers', user.uid);
             const driverData = {
                 id: user.uid,
@@ -107,8 +114,11 @@ function DriverRegistrationForm() {
                 rating: 0,
                 totalTrips: 0,
                 isVerified: false,
+                createdAt: serverTimestamp(),
             };
-            await setDoc(driverRef, driverData);
+            batch.set(driverRef, driverData);
+
+            await batch.commit();
             
             toast({
                 title: 'Registration Successful!',
