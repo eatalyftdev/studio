@@ -3,18 +3,18 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, notFound } from 'next/navigation';
-import { Home, Wallet, History, Settings, QrCode } from 'lucide-react';
+import { Home, Wallet, Map as MapIcon, Settings, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { ReactNode, useState, useEffect } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 
 const navItems = [
-  { href: '/driver/dashboard', label: 'Home', icon: Home },
+  { href: '/driver/dashboard', label: 'Dashboard', icon: Home },
+  { href: '/driver/map', label: 'Map', icon: MapIcon },
+  { href: '/driver/request', label: 'Request', icon: 'add', isCentral: true },
   { href: '/driver/wallet', label: 'Wallet', icon: Wallet },
-  { href: '/driver/scan', label: 'Scan', icon: QrCode, isCentral: true },
-  { href: '/driver/history', label: 'History', icon: History },
   { href: '/driver/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -71,37 +71,35 @@ export default function DriverLayout({
         return notFound();
     }
     
-    // Only show nav on the main dashboard page for this design
-    const showNav = pathname === '/driver/dashboard';
+    const showNav = !isAuthPage;
 
   return (
-    <div>
+    <div className="max-w-md mx-auto bg-background-dark">
       <main>{children}</main>
        {showNav && (
-        <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background-dark/95 backdrop-blur-lg border-t border-white/5 max-w-md mx-auto">
-            <div className="flex items-center justify-around h-20 pb-2">
-            {navItems.map((item) => {
-                const isActive = item.href === pathname;
-                
-                if (item.isCentral) {
+        <div className="fixed bottom-0 w-full max-w-md bg-background-dark/95 backdrop-blur-lg border-t border-surface-highlight/30 z-50">
+            <div className="flex justify-around items-center h-[70px] px-2">
+                {navItems.map((item) => {
+                    const isActive = item.href === pathname;
+                    if (item.isCentral) {
+                        return (
+                             <div key={item.label} className="relative -top-5">
+                                <button className="size-14 rounded-full bg-primary flex items-center justify-center shadow-[0_4px_14px_rgba(242,13,13,0.5)] border-4 border-background-dark">
+                                    <span className="material-symbols-outlined text-white text-3xl">add</span>
+                                </button>
+                            </div>
+                        )
+                    }
+
                     return (
-                        <Link key={item.label} href={item.href} className="-mt-8">
-                             <div className="flex items-center justify-center size-14 rounded-full bg-primary text-white shadow-lg shadow-primary/40 hover:scale-105 transition-transform">
-                                <item.icon className="text-[28px]" />
-                             </div>
+                        <Link key={item.label} href={item.href} className={cn("flex flex-col items-center justify-center gap-1 w-full h-full", isActive ? "text-primary" : "text-white/40 hover:text-white transition")}>
+                            <item.icon className={cn("h-6 w-6", isActive && "fill-current")} />
+                            <span className="text-[10px] font-bold">{item.label}</span>
                         </Link>
                     )
-                }
-
-                return (
-                    <Link key={item.label} href={item.href} className={cn("flex flex-col items-center justify-center gap-1 w-16 group transition-colors", isActive ? "text-primary" : "text-white/40 hover:text-white")}>
-                        <item.icon className={cn("transition-transform group-hover:scale-110", isActive && "fill-current")} />
-                        <span className="text-[10px] font-medium">{item.label}</span>
-                    </Link>
-                );
-            })}
+                })}
             </div>
-        </nav>
+        </div>
       )}
     </div>
   );

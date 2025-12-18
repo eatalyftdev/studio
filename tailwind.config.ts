@@ -18,12 +18,13 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ["Manrope", "sans-serif"],
+        display: ["Space Grotesk", "sans-serif"],
         body: ["Noto Sans", "sans-serif"],
         code: ['monospace'],
       },
       colors: {
         background: 'hsl(var(--background))',
+        'background-dark': 'var(--background-dark)',
         foreground: 'hsl(var(--foreground))',
         card: {
           DEFAULT: 'hsl(var(--card))',
@@ -63,6 +64,8 @@ export default {
           '4': 'hsl(var(--chart-4))',
           '5': 'hsl(var(--chart-5))',
         },
+        "surface-dark": "hsl(var(--surface-dark))",
+        "surface-highlight": "hsl(var(--surface-highlight))",
         "card-dark": "#2d1b1b",
         "card-border": "#492222",
       },
@@ -115,5 +118,3 @@ export default {
   },
   plugins: [require('tailwindcss-animate')],
 } satisfies Config;
-
-    
