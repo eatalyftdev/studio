@@ -16,7 +16,6 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
-    // NEW: Helper function to check if a user is an admin.
     function isAdmin() {
       // An admin is a user whose UID exists as a document ID in the /admins collection.
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
@@ -26,9 +25,9 @@ service cloud.firestore {
        🔑 ADMIN OVERRIDE
     ========================= */
 
-    // Admins have god-mode. They can read and write anything.
+    // Admins have god-mode. They can read, list, and write anything.
     match /{path=**} {
-      allow read, write: if isAdmin();
+      allow get, list, create, update, delete: if isAdmin();
     }
     
     /* =========================
@@ -50,25 +49,8 @@ service cloud.firestore {
     }
     
     /* =========================
-       ADMINS
-    ========================= */
-    match /admins/{adminId} {
-      // Only existing admins can create new admins.
-      allow create: if isAdmin();
-      // Admins can read their own record or other admin records.
-      allow read: if isAdmin();
-      // Only admins can update or delete other admin records.
-      allow update, delete: if isAdmin();
-    }
-    
-    /* =========================
        SYSTEM & SETTINGS
     ========================= */
-    match /system/{docId} {
-      // Admins can manage system documents.
-      allow read, write: if isAdmin();
-    }
-    
     match /settings/{settingId} {
         allow read: if signedIn();
         allow write: if isAdmin();
