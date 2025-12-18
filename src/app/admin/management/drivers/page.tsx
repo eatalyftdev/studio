@@ -17,12 +17,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 type Driver = {
   id: string;
@@ -40,25 +40,6 @@ const getColumns = (
   deleteDriver: (driverId: string) => void
 ): ColumnDef<Driver>[] => [
   {
-    id: 'select',
-    header: ({ table }) => (
-      <Checkbox
-        checked={table.getIsAllPageRowsSelected()}
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
-      />
-    ),
-    cell: ({ row }) => (
-      <Checkbox
-        checked={row.getIsSelected()}
-        onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
-      />
-    ),
-    enableSorting: false,
-    enableHiding: false,
-  },
-  {
     accessorKey: 'name',
     header: ({ column }) => (
       <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
@@ -67,10 +48,11 @@ const getColumns = (
     ),
     cell: ({ row }) => {
         const driver = row.original;
+        const fallbackImage = PlaceHolderImages.find(p => p.id === 'driver-portrait');
         return (
             <div className="flex items-center gap-3">
                  <Avatar className="h-9 w-9">
-                    <AvatarImage src={driver.photoUrl} alt={driver.firstName} />
+                    <AvatarImage src={driver.photoUrl || fallbackImage?.imageUrl} alt={driver.firstName} />
                     <AvatarFallback>{driver.firstName?.[0]}{driver.lastName?.[0]}</AvatarFallback>
                 </Avatar>
                 <div className="flex items-center gap-2">

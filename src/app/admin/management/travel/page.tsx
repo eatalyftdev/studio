@@ -1,6 +1,7 @@
+
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 
 export default function TravelPage() {
   return (
@@ -8,9 +9,10 @@ export default function TravelPage() {
       <Card>
         <CardHeader>
           <CardTitle>Travel & Ticket Management</CardTitle>
+           <CardDescription>Manage all flight, bus, and train tickets here.</CardDescription>
         </CardHeader>
         <CardContent>
-          <p>Manage all flight, bus, and train tickets here.</p>
+          <p>Travel management functionality coming soon.</p>
         </CardContent>
       </Card>
     </div>

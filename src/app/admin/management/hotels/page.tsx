@@ -1,6 +1,8 @@
+
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { DataTable } from '../users/data-table';
 
 export default function HotelsPage() {
   return (
@@ -8,9 +10,10 @@ export default function HotelsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Hotel Management</CardTitle>
+          <CardDescription>Manage all hotel listings and bookings here.</CardDescription>
         </CardHeader>
         <CardContent>
-          <p>Manage all hotel listings and bookings here.</p>
+          <p>Hotel management functionality coming soon.</p>
         </CardContent>
       </Card>
     </div>

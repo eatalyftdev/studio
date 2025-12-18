@@ -1,6 +1,7 @@
+
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 
 export default function PropertiesPage() {
   return (
@@ -8,9 +9,10 @@ export default function PropertiesPage() {
       <Card>
         <CardHeader>
           <CardTitle>Property Management</CardTitle>
+           <CardDescription>Manage all real estate property listings here.</CardDescription>
         </CardHeader>
         <CardContent>
-          <p>Manage all real estate property listings here.</p>
+          <p>Property management functionality coming soon.</p>
         </CardContent>
       </Card>
     </div>

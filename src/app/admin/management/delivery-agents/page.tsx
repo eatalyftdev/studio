@@ -17,7 +17,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
@@ -40,25 +39,6 @@ const getColumns = (
   toggleVerification: (agent: Agent) => void,
   deleteAgent: (agentId: string) => void
 ): ColumnDef<Agent>[] => [
-  {
-    id: 'select',
-    header: ({ table }) => (
-      <Checkbox
-        checked={table.getIsAllPageRowsSelected()}
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-        aria-label="Select all"
-      />
-    ),
-    cell: ({ row }) => (
-      <Checkbox
-        checked={row.getIsSelected()}
-        onCheckedChange={(value) => row.toggleSelected(!!value)}
-        aria-label="Select row"
-      />
-    ),
-    enableSorting: false,
-    enableHiding: false,
-  },
   {
     accessorKey: 'name',
     header: ({ column }) => (
@@ -99,11 +79,6 @@ const getColumns = (
     accessorKey: 'status',
     header: 'Status',
     cell: ({ row }) => <Badge variant={row.original.status === 'online' ? 'default' : 'secondary'} className="capitalize">{row.original.status}</Badge>,
-  },
-  {
-    accessorKey: 'isVerified',
-    header: 'Verified',
-    cell: ({ row }) => (row.original.isVerified ? 'Yes' : 'No'),
   },
   {
     id: 'actions',

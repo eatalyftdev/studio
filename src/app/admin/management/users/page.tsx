@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
@@ -8,7 +9,7 @@ import { DataTable } from './data-table';
 import { User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useMemo, useCallback } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -20,6 +21,7 @@ const userSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
   lastName: z.string().min(1, 'Last name is required'),
   email: z.string().email('Invalid email address'),
+  phoneNumber: z.string().optional(),
 });
 
 type UserFormValue = z.infer<typeof userSchema>;
@@ -35,6 +37,7 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
             firstName: '',
             lastName: '',
             email: '',
+            phoneNumber: '',
         }
     });
 
@@ -97,6 +100,17 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                         </FormItem>
                     )}
                 />
+                 <FormField
+                    control={form.control}
+                    name="phoneNumber"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Phone Number</FormLabel>
+                            <FormControl><Input placeholder="+237..." type="tel" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
                 <Button type="submit" disabled={isSubmitting} className="w-full">
                    {isSubmitting ? 'Creating...' : 'Create User'}
                 </Button>
@@ -139,6 +153,8 @@ export default function UsersPage() {
     
     const tableColumns = useMemo(() => columns(handleDeleteUser), [handleDeleteUser]);
 
+    const filteredUsers = users?.filter(u => u.id !== '_init');
+
   return (
     <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
         <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
@@ -149,10 +165,11 @@ export default function UsersPage() {
                 </CardHeader>
                 <CardContent>
                     {isLoading && <p>Loading users...</p>}
-                    {users ? (
+                    {filteredUsers ? (
                         <DataTable 
                             columns={tableColumns} 
-                            data={users} 
+                            data={filteredUsers} 
+                            filterColumn="email"
                             onAddClick={() => setIsCreateOpen(true)}
                         />
                     ) : <p>No users found.</p>}
