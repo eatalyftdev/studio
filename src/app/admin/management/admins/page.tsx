@@ -138,7 +138,8 @@ export default function AdminsPage() {
 
     const adminsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collection(firestore, 'system/admins'));
+        // Corrected path from 'system/admins' to 'admins'
+        return query(collection(firestore, 'admins'));
     }, [firestore]);
 
     const { data: admins, isLoading } = useCollection<Admin>(adminsQuery);
@@ -181,4 +182,3 @@ export default function AdminsPage() {
     </Dialog>
   );
 }
-
