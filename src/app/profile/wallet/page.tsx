@@ -1,10 +1,11 @@
+
 'use client';
 
 import React, { useState } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
-import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
+import { doc, collection, query, orderBy, limit, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, ChevronDown, Car, Utensils, Wallet, User } from 'lucide-react';
 import Link from 'next/link';
@@ -70,7 +71,7 @@ export default function WalletPage() {
 
   const transactionsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    // Transactions are now in a top-level collection
+    // Corrected: Transactions are now in a top-level collection
     return query(collection(firestore, 'transactions'), where('uid', '==', user.uid), orderBy('createdAt', 'desc'), limit(4));
   }, [firestore, user]);
 
@@ -263,3 +264,5 @@ export default function WalletPage() {
     </div>
   );
 }
+
+    
