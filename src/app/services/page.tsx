@@ -13,6 +13,13 @@ import {
   Bell,
   Bolt,
   Star,
+  Bus,
+  Wrench,
+  KeyRound,
+  BedDouble,
+  Ticket,
+  Truck,
+  Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import BottomNav from '@/components/bottom-nav';
@@ -22,11 +29,16 @@ import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const services = [
-  { icon: Car, title: 'Ride Smart', href: '/ride', description: 'Autonomous rides' },
-  { icon: Utensils, title: 'EataFood', href: '/food', description: 'Gourmet delivery' },
-  { icon: Package, title: 'Express', href: '/parcel', description: 'Instant courier' },
-  { icon: Wallet, title: 'EataPay', href: '/profile/wallet', description: 'Secure wallet' },
+  { icon: Car, title: 'Ride', href: '/ride', description: 'Quick & reliable rides' },
+  { icon: Utensils, title: 'Food', href: '/food', description: 'Your favorite meals' },
+  { icon: Package, title: 'Parcel', href: '/parcel', description: 'Send packages anywhere' },
+  { icon: Bus, title: 'Bus', href: '/bus', description: 'Book inter-city tickets' },
+  { icon: Wrench, title: 'Handyman', href: '/handyman', description: 'On-demand home services' },
+  { icon: Sparkles, title: 'Nanny', href: '/nanny', description: 'Reliable home help' },
+  { icon: Ticket, title: 'Travel', href: '/travel', description: 'Flights & hotels' },
+  { icon: Truck, title: 'Logistics', href: '#', description: 'Supply chain solutions' },
 ];
+
 
 export default function ServicesPage() {
   const { user, isUserLoading } = useUser();
