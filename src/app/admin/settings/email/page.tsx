@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -230,7 +231,7 @@ export default function EmailSettingsPage() {
         <DialogContent className="sm:max-w-[625px]">
             <DialogHeader>
                 <DialogTitle>Edit Template: {selectedTemplate?.name}</DialogTitle>
-                <DialogDescription>Use variables like `{{`{{name}}`}}` for dynamic content.</DialogDescription>
+                <DialogDescription>Use variables like {'`{{name}}`'} for dynamic content.</DialogDescription>
             </DialogHeader>
             {selectedTemplate && (
                 <EditTemplateForm template={selectedTemplate} onFormSubmit={() => setSelectedTemplate(null)} />
