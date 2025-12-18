@@ -1,6 +1,5 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -27,7 +26,8 @@ export default function PaymentsPage() {
 
   const mesombSettingsRef = useMemoFirebase(() => {
     if (!firestore) return null;
-    return doc(firestore, 'settings', 'mesomb');
+    // New path based on the updated architecture
+    return doc(firestore, 'system/settings/payments', 'mesomb');
   }, [firestore]);
 
   const { data: mesombSettings, isLoading: mesombLoading } = useDoc<MesombFormValue>(mesombSettingsRef);

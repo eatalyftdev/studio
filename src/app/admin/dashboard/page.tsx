@@ -4,26 +4,34 @@ import React from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import MobileAdminDashboard from '@/components/admin/mobile-dashboard';
 import DesktopAdminDashboard from '@/components/admin/desktop-dashboard';
-import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import MaintenancePage from '@/app/maintenance/page';
+import LoadingSpinner from '@/components/loading-spinner';
 
 export default function AdminDashboardPage() {
   const isMobile = useIsMobile();
   const firestore = useFirestore();
+  const { user } = useUser();
 
+  // Updated path to fetch maintenance settings
   const settingsRef = useMemoFirebase(() => {
     if (!firestore) return null;
-    return doc(firestore, 'settings', 'global');
+    return doc(firestore, 'system/settings/maintenance', 'main');
   }, [firestore]);
 
   const { data: settings, isLoading } = useDoc(settingsRef);
 
+  // Determine if the current user is an admin.
+  // In a real app, this would use a more robust method like custom claims.
+  const isAdmin = user?.email === 'admin@eatalyft.cm';
+
   if (isLoading) {
-    return null; // Or a loading spinner
+    return <LoadingSpinner />;
   }
 
-  if (settings?.maintenanceMode) {
+  // Allow admins to bypass maintenance mode
+  if (settings?.enabled && !isAdmin) {
     return <MaintenancePage />;
   }
 

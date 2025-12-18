@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "User": {
@@ -6,1377 +5,201 @@
       "description": "Represents a standard user of the application.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "The unique identifier for the user, matching their Firebase Auth UID."
-        },
-        "firstName": {
-          "type": "string",
-          "description": "The user's first name."
-        },
-        "lastName": {
-          "type": "string",
-          "description": "The user's last name."
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "description": "The user's email address."
-        }
+        "id": { "type": "string", "description": "The unique identifier for the user, matching their Firebase Auth UID." },
+        "firstName": { "type": "string", "description": "The user's first name." },
+        "lastName": { "type": "string", "description": "The user's last name." },
+        "email": { "type": "string", "format": "email", "description": "The user's email address." }
       },
-      "required": [
-        "id",
-        "firstName",
-        "lastName",
-        "email"
-      ]
+      "required": ["id", "firstName", "lastName", "email"]
     },
     "Driver": {
       "title": "Driver",
       "description": "Represents a driver for ride-hailing services.",
-      "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "The unique identifier for the driver, matching their Firebase Auth UID."
-        },
-        "firstName": {
-          "type": "string",
-          "description": "The driver's first name."
-        },
-        "lastName": {
-          "type": "string",
-          "description": "The driver's last name."
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "description": "The driver's email address."
-        },
-        "phoneNumber": {
-          "type": "string",
-          "description": "The driver's mobile phone number."
-        },
-        "vehicleDetails": {
-          "type": "object",
-          "description": "Information about the driver's vehicle.",
-          "properties": {
-            "type": {
-              "type": "string"
-            },
-            "model": {
-              "type": "string"
-            },
-            "licensePlate": {
-              "type": "string"
-            }
-          }
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "online",
-            "offline",
-            "pending_approval",
-            "suspended"
-          ],
-          "description": "The driver's current status."
-        },
-        "rating": {
-          "type": "number",
-          "description": "The driver's average rating."
-        },
-        "totalTrips": {
-          "type": "number",
-          "description": "The total number of trips completed by the driver."
-        },
-        "isVerified": {
-          "type": "boolean",
-          "description": "Indicates if the driver has been verified by an admin."
-        },
-        "walletBalance": {
-          "type": "number",
-          "description": "The driver's current account balance."
-        },
-        "lastSeen": {
-          "type": "string",
-          "format": "date-time",
-          "description": "The last time the driver's status was updated."
-        }
-      },
-      "required": [
-        "id",
-        "firstName",
-        "lastName",
-        "email",
-        "phoneNumber",
-        "vehicleDetails",
-        "status"
-      ]
+        "id": { "type": "string" },
+        "status": { "type": "string", "enum": ["online", "offline", "pending_approval", "suspended"] }
+      }
     },
     "Agent": {
       "title": "Agent",
       "description": "Represents a delivery agent partner.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "The unique identifier for the agent, matching their Firebase Auth UID."
-        },
-        "firstName": {
-          "type": "string",
-          "description": "The agent's first name."
-        },
-        "lastName": {
-          "type": "string",
-          "description": "The agent's last name."
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "description": "The agent's email address."
-        },
-        "phoneNumber": {
-          "type": "string",
-          "description": "The agent's mobile phone number."
-        },
-        "vehicleDetails": {
-          "type": "object",
-          "description": "Information about the agent's vehicle.",
-          "properties": {
-            "type": {
-              "type": "string"
-            },
-            "model": {
-              "type": "string"
-            },
-            "licensePlate": {
-              "type": "string"
-            }
-          }
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "online",
-            "offline",
-            "pending_approval",
-            "suspended"
-          ],
-          "description": "The agent's current status."
-        },
-        "rating": {
-          "type": "number",
-          "description": "The agent's average rating."
-        },
-        "totalTrips": {
-          "type": "number",
-          "description": "The total number of trips completed by the agent."
-        },
-        "isVerified": {
-          "type": "boolean",
-          "description": "Indicates if the agent has been verified by an admin."
-        },
-        "walletBalance": {
-          "type": "number",
-          "description": "The agent's current account balance."
-        },
-        "lastSeen": {
-            "type": "string",
-            "format": "date-time",
-            "description": "The last time the agent's status was updated."
-        }
-      },
-      "required": [
-        "id",
-        "firstName",
-        "lastName",
-        "email",
-        "phoneNumber",
-        "vehicleDetails",
-        "status"
-      ]
+      "properties": { "id": { "type": "string" } }
+    },
+    "Vendor": {
+      "title": "Vendor",
+      "description": "Represents a vendor, such as a restaurant or store.",
+      "properties": { "id": { "type": "string" } }
     },
     "Admin": {
       "title": "Admin",
       "description": "Represents an administrator with elevated privileges.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "The unique identifier for the admin, matching their Firebase Auth UID."
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "description": "The admin's email address."
-        },
-        "role": {
-          "type": "string",
-          "enum": [
-            "superadmin",
-            "manager"
-          ],
-          "description": "The role of the administrator."
-        }
-      },
-      "required": [
-        "id",
-        "email",
-        "role"
-      ]
-    },
-    "Vendor": {
-      "title": "Vendor",
-      "description": "Represents a vendor, such as a restaurant or store.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "The unique identifier for the vendor."
-        },
-        "name": {
-          "type": "string",
-          "description": "The name of the vendor."
-        },
-        "address": {
-          "type": "string",
-          "description": "The vendor's physical address."
-        },
-        "ownerId": {
-          "type": "string",
-          "description": "The UID of the user who owns this vendor profile."
-        },
-        "isVerified": {
-          "type": "boolean",
-          "description": "Indicates if the vendor has been verified by an admin."
-        },
-        "slogan": {
-          "type": "string",
-          "description": "The business's slogan or tagline."
-        },
-        "description": {
-          "type": "string",
-          "description": "A detailed description of the business."
-        },
-        "cuisine": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "An array of cuisine types the vendor offers (e.g., 'Italian', 'Pizza')."
-        },
-        "operatingHours": {
-          "type": "object",
-          "description": "An object detailing the opening and closing times for each day of the week.",
-          "additionalProperties": {
-            "type": "object",
-            "properties": {
-              "open": {
-                "type": "string",
-                "format": "time"
-              },
-              "close": {
-                "type": "string",
-                "format": "time"
-              },
-              "isOpen": {
-                "type": "boolean"
-              }
-            }
-          }
-        },
-        "isOpen": {
-          "type": "boolean",
-          "description": "Master switch to indicate if the vendor is currently accepting orders."
-        },
-        "photoUrl": {
-          "type": "string",
-          "format": "uri",
-          "description": "URL of the vendor's profile picture or logo."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "The timestamp when the vendor account was created."
-        },
-        "rating": {
-          "type": "number",
-          "description": "The vendor's average rating from user reviews."
-        },
-        "walletBalance": {
-          "type": "number",
-          "description": "The vendor's current account balance."
-        },
-        "location": {
+        "role": { "type": "string", "enum": ["super_admin", "admin"] },
+        "permissions": {
           "type": "object",
           "properties": {
-            "latitude": {
-              "type": "number"
-            },
-            "longitude": {
-              "type": "number"
-            }
-          },
-          "description": "The geographical coordinates of the vendor."
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "address",
-        "ownerId"
-      ]
-    },
-    "Restaurant": {
-      "title": "Restaurant",
-      "description": "Represents the public-facing profile of a restaurant.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "The unique identifier for the restaurant, matching the vendor ID."
-        },
-        "name": {
-          "type": "string",
-          "description": "The name of the restaurant."
-        },
-        "address": {
-          "type": "string",
-          "description": "The restaurant's physical address."
-        },
-        "slogan": {
-          "type": "string",
-          "description": "The business's slogan or tagline."
-        },
-        "rating": {
-          "type": "number",
-          "description": "The restaurant's average rating from user reviews."
-        },
-        "location": {
-          "type": "object",
-          "properties": {
-            "latitude": {
-              "type": "number"
-            },
-            "longitude": {
-              "type": "number"
-            }
-          },
-          "description": "The geographical coordinates of the restaurant."
-        },
-        "discount": {
-          "type": "string",
-          "description": "A promotional discount string like '10% OFF'."
-        },
-        "menuItems": {
-          "type": "array",
-          "items": {
-            "$ref": "#/entities/MenuItem"
-          }
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "address"
-      ]
-    },
-    "Offer": {
-      "title": "Offer",
-      "description": "Represents a special offer or discount.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique ID for the offer."
-        },
-        "title": {
-          "type": "string",
-          "description": "Title of the offer."
-        },
-        "description": {
-          "type": "string",
-          "description": "Description of the offer."
-        },
-        "vendorId": {
-          "type": "string",
-          "description": "The UID of the vendor who owns this offer."
-        },
-        "location": {
-          "type": "object",
-          "properties": {
-            "latitude": {
-              "type": "number"
-            },
-            "longitude": {
-              "type": "number"
-            }
-          }
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "description",
-        "vendorId"
-      ]
-    },
-    "Parcel": {
-      "title": "Parcel",
-      "description": "Represents a parcel delivery request.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique ID for the parcel delivery."
-        },
-        "userId": {
-          "type": "string",
-          "description": "The UID of the user requesting the delivery."
-        },
-        "trackingId": {
-          "type": "string",
-          "description": "Publicly trackable ID for the parcel."
-        },
-        "pickupLocation": {
-          "type": "string",
-          "description": "The address for parcel pickup."
-        },
-        "dropoffLocation": {
-          "type": "string",
-          "description": "The address for parcel dropoff."
-        },
-        "packageSize": {
-          "type": "string",
-          "enum": [
-            "small",
-            "medium",
-            "large"
-          ]
-        },
-        "packageWeight": {
-          "type": "number",
-          "description": "Estimated weight of the package in kg."
-        },
-        "deliverySpeed": {
-          "type": "string",
-          "enum": [
-            "eco",
-            "express",
-            "drone"
-          ]
-        },
-        "price": {
-          "type": "number",
-          "description": "The calculated price for the delivery."
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "requested",
-            "pickup",
-            "in_transit",
-            "delivered",
-            "cancelled"
-          ],
-          "description": "Current status of the delivery."
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "trackingId",
-        "pickupLocation",
-        "dropoffLocation",
-        "packageSize",
-        "packageWeight",
-        "deliverySpeed",
-        "price",
-        "status"
-      ]
-    },
-    "Handyman": {
-      "title": "Handyman",
-      "description": "Represents a handyman service professional.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "The unique identifier for the handyman."
-        },
-        "firstName": {
-          "type": "string"
-        },
-        "lastName": {
-          "type": "string"
-        },
-        "specialty": {
-          "type": "string",
-          "enum": [
-            "Plumbing",
-            "Electrical",
-            "Carpentry",
-            "Repair",
-            "Painting"
-          ]
-        },
-        "rating": {
-          "type": "number"
-        },
-        "jobsCompleted": {
-          "type": "number"
-        },
-        "ratePerHour": {
-          "type": "number"
-        },
-        "profileImageUrl": {
-          "type": "string",
-          "format": "uri"
-        },
-        "isTopRated": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "id",
-        "firstName",
-        "lastName",
-        "specialty",
-        "rating",
-        "jobsCompleted",
-        "ratePerHour"
-      ]
-    },
-    "HandymanJob": {
-      "title": "HandymanJob",
-      "description": "Represents a job request for a handyman.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "userId": {
-          "type": "string"
-        },
-        "handymanId": {
-          "type": "string"
-        },
-        "category": {
-          "type": "string"
-        },
-        "description": {
-          "type": "string"
-        },
-        "scheduledAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "requested",
-            "confirmed",
-            "in_progress",
-            "completed",
-            "cancelled"
-          ]
-        },
-        "estimatedCost": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "handymanId",
-        "category",
-        "description",
-        "scheduledAt",
-        "status"
-      ]
-    },
-    "Nanny": {
-      "title": "Nanny",
-      "description": "Represents a nanny or cleaning service professional.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "firstName": {
-          "type": "string"
-        },
-        "lastName": {
-          "type": "string"
-        },
-        "serviceType": {
-          "type": "string",
-          "enum": [
-            "nanny",
-            "cleaning",
-            "both"
-          ]
-        },
-        "rating": {
-          "type": "number"
-        },
-        "jobsCompleted": {
-          "type": "number"
-        },
-        "ratePerHour": {
-          "type": "number"
-        },
-        "profileImageUrl": {
-          "type": "string",
-          "format": "uri"
-        },
-        "isVerified": {
-          "type": "boolean"
-        },
-        "specialties": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "id",
-        "firstName",
-        "lastName",
-        "serviceType",
-        "ratePerHour"
-      ]
-    },
-    "NannyJob": {
-      "title": "NannyJob",
-      "description": "Represents a job request for a nanny or cleaner.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "userId": {
-          "type": "string"
-        },
-        "nannyId": {
-          "type": "string"
-        },
-        "serviceType": {
-          "type": "string",
-          "enum": [
-            "nanny",
-            "cleaning"
-          ]
-        },
-        "duration": {
-          "type": "number",
-          "description": "Duration in hours"
-        },
-        "specialRequirements": {
-          "type": "array",
-          "items": {
-            "type": "string"
+            "payments": { "type": "boolean" },
+            "seo": { "type": "boolean" },
+            "email": { "type": "boolean" },
+            "promotions": { "type": "boolean" },
+            "users": { "type": "boolean" }
           }
         },
-        "scheduledAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "requested",
-            "confirmed",
-            "in_progress",
-            "completed",
-            "cancelled"
-          ]
-        },
-        "totalCost": {
-          "type": "number"
-        }
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "userId",
-        "nannyId",
-        "serviceType",
-        "duration",
-        "scheduledAt",
-        "status"
-      ]
+      "required": ["role", "permissions", "createdAt"]
     },
-    "Transaction": {
-      "title": "Transaction",
-      "description": "Represents a financial transaction within the system.",
+    "Log": {
+      "title": "Log",
+      "description": "An audit log entry for administrative actions.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string"
-        },
-        "userId": {
-          "type": "string"
-        },
-        "amount": {
-          "type": "number"
-        },
-        "type": {
-          "type": "string",
-          "enum": [
-            "payment",
-            "credit",
-            "debit",
-            "payout"
-          ]
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "pending",
-            "completed",
-            "failed"
-          ]
-        },
-        "serviceType": {
-          "type": "string"
-        },
-        "serviceId": {
-          "type": "string"
-        },
-        "transactionDate": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "action": { "type": "string" },
+        "section": { "type": "string" },
+        "performedBy": { "type": "string" },
+        "targetId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "userId",
-        "amount",
-        "type",
-        "status",
-        "transactionDate"
-      ]
+      "required": ["action", "section", "performedBy", "createdAt"]
     },
-    "Payout": {
-      "title": "Payout",
-      "description": "Represents a payout transaction to a vendor or agent.",
-      "type": "object",
+    "Promotion": {
+      "title": "Promotion",
       "properties": {
-        "id": {
-          "type": "string"
-        },
-        "partnerId": {
-          "type": "string",
-          "description": "The UID of the vendor or agent."
-        },
-        "amount": {
-          "type": "number"
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "pending",
-            "completed",
-            "failed"
-          ]
-        },
-        "requestDate": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "completionDate": {
-          "type": "string",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "partnerId",
-        "amount",
-        "status",
-        "requestDate"
-      ]
-    },
-    "SystemSettings": {
-      "title": "System Settings",
-      "description": "Global settings for the application.",
-      "type": "object",
-      "properties": {
-        "deliveryFee": {
-          "type": "number",
-          "description": "The default delivery fee for food and parcel services."
-        }
+        "scope": { "type": "string", "enum": ["admin", "vendor", "hotel", "flight", "bus"] },
+        "title": { "type": "string" },
+        "discount": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
       }
     },
-    "EmailTemplate": {
-      "title": "Email Template",
-      "description": "Represents an editable email template.",
-      "type": "object",
+    "MesombSettings": {
+      "title": "MeSomb Settings",
       "properties": {
-        "id": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "subject": {
-          "type": "string"
-        },
-        "htmlContent": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "subject",
-        "htmlContent"
-      ]
+        "application_key": { "type": "string" },
+        "access_key": { "type": "string" },
+        "secret_key": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "environment": { "type": "string", "enum": ["production", "sandbox"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
     },
-    "Chat": {
-      "title": "Chat",
-      "description": "Represents a chat session between two users.",
-      "type": "object",
+    "SeoSettings": {
+      "title": "SEO Settings",
       "properties": {
-        "id": {
-          "type": "string"
-        },
-        "rideId": {
-          "type": "string",
-          "description": "The ride this chat is associated with."
-        },
-        "orderId": {
-          "type": "string",
-          "description": "The food order this chat is associated with."
-        },
-        "participants": {
-          "type": "object",
-          "description": "Map of UID to participant details.",
-          "additionalProperties": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "avatarUrl": {
-                "type": "string",
-                "format": "uri"
-              }
-            }
-          }
-        },
-        "lastMessage": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "keywords": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "FcmSettings": {
+      "title": "FCM Settings",
+      "properties": {
+        "serverKey": { "type": "string" },
+        "senderId": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "FrontendSettings": {
+      "title": "Frontend Settings",
+      "properties": {
+        "logoUrl": { "type": "string", "format": "uri" },
+        "appName": { "type": "string" },
+        "theme": { "type": "string" },
+        "supportEmail": { "type": "string", "format": "email" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "EmailSettings": {
+      "title": "Email Settings",
+      "properties": {
+        "smtp": {
           "type": "object",
           "properties": {
-            "text": {
-              "type": "string"
-            },
-            "timestamp": {
-              "type": "string",
-              "format": "date-time"
-            }
-          }
-        }
-      },
-      "required": [
-        "id",
-        "participants"
-      ]
-    },
-    "ChatMessage": {
-      "title": "ChatMessage",
-      "description": "Represents a single message within a chat session.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "senderId": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "timestamp": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "read": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "id",
-        "senderId",
-        "text",
-        "timestamp"
-      ]
-    },
-    "Ride": {
-      "title": "Ride",
-      "description": "Represents a single ride request and its details.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "userId": {
-          "type": "string"
-        },
-        "driverId": {
-          "type": "string"
-        },
-        "pickupLocation": {
-          "type": "string"
-        },
-        "dropoffLocation": {
-          "type": "string"
-        },
-        "fare": {
-          "type": "number"
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "requested",
-            "accepted",
-            "in_progress",
-            "completed",
-            "cancelled"
-          ]
-        },
-        "rideClass": {
-          "type": "string"
-        },
-        "paymentMethod": {
-          "type": "string"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "chatId": {
-          "type": "string"
-        },
-        "rating": {
-          "type": "number"
-        },
-        "tip": {
-          "type": "number"
-        },
-        "feedbackTags": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "pickupLocation",
-        "dropoffLocation",
-        "fare",
-        "status",
-        "createdAt"
-      ]
-    },
-    "FoodOrder": {
-      "title": "Food Order",
-      "description": "Represents a single food order from a vendor.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "userId": {
-          "type": "string"
-        },
-        "vendorId": {
-          "type": "string"
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/entities/MenuItem"
+            "host": { "type": "string" },
+            "port": { "type": "number" },
+            "username": { "type": "string" },
+            "password": { "type": "string" },
+            "secure": { "type": "boolean" }
           }
         },
-        "totalAmount": {
-          "type": "number"
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "pending",
-            "preparing",
-            "ready",
-            "out_for_delivery",
-            "delivered",
-            "cancelled"
-          ]
-        },
-        "orderDate": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "deliveryAddress": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "vendorId",
-        "items",
-        "totalAmount",
-        "status",
-        "orderDate"
-      ]
-    },
-    "MenuItem": {
-      "title": "Menu Item",
-      "description": "A single item on a vendor's menu.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "description": {
-          "type": "string"
-        },
-        "price": {
-          "type": "number"
-        },
-        "category": {
-          "type": "string"
-        },
-        "imageUrl": {
-          "type": "string",
-          "format": "uri"
-        },
-        "inStock": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "price",
-        "category",
-        "inStock"
-      ]
-    },
-    "ItemCategory": {
-      "title": "Item Category",
-      "description": "A category for menu items, managed by an admin.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "name"
-      ]
-    },
-    "Review": {
-      "title": "Review",
-      "description": "Represents a user review for a service or vendor.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "userId": {
-          "type": "string"
-        },
-        "targetId": {
-          "type": "string",
-          "description": "ID of the item being reviewed (e.g., vendorId, agentId, itemId)."
-        },
-        "targetType": {
-          "type": "string",
-          "enum": [
-            "vendor",
-            "driver",
-            "agent",
-            "item",
-            "app"
-          ]
-        },
-        "rating": {
-          "type": "number",
-          "description": "Star rating from 1 to 5."
-        },
-        "comment": {
-          "type": "string"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "targetId",
-        "targetType",
-        "rating",
-        "comment",
-        "createdAt"
-      ]
-    },
-    "Order": {
-      "title": "Order",
-      "description": "A generic order assigned to an agent, such as a food delivery or parcel.",
-      "type": "object",
-      "properties": {
-        "orderId": {
-          "type": "string",
-          "description": "The unique ID of the original order (e.g., foodOrderId)."
-        },
-        "userId": {
-          "type": "string"
-        },
-        "orderType": {
-          "type": "string",
-          "enum": [
-            "food",
-            "parcel"
-          ],
-          "description": "The type of order."
-        },
-        "totalAmount": {
-          "type": "number",
-          "description": "The total value or earnings from the order."
-        },
-        "status": {
-          "type": "string",
-          "description": "Current status of the order."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "details": {
+        "templates": {
           "type": "object",
-          "description": "An object containing details specific to the order type."
-        }
-      },
-      "required": [
-        "orderId",
-        "userId",
-        "orderType",
-        "totalAmount",
-        "status",
-        "createdAt"
-      ]
+          "properties": {
+            "welcome": { "type": "string" },
+            "passwordReset": { "type": "string" }
+          }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "MaintenanceSettings": {
+      "title": "Maintenance Settings",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "message": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
     }
   },
   "auth": {
-    "providers": [
-      "password"
-    ]
+    "providers": ["password"]
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": {
-        "$ref": "#/entities/User"
-      },
-      "description": "Stores individual user profiles."
-    },
-    "/users/{userId}/transactions/{transactionId}": {
-      "schema": {
-        "$ref": "#/entities/Transaction"
-      },
-      "description": "Stores a user's transaction history."
-    },
-    "/users/{userId}/rides/{rideId}": {
-      "schema": {
-        "$ref": "#/entities/Ride"
-      },
-      "description": "Stores a user's ride history."
-    },
-    "/drivers/{driverId}": {
-      "schema": {
-        "$ref": "#/entities/Driver"
-      },
-      "description": "Stores driver partner profiles for ride-hailing.",
-      "subcollections": {
-        "reviews": {
-          "schema": {
-            "$ref": "#/entities/Review"
-          },
-          "description": "Reviews for this driver."
-        }
-      }
-    },
-    "/agents/{agentId}": {
-      "schema": {
-        "$ref": "#/entities/Agent"
-      },
-      "description": "Stores delivery agent partner profiles.",
-      "subcollections": {
-        "orders": {
-          "schema": {
-            "$ref": "#/entities/Order"
-          },
-          "description": "A unified log of all jobs (food, parcel, etc.) assigned to this agent."
-        },
-        "transactions": {
-          "schema": {
-            "$ref": "#/entities/Transaction"
-          },
-          "description": "Financial transactions for this agent."
-        },
-        "payouts": {
-          "schema": {
-            "$ref": "#/entities/Payout"
-          },
-          "description": "Payout records for this agent."
-        },
-        "reviews": {
-          "schema": {
-            "$ref": "#/entities/Review"
-          },
-          "description": "Reviews for this agent."
-        }
-      }
-    },
-    "/admins/{adminId}": {
-      "schema": {
-        "$ref": "#/entities/Admin"
-      },
+    "/system/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
       "description": "Stores administrator accounts and their roles."
     },
+    "/system/logs/{logId}": {
+      "schema": { "$ref": "#/entities/Log" },
+      "description": "Immutable audit trail of all administrative actions."
+    },
+    "/system/settings/payments/mesomb": {
+      "schema": { "$ref": "#/entities/MesombSettings" },
+      "description": "Secure settings for the MeSomb payment gateway."
+    },
+    "/system/settings/seo/main": {
+      "schema": { "$ref": "#/entities/SeoSettings" },
+      "description": "Global SEO settings for the marketing site."
+    },
+    "/system/settings/fcm/main": {
+      "schema": { "$ref": "#/entities/FcmSettings" },
+      "description": "Settings for Firebase Cloud Messaging."
+    },
+    "/system/settings/frontend/main": {
+      "schema": { "$ref": "#/entities/FrontendSettings" },
+      "description": "Global settings for the frontend application appearance."
+    },
+    "/system/settings/email/main": {
+      "schema": { "$ref": "#/entities/EmailSettings" },
+      "description": "Configuration for SMTP and email templates."
+    },
+    "/system/settings/maintenance/main": {
+      "schema": { "$ref": "#/entities/MaintenanceSettings" },
+      "description": "Controls the site-wide maintenance mode."
+    },
+    "/system/settings/promotions/{promoId}": {
+      "schema": { "$ref": "#/entities/Promotion" },
+      "description": "Manages promotional codes and offers."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores individual user profiles."
+    },
+    "/drivers/{driverId}": {
+      "schema": { "$ref": "#/entities/Driver" },
+      "description": "Stores driver partner profiles."
+    },
+    "/agents/{agentId}": {
+      "schema": { "$ref": "#/entities/Agent" },
+      "description": "Stores delivery agent partner profiles."
+    },
     "/vendors/{vendorId}": {
-      "schema": {
-        "$ref": "#/entities/Vendor"
-      },
-      "description": "Stores vendor and restaurant profiles.",
-      "subcollections": {
-        "food_orders": {
-          "schema": {
-            "$ref": "#/entities/FoodOrder"
-          },
-          "description": "Stores all food orders for a specific vendor."
-        },
-        "transactions": {
-          "schema": {
-            "$ref": "#/entities/Transaction"
-          },
-          "description": "Stores all financial transactions for a specific vendor."
-        },
-        "payouts": {
-          "schema": {
-            "$ref": "#/entities/Payout"
-          },
-          "description": "Stores all payout records for a specific vendor."
-        },
-        "reviews": {
-          "schema": {
-            "$ref": "#/entities/Review"
-          },
-          "description": "Stores reviews specific to this vendor."
-        },
-        "menu": {
-          "schema": {
-            "$ref": "#/entities/MenuItem"
-          },
-          "description": "The vendor's menu items."
-        }
-      }
-    },
-    "/restaurants/{restaurantId}": {
-      "schema": {
-        "$ref": "#/entities/Restaurant"
-      },
-      "description": "Public-facing profiles of restaurants for easy querying."
-    },
-    "/offers/{offerId}": {
-      "schema": {
-        "$ref": "#/entities/Offer"
-      },
-      "description": "Stores special offers and discounts."
-    },
-    "/parcels/{parcelId}": {
-      "schema": {
-        "$ref": "#/entities/Parcel"
-      },
-      "description": "Stores all parcel delivery jobs."
-    },
-    "/handymen/{handymanId}": {
-      "schema": {
-        "$ref": "#/entities/Handyman"
-      },
-      "description": "Stores handyman professional profiles."
-    },
-    "/handyman_jobs/{jobId}": {
-      "schema": {
-        "$ref": "#/entities/HandymanJob"
-      },
-      "description": "Stores all handyman job requests."
-    },
-    "/nannies/{nannyId}": {
-      "schema": {
-        "$ref": "#/entities/Nanny"
-      },
-      "description": "Stores nanny and cleaning professional profiles."
-    },
-    "/nanny_jobs/{jobId}": {
-      "schema": {
-        "$ref": "#/entities/NannyJob"
-      },
-      "description": "Stores all nanny/cleaning job requests."
-    },
-    "/settings/global": {
-      "schema": {
-        "$ref": "#/entities/SystemSettings"
-      },
-      "description": "Stores global system settings like default fees."
-    },
-    "/settings/menu_categories": {
-      "schema": {
-        "type": "object",
-        "properties": {
-          "categories": {
-            "type": "array",
-            "items": {
-              "$ref": "#/entities/ItemCategory"
-            }
-          }
-        }
-      },
-      "description": "Global list of menu item categories managed by admins."
-    },
-    "/email_templates/{templateId}": {
-      "schema": {
-        "$ref": "#/entities/EmailTemplate"
-      },
-      "description": "Stores editable email templates for marketing and transactional emails."
-    },
-    "/chats/{chatId}": {
-      "schema": {
-        "$ref": "#/entities/Chat"
-      },
-      "description": "Stores chat sessions between users.",
-      "subcollections": {
-        "/messages/{messageId}": {
-          "schema": {
-            "$ref": "#/entities/ChatMessage"
-          },
-          "description": "Stores all messages within a chat session."
-        }
-      }
+      "schema": { "$ref": "#/entities/Vendor" },
+      "description": "Stores vendor and restaurant profiles."
     }
   }
 }

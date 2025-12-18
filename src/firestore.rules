@@ -1,122 +1,119 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /* =========================
-       HELPER FUNCTIONS
-    ========================= */
+    /* =====================================================
+       🔧 HELPERS
+    ===================================================== */
 
-    function signedIn() {
+    function isSignedIn() {
       return request.auth != null;
     }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function isOwner(id) {
+      return isSignedIn() && uid() == id;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/system/admins/$(request.auth.uid));
+    }
+
+    function isSuperAdmin() {
+      return isAdmin() &&
+        get(/databases/$(database)/documents/system/admins/$(request.auth.uid))
+          .data.role == "super_admin";
+    }
+
+    function hasPermission(section) {
+      return isAdmin() &&
+        (isSuperAdmin() || get(/databases/$(database)/documents/system/admins/$(request.auth.uid))
+          .data.permissions[section] == true);
+    }
     
-    function isOwner(uid) {
-      return signedIn() && request.auth.uid == uid;
+    /* =====================================================
+       SYSTEM & ADMIN RULES
+    ===================================================== */
+
+    match /system/settings/{section}/{docId} {
+      allow read: if isAdmin();
+      allow write: if hasPermission(section);
     }
 
-    // Root admin has god-mode.
-    function isRootAdmin() {
-      return request.auth.uid == "RH3WWddMBzO71Ty7LmcxoP3bzy23";
+    match /system/settings/promotions/{promoId} {
+      allow read: if true;
+      allow create, update, delete: if hasPermission("promotions");
     }
 
-    /* =========================
-       ADMIN OVERRIDE
-    ========================= */
+    match /system/logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
 
-    // Admins can read and write anything. This rule applies to all collections.
-    match /{path=**} {
-      allow read, write: if isRootAdmin();
+    match /system/admins/{adminId} {
+      allow read: if isAdmin();
+      allow create: if isSuperAdmin();
+      allow update: if isSuperAdmin();
+      allow delete: if isSuperAdmin();
     }
     
-    /* =========================
-       USER MANAGEMENT
-    ========================= */
+    /* =====================================================
+       PUBLIC & USER-SPECIFIC RULES
+    ===================================================== */
 
-    match /users/{uid} {
-      // Users can read their own profile.
-      allow get: if isOwner(uid);
-      // Users can create their own profile.
-      allow create: if isOwner(uid);
-      // Users can update their profile, but cannot change their role or wallet directly.
-      allow update: if isOwner(uid) && !('role' in request.resource.data) && !('wallet' in request.resource.data);
-      // Only admin can delete user documents.
-      allow delete: if false;
-
-      // Subcollections for a user
-      match /transactions/{transactionId} {
-        allow read: if isOwner(uid);
-        // Users can only create debit transactions for themselves. Credits are server-side.
-        allow create: if isOwner(uid) && request.resource.data.type == 'debit';
-      }
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) && !('role' in request.resource.data);
+      allow delete: if isOwner(userId) || isAdmin();
       
-      match /rides/{rideId} {
-        allow read, create: if isOwner(uid);
-        // User can update their own ride (e.g., add rating), but not core details like fare.
-        allow update: if isOwner(uid) && !('fare' in request.resource.data);
-      }
+       match /{subcollection}/{docId=**} {
+         allow read, write: if isOwner(userId);
+       }
     }
     
-    /* =========================
-       PARTNER & SERVICE COLLECTIONS
-    ========================= */
-
-    // Rules for partners (drivers, agents, vendors)
     match /drivers/{driverId} {
-        allow get, create, update: if isOwner(driverId);
+      allow read, create, update: if isOwner(driverId) || isAdmin();
     }
+    
     match /agents/{agentId} {
-        allow get, create, update: if isOwner(agentId);
-         match /{subcollection}/{docId=**} {
-            allow read, write: if isOwner(agentId);
-        }
+      allow read, create, update: if isOwner(agentId) || isAdmin();
     }
+    
     match /vendors/{vendorId} {
-        allow get, create, update: if isOwner(vendorId);
-        match /{subcollection}/{docId=**} {
-            allow read, write: if isOwner(vendorId);
-        }
+       allow get: if true;
+       allow create, update: if isOwner(vendorId) || isAdmin();
+       
+       match /{subcollection}/{docId=**} {
+         allow read, write: if isOwner(vendorId) || isAdmin();
+       }
     }
-
-    // Publicly listable collections for all signed-in users
+    
     match /restaurants/{restaurantId} {
-      allow get, list: if signedIn();
-    }
-    match /offers/{offerId} {
-      allow get, list: if signedIn();
+      allow get: if true;
     }
     
-    // Service-specific collections where users can create their own documents
-    match /parcels/{parcelId} {
-      allow read, create: if isOwner(resource.data.userId);
-    }
-    match /handyman_jobs/{jobId} {
-      allow read, create: if isOwner(resource.data.userId);
-    }
-    match /nanny_jobs/{jobId} {
-      allow read, create: if isOwner(resource.data.userId);
-    }
-    
-    /* =========================
-       CHAT
-    ========================= */
-
     match /chats/{chatId} {
-      // Participants of a chat can read and write to the chat document.
-      allow read, write: if signedIn() && request.auth.uid in resource.data.participants;
-      
-      match /messages/{messageId} {
-         // Participants can read and write messages within their chat.
-         allow read, write: if get(/databases/$(database)/documents/chats/$(chatId)).data.participants[request.auth.uid] != null;
-      }
+      allow read, write: if isSignedIn() && request.auth.uid in resource.data.participants;
     }
+    
+     match /chats/{chatId}/messages/{messageId} {
+       allow read, write: if isSignedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.participants[request.auth.uid] != null;
+     }
 
-    /* =========================
-       SETTINGS (READ-ONLY FOR USERS)
-    ========================= */
-    match /settings/{settingId} {
-      allow get: if signedIn();
+    /* =====================================================
+       DENY ALL ELSE (Fallback)
+    ===================================================== */
+    // This rule is a failsafe. More specific rules above take precedence.
+    // We deny by default.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
