@@ -1,40 +1,123 @@
 
 
-// NOTE: This data is for demonstration purposes. 
+// NOTE: This data is for demonstration purposes.
 // In a real application, user creation and sensitive data would be handled securely.
 // For example, you would not hardcode user IDs or passwords.
 
+export const systemSettingsData = {
+    payments: {
+      mesomb: {
+        applicationKey: "your-mesomb-app-key",
+        accessKey: "your-mesomb-access-key",
+        secretKey: "your-mesomb-secret-key",
+        enabled: true,
+        environment: "sandbox",
+        updatedAt: new Date(),
+      }
+    },
+    seo: {
+      main: {
+        title: "Eatalyft Horizon - One App, Infinite Moves",
+        description: "Your world of convenience in a single tap. Rides, food, deliveries, and more—all unified in the Eatalyft ecosystem.",
+        keywords: "eatalyft, ride hailing, food delivery, cameroon, douala",
+        updatedAt: new Date(),
+      }
+    },
+    fcm: {
+      main: {
+        serverKey: "your-fcm-server-key",
+        senderId: "your-fcm-sender-id",
+        enabled: true,
+        updatedAt: new Date(),
+      }
+    },
+    frontend: {
+      main: {
+        appName: "Eatalyft Horizon",
+        logoUrl: "/logo-color.png",
+        theme: "dark",
+        supportEmail: "support@eatalyft.cm",
+        updatedAt: new Date(),
+      }
+    },
+    email: {
+      main: {
+        smtp: {
+          host: "smtp.example.com",
+          port: 587,
+          username: "user@example.com",
+          password: "password",
+          secure: true,
+        },
+        templates: {
+          welcome: "welcome_template_id",
+          passwordReset: "reset_template_id",
+        },
+        updatedAt: new Date(),
+      }
+    },
+    maintenance: {
+      main: {
+        enabled: false,
+        message: "Eatalyft is currently undergoing scheduled maintenance. We'll be back online shortly.",
+        updatedAt: new Date(),
+      }
+    },
+    promotions: {
+      promo1: {
+        scope: "admin",
+        title: "50% Off First Ride",
+        discount: 50,
+        active: true,
+        createdBy: "admin-user-1",
+        createdAt: new Date(),
+      }
+    }
+}
+
+
 export const adminsData = [
   {
-    id: 'admin-user-1',
+    id: 'RH3WWddMBzO71Ty7LmcxoP3bzy23',
     email: 'admin@eatalyft.cm',
-    role: 'superadmin',
-    displayName: 'Alex Admin',
-    phoneNumber: '+237676998732'
+    displayName: 'Super Admin',
+    role: 'super_admin',
+    permissions: {
+        payments: true,
+        seo: true,
+        email: true,
+        promotions: true,
+        users: true,
+        system: true,
+        maintenance: true,
+        fcm: true,
+        frontend: true,
+    },
+    createdAt: new Date(),
   }
 ];
 
 export const adminLogsData = [
   {
-    adminId: 'admin-user-1',
     action: 'Admin Login',
+    section: 'Auth',
+    performedBy: 'RH3WWddMBzO71Ty7LmcxoP3bzy23',
     details: 'Successful login from new device.',
-    ipAddress: '192.168.1.1',
-    timestamp: new Date(Date.now() - 3600000), // 1 hour ago
+    createdAt: new Date(Date.now() - 3600000), // 1 hour ago
   },
    {
-    adminId: 'admin-user-1',
-    action: 'User Management',
+    action: 'Update',
+    section: 'Users',
+    performedBy: 'RH3WWddMBzO71Ty7LmcxoP3bzy23',
     details: 'Suspended user account: user-2 (Jane Smith)',
-    ipAddress: '192.168.1.1',
-    timestamp: new Date(Date.now() - (2 * 3600000)), // 2 hours ago
+    createdAt: new Date(Date.now() - (2 * 3600000)), // 2 hours ago
   },
   {
-    adminId: 'admin-user-1',
-    action: 'System Change',
-    details: 'Updated global delivery fee to ₣750.',
-    ipAddress: '192.168.1.1',
-    timestamp: new Date(Date.now() - (5 * 3600000)), // 5 hours ago
+    action: 'Update',
+    section: 'Payments',
+    performedBy: 'RH3WWddMBzO71Ty7LmcxoP3bzy23',
+    details: 'Updated MeSomb API keys.',
+    createdAt: new Date(Date.now() - (5 * 3600000)), // 5 hours ago
   }
 ];
 

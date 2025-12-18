@@ -23,6 +23,7 @@ import {
   transactionsData,
   adminsData,
   adminLogsData,
+  systemSettingsData,
 } from '@/lib/seed-data';
 
 export default function SeedPage() {
@@ -55,15 +56,23 @@ export default function SeedPage() {
       const batch = writeBatch(firestore);
       let totalDocs = 0;
 
+      // Seed System Settings
+      Object.entries(systemSettingsData).forEach(([section, docs]) => {
+        Object.entries(docs).forEach(([docId, data]) => {
+          batch.set(doc(firestore, `system/settings/${section}`, docId), data);
+          totalDocs++;
+        });
+      });
+
       // Seed Admins & Logs
       adminsData.forEach(admin => {
-        batch.set(doc(firestore, 'admins', admin.id), admin);
+        batch.set(doc(firestore, 'system/admins', admin.id), admin);
         totalDocs++;
-        adminLogsData.filter(log => log.adminId === admin.id).forEach(log => {
-           const logRef = doc(collection(firestore, `admins/${admin.id}/logs`));
-           batch.set(logRef, {...log, id: logRef.id });
-           totalDocs++;
-        });
+      });
+      adminLogsData.forEach(log => {
+        const logRef = doc(collection(firestore, `system/logs`));
+        batch.set(logRef, {...log, id: logRef.id });
+        totalDocs++;
       });
 
       // Seed Users
