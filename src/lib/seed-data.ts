@@ -1,5 +1,4 @@
 
-
 // NOTE: This data is for demonstration purposes.
 // In a real application, user creation and sensitive data would be handled securely.
 // For example, you would not hardcode user IDs or passwords.
@@ -41,19 +40,12 @@ export const systemSettingsData = {
       }
     },
     email: {
-      main: {
-        smtp: {
-          host: "smtp.example.com",
-          port: 587,
-          username: "user@example.com",
-          password: "password",
-          secure: true,
+      templates: {
+        welcome_email: {
+            name: "Welcome Email",
+            subject: "Welcome to the Eatalyft Ecosystem!",
+            htmlContent: "<h1>Welcome, {{name}}!</h1><p>Thank you for joining. Explore rides, food, and more.</p>"
         },
-        templates: {
-          welcome: "welcome_template_id",
-          passwordReset: "reset_template_id",
-        },
-        updatedAt: new Date(),
       }
     },
     maintenance: {
@@ -72,6 +64,16 @@ export const systemSettingsData = {
         createdBy: "admin-user-1",
         createdAt: new Date(),
       }
+    },
+    features: {
+        wallet_withdrawal: {
+            enabled: true,
+            description: "Allows users to withdraw from their wallet."
+        },
+        promo_codes: {
+            enabled: false,
+            description: "Enables promo code functionality at checkout."
+        }
     }
 }
 
@@ -99,21 +101,21 @@ export const adminsData = [
 
 export const adminLogsData = [
   {
-    action: 'Admin Login',
+    action: 'login',
     section: 'Auth',
     performedBy: 'RH3WWddMBzO71Ty7LmcxoP3bzy23',
     details: 'Successful login from new device.',
     createdAt: new Date(Date.now() - 3600000), // 1 hour ago
   },
    {
-    action: 'Update',
+    action: 'update',
     section: 'Users',
     performedBy: 'RH3WWddMBzO71Ty7LmcxoP3bzy23',
     details: 'Suspended user account: user-2 (Jane Smith)',
     createdAt: new Date(Date.now() - (2 * 3600000)), // 2 hours ago
   },
   {
-    action: 'Update',
+    action: 'update',
     section: 'Payments',
     performedBy: 'RH3WWddMBzO71Ty7LmcxoP3bzy23',
     details: 'Updated MeSomb API keys.',

@@ -6,7 +6,7 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Wrench, Sparkles, Ticket, Building, BedDouble, Mail } from 'lucide-react';
+import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Wrench, Sparkles, Ticket, Building, BedDouble, Mail, UserCog } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -37,14 +37,15 @@ const AdminSidebar = () => {
           { href: '/admin/management/parcels', label: 'Parcels', icon: Send },
           { href: '/admin/management/handymen', label: 'Handymen', icon: Wrench },
           { href: '/admin/management/nanny', label: 'Nanny/Cleaning', icon: Sparkles },
-           { href: '/admin/management/travel', label: 'Travel', icon: Ticket },
-           { href: '/admin/management/properties', label: 'Properties', icon: Building },
-           { href: '/admin/management/hotels', label: 'Hotels', icon: BedDouble },
+          { href: '/admin/management/travel', label: 'Travel', icon: Ticket },
+          { href: '/admin/management/properties', label: 'Properties', icon: Building },
+          { href: '/admin/management/hotels', label: 'Hotels', icon: BedDouble },
         ],
       },
       {
         group: 'Platform',
         items: [
+          { href: '/admin/management/admins', label: 'Admins', icon: UserCog },
           { href: '/admin/settings/payments', label: 'Payments', icon: DollarSign },
           { href: '/admin/settings/seo', label: 'SEO', icon: Shield },
           { href: '/admin/settings/email', label: 'Email', icon: Mail },
@@ -129,26 +130,22 @@ const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter();
 
   useEffect(() => {
-    // If auth state is determined and the user is NOT an admin, redirect.
     if (!isLoading && !isAdmin) {
       router.replace('/admin/login');
     }
-  }, [isAdmin, isLoading, router]);
+  }, [isLoading, isAdmin, router]);
 
-  // While checking authentication, show a loading spinner.
   if (isLoading) {
     return <LoadingSpinner />;
   }
 
-  // If not admin, the effect above will have triggered a redirect.
-  // Render nothing to prevent a flash of content.
   if (!isAdmin) {
     return null;
   }
 
-  // If the checks pass, render the children (the dashboard).
   return <>{children}</>;
 }
+
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
