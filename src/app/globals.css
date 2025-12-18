@@ -54,27 +54,29 @@
   }
 
   .dark {
-    --background: 0 38% 10%; /* #231010 */
+    --background: 0 0% 7.1%;
     --foreground: 0 0% 98%;
-    --card: 0 40% 10%;
+    --card: 0 0% 13.7%;
     --card-foreground: 0 0% 98%;
-    --popover: 0 38% 10%;
+    --popover: 0 0% 3.9%;
     --popover-foreground: 0 0% 98%;
     --primary: 0 89% 49%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 0 36% 12%; /* surface-dark */
-    --muted: 0 36% 12%;
-    --muted-foreground: 0 0% 56%; /* text-muted #cb9090 */
-    --accent: 0 36% 12%;
+    --secondary: 0 0% 13.7%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 0 0% 13.7%;
+    --muted-foreground: 0 0% 63.9%;
+    --accent: 0 0% 13.7%;
     --accent-foreground: 0 0% 98%;
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 36% 15%;
-    --input: 0 40% 16%; /* input-bg #361818 */
-    --ring: 0 89% 49%;
-    --surface-dark: hsl(0, 36%, 12%);
-    --surface-highlight: hsl(0, 35%, 21%);
-    --background-dark: #221010;
+    --border: 0 0% 14.9%;
+    --input: 0 0% 14.9%;
+    --ring: 0 72.2% 50.6%;
+    --background-dark: #120505;
+    --surface-dark: #231010;
+    --card-dark: #341818;
+    --surface-highlight: #492222;
   }
 }
 
@@ -104,6 +106,14 @@ html {
     border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.hide-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.hide-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
 .no-scrollbar::-webkit-scrollbar {
     display: none;
 }
@@ -111,3 +121,4 @@ html {
     -ms-overflow-style: none;
     scrollbar-width: none;
 }
+

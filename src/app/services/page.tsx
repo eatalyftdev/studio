@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -7,47 +8,25 @@ import {
   Car,
   Utensils,
   Package,
-  Bus,
-  Wrench,
-  KeyRound,
-  BedDouble,
-  Ticket,
-  Truck,
-  Sparkles,
-  Building,
+  Wallet,
+  Menu,
+  Bell,
+  Bolt,
+  Star,
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import BottomNav from '@/components/bottom-nav';
 import { useEffect } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
+import Image from 'next/image';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const services = [
-  { icon: Car, title: 'Book a Ride', href: '/ride', description: 'Quick and reliable rides' },
-  { icon: Utensils, title: 'Order Food', href: '/food', description: 'Your favorite meals delivered' },
-  { icon: Package, title: 'Send Parcel', href: '/parcel', description: 'Send packages anywhere' },
-  { icon: Bus, title: 'Book a Bus', href: '/bus', description: 'Book inter-city bus tickets' },
-  { icon: Wrench, title: 'Find Handyman', href: '/handyman', description: 'On-demand home services' },
-  { icon: Sparkles, title: 'Nanny/Cleaning', href: '/nanny', description: 'Reliable home help' },
-  { icon: KeyRound, title: 'Rentals', href: '#', description: 'Car and bike rentals' },
-  { icon: Building, title: 'Realty', href: '/realty', description: 'Find your next home' },
-  { icon: Ticket, title: 'Travel Tickets', href: '/travel', description: 'Flights and train tickets' },
-  { icon: Truck, title: 'Logistics', href: '#', description: 'Supply chain solutions' },
+  { icon: Car, title: 'Ride Smart', href: '/ride', description: 'Autonomous rides' },
+  { icon: Utensils, title: 'EataFood', href: '/food', description: 'Gourmet delivery' },
+  { icon: Package, title: 'Express', href: '/parcel', description: 'Instant courier' },
+  { icon: Wallet, title: 'EataPay', href: '/profile/wallet', description: 'Secure wallet' },
 ];
-
-function ServiceCard({ icon: Icon, label, href, description }: { icon: React.ElementType, label: string, href: string, description: string }) {
-  return (
-    <Link href={href} className="group">
-        <Card className="flex flex-col items-center justify-center p-4 h-full text-center transition-all duration-300 ease-in-out hover:shadow-lg hover:-translate-y-2 hover:bg-accent">
-            <div className="mb-4 rounded-full bg-primary/10 p-4 transition-transform duration-300 group-hover:scale-110 group-hover:bg-primary">
-                <Icon className="h-8 w-8 text-primary transition-colors duration-300 group-hover:text-primary-foreground" />
-            </div>
-            <h3 className="text-base font-bold font-headline">{label}</h3>
-            <p className="text-xs text-muted-foreground mt-1">{description}</p>
-        </Card>
-    </Link>
-  );
-}
-
 
 export default function ServicesPage() {
   const { user, isUserLoading } = useUser();
@@ -63,25 +42,105 @@ export default function ServicesPage() {
     return <LoadingSpinner />;
   }
 
+  const heroImage = PlaceHolderImages.find(img => img.id === 'driver-onboarding-hero');
+  const reviewAvatar1 = PlaceHolderImages.find(img => img.id === 'user-portrait');
+  const reviewAvatar2 = PlaceHolderImages.find(img => img.id === 'driver-portrait');
+
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <main className="flex-1 p-4 md:p-6 pb-24">
-        <div className="container mx-auto">
-          <h1 className="text-3xl font-bold font-headline mb-6">All Services</h1>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-              {services.map(service => (
-                  <ServiceCard 
-                      key={service.title} 
-                      icon={service.icon} 
-                      label={service.title} 
-                      href={service.href}
-                      description={service.description}
-                  />
-              ))}
-          </div>
-        </div>
-      </main>
-      <BottomNav />
+    <div className="bg-background-dark font-display text-white overflow-x-hidden pb-24">
+        <header className="sticky top-0 z-50 flex items-center bg-background-dark/90 backdrop-blur-md p-4 justify-between border-b border-white/10">
+            <Button variant="ghost" size="icon" className="text-white flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 transition">
+                <Menu />
+            </Button>
+            <h2 className="text-white text-xl font-extrabold tracking-tight">EATALYFT</h2>
+            <Button variant="ghost" size="icon" className="text-white flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 transition relative">
+                <Bell />
+                <span className="absolute top-2 right-2 size-2 bg-primary rounded-full"></span>
+            </Button>
+        </header>
+
+        <main className="p-4">
+            <div className="relative flex flex-col items-start justify-end rounded-2xl overflow-hidden shadow-lg h-[420px] bg-card-dark group">
+                {heroImage && 
+                    <Image
+                        src={heroImage.imageUrl}
+                        alt={heroImage.description}
+                        fill
+                        className="absolute inset-0 object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                }
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent"></div>
+                <div className="relative z-10 flex w-full flex-col items-start justify-end gap-3 p-6">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/20 px-2.5 py-0.5 text-xs font-medium text-primary border border-primary/30 backdrop-blur-sm">
+                        <Bolt className="h-3 w-3" /> New Update
+                    </span>
+                    <h1 className="text-white text-3xl font-bold leading-tight tracking-tight">The Future of Mobility is Here</h1>
+                    <p className="text-gray-300 text-base font-medium leading-normal max-w-[90%]">Integrated smart mobility and on-demand services at your fingertips.</p>
+                    <Button className="mt-2 w-full h-12 text-base font-bold shadow-[0_0_15px_rgba(242,13,13,0.4)]">
+                        Get Started
+                    </Button>
+                </div>
+            </div>
+
+            <section className="py-6">
+                <h2 className="text-white text-lg font-bold mb-4 flex items-center gap-2">
+                    Our Services
+                </h2>
+                <div className="grid grid-cols-2 gap-3">
+                    {services.map(service => (
+                        <Link key={service.href} href={service.href} className="flex flex-col gap-3 rounded-xl border border-white/5 bg-card-dark p-4 items-start hover:bg-white/5 transition active:scale-95 text-left">
+                            <div className="flex items-center justify-center size-10 rounded-full bg-primary/10 text-primary">
+                                <service.icon />
+                            </div>
+                            <div>
+                                <h3 className="text-white text-base font-bold leading-tight">{service.title}</h3>
+                                <p className="text-gray-400 text-xs mt-1">{service.description}</p>
+                            </div>
+                        </Link>
+                    ))}
+                </div>
+            </section>
+            
+            <section className="py-6">
+                 <h2 className="text-white text-lg font-bold mb-4">What Users Say</h2>
+                 <div className="flex flex-col gap-4">
+                    <div className="bg-card-dark/50 backdrop-blur-md rounded-xl p-5 border border-white/5">
+                        <div className="flex items-start gap-4">
+                           {reviewAvatar1 && <Image src={reviewAvatar1.imageUrl} alt="Sarah Jenkins" width={40} height={40} className="size-10 rounded-full bg-cover bg-center" />}
+                            <div>
+                                <h4 className="text-white text-sm font-bold">Sarah Jenkins</h4>
+                                <div className="flex text-yellow-500 text-xs my-2">
+                                    <Star className="h-4 w-4 fill-current" />
+                                    <Star className="h-4 w-4 fill-current" />
+                                    <Star className="h-4 w-4 fill-current" />
+                                    <Star className="h-4 w-4 fill-current" />
+                                    <Star className="h-4 w-4 fill-current" />
+                                </div>
+                                <p className="text-gray-400 text-sm leading-relaxed">"EATALYFT changed my daily commute forever. The autonomous rides are incredibly smooth and always on time."</p>
+                            </div>
+                        </div>
+                    </div>
+                     <div className="bg-card-dark/50 backdrop-blur-md rounded-xl p-5 border border-white/5">
+                        <div className="flex items-start gap-4">
+                            {reviewAvatar2 && <Image src={reviewAvatar2.imageUrl} alt="David Chen" width={40} height={40} className="size-10 rounded-full bg-cover bg-center" />}
+                            <div>
+                                <h4 className="text-white text-sm font-bold">David Chen</h4>
+                                 <div className="flex text-yellow-500 text-xs my-2">
+                                    <Star className="h-4 w-4 fill-current" />
+                                    <Star className="h-4 w-4 fill-current" />
+                                    <Star className="h-4 w-4 fill-current" />
+                                    <Star className="h-4 w-4 fill-current" />
+                                    <Star className="h-4 w-4 text-gray-600" />
+                                </div>
+                                <p className="text-gray-400 text-sm leading-relaxed">"The EataFood integration is seamless. Ordering dinner while on my ride home is my favorite feature!"</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        
+        <BottomNav />
     </div>
   );
 }
