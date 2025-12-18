@@ -2,9 +2,9 @@
   "placeholderImages": [
     {
       "id": "hero-background",
-      "description": "A dynamic city street at night, with the light trails of cars creating a sense of motion.",
-      "imageUrl": "https://images.unsplash.com/photo-1534447677768-be436a0976f2?auto=format&fit=crop&q=80&w=1920",
-      "imageHint": "city street night"
+      "description": "A dynamic shot of a modern yellow sports car with its headlights on, creating a sense of motion and excitement at night.",
+      "imageUrl": "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+      "imageHint": "sports car night"
     },
     {
       "id": "restaurant-1",
