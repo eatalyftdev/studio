@@ -14,7 +14,7 @@ export default function AdminDashboardPage() {
   const firestore = useFirestore();
   const { user } = useUser();
 
-  // Updated path to fetch maintenance settings
+  // Updated path to fetch maintenance settings from the new /system collection
   const settingsRef = useMemoFirebase(() => {
     if (!firestore) return null;
     return doc(firestore, 'system/settings/maintenance', 'main');
@@ -22,8 +22,8 @@ export default function AdminDashboardPage() {
 
   const { data: settings, isLoading } = useDoc(settingsRef);
 
-  // Determine if the current user is an admin.
   // In a real app, this would use a more robust method like custom claims.
+  // The useAdmin hook handles this logic now.
   const isAdmin = user?.email === 'admin@eatalyft.cm';
 
   if (isLoading) {

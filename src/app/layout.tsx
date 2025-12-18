@@ -1,4 +1,3 @@
-
 'use client';
 
 import type { Metadata } from 'next';
@@ -12,6 +11,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import MaintenancePage from './maintenance/page';
 import LoadingSpinner from '@/components/loading-spinner';
+import { useAdmin } from '@/hooks/use-admin';
 
 const siteConfig = {
   name: "Eatalyft Horizon",
@@ -26,21 +26,22 @@ const siteConfig = {
 
 function PwaRedirect() {
   const { user, isUserLoading } = useUser();
+  const { isAdmin } = useAdmin();
   const router = useRouter();
   const pathname = usePathname();
   const firestore = useFirestore();
 
   useEffect(() => {
-    // This logic now runs only on the client, inside useEffect
     if (typeof window !== 'undefined' && window.matchMedia('(display-mode: standalone)').matches) {
         const handleRedirect = async () => {
             if (!isUserLoading && user && pathname === '/') {
-                if (!firestore) return; // Guard clause to ensure firestore is initialized
-                const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
-                if (adminDoc.exists()) {
+                if (!firestore) return;
+
+                if (isAdmin) {
                     router.replace('/admin/dashboard');
                     return;
                 }
+                
                 const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
                 if (agentDoc.exists()) {
                     router.replace('/agent/dashboard');
@@ -61,7 +62,7 @@ function PwaRedirect() {
         };
         handleRedirect();
     }
-  }, [user, isUserLoading, router, pathname, firestore]);
+  }, [user, isUserLoading, router, pathname, firestore, isAdmin]);
 
   return null;
 }
@@ -69,22 +70,20 @@ function PwaRedirect() {
 
 function AppInitializer({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
-  const { user } = useUser();
+  const { isAdmin } = useAdmin();
   
   const settingsRef = useMemoFirebase(() => {
     if (!firestore) return null;
-    return doc(firestore, 'settings', 'global');
+    return doc(firestore, 'system/settings/maintenance', 'main');
   }, [firestore]);
 
   const { data: settings, isLoading } = useDoc(settingsRef);
-
-  const isAdmin = user && user.email === 'admin@eatalyft.cm';
 
   if (isLoading) {
     return <LoadingSpinner />;
   }
 
-  if (settings?.maintenanceMode && !isAdmin) {
+  if (settings?.enabled && !isAdmin) {
      return <MaintenancePage />;
   }
   

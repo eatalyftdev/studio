@@ -1,290 +1,155 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /* =====================================================
-       🔧 HELPERS
-    ===================================================== */
-
+    // --------------------
+    // HELPERS
+    // --------------------
     function isSignedIn() {
       return request.auth != null;
     }
-
-    function uid() {
+    
+    function uid(){
       return request.auth.uid;
     }
 
     function isAdmin() {
-      return isSignedIn()
-        && exists(/databases/$(database)/documents/admins/$(uid()));
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/system/admins/$(request.auth.uid));
     }
 
-    function isOwner(id) {
-      return isSignedIn() && uid() == id;
+    function isSuperAdmin() {
+      return isAdmin() &&
+        get(/databases/$(database)/documents/system/admins/$(request.auth.uid))
+          .data.role == "super_admin";
     }
 
-    /* =====================================================
-       👨‍💼 ADMINS
-    ===================================================== */
+    function hasPermission(p) {
+      return isAdmin() && (isSuperAdmin() ||
+        get(/databases/$(database)/documents/system/admins/$(request.auth.uid))
+          .data.permissions[p] == true);
+    }
 
-    match /admins/{adminId} {
-      allow read: if isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin();
+    // --------------------
+    // USERS (SELF ACCESS)
+    // --------------------
+    match /{role}/{uid} where role in ['users', 'drivers', 'agents', 'vendors', 'handyman', 'bus', 'hotels', 'flights', 'nanny'] {
+      allow read, update: if isSignedIn() && request.auth.uid == uid || hasPermission('users');
+      allow create: if isSignedIn();
+      allow delete: if hasPermission('users');
+    }
+
+    // --------------------
+    // WALLETS
+    // --------------------
+    match /wallets/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid || hasPermission("wallets");
+      allow update: if isSuperAdmin() || hasPermission("wallets");
+      allow create: if isSuperAdmin();
       allow delete: if false;
     }
-
-    /* =====================================================
-       👤 ROLE COLLECTIONS (UID = DOC ID)
-    ===================================================== */
-
-    match /drivers/{id} {
-      allow create: if isOwner(id);
-      allow read, update: if isOwner(id) || isAdmin();
-      allow delete: if false;
-    }
-
-    match /agents/{id} {
-      allow create: if isOwner(id);
-      allow read, update: if isOwner(id) || isAdmin();
-      allow delete: if false;
-    }
-
-    match /vendors/{id} {
-      allow create: if isOwner(id);
-      allow read, update: if isOwner(id) || isAdmin();
-      allow delete: if false;
-    }
-
-    match /handyman/{id} {
-      allow create: if isOwner(id);
-      allow read, update: if isOwner(id) || isAdmin();
-      allow delete: if false;
-    }
-
-    match /bus/{id} {
-      allow create: if isOwner(id);
-      allow read, update: if isOwner(id) || isAdmin();
-      allow delete: if false;
-    }
-
-    match /hotels/{id} {
-      allow create: if isOwner(id);
-      allow read, update: if isOwner(id) || isAdmin();
-      allow delete: if false;
-    }
-
-    match /flights/{id} {
-      allow create: if isOwner(id);
-      allow read, update: if isOwner(id) || isAdmin();
-      allow delete: if false;
-    }
-
-    match /nanny/{id} {
-      allow create: if isOwner(id);
-      allow read, update: if isOwner(id) || isAdmin();
-      allow delete: if false;
-    }
-
-    /* =====================================================
-       💰 WALLETS
-    ===================================================== */
-
-    match /wallets/{walletId} {
-      allow read: if isOwner(walletId) || isAdmin();
-      allow create: if isOwner(walletId);
-      allow update: if isAdmin();
-      allow delete: if false;
-    }
-
-    /* =====================================================
-       💳 TRANSACTIONS (GLOBAL)
-    ===================================================== */
 
     match /transactions/{txId} {
-      allow read: if isAdmin()
-        || resource.data.ownerId == uid();
+      allow read: if isSuperAdmin() || hasPermission("wallets") || request.auth.uid == resource.data.uid;
+      allow create: if isSuperAdmin() || hasPermission("wallets");
+      allow update, delete: if false;
+    }
 
+    // --------------------
+    // SYSTEM SETTINGS
+    // --------------------
+    match /system/settings/{section}/{docId} {
+      allow read: if isAdmin();
+      allow write: if isSuperAdmin() || hasPermission(section);
+    }
+
+    // --------------------
+    // PROMOTIONS (PUBLIC READ)
+    // --------------------
+    match /system/settings/promotions/{promoId} {
+      allow read: if true;
+      allow write: if isSuperAdmin() || hasPermission("promotions");
+    }
+
+    // --------------------
+    // ADMIN MANAGEMENT
+    // --------------------
+    match /system/admins/{adminId} {
+      allow read: if isAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    // --------------------
+    // AUDIT LOGS
+    // --------------------
+    match /system/logs/{logId} {
+      allow read: if isAdmin();
       allow create: if isAdmin();
       allow update, delete: if false;
     }
 
-    /* =====================================================
-       🚕 RIDES
-    ===================================================== */
-
-    match /rides/{rideId} {
-      allow read: if isAdmin()
-        || resource.data.userId == uid()
-        || resource.data.driverId == uid();
-
-      allow create: if isSignedIn();
-
-      allow update: if isAdmin()
-        || resource.data.driverId == uid();
-
-      allow delete: if false;
-    }
-
-    /* =====================================================
-       🍔 FOOD ORDERS
-    ===================================================== */
-
-    match /food_orders/{orderId} {
-      allow read: if isAdmin()
-        || resource.data.userId == uid()
-        || resource.data.vendorId == uid();
-
-      allow create: if isSignedIn();
-
-      allow update: if isAdmin()
-        || resource.data.vendorId == uid();
-
-      allow delete: if false;
-    }
-
-    /* =====================================================
-       📦 PARCELS (AGENT = COURIER)
-    ===================================================== */
-
-    match /parcel/{parcelId} {
-      allow read: if isAdmin()
-        || resource.data.senderId == uid()
-        || resource.data.agentId == uid();
-
-      allow create: if isSignedIn();
-
-      allow update: if isAdmin()
-        || resource.data.agentId == uid();
-
-      allow delete: if false;
-    }
-
-    /* =====================================================
-       🚚 DELIVERIES (AGENT = COURIER)
-    ===================================================== */
-
-    match /deliveries/{deliveryId} {
-      allow read: if isAdmin()
-        || resource.data.agentId == uid();
-
-      allow create: if isSignedIn();
-
-      allow update: if isAdmin()
-        || resource.data.agentId == uid();
-
-      allow delete: if false;
-    }
-
-    /* =====================================================
-       🎫 BOOKINGS
-    ===================================================== */
-
-    match /tickets/{ticketId} {
-      allow read: if isAdmin()
-        || resource.data.ownerId == uid();
-
-      allow create: if isSignedIn();
-      allow update: if isAdmin();
-      allow delete: if false;
-    }
-
-    match /rooms/{roomId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    match /flight_tickets/{flightTicketId} {
-      allow read: if isAdmin()
-        || resource.data.ownerId == uid();
-
-      allow create: if isSignedIn();
-      allow update: if isAdmin();
-      allow delete: if false;
-    }
-
-    /* =====================================================
-       🧰 JOBS
-    ===================================================== */
-
-    match /handyman_jobs/{jobId} {
-      allow read: if isAdmin()
-        || resource.data.handymanId == uid()
-        || resource.data.clientId == uid();
-
-      allow create: if isSignedIn();
-
-      allow update: if isAdmin()
-        || resource.data.handymanId == uid();
-
-      allow delete: if false;
-    }
-
-    match /nanny_jobs/{jobId} {
-      allow read: if isAdmin()
-        || resource.data.nannyId == uid()
-        || resource.data.clientId == uid();
-
-      allow create: if isSignedIn();
-
-      allow update: if isAdmin()
-        || resource.data.nannyId == uid();
-
-      allow delete: if false;
-    }
-
-    /* =====================================================
-       🛒 CATALOG
-    ===================================================== */
-
+    // --------------------
+    // PUBLIC READ-ONLY COLLECTIONS
+    // --------------------
     match /categories/{id} {
       allow read: if true;
       allow write: if isAdmin();
     }
-
-    match /items/{id} {
+     match /items/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+     match /rooms/{roomId} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
-    /* =====================================================
-       💬 CHATS
-    ===================================================== */
 
-    match /chats/{chatId} {
-      allow read, write: if isSignedIn()
-        && resource.data.participants.hasAny([uid()]);
-    }
-
-    /* =====================================================
-       📜 LOGS (AUDIT)
-    ===================================================== */
-
-    match /logs/{logId} {
-      allow read: if isAdmin();
-      allow create: if isAdmin() || isSignedIn();
-      allow update, delete: if false;
-    }
-
-    /* =====================================================
-       ⚙️ SYSTEM (WITH SUBCOLLECTIONS)
-    ===================================================== */
-
-    match /system/{docId} {
-      allow read: if true;
-      allow create, update: if isAdmin();
+    // --------------------
+    // JOB & ORDER COLLECTIONS
+    // --------------------
+    match /rides/{rideId} {
+      allow read: if isAdmin() || resource.data.userId == uid() || resource.data.driverId == uid();
+      allow create: if isSignedIn();
+      allow update: if isAdmin() || resource.data.driverId == uid();
       allow delete: if false;
+    }
+    match /food_orders/{orderId} {
+      allow read: if isAdmin() || resource.data.userId == uid() || resource.data.vendorId == uid();
+      allow create: if isSignedIn();
+      allow update: if isAdmin() || resource.data.vendorId == uid();
+      allow delete: if false;
+    }
+     match /parcel/{parcelId} {
+      allow read: if isAdmin() || resource.data.senderId == uid() || resource.data.agentId == uid();
+      allow create: if isSignedIn();
+      allow update: if isAdmin() || resource.data.agentId == uid();
+      allow delete: if false;
+    }
+    match /handyman_jobs/{jobId} {
+      allow read: if isAdmin() || resource.data.handymanId == uid() || resource.data.clientId == uid();
+      allow create: if isSignedIn();
+      allow update: if isAdmin() || resource.data.handymanId == uid();
+      allow delete: if false;
+    }
+    match /nanny_jobs/{jobId} {
+      allow read: if isAdmin() || resource.data.nannyId == uid() || resource.data.clientId == uid();
+      allow create: if isSignedIn();
+      allow update: if isAdmin() || resource.data.nannyId == uid();
+      allow delete: if false;
+    }
+    
 
-      match /{subCollection}/{subDoc} {
-        allow read, write: if isAdmin();
-      }
+    // --------------------
+    // CHATS
+    // --------------------
+    match /chats/{chatId} {
+      allow read, write: if isSignedIn() && request.auth.uid in resource.data.participants;
     }
 
-    /* =====================================================
-       ❌ DENY ALL ELSE
-    ===================================================== */
-
+    // --------------------
+    // DEFAULT DENY
+    // --------------------
     match /{document=**} {
       allow read, write: if false;
     }

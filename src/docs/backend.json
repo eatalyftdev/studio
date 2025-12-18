@@ -15,10 +15,7 @@
     "Driver": {
       "title": "Driver",
       "description": "Represents a driver for ride-hailing services.",
-      "properties": {
-        "id": { "type": "string" },
-        "status": { "type": "string", "enum": ["online", "offline", "pending_approval", "suspended"] }
-      }
+      "properties": { "id": { "type": "string" } }
     },
     "Agent": {
       "title": "Agent",
@@ -30,25 +27,62 @@
       "description": "Represents a vendor, such as a restaurant or store.",
       "properties": { "id": { "type": "string" } }
     },
+    "Handyman": {
+      "title": "Handyman",
+      "properties": { "id": { "type": "string" } }
+    },
+    "Bus": {
+      "title": "Bus",
+      "properties": { "id": { "type": "string" } }
+    },
+    "Hotel": {
+      "title": "Hotel",
+      "properties": { "id": { "type": "string" } }
+    },
+    "Flight": {
+      "title": "Flight",
+      "properties": { "id": { "type": "string" } }
+    },
+    "Nanny": {
+      "title": "Nanny",
+      "properties": { "id": { "type": "string" } }
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "role": { "type": "string" },
+        "balance": { "type": "number" },
+        "currency": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "frozen"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "role": { "type": "string" },
+        "walletId": { "type": "string" },
+        "type": { "type": "string", "enum": ["credit", "debit"] },
+        "amount": { "type": "number" },
+        "source": { "type": "string" },
+        "referenceId": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
     "Admin": {
       "title": "Admin",
       "description": "Represents an administrator with elevated privileges.",
       "type": "object",
       "properties": {
         "role": { "type": "string", "enum": ["super_admin", "admin"] },
-        "permissions": {
-          "type": "object",
-          "properties": {
-            "payments": { "type": "boolean" },
-            "seo": { "type": "boolean" },
-            "email": { "type": "boolean" },
-            "promotions": { "type": "boolean" },
-            "users": { "type": "boolean" }
-          }
-        },
+        "permissions": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["role", "permissions", "createdAt"]
+      }
     },
     "Log": {
       "title": "Log",
@@ -57,20 +91,9 @@
       "properties": {
         "action": { "type": "string" },
         "section": { "type": "string" },
-        "performedBy": { "type": "string" },
         "targetId": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["action", "section", "performedBy", "createdAt"]
-    },
-    "Promotion": {
-      "title": "Promotion",
-      "properties": {
-        "scope": { "type": "string", "enum": ["admin", "vendor", "hotel", "flight", "bus"] },
-        "title": { "type": "string" },
-        "discount": { "type": "number" },
-        "active": { "type": "boolean" },
-        "createdBy": { "type": "string" },
+        "performedBy": { "type": "string" },
+        "metadata": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time" }
       }
     },
@@ -85,121 +108,33 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       }
     },
-    "SeoSettings": {
-      "title": "SEO Settings",
-      "properties": {
-        "title": { "type": "string" },
-        "description": { "type": "string" },
-        "keywords": { "type": "string" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      }
-    },
-    "FcmSettings": {
-      "title": "FCM Settings",
-      "properties": {
-        "serverKey": { "type": "string" },
-        "senderId": { "type": "string" },
-        "enabled": { "type": "boolean" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      }
-    },
-    "FrontendSettings": {
-      "title": "Frontend Settings",
-      "properties": {
-        "logoUrl": { "type": "string", "format": "uri" },
-        "appName": { "type": "string" },
-        "theme": { "type": "string" },
-        "supportEmail": { "type": "string", "format": "email" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      }
-    },
-    "EmailSettings": {
-      "title": "Email Settings",
-      "properties": {
-        "smtp": {
-          "type": "object",
-          "properties": {
-            "host": { "type": "string" },
-            "port": { "type": "number" },
-            "username": { "type": "string" },
-            "password": { "type": "string" },
-            "secure": { "type": "boolean" }
-          }
-        },
-        "templates": {
-          "type": "object",
-          "properties": {
-            "welcome": { "type": "string" },
-            "passwordReset": { "type": "string" }
-          }
-        },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      }
-    },
-    "MaintenanceSettings": {
-      "title": "Maintenance Settings",
-      "properties": {
-        "enabled": { "type": "boolean" },
-        "message": { "type": "string" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      }
+    "FeatureFlag": {
+        "title": "Feature Flag",
+        "properties": {
+            "enabled": { "type": "boolean" },
+            "description": { "type": "string" },
+            "updatedAt": { "type": "string", "format": "date-time" }
+        }
     }
   },
   "auth": {
     "providers": ["password"]
   },
   "firestore": {
-    "/system/admins/{adminId}": {
-      "schema": { "$ref": "#/entities/Admin" },
-      "description": "Stores administrator accounts and their roles."
-    },
-    "/system/logs/{logId}": {
-      "schema": { "$ref": "#/entities/Log" },
-      "description": "Immutable audit trail of all administrative actions."
-    },
-    "/system/settings/payments/mesomb": {
-      "schema": { "$ref": "#/entities/MesombSettings" },
-      "description": "Secure settings for the MeSomb payment gateway."
-    },
-    "/system/settings/seo/main": {
-      "schema": { "$ref": "#/entities/SeoSettings" },
-      "description": "Global SEO settings for the marketing site."
-    },
-    "/system/settings/fcm/main": {
-      "schema": { "$ref": "#/entities/FcmSettings" },
-      "description": "Settings for Firebase Cloud Messaging."
-    },
-    "/system/settings/frontend/main": {
-      "schema": { "$ref": "#/entities/FrontendSettings" },
-      "description": "Global settings for the frontend application appearance."
-    },
-    "/system/settings/email/main": {
-      "schema": { "$ref": "#/entities/EmailSettings" },
-      "description": "Configuration for SMTP and email templates."
-    },
-    "/system/settings/maintenance/main": {
-      "schema": { "$ref": "#/entities/MaintenanceSettings" },
-      "description": "Controls the site-wide maintenance mode."
-    },
-    "/system/settings/promotions/{promoId}": {
-      "schema": { "$ref": "#/entities/Promotion" },
-      "description": "Manages promotional codes and offers."
-    },
-    "/users/{userId}": {
-      "schema": { "$ref": "#/entities/User" },
-      "description": "Stores individual user profiles."
-    },
-    "/drivers/{driverId}": {
-      "schema": { "$ref": "#/entities/Driver" },
-      "description": "Stores driver partner profiles."
-    },
-    "/agents/{agentId}": {
-      "schema": { "$ref": "#/entities/Agent" },
-      "description": "Stores delivery agent partner profiles."
-    },
-    "/vendors/{vendorId}": {
-      "schema": { "$ref": "#/entities/Vendor" },
-      "description": "Stores vendor and restaurant profiles."
-    }
+    "/admins/{id}": { "schema": { "$ref": "#/entities/Admin" } },
+    "/drivers/{id}": { "schema": { "$ref": "#/entities/Driver" } },
+    "/agents/{id}": { "schema": { "$ref": "#/entities/Agent" } },
+    "/vendors/{id}": { "schema": { "$ref": "#/entities/Vendor" } },
+    "/handyman/{id}": { "schema": { "$ref": "#/entities/Handyman" } },
+    "/bus/{id}": { "schema": { "$ref": "#/entities/Bus" } },
+    "/hotels/{id}": { "schema": { "$ref": "#/entities/Hotel" } },
+    "/flights/{id}": { "schema": { "$ref": "#/entities/Flight" } },
+    "/nanny/{id}": { "schema": { "$ref": "#/entities/Nanny" } },
+    "/wallets/{uid}": { "schema": { "$ref": "#/entities/Wallet" } },
+    "/transactions/{transactionId}": { "schema": { "$ref": "#/entities/Transaction" } },
+    "/system/settings/payments/mesomb": { "schema": { "$ref": "#/entities/MesombSettings" } },
+    "/system/settings/features/{featureId}": { "schema": { "$ref": "#/entities/FeatureFlag" } },
+    "/system/admins/{adminId}": { "schema": { "$ref": "#/entities/Admin" } },
+    "/system/logs/{logId}": { "schema": { "$ref": "#/entities/Log" } }
   }
 }

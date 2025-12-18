@@ -36,7 +36,7 @@ export default function EmailSettingsPage() {
 
   const smtpSettingsRef = useMemoFirebase(() => {
     if (!firestore) return null;
-    return doc(firestore, 'settings', 'smtp');
+    return doc(firestore, 'system/settings/email', 'main');
   }, [firestore]);
 
   const emailTemplatesQuery = useMemoFirebase(() => {

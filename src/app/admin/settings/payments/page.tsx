@@ -26,7 +26,6 @@ export default function PaymentsPage() {
 
   const mesombSettingsRef = useMemoFirebase(() => {
     if (!firestore) return null;
-    // New path based on the updated architecture
     return doc(firestore, 'system/settings/payments', 'mesomb');
   }, [firestore]);
 
