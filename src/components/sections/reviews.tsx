@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Star } from "lucide-react";
@@ -17,6 +18,7 @@ type Review = {
 
 function ReviewCard({ review }: { review: Review }) {
   const getInitials = (name: string) => {
+    if (!name) return 'U';
     const names = name.split(' ');
     const first = names[0] ? names[0].charAt(0) : '';
     const last = names.length > 1 && names[names.length - 1] ? names[names.length - 1].charAt(0) : '';
@@ -59,9 +61,11 @@ function ReviewCard({ review }: { review: Review }) {
 
 export default function ReviewsSection() {
   const firestore = useFirestore();
+  // Fetching reviews from a specific vendor's subcollection to ensure a valid path.
+  // In a real app, this might be dynamic based on the context.
   const reviewsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'reviews'), orderBy('createdAt', 'desc'), limit(3));
+    return query(collection(firestore, 'vendors/vendor-1/reviews'), orderBy('createdAt', 'desc'), limit(3));
   }, [firestore]);
 
   const { data: reviews, isLoading } = useCollection<Review>(reviewsQuery);
@@ -80,10 +84,10 @@ export default function ReviewsSection() {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {isLoading && Array.from({length: 3}).map((_, i) => <Card key={i} className="h-64 animate-pulse bg-muted"/>)}
-          {reviews && reviews.map((review) => (
+          {reviews && reviews.filter(r => r.id !== '_init').map((review) => (
             <ReviewCard key={review.id} review={review} />
           ))}
-           {!isLoading && reviews?.length === 0 && (
+           {!isLoading && reviews?.filter(r => r.id !== '_init').length === 0 && (
             <p className="col-span-3 text-center text-muted-foreground">No reviews yet. Be the first to leave one!</p>
            )}
         </div>
