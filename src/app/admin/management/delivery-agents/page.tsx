@@ -1,10 +1,6 @@
-
 'use client';
 
 import * as React from 'react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, doc } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, ArrowUpDown } from 'lucide-react';
@@ -110,31 +106,20 @@ const getColumns = (
 ];
 
 export default function DeliveryAgentsPage() {
-  const firestore = useFirestore();
   const { toast } = useToast();
 
-  const agentsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'agents'));
-  }, [firestore]);
-
-  const { data: agents, isLoading } = useCollection<Agent>(agentsQuery);
+  // Data fetching is disabled. Using static empty array.
+  const agents: Agent[] = [];
+  const isLoading = false;
 
   const toggleVerification = (agent: Agent) => {
-    if (!firestore) return;
-    const agentRef = doc(firestore, 'agents', agent.id);
-    const newVerificationStatus = !agent.isVerified;
-
-    setDocumentNonBlocking(agentRef, { isVerified: newVerificationStatus }, { merge: true });
-
     toast({
-      title: `Agent ${newVerificationStatus ? 'Verified' : 'Un-verified'}`,
-      description: `${agent.firstName} ${agent.lastName}'s verification status has been updated.`,
+      title: 'Action Disabled',
+      description: 'Agent verification is currently disabled.',
     });
   };
 
   const deleteAgent = (agentId: string) => {
-    // Implement deletion logic here
     toast({
       title: 'Action not implemented',
       description: 'Agent deletion has not been implemented yet.',
@@ -142,10 +127,8 @@ export default function DeliveryAgentsPage() {
     });
   };
   
-  const columns = React.useMemo(() => getColumns(toggleVerification, deleteAgent), [firestore]);
+  const columns = React.useMemo(() => getColumns(toggleVerification, deleteAgent), []);
   
-  const filteredAgents = agents?.filter(agent => agent.id !== '_init');
-
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
       <Card>
@@ -154,11 +137,8 @@ export default function DeliveryAgentsPage() {
           <CardDescription>View, verify, and manage all delivery agent partners on the platform.</CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading && <p>Loading agents...</p>}
-          {filteredAgents ? (
-            <DataTable columns={columns} data={filteredAgents} filterColumn="email" />
-          ) : (
-            <p>No agents found.</p>
+          {isLoading ? <p>Loading agents...</p> : (
+            <DataTable columns={columns} data={agents} filterColumn="email" />
           )}
         </CardContent>
       </Card>

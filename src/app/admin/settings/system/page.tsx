@@ -6,9 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, collection } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import { useState, useEffect } from 'react';
 import { AlertTriangle, Power } from 'lucide-react';
@@ -29,65 +26,34 @@ type FeatureFlag = {
     description: string;
 }
 
+// Data fetching is disabled. Using static or empty data.
 export default function SystemSettingsPage() {
-  const firestore = useFirestore();
   const { toast } = useToast();
   
-  const maintenanceRef = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return doc(firestore, 'system/settings/maintenance', 'main');
-  }, [firestore]);
+  const maintenanceSettings: MaintenanceSettings = { enabled: false, message: 'System is under maintenance' };
+  const frontendSettings: FrontendSettings = { appName: 'Eatalyft Horizon', supportEmail: 'support@eatalyft.cm' };
+  const features: FeatureFlag[] = [];
 
-  const frontendRef = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return doc(firestore, 'system/settings/frontend', 'main');
-  }, [firestore]);
+  const [maintenanceMode, setMaintenanceMode] = useState(maintenanceSettings.enabled);
+  const [appName, setAppName] = useState(frontendSettings.appName || '');
 
-  const featuresQuery = useMemoFirebase(() => {
-      if (!firestore) return null;
-      return collection(firestore, 'system/settings/features');
-  }, [firestore]);
-
-  const { data: maintenanceSettings, isLoading: maintenanceLoading } = useDoc<MaintenanceSettings>(maintenanceRef);
-  const { data: frontendSettings, isLoading: frontendLoading } = useDoc<FrontendSettings>(frontendRef);
-  const { data: features, isLoading: featuresLoading } = useCollection<FeatureFlag>(featuresQuery);
-
-  const [maintenanceMode, setMaintenanceMode] = useState(false);
-  const [appName, setAppName] = useState('');
-
-  useEffect(() => {
-    if (maintenanceSettings) {
-      setMaintenanceMode(maintenanceSettings.enabled || false);
-    }
-    if (frontendSettings) {
-        setAppName(frontendSettings.appName || 'Eatalyft Horizon');
-    }
-  }, [maintenanceSettings, frontendSettings]);
 
   const handleMaintenanceModeToggle = (enabled: boolean) => {
-    if (!maintenanceRef) return;
     setMaintenanceMode(enabled);
-    setDocumentNonBlocking(maintenanceRef, { enabled }, { merge: true });
     toast({
-        title: `Maintenance Mode ${enabled ? 'Enabled' : 'Disabled'}`,
-        description: `The platform is now ${enabled ? 'in maintenance mode' : 'online'}.`,
+        title: `Action Disabled`,
+        description: `Maintenance mode controls are currently disabled.`,
     });
   }
 
   const handleSaveAppName = () => {
-    if (!frontendRef) return;
-    setDocumentNonBlocking(frontendRef, { appName }, { merge: true });
-    toast({ title: "Settings Saved", description: "App name has been updated." });
+    toast({ title: "Action Disabled", description: "Settings updates are currently disabled." });
   };
   
   const handleFeatureToggle = (flag: FeatureFlag) => {
-    if (!firestore) return;
-    const featureRef = doc(firestore, 'system/settings/features', flag.id);
-    const newStatus = !flag.enabled;
-    setDocumentNonBlocking(featureRef, { enabled: newStatus }, { merge: true });
     toast({
-        title: "Feature Flag Updated",
-        description: `${flag.id} is now ${newStatus ? 'ENABLED' : 'DISABLED'}.`,
+        title: "Action Disabled",
+        description: `Feature flag toggles are currently disabled.`,
     });
   };
 
@@ -137,7 +103,7 @@ export default function SystemSettingsPage() {
                     <CardDescription>Enable or disable specific features across the platform in real-time.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    {featuresLoading ? <p>Loading features...</p> : (
+                    {features.length > 0 ? (
                         <div className="space-y-4">
                             {features?.map(flag => (
                                 <div key={flag.id} className="flex items-center justify-between p-3 rounded-lg bg-secondary">
@@ -152,7 +118,7 @@ export default function SystemSettingsPage() {
                                 </div>
                             ))}
                         </div>
-                    )}
+                    ) : <p className="text-muted-foreground text-center py-4">No feature flags configured.</p>}
                 </CardContent>
             </Card>
 

@@ -1,10 +1,6 @@
-
 'use client';
 
 import * as React from 'react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, doc } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, ArrowUpDown, Wrench, Star } from 'lucide-react';
@@ -103,15 +99,11 @@ const getColumns = (
 ];
 
 export default function HandymenPage() {
-  const firestore = useFirestore();
   const { toast } = useToast();
 
-  const handymenQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'handymen'));
-  }, [firestore]);
-
-  const { data: handymen, isLoading } = useCollection<Handyman>(handymenQuery);
+  // Data fetching is disabled. Using static empty array.
+  const handymen: Handyman[] = [];
+  const isLoading = false;
 
   const deleteHandyman = (id: string) => {
     toast({
@@ -122,8 +114,6 @@ export default function HandymenPage() {
   };
   
   const columns = React.useMemo(() => getColumns(deleteHandyman), []);
-  
-  const filteredHandymen = handymen?.filter(h => h.id !== '_init');
 
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
@@ -133,11 +123,8 @@ export default function HandymenPage() {
           <CardDescription>View and manage all handyman service professionals.</CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading && <p>Loading handymen...</p>}
-          {filteredHandymen ? (
-            <DataTable columns={columns} data={filteredHandymen} filterColumn="name" />
-          ) : (
-            <p>No handymen found.</p>
+          {isLoading ? <p>Loading handymen...</p> : (
+            <DataTable columns={columns} data={handymen} filterColumn="name" />
           )}
         </CardContent>
       </Card>

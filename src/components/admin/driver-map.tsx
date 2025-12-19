@@ -1,11 +1,7 @@
-
 'use client';
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import { GoogleMap, useLoadScript, MarkerF, InfoWindowF } from '@react-google-maps/api';
-import { useCollection, useFirestore } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
-import { useMemoFirebase } from '@/firebase/provider';
 import { VerifiedBadge } from '../ui/verified-badge';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { useAdmin } from '@/hooks/use-admin';
@@ -38,11 +34,10 @@ type Driver = {
     currentLocation: { latitude: number; longitude: number };
 };
 
+// Data fetching is disabled.
 export default function DriverMap() {
-  const firestore = useFirestore();
   const [selectedDriver, setSelectedDriver] = React.useState<Driver | null>(null);
   const { location: adminLocation } = useGeolocation();
-  const { user: adminUser } = useAdmin();
 
   const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
@@ -52,12 +47,8 @@ export default function DriverMap() {
     mapIds: ['eatalyft_admin_map']
   });
 
-  const driversQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'drivers'), where('status', '==', 'online'));
-  }, [firestore]);
-
-  const { data: drivers, isLoading } = useCollection<Driver>(driversQuery);
+  const drivers: Driver[] = []; // Using empty array
+  const isLoading = false;
 
   const mapCenter = adminLocation ? { lat: adminLocation.latitude, lng: adminLocation.longitude } : defaultCenter;
 
@@ -92,7 +83,7 @@ export default function DriverMap() {
              <MarkerF
                 position={{ lat: adminLocation.latitude, lng: adminLocation.longitude }}
                 icon={{
-                    url: '/admin-location.svg', // A simple pulsing dot icon
+                    url: '/admin-location.svg',
                     scaledSize: new window.google.maps.Size(30, 30)
                 }}
                 title="Your Location"

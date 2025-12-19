@@ -1,13 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useFirestore, useMemoFirebase } from '@/firebase';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Clock, Info, Shield, User, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
-import { collection, query, orderBy, limit, getDocs, startAfter, DocumentSnapshot, DocumentData } from 'firebase/firestore';
 import { format } from 'date-fns';
 
 type AdminLog = {
@@ -34,50 +32,10 @@ const colorMap: { [key: string]: string } = {
 
 export default function AdminLogsPage() {
     const router = useRouter();
-    const firestore = useFirestore();
+    // Data fetching is disabled.
     const [logs, setLogs] = useState<AdminLog[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [lastVisible, setLastVisible] = useState<DocumentSnapshot<DocumentData> | null>(null);
-    const [hasMore, setHasMore] = useState(true);
-
-    const fetchLogs = async (loadMore = false) => {
-        if (!firestore) return;
-        setIsLoading(true);
-
-        try {
-            let logsQuery;
-            if (loadMore && lastVisible) {
-                logsQuery = query(collection(firestore, 'system/logs'), orderBy('createdAt', 'desc'), startAfter(lastVisible), limit(20));
-            } else {
-                logsQuery = query(collection(firestore, 'system/logs'), orderBy('createdAt', 'desc'), limit(20));
-            }
-
-            const documentSnapshots = await getDocs(logsQuery);
-            const newLogs = documentSnapshots.docs.map(doc => ({ id: doc.id, ...doc.data() } as AdminLog)).filter(log => log.id !== '_init');
-
-            if (loadMore) {
-                setLogs(prev => [...prev, ...newLogs]);
-            } else {
-                setLogs(newLogs);
-            }
-
-            if (documentSnapshots.docs.length < 20) {
-                setHasMore(false);
-            }
-
-            const lastDoc = documentSnapshots.docs[documentSnapshots.docs.length - 1];
-            setLastVisible(lastDoc);
-
-        } catch (error) {
-            console.error("Error fetching logs:", error);
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchLogs();
-    }, [firestore]);
+    const [isLoading, setIsLoading] = useState(false);
+    const [hasMore, setHasMore] = useState(false);
 
     if (isLoading && logs.length === 0) {
         return <LoadingSpinner />;
@@ -94,7 +52,7 @@ export default function AdminLogsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Administrator Activity Log</CardTitle>
-          <CardDescription>A record of recent administrative access and activities across the system.</CardDescription>
+          <CardDescription>A record of recent administrative access and activities across the system. (Feed disabled)</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
@@ -119,14 +77,13 @@ export default function AdminLogsPage() {
                 })
             ) : (
                 <div className="text-center py-12 text-muted-foreground">
-                    <p>No log entries found for the system.</p>
+                    <p>Log fetching is currently disabled.</p>
                 </div>
             )}
           </div>
           {hasMore && (
             <div className="mt-6 text-center">
-                <Button onClick={() => fetchLogs(true)} disabled={isLoading}>
-                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <Button disabled>
                     Load More
                 </Button>
             </div>

@@ -4,35 +4,24 @@ import React from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import MobileAdminDashboard from '@/components/admin/mobile-dashboard';
 import DesktopAdminDashboard from '@/components/admin/desktop-dashboard';
-import { useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { doc } from 'firebase/firestore';
-import MaintenancePage from '@/app/maintenance/page';
+import { useAdmin } from '@/hooks/use-admin';
 import LoadingSpinner from '@/components/loading-spinner';
 
 export default function AdminDashboardPage() {
   const isMobile = useIsMobile();
-  const firestore = useFirestore();
-  const { user } = useUser();
+  const { isAdmin, isLoading } = useAdmin();
 
-  // Updated path to fetch maintenance settings from the new /system collection
-  const settingsRef = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return doc(firestore, 'system/settings/maintenance', 'main');
-  }, [firestore]);
-
-  const { data: settings, isLoading } = useDoc(settingsRef);
-
-  // In a real app, this would use a more robust method like custom claims.
-  // The useAdmin hook handles this logic now.
-  const isAdmin = user?.email === 'admin@eatalyft.cm';
+  // Data fetching is disabled to allow for UI and database schema development.
+  const settings = { enabled: false };
 
   if (isLoading) {
     return <LoadingSpinner />;
   }
 
-  // Allow admins to bypass maintenance mode
+  // Allow admins to bypass maintenance mode (logic is kept, but data is static)
   if (settings?.enabled && !isAdmin) {
-    return <MaintenancePage />;
+    // This page won't be shown as settings.enabled is false, but the logic remains.
+    return <div>Maintenance Mode</div>;
   }
 
   // Avoid rendering mismatch during server-side rendering

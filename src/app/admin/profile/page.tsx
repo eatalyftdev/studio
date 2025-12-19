@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -33,8 +32,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { useAdmin } from '@/hooks/use-admin';
-import { useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, setDoc } from 'firebase/firestore';
+import { useAuth } from '@/firebase';
 import { signOut, updatePassword } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
@@ -44,39 +42,22 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 export default function AdminProfilePage() {
   const { user } = useAdmin();
   const auth = useAuth();
-  const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
   
-  const [phone, setPhone] = useState('');
+  // Data fetching is disabled. Using static data.
+  const [phone, setPhone] = useState('N/A');
   const [newPassword, setNewPassword] = useState('');
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
 
-  const adminDocRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'admins', user.uid);
-  }, [firestore, user]);
-
-  const { data: adminDoc } = useDoc<{phoneNumber?: string}>(adminDocRef);
-
-  useEffect(() => {
-    if (adminDoc?.phoneNumber) {
-      setPhone(adminDoc.phoneNumber);
-    }
-  }, [adminDoc]);
+  const adminDoc = { phoneNumber: 'N/A' }; // Static data
 
   const handleSavePhone = async () => {
-    if (!adminDocRef) return;
-    try {
-      await setDoc(adminDocRef, { phoneNumber: phone }, { merge: true });
-      toast({ title: 'Success', description: 'Phone number updated successfully.' });
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Error', description: error.message });
-    }
+    toast({ title: 'Action Disabled', description: 'Phone number updates are currently disabled.' });
   };
   
   const handlePasswordChange = async () => {
-    if (!user) {
+     if (!user) {
         toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in.' });
         return;
     }
@@ -84,28 +65,17 @@ export default function AdminProfilePage() {
          toast({ variant: 'destructive', title: 'Error', description: 'Password must be at least 6 characters.' });
         return;
     }
-
-    try {
-        await updatePassword(user, newPassword);
-        toast({ title: 'Success', description: 'Password changed successfully.' });
-        setNewPassword('');
-        setIsPasswordDialogOpen(false);
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Error updating password', description: 'Please log out and log back in to change your password.' });
-    }
+    
+    toast({ title: 'Action Disabled', description: 'Password changes are currently disabled.' });
+    setIsPasswordDialogOpen(false);
+    setNewPassword('');
   };
   
   const handleBiometricToggle = (enabled: boolean) => {
-    if (enabled) {
-      toast({
-        title: 'Biometric Login Enabled (Simulated)',
-        description: 'In a real app, this would prompt for device biometrics to register for future logins.',
-      });
-    } else {
-      toast({
-        title: 'Biometric Login Disabled',
-      });
-    }
+    toast({
+      title: 'Action Disabled',
+      description: 'Biometric login is currently disabled.',
+    });
   };
 
   const handleLogout = async () => {
@@ -115,7 +85,6 @@ export default function AdminProfilePage() {
     }
   };
 
-  // Helper to get initials from display name
   const getInitials = (displayName: string | null | undefined) => {
     if (!displayName) return 'A';
     const names = displayName.split(' ');

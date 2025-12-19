@@ -1,8 +1,5 @@
-
 'use client';
 
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, doc, deleteDoc, setDoc } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { columns } from './columns';
 import { DataTable } from './data-table';
@@ -27,7 +24,6 @@ const userSchema = z.object({
 type UserFormValue = z.infer<typeof userSchema>;
 
 function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
-    const firestore = useFirestore();
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = useState(false);
     
@@ -42,26 +38,14 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     });
 
     const onSubmit = async (data: UserFormValue) => {
-        if (!firestore) return;
         setIsSubmitting(true);
-        try {
-            // In a real app, this would involve Firebase Auth creation first.
-            // For this admin panel, we are creating a Firestore record.
-            const newDocRef = doc(collection(firestore, 'users'));
-            await setDoc(newDocRef, {
-                id: newDocRef.id,
-                ...data,
-                walletBalance: 0, // Default value
-            });
-            toast({ title: "User Created", description: `${data.firstName} ${data.lastName} has been added.` });
-            form.reset();
-            onFormSubmit();
-        } catch (error) {
-            console.error("Error creating user:", error);
-            toast({ title: "Error", description: "Could not create user.", variant: "destructive" });
-        } finally {
+        // Data submission is disabled.
+        toast({ title: "Action Disabled", description: "User creation is currently disabled." });
+        console.log("Simulating user creation with data:", data);
+        setTimeout(() => {
             setIsSubmitting(false);
-        }
+            onFormSubmit();
+        }, 1000);
     };
     
     return (
@@ -121,39 +105,22 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
 
 
 export default function UsersPage() {
-    const firestore = useFirestore();
     const { toast } = useToast();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
 
-    const usersQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'users'));
-    }, [firestore]);
-
-    const { data: users, isLoading } = useCollection<User>(usersQuery);
+    // Data fetching is disabled. Using static empty array.
+    const users: User[] = [];
+    const isLoading = false;
 
     const handleDeleteUser = useCallback(async (userId: string) => {
-        if (!firestore) return;
-        if (confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
-            try {
-                await deleteDoc(doc(firestore, 'users', userId));
-                toast({
-                    title: 'User Deleted',
-                    description: 'The user has been successfully removed.',
-                });
-            } catch (error) {
-                 toast({
-                    variant: 'destructive',
-                    title: 'Error',
-                    description: 'Could not delete the user.',
-                });
-            }
-        }
-    }, [firestore, toast]);
+        toast({
+            variant: 'destructive',
+            title: 'Action Disabled',
+            description: 'User deletion is currently disabled.',
+        });
+    }, [toast]);
     
     const tableColumns = useMemo(() => columns(handleDeleteUser), [handleDeleteUser]);
-
-    const filteredUsers = users?.filter(u => u.id !== '_init');
 
   return (
     <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
@@ -164,15 +131,14 @@ export default function UsersPage() {
                 <CardDescription>View and manage all registered users on the platform.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    {isLoading && <p>Loading users...</p>}
-                    {filteredUsers ? (
+                    {isLoading ? <p>Loading users...</p> : (
                         <DataTable 
                             columns={tableColumns} 
-                            data={filteredUsers} 
+                            data={users} 
                             filterColumn="email"
                             onAddClick={() => setIsCreateOpen(true)}
                         />
-                    ) : <p>No users found.</p>}
+                    )}
                 </CardContent>
             </Card>
         </div>

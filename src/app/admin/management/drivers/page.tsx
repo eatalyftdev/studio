@@ -1,10 +1,6 @@
-
 'use client';
 
 import * as React from 'react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, doc } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, ArrowUpDown } from 'lucide-react';
@@ -110,31 +106,20 @@ const getColumns = (
 ];
 
 export default function DriversPage() {
-  const firestore = useFirestore();
   const { toast } = useToast();
 
-  const driversQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'drivers'));
-  }, [firestore]);
-
-  const { data: drivers, isLoading } = useCollection<Driver>(driversQuery);
+  // Data fetching is disabled. Using static empty array.
+  const drivers: Driver[] = [];
+  const isLoading = false;
 
   const toggleVerification = (driver: Driver) => {
-    if (!firestore) return;
-    const driverRef = doc(firestore, 'drivers', driver.id);
-    const newVerificationStatus = !driver.isVerified;
-
-    setDocumentNonBlocking(driverRef, { isVerified: newVerificationStatus }, { merge: true });
-
     toast({
-      title: `Driver ${newVerificationStatus ? 'Verified' : 'Un-verified'}`,
-      description: `${driver.firstName} ${driver.lastName}'s verification status has been updated.`,
+      title: 'Action Disabled',
+      description: 'Driver verification is currently disabled.',
     });
   };
 
   const deleteDriver = (driverId: string) => {
-    // Implement deletion logic here
     toast({
       title: 'Action not implemented',
       description: 'Driver deletion has not been implemented yet.',
@@ -142,9 +127,7 @@ export default function DriversPage() {
     });
   };
   
-  const columns = React.useMemo(() => getColumns(toggleVerification, deleteDriver), [firestore]);
-
-  const filteredDrivers = drivers?.filter(d => d.id !== '_init');
+  const columns = React.useMemo(() => getColumns(toggleVerification, deleteDriver), []);
 
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
@@ -154,11 +137,8 @@ export default function DriversPage() {
           <CardDescription>View, verify, and manage all driver partners on the platform.</CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading && <p>Loading drivers...</p>}
-          {filteredDrivers ? (
-            <DataTable columns={columns} data={filteredDrivers} filterColumn="email" />
-          ) : (
-            <p>No drivers found.</p>
+          {isLoading ? <p>Loading drivers...</p> : (
+            <DataTable columns={columns} data={drivers} filterColumn="email" />
           )}
         </CardContent>
       </Card>

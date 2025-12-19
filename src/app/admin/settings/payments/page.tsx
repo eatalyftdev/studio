@@ -3,9 +3,6 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -21,25 +18,18 @@ const mesombSchema = z.object({
 type MesombFormValue = z.infer<typeof mesombSchema>;
 
 export default function PaymentsPage() {
-  const firestore = useFirestore();
   const { toast } = useToast();
 
-  const mesombSettingsRef = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return doc(firestore, 'system/settings/payments', 'mesomb');
-  }, [firestore]);
-
-  const { data: mesombSettings, isLoading: mesombLoading } = useDoc<MesombFormValue>(mesombSettingsRef);
-
+  // Data fetching is disabled. Using static data.
+  const mesombSettings: MesombFormValue = { applicationKey: '', accessKey: '', secretKey: '' };
+  
   const form = useForm<MesombFormValue>({
     resolver: zodResolver(mesombSchema),
-    values: mesombSettings || { applicationKey: '', accessKey: '', secretKey: '' },
+    values: mesombSettings,
   });
 
   const onSubmit = async (data: MesombFormValue) => {
-    if (!mesombSettingsRef) return;
-    setDocumentNonBlocking(mesombSettingsRef, data, { merge: true });
-    toast({ title: "MeSomb Settings Saved", description: "Your payment configuration has been updated." });
+    toast({ title: "Action Disabled", description: "Payment settings updates are currently disabled." });
   };
 
   return (

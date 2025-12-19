@@ -1,10 +1,6 @@
-
 'use client';
 
 import * as React from 'react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, doc } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, ArrowUpDown, Sparkles, Baby } from 'lucide-react';
@@ -122,26 +118,16 @@ const getColumns = (
 ];
 
 export default function NannyPage() {
-  const firestore = useFirestore();
   const { toast } = useToast();
 
-  const nannyQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'nannies'));
-  }, [firestore]);
-
-  const { data: nannies, isLoading } = useCollection<Nanny>(nannyQuery);
+  // Data fetching is disabled. Using static empty array.
+  const nannies: Nanny[] = [];
+  const isLoading = false;
 
   const toggleVerification = (nanny: Nanny) => {
-    if (!firestore) return;
-    const nannyRef = doc(firestore, 'nannies', nanny.id);
-    const newVerificationStatus = !nanny.isVerified;
-
-    setDocumentNonBlocking(nannyRef, { isVerified: newVerificationStatus }, { merge: true });
-
     toast({
-      title: `Professional ${newVerificationStatus ? 'Verified' : 'Un-verified'}`,
-      description: `${nanny.firstName}'s verification status has been updated.`,
+      title: 'Action Disabled',
+      description: 'Verification is currently disabled.',
     });
   };
 
@@ -154,8 +140,6 @@ export default function NannyPage() {
   };
   
   const columns = React.useMemo(() => getColumns(toggleVerification, deleteNanny), []);
-  
-  const filteredNannies = nannies?.filter(n => n.id !== '_init');
 
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
@@ -165,11 +149,8 @@ export default function NannyPage() {
           <CardDescription>Manage nanny and cleaning professionals and their jobs.</CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading && <p>Loading professionals...</p>}
-          {filteredNannies ? (
-            <DataTable columns={columns} data={filteredNannies} filterColumn="name" />
-          ) : (
-            <p>No professionals found.</p>
+          {isLoading ? <p>Loading professionals...</p> : (
+            <DataTable columns={columns} data={nannies} filterColumn="name" />
           )}
         </CardContent>
       </Card>

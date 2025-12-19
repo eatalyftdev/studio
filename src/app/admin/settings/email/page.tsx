@@ -1,13 +1,9 @@
-
 'use client';
 
 import { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, collection, setDoc } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -39,42 +35,25 @@ type EmailTemplate = {
   htmlContent: string;
 };
 
-function EditTemplateForm({ templateId, onFormSubmit }: { templateId: string, onFormSubmit: () => void}) {
-    const firestore = useFirestore();
+// Data fetching is disabled.
+function EditTemplateForm({ template, onFormSubmit }: { template: EmailTemplate, onFormSubmit: () => void}) {
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = useState(false);
     
-    // Path for email templates is now /system/settings/email_templates/{templateId}
-    const templateRef = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return doc(firestore, 'system/settings/email_templates', templateId);
-    }, [firestore, templateId]);
-    
-    const { data: template, isLoading } = useDoc<EmailTemplate>(templateRef);
-
     const form = useForm<TemplateFormValue>({
         resolver: zodResolver(templateSchema),
         values: { subject: template?.subject || '', htmlContent: template?.htmlContent || '' }
     });
 
     const onSubmit = async (data: TemplateFormValue) => {
-        if (!templateRef) return;
         setIsSubmitting(true);
-        try {
-            await setDoc(templateRef, data, { merge: true });
-            toast({ title: "Template Saved", description: `The ${templateId} template has been updated.` });
-            onFormSubmit();
-        } catch (error) {
-            console.error("Error updating template:", error);
-            toast({ title: "Error", description: "Could not update template.", variant: "destructive" });
-        } finally {
+        toast({ title: "Action Disabled", description: `Template saving is disabled.`, variant: "destructive" });
+        console.log("Simulating template update:", data);
+        setTimeout(() => {
             setIsSubmitting(false);
-        }
+            onFormSubmit();
+        }, 1000);
     };
-    
-    if (isLoading) {
-        return <p>Loading template...</p>
-    }
 
     return (
         <Form {...form}>
@@ -112,33 +91,25 @@ function EditTemplateForm({ templateId, onFormSubmit }: { templateId: string, on
 }
 
 export default function EmailSettingsPage() {
-  const firestore = useFirestore();
   const { toast } = useToast();
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplate | null>(null);
 
-  const smtpSettingsRef = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return doc(firestore, 'system/settings/email', 'config');
-  }, [firestore]);
-
-  const emailTemplatesQuery = useMemoFirebase(() => {
-      if (!firestore) return null;
-      // Path for email templates is now /system/settings/email_templates
-      return collection(firestore, 'system/settings/email_templates');
-  }, [firestore]);
-
-  const { data: smtpSettings, isLoading: smtpLoading } = useDoc<SmtpFormValue>(smtpSettingsRef);
-  const { data: emailTemplates, isLoading: templatesLoading } = useCollection<EmailTemplate>(emailTemplatesQuery);
+  // Data fetching is disabled
+  const smtpSettings: SmtpFormValue = { host: '', port: 587, user: '', pass: '' };
+  const smtpLoading = false;
+  const emailTemplates: EmailTemplate[] = [
+      { id: 'welcome', subject: 'Welcome to Eatalyft!', htmlContent: '<h1>Welcome!</h1>' },
+      { id: 'password_reset', subject: 'Your Password Reset Request', htmlContent: '<h1>Reset Password</h1>' }
+  ];
+  const templatesLoading = false;
 
   const form = useForm<SmtpFormValue>({
     resolver: zodResolver(smtpSchema),
-    values: smtpSettings || { host: '', port: 587, user: '', pass: '' },
+    values: smtpSettings,
   });
 
   const onSubmit = async (data: SmtpFormValue) => {
-    if (!smtpSettingsRef) return;
-    setDocumentNonBlocking(smtpSettingsRef, data, { merge: true });
-    toast({ title: "SMTP Settings Saved", description: "Your email configuration has been updated." });
+    toast({ title: "Action Disabled", description: "SMTP settings updates are currently disabled." });
   };
 
   return (
@@ -227,7 +198,7 @@ export default function EmailSettingsPage() {
                         <p className="font-semibold capitalize">{template.id.replace(/_/g, ' ')}</p>
                         <p className="text-sm text-muted-foreground">{template.subject}</p>
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => setSelectedTemplateId(template.id)}>Edit</Button>
+                    <Button variant="outline" size="sm" onClick={() => setSelectedTemplate(template)}>Edit</Button>
                 </div>
             ))}
             {!templatesLoading && emailTemplates?.length === 0 && (
@@ -238,14 +209,14 @@ export default function EmailSettingsPage() {
       </Card>
     </div>
     
-    <Dialog open={!!selectedTemplateId} onOpenChange={(open) => !open && setSelectedTemplateId(null)}>
+    <Dialog open={!!selectedTemplate} onOpenChange={(open) => !open && setSelectedTemplate(null)}>
         <DialogContent className="sm:max-w-[625px]">
             <DialogHeader>
-                <DialogTitle>Edit Template: <span className="capitalize">{selectedTemplateId?.replace(/_/g, ' ')}</span></DialogTitle>
-                <DialogDescription>Use variables like '&#123;&#123;name&#125;&#125;' for dynamic content.</DialogDescription>
+                <DialogTitle>Edit Template: <span className="capitalize">{selectedTemplate?.id.replace(/_/g, ' ')}</span></DialogTitle>
+                <DialogDescription>Use variables like {'{{{name}}}'} for dynamic content.</DialogDescription>
             </DialogHeader>
-            {selectedTemplateId && (
-                <EditTemplateForm templateId={selectedTemplateId} onFormSubmit={() => setSelectedTemplateId(null)} />
+            {selectedTemplate && (
+                <EditTemplateForm template={selectedTemplate} onFormSubmit={() => setSelectedTemplate(null)} />
             )}
         </DialogContent>
     </Dialog>

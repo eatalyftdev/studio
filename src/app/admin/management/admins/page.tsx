@@ -1,10 +1,6 @@
-
 'use client';
 
 import React, { useState, useMemo, useCallback } from 'react';
-import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { collection, query, doc, deleteDoc, setDoc } from 'firebase/firestore';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
@@ -42,26 +38,17 @@ function AddAdminForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = useState(false);
     
-    // This is a placeholder for creating a user. In a real app, this would be a secure backend process.
     const handleCreateAdmin = async (data: AdminFormValue) => {
         setIsSubmitting(true);
-        try {
-            // NOTE: This is a client-side simulation of admin creation.
-            // In a production environment, this should be a secure backend function
-            // that uses the Firebase Admin SDK.
-            toast({
-                title: "Admin Creation Simulated",
-                description: `In a real app, a secure backend function would create ${data.email}.`,
-            });
-            console.log("Simulating admin creation with data:", data);
-            // Simulate success
-            onFormSubmit();
-        } catch (error) {
-            console.error("Error creating admin:", error);
-            toast({ title: "Error", description: "Could not create admin.", variant: "destructive" });
-        } finally {
+        toast({
+            title: "Action Disabled",
+            description: `Admin creation is currently disabled.`,
+        });
+        console.log("Simulating admin creation with data:", data);
+        setTimeout(() => {
             setIsSubmitting(false);
-        }
+            onFormSubmit();
+        }, 1000);
     };
     
     const form = useForm<AdminFormValue>({
@@ -132,25 +119,18 @@ const getColumns = (deleteAdmin: (adminId: string) => void): ColumnDef<Admin>[] 
 ];
 
 export default function AdminsPage() {
-    const firestore = useFirestore();
     const { toast } = useToast();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
 
-    const adminsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        // Corrected path from 'system/admins' to 'admins'
-        return query(collection(firestore, 'admins'));
-    }, [firestore]);
-
-    const { data: admins, isLoading } = useCollection<Admin>(adminsQuery);
+    // Data fetching is disabled.
+    const admins: Admin[] = [];
+    const isLoading = false;
 
     const handleDeleteAdmin = useCallback(async (adminId: string) => {
-        if (!firestore) return;
-        toast({ title: 'Action Not Implemented', description: 'Admin deletion needs a secure backend function.', variant: 'destructive'});
-    }, [firestore, toast]);
+        toast({ title: 'Action Not Implemented', description: 'Admin deletion is currently disabled.', variant: 'destructive'});
+    }, [toast]);
     
     const tableColumns = useMemo(() => getColumns(handleDeleteAdmin), [handleDeleteAdmin]);
-    const filteredAdmins = admins?.filter(a => a.id !== 'placeholder');
 
   return (
     <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
@@ -161,15 +141,14 @@ export default function AdminsPage() {
                 <CardDescription>Create, view, and manage administrator accounts.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    {isLoading && <p>Loading admins...</p>}
-                    {filteredAdmins ? (
+                    {isLoading ? <p>Loading admins...</p> : (
                         <DataTable 
                             columns={tableColumns} 
-                            data={filteredAdmins}
+                            data={admins}
                             filterColumn='email'
                             onAddClick={() => setIsCreateOpen(true)}
                         />
-                    ) : <p>No admins found.</p>}
+                    )}
                 </CardContent>
             </Card>
         </div>

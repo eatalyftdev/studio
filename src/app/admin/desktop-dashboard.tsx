@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -24,8 +23,6 @@ import {
   Users,
 } from 'lucide-react';
 import DispatchPanel from '@/components/admin/dispatch-panel';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, collectionGroup, query, where } from 'firebase/firestore';
 import ActivityFeed from './activity-feed';
 import { Button } from '@/components/ui/button';
 import { format, subDays } from 'date-fns';
@@ -37,107 +34,27 @@ const chartConfig = {
   },
 } satisfies ChartConfig;
 
-type Ride = {
-  id: string;
-  fare: number;
-  status: string;
-  createdAt: { toDate: () => Date };
-};
-
-type Order = {
-  id: string;
-  totalAmount: number;
-  status: string;
-  orderDate: { toDate: () => Date };
-}
-
+// Data fetching is disabled. Using static data for UI development.
 export default function DesktopAdminDashboard() {
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
-  const firestore = useFirestore();
   const [analyticsTimespan, setAnalyticsTimespan] = useState<'daily' | 'weekly'>('daily');
 
-  const usersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'users'));
-  }, [firestore]);
-  
-  const completedRidesQuery = useMemoFirebase(() => {
-      if (!firestore) return null;
-      return query(collectionGroup(firestore, 'rides'), where('status', '==', 'completed'));
-  }, [firestore]);
-
-  const deliveredOrdersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collectionGroup(firestore, 'food_orders'), where('status', '==', 'delivered'));
-  }, [firestore]);
-  
-  const allOrdersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collectionGroup(firestore, 'food_orders'));
-  }, [firestore]);
-
-  const vendorsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'vendors'));
-  }, [firestore]);
-
-
-  const { data: users, isLoading: areUsersLoading } = useCollection(usersQuery);
-  const { data: completedRides, isLoading: areRidesLoading } = useCollection<Ride>(completedRidesQuery);
-  const { data: deliveredOrders, isLoading: areDeliveredOrdersLoading } = useCollection<Order>(deliveredOrdersQuery);
-  const { data: allOrders, isLoading: areAllOrdersLoading } = useCollection(allOrdersQuery);
-  const { data: vendors, isLoading: areVendorsLoading } = useCollection(vendorsQuery);
-
   const { totalRevenue, totalUsers, totalOrders, totalVendors } = useMemo(() => {
-      const rideRevenue = completedRides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
-      const orderRevenue = deliveredOrders?.reduce((sum, order) => sum + (order.totalAmount || 0), 0) || 0;
-      const usersCount = users?.length || 0;
-      const ordersCount = allOrders?.filter(o => o.id !== '_init').length || 0;
-      const vendorsCount = vendors?.filter(v => v.id !== '_init').length || 0;
-      return { totalRevenue: rideRevenue + orderRevenue, totalUsers: usersCount, totalOrders: ordersCount, totalVendors: vendorsCount };
-  }, [completedRides, deliveredOrders, users, allOrders, vendors]);
+      // Using static values
+      return { totalRevenue: 0, totalUsers: 0, totalOrders: 0, totalVendors: 0 };
+  }, []);
   
   const analyticsChartData = useMemo(() => {
-    const combinedTransactions = [
-        ...(completedRides || []).map(r => ({ date: r.createdAt?.toDate(), amount: r.fare })),
-        ...(deliveredOrders || []).map(o => ({ date: o.orderDate?.toDate(), amount: o.totalAmount })),
-    ].filter(t => t.date);
-
-    const salesByDay: { [key: string]: number } = {};
-    const now = new Date();
-    const daysToShow = analyticsTimespan === 'daily' ? 7 : 30;
-
-    combinedTransactions.forEach(tx => {
-        if (tx.date >= subDays(now, daysToShow - 1)) {
-            const day = format(tx.date, 'eee'); // M, T, W...
-            salesByDay[day] = (salesByDay[day] || 0) + tx.amount;
-        }
-    });
-    
-    // For daily, we want the last 7 days ending today
-    if (analyticsTimespan === 'daily') {
-        return Array.from({ length: 7 }, (_, i) => {
-            const date = subDays(now, 6 - i);
-            const day = format(date, 'eee');
-            return { day, sales: salesByDay[day] || 0 };
-        });
-    }
-
-    // This is a placeholder for a weekly aggregation logic
-    // For now, it will show the same as daily but can be expanded
-     return Array.from({ length: 7 }, (_, i) => {
-        const date = subDays(now, 6 - i);
+    // Return empty array for chart
+    return Array.from({ length: 7 }, (_, i) => {
+        const date = subDays(new Date(), 6 - i);
         const day = format(date, 'eee');
-        return { day, sales: salesByDay[day] || 0 };
+        return { day, sales: 0 };
     });
-
-  // By stringifying the data, we create a stable dependency for the memoization
-  }, [JSON.stringify(completedRides), JSON.stringify(deliveredOrders), analyticsTimespan]);
+  }, [analyticsTimespan]);
 
 
-  const isLoading = isAdminLoading || areUsersLoading || areRidesLoading || areAllOrdersLoading || areVendorsLoading || areDeliveredOrdersLoading;
-
-  if (isLoading) {
+  if (isAdminLoading) {
     return (
       <div className="flex h-full items-center justify-center">
         <p>Loading Dashboard...</p>

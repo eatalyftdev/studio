@@ -1,10 +1,6 @@
-
 'use client';
 
 import * as React from 'react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, doc } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, ArrowUpDown } from 'lucide-react';
@@ -110,28 +106,18 @@ const getColumns = (
 ];
 
 export default function VendorsPage() {
-  const firestore = useFirestore();
   const { toast } = useToast();
 
-  const vendorsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'vendors'));
-  }, [firestore]);
-
-  const { data: vendors, isLoading } = useCollection<Vendor>(vendorsQuery);
+  // Data fetching is disabled. Using static empty array.
+  const vendors: Vendor[] = [];
+  const isLoading = false;
 
   const toggleVerification = React.useCallback((vendor: Vendor) => {
-    if (!firestore) return;
-    const vendorRef = doc(firestore, 'vendors', vendor.id);
-    const newVerificationStatus = !vendor.isVerified;
-
-    setDocumentNonBlocking(vendorRef, { isVerified: newVerificationStatus }, { merge: true });
-
     toast({
-      title: `Vendor ${newVerificationStatus ? 'Verified' : 'Un-verified'}`,
-      description: `${vendor.name}'s verification status has been updated.`,
+      title: 'Action Disabled',
+      description: 'Vendor verification is currently disabled.',
     });
-  }, [firestore, toast]);
+  }, [toast]);
 
   const deleteVendor = React.useCallback((vendorId: string) => {
     toast({
@@ -143,8 +129,6 @@ export default function VendorsPage() {
   
   const columns = React.useMemo(() => getColumns(toggleVerification, deleteVendor), [toggleVerification, deleteVendor]);
 
-  const filteredVendors = vendors?.filter(v => v.id !== '_init');
-
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
       <Card>
@@ -153,11 +137,8 @@ export default function VendorsPage() {
           <CardDescription>View, verify, and manage all vendor partners on the platform.</CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading && <p>Loading vendors...</p>}
-          {filteredVendors ? (
-            <DataTable columns={columns} data={filteredVendors} filterColumn="name" />
-          ) : (
-            <p>No vendors found.</p>
+          {isLoading ? <p>Loading vendors...</p> : (
+            <DataTable columns={columns} data={vendors} filterColumn="name" />
           )}
         </CardContent>
       </Card>
