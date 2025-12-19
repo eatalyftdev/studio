@@ -9,26 +9,37 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useToast } from '@/hooks/use-toast';
 import { useAdmin } from '@/hooks/use-admin';
 import { 
-  usersData, 
-  driversData, 
-  vendorsData, 
-  restaurantsData, 
-  offersData, 
-  parcelsData, 
-  ridesData, 
-  foodOrdersData,
-  busBookingsData,
-  handymenData,
-  handymanJobsData,
-  transactionsData,
-  adminsData,
-  adminLogsData,
   systemSettingsData,
+  adminsData,
+  // Placeholder arrays to create collections
+  usersData,
+  driversData,
+  agentsData,
+  vendorsData,
+  handymenData,
+  busBookingsData,
+  hotelsData,
+  flightsData,
+  nanniesData,
+  walletsData,
+  transactionsData,
+  adminLogsData,
+  ridesData,
+  foodOrdersData,
+  parcelsData,
+  deliveriesData,
+  ticketsData,
+  roomsData,
+  flightTicketsData,
+  handymanJobsData,
+  nannyJobsData,
+  categoriesData,
+  itemsData,
+  chatsData,
 } from '@/lib/seed-data';
 
 export default function SeedPage() {
   const firestore = useFirestore();
-  const { user } = useUser();
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
   const { toast } = useToast();
   const [isSeeding, setIsSeeding] = useState(false);
@@ -42,11 +53,11 @@ export default function SeedPage() {
   }
 
   const handleSeed = async () => {
-    if (!firestore || !user) {
+    if (!firestore) {
         toast({
             variant: "destructive",
-            title: "Authentication Error",
-            description: "You must be logged in to perform this action.",
+            title: "Firestore Error",
+            description: "Firestore is not initialized.",
         });
         return;
     };
@@ -56,105 +67,81 @@ export default function SeedPage() {
       const batch = writeBatch(firestore);
       let totalDocs = 0;
 
-      // Seed System Settings
-      Object.entries(systemSettingsData).forEach(([section, docs]) => {
-        Object.entries(docs).forEach(([docId, data]) => {
-          batch.set(doc(firestore, `system/settings/${section}`, docId), data);
+      // --- SYSTEM SETTINGS ---
+      // Payments
+      batch.set(doc(firestore, 'system/settings/payments', 'mesomb'), systemSettingsData.payments.mesomb);
+      totalDocs++;
+      // Features
+      Object.entries(systemSettingsData.features).forEach(([featureId, data]) => {
+          batch.set(doc(firestore, 'system/settings/features', featureId), data);
           totalDocs++;
-        });
       });
+      // Maintenance
+      batch.set(doc(firestore, 'system/settings/maintenance', 'main'), systemSettingsData.maintenance.main);
+      totalDocs++;
+      // Email
+      batch.set(doc(firestore, 'system/settings/email', 'config'), systemSettingsData.email.config);
+      batch.set(doc(firestore, 'system/settings/email/templates', 'default'), systemSettingsData.email.templates.default);
+      totalDocs += 2;
+      // FCM
+      batch.set(doc(firestore, 'system/settings/fcm', 'config'), systemSettingsData.fcm.config);
+      totalDocs++;
+      // Frontend
+      batch.set(doc(firestore, 'system/settings/frontend', 'config'), systemSettingsData.frontend.config);
+      totalDocs++;
+      // SEO
+      batch.set(doc(firestore, 'system/settings/seo', 'config'), systemSettingsData.seo.config);
+      totalDocs++;
 
-      // Seed Admins & Logs
+      // --- SYSTEM ADMINS ---
       adminsData.forEach(admin => {
         batch.set(doc(firestore, 'system/admins', admin.id), admin);
         totalDocs++;
       });
-      adminLogsData.forEach(log => {
-        const logRef = doc(collection(firestore, `system/logs`));
-        batch.set(logRef, {...log, id: logRef.id });
-        totalDocs++;
-      });
 
-      // Seed Users
-      usersData.forEach(item => {
-        batch.set(doc(firestore, 'users', item.id), item);
-        totalDocs++;
-      });
+      // --- ROOT COLLECTIONS (with _init documents) ---
+      const collectionsToInit = {
+        admins: adminsData, // Already has admin
+        users: usersData,
+        drivers: driversData,
+        agents: agentsData,
+        vendors: vendorsData,
+        handyman: handymenData,
+        bus: busBookingsData,
+        hotels: hotelsData,
+        flights: flightsData,
+        nanny: nanniesData,
+        wallets: walletsData,
+        transactions: transactionsData,
+        logs: adminLogsData,
+        rides: ridesData,
+        food_orders: foodOrdersData,
+        parcel: parcelsData,
+        deliveries: deliveriesData,
+        tickets: ticketsData,
+        rooms: roomsData,
+        flight_tickets: flightTicketsData,
+        handyman_jobs: handymanJobsData,
+        nanny_jobs: nannyJobsData,
+        categories: categoriesData,
+        items: itemsData,
+        chats: chatsData,
+      };
 
-      // Seed Drivers
-      driversData.forEach(item => {
-        batch.set(doc(firestore, 'drivers', item.id), item);
-        totalDocs++;
-      });
-      
-      // Seed Vendors
-      vendorsData.forEach(item => {
-        batch.set(doc(firestore, 'vendors', item.id), item);
-        totalDocs++;
-      });
-
-      // Seed Restaurants
-      restaurantsData.forEach(item => {
-        batch.set(doc(firestore, 'restaurants', item.id), item);
-        totalDocs++;
-      });
-      
-      // Seed Offers
-      offersData.forEach(item => {
-        batch.set(doc(firestore, 'offers', item.id), item);
-        totalDocs++;
-      });
-
-      // Seed Parcels
-      parcelsData.forEach(item => {
-        batch.set(doc(firestore, 'parcels', item.id), item);
-        totalDocs++;
-      });
-      
-      // Seed Handymen
-      handymenData.forEach(item => {
-        batch.set(doc(firestore, 'handymen', item.id), item);
-        totalDocs++;
-      });
-      
-      // Seed Handyman Jobs
-      handymanJobsData.forEach(item => {
-        batch.set(doc(firestore, 'handyman_jobs', item.id), item);
-        totalDocs++;
-      });
-
-      // Seed User Subcollections
-      usersData.forEach(u => {
-        // Rides for user
-        ridesData.filter(r => r.userId === u.id).forEach(ride => {
-          batch.set(doc(firestore, `users/${u.id}/rides`, ride.id), ride);
-          totalDocs++;
-        });
-
-        // Food Orders for user
-        foodOrdersData.filter(o => o.userId === u.id).forEach(order => {
-          batch.set(doc(firestore, `users/${u.id}/food_orders`, order.id), order);
-          totalDocs++;
-        });
-
-        // Bus Bookings for user
-        busBookingsData.filter(b => b.userId === u.id).forEach(booking => {
-          batch.set(doc(firestore, `users/${u.id}/bus_bookings`, booking.id), booking);
-          totalDocs++;
-        });
-
-        // Transactions for user
-        transactionsData.filter(t => t.userId === u.id).forEach(transaction => {
-          batch.set(doc(firestore, `users/${u.id}/transactions`, transaction.id), transaction);
-          totalDocs++;
-        });
-      });
+      for (const [collectionName, dataArray] of Object.entries(collectionsToInit)) {
+          // If the collection is empty in seed data (like `usersData = [{ id: "_init" }]`), this ensures it's created.
+          if (dataArray.length > 0 && dataArray[0].id === '_init') {
+              const placeholderRef = doc(firestore, collectionName, '_init');
+              batch.set(placeholderRef, { initialized: true });
+              totalDocs++;
+          }
+      }
 
       await batch.commit();
 
       toast({
-        title: "Database Seeded!",
-        description: `Successfully added ${totalDocs} documents to the database.`,
+        title: "Database Initialized!",
+        description: `Successfully created ${totalDocs} system documents and collection structures.`,
       });
     } catch (error: any) {
       console.error("Error seeding database: ", error);
@@ -172,9 +159,9 @@ export default function SeedPage() {
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>Seed Firestore Database</CardTitle>
+          <CardTitle>Initialize Firestore Database</CardTitle>
           <CardDescription>
-            Click the button below to populate your Firestore database with sample data for all collections.
+            Click the button below to populate your Firestore database with the required system settings and collection structures. This is a safe, one-time setup.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -183,7 +170,7 @@ export default function SeedPage() {
             disabled={isSeeding}
             className="w-full"
           >
-            {isSeeding ? 'Seeding...' : 'Seed All Demo Data'}
+            {isSeeding ? 'Initializing...' : 'Run Initializer'}
           </Button>
         </CardContent>
       </Card>
