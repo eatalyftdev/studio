@@ -144,7 +144,15 @@ const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
     return null;
   }
 
-  return <>{children}</>;
+  // Return a placeholder instead of the children to prevent rendering the admin pages
+  return (
+    <div className="flex h-full w-full items-center justify-center p-8">
+        <div className="text-center">
+            <h2 className="text-2xl font-bold">Admin Section Under Construction</h2>
+            <p className="text-muted-foreground">Data fetching is currently disabled while the database is being set up.</p>
+        </div>
+    </div>
+  );
 }
 
 
