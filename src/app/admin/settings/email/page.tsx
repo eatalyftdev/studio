@@ -35,28 +35,34 @@ type TemplateFormValue = z.infer<typeof templateSchema>;
 
 type EmailTemplate = {
   id: string;
-  name: string;
   subject: string;
   htmlContent: string;
 };
 
-function EditTemplateForm({ template, onFormSubmit }: { template: EmailTemplate, onFormSubmit: () => void}) {
+function EditTemplateForm({ templateId, onFormSubmit }: { templateId: string, onFormSubmit: () => void}) {
     const firestore = useFirestore();
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = useState(false);
+    
+    // Path for email templates is now /system/settings/email_templates/{templateId}
+    const templateRef = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return doc(firestore, 'system/settings/email_templates', templateId);
+    }, [firestore, templateId]);
+    
+    const { data: template, isLoading } = useDoc<EmailTemplate>(templateRef);
 
     const form = useForm<TemplateFormValue>({
         resolver: zodResolver(templateSchema),
-        values: { subject: template.subject, htmlContent: template.htmlContent }
+        values: { subject: template?.subject || '', htmlContent: template?.htmlContent || '' }
     });
 
     const onSubmit = async (data: TemplateFormValue) => {
-        if (!firestore) return;
+        if (!templateRef) return;
         setIsSubmitting(true);
         try {
-            const templateRef = doc(firestore, 'system/settings/email/templates', template.id);
             await setDoc(templateRef, data, { merge: true });
-            toast({ title: "Template Saved", description: `${template.name} template has been updated.` });
+            toast({ title: "Template Saved", description: `The ${templateId} template has been updated.` });
             onFormSubmit();
         } catch (error) {
             console.error("Error updating template:", error);
@@ -66,6 +72,10 @@ function EditTemplateForm({ template, onFormSubmit }: { template: EmailTemplate,
         }
     };
     
+    if (isLoading) {
+        return <p>Loading template...</p>
+    }
+
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -104,16 +114,17 @@ function EditTemplateForm({ template, onFormSubmit }: { template: EmailTemplate,
 export default function EmailSettingsPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
-  const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplate | null>(null);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
 
   const smtpSettingsRef = useMemoFirebase(() => {
     if (!firestore) return null;
-    return doc(firestore, 'system/settings/email', 'main');
+    return doc(firestore, 'system/settings/email', 'config');
   }, [firestore]);
 
   const emailTemplatesQuery = useMemoFirebase(() => {
       if (!firestore) return null;
-      return collection(firestore, 'system/settings/email/templates');
+      // Path for email templates is now /system/settings/email_templates
+      return collection(firestore, 'system/settings/email_templates');
   }, [firestore]);
 
   const { data: smtpSettings, isLoading: smtpLoading } = useDoc<SmtpFormValue>(smtpSettingsRef);
@@ -213,10 +224,10 @@ export default function EmailSettingsPage() {
             {emailTemplates && emailTemplates.map(template => (
                 <div key={template.id} className="flex items-center justify-between p-4 border-b last:border-b-0">
                     <div>
-                        <p className="font-semibold">{template.name}</p>
+                        <p className="font-semibold capitalize">{template.id.replace(/_/g, ' ')}</p>
                         <p className="text-sm text-muted-foreground">{template.subject}</p>
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => setSelectedTemplate(template)}>Edit</Button>
+                    <Button variant="outline" size="sm" onClick={() => setSelectedTemplateId(template.id)}>Edit</Button>
                 </div>
             ))}
             {!templatesLoading && emailTemplates?.length === 0 && (
@@ -227,14 +238,14 @@ export default function EmailSettingsPage() {
       </Card>
     </div>
     
-    <Dialog open={!!selectedTemplate} onOpenChange={(open) => !open && setSelectedTemplate(null)}>
+    <Dialog open={!!selectedTemplateId} onOpenChange={(open) => !open && setSelectedTemplateId(null)}>
         <DialogContent className="sm:max-w-[625px]">
             <DialogHeader>
-                <DialogTitle>Edit Template: {selectedTemplate?.name}</DialogTitle>
-                <DialogDescription>Use variables like {'`{{name}}`'} for dynamic content.</DialogDescription>
+                <DialogTitle>Edit Template: <span className="capitalize">{selectedTemplateId?.replace(/_/g, ' ')}</span></DialogTitle>
+                <DialogDescription>Use variables like '&#123;&#123;name&#125;&#125;' for dynamic content.</DialogDescription>
             </DialogHeader>
-            {selectedTemplate && (
-                <EditTemplateForm template={selectedTemplate} onFormSubmit={() => setSelectedTemplate(null)} />
+            {selectedTemplateId && (
+                <EditTemplateForm templateId={selectedTemplateId} onFormSubmit={() => setSelectedTemplateId(null)} />
             )}
         </DialogContent>
     </Dialog>

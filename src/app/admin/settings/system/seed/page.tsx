@@ -79,10 +79,14 @@ export default function SeedPage() {
       // Maintenance
       batch.set(doc(firestore, 'system/settings/maintenance', 'main'), systemSettingsData.maintenance.main);
       totalDocs++;
-      // Email
+      // Email Config
       batch.set(doc(firestore, 'system/settings/email', 'config'), systemSettingsData.email.config);
-      batch.set(doc(firestore, 'system/settings/email/templates', 'default'), systemSettingsData.email.templates.default);
-      totalDocs += 2;
+      totalDocs++;
+      // Email Templates
+      Object.entries(systemSettingsData.email_templates).forEach(([templateId, data]) => {
+          batch.set(doc(firestore, 'system/settings/email_templates', templateId), data);
+          totalDocs++;
+      });
       // FCM
       batch.set(doc(firestore, 'system/settings/fcm', 'config'), systemSettingsData.fcm.config);
       totalDocs++;

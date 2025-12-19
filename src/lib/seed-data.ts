@@ -51,13 +51,18 @@ export const systemSettingsData = {
         smtp: { host: "", port: 0, username: "", password: "", secure: false },
         updatedAt: SERVER_TIMESTAMP,
       },
-      templates: {
-        default: {
-            welcome: "",
-            passwordReset: "",
+    },
+    email_templates: {
+        welcome: {
+            subject: "Welcome to Eatalyft!",
+            htmlContent: "<h1>Welcome!</h1><p>Thanks for joining.</p>",
+            updatedAt: SERVER_TIMESTAMP,
+        },
+        password_reset: {
+            subject: "Your Password Reset Request",
+            htmlContent: "<h1>Password Reset</h1><p>Click here to reset.</p>",
             updatedAt: SERVER_TIMESTAMP,
         }
-      }
     },
     fcm: {
       config: {
