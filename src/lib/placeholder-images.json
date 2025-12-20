@@ -69,7 +69,7 @@
     {
       "id": "map-background",
       "description": "A dark, stylized map of a city grid with street layout, suitable for a background.",
-      "imageUrl": "https://images.unsplash.com/photo-1536698658763-878a02695d1c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxkYXJrJTIwbWFwfGVufDB8fHx8MTc2NTQxNDQyNXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuBe0iy6UqORTnM8KNOsFyRNU9hhI2w7zSughw0OVD39C1cC4d3C9ZOQ_0SXtTRDE3qgxte2XQbcy_jswEoOqykBVKWNdLXyde6lhB099XblII8-V5gKo2o_lBIs5_lyrdZvbobbcUU4d8Zu_X-4PmZYFwCNDzRz3HeFmEiY_HdqT47lmsI3rmf89j02LJWB6NJIongbqtS3tX6OEIBP6XCgfHGhDPDUmA2hwwm0TygF259Qv36FuBqMDjLfkbCTpbxhCBXOFngjvw",
       "imageHint": "dark map"
     },
     {
@@ -249,19 +249,19 @@
     {
       "id": "vehicle-student",
       "description": "A compact, economical car perfect for students.",
-      "imageUrl": "https://images.unsplash.com/photo-1705769943793-821f557c6942?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxjb21wYWN0JTIwY2FyfGVufDB8fHx8MTc2NTM1OTEwMXww&ixlib.rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://images.unsplash.com/photo-1705769943793-821f557c6942?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxjb21wYWN0JTIwY2FyfGVufDB8fHx8MTc2NTM1OTEwMXww&ixlib=rb-4.1.0&q=80&w=1080",
       "imageHint": "compact car"
     },
     {
       "id": "vehicle-premium",
       "description": "A luxury black SUV.",
-      "imageUrl": "https://images.unsplash.com/photo-1758217209786-95458c5d30a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxsdXh1cnklMjBzdXZ8ZW58MHx8fHwxNzY1MzU5ODU0fDA&ixlib.rb-4.1.0&q=80&w=1080",
+      "imageUrl": "https://images.unsplash.com/photo-1758217209786-95458c5d30a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxsdXh1cnklMjBzdXZ8ZW58MHx8fHwxNzY1MzU5ODU0fDA&ixlib=rb-4.1.0&q=80&w=1080",
       "imageHint": "luxury suv"
     },
     {
       "id": "vehicle-speedster",
       "description": "Futuristic red sports car floating.",
-      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuCqibOLQj9Pw5CwR1ElTdlCW8HNZBOfqnxFFKvF4EuFCjUlaT6DeXCJ-OvJbwxjXa85WHQpSmsoRfbxgtXAD8BEAQWZJl8g_QlG71wsUoBrnmFxRrtmPBr246THlr_lRFtb91icIcxjsEX63DVuwvGg3kHBb3X6hAdYQ1hadWfcoZaNM_mb5WT6joFTvdpx0GaWhggSoHdUlSBhEZSsvmcN9WMtE_dOdE7epnANQKVf9ZzLAY_PHkmtBasDNBanhQdScioCqT0qCg",
+      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuCWtf0t3O28l_di41PRYkzxS5z5BAUiXr4KBvx8bF4uRmMqGNB8NJxqSAj5apzOTtxbSIAuS7W5On6UEiRn3n4_1wvosur4PsAd1tB3xX51YkE2VcCSzN9zM4Dob4RkEjJJb-4MbcLHjHRFOqryObAvgk_mFahmVmn7yZjUkzhkTHOAeMjB49d4-trzyV7rvOcEQWlvhQJs6zekFowuh82NZHbepkAYivfGEAkKhq-A8qTcJLHcHFTO7mVM-2R7lkFk-AWhQlkZIg",
       "imageHint": "futuristic car"
     },
     {
@@ -273,7 +273,7 @@
     {
       "id": "vehicle-cargo",
       "description": "Large futuristic cargo van.",
-      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuDfwY3RB7zFXvkc0yPQq6jhWlP0CkrxnDooQO9rduRaCQo8RXGKIUHjd5uwVrI8X1-od1XTqaa4Mo3D8RzmozgVU5CdIC7P_73_N08TZlMOvo-jrhPvXvnaE8OEaWBhroo3HNBSJKdv0iNt7sBKW_AAJf8I0KyMnb7dcAXqI-ELlIB3tbnHiYNA6Y229JxWz1X-P-P3C53teGtTyNzZ50S2oyZ_-rpjnjxihi1JtoS7cKSoH8tvi-qzwu8gEX8N0k-8J4O8uSP3tg",
+      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuAy2_juAeajT4RR_DOK53fNETF01oryDLx3l31o-SSYG9R2R_ghnqk3kc4fftlCx_Vz32Kc50XH4_sYiOQoV0Eh1byu39kaXfMg9luB9T3Nb16ltI8cHxNg_B1ImlNdRwqmolsd6QXsdgdETYsh9RhYA3hAVLT1A409JUfE3drn7Kkaq4I8TbJ_hgTHPlvBUzGPQ2i_GTaWAeD38c4hCyUbLERL7jA3NtKyxwoY30kZGZqCntZNd83DksZpdXn6hG_6t3Z1ae749Q",
       "imageHint": "cargo van"
     },
     {

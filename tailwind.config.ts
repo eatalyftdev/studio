@@ -63,11 +63,11 @@ export default {
           '4': 'hsl(var(--chart-4))',
           '5': 'hsl(var(--chart-5))',
         },
-        "surface-dark": "hsl(var(--surface-dark))",
+        "surface-dark": "#1e1e1e",
         "surface-highlight": "hsl(var(--surface-highlight))",
         "card-dark": "#2d1b1b",
         "card-border": "#492222",
-        "surface-card": "#1f1f1f",
+        "surface-card": "#2a2a2a",
       },
       borderRadius: {
         lg: "0.75rem", 
@@ -115,6 +115,9 @@ export default {
         'fade-in-down': 'fade-in-down 0.5s ease-out',
         'infinite-scroll': 'infinite-scroll 40s linear infinite',
       },
+      boxShadow: {
+        'neon': '0 0 10px rgba(242, 13, 13, 0.5), 0 0 20px rgba(242, 13, 13, 0.3)',
+      }
     },
   },
   plugins: [require('tailwindcss-animate')],
