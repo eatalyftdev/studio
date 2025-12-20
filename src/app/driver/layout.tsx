@@ -71,7 +71,8 @@ export default function DriverLayout({
         return notFound();
     }
     
-    const showNav = !isAuthPage;
+    // Hide nav on auth pages and the driver map page
+    const showNav = !isAuthPage && pathname !== '/driver/map';
 
   return (
     <div className="max-w-md mx-auto bg-background-dark">
