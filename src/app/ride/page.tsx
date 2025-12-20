@@ -153,6 +153,9 @@ function RidePageContent() {
 
   const calculateRoute = async () => {
     if (!pickupValue || !dropoffValue || pickupValue === 'Locating...' || pickupValue === 'Current Location' || dropoffValue === '' || !window.google) {
+        setDirectionsResponse(null);
+        setDistance('');
+        setDuration('');
         return;
     }
     const directionsService = new window.google.maps.DirectionsService();
@@ -181,7 +184,7 @@ function RidePageContent() {
   
   useEffect(() => {
     const handler = setTimeout(() => {
-        if (pickupValue && dropoffValue && pickupValue !== 'Locating...') {
+        if (pickupValue && dropoffValue && pickupValue !== 'Locating...' && pickupValue !== 'Current Location') {
             calculateRoute();
         }
     }, 500); // Debounce API calls
@@ -203,7 +206,7 @@ function RidePageContent() {
   const onSubmit = async () => {
     const data = form.getValues();
     if (loading) return;
-    if (!distance || distanceInKm <= 0) {
+    if (!distance || distanceInKm <= 0 || !data.pickupLocation || !data.dropoffLocation || data.pickupLocation === 'Locating...' || data.pickupLocation === 'Current Location' ) {
       toast({ variant: 'destructive', title: 'Please set a valid pickup and dropoff location.' });
       return;
     }
@@ -217,17 +220,9 @@ function RidePageContent() {
     }
   
     try {
-      // Check for available drivers
-      const onlineDriversQuery = query(collection(firestore, 'drivers'), where('status', '==', 'online'));
-      const onlineDriversSnapshot = await getDocs(onlineDriversQuery);
-  
-      if (onlineDriversSnapshot.empty) {
-        toast({ variant: 'destructive', title: 'No Drivers Available', description: 'There are no drivers online at the moment.' });
-        setLoading(false);
-        return;
-      }
-  
-      // If drivers are available, proceed to create the ride request
+      // Logic to check for online drivers removed. The request will be created regardless.
+      // The system will then match an available driver.
+      
       const chatRef = doc(collection(firestore, 'chats'));
       const chatData = {
         id: chatRef.id,
@@ -538,5 +533,7 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
+
+    
 
     
