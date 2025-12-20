@@ -25,11 +25,15 @@ import {
   Search,
   Menu,
   ChevronDown,
+  Layers,
+  Home,
+  Briefcase,
+  Plus,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
-import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { Label } from '@/components/ui/label';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -295,7 +299,16 @@ function RidePageContent() {
             </div>
         </header>
 
-        <div className="flex-1"></div>
+        <div className="flex-1">
+            <div className="absolute bottom-4 right-4 flex flex-col gap-3 pointer-events-auto">
+                <Button variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-surface-dark text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-white/5">
+                    <LocateFixed />
+                </Button>
+                <Button variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-surface-dark text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-white/5">
+                    <Layers />
+                </Button>
+            </div>
+        </div>
 
         {/* Bottom Sheet */}
         <div className="glass-panel rounded-t-3xl pt-2 pb-8 flex flex-col shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
@@ -429,3 +442,4 @@ export default function RidePage() {
   return <RidePageContent />;
 }
 
+    
