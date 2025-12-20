@@ -15,7 +15,6 @@ import {
   ArrowLeft,
   User as UserIcon,
   Bell,
-  Menu,
   Wallet,
   CreditCard,
   CircleDollarSign,
@@ -27,7 +26,13 @@ import {
   Gem,
   Rocket,
   Search,
-  ChevronDown
+  ChevronDown,
+  Menu,
+  MoreVertical,
+  Star,
+  Plus,
+  Bike,
+  Zap,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -520,4 +525,3 @@ export default function RidePage() {
   return <RidePageContent />;
 }
 
-    
