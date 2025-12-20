@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -74,20 +75,20 @@ function RidePageContent() {
   const [currentTime, setCurrentTime] = useState('');
   const [greeting, setGreeting] = useState('Good evening');
   
-  const [pickupAutocomplete, setPickupAutocomplete = useState<google.maps.places.Autocomplete | null>(null);
-  const [dropoffAutocomplete, setDropoffAutocomplete = useState<google.maps.places.Autocomplete | null>(null);
+  const [pickupAutocomplete, setPickupAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
+  const [dropoffAutocomplete, setDropoffAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
   
-  const [directionsResponse, setDirectionsResponse = useState<google.maps.DirectionsResult | null>(null);
-  const [distance, setDistance = useState<string>('');
-  const [duration, setDuration = useState<string>('');
+  const [directionsResponse, setDirectionsResponse] = useState<google.maps.DirectionsResult | null>(null);
+  const [distance, setDistance] = useState<string>('');
+  const [duration, setDuration] = useState<string>('');
   
-  const [promoCode, setPromoCode = useState<string>('');
-  const [appliedPromo, setAppliedPromo = useState<{ code: string; discount: number } | null>(null);
-  const [promoError, setPromoError = useState<string>('');
+  const [promoCode, setPromoCode] = useState<string>('');
+  const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
+  const [promoError, setPromoError] = useState<string>('');
 
-  const [pickupPosition, setPickupPosition = useState<MarkerPosition>(null);
-  const [dropoffPosition, setDropoffPosition = useState<MarkerPosition>(null);
-  const [activeInput, setActiveInput = useState<'pickup' | 'dropoff'>('dropoff');
+  const [pickupPosition, setPickupPosition] = useState<MarkerPosition>(null);
+  const [dropoffPosition, setDropoffPosition] = useState<MarkerPosition>(null);
+  const [activeInput, setActiveInput] = useState<'pickup' | 'dropoff'>('dropoff');
 
   const mapRef = useRef<google.maps.Map | null>(null);
 
@@ -602,5 +603,7 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
+
+    
 
     
