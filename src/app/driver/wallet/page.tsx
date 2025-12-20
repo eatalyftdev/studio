@@ -9,6 +9,8 @@ import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Settings, Wallet, Calendar, Banknote, Bolt, Percent, Car, User, Home } from 'lucide-react';
 import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+import Link from 'next/link';
 
 type DriverWallet = {
     balance: number;
@@ -155,7 +157,7 @@ export default function DriverWalletPage() {
         </section>
 
         {/* Recent Activity List */}
-        <section className="px-4 flex-1 pb-24">
+        <section className="px-4 flex-1">
             <div className="flex justify-between items-center mb-4">
                 <h3 className="font-bold text-lg">Recent Activity</h3>
                 <button className="text-sm text-primary font-semibold">See All</button>
@@ -168,6 +170,9 @@ export default function DriverWalletPage() {
                 )}
             </div>
         </section>
+        <div className="py-8 text-center">
+            <a className="text-sm text-gray-400 hover:text-primary transition-colors underline decoration-dotted" href="#">Need help with a payment?</a>
+        </div>
       </main>
 
       {/* Bottom Navigation Bar */}
@@ -190,6 +195,8 @@ export default function DriverWalletPage() {
           <span className="text-[10px] font-medium">Profile</span>
         </Link>
       </nav>
+      {/* Invisible spacer for bottom nav */}
+      <div className="h-[84px]"></div>
     </div>
   );
 }
