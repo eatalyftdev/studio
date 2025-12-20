@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -13,63 +14,20 @@ import { Form, FormControl, FormField, FormItem } from '@/components/ui/form';
 import {
   ArrowLeft,
   User as UserIcon,
-  Locate,
-  MapPin,
-  CheckCircle,
+  Bell,
+  Menu,
   Wallet,
   CreditCard,
   CircleDollarSign,
   ArrowRight,
-  Menu,
-  Bell,
-  Star,
-  Layers,
-  MoreVertical,
-  Home,
-  Briefcase,
-  Plus,
-  Rocket,
-  Bike,
-  Zap,
-  ChevronDown,
   LocateFixed,
-  History,
-  ShieldCheck,
-  Package,
-  Package2,
-  Mail,
-  Shield,
-  Smartphone,
-  Pin,
-  Building,
-  KeyRound,
-  BedDouble,
-  Ticket,
-  Sparkles,
-  Wrench,
-  Bus,
-  Utensils,
+  MapPin,
   Car,
   Truck,
   Gem,
-  Schedule,
+  Rocket,
   Search,
-  Users,
-  Calendar,
-  X,
-  PlaneTakeoff,
-  Bed,
-  Bath,
-  Fullscreen,
-  PlaneLanding,
-  ArrowUpDown,
-  List,
-  Map as MapIcon,
-  Maximize,
-  Flame,
-  Heart,
-  MessageSquare,
-  Power
+  ChevronDown
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -80,7 +38,6 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import Image from 'next/image';
-import { Slider } from '@/components/ui/slider';
 import { Input } from '@/components/ui/input';
 
 const formSchema = z.object({
@@ -118,7 +75,6 @@ function RidePageContent() {
   const { toast } = useToast();
   const { location } = useGeolocation();
   const [loading, setLoading] = useState(false);
-  const [bookingTime, setBookingTime] = useState('now');
   const [currentTime, setCurrentTime] = useState('');
   
   const [pickupAutocomplete, setPickupAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
@@ -136,6 +92,12 @@ function RidePageContent() {
   const sheetRef = useRef<HTMLDivElement>(null);
   const startY = useRef(0);
   const startHeight = useRef(0);
+  
+  const [isClient, setIsClient] = useState(false)
+
+  useEffect(() => {
+    setIsClient(true)
+  }, [])
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -207,19 +169,6 @@ function RidePageContent() {
       calculateRoute();
     }
   }, [pickupValue, dropoffValue]);
-    
-  const handleSliderChange = (value: number[]) => {
-    setSliderValue(value[0]);
-    if (value[0] >= 95) {
-        onSubmit();
-    }
-  };
-
-  const handleSliderRelease = () => {
-    if (sliderValue < 95) {
-        setSliderValue(0);
-    }
-  };
 
   const onSubmit = async () => {
     const data = form.getValues();
@@ -326,9 +275,9 @@ function RidePageContent() {
     if (currentHeight > snapPoint) {
         sheetRef.current.style.height = `${window.innerHeight * 0.9}px`;
     } else {
-        sheetRef.current.style.height = '300px'; 
+        sheetRef.current.style.height = '50vh'; 
     }
-    };
+  };
 
 
   if (isUserLoading || !user) {
@@ -409,7 +358,7 @@ function RidePageContent() {
                             </Label>
                         </RadioGroup>
                          <div className="flex flex-col gap-3 relative">
-                            <div className="absolute left-[11px] top-6 bottom-6 w-0.5 border-l-2 border-dotted border-gray-600 z-0"></div>
+                            <div className="absolute left-[22px] top-6 bottom-6 w-0.5 border-l-2 border-dotted border-gray-600 z-0"></div>
                             <div className="flex items-center gap-3 relative z-10">
                                 <div className="size-6 rounded-full bg-primary/20 border border-primary text-primary flex items-center justify-center shrink-0"><LocateFixed className="h-3 w-3"/></div>
                                 <Autocomplete onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)} onPlaceChanged={() => pickupAutocomplete && form.setValue('pickupLocation', pickupAutocomplete.getPlace().formatted_address || '')} bounds={autocompleteBounds}>
@@ -453,7 +402,7 @@ function RidePageContent() {
                                          <FormControl>
                                              <RadioGroupItem value={ride.id} className="sr-only"/>
                                          </FormControl>
-                                         <Label className={cn("relative group rounded-xl border-2 transition-colors cursor-pointer", field.value === ride.id ? "bg-surface-card/40 border-primary shadow-[0_0_15px_rgba(242,13,13,0.15)]" : "bg-surface-card/40 border-white/5 hover:bg-surface-card hover:border-white/10")}>
+                                         <Label className={cn("relative group rounded-xl border-2 transition-all cursor-pointer", field.value === ride.id ? "bg-surface-card/40 border-primary shadow-[0_0_15px_rgba(242,13,13,0.15)]" : "bg-surface-card/40 border-white/5 hover:bg-surface-card hover:border-white/10")}>
                                             {ride.popular && (
                                                  <div className="absolute top-0 right-0 bg-primary px-2 py-0.5 rounded-bl-lg">
                                                     <p className="text-[10px] font-bold text-white uppercase tracking-wide">Best Value</p>
@@ -508,25 +457,30 @@ function RidePageContent() {
                             <span className="text-xs font-bold uppercase tracking-wide">Promo Code</span>
                         </div>
                     </div>
-                    <div ref={sliderContainerRef} className="relative w-full h-14 bg-black/30 rounded-full flex items-center p-1 my-4 border border-white/10">
+                     <div ref={sliderContainerRef} className="relative w-full h-14 bg-black/30 rounded-full flex items-center p-1 my-4 border border-white/10">
                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                             <span className={cn("text-sm font-bold text-white/50 tracking-widest uppercase transition-opacity", sliderValue > 5 && 'opacity-0')}>
                                 SLIDE TO CONFIRM
                             </span>
                         </div>
-                        <Slider
-                            value={[sliderValue]}
-                            onValueChange={handleSliderChange}
-                            onPointerUp={handleSliderRelease}
-                            className="w-full h-full p-0 bg-transparent"
-                            rangeClassName="bg-primary opacity-70"
-                            thumbClassName="h-12 w-12 bg-white flex items-center justify-center shadow-lg cursor-pointer"
-                        >
+                        <div className="absolute inset-0 rounded-full overflow-hidden">
+                           <div className="h-full bg-primary/70 transition-all" style={{ width: `${sliderValue}%`}}></div>
+                        </div>
+                        {isClient && sliderContainerRef.current && (
+                        <div
+                            className="absolute inset-y-1 left-1 size-12 bg-white rounded-full flex items-center justify-center shadow-lg transition-transform"
+                            style={{
+                                transform: `translateX(${
+                                (sliderValue / 100) *
+                                (sliderContainerRef.current.offsetWidth - 56)
+                                }px)`,
+                            }}
+                            >
                             <ArrowRight className="text-primary h-6 w-6" />
-                        </Slider>
+                        </div>
+                        )}
                     </div>
                  </div>
-
             </form>
         </Form>
       </div>
