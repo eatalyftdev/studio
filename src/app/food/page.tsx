@@ -35,9 +35,26 @@ import {
   CarouselItem,
 } from '@/components/ui/carousel';
 import { useGeolocation } from '@/hooks/use-geolocation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
+import { haversineDistance } from '@/lib/utils';
+
+
+type Restaurant = {
+  id: string;
+  name: string;
+  rating: number;
+  discount?: string;
+  address: string;
+  slogan?: string;
+  location?: {
+    latitude: number;
+    longitude: number;
+  };
+  distance?: number; // Add distance property
+};
+
 
 const categories = [
   { label: 'Trending', icon: Flame },
@@ -89,6 +106,22 @@ function FoodPageContent() {
     useCollection(restaurantsQuery);
   const { data: trendingRestaurants, isLoading: areTrendingLoading } =
     useCollection(trendingQuery);
+    
+  const sortedRestaurants = useMemo(() => {
+    if (!restaurants) return [];
+    
+    const restaurantsWithDistance = restaurants.map(r => {
+        if (r.location && userLocation) {
+            const distance = haversineDistance(userLocation, r.location);
+            return { ...r, distance };
+        }
+        return { ...r, distance: Infinity }; // Restaurants without location go to the end
+    });
+
+    return restaurantsWithDistance.sort((a, b) => a.distance - b.distance);
+
+  }, [restaurants, location]);
+
 
   if (isUserLoading || !user) {
     return <LoadingSpinner />;
@@ -213,7 +246,7 @@ function FoodPageContent() {
                         <div className="p-3">
                           <h4 className="font-bold">{restaurant.name}</h4>
                           <p className="truncate text-xs text-muted-foreground">
-                            {restaurant.location}
+                            {restaurant.address}
                           </p>
                         </div>
                       </Card>
@@ -234,7 +267,7 @@ function FoodPageContent() {
           <div className="flex flex-col gap-4">
             {(areRestaurantsLoading
               ? Array.from({ length: 4 })
-              : restaurants
+              : sortedRestaurants
             )?.map((restaurant, i) => (
                <Link key={restaurant?.id || i} href={restaurant ? `/food/${restaurant.id}` : '#'}>
                 <Card className="flex gap-4 p-3 transition-transform active:scale-[0.99]">
@@ -261,7 +294,7 @@ function FoodPageContent() {
                       </Badge>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {restaurant.location}
+                      {restaurant.address}
                     </p>
                     <div className="mt-3 flex items-center gap-3">
                       <div className="flex items-center gap-1 text-xs font-bold">
@@ -269,9 +302,16 @@ function FoodPageContent() {
                         15-25 min
                       </div>
                       <span className="h-1 w-1 rounded-full bg-border"></span>
-                      <div className="text-xs text-muted-foreground">
-                        $1.49 fee
-                      </div>
+                       {restaurant.distance && restaurant.distance !== Infinity ? (
+                          <div className="flex items-center gap-1 text-xs font-bold">
+                               <MapPin className="h-3 w-3" />
+                               {restaurant.distance.toFixed(1)} km away
+                          </div>
+                       ) : (
+                          <div className="text-xs text-muted-foreground">
+                            No fee
+                          </div>
+                       )}
                     </div>
                   </div>
                   </>
