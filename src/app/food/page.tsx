@@ -108,11 +108,11 @@ function FoodPageContent() {
     useCollection(trendingQuery);
     
   const sortedRestaurants = useMemo(() => {
-    if (!restaurants) return [];
+    if (!restaurants || !location) return restaurants || [];
     
     const restaurantsWithDistance = restaurants.map(r => {
-        if (r.location && userLocation) {
-            const distance = haversineDistance(userLocation, r.location);
+        if (r.location?.latitude && r.location?.longitude) {
+            const distance = haversineDistance(location, r.location);
             return { ...r, distance };
         }
         return { ...r, distance: Infinity }; // Restaurants without location go to the end
