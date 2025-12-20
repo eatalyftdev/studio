@@ -181,7 +181,7 @@ function RidePageContent() {
           setDistance(leg.distance?.text ?? '');
           setDuration(leg.duration?.text ?? '');
         } else {
-            console.error("Directions failed", status, {
+            console.error("Directions failed:", status, {
                 pickupPosition,
                 dropoffPosition,
               });
@@ -192,7 +192,7 @@ function RidePageContent() {
   
   useEffect(() => {
     calculateRoute();
-  }, [calculateRoute]);
+  }, [pickupPosition, dropoffPosition, calculateRoute]);
   
   const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
   
@@ -267,8 +267,10 @@ function RidePageContent() {
         chatId: chatRef.id,
         ...(appliedPromo && { promoCode: appliedPromo.code }),
       };
+      
+      const cleanRideData = JSON.parse(JSON.stringify(rideData));
   
-      batch.set(newRideRef, rideData);
+      batch.set(newRideRef, cleanRideData);
 
       await batch.commit();
   
@@ -362,7 +364,6 @@ function RidePageContent() {
         lat: e.latLng.lat(),
         lng: e.latLng.lng(),
       };
-      // For simplicity, map clicks always set the dropoff
       setDropoffPosition(latLng);
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location: latLng }, (results, status) => {

@@ -61,13 +61,40 @@ service cloud.firestore {
     }
     
     match /rides/{rideId} {
-      // Allow users to create their own ride requests
-      allow create: if isSignedIn() && request.auth.uid == request.resource.data.userId;
-      // Allow the assigned driver or an admin to update
-      allow update: if (isSignedIn() && request.resource.data.driverId != null && isOwner(request.resource.data.driverId)) || isAdmin();
-      // Allow the user who requested the ride, the assigned driver, or an admin to read it
-      allow get: if isSignedIn() && (isOwner(resource.data.userId) || (resource.data.driverId != null && isOwner(resource.data.driverId)) || isAdmin());
-      // Allow a list read for queries by drivers and admins
+
+      // USER creates ride
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.driverId == null
+        && request.resource.data.status == "searching";
+
+      // USER/DRIVER/ADMIN can read a ride
+      allow get: if isSignedIn()
+        && (
+          isOwner(resource.data.userId) ||
+          isOwner(resource.data.driverId) ||
+          isAdmin()
+        );
+
+      // USER can cancel BEFORE pickup
+      allow update: if isSignedIn()
+        && isOwner(resource.data.userId)
+        && resource.data.status in ["searching", "matched"]
+        && request.resource.data.status == "cancelled";
+
+      // DRIVER can accept / update ride after assignment
+      allow update: if isSignedIn()
+        && isOwner(resource.data.driverId)
+        && request.resource.data.status in [
+          "driver_arriving",
+          "in_progress",
+          "completed"
+        ];
+
+      // ADMIN full control
+      allow read, update, delete: if isAdmin();
+
+      // Drivers & admins can list for matching
       allow list: if isSignedIn();
     }
 
