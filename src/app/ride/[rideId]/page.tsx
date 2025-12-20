@@ -108,9 +108,21 @@ export default function RideStatusPage() {
         )
     }
 
+    if (!driver) {
+        return (
+            <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm">
+                <div className="w-full max-w-md flex flex-col items-center space-y-4 text-center p-4">
+                    <div className="w-24 h-24 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+                    <h2 className="text-3xl font-bold text-white mt-6">Looking for Drivers</h2>
+                    <p className="text-muted-foreground">Please wait a moment while we connect you with a nearby driver.</p>
+                </div>
+            </div>
+        )
+    }
+
     // Fallback data if driver isn't assigned yet
     const displayDriverName = driver ? `${driver.firstName} ${driver.lastName?.charAt(0)}.` : "Assigning...";
-    const displayVehicle = driver ? `${driver.vehicleDetails.model}` : 'Finding match...';
+    const displayVehicle = driver ? `${driver.vehicleDetails.color} ${driver.vehicleDetails.model}` : 'Finding match...';
     const displayLicense = driver ? `${driver.vehicleDetails.licensePlate}` : '';
     const displayRating = driver ? driver.rating : 'N/A';
     
@@ -122,7 +134,7 @@ export default function RideStatusPage() {
                     <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white" onClick={() => router.back()}>
                         <ArrowLeft />
                     </Button>
-                    <h2 className="text-white text-lg font-bold tracking-[-0.015em]">EATALYFT</h2>
+                    <h2 className="text-white text-lg font-bold tracking-[-0.015em]">LyftGo</h2>
                     <Button variant="ghost" className="flex items-center justify-center px-4 h-10 rounded-full hover:bg-white/10 transition">
                         <p className="text-[#cb9090] text-sm font-bold tracking-[0.015em]">Help</p>
                     </Button>
@@ -140,7 +152,7 @@ export default function RideStatusPage() {
                     <div className="bg-primary text-white px-3 py-1 rounded-full text-xs font-bold shadow-[0_0_15px_rgba(242,13,13,0.5)] mb-2 animate-[bounce_2s_infinite]">
                         4 min
                     </div>
-                    <div className="bg-white p-1 rounded-full shadow-xl relative">
+                     <div className="bg-white p-1 rounded-full shadow-xl relative">
                         <div className="w-12 h-12 bg-gray-200 rounded-full bg-cover bg-center" style={{backgroundImage: `url('https://lh3.googleusercontent.com/aida-public/AB6AXuA--xmiPTVXfAUPjWS3PVxFuuUZEYdprbpfg5L8CRlZIgEIE_MNrj6vSh8C7yBNHZdelm7pkYZhHZXBSNq2Zyu4wja4sv4P4tKM8lHXvPrQenc-rFdYlvpQ3r2LcjLJvpia-h-t9Xnqsm1u-SXm709ErAs6FSYXyippPjpQwW2CKN9nZOmAlPawwYzgrDi6NjT5ejqNGV1E4UxdAVghc5l0Z6Qs3Q5Hd8gW_FAC4Vp3JycC0YDHfsNKZJyidnL-zEbLuV2mKDIPcQ')`}}></div>
                         <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-primary rotate-45 transform origin-center"></div>
                     </div>
@@ -172,7 +184,10 @@ export default function RideStatusPage() {
                             <div className="flex flex-col flex-1 justify-center overflow-hidden">
                                 <div className="flex justify-between items-start">
                                     <p className="text-white text-lg font-bold leading-tight tracking-[-0.015em] truncate">{displayDriverName}</p>
-                                    <span className="text-[#cb9090] text-xs font-bold bg-[#683131]/20 px-2 py-1 rounded border border-[#683131]/50">{displayLicense}</span>
+                                     <div className="flex items-center text-xs font-bold text-yellow-500 bg-yellow-500/10 px-1.5 py-0.5 rounded">
+                                        <Star className="text-yellow-500 text-[14px] mr-1 fill-current" />
+                                        {displayRating}
+                                    </div>
                                 </div>
                                 <p className="text-[#cb9090] text-sm font-normal leading-normal mt-0.5">{displayVehicle}</p>
                             </div>
@@ -191,11 +206,11 @@ export default function RideStatusPage() {
                     </div>
                     
                     <div className="grid grid-cols-2 gap-3 mt-auto">
-                        <Button asChild variant="outline" className="relative flex flex-col items-center justify-center gap-1 h-[72px] rounded-xl border-[#683131] bg-[#231010] hover:bg-[#2f1616] group">
+                        <Button asChild variant="outline" className="relative flex flex-col items-center justify-center gap-1 h-[72px] rounded-xl border-[#683131] bg-[#231010] hover:bg-[#2f1616] transition active:scale-95 group">
                            <Link href={`/chat/${ride.chatId}`}>
                              <MessageSquare className="text-white group-hover:text-primary transition-colors" />
                              <span className="text-white text-xs font-bold uppercase tracking-wider">Chat</span>
-                             <span className="absolute top-3 right-3 flex h-2.5 w-2.5">
+                             <span className="absolute top-3 right-8 flex h-2.5 w-2.5">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
                                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
                             </span>
@@ -223,5 +238,3 @@ export default function RideStatusPage() {
         </div>
     );
 }
-
-    

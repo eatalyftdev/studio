@@ -220,9 +220,7 @@ function RidePageContent() {
     }
   
     try {
-      // Logic to check for online drivers removed. The request will be created regardless.
-      // The system will then match an available driver.
-      
+      // Create a chat document first
       const chatRef = doc(collection(firestore, 'chats'));
       const chatData = {
         id: chatRef.id,
@@ -235,7 +233,8 @@ function RidePageContent() {
         lastMessage: null,
       };
       await setDoc(chatRef, chatData);
-  
+      
+      // Then create the ride request document
       const newRideRef = doc(collection(firestore, `users/${user.uid}/rides`));
   
       const rideData = {
@@ -256,11 +255,6 @@ function RidePageContent() {
       };
   
       await setDoc(newRideRef, rideData);
-  
-      toast({
-        title: 'Ride Requested!',
-        description: 'We are looking for a driver for you.',
-      });
   
       router.push(`/ride/${newRideRef.id}`);
   
@@ -334,6 +328,18 @@ function RidePageContent() {
     return <LoadingSpinner />;
   }
   
+  if (loading) {
+     return (
+            <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm">
+                <div className="w-full max-w-md flex flex-col items-center space-y-4 text-center p-4">
+                    <div className="w-24 h-24 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+                    <h2 className="text-3xl font-bold text-white mt-6">Looking for Drivers</h2>
+                    <p className="text-muted-foreground">Please wait a moment while we connect you with a nearby driver.</p>
+                </div>
+            </div>
+        )
+  }
+
   return (
     <div className="relative h-screen w-full max-w-md mx-auto overflow-hidden bg-background-dark text-white font-display">
       {/* Map Layer */}
@@ -533,7 +539,3 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
-
-    
-
-    
