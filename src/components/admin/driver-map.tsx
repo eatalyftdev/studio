@@ -72,6 +72,11 @@ export default function DriverMap() {
     );
   }
 
+  // Only render the map if we have a valid center location (either from geolocation or the default)
+  if (!mapCenter.lat || !mapCenter.lng) {
+      return <div className="flex items-center justify-center h-full">Acquiring location...</div>;
+  }
+
   return (
       <GoogleMap
         mapContainerStyle={mapContainerStyle}
