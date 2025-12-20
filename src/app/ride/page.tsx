@@ -22,44 +22,30 @@ import {
   LocateFixed,
   MapPin,
   Car,
-  Truck,
-  Gem,
-  Rocket,
   Search,
-  ChevronDown,
   Menu,
-  MoreVertical,
-  Star,
-  Plus,
-  Bike,
-  Zap,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer } from '@react-google-maps/api';
 import { Label } from '@/components/ui/label';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import Image from 'next/image';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
   dropoffLocation: z.string().min(1, 'Dropoff location is required.'),
-  rideClass: z.string(),
   paymentMethod: z.string(),
 });
 
 type RideFormValue = z.infer<typeof formSchema>;
 
-const rideClasses = [
-    { id: 'eata-x', name: 'Speedster', pricePerKm: 600, icon: Rocket, imageId: 'vehicle-speedster', seats: '1 seat', popular: true },
-    { id: 'eata-eco', name: 'Eco-Pod', pricePerKm: 400, icon: Car, imageId: 'vehicle-ecopod', seats: '4 seats' },
-    { id: 'eata-van', name: 'Cargo', pricePerKm: 800, icon: Truck, imageId: 'vehicle-cargo', seats: 'Large' },
-    { id: 'eata-luxe', name: 'Luxe', pricePerKm: 1200, icon: Gem, imageId: 'vehicle-premium', seats: '4 seats' },
-];
+const FARE_PER_KM = 1000;
+const VALID_PROMO_CODE = 'EATALYFT25';
+const PROMO_DISCOUNT_PERCENTAGE = 0.25; // 25%
 
 const paymentMethods = [
     { id: 'wallet', name: 'Wallet', icon: Wallet },
@@ -91,17 +77,20 @@ function RidePageContent() {
 
   const [sliderValue, setSliderValue] = useState(0);
   const sliderContainerRef = useRef<HTMLDivElement>(null);
-
-  const [isDragging, setIsDragging] = useState(false);
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const startY = useRef(0);
-  const startHeight = useRef(0);
   
-  const [isClient, setIsClient] = useState(false);
+  const [promoCode, setPromoCode] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
+  const [promoError, setPromoError] = useState('');
 
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
+
+  const form = useForm<RideFormValue>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      pickupLocation: '',
+      dropoffLocation: '',
+      paymentMethod: 'wallet',
+    },
+  });
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -110,16 +99,6 @@ function RidePageContent() {
     setCurrentTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     return () => clearInterval(timer);
   }, []);
-
-  const form = useForm<RideFormValue>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      pickupLocation: '',
-      dropoffLocation: '',
-      rideClass: 'eata-x',
-      paymentMethod: 'wallet',
-    },
-  });
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -140,7 +119,6 @@ function RidePageContent() {
     }
   }, [location, form]);
 
-  const selectedRideClassId = form.watch('rideClass');
   const pickupValue = form.watch('pickupLocation');
   const dropoffValue = form.watch('dropoffLocation');
 
@@ -173,18 +151,20 @@ function RidePageContent() {
       calculateRoute();
     }
   }, [pickupValue, dropoffValue]);
+  
+  const distanceInKm = distance ? parseFloat(distance.replace(/[^\\d.]/g, '')) : 0;
+  const baseFare = distanceInKm > 0 ? Math.round(FARE_PER_KM * distanceInKm) : 0;
+  const finalFare = appliedPromo ? baseFare * (1 - appliedPromo.discount) : baseFare;
 
   const onSubmit = async () => {
     const data = form.getValues();
     if(loading) return;
-    setLoading(true);
-
-    const selectedRide = rideClasses.find(rc => rc.id === data.rideClass);
-    if (!selectedRide || !distance) {
-        toast({ variant: 'destructive', title: 'Please select a ride and ensure locations are valid.' });
-        setLoading(false);
+    if (!distance) {
+        toast({ variant: 'destructive', title: 'Please set a valid pickup and dropoff location.' });
         return;
     }
+
+    setLoading(true);
 
     if (!firestore || !user) {
       toast({ variant: 'destructive', title: 'Authentication error.' });
@@ -192,9 +172,6 @@ function RidePageContent() {
       return;
     }
 
-    const distanceInKm = parseFloat(distance.replace(/[^\\d.]/g, ''));
-    const fare = Math.round(selectedRide.pricePerKm * distanceInKm);
-    
     const chatRef = doc(collection(firestore, 'chats'));
     const chatData = {
         id: chatRef.id,
@@ -216,12 +193,13 @@ function RidePageContent() {
       driverId: null,
       pickupLocation: data.pickupLocation,
       dropoffLocation: data.dropoffLocation,
-      fare: fare,
+      fare: finalFare,
       distance: distanceInKm,
       duration: duration ? parseInt(duration) : 0,
       status: 'requested',
-      rideClass: data.rideClass,
+      rideClass: 'eata-x',
       paymentMethod: data.paymentMethod,
+      promoCode: appliedPromo?.code,
       createdAt: serverTimestamp(),
       chatId: chatRef.id,
     };
@@ -237,7 +215,17 @@ function RidePageContent() {
     router.push(`/ride/${newRideRef.id}`); 
   };
   
-  const selectedRide = rideClasses.find(rc => rc.id === selectedRideClassId);
+  const handleApplyPromo = () => {
+    if(promoCode.toUpperCase() === VALID_PROMO_CODE) {
+        setAppliedPromo({ code: VALID_PROMO_CODE, discount: PROMO_DISCOUNT_PERCENTAGE });
+        setPromoError('');
+        toast({ title: "Promo Applied!", description: `You've received a ${PROMO_DISCOUNT_PERCENTAGE * 100}% discount.` });
+    } else {
+        setAppliedPromo(null);
+        setPromoError('Invalid or expired promo code.');
+    }
+  }
+
   const center = useMemo(() => location ? { lat: location.latitude, lng: location.longitude } : { lat: 3.8480, lng: 11.5021 }, [location]);
 
   const autocompleteBounds = useMemo(() => {
@@ -246,49 +234,12 @@ function RidePageContent() {
     return new window.google.maps.Circle({ center, radius: 50000 }).getBounds(); // 50km radius
   }, [location]);
 
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    setIsDragging(true);
-    startY.current = e.touches[0].clientY;
-    if (sheetRef.current) {
-        startHeight.current = sheetRef.current.clientHeight;
-    }
-  };
-
-  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (!isDragging || !sheetRef.current) return;
-    const currentY = e.touches[0].clientY;
-    const deltaY = currentY - startY.current;
-    const newHeight = startHeight.current - deltaY;
-    
-    // Clamp height between min and max
-    const minHeight = 300; 
-    const maxHeight = window.innerHeight * 0.9;
-    const clampedHeight = Math.max(minHeight, Math.min(newHeight, maxHeight));
-
-    sheetRef.current.style.height = `${clampedHeight}px`;
-  };
-
-  const handleTouchEnd = () => {
-    setIsDragging(false);
-    if (!sheetRef.current) return;
-
-    const currentHeight = sheetRef.current.clientHeight;
-    const snapPoint = window.innerHeight * 0.5;
-
-    // Snap logic
-    if (currentHeight > snapPoint) {
-        sheetRef.current.style.height = `${window.innerHeight * 0.9}px`;
-    } else {
-        sheetRef.current.style.height = '50vh'; 
-    }
-  };
-
   if (isUserLoading || !user) {
     return <LoadingSpinner />;
   }
   
   return (
-    <div className="relative flex h-screen w-full flex-col max-w-md mx-auto bg-background-dark text-white font-display">
+    <div className="relative flex h-screen w-full flex-col bg-background-dark text-white font-display overflow-hidden max-w-md mx-auto">
       {/* Map Layer */}
       <div className="absolute inset-0 z-0">
            <GoogleMap
@@ -342,107 +293,36 @@ function RidePageContent() {
         <div className="flex-1"></div>
 
         {/* Bottom Sheet */}
-        <div 
-            ref={sheetRef} 
-            onTouchStart={handleTouchStart} 
-            onTouchMove={handleTouchMove} 
-            onTouchEnd={handleTouchEnd} 
-            className="glass-panel rounded-t-3xl pt-2 pb-8 flex flex-col shadow-[0_-10px_40px_rgba(0,0,0,0.5)] transition-height duration-300 ease-out" 
-            style={{height: '50vh'}}
-        >
-             <div className="w-full flex justify-center pt-2 pb-1">
-                <div className="w-12 h-1.5 bg-white/20 rounded-full"></div>
-            </div>
+        <div className="glass-panel rounded-t-3xl pt-2 pb-8 flex flex-col shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
             <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col h-full">
-                <div className="flex-1 overflow-y-auto no-scrollbar">
-                    <div className="px-5 py-3">
-                        <RadioGroup defaultValue="now" className="flex h-10 w-full items-center justify-center rounded-lg bg-black/40 p-1 mb-4">
-                            <Label className="flex cursor-pointer h-full grow items-center justify-center overflow-hidden rounded-md px-2 has-[:checked]:bg-primary has-[:checked]:shadow-md has-[:checked]:text-white text-gray-400 text-xs font-bold tracking-wide uppercase transition-all duration-200">
-                                Ride Now
-                                <RadioGroupItem value="now" className="sr-only"/>
-                            </Label>
-                            <Label className="flex cursor-pointer h-full grow items-center justify-center overflow-hidden rounded-md px-2 has-[:checked]:bg-primary has-[:checked]:shadow-md has-[:checked]:text-white text-gray-400 text-xs font-bold tracking-wide uppercase transition-all duration-200">
-                                Schedule
-                                <RadioGroupItem value="schedule" className="sr-only"/>
-                            </Label>
-                        </RadioGroup>
-                         <div className="flex flex-col gap-3 relative">
-                            <div className="absolute left-[22px] top-6 bottom-6 w-0.5 border-l-2 border-dotted border-gray-600 z-0"></div>
-                            <div className="flex items-center gap-3 relative z-10">
-                                <div className="size-6 rounded-full bg-primary/20 border border-primary text-primary flex items-center justify-center shrink-0"><LocateFixed className="h-3 w-3"/></div>
-                                <Autocomplete onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)} onPlaceChanged={() => pickupAutocomplete && form.setValue('pickupLocation', pickupAutocomplete.getPlace().formatted_address || '')} bounds={autocompleteBounds}>
-                                    <FormField control={form.control} name="pickupLocation" render={({ field }) => (
-                                        <FormControl>
-                                            <Input className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-black/40 h-12 placeholder:text-gray-500 px-4 text-sm font-medium" {...field} />
-                                        </FormControl>
-                                    )} />
-                                </Autocomplete>
-                            </div>
-                            <div className="flex items-center gap-3 relative z-10">
-                                <div className="size-6 rounded-full bg-white text-black flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(255,255,255,0.5)]"><MapPin className="h-4 w-4" /></div>
-                                 <Autocomplete onLoad={(autocomplete) => setDropoffAutocomplete(autocomplete)} onPlaceChanged={() => dropoffAutocomplete && form.setValue('dropoffLocation', dropoffAutocomplete.getPlace().formatted_address || '')} bounds={autocompleteBounds}>
-                                    <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
-                                        <FormControl>
-                                            <Input autoFocus className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-surface-dark h-12 placeholder:text-gray-500 px-4 text-sm font-medium" placeholder="Where to?" {...field} />
-                                        </FormControl>
-                                    )} />
-                                </Autocomplete>
-                            </div>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col">
+                <div className="px-5 py-3">
+                    <div className="flex flex-col gap-3 relative">
+                        <div className="absolute left-[11px] top-6 bottom-6 w-0.5 border-l-2 border-dotted border-gray-600 z-0"></div>
+                        <div className="flex items-center gap-3 relative z-10">
+                            <div className="size-6 rounded-full bg-primary/20 border border-primary text-primary flex items-center justify-center shrink-0"><LocateFixed className="h-3 w-3"/></div>
+                            <Autocomplete onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)} onPlaceChanged={() => pickupAutocomplete && form.setValue('pickupLocation', pickupAutocomplete.getPlace().formatted_address || '')} bounds={autocompleteBounds}>
+                                <FormField control={form.control} name="pickupLocation" render={({ field }) => (
+                                    <FormControl>
+                                        <Input className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-black/40 h-12 placeholder:text-gray-500 px-4 text-sm font-medium" {...field} />
+                                    </FormControl>
+                                )} />
+                            </Autocomplete>
+                        </div>
+                        <div className="flex items-center gap-3 relative z-10">
+                            <div className="size-6 rounded-full bg-white text-black flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(255,255,255,0.5)]"><MapPin className="h-4 w-4" /></div>
+                             <Autocomplete onLoad={(autocomplete) => setDropoffAutocomplete(autocomplete)} onPlaceChanged={() => dropoffAutocomplete && form.setValue('dropoffLocation', dropoffAutocomplete.getPlace().formatted_address || '')} bounds={autocompleteBounds}>
+                                <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
+                                    <FormControl>
+                                        <Input autoFocus className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-surface-dark h-12 placeholder:text-gray-500 px-4 text-sm font-medium" placeholder="Where to?" {...field} />
+                                    </FormControl>
+                                )} />
+                            </Autocomplete>
                         </div>
                     </div>
-
-                    <div className="px-5 pt-2 pb-2 flex justify-between items-end">
-                        <h3 className="text-white/50 text-xs font-bold uppercase tracking-wider">Select Vehicle</h3>
-                        {duration && <span className="text-primary text-xs font-bold">{duration}</span>}
-                    </div>
-
-                    <Controller
-                        name="rideClass"
-                        control={form.control}
-                        render={({ field }) => (
-                        <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex flex-col gap-3 px-5">
-                           {rideClasses.map((ride, index) => {
-                                const rideImage = PlaceHolderImages.find(img => img.id === ride.imageId);
-                                const distanceInKm = distance ? parseFloat(distance.replace(/[^\\d.]/g, '')) : 0;
-                                const rideFare = distanceInKm > 0 ? Math.round(ride.pricePerKm * distanceInKm) : 0;
-                                
-                                return (
-                                    <FormItem key={ride.id}>
-                                         <FormControl>
-                                             <RadioGroupItem value={ride.id} className="sr-only"/>
-                                         </FormControl>
-                                         <Label className={cn("relative group rounded-xl border-2 transition-all cursor-pointer", field.value === ride.id ? "bg-surface-card/40 border-primary shadow-[0_0_15px_rgba(242,13,13,0.15)]" : "bg-surface-card/40 border-white/5 hover:bg-surface-card hover:border-white/10")}>
-                                            {ride.popular && (
-                                                 <div className="absolute top-0 right-0 bg-primary px-2 py-0.5 rounded-bl-lg">
-                                                    <p className="text-[10px] font-bold text-white uppercase tracking-wide">Best Value</p>
-                                                </div>
-                                            )}
-                                            <div className="flex items-center gap-4 px-4 py-3 justify-between">
-                                                <div className="flex items-center gap-4">
-                                                    <div className="relative h-14 w-20 flex-shrink-0">
-                                                        {rideImage && <div className="absolute inset-0 bg-contain bg-no-repeat bg-center" style={{backgroundImage: `url(${rideImage.imageUrl})`}}></div>}
-                                                    </div>
-                                                    <div className="flex flex-col justify-center">
-                                                        <p className="text-white text-lg font-bold leading-tight">{ride.name}</p>
-                                                        <div className="flex items-center gap-1.5 mt-1">
-                                                            <UserIcon className="text-white/50 h-3 w-3"/>
-                                                            <p className="text-white/70 text-xs font-medium">{ride.seats}</p>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <div className="shrink-0 flex flex-col items-end">
-                                                    <p className="text-white text-lg font-bold">₣{rideFare > 0 ? rideFare.toLocaleString() : '...'}</p>
-                                                </div>
-                                            </div>
-                                        </Label>
-                                    </FormItem>
-                                )
-                            })}
-                        </RadioGroup>
-                    )}/>
                 </div>
-                <div className="mt-auto px-5 pb-safe">
+
+                 <div className="mt-auto px-5 pb-safe">
                     <div className="flex items-center justify-between mb-4 px-1">
                         <Controller
                             name="paymentMethod"
@@ -463,33 +343,44 @@ function RidePageContent() {
                             </RadioGroup>
                             )}
                         />
-                        <div className="flex items-center gap-2 text-primary cursor-pointer hover:underline">
-                            <span className="text-xs font-bold uppercase tracking-wide">Promo Code</span>
-                        </div>
+                         <Dialog>
+                            <DialogTrigger asChild>
+                                <div className="flex items-center gap-2 text-primary cursor-pointer hover:underline">
+                                    <span className="text-xs font-bold uppercase tracking-wide">Promo Code</span>
+                                </div>
+                            </DialogTrigger>
+                            <DialogContent>
+                                <DialogHeader>
+                                    <DialogTitle>Enter Promo Code</DialogTitle>
+                                    <DialogDescription>
+                                        Enter a valid promo code to get a discount on your ride.
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <div className="flex items-center space-x-2">
+                                    <Input
+                                        value={promoCode}
+                                        onChange={(e) => setPromoCode(e.target.value)}
+                                        placeholder="e.g. EATALYFT25"
+                                        className="uppercase"
+                                    />
+                                    <Button type="button" onClick={handleApplyPromo}>Apply</Button>
+                                </div>
+                                {promoError && <p className="text-sm text-destructive">{promoError}</p>}
+                                {appliedPromo && <p className="text-sm text-green-500">Code applied! You get {appliedPromo.discount * 100}% off.</p>}
+                            </DialogContent>
+                        </Dialog>
                     </div>
-                     <div ref={sliderContainerRef} className="relative w-full h-14 bg-black/30 rounded-full flex items-center p-1 my-4 border border-white/10">
-                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                            <span className={cn("text-sm font-bold text-white/50 tracking-widest uppercase transition-opacity", sliderValue > 5 && 'opacity-0')}>
-                                SLIDE TO CONFIRM
-                            </span>
+                    
+                    <Button onClick={onSubmit} className="relative w-full overflow-hidden rounded-xl bg-primary py-4 group active:scale-[0.98] transition-all shadow-neon h-16">
+                      <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-500 bg-gradient-to-r from-transparent via-white/20 to-transparent"></div>
+                      <div className="relative flex items-center justify-between w-full px-4">
+                        <span className="text-white text-lg font-bold tracking-wide">CONFIRM RIDE</span>
+                        <div className="flex items-center gap-2">
+                           {appliedPromo && baseFare > 0 && <span className="text-white/70 text-lg font-bold line-through">₣{baseFare.toLocaleString()}</span>}
+                           <span className="text-white text-lg font-bold">₣{finalFare > 0 ? finalFare.toLocaleString() : '...'}</span>
                         </div>
-                        <div className="absolute inset-0 rounded-full overflow-hidden">
-                           <div className="h-full bg-primary/70 transition-all" style={{ width: `${sliderValue}%`}}></div>
-                        </div>
-                        {isClient && sliderContainerRef.current && (
-                        <div
-                            className="absolute inset-y-1 left-1 size-12 bg-white rounded-full flex items-center justify-center shadow-lg transition-transform"
-                            style={{
-                                transform: `translateX(${
-                                (sliderValue / 100) *
-                                (sliderContainerRef.current.offsetWidth - 56)
-                                }px)`,
-                            }}
-                            >
-                            <ArrowRight className="text-primary h-6 w-6" />
-                        </div>
-                        )}
-                    </div>
+                      </div>
+                    </Button>
                  </div>
             </form>
             </Form>
