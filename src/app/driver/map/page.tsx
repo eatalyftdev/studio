@@ -71,21 +71,21 @@ function DriverMapPageContent() {
             {/* Header UI */}
             <div className="relative z-30 flex flex-col w-full pt-12 px-4 pointer-events-none">
                 <div className="flex items-center justify-between pointer-events-auto mb-4">
-                    <div className="flex items-center gap-3 bg-background-dark/80 backdrop-blur-md p-1.5 pr-4 rounded-full border border-white/5 shadow-lg">
-                        <Avatar className="h-10 w-10 border border-gray-600">
+                    <div className="flex items-center gap-3 bg-[#231010]/90 backdrop-blur-md p-1.5 pr-4 rounded-full border border-[#683131]/30 shadow-lg">
+                        <Avatar className="h-10 w-10 border-2 border-primary">
                              <AvatarImage src={driverPortrait?.imageUrl || user?.photoURL || ''} alt="Driver" />
                             <AvatarFallback>{user?.displayName?.[0]}</AvatarFallback>
                         </Avatar>
                         <div className="flex flex-col">
-                            <span className="text-xs text-gray-400 font-medium">Driver</span>
+                            <span className="text-xs text-[#cb9090] font-medium">Driver</span>
                             <span className="text-sm font-bold leading-none">{user?.displayName?.split(' ')[0] || 'Driver'}</span>
                         </div>
                     </div>
                     <div className="flex gap-2">
-                        <Button variant="ghost" size="icon" className="bg-background-dark/80 backdrop-blur-md border border-white/5 shadow-lg text-white rounded-full">
+                        <Button variant="ghost" size="icon" className="bg-[#231010]/90 backdrop-blur-md border border-[#683131]/30 shadow-lg text-white rounded-full">
                             <Search className="h-5 w-5"/>
                         </Button>
-                         <Button variant="ghost" size="icon" className="bg-background-dark/80 backdrop-blur-md border border-white/5 shadow-lg text-white rounded-full">
+                         <Button variant="ghost" size="icon" className="bg-[#231010]/90 backdrop-blur-md border border-[#683131]/30 shadow-lg text-white rounded-full">
                             <Settings className="h-5 w-5"/>
                         </Button>
                     </div>
@@ -108,19 +108,8 @@ function DriverMapPageContent() {
 
             {/* Side Controls */}
             <div className="absolute right-4 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-3 pointer-events-auto">
-                <Button size="icon" variant="secondary" className="w-11 h-11 rounded-xl bg-background-card border border-white/10 shadow-lg text-white hover:bg-white/5 active:scale-95 transition">
-                    <Layers/>
-                </Button>
-                <div className="flex flex-col rounded-xl bg-background-card border border-white/10 shadow-lg overflow-hidden">
-                    <Button size="icon" variant="ghost" className="w-11 h-11 rounded-none text-white hover:bg-white/5 active:bg-primary/20 transition border-b border-white/5">
-                        <Plus />
-                    </Button>
-                    <Button size="icon" variant="ghost" className="w-11 h-11 rounded-none text-white hover:bg-white/5 active:bg-primary/20 transition">
-                        <Minus />
-                    </Button>
-                </div>
-                <Button size="icon" className="w-11 h-11 rounded-xl bg-primary text-white shadow-neon active:scale-95 transition">
-                    <LocateFixed/>
+                 <Button onClick={handleLocateMe} variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-surface-dark text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-white/5">
+                    <LocateFixed />
                 </Button>
             </div>
              <div className="absolute left-4 top-40 z-30 flex flex-col gap-3 pointer-events-auto items-start">
