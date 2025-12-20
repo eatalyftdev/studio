@@ -152,7 +152,7 @@ function RidePageContent() {
   const dropoffValue = form.watch('dropoffLocation');
 
   const calculateRoute = async () => {
-    if (!pickupValue || !dropoffValue || pickupValue === 'Locating...' || pickupValue === 'Current Location' || dropoffValue === '' || !window.google) {
+    if (!pickupValue || !dropoffValue || pickupValue.includes('Locating...') || pickupValue.includes('Current Location') || dropoffValue === '' || !window.google) {
         setDirectionsResponse(null);
         setDistance('');
         setDuration('');
@@ -184,7 +184,7 @@ function RidePageContent() {
   
   useEffect(() => {
     const handler = setTimeout(() => {
-        if (pickupValue && dropoffValue && pickupValue !== 'Locating...' && pickupValue !== 'Current Location') {
+        if (pickupValue && dropoffValue && !pickupValue.includes('Locating...') && !pickupValue.includes('Current Location')) {
             calculateRoute();
         }
     }, 500); // Debounce API calls
@@ -206,7 +206,7 @@ function RidePageContent() {
   const onSubmit = async () => {
     const data = form.getValues();
     if (loading) return;
-    if (!distance || distanceInKm <= 0 || !data.pickupLocation || !data.dropoffLocation || data.pickupLocation === 'Locating...' || data.pickupLocation === 'Current Location' ) {
+    if (!distance || distanceInKm <= 0 || !data.pickupLocation || !data.dropoffLocation || data.pickupLocation.includes('Locating...') || data.pickupLocation.includes('Current Location') ) {
       toast({ variant: 'destructive', title: 'Please set a valid pickup and dropoff location.' });
       return;
     }
@@ -234,7 +234,7 @@ function RidePageContent() {
       };
       await setDoc(chatRef, chatData);
       
-      // Then create the ride request document
+      // Then create the ride request document in the user's subcollection
       const newRideRef = doc(collection(firestore, `users/${user.uid}/rides`));
   
       const rideData = {
@@ -261,7 +261,6 @@ function RidePageContent() {
     } catch (error) {
       console.error('Error requesting ride:', error);
       toast({ variant: 'destructive', title: 'Request Failed', description: 'Could not request a ride at this time.' });
-    } finally {
       setLoading(false);
     }
   };
