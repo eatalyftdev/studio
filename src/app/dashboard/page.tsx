@@ -19,11 +19,12 @@ import { useFCM } from '@/hooks/useFCM';
 import { useDoc } from '@/firebase';
 
 type UserProfile = {
-  wallet: {
-    balance: number;
-    points: number;
-  };
   role?: string;
+};
+
+type Wallet = {
+  balance: number;
+  points: number;
 };
 
 export default function DashboardPage() {
@@ -38,7 +39,13 @@ export default function DashboardPage() {
     return doc(firestore, 'users', user.uid);
   }, [firestore, user]);
 
+  const walletRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'wallets', user.uid);
+  }, [firestore, user]);
+
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+  const { data: wallet, isLoading: isWalletLoading } = useDoc<Wallet>(walletRef);
 
   useEffect(() => {
     if (isUserLoading || isProfileLoading) {
@@ -89,7 +96,7 @@ export default function DashboardPage() {
   }, [user, userProfile, isUserLoading, isProfileLoading, userError, router]);
 
 
-  if (isUserLoading || isProfileLoading || !user || !userProfile) {
+  if (isUserLoading || isProfileLoading || isWalletLoading || !user || !userProfile) {
     return <LoadingSpinner />;
   }
 
@@ -107,7 +114,7 @@ export default function DashboardPage() {
                     <p className="text-lg text-muted-foreground italic">"{welcomeQuote}"</p>
                 </div>
             )}
-            <WalletCard walletBalance={userProfile.wallet?.balance} points={userProfile.wallet?.points} />
+            <WalletCard walletBalance={wallet?.balance} points={wallet?.points} />
             <QuickAccess />
             <PromoBanner />
             <RecentActivity />
