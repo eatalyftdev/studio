@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -5,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { collection, doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, setDoc, getDocs, query, where } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -158,61 +159,88 @@ function RidePageContent() {
 
   const onSubmit = async () => {
     const data = form.getValues();
-    if(loading) return;
+    if (loading) return;
     if (!distance) {
-        toast({ variant: 'destructive', title: 'Please set a valid pickup and dropoff location.' });
-        return;
+      toast({ variant: 'destructive', title: 'Please set a valid pickup and dropoff location.' });
+      return;
     }
-
+  
     setLoading(true);
-
+  
     if (!firestore || !user) {
       toast({ variant: 'destructive', title: 'Authentication error.' });
       setLoading(false);
       return;
     }
-
-    const chatRef = doc(collection(firestore, 'chats'));
-    const chatData = {
+  
+    try {
+      // Check for available drivers
+      const driversQuery = query(collection(firestore, 'drivers'));
+      const driversSnapshot = await getDocs(driversQuery);
+  
+      if (driversSnapshot.empty) {
+        toast({ variant: 'destructive', title: 'Ride cannot be processed', description: 'There are no registered drivers.' });
+        setLoading(false);
+        return;
+      }
+  
+      const onlineDriversQuery = query(collection(firestore, 'drivers'), where('status', '==', 'online'));
+      const onlineDriversSnapshot = await getDocs(onlineDriversQuery);
+  
+      if (onlineDriversSnapshot.empty) {
+        toast({ variant: 'destructive', title: 'No Drivers Available', description: 'There are no drivers online at the moment.' });
+        setLoading(false);
+        return;
+      }
+  
+      // If drivers are available, proceed to create the ride request
+      const chatRef = doc(collection(firestore, 'chats'));
+      const chatData = {
         id: chatRef.id,
         participants: {
-            [user.uid]: {
-                name: user.displayName || 'User',
-                avatarUrl: user.photoURL || '',
-            },
+          [user.uid]: {
+            name: user.displayName || 'User',
+            avatarUrl: user.photoURL || '',
+          },
         },
         lastMessage: null,
-    };
-    await setDoc(chatRef, chatData);
-
-    const newRideRef = doc(collection(firestore, 'rides'));
-
-    const rideData = {
-      id: newRideRef.id,
-      userId: user.uid,
-      driverId: null,
-      pickupLocation: data.pickupLocation,
-      dropoffLocation: data.dropoffLocation,
-      fare: finalFare,
-      distance: distanceInKm,
-      duration: duration ? parseInt(duration) : 0,
-      status: 'requested',
-      rideClass: 'eata-x',
-      paymentMethod: data.paymentMethod,
-      promoCode: appliedPromo?.code,
-      createdAt: serverTimestamp(),
-      chatId: chatRef.id,
-    };
-
-    addDocumentNonBlocking(newRideRef, rideData);
-
-    toast({
-      title: 'Ride Requested!',
-      description: 'We are looking for a driver for you.',
-    });
-
-    setLoading(false);
-    router.push(`/ride/${newRideRef.id}`); 
+      };
+      await setDoc(chatRef, chatData);
+  
+      const newRideRef = doc(collection(firestore, 'rides'));
+  
+      const rideData = {
+        id: newRideRef.id,
+        userId: user.uid,
+        driverId: null, // Driver will be assigned by a backend process
+        pickupLocation: data.pickupLocation,
+        dropoffLocation: data.dropoffLocation,
+        fare: finalFare,
+        distance: distanceInKm,
+        duration: duration ? parseInt(duration) : 0,
+        status: 'requested',
+        rideClass: 'eata-x',
+        paymentMethod: data.paymentMethod,
+        promoCode: appliedPromo?.code,
+        createdAt: serverTimestamp(),
+        chatId: chatRef.id,
+      };
+  
+      await addDocumentNonBlocking(newRideRef, rideData);
+  
+      toast({
+        title: 'Ride Requested!',
+        description: 'We are looking for a driver for you.',
+      });
+  
+      router.push(`/ride/${newRideRef.id}`);
+  
+    } catch (error) {
+      console.error('Error requesting ride:', error);
+      toast({ variant: 'destructive', title: 'Request Failed', description: 'Could not request a ride at this time.' });
+    } finally {
+      setLoading(false);
+    }
   };
   
   const handleApplyPromo = () => {
@@ -384,14 +412,14 @@ function RidePageContent() {
                         </Dialog>
                     </div>
                     
-                    <Button onClick={onSubmit} className="relative w-full overflow-hidden rounded-xl bg-primary py-4 group active:scale-[0.98] transition-all shadow-neon h-16">
+                    <Button type="submit" disabled={loading} className="relative w-full overflow-hidden rounded-xl bg-primary py-4 group active:scale-[0.98] transition-all shadow-neon h-16">
                       <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-500 bg-gradient-to-r from-transparent via-white/20 to-transparent"></div>
                       <div className="relative flex items-center justify-between w-full px-4">
-                        <span className="text-white text-lg font-bold tracking-wide">CONFIRM RIDE</span>
+                        <span className="text-white text-lg font-bold tracking-wide">{loading ? 'Requesting...' : 'Confirm Ride'}</span>
                         <div className="flex items-center gap-2">
                            {appliedPromo && baseFare > 0 && <span className="text-white/70 text-lg font-bold line-through">₣{baseFare.toLocaleString()}</span>}
                            <span className="text-white text-lg font-bold">
-                            {finalFare > 0 ? `₣${finalFare.toLocaleString()}` : '...'}
+                            {finalFare > 0 ? `₣${finalFare.toLocaleString()}` : (distance ? 'Calculating...' : '...')}
                            </span>
                         </div>
                       </div>
@@ -436,3 +464,4 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
+
