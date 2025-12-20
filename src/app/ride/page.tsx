@@ -96,6 +96,7 @@ function RidePageContent() {
 
   const pickupInputRef = useRef<HTMLInputElement>(null);
   const dropoffInputRef = useRef<HTMLInputElement>(null);
+  const sliderContainerRef = useRef<HTMLDivElement>(null);
 
 
   const form = useForm<RideFormValue>({
@@ -411,7 +412,7 @@ function RidePageContent() {
                             <button type='button' className="text-primary text-xs font-bold uppercase tracking-wide">Change</button>
                         </div>
                         
-                         <div className="relative w-full h-14 bg-black/20 rounded-full overflow-hidden border border-white/10 group">
+                         <div ref={sliderContainerRef} className="relative w-full h-14 bg-black/20 rounded-full overflow-hidden border border-white/10 group">
                             <Slider
                                 value={[sliderValue]}
                                 onValueChange={(value) => setSliderValue(value[0])}
@@ -432,7 +433,7 @@ function RidePageContent() {
                                 style={{ width: `${sliderValue}%` }}
                             >
                             </div>
-                             <div className="absolute inset-y-1 left-1 size-12 bg-white rounded-full flex items-center justify-center shadow-lg transition-transform" style={{ transform: `translateX(${sliderValue / 100 * (form.control._formRef.current?.offsetWidth - 56)}px)` }}>
+                             <div className="absolute inset-y-1 left-1 size-12 bg-white rounded-full flex items-center justify-center shadow-lg transition-transform" style={{ transform: `translateX(${sliderValue / 100 * ((sliderContainerRef.current?.offsetWidth ?? 0) - 56)}px)` }}>
                                 <ArrowRight className="text-primary h-6 w-6" />
                             </div>
                         </div>
@@ -477,4 +478,3 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
-
