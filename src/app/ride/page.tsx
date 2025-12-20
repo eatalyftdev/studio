@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -5,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,27 @@ import {
   Home,
   Briefcase,
   Plus,
+  Rocket,
+  Bike,
+  Zap,
+  ChevronDown,
+  LocateFixed,
+  History,
+  ShieldCheck,
+  Package,
+  Package2,
+  Mail,
+  Shield,
+  Smartphone,
+  Pin,
+  Building,
+  KeyRound,
+  BedDouble,
+  Ticket,
+  Sparkles,
+  Wrench,
+  Bus,
+  Utensils,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -55,16 +77,16 @@ const formSchema = z.object({
 type RideFormValue = z.infer<typeof formSchema>;
 
 const rideClasses = [
-    { id: 'eata-x', name: 'Eco-Sport', pricePerKm: 600, icon: Car, imageId: 'vehicle-speedster', seats: '4', popular: true, description: "Best value & efficiency" },
-    { id: 'eata-luxe', name: 'Lux-Pod', pricePerKm: 1200, icon: Gem, imageId: 'vehicle-premium', seats: '2', description: "Premium comfort & style" },
-    { id: 'eata-van', name: 'V-Haul', pricePerKm: 800, icon: Truck, imageId: 'vehicle-cargo', seats: '6', description: "For groups & luggage" },
+    { id: 'eata-x', name: 'Speedster', pricePerKm: 600, icon: Rocket, imageId: 'vehicle-speedster', seats: '1 seat', popular: true },
+    { id: 'eata-eco', name: 'Eco-Pod', pricePerKm: 400, icon: Car, imageId: 'vehicle-ecopod', seats: '4 seats' },
+    { id: 'eata-van', name: 'V-Haul', pricePerKm: 800, icon: Truck, imageId: 'vehicle-cargo', seats: 'Large' },
 ];
 
 const paymentMethods = [
     { id: 'wallet', name: 'Wallet', icon: Wallet },
     { id: 'card', name: 'Card', icon: CreditCard },
     { id: 'cash', name: 'Cash', icon: CircleDollarSign },
-]
+];
 
 const mapOptions: google.maps.MapOptions = {
     disableDefaultUI: true,
@@ -265,7 +287,7 @@ function RidePageContent() {
   }
   
   return (
-    <div className="relative flex h-screen w-full flex-col max-w-md mx-auto">
+    <div className="relative flex h-screen w-full flex-col max-w-md mx-auto bg-background-dark text-white font-display">
       {/* Map Layer */}
       <div className="absolute inset-0 z-0">
            <GoogleMap
@@ -302,14 +324,14 @@ function RidePageContent() {
       <div className="relative z-10 flex flex-col flex-1">
         <header className="pt-12 px-4 pb-4">
           <div className="flex items-center justify-between mb-4">
-              <Button variant="ghost" size="icon" className="p-2 rounded-full bg-surface-card/80 backdrop-blur-md text-white border border-white/5 shadow-lg" onClick={() => router.back()}>
+              <Button variant="ghost" size="icon" className="p-2 rounded-full bg-surface-dark/80 backdrop-blur-md text-white border border-white/5 shadow-lg" onClick={() => router.back()}>
                 <ArrowLeft/>
               </Button>
               <div className="flex flex-col items-center">
                 <span className="text-xs font-bold text-primary tracking-widest uppercase">EATALYFT</span>
                 <span className="text-xs text-white/60">Good evening, {user.displayName?.split(' ')[0]}</span>
               </div>
-              <Button variant="ghost" size="icon" className="p-2 rounded-full bg-surface-card/80 backdrop-blur-md text-white border border-white/5 shadow-lg relative">
+              <Button variant="ghost" size="icon" className="p-2 rounded-full bg-surface-dark/80 backdrop-blur-md text-white border border-white/5 shadow-lg relative">
                 <Bell />
                 <span className="absolute top-2 right-2 w-2 h-2 bg-primary rounded-full"></span>
               </Button>
@@ -338,10 +360,10 @@ function RidePageContent() {
                             </Label>
                         </RadioGroup>
                          <div className="flex flex-col gap-3 relative">
-                            <div className="absolute left-[11px] top-6 bottom-6 w-0.5 border-l-2 border-dotted border-gray-600 z-0"></div>
+                            <div className="absolute left-[22px] top-6 bottom-6 w-0.5 border-l-2 border-dotted border-gray-600 z-0"></div>
                             <Autocomplete onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)} onPlaceChanged={() => pickupAutocomplete && form.setValue('pickupLocation', pickupAutocomplete.getPlace().formatted_address || '')} bounds={autocompleteBounds}>
                                 <div className="flex items-center gap-3 relative z-10">
-                                    <div className="size-6 rounded-full bg-primary/20 border border-primary text-primary flex items-center justify-center shrink-0"><Locate className="h-3 w-3"/></div>
+                                    <div className="size-6 rounded-full bg-primary/20 border border-primary text-primary flex items-center justify-center shrink-0"><LocateFixed className="h-3 w-3"/></div>
                                     <FormField control={form.control} name="pickupLocation" render={({ field }) => (
                                         <FormControl>
                                             <Input className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-black/40 h-12 placeholder:text-gray-500 px-4 text-sm font-medium" {...field} />
