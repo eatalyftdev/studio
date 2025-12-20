@@ -24,11 +24,12 @@ import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc, getDoc, serverTimestamp, updateDoc, query, collection, where } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, updateDoc, query, collection, where, orderBy, limit } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import { format, subDays, isToday } from 'date-fns';
 
 const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const vehicleImageRed = PlaceHolderImages.find(p => p.id === 'vehicle-image-red');
@@ -47,7 +48,7 @@ type DriverProfile = {
   photoUrl?: string;
 };
 
-type RideRequest = {
+type Ride = {
     id: string;
     userId: string;
     pickupLocation: string;
@@ -55,6 +56,10 @@ type RideRequest = {
     fare: number;
     userName?: string;
     userPhoto?: string;
+    status: 'requested' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
+    createdAt: {
+        toDate: () => Date;
+    };
 };
 
 
@@ -64,7 +69,7 @@ export default function DriverDashboardPage() {
     const router = useRouter();
     const { toast } = useToast();
     const [isDriver, setIsDriver] = React.useState<boolean | null>(null);
-    const [incomingRide, setIncomingRide] = useState<RideRequest | null>(null);
+    const [incomingRide, setIncomingRide] = useState<Ride | null>(null);
 
     const driverProfileRef = useMemoFirebase(() => {
         if (!firestore || !user) return null;
@@ -78,8 +83,15 @@ export default function DriverDashboardPage() {
         if (!firestore || !user) return null;
         return query(collection(firestore, 'rides'), where('driverId', '==', user.uid), where('status', '==', 'requested'));
     }, [firestore, user]);
+    
+    // Query for all rides for stats
+    const allRidesQuery = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return query(collection(firestore, 'rides'), where('driverId', '==', user.uid), orderBy('createdAt', 'desc'));
+    }, [firestore, user]);
 
-    const { data: rideRequests, isLoading: areRidesLoading } = useCollection<RideRequest>(rideRequestQuery);
+    const { data: rideRequests, isLoading: areRidesLoading } = useCollection<Ride>(rideRequestQuery);
+    const { data: allRides, isLoading: areAllRidesLoading } = useCollection<Ride>(allRidesQuery);
 
      useEffect(() => {
         const fetchRideDetails = async () => {
@@ -126,6 +138,47 @@ export default function DriverDashboardPage() {
 
     }, [user, isUserLoading, firestore, router]);
 
+    const { todaysEarnings, totalTrips, incomeTrendData, acceptanceRate } = useMemo(() => {
+        if (!allRides) {
+            return { todaysEarnings: 0, totalTrips: 0, incomeTrendData: [], acceptanceRate: 100 };
+        }
+
+        const completedRides = allRides.filter(r => r.status === 'completed' && r.createdAt?.toDate);
+        
+        const earnings = completedRides
+            .filter(r => isToday(r.createdAt.toDate()))
+            .reduce((sum, r) => sum + r.fare, 0);
+
+        const trips = completedRides.length;
+        
+        const salesByDay: { [key: string]: number } = {};
+        const daysToShow = 7;
+        for (let i = 0; i < daysToShow; i++) {
+            const date = subDays(new Date(), i);
+            salesByDay[format(date, 'eee')] = 0;
+        }
+
+        completedRides.forEach(ride => {
+            const rideDate = ride.createdAt.toDate();
+            if (rideDate >= subDays(new Date(), daysToShow - 1)) {
+                const dayKey = format(rideDate, 'eee');
+                salesByDay[dayKey] = (salesByDay[dayKey] || 0) + ride.fare;
+            }
+        });
+        
+        const trendData = Object.keys(salesByDay).map(day => ({
+            day,
+            uv: salesByDay[day]
+        })).reverse();
+        
+        return {
+            todaysEarnings: earnings,
+            totalTrips: trips,
+            incomeTrendData: trendData,
+            acceptanceRate: 98 // Static for now, as decline logic is not in place
+        };
+    }, [allRides]);
+
     const handleStatusChange = (isOnline: boolean) => {
         if (!driverProfileRef) return;
         const newStatus = isOnline ? 'online' : 'offline';
@@ -141,7 +194,7 @@ export default function DriverDashboardPage() {
         try {
             await updateDoc(rideRef, { status: 'accepted' });
             toast({ title: 'Ride Accepted!', description: "Navigating to map..."});
-            router.push(`/driver/map`); // Navigate to map with ride info
+            router.push(`/driver/map`);
         } catch (error) {
             toast({ title: 'Error', description: 'Could not accept ride.', variant: 'destructive'});
         }
@@ -151,21 +204,20 @@ export default function DriverDashboardPage() {
         if (!incomingRide || !firestore) return;
         const rideRef = doc(firestore, 'rides', incomingRide.id);
          try {
-            // Here you might set status to 'declined' or re-assign
             await updateDoc(rideRef, { status: 'requested', driverId: null });
             toast({ title: 'Ride Declined' });
-            setIncomingRide(null); // Clear from UI
+            setIncomingRide(null); 
         } catch (error) {
             toast({ title: 'Error', description: 'Could not decline ride.', variant: 'destructive'});
         }
     }
     
-    if (isUserLoading || isDriverLoading || isDriver === null || areRidesLoading) {
+    if (isUserLoading || isDriverLoading || isDriver === null || areRidesLoading || areAllRidesLoading) {
         return <LoadingSpinner />;
     }
     
     if (!driver || !isDriver) {
-        return <LoadingSpinner />; // Or redirect
+        return <LoadingSpinner />;
     }
 
   return (
@@ -181,7 +233,7 @@ export default function DriverDashboardPage() {
           </div>
           <div className="flex flex-col">
             <h2 className="text-lg font-bold leading-tight tracking-tight">Hello, {driver.firstName}</h2>
-            <span className="text-xs text-white/60 font-medium">Pro Driver • {driver.rating} <Star className="text-yellow-500 text-[10px] align-middle inline-block fill-current" /></span>
+            <span className="text-xs text-white/60 font-medium">Pro Driver • {driver.rating.toFixed(1)} <Star className="text-yellow-500 text-[10px] align-middle inline-block fill-current" /></span>
           </div>
         </div>
         <div className="flex items-center justify-end">
@@ -269,7 +321,7 @@ export default function DriverDashboardPage() {
                 <div className="flex justify-between items-end">
                     <div>
                         <p className="text-white/60 text-sm font-medium">Today's Earnings</p>
-                        <p className="text-white tracking-tight text-3xl font-bold mt-1">₣14,250</p>
+                        <p className="text-white tracking-tight text-3xl font-bold mt-1">₣{todaysEarnings.toLocaleString()}</p>
                     </div>
                     <div className="flex items-center gap-1 bg-green-500/10 px-2 py-1 rounded text-green-400 text-sm font-bold">
                         <TrendingUp className="text-sm" />
@@ -278,7 +330,7 @@ export default function DriverDashboardPage() {
                 </div>
                 <div className="w-full h-[120px] mt-4">
                     <ResponsiveContainer width="100%" height="100%">
-                       <AreaChart data={[{name: 'Page A', uv: 400, pv: 2400, amt: 2400},{name: 'Page B', uv: 300, pv: 4567, amt: 2400},{name: 'Page C', uv: 200, pv: 1398, amt: 2400},{name: 'Page D', uv: 500, pv: 9800, amt: 2400},{name: 'Page E', uv: 189, pv: 4800, amt: 2400}]} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
+                       <AreaChart data={incomeTrendData} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
                             <defs>
                                 <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
                                     <stop offset="0%" stopColor="#f20d0d" stopOpacity={0.3} />
@@ -290,7 +342,7 @@ export default function DriverDashboardPage() {
                     </ResponsiveContainer>
                 </div>
                 <div className="flex justify-between text-xs text-white/30 font-medium mt-2">
-                    <span>8 AM</span><span>10 AM</span><span>12 PM</span><span>2 PM</span><span>4 PM</span>
+                    {incomeTrendData.map(d => <span key={d.day}>{d.day}</span>)}
                 </div>
             </div>
         </div>
@@ -299,17 +351,17 @@ export default function DriverDashboardPage() {
             <div className="grid grid-cols-2 gap-3">
                 <div className="bg-surface-highlight/40 rounded-xl p-4 flex flex-col items-center justify-center text-center">
                     <div className="bg-yellow-500/20 p-2 rounded-full mb-2 text-yellow-500"><Star/></div>
-                    <p className="text-xl font-bold text-white">4.95</p>
+                    <p className="text-xl font-bold text-white">{driver.rating.toFixed(2)}</p>
                     <p className="text-xs text-white/50 uppercase tracking-wide">Rating</p>
                 </div>
                 <div className="bg-surface-highlight/40 rounded-xl p-4 flex flex-col items-center justify-center text-center">
                     <div className="bg-green-500/20 p-2 rounded-full mb-2 text-green-500"><CheckCircle/></div>
-                    <p className="text-xl font-bold text-white">98%</p>
+                    <p className="text-xl font-bold text-white">{acceptanceRate}%</p>
                     <p className="text-xs text-white/50 uppercase tracking-wide">Acceptance</p>
                 </div>
                 <div className="bg-surface-highlight/40 rounded-xl p-4 flex flex-col items-center justify-center text-center">
                     <div className="bg-blue-500/20 p-2 rounded-full mb-2 text-blue-500"><Car/></div>
-                    <p className="text-xl font-bold text-white">1,240</p>
+                    <p className="text-xl font-bold text-white">{totalTrips}</p>
                     <p className="text-xs text-white/50 uppercase tracking-wide">Total Trips</p>
                 </div>
                 <div className="bg-surface-highlight/40 rounded-xl p-4 flex flex-col items-center justify-center text-center">
