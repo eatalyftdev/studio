@@ -33,6 +33,7 @@ import { Label } from '@/components/ui/label';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { sendNewRideNotification } from '@/ai/flows/new-ride-flow';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
@@ -273,6 +274,9 @@ function RidePageContent() {
       batch.set(newRideRef, cleanRideData);
 
       await batch.commit();
+
+      // Send notification to available drivers in the background
+      sendNewRideNotification({ rideId: newRideRef.id }).catch(console.error);
   
       router.push(`/ride/${newRideRef.id}`);
   
