@@ -167,6 +167,7 @@ function RidePageContent() {
       return;
     }
 
+
     if (!window.google) return;
     
     const directionsService = new window.google.maps.DirectionsService();
@@ -187,10 +188,7 @@ function RidePageContent() {
             setDropoffPosition({ lat: route.end_location.lat(), lng: route.end_location.lng() });
           }
         } else {
-            console.error("Directions failed", status, {
-                pickupPosition,
-                dropoffPosition,
-              });
+            console.error("Directions failed", status, { origin, destination });
         }
       }
     );
@@ -263,7 +261,7 @@ function RidePageContent() {
         status: 'requested',
         rideClass: 'eata-x',
         paymentMethod: data.paymentMethod,
-        promoCode: appliedPromo?.code || null,
+        promoCode: appliedPromo?.code,
         createdAt: serverTimestamp(),
         chatId: chatRef.id,
       };
