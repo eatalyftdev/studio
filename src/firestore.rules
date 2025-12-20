@@ -69,7 +69,7 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
-      allow create: if request.auth.uid == userId; // Allow user to create their own document
+      allow create: if request.auth.uid == userId;
       allow update: if isOwner(userId) && !('role' in request.resource.data);
       allow delete: if isOwner(userId) || isAdmin();
       
@@ -79,11 +79,13 @@ service cloud.firestore {
     }
     
     match /drivers/{driverId} {
-      allow read, create, update: if isOwner(driverId) || isAdmin();
+      allow read, update: if isOwner(driverId) || isAdmin();
+      allow create: if request.auth.uid == driverId || isAdmin();
     }
     
     match /agents/{agentId} {
-      allow read, create, update: if isOwner(agentId) || isAdmin();
+      allow read, update: if isOwner(agentId) || isAdmin();
+      allow create: if request.auth.uid == agentId || isAdmin();
     }
     
     match /vendors/{vendorId} {
