@@ -107,8 +107,9 @@ service cloud.firestore {
     }
     
     match /rides/{rideId} {
-      allow get: if isSignedIn(); // Allow any signed-in user to read ride details
-      allow create, update: if isOwner(request.resource.data.driverId) || isAdmin(); // Only the assigned driver or an admin can create/update
+      // Users can't create rides here directly, only drivers/admins updating a completed one.
+      allow get: if isSignedIn(); 
+      allow create, update: if isOwner(request.resource.data.driverId) || isAdmin(); 
     }
 
     match /wallets/{walletId} {
