@@ -68,6 +68,7 @@ function RidePageContent() {
   const { location } = useGeolocation();
   const [loading, setLoading] = useState(false);
   const [currentTime, setCurrentTime] = useState('');
+  const [greeting, setGreeting] = useState('Good evening');
   
   const [pickupAutocomplete, setPickupAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
   const [dropoffAutocomplete, setDropoffAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
@@ -91,10 +92,21 @@ function RidePageContent() {
   });
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-    }, 60000);
-    setCurrentTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    const updateTimeAndGreeting = () => {
+        const now = new Date();
+        const hour = now.getHours();
+        setCurrentTime(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+        if (hour < 12) {
+            setGreeting('Good morning');
+        } else if (hour < 18) {
+            setGreeting('Good afternoon');
+        } else {
+            setGreeting('Good evening');
+        }
+    }
+    
+    updateTimeAndGreeting();
+    const timer = setInterval(updateTimeAndGreeting, 60000);
     return () => clearInterval(timer);
   }, []);
 
@@ -314,18 +326,18 @@ function RidePageContent() {
       {/* UI Layer */}
       <div className="relative z-10 flex flex-col flex-1">
         <header className="pt-12 px-4 pb-4">
-          <div className="flex items-center justify-between mb-4">
-              <Button variant="ghost" size="icon" className="p-2 rounded-full bg-surface-dark/80 backdrop-blur-md text-white border border-white/5 shadow-lg" onClick={() => router.back()}>
-                <ArrowLeft/>
-              </Button>
-              <div className="flex flex-col items-center">
-                <span className="text-xs font-bold text-primary tracking-widest uppercase">EATALYFT</span>
-                <span className="text-xs text-white/60">Good evening, {user.displayName?.split(' ')[0]} - {currentTime}</span>
-              </div>
-              <Button variant="ghost" size="icon" className="p-2 rounded-full bg-surface-dark/80 backdrop-blur-md text-white border border-white/5 shadow-lg relative">
-                <Bell />
-                <span className="absolute top-2 right-2 w-2 h-2 bg-primary rounded-full"></span>
-              </Button>
+            <div className="flex items-center justify-between p-2 rounded-full bg-[#231010]/90 backdrop-blur-md shadow-lg border border-[#683131]/30">
+                <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white" onClick={() => router.back()}>
+                    <ArrowLeft />
+                </Button>
+                <div className="flex flex-col items-center">
+                    <span className="text-xs font-bold text-primary tracking-widest uppercase">LyftGo</span>
+                    <span className="text-xs text-white/60">{greeting}, enjoy the ride! - {currentTime}</span>
+                </div>
+                <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white relative">
+                    <Bell />
+                    <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-primary rounded-full"></span>
+                </Button>
             </div>
         </header>
 
@@ -472,3 +484,4 @@ export default function RidePage() {
   return <RidePageContent />;
 }
 
+    
