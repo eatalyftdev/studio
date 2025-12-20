@@ -374,9 +374,6 @@ function RidePageContent() {
             <Button variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-surface-dark text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-white/5">
                 <LocateFixed />
             </Button>
-            <Button variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-surface-dark text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-white/5">
-                <Layers />
-            </Button>
         </div>
 
         {/* Bottom Sheet */}
@@ -509,4 +506,3 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
-
