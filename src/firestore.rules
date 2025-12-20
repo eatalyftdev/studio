@@ -68,8 +68,8 @@ service cloud.firestore {
     ===================================================== */
 
     match /users/{userId} {
-      allow get: if isOwner(userId);
-      allow create: if isOwner(userId);
+      allow get: if isOwner(userId) || isAdmin();
+      allow create: if request.auth.uid == userId; // Allow user to create their own document
       allow update: if isOwner(userId) && !('role' in request.resource.data);
       allow delete: if isOwner(userId) || isAdmin();
       
