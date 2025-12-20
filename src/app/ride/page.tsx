@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -15,7 +14,7 @@ import { ArrowRight, User as UserIcon, CreditCard, Wallet, CircleDollarSign, Sea
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
-import { useLoadScript } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript } from '@react-google-maps/api';
 import { Label } from '@/components/ui/label';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -51,6 +50,92 @@ const savedPlaces = [
     { label: 'Saved', icon: Star, disabled: true },
 ]
 
+const mapOptions = {
+    disableDefaultUI: true,
+    zoomControl: false,
+    mapId: 'eatalyft_dark_map', // Use a custom map ID for styling
+    styles: [ // Dark mode styles
+        { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+        { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+        { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+        {
+            featureType: "administrative.locality",
+            elementType: "labels.text.fill",
+            stylers: [{ color: "#d59563" }],
+        },
+        {
+            featureType: "poi",
+            elementType: "labels.text.fill",
+            stylers: [{ color: "#d59563" }],
+        },
+        {
+            featureType: "poi.park",
+            elementType: "geometry",
+            stylers: [{ color: "#263c3f" }],
+        },
+        {
+            featureType: "poi.park",
+            elementType: "labels.text.fill",
+            stylers: [{ color: "#6b9a76" }],
+        },
+        {
+            featureType: "road",
+            elementType: "geometry",
+            stylers: [{ color: "#38414e" }],
+        },
+        {
+            featureType: "road",
+            elementType: "geometry.stroke",
+            stylers: [{ color: "#212a37" }],
+        },
+        {
+            featureType: "road",
+            elementType: "labels.text.fill",
+            stylers: [{ color: "#9ca5b3" }],
+        },
+        {
+            featureType: "road.highway",
+            elementType: "geometry",
+            stylers: [{ color: "#746855" }],
+        },
+        {
+            featureType: "road.highway",
+            elementType: "geometry.stroke",
+            stylers: [{ color: "#1f2835" }],
+        },
+        {
+            featureType: "road.highway",
+            elementType: "labels.text.fill",
+            stylers: [{ color: "#f3d19c" }],
+        },
+        {
+            featureType: "transit",
+            elementType: "geometry",
+            stylers: [{ color: "#2f3948" }],
+        },
+        {
+            featureType: "transit.station",
+            elementType: "labels.text.fill",
+            stylers: [{ color: "#d59563" }],
+        },
+        {
+            featureType: "water",
+            elementType: "geometry",
+            stylers: [{ color: "#17263c" }],
+        },
+        {
+            featureType: "water",
+            elementType: "labels.text.fill",
+            stylers: [{ color: "#515c6d" }],
+        },
+        {
+            featureType: "water",
+            elementType: "labels.text.stroke",
+            stylers: [{ color: "#17263c" }],
+        },
+    ]
+};
+
 function RidePageContent() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
@@ -60,12 +145,10 @@ function RidePageContent() {
   const [loading, setLoading] = useState(false);
   const [estimatedDistance, setEstimatedDistance] = useState(0);
 
-  const mapBgImage = PlaceHolderImages.find(img => img.id === 'map-background');
-
   const form = useForm<RideFormValue>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      pickupLocation: '',
+      pickupLocation: 'Current Location',
       dropoffLocation: '',
       rideClass: 'eata-x',
       paymentMethod: 'wallet',
@@ -80,13 +163,11 @@ function RidePageContent() {
   }, [isUserLoading, user, router]);
 
   useEffect(() => {
-    if (location && window.google) {
+    if (location && window.google && form.getValues('pickupLocation') === 'Current Location') {
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
           form.setValue('pickupLocation', results[0].formatted_address);
-        } else {
-          form.setValue('pickupLocation', 'Current Location');
         }
       });
     }
@@ -97,18 +178,13 @@ function RidePageContent() {
   const dropoffValue = form.watch('dropoffLocation');
 
   useEffect(() => {
-    if (pickupValue && dropoffValue && pickupValue !== 'Current Location' && dropoffValue !== '' && window.google) {
+    if (pickupValue && dropoffValue && pickupValue !== 'Current Location' && dropoffValue !== '' && window.google && window.google.maps && window.google.maps.places) {
       // Simulate distance calculation. In a real app, use the Distance Matrix API.
       setEstimatedDistance(Math.floor(Math.random() * (25 - 3) + 3));
     } else {
       setEstimatedDistance(0);
     }
   }, [pickupValue, dropoffValue]);
-
-  if (isUserLoading || !user) {
-    return <LoadingSpinner />;
-  }
-
     
   const onSubmit = async (data: RideFormValue) => {
     setLoading(true);
@@ -118,6 +194,12 @@ function RidePageContent() {
         toast({ variant: 'destructive', title: 'Invalid ride class' });
         setLoading(false);
         return;
+    }
+
+    if (!firestore || !user) {
+      toast({ variant: 'destructive', title: 'Authentication error.' });
+      setLoading(false);
+      return;
     }
 
     const fare = Math.round(selectedRide.pricePerKm * estimatedDistance);
@@ -131,13 +213,11 @@ function RidePageContent() {
                 name: user.displayName || 'User',
                 avatarUrl: user.photoURL || '',
             },
-            // Driver will be added when they accept
         },
         lastMessage: null,
     };
     await setDoc(chatRef, chatData);
 
-    // Then create ride, linking the chatId
     const ridesCollectionRef = collection(firestore, 'users', user.uid, 'rides');
     const newRideRef = doc(ridesCollectionRef);
 
@@ -152,10 +232,10 @@ function RidePageContent() {
       rideClass: data.rideClass,
       paymentMethod: data.paymentMethod,
       createdAt: serverTimestamp(),
-      chatId: chatRef.id, // Link to the created chat session
+      chatId: chatRef.id,
     };
 
-    await setDoc(newRideRef, rideData);
+    await addDocumentNonBlocking(newRideRef, rideData);
 
     toast({
       title: 'Ride Requested!',
@@ -163,27 +243,38 @@ function RidePageContent() {
     });
 
     setLoading(false);
-    // Redirect to the new ride status page
     router.push(`/ride/${newRideRef.id}`); 
   };
   
   const selectedRide = rideClasses.find(rc => rc.id === selectedRideClassId);
+  const center = useMemo(() => location ? { lat: location.latitude, lng: location.longitude } : { lat: 3.8480, lng: 11.5021 }, [location]);
+
+
+  if (isUserLoading || !user) {
+    return <LoadingSpinner />;
+  }
 
   return (
     <div className="bg-background-dark font-display text-white overflow-hidden h-screen w-full flex flex-col relative">
-        {mapBgImage && (
-             <div className="absolute inset-0 z-0 w-full h-full">
-                <div className="w-full h-full bg-cover bg-center opacity-60 mix-blend-overlay" style={{backgroundImage: `url("${mapBgImage.imageUrl}")`}} data-ai-hint={mapBgImage.imageHint}></div>
-                <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
-                    <div className="w-4 h-4 bg-primary rounded-full relative z-10 shadow-[0_0_20px_rgba(242,13,13,0.8)] border-2 border-white"></div>
-                    <div className="w-16 h-16 bg-primary/20 rounded-full absolute animate-ping"></div>
-                </div>
-             </div>
-        )}
+        <div className="absolute inset-0 z-0 w-full h-full">
+            <GoogleMap
+                mapContainerStyle={{ width: '100%', height: '100%' }}
+                center={center}
+                zoom={14}
+                options={mapOptions}
+            >
+                {location && (
+                    <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
+                        <div className="w-4 h-4 bg-primary rounded-full relative z-10 shadow-[0_0_20px_rgba(242,13,13,0.8)] border-2 border-white"></div>
+                        <div className="w-16 h-16 bg-primary/20 rounded-full absolute animate-ping"></div>
+                    </div>
+                )}
+            </GoogleMap>
+        </div>
 
         <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col h-full">
-            <div className="relative z-10 flex flex-col w-full px-4 pt-12 pb-4 pointer-events-auto">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="relative z-10 flex flex-col h-full pointer-events-none">
+            <div className="flex flex-col w-full px-4 pt-12 pb-4 pointer-events-auto">
                 <div className="shadow-2xl shadow-black/50">
                      <div className="bg-surface-dark/90 backdrop-blur-md border border-white/10 rounded-full p-1.5 flex items-center gap-3 pr-4">
                         <div className="bg-surface-card w-10 h-10 rounded-full flex items-center justify-center shrink-0 ml-1">
@@ -217,7 +308,7 @@ function RidePageContent() {
                 </div>
             </div>
 
-            <div className="absolute right-4 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-3 pointer-events-auto">
+            <div className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-3 pointer-events-auto">
                 <Button type="button" variant="ghost" className="flex items-center justify-center w-10 h-10 bg-surface-dark/90 backdrop-blur rounded-lg text-white shadow-lg border border-white/10 active:scale-95 transition-transform">
                     <Locate />
                 </Button>
@@ -231,7 +322,7 @@ function RidePageContent() {
                 </div>
             </div>
             
-            <div className="flex-1 pointer-events-none"></div>
+            <div className="flex-1"></div>
 
             <div className="absolute bottom-0 left-0 w-full z-20 flex flex-col pointer-events-auto">
                 <div className="flex gap-3 px-4 pb-4 overflow-x-auto no-scrollbar">
@@ -276,7 +367,7 @@ function RidePageContent() {
                                                 </div>
                                             )}
                                             <div className="h-16 w-full mb-2 flex items-center justify-center">
-                                                {rideImage && <img alt={ride.name} className="object-contain drop-shadow-xl" src={rideImage.imageUrl} data-ai-hint={rideImage.imageHint} />}
+                                                {rideImage && <Image alt={ride.name} width={120} height={60} className="object-contain drop-shadow-xl" src={rideImage.imageUrl} data-ai-hint={rideImage.imageHint} />}
                                             </div>
                                             <div className="mt-auto">
                                                 <div className="flex justify-between items-center">
@@ -284,7 +375,7 @@ function RidePageContent() {
                                                      {field.value === ride.id && <Check className="text-primary h-5 w-5"/>}
                                                 </div>
                                                 <p className="text-xs text-gray-300 mb-2">{ride.time} min • {ride.seats} seats</p>
-                                                <p className="font-bold text-white text-xl">₣{rideFare.toFixed(2)}</p>
+                                                <p className="font-bold text-white text-xl">₣{rideFare > 0 ? rideFare.toFixed(2) : '---'}</p>
                                             </div>
                                         </Label>
                                     </FormItem>
@@ -329,7 +420,8 @@ export default function RidePage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const { isLoaded, loadError } = useLoadScript({
       googleMapsApiKey: apiKey ?? '',
-      libraries
+      libraries,
+      mapIds: ['eatalyft_dark_map']
   });
 
   if (loadError) {

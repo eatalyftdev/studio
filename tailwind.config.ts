@@ -1,4 +1,3 @@
-
 import type {Config} from 'tailwindcss';
 
 export default {
@@ -18,7 +17,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ["Manrope", "sans-serif"],
+        display: ["Space Grotesk", "sans-serif"],
         body: ["Noto Sans", "sans-serif"],
         code: ['monospace'],
       },
@@ -68,6 +67,7 @@ export default {
         "surface-highlight": "hsl(var(--surface-highlight))",
         "card-dark": "#2d1b1b",
         "card-border": "#492222",
+        "surface-card": "#1f1f1f",
       },
       borderRadius: {
         lg: "0.75rem", 
