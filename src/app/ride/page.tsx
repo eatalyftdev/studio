@@ -3,10 +3,10 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -253,7 +253,7 @@ function RidePageContent() {
   const autocompleteBounds = useMemo(() => {
     if (!location || !window.google) return undefined;
     const center = new window.google.maps.LatLng(location.latitude, location.longitude);
-    return new window.google.maps.Circle({ center, radius: 10000 }).getBounds(); // 10km radius
+    return new window.google.maps.Circle({ center, radius: 50000 }).getBounds(); // 50km radius
   }, [location]);
 
   if (isUserLoading || !user) {
@@ -472,3 +472,4 @@ export default function RidePage() {
   return <RidePageContent />;
 }
 
+    
