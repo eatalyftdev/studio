@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState, useEffect, useRef } from 'react';
@@ -9,7 +10,7 @@ import {
     Search,
     DollarSign,
     Satellite,
-    Layers,
+    ArrowLeft,
     Plus,
     Minus,
     LocateFixed,
@@ -20,10 +21,11 @@ import {
     X,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { doc, collection, query, where, limit } from 'firebase/firestore';
 import { useGeolocation } from '@/hooks/use-geolocation';
+import { useRouter } from 'next/navigation';
 
 const mapContainerStyle = {
   width: '100%',
@@ -87,6 +89,7 @@ type RideRequest = {
 function DriverMapPageContent() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
+    const router = useRouter();
     const { location: driverLocation } = useGeolocation();
     const [directionsResponse, setDirectionsResponse] = useState<google.maps.DirectionsResult | null>(null);
 
@@ -100,28 +103,27 @@ function DriverMapPageContent() {
         return doc(firestore, 'wallets', user.uid);
     }, [firestore, user]);
 
-    // This is a placeholder for a real ride request query
     const rideRequestQuery = useMemoFirebase(() => {
         if (!firestore || !user) return null;
         return query(
             collection(firestore, 'rides'), 
             where('driverId', '==', user.uid), 
-            where('status', '==', 'requested'), 
+            where('status', '==', 'accepted'), // Now looking for accepted rides for this page
             limit(1)
         );
     }, [firestore, user]);
 
     const { data: driver, isLoading: isDriverLoading } = useDoc<Driver>(driverRef);
     const { data: wallet, isLoading: isWalletLoading } = useDoc<Wallet>(walletRef);
-    const { data: rideRequests, isLoading: isRideRequestLoading } = useDoc<RideRequest>(rideRequestQuery as any);
-    const incomingRide = rideRequests?.[0];
+    const { data: rideRequests, isLoading: isRideRequestLoading } = useCollection<RideRequest>(rideRequestQuery as any);
+    const acceptedRide = rideRequests?.[0];
 
     useEffect(() => {
-        if (incomingRide && driverLocation) {
+        if (acceptedRide && driverLocation) {
             const directionsService = new window.google.maps.DirectionsService();
             directionsService.route({
                 origin: { lat: driverLocation.latitude, lng: driverLocation.longitude },
-                destination: incomingRide.pickupLocation,
+                destination: acceptedRide.pickupLocation,
                 travelMode: window.google.maps.TravelMode.DRIVING,
             }, (result, status) => {
                 if (status === 'OK' && result) {
@@ -131,7 +133,7 @@ function DriverMapPageContent() {
         } else {
             setDirectionsResponse(null);
         }
-    }, [incomingRide, driverLocation]);
+    }, [acceptedRide, driverLocation]);
 
     const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 
@@ -173,36 +175,26 @@ function DriverMapPageContent() {
             </div>
             
             <div className="relative z-30 flex flex-col w-full pt-12 px-4 pointer-events-none">
-                <div className="flex items-center justify-between pointer-events-auto mb-4">
-                    <div className="flex items-center gap-3 bg-card-dark/80 backdrop-blur-md p-1.5 pr-4 rounded-full border border-card-border/50 shadow-lg">
-                        <Avatar className="h-10 w-10 border-2 border-primary">
-                             <AvatarImage src={driver?.photoURL || user?.photoURL || ''} alt="Driver" />
-                            <AvatarFallback>{driver?.firstName?.[0]}</AvatarFallback>
-                        </Avatar>
-                        <div className="flex flex-col">
-                            <span className="text-xs text-text-muted font-medium">Driver</span>
-                            <span className="text-sm font-bold leading-none">{driver?.firstName || 'Driver'}</span>
-                        </div>
+                <div className="flex items-center justify-between p-2 rounded-full bg-[#231010]/90 backdrop-blur-md shadow-lg border border-[#683131]/30 pointer-events-auto mb-4">
+                    <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white" onClick={() => router.push('/driver/dashboard')}>
+                        <ArrowLeft />
+                    </Button>
+                    <div className="flex flex-col items-center">
+                       <h2 className="text-white text-lg font-bold tracking-[-0.015em]">ACTIVE RIDE</h2>
+                       <span className="text-xs text-white/60">Navigating to pickup...</span>
                     </div>
-                    <div className="flex gap-2">
-                        <Button variant="ghost" size="icon" className="bg-card-dark/80 backdrop-blur-md border border-card-border/50 shadow-lg text-white rounded-full">
-                            <Search className="h-5 w-5"/>
-                        </Button>
-                         <Button variant="ghost" size="icon" className="bg-card-dark/80 backdrop-blur-md border border-card-border/50 shadow-lg text-white rounded-full">
-                            <Settings className="h-5 w-5"/>
-                        </Button>
-                    </div>
+                     <div className="w-10"></div>
                 </div>
                 <div className="flex gap-2 overflow-x-auto no-scrollbar pointer-events-auto pb-2">
                     <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-3 backdrop-blur-sm">
                         <div className="size-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse"></div>
                         <span className="text-emerald-500 text-xs font-bold uppercase tracking-wider">{driver?.status || 'Offline'}</span>
                     </div>
-                    <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-card-dark/90 border border-card-border/50 px-3 backdrop-blur-sm">
+                    <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-background-dark/90 border border-white/10 px-3 backdrop-blur-sm">
                         <DollarSign className="h-4 w-4 text-primary"/>
                         <span className="text-white text-sm font-bold">₣{wallet?.balance?.toFixed(2) || '0.00'}</span>
                     </div>
-                    <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-card-dark/90 border border-card-border/50 px-3 backdrop-blur-sm">
+                    <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-background-dark/90 border border-white/10 px-3 backdrop-blur-sm">
                         <Satellite className="h-4 w-4 text-gray-400" />
                         <span className="text-gray-300 text-xs font-medium">GPS Strong</span>
                     </div>
@@ -215,7 +207,7 @@ function DriverMapPageContent() {
                 </Button>
             </div>
             
-            {incomingRide && (
+            {acceptedRide && (
                 <div className="relative z-40 bg-card-dark rounded-t-3xl shadow-[0_-8px_30px_rgba(0,0,0,0.6)] border-t border-card-border w-full">
                     <div className="w-full flex justify-center pt-3 pb-1">
                         <div className="h-1.5 w-12 rounded-full bg-card-border"></div>
@@ -227,7 +219,7 @@ function DriverMapPageContent() {
                                     <Car className="h-6 w-6"/>
                                 </div>
                                 <div>
-                                    <h3 className="text-lg font-bold text-white leading-tight">New Ride Request</h3>
+                                    <h3 className="text-lg font-bold text-white leading-tight">Pickup Client</h3>
                                     <div className="flex items-center gap-1 text-text-muted">
                                         <Clock className="h-4 w-4"/>
                                         <span className="text-xs font-medium uppercase tracking-wide">2 min away</span>
@@ -235,7 +227,7 @@ function DriverMapPageContent() {
                                 </div>
                             </div>
                             <div className="text-right">
-                                <p className="text-2xl font-bold text-white">₣{incomingRide.fare.toFixed(2)}</p>
+                                <p className="text-2xl font-bold text-white">₣{acceptedRide.fare.toFixed(2)}</p>
                                 <p className="text-xs text-text-muted">Est. earning</p>
                             </div>
                         </div>
@@ -245,26 +237,20 @@ function DriverMapPageContent() {
                                 <div className="relative z-10 size-3 rounded-full bg-primary ring-4 ring-card-dark"></div>
                                 <div className="flex-1">
                                     <p className="text-xs text-text-muted font-medium uppercase">Pick Up</p>
-                                    <p className="text-sm text-white font-medium">{incomingRide.pickupLocation}</p>
+                                    <p className="text-sm text-white font-medium">{acceptedRide.pickupLocation}</p>
                                 </div>
                             </div>
                             <div className="relative flex items-center gap-4">
                                 <div className="relative z-10 size-3 rounded-none rotate-45 bg-white ring-4 ring-card-dark"></div>
                                 <div className="flex-1">
                                     <p className="text-xs text-text-muted font-medium uppercase">Drop Off</p>
-                                    <p className="text-sm text-white font-medium">{incomingRide.dropoffLocation}</p>
+                                    <p className="text-sm text-white font-medium">{acceptedRide.dropoffLocation}</p>
                                 </div>
                             </div>
                         </div>
-                        <div className="flex gap-3">
-                            <Button variant="destructive" className="flex-1 h-14 rounded-xl bg-destructive/20 text-destructive font-bold text-lg hover:bg-destructive/30 transition flex items-center justify-center gap-2">
-                                <X className="h-6 w-6"/> Decline
-                            </Button>
-                            <Button className="flex-[2] h-14 rounded-xl bg-primary text-white font-bold text-lg shadow-neon hover:bg-red-600 transition flex items-center justify-center gap-2 relative overflow-hidden group">
-                                <span>Accept Ride</span>
-                                <span className="flex items-center justify-center bg-white/20 rounded px-1.5 py-0.5 text-xs font-medium">15s</span>
-                            </Button>
-                        </div>
+                        <Button className="w-full h-14 rounded-xl bg-primary text-white font-bold text-lg shadow-neon hover:bg-red-600 transition flex items-center justify-center gap-2 relative overflow-hidden group">
+                           Start Ride
+                        </Button>
                     </div>
                 </div>
             )}

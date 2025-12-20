@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import {
   Bell,
@@ -16,14 +16,15 @@ import {
   Wallet,
   Home,
   Map,
+  X,
 } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, updateDoc, query, collection, where } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -46,6 +47,16 @@ type DriverProfile = {
   photoUrl?: string;
 };
 
+type RideRequest = {
+    id: string;
+    userId: string;
+    pickupLocation: string;
+    dropoffLocation: string;
+    fare: number;
+    userName?: string;
+    userPhoto?: string;
+};
+
 
 export default function DriverDashboardPage() {
     const { user, isUserLoading } = useUser();
@@ -53,6 +64,7 @@ export default function DriverDashboardPage() {
     const router = useRouter();
     const { toast } = useToast();
     const [isDriver, setIsDriver] = React.useState<boolean | null>(null);
+    const [incomingRide, setIncomingRide] = useState<RideRequest | null>(null);
 
     const driverProfileRef = useMemoFirebase(() => {
         if (!firestore || !user) return null;
@@ -60,6 +72,38 @@ export default function DriverDashboardPage() {
     }, [firestore, user]);
 
     const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
+    
+    // Query for incoming rides assigned to this driver
+    const rideRequestQuery = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return query(collection(firestore, 'rides'), where('driverId', '==', user.uid), where('status', '==', 'requested'));
+    }, [firestore, user]);
+
+    const { data: rideRequests, isLoading: areRidesLoading } = useCollection<RideRequest>(rideRequestQuery);
+
+     useEffect(() => {
+        const fetchRideDetails = async () => {
+            if (rideRequests && rideRequests.length > 0) {
+                const ride = rideRequests[0];
+                if (!firestore) return;
+                const userDocRef = doc(firestore, 'users', ride.userId);
+                const userDoc = await getDoc(userDocRef);
+                if (userDoc.exists()) {
+                    const userData = userDoc.data();
+                    setIncomingRide({
+                        ...ride,
+                        userName: `${userData.firstName} ${userData.lastName?.[0]}.`,
+                        userPhoto: userData.photoURL
+                    });
+                } else {
+                    setIncomingRide(ride);
+                }
+            } else {
+                setIncomingRide(null);
+            }
+        };
+        fetchRideDetails();
+    }, [rideRequests, firestore]);
 
     React.useEffect(() => {
         if (isUserLoading) return;
@@ -91,7 +135,32 @@ export default function DriverDashboardPage() {
         });
     };
     
-    if (isUserLoading || isDriverLoading || isDriver === null) {
+    const handleRideAccept = async () => {
+        if (!incomingRide || !firestore) return;
+        const rideRef = doc(firestore, 'rides', incomingRide.id);
+        try {
+            await updateDoc(rideRef, { status: 'accepted' });
+            toast({ title: 'Ride Accepted!', description: "Navigating to map..."});
+            router.push(`/driver/map`); // Navigate to map with ride info
+        } catch (error) {
+            toast({ title: 'Error', description: 'Could not accept ride.', variant: 'destructive'});
+        }
+    };
+
+    const handleRideDecline = async () => {
+        if (!incomingRide || !firestore) return;
+        const rideRef = doc(firestore, 'rides', incomingRide.id);
+         try {
+            // Here you might set status to 'declined' or re-assign
+            await updateDoc(rideRef, { status: 'requested', driverId: null });
+            toast({ title: 'Ride Declined' });
+            setIncomingRide(null); // Clear from UI
+        } catch (error) {
+            toast({ title: 'Error', description: 'Could not decline ride.', variant: 'destructive'});
+        }
+    }
+    
+    if (isUserLoading || isDriverLoading || isDriver === null || areRidesLoading) {
         return <LoadingSpinner />;
     }
     
@@ -147,46 +216,51 @@ export default function DriverDashboardPage() {
 
         <div className="px-4 py-2">
             <h3 className="text-white/80 text-sm font-bold uppercase tracking-wider mb-3 ml-1">Current Request</h3>
-            <div className="rounded-xl bg-gradient-to-br from-surface-highlight to-surface-dark border border-surface-highlight/50 p-5 shadow-xl">
-                <div className="flex justify-between items-start mb-4">
-                    <div className="flex gap-3 items-center">
-                        <div className="bg-white/10 p-2 rounded-lg text-white">
-                           <Car />
+             {incomingRide ? (
+                <div className="rounded-xl bg-gradient-to-br from-surface-highlight to-surface-dark border border-surface-highlight/50 p-5 shadow-xl">
+                    <div className="flex justify-between items-start mb-4">
+                        <div className="flex gap-3 items-center">
+                            <Avatar>
+                                <AvatarImage src={incomingRide.userPhoto}/>
+                                <AvatarFallback>{incomingRide.userName?.[0]}</AvatarFallback>
+                            </Avatar>
+                            <div>
+                                <p className="font-bold text-lg">{incomingRide.userName}</p>
+                                <p className="text-xs text-white/50">4 min away</p>
+                            </div>
                         </div>
-                        <div>
-                            <p className="font-bold text-lg">Eata-X</p>
-                            <p className="text-xs text-white/50">4 min away</p>
+                        <div className="text-right">
+                            <p className="text-2xl font-display font-bold text-white">₣{incomingRide.fare.toFixed(2)}</p>
+                            <p className="text-xs text-white/50">Est. Fare</p>
                         </div>
                     </div>
-                    <div className="text-right">
-                        <p className="text-2xl font-display font-bold text-white">₣2,450</p>
-                        <p className="text-xs text-white/50">Est. Fare</p>
+                    <div className="space-y-4 relative">
+                        <div className="absolute left-[11px] top-3 bottom-8 w-0.5 bg-white/10 border-l border-dashed border-white/20 h-[40px]"></div>
+                        <div className="flex gap-3 items-center">
+                            <div className="size-6 rounded-full border-2 border-primary bg-transparent shrink-0"></div>
+                            <div className="flex-1">
+                                <p className="text-xs text-white/50">Pickup</p>
+                                <p className="font-medium text-sm truncate">{incomingRide.pickupLocation}</p>
+                            </div>
+                        </div>
+                        <div className="flex gap-3 items-center">
+                            <div className="size-6 rounded-full bg-primary flex items-center justify-center shrink-0">
+                                <div className="size-2 bg-white rounded-full"></div>
+                            </div>
+                            <div className="flex-1">
+                                <p className="text-xs text-white/50">Dropoff</p>
+                                <p className="font-medium text-sm truncate">{incomingRide.dropoffLocation}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="flex gap-3 mt-6">
+                        <Button onClick={handleRideDecline} variant="outline" className="flex-1 py-3 rounded-lg bg-white/5 text-white font-bold text-sm hover:bg-white/10 transition border-none">Decline</Button>
+                        <Button onClick={handleRideAccept} className="flex-[2] py-3 rounded-lg bg-primary text-white font-bold text-sm shadow-[0_0_15px_rgba(242,13,13,0.4)] hover:shadow-[0_0_20px_rgba(242,13,13,0.6)] transition">Accept Ride</Button>
                     </div>
                 </div>
-                 <div className="space-y-4 relative">
-                    <div className="absolute left-[11px] top-3 bottom-8 w-0.5 bg-white/10 border-l border-dashed border-white/20 h-[40px]"></div>
-                    <div className="flex gap-3 items-center">
-                        <div className="size-6 rounded-full border-2 border-primary bg-transparent shrink-0"></div>
-                        <div className="flex-1">
-                            <p className="text-xs text-white/50">Pickup</p>
-                            <p className="font-medium text-sm truncate">Italian Bistro, 5th Ave</p>
-                        </div>
-                    </div>
-                    <div className="flex gap-3 items-center">
-                        <div className="size-6 rounded-full bg-primary flex items-center justify-center shrink-0">
-                            <div className="size-2 bg-white rounded-full"></div>
-                        </div>
-                        <div className="flex-1">
-                            <p className="text-xs text-white/50">Dropoff</p>
-                            <p className="font-medium text-sm truncate">405 Tech Park, Block B</p>
-                        </div>
-                    </div>
-                </div>
-                 <div className="flex gap-3 mt-6">
-                    <Button variant="outline" className="flex-1 py-3 rounded-lg bg-white/5 text-white font-bold text-sm hover:bg-white/10 transition border-none">Decline</Button>
-                    <Button className="flex-[2] py-3 rounded-lg bg-primary text-white font-bold text-sm shadow-[0_0_15px_rgba(242,13,13,0.4)] hover:shadow-[0_0_20px_rgba(242,13,13,0.6)] transition">Accept Ride</Button>
-                </div>
-            </div>
+            ) : (
+                <div className="text-center text-white/40 py-10">No rides available</div>
+            )}
         </div>
 
         <div className="px-4 py-4">
