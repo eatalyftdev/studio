@@ -95,11 +95,11 @@ function DriverMapPageContent() {
                         <div className="size-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse"></div>
                         <span className="text-emerald-500 text-xs font-bold uppercase tracking-wider">Online</span>
                     </div>
-                    <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-background-dark/90 border border-white/10 px-3 backdrop-blur-sm">
+                    <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-background-card/90 border border-white/10 px-3 backdrop-blur-sm">
                         <DollarSign className="h-4 w-4 text-primary"/>
                         <span className="text-white text-sm font-bold">124.50</span>
                     </div>
-                    <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-background-dark/90 border border-white/10 px-3 backdrop-blur-sm">
+                    <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-background-card/90 border border-white/10 px-3 backdrop-blur-sm">
                         <Satellite className="h-4 w-4 text-gray-400" />
                         <span className="text-gray-300 text-xs font-medium">GPS Strong</span>
                     </div>
@@ -108,7 +108,7 @@ function DriverMapPageContent() {
 
             {/* Side Controls */}
             <div className="absolute right-4 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-3 pointer-events-auto">
-                 <Button onClick={handleLocateMe} variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-surface-dark text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-white/5">
+                 <Button variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-surface-dark text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-white/5">
                     <LocateFixed />
                 </Button>
             </div>
@@ -194,5 +194,7 @@ export default function DriverMapPage() {
 
     return <DriverMapPageContent />;
 }
+
+    
 
     
