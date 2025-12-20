@@ -44,6 +44,7 @@ const formSchema = z.object({
 type RideFormValue = z.infer<typeof formSchema>;
 
 const FARE_PER_KM = 1000;
+const MINIMUM_FARE = 1200;
 const VALID_PROMO_CODE = 'EATALYFT25';
 const PROMO_DISCOUNT_PERCENTAGE = 0.25; // 25%
 
@@ -55,7 +56,7 @@ const paymentMethods = [
 
 const mapOptions: google.maps.MapOptions = {
     disableDefaultUI: true,
-    zoomControl: false,
+    zoomControl: true,
     mapId: 'eatalyft_dark_map',
 };
 
@@ -154,7 +155,13 @@ function RidePageContent() {
   }, [pickupValue, dropoffValue]);
   
   const distanceInKm = distance ? parseFloat(distance.replace(/[^\\d.]/g, '')) : 0;
-  const baseFare = distanceInKm > 0 ? Math.round(FARE_PER_KM * distanceInKm) : 0;
+  
+  const baseFare = useMemo(() => {
+    if (distanceInKm <= 0) return 0;
+    if (distanceInKm < 1) return MINIMUM_FARE;
+    return Math.round(FARE_PER_KM * distanceInKm);
+  }, [distanceInKm]);
+
   const finalFare = appliedPromo ? baseFare * (1 - appliedPromo.discount) : baseFare;
 
   const onSubmit = async () => {
