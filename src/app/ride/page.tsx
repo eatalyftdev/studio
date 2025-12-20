@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { collection, doc, serverTimestamp, setDoc, getDocs, query, where } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, setDoc, getDocs, query, where, addDoc } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -31,7 +31,6 @@ import { cn } from '@/lib/utils';
 import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { Label } from '@/components/ui/label';
 import { useGeolocation } from '@/hooks/use-geolocation';
-import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
@@ -218,15 +217,6 @@ function RidePageContent() {
   
     try {
       // Check for available drivers
-      const driversQuery = query(collection(firestore, 'drivers'));
-      const driversSnapshot = await getDocs(driversQuery);
-  
-      if (driversSnapshot.empty) {
-        toast({ variant: 'destructive', title: 'Ride cannot be processed', description: 'There are no registered drivers.' });
-        setLoading(false);
-        return;
-      }
-  
       const onlineDriversQuery = query(collection(firestore, 'drivers'), where('status', '==', 'online'));
       const onlineDriversSnapshot = await getDocs(onlineDriversQuery);
   
@@ -255,7 +245,7 @@ function RidePageContent() {
       const rideData = {
         id: newRideRef.id,
         userId: user.uid,
-        driverId: null, // Driver will be assigned by a backend process
+        driverId: null,
         pickupLocation: data.pickupLocation,
         dropoffLocation: data.dropoffLocation,
         fare: finalFare,
@@ -269,7 +259,7 @@ function RidePageContent() {
         chatId: chatRef.id,
       };
   
-      await addDocumentNonBlocking(newRideRef, rideData);
+      await setDoc(newRideRef, rideData);
   
       toast({
         title: 'Ride Requested!',
@@ -547,4 +537,3 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
-

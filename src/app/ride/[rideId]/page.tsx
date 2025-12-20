@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, HelpCircle, Share, X, Star, MapPin, Clock, MessageSquare, Phone, CheckCircle } from 'lucide-react';
@@ -54,41 +54,43 @@ export default function RideStatusPage() {
     useEffect(() => {
         if (!user || !firestore || !rideId) return;
 
-        const fetchRideAndDriver = async () => {
-            setIsLoading(true);
-            try {
-                // 1. Fetch Ride Document
-                const rideRef = doc(firestore, 'users', user.uid, 'rides', rideId);
-                const rideSnap = await getDoc(rideRef);
+        setIsLoading(true);
 
-                if (!rideSnap.exists()) {
-                    console.error("Ride not found");
-                    // Optionally redirect or show an error
-                    setIsLoading(false);
-                    return;
-                }
-                
-                const rideData = rideSnap.data() as Ride;
-                setRide(rideData);
-
-                // 2. Fetch Driver Document if driverId exists
-                if (rideData.driverId) {
-                    const driverRef = doc(firestore, 'drivers', rideData.driverId);
-                    const driverSnap = await getDoc(driverRef);
-                    if (driverSnap.exists()) {
-                        setDriver(driverSnap.data() as Driver);
-                    }
-                }
-            } catch (error) {
-                console.error("Error fetching ride/driver data:", error);
-            } finally {
+        const rideRef = doc(firestore, 'rides', rideId);
+        
+        const unsubscribe = onSnapshot(rideRef, async (rideSnap) => {
+            if (!rideSnap.exists()) {
+                console.error("Ride not found");
                 setIsLoading(false);
+                return;
             }
-        };
+            
+            const rideData = rideSnap.data() as Ride;
+            setRide(rideData);
 
-        fetchRideAndDriver();
+            if (rideData.driverId && (!driver || driver.id !== rideData.driverId)) {
+                const driverRef = doc(firestore, 'drivers', rideData.driverId);
+                const driverSnap = await getDoc(driverRef);
+                if (driverSnap.exists()) {
+                    setDriver(driverSnap.data() as Driver);
+                }
+            } else if (!rideData.driverId) {
+                setDriver(null);
+            }
+            
+            if (rideData.status === 'completed') {
+                router.push(`/ride/${rideId}/complete`);
+            }
+            
+            setIsLoading(false);
+        }, (error) => {
+            console.error("Error listening to ride document:", error);
+            setIsLoading(false);
+        });
 
-    }, [user, firestore, rideId]);
+        return () => unsubscribe();
+
+    }, [user, firestore, rideId, driver, router]);
     
 
     if (isUserLoading || isLoading) {
@@ -154,7 +156,9 @@ export default function RideStatusPage() {
                     <div className="text-center mb-5">
                         <div className="inline-flex items-center justify-center gap-2 mb-1">
                             <CheckCircle className="text-primary text-[28px] animate-pulse" />
-                            <h1 className="text-white tracking-tight text-2xl font-bold uppercase leading-tight">Ride Accepted!</h1>
+                            <h1 className="text-white tracking-tight text-2xl font-bold uppercase leading-tight">
+                                {ride.status === 'accepted' ? 'Driver on the way' : 'Finding Driver'}
+                            </h1>
                         </div>
                         <p className="text-[#cb9090] text-sm font-medium">Your driver is on the way</p>
                     </div>
@@ -219,7 +223,3 @@ export default function RideStatusPage() {
         </div>
     );
 }
-
-    
-
-    

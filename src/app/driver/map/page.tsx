@@ -23,7 +23,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { doc, collection, query, where, limit } from 'firebase/firestore';
+import { doc, collection, query, where, limit, onSnapshot, getDoc } from 'firebase/firestore';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { useRouter } from 'next/navigation';
 
@@ -103,23 +103,39 @@ function DriverMapPageContent() {
         return doc(firestore, 'wallets', user.uid);
     }, [firestore, user]);
 
-    const rideRequestQuery = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return query(
-            collection(firestore, 'rides'), 
-            where('driverId', '==', user.uid), 
-            where('status', '==', 'accepted'), // Now looking for accepted rides for this page
-            limit(1)
-        );
-    }, [firestore, user]);
+    const [acceptedRide, setAcceptedRide] = useState<RideRequest | null>(null);
+    const [isRideRequestLoading, setIsRideRequestLoading] = useState(true);
 
     const { data: driver, isLoading: isDriverLoading } = useDoc<Driver>(driverRef);
     const { data: wallet, isLoading: isWalletLoading } = useDoc<Wallet>(walletRef);
-    const { data: rideRequests, isLoading: isRideRequestLoading } = useCollection<RideRequest>(rideRequestQuery as any);
-    const acceptedRide = rideRequests?.[0];
+
+     useEffect(() => {
+        if (!firestore || !user) return;
+
+        setIsRideRequestLoading(true);
+        const q = query(
+            collection(firestore, 'rides'),
+            where('driverId', '==', user.uid),
+            where('status', '==', 'accepted'),
+            limit(1)
+        );
+
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            if (!snapshot.empty) {
+                const rideData = snapshot.docs[0].data() as RideRequest;
+                setAcceptedRide(rideData);
+            } else {
+                setAcceptedRide(null);
+            }
+            setIsRideRequestLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, [firestore, user]);
+
 
     useEffect(() => {
-        if (acceptedRide && driverLocation) {
+        if (acceptedRide && driverLocation && window.google) {
             const directionsService = new window.google.maps.DirectionsService();
             directionsService.route({
                 origin: { lat: driverLocation.latitude, lng: driverLocation.longitude },
@@ -207,7 +223,7 @@ function DriverMapPageContent() {
                 </Button>
             </div>
             
-            {acceptedRide && (
+            {acceptedRide ? (
                 <div className="relative z-40 bg-card-dark rounded-t-3xl shadow-[0_-8px_30px_rgba(0,0,0,0.6)] border-t border-card-border w-full">
                     <div className="w-full flex justify-center pt-3 pb-1">
                         <div className="h-1.5 w-12 rounded-full bg-card-border"></div>
@@ -252,6 +268,10 @@ function DriverMapPageContent() {
                            Start Ride
                         </Button>
                     </div>
+                </div>
+            ) : (
+                <div className="relative z-40 bg-card-dark rounded-t-3xl p-6 text-center border-t border-card-border">
+                    <p className="text-white/60">Waiting for next ride...</p>
                 </div>
             )}
         </div>

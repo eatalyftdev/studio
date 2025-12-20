@@ -30,6 +30,9 @@ import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { format, subDays, isToday } from 'date-fns';
+import {
+  ChartContainer,
+} from '@/components/ui/chart';
 
 const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const vehicleImageRed = PlaceHolderImages.find(p => p.id === 'vehicle-image-red');
@@ -78,11 +81,17 @@ export default function DriverDashboardPage() {
 
     const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
     
-    // Query for incoming rides assigned to this driver
+    // Query for incoming rides with no driver assigned yet
     const rideRequestQuery = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return query(collection(firestore, 'rides'), where('driverId', '==', user.uid), where('status', '==', 'requested'));
-    }, [firestore, user]);
+        if (!firestore || !user || driver?.status !== 'online') return null;
+        return query(
+            collection(firestore, 'rides'), 
+            where('status', '==', 'requested'),
+            where('driverId', '==', null),
+            orderBy('createdAt', 'desc'),
+            limit(1)
+        );
+    }, [firestore, user, driver?.status]);
     
     // Query for all rides for stats
     const allRidesQuery = useMemoFirebase(() => {
@@ -189,10 +198,10 @@ export default function DriverDashboardPage() {
     };
     
     const handleRideAccept = async () => {
-        if (!incomingRide || !firestore) return;
+        if (!incomingRide || !firestore || !user) return;
         const rideRef = doc(firestore, 'rides', incomingRide.id);
         try {
-            await updateDoc(rideRef, { status: 'accepted' });
+            await updateDoc(rideRef, { status: 'accepted', driverId: user.uid });
             toast({ title: 'Ride Accepted!', description: "Navigating to map..."});
             router.push(`/driver/map`);
         } catch (error) {
@@ -202,14 +211,7 @@ export default function DriverDashboardPage() {
 
     const handleRideDecline = async () => {
         if (!incomingRide || !firestore) return;
-        const rideRef = doc(firestore, 'rides', incomingRide.id);
-         try {
-            await updateDoc(rideRef, { status: 'requested', driverId: null });
-            toast({ title: 'Ride Declined' });
-            setIncomingRide(null); 
-        } catch (error) {
-            toast({ title: 'Error', description: 'Could not decline ride.', variant: 'destructive'});
-        }
+        setIncomingRide(null); 
     }
     
     if (isUserLoading || isDriverLoading || isDriver === null || areRidesLoading || areAllRidesLoading) {
