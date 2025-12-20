@@ -212,7 +212,7 @@ export default function DriverDashboardPage() {
             await batch.commit();
 
             toast({ title: 'Ride Accepted!', description: "Navigating to map..."});
-            router.push(`/ride/${incomingRide.id}`);
+            router.push(`/driver/ride/${incomingRide.id}`);
         } catch (error) {
             toast({ title: 'Error', description: 'Could not accept ride.', variant: 'destructive'});
         }
@@ -412,3 +412,5 @@ export default function DriverDashboardPage() {
     </div>
   );
 }
+
+    
