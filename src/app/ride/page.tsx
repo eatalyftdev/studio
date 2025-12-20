@@ -24,6 +24,7 @@ import {
   Car,
   Search,
   Menu,
+  ChevronDown,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -147,9 +148,13 @@ function RidePageContent() {
   };
   
   useEffect(() => {
-    if (pickupValue && dropoffValue) {
-      calculateRoute();
-    }
+    const handler = setTimeout(() => {
+        if (pickupValue && dropoffValue) {
+            calculateRoute();
+        }
+    }, 500); // Debounce API calls
+
+    return () => clearTimeout(handler);
   }, [pickupValue, dropoffValue]);
   
   const distanceInKm = distance ? parseFloat(distance.replace(/[^\\d.]/g, '')) : 0;
@@ -231,7 +236,7 @@ function RidePageContent() {
   const autocompleteBounds = useMemo(() => {
     if (!location || !window.google) return undefined;
     const center = new window.google.maps.LatLng(location.latitude, location.longitude);
-    return new window.google.maps.Circle({ center, radius: 50000 }).getBounds(); // 50km radius
+    return new window.google.maps.Circle({ center, radius: 50000 }).getBounds();
   }, [location]);
 
   if (isUserLoading || !user) {
@@ -377,7 +382,9 @@ function RidePageContent() {
                         <span className="text-white text-lg font-bold tracking-wide">CONFIRM RIDE</span>
                         <div className="flex items-center gap-2">
                            {appliedPromo && baseFare > 0 && <span className="text-white/70 text-lg font-bold line-through">₣{baseFare.toLocaleString()}</span>}
-                           <span className="text-white text-lg font-bold">₣{finalFare > 0 ? finalFare.toLocaleString() : '...'}</span>
+                           <span className="text-white text-lg font-bold">
+                            {finalFare > 0 ? `₣${finalFare.toLocaleString()}` : '...'}
+                           </span>
                         </div>
                       </div>
                     </Button>
@@ -421,3 +428,4 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
+
