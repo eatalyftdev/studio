@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,12 +10,12 @@ import { collection, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
-import { ArrowRight, User as UserIcon, CreditCard, Wallet, CircleDollarSign, Search, Car, Briefcase, Gem, GraduationCap, Home, Star, Check, Info, Locate, Plus, Minus, ArrowLeft } from 'lucide-react';
+import { Form, FormControl, FormField, FormItem } from '@/components/ui/form';
+import { ArrowRight, User as UserIcon, CreditCard, Wallet, CircleDollarSign, Search, Car, Briefcase, Gem, GraduationCap, Home, Star, Check, Info, Locate, Plus, Minus, ArrowLeft, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
-import { GoogleMap, useLoadScript, Autocomplete } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer } from '@react-google-maps/api';
 import { Label } from '@/components/ui/label';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -52,7 +52,7 @@ const savedPlaces = [
     { label: 'Saved', icon: Star, disabled: true },
 ]
 
-const mapOptions = {
+const mapOptions: google.maps.MapOptions = {
     disableDefaultUI: true,
     zoomControl: false,
     mapId: 'eatalyft_dark_map',
@@ -85,15 +85,23 @@ function RidePageContent() {
   const { toast } = useToast();
   const { location } = useGeolocation();
   const [loading, setLoading] = useState(false);
-  const [estimatedDistance, setEstimatedDistance] = useState(0);
+  
   const [pickupAutocomplete, setPickupAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
   const [dropoffAutocomplete, setDropoffAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
   const [sliderValue, setSliderValue] = useState(0);
 
+  const [directionsResponse, setDirectionsResponse] = useState<google.maps.DirectionsResult | null>(null);
+  const [distance, setDistance] = useState<string>('');
+  const [duration, setDuration] = useState<string>('');
+
+  const pickupInputRef = useRef<HTMLInputElement>(null);
+  const dropoffInputRef = useRef<HTMLInputElement>(null);
+
+
   const form = useForm<RideFormValue>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      pickupLocation: 'Current Location',
+      pickupLocation: '',
       dropoffLocation: '',
       rideClass: 'eata-x',
       paymentMethod: 'wallet',
@@ -108,11 +116,14 @@ function RidePageContent() {
   }, [isUserLoading, user, router]);
 
   useEffect(() => {
-    if (location && window.google && form.getValues('pickupLocation') === 'Current Location') {
+    if (location && window.google && !form.getValues('pickupLocation')) {
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
           form.setValue('pickupLocation', results[0].formatted_address);
+          if (pickupInputRef.current) {
+            pickupInputRef.current.value = results[0].formatted_address;
+          }
         }
       });
     }
@@ -122,11 +133,33 @@ function RidePageContent() {
   const pickupValue = form.watch('pickupLocation');
   const dropoffValue = form.watch('dropoffLocation');
 
+  const calculateRoute = async () => {
+    if (!pickupValue || !dropoffValue || !window.google) {
+      return;
+    }
+    const directionsService = new window.google.maps.DirectionsService();
+    directionsService.route(
+      {
+        origin: pickupValue,
+        destination: dropoffValue,
+        travelMode: window.google.maps.TravelMode.DRIVING,
+      },
+      (result, status) => {
+        if (status === 'OK' && result) {
+          setDirectionsResponse(result);
+          const route = result.routes[0].legs[0];
+          setDistance(route.distance?.text || '');
+          setDuration(route.duration?.text || '');
+        } else {
+          toast({ variant: 'destructive', title: 'Could not calculate route.' });
+        }
+      }
+    );
+  };
+  
   useEffect(() => {
-    if (pickupValue && dropoffValue && pickupValue !== 'Current Location' && dropoffValue !== '' && window.google && window.google.maps && window.google.maps.places) {
-      setEstimatedDistance(Math.floor(Math.random() * (25 - 3) + 3));
-    } else {
-      setEstimatedDistance(0);
+    if (pickupValue && dropoffValue) {
+      calculateRoute();
     }
   }, [pickupValue, dropoffValue]);
     
@@ -135,8 +168,8 @@ function RidePageContent() {
     setLoading(true);
 
     const selectedRide = rideClasses.find(rc => rc.id === data.rideClass);
-    if (!selectedRide) {
-        toast({ variant: 'destructive', title: 'Invalid ride class' });
+    if (!selectedRide || !distance) {
+        toast({ variant: 'destructive', title: 'Please select a ride and ensure locations are valid.' });
         setLoading(false);
         return;
     }
@@ -147,7 +180,8 @@ function RidePageContent() {
       return;
     }
 
-    const fare = Math.round(selectedRide.pricePerKm * estimatedDistance);
+    const distanceInKm = parseFloat(distance.replace(' km', ''));
+    const fare = Math.round(selectedRide.pricePerKm * distanceInKm);
     
     const chatRef = doc(collection(firestore, 'chats'));
     const chatData = {
@@ -172,6 +206,8 @@ function RidePageContent() {
       pickupLocation: data.pickupLocation,
       dropoffLocation: data.dropoffLocation,
       fare: fare,
+      distance: distanceInKm,
+      duration: parseInt(duration),
       status: 'requested',
       rideClass: data.rideClass,
       paymentMethod: data.paymentMethod,
@@ -219,13 +255,26 @@ function RidePageContent() {
                 zoom={14}
                 options={mapOptions}
             >
-                {location && (
-                    <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
+                {directionsResponse && (
+                    <DirectionsRenderer
+                        directions={directionsResponse}
+                        options={{
+                            suppressMarkers: true,
+                            polylineOptions: {
+                                strokeColor: '#f20d0d',
+                                strokeWeight: 4,
+                            },
+                        }}
+                    />
+                )}
+                 {location && !directionsResponse && (
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
                         <div className="w-4 h-4 bg-primary rounded-full relative z-10 shadow-[0_0_20px_rgba(242,13,13,0.8)] border-2 border-white"></div>
                         <div className="w-16 h-16 bg-primary/20 rounded-full absolute animate-ping"></div>
                     </div>
                 )}
             </GoogleMap>
+            <div className="absolute inset-0 bg-black/30 pointer-events-none"></div>
         </div>
 
         <Form {...form}>
@@ -242,7 +291,7 @@ function RidePageContent() {
                                 <FormField control={form.control} name="pickupLocation" render={({ field }) => (
                                     <FormItem>
                                     <FormControl>
-                                        <input className="bg-transparent border-none p-0 text-sm text-white font-medium focus:ring-0 w-full h-auto leading-none placeholder-gray-500" type="text" {...field} />
+                                        <input ref={pickupInputRef} className="bg-transparent border-none p-0 text-sm text-white font-medium focus:ring-0 w-full h-auto leading-none placeholder-gray-500" type="text" {...field} />
                                     </FormControl>
                                     </FormItem>
                                 )}/>
@@ -255,13 +304,13 @@ function RidePageContent() {
                                 <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
                                     <FormItem>
                                     <FormControl>
-                                        <input className="bg-transparent border-none p-0 text-sm text-white font-medium focus:ring-0 w-full h-auto leading-none placeholder-gray-500" placeholder="Enter destination" type="text" {...field} />
+                                        <input ref={dropoffInputRef} className="bg-transparent border-none p-0 text-sm text-white font-medium focus:ring-0 w-full h-auto leading-none placeholder-gray-500" placeholder="Enter destination" type="text" {...field} />
                                     </FormControl>
                                     </FormItem>
                                 )}/>
                             </Autocomplete>
                         </div>
-                         <button type="button" className="bg-primary/20 p-2 rounded-full text-primary hover:bg-primary hover:text-white transition-colors">
+                         <button type="button" onClick={calculateRoute} className="bg-primary/20 p-2 rounded-full text-primary hover:bg-primary hover:text-white transition-colors">
                             <Search />
                         </button>
                     </div>
@@ -296,15 +345,20 @@ function RidePageContent() {
 
                 <div className="bg-surface-dark w-full rounded-t-3xl pt-2 pb-8 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] border-t border-white/5 relative">
                     <div className="w-12 h-1 bg-white/20 rounded-full mx-auto mb-4"></div>
-                    <div className="px-6 mb-4">
-                        <h2 className="text-lg font-bold">Choose a ride</h2>
+                    <div className="px-6 mb-4 flex justify-between items-end">
+                        <div>
+                            <h2 className="text-lg font-bold">Choose a ride</h2>
+                            <p className="text-xs text-gray-400">Recommended for you</p>
+                        </div>
+                        {duration && <div className="text-xs text-primary font-bold bg-primary/10 px-2 py-1 rounded uppercase tracking-wider flex items-center gap-1"><Clock className="h-3 w-3"/>~ {duration}</div>}
                     </div>
 
                     <FormField control={form.control} name="rideClass" render={({ field }) => (
                          <RadioGroup onValueChange={field.onChange} value={field.value} className="flex overflow-x-auto no-scrollbar px-6 gap-4 pb-6 snap-x">
                             {rideClasses.map(ride => {
                                 const rideImage = PlaceHolderImages.find(img => img.id === ride.imageId);
-                                const rideFare = Math.round(ride.pricePerKm * estimatedDistance);
+                                const distanceInKm = distance ? parseFloat(distance.replace(' km', '')) : 0;
+                                const rideFare = Math.round(ride.pricePerKm * distanceInKm);
 
                                 return (
                                     <FormItem key={ride.id} className="snap-center shrink-0 min-w-[140px]">
@@ -312,8 +366,8 @@ function RidePageContent() {
                                             <RadioGroupItem value={ride.id} className="sr-only" />
                                         </FormControl>
                                         <Label className={cn(
-                                            "flex flex-col p-3 rounded-2xl border bg-surface-card/50 hover:bg-surface-card transition-all duration-300 relative group cursor-pointer",
-                                            field.value === ride.id ? "border-2 border-primary bg-surface-card shadow-[0_0_20px_rgba(242,13,13,0.1)] scale-105" : "border-white/5"
+                                            "flex flex-col p-3 rounded-2xl border bg-card-dark hover:bg-surface-highlight transition-all duration-300 relative group cursor-pointer",
+                                            field.value === ride.id ? "border-2 border-primary shadow-[0_0_20px_rgba(242,13,13,0.1)] scale-105" : "border-card-border"
                                         )}>
                                             {ride.popular && (
                                                 <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow-sm">
@@ -375,10 +429,10 @@ function RidePageContent() {
                             </div>
                             <div
                                 className="absolute inset-y-0 left-0 h-full bg-primary flex items-center justify-end pr-2 rounded-full shadow-[0_0_20px_rgba(242,13,13,0.5)]"
-                                style={{ width: `calc(${sliderValue}% + 56px)` }}
+                                style={{ width: `${sliderValue}%` }}
                             >
                             </div>
-                             <div className="absolute inset-y-1 left-1 size-12 bg-white rounded-full flex items-center justify-center shadow-lg transition-transform" style={{ transform: `translateX(${sliderValue / 100 * (380 - 56)}px)` }}>
+                             <div className="absolute inset-y-1 left-1 size-12 bg-white rounded-full flex items-center justify-center shadow-lg transition-transform" style={{ transform: `translateX(${sliderValue / 100 * (form.control._formRef.current?.offsetWidth - 56)}px)` }}>
                                 <ArrowRight className="text-primary h-6 w-6" />
                             </div>
                         </div>
@@ -423,3 +477,4 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
+
