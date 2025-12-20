@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, getDoc, updateDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, HelpCircle, Share, X, Star, MapPin, Clock, MessageSquare, Phone, CheckCircle } from 'lucide-react';
@@ -56,28 +56,12 @@ export default function DriverRidePage() {
     useEffect(() => {
         if (!driverUser || !firestore || !rideId) return;
 
-        const fetchRideAndUser = async () => {
-            setIsLoading(true);
-            try {
-                // This is a simplification. A real app might query a top-level 'rides' collection
-                // where driverId matches. For now, we need to find the user subcollection.
-                // This is a placeholder for a more robust ride-finding mechanism.
-                const querySnapshot = await getDoc(doc(firestore, `rides/${rideId}`));
-                
-                let rideData: Ride;
-                let userId: string;
-
-                if (querySnapshot.exists()) {
-                    rideData = querySnapshot.data() as Ride;
-                    userId = rideData.userId;
-                } else {
-                     toast({ variant: 'destructive', title: 'Ride not found' });
-                     router.push('/driver/dashboard');
-                     return;
-                }
-                
+        const rideRef = doc(firestore, 'rides', rideId);
+        
+        const unsubscribe = onSnapshot(rideRef, async (rideSnap) => {
+            if (rideSnap.exists()) {
+                const rideData = rideSnap.data() as Ride;
                 setRide(rideData);
-                setRideRefPath({ userId: userId, rideId: rideData.id });
 
                 if (rideData.userId) {
                     const userRef = doc(firestore, 'users', rideData.userId);
@@ -86,36 +70,27 @@ export default function DriverRidePage() {
                         setRideUser(userSnap.data() as RideUser);
                     }
                 }
-            } catch (error) {
-                console.error("Error fetching ride/user data:", error);
-            } finally {
+                setRideRefPath({ userId: rideData.userId, rideId: rideData.id });
                 setIsLoading(false);
+            } else {
+                toast({ variant: 'destructive', title: 'Ride not found' });
+                router.push('/driver/dashboard');
             }
-        };
+        }, (error) => {
+            console.error("Error listening to ride document:", error);
+            setIsLoading(false);
+        });
 
-        fetchRideAndUser();
-
+        return () => unsubscribe();
     }, [driverUser, firestore, rideId, router, toast]);
 
     const handleCompleteRide = async () => {
         if (!rideRefPath || !firestore) return;
         setIsCompleting(true);
         try {
-            const userRideRef = doc(firestore, 'users', rideRefPath.userId, 'rides', rideRefPath.rideId);
+            const topLevelRideRef = doc(firestore, 'rides', rideRefPath.rideId);
+            await updateDoc(topLevelRideRef, { status: 'completed' });
             
-            // 1. Update the ride status in the user's subcollection
-            await updateDoc(userRideRef, { status: 'completed' });
-            
-            // 2. Get the final ride data to copy it
-            const finalRideSnap = await getDoc(userRideRef);
-            if (finalRideSnap.exists()) {
-                const finalRideData = finalRideSnap.data();
-                
-                // 3. Create a copy in the top-level /rides collection
-                const topLevelRideRef = doc(firestore, 'rides', rideRefPath.rideId);
-                await setDoc(topLevelRideRef, finalRideData, { merge: true });
-            }
-
             toast({ title: 'Ride Completed!', description: 'Please rate your passenger.' });
             router.push(`/driver/ride/${rideId}/complete`);
         } catch (error: any) {
@@ -250,3 +225,5 @@ export default function DriverRidePage() {
         </div>
     );
 }
+
+    

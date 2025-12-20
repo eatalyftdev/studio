@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -100,6 +101,14 @@ service cloud.firestore {
     match /restaurants/{restaurantId} {
       allow get: if true;
     }
+    
+    match /rides/{rideId} {
+      allow get: if isSignedIn();
+      // Allow users to create their own ride requests
+      allow create: if isSignedIn() && request.auth.uid == request.resource.data.userId;
+      // Allow drivers to accept/update and admins to modify
+      allow update: if (isSignedIn() && request.resource.data.driverId != null && isOwner(request.resource.data.driverId)) || isAdmin();
+    }
 
     match /wallets/{walletId} {
       allow read: if isOwner(walletId) || hasPermission("wallets");
@@ -133,3 +142,5 @@ service cloud.firestore {
     }
   }
 }
+
+    

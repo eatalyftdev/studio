@@ -81,22 +81,20 @@ export default function DriverDashboardPage() {
 
     const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
     
-    // Query for incoming rides with no driver assigned yet
     const rideRequestQuery = useMemoFirebase(() => {
         if (!firestore || !user || driver?.status !== 'online') return null;
         return query(
-            collectionGroup(firestore, 'rides'), 
+            collection(firestore, 'rides'), 
             where('status', '==', 'requested'),
-            // No driverId filter, to see all requests
+            where('driverId', '==', null),
             orderBy('createdAt', 'desc'),
             limit(1)
         );
     }, [firestore, user, driver?.status]);
     
-    // Query for all rides for stats
     const allRidesQuery = useMemoFirebase(() => {
         if (!firestore || !user) return null;
-        return query(collectionGroup(firestore, 'rides'), where('driverId', '==', user.uid), orderBy('createdAt', 'desc'));
+        return query(collection(firestore, 'rides'), where('driverId', '==', user.uid), orderBy('createdAt', 'desc'));
     }, [firestore, user]);
 
     const { data: rideRequests, isLoading: areRidesLoading } = useCollection<Ride>(rideRequestQuery);
@@ -200,12 +198,12 @@ export default function DriverDashboardPage() {
     const handleRideAccept = async () => {
         if (!incomingRide || !firestore || !user) return;
         
-        const rideRef = doc(firestore, 'users', incomingRide.userId, 'rides', incomingRide.id);
+        const rideRef = doc(firestore, 'rides', incomingRide.id);
 
         try {
             await updateDoc(rideRef, { status: 'accepted', driverId: user.uid });
             toast({ title: 'Ride Accepted!', description: "Navigating to map..."});
-            router.push(`/driver/map`);
+            router.push(`/ride/${incomingRide.id}`);
         } catch (error) {
             toast({ title: 'Error', description: 'Could not accept ride.', variant: 'destructive'});
         }

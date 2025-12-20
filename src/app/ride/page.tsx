@@ -149,13 +149,10 @@ function RidePageContent() {
   }, [location, form, panTo]);
 
   const calculateRoute = () => {
-    if (!window.google) return;
-    if (!pickupPosition || !dropoffPosition) {
+    if (!window.google || !pickupPosition || !dropoffPosition) {
         setDirectionsResponse(null);
-        setDistance('');
-        setDuration('');
         return;
-    }
+    };
   
     const directionsService = new google.maps.DirectionsService();
   
@@ -174,10 +171,10 @@ function RidePageContent() {
           setDistance(leg.distance?.text ?? '');
           setDuration(leg.duration?.text ?? '');
         } else {
-          console.error('Directions failed:', status, {
-            pickupPosition,
-            dropoffPosition,
-          });
+            console.error("Directions failed", status, {
+                pickupPosition,
+                dropoffPosition,
+              });
         }
       }
     );
@@ -235,8 +232,8 @@ function RidePageContent() {
       };
       batch.set(chatRef, chatData);
       
-      // Then create the ride request document in the user's subcollection
-      const newRideRef = doc(collection(firestore, `users/${user.uid}/rides`));
+      // Create the ride request in the top-level /rides collection
+      const newRideRef = doc(collection(firestore, `rides`));
   
       const rideData = {
         id: newRideRef.id,
@@ -579,3 +576,5 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
+
+    
