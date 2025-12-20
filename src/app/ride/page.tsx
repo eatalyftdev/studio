@@ -187,6 +187,7 @@ function RidePageContent() {
     }, 500); // Debounce API calls
 
     return () => clearTimeout(handler);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickupValue, dropoffValue]);
   
   const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
@@ -202,7 +203,7 @@ function RidePageContent() {
   const onSubmit = async () => {
     const data = form.getValues();
     if (loading) return;
-    if (!distance) {
+    if (!distance || distanceInKm <= 0) {
       toast({ variant: 'destructive', title: 'Please set a valid pickup and dropoff location.' });
       return;
     }
@@ -240,7 +241,7 @@ function RidePageContent() {
       };
       await setDoc(chatRef, chatData);
   
-      const newRideRef = doc(collection(firestore, 'rides'));
+      const newRideRef = doc(collection(firestore, `users/${user.uid}/rides`));
   
       const rideData = {
         id: newRideRef.id,
@@ -537,3 +538,5 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
+
+    

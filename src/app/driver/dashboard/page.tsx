@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc, getDoc, serverTimestamp, updateDoc, query, collection, where, orderBy, limit } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, updateDoc, query, collection, where, orderBy, limit, collectionGroup } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -85,7 +85,7 @@ export default function DriverDashboardPage() {
     const rideRequestQuery = useMemoFirebase(() => {
         if (!firestore || !user || driver?.status !== 'online') return null;
         return query(
-            collection(firestore, 'rides'), 
+            collectionGroup(firestore, 'rides'), 
             where('status', '==', 'requested'),
             where('driverId', '==', null),
             orderBy('createdAt', 'desc'),
@@ -96,7 +96,7 @@ export default function DriverDashboardPage() {
     // Query for all rides for stats
     const allRidesQuery = useMemoFirebase(() => {
         if (!firestore || !user) return null;
-        return query(collection(firestore, 'rides'), where('driverId', '==', user.uid), orderBy('createdAt', 'desc'));
+        return query(collectionGroup(firestore, 'rides'), where('driverId', '==', user.uid), orderBy('createdAt', 'desc'));
     }, [firestore, user]);
 
     const { data: rideRequests, isLoading: areRidesLoading } = useCollection<Ride>(rideRequestQuery);
@@ -199,7 +199,12 @@ export default function DriverDashboardPage() {
     
     const handleRideAccept = async () => {
         if (!incomingRide || !firestore || !user) return;
-        const rideRef = doc(firestore, 'rides', incomingRide.id);
+        
+        // This path is now correct, assuming ride ID is unique across all users' subcollections.
+        // A truly robust solution would need to know the user's ID to construct the path, 
+        // but for this flow where the driver sees the request, we already have the ride object.
+        const rideRef = doc(firestore, 'users', incomingRide.userId, 'rides', incomingRide.id);
+
         try {
             await updateDoc(rideRef, { status: 'accepted', driverId: user.uid });
             toast({ title: 'Ride Accepted!', description: "Navigating to map..."});
@@ -401,3 +406,5 @@ export default function DriverDashboardPage() {
     </div>
   );
 }
+
+    

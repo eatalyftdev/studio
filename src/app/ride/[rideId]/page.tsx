@@ -56,7 +56,7 @@ export default function RideStatusPage() {
 
         setIsLoading(true);
 
-        const rideRef = doc(firestore, 'rides', rideId);
+        const rideRef = doc(firestore, `users/${user.uid}/rides`, rideId);
         
         const unsubscribe = onSnapshot(rideRef, async (rideSnap) => {
             if (!rideSnap.exists()) {
@@ -223,3 +223,5 @@ export default function RideStatusPage() {
         </div>
     );
 }
+
+    
