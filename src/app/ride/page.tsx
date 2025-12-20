@@ -178,7 +178,7 @@ function RidePageContent() {
     return () => clearTimeout(handler);
   }, [pickupValue, dropoffValue]);
   
-  const distanceInKm = distance ? parseFloat(distance.replace(/[^\\d.]/g, '')) : 0;
+  const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
   
   const baseFare = useMemo(() => {
     if (distanceInKm <= 0) return 0;
@@ -510,4 +510,3 @@ export default function RidePage() {
   return <RidePageContent />;
 }
 
-    
