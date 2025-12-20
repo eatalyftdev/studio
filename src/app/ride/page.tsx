@@ -160,6 +160,7 @@ function RidePageContent() {
 
  const calculateRoute = React.useCallback(() => {
     if (!window.google || !pickupPosition || !dropoffPosition) {
+      setDirectionsResponse(null);
       return;
     }
   
@@ -180,7 +181,7 @@ function RidePageContent() {
           setDistance(leg.distance?.text ?? '');
           setDuration(leg.duration?.text ?? '');
         } else {
-            console.error("Directions failed:", status, {
+            console.error("Directions failed", status, {
                 pickupPosition,
                 dropoffPosition,
               });
@@ -352,6 +353,23 @@ function RidePageContent() {
           });
         }
       );
+    }
+  };
+  
+  const handleMapClick = (e: google.maps.MapMouseEvent) => {
+    if (e.latLng) {
+      const latLng = {
+        lat: e.latLng.lat(),
+        lng: e.latLng.lng(),
+      };
+      // For simplicity, map clicks always set the dropoff
+      setDropoffPosition(latLng);
+      const geocoder = new window.google.maps.Geocoder();
+      geocoder.geocode({ location: latLng }, (results, status) => {
+        if (status === "OK" && results && results[0]) {
+          form.setValue("dropoffLocation", results[0].formatted_address);
+        }
+      });
     }
   };
 
