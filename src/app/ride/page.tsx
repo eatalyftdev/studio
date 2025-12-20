@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { collection, doc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -152,15 +152,19 @@ function RidePageContent() {
   const dropoffValue = form.watch('dropoffLocation');
 
   const calculateRoute = async () => {
-    const origin = form.getValues('pickupLocation');
-    const destination = form.getValues('dropoffLocation');
+    const origin = pickupPosition ?? form.getValues('pickupLocation');
+    const destination = dropoffPosition ?? form.getValues('dropoffLocation');
 
-    // **FIX**: Add strict guards to prevent API calls with invalid data.
-    if (!origin || !destination || origin === 'Locating...' || origin === 'Current Location' || destination === '') {
-        setDirectionsResponse(null);
-        setDistance('');
-        setDuration('');
-        return;
+    if (
+      !origin ||
+      !destination ||
+      (typeof origin === 'string' && (origin.includes('Locating') || origin.includes('Current Location'))) ||
+      (typeof destination === 'string' && destination.trim() === '')
+    ) {
+      setDirectionsResponse(null);
+      setDistance('');
+      setDuration('');
+      return;
     }
 
     if (!window.google) return;
@@ -170,7 +174,7 @@ function RidePageContent() {
       {
         origin: origin,
         destination: destination,
-        travelMode: window.google.maps.TravelMode.DRIVING,
+        travelMode: google.maps.TravelMode.DRIVING,
       },
       (result, status) => {
         if (status === google.maps.DirectionsStatus.OK && result) {
@@ -183,8 +187,7 @@ function RidePageContent() {
             setDropoffPosition({ lat: route.end_location.lat(), lng: route.end_location.lng() });
           }
         } else {
-          // Add contextual logging as requested
-          console.error(`Directions request failed due to ${status}`, { origin, destination });
+          console.error("Directions failed", status, { origin, destination });
         }
       }
     );
@@ -197,7 +200,7 @@ function RidePageContent() {
 
     return () => clearTimeout(handler);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickupValue, dropoffValue]);
+  }, [pickupValue, dropoffValue, pickupPosition, dropoffPosition]);
   
   const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
   
@@ -226,6 +229,8 @@ function RidePageContent() {
     }
   
     try {
+      const batch = writeBatch(firestore);
+
       // Create a chat document first
       const chatRef = doc(collection(firestore, 'chats'));
       const chatData = {
@@ -238,7 +243,7 @@ function RidePageContent() {
         },
         lastMessage: null,
       };
-      await setDoc(chatRef, chatData);
+      batch.set(chatRef, chatData);
       
       // Then create the ride request document in the user's subcollection
       const newRideRef = doc(collection(firestore, `users/${user.uid}/rides`));
@@ -260,7 +265,9 @@ function RidePageContent() {
         chatId: chatRef.id,
       };
   
-      await setDoc(newRideRef, rideData);
+      batch.set(newRideRef, rideData);
+
+      await batch.commit();
   
       router.push(`/ride/${newRideRef.id}`);
   
@@ -300,6 +307,36 @@ function RidePageContent() {
       }
     });
   };
+  
+  const handlePickupPlaceChanged = () => {
+    if (pickupAutocomplete) {
+        const place = pickupAutocomplete.getPlace();
+        if (place.formatted_address) {
+            form.setValue('pickupLocation', place.formatted_address);
+        }
+        if (place.geometry?.location) {
+            setPickupPosition({
+                lat: place.geometry.location.lat(),
+                lng: place.geometry.location.lng(),
+            });
+        }
+    }
+  }
+  
+  const handleDropoffPlaceChanged = () => {
+      if (dropoffAutocomplete) {
+          const place = dropoffAutocomplete.getPlace();
+          if (place.formatted_address) {
+              form.setValue('dropoffLocation', place.formatted_address);
+          }
+          if (place.geometry?.location) {
+              setDropoffPosition({
+                  lat: place.geometry.location.lat(),
+                  lng: place.geometry.location.lng(),
+              });
+          }
+      }
+  }
 
   const handleLocateMe = () => {
     if (navigator.geolocation) {
@@ -425,8 +462,8 @@ function RidePageContent() {
                             <div className="size-6 rounded-full bg-primary/20 border border-primary text-primary flex items-center justify-center shrink-0"><LocateFixed className="h-3 w-3"/></div>
                             <Autocomplete
                                 onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)}
-                                onPlaceChanged={() => pickupAutocomplete && form.setValue('pickupLocation', pickupAutocomplete.getPlace().formatted_address || '')}
-                                fields={['formatted_address']}
+                                onPlaceChanged={handlePickupPlaceChanged}
+                                fields={['formatted_address', 'geometry']}
                             >
                                 <FormField control={form.control} name="pickupLocation" render={({ field }) => (
                                     <FormControl>
@@ -439,8 +476,8 @@ function RidePageContent() {
                             <div className="size-6 rounded-full bg-white text-black flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(255,255,255,0.5)]"><MapPin className="h-4 w-4" /></div>
                              <Autocomplete
                                 onLoad={(autocomplete) => setDropoffAutocomplete(autocomplete)}
-                                onPlaceChanged={() => dropoffAutocomplete && form.setValue('dropoffLocation', dropoffAutocomplete.getPlace().formatted_address || '')}
-                                fields={['formatted_address']}
+                                onPlaceChanged={handleDropoffPlaceChanged}
+                                fields={['formatted_address', 'geometry']}
                              >
                                 <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
                                     <FormControl>
