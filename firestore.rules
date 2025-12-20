@@ -1,16 +1,23 @@
+
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --------------------
-    // HELPERS
-    // --------------------
+    /* =====================================================
+       🔧 HELPERS
+    ===================================================== */
+
     function isSignedIn() {
       return request.auth != null;
     }
-    
-    function uid(){
+
+    function uid() {
       return request.auth.uid;
+    }
+
+    function isOwner(id) {
+      return isSignedIn() && uid() == id;
     }
 
     function isAdmin() {
@@ -24,132 +31,113 @@ service cloud.firestore {
           .data.role == "super_admin";
     }
 
-    function hasPermission(p) {
-      return isAdmin() && (isSuperAdmin() ||
-        get(/databases/$(database)/documents/system/admins/$(request.auth.uid))
-          .data.permissions[p] == true);
+    function hasPermission(section) {
+      return isAdmin() &&
+        (isSuperAdmin() || get(/databases/$(database)/documents/system/admins/$(request.auth.uid))
+          .data.permissions[section] == true);
     }
+    
+    /* =====================================================
+       SYSTEM & ADMIN RULES
+    ===================================================== */
 
-    // --------------------
-    // USERS (SELF ACCESS)
-    // --------------------
-    match /{role}/{uid} where role in ['users', 'drivers', 'agents', 'vendors', 'handyman', 'bus', 'hotels', 'flights', 'nanny'] {
-      allow read, update: if isSignedIn() && request.auth.uid == uid || hasPermission('users');
-      allow create: if isSignedIn();
-      allow delete: if hasPermission('users');
-    }
-
-    // --------------------
-    // WALLETS
-    // --------------------
-    match /wallets/{uid} {
-      allow read: if isSignedIn() && request.auth.uid == uid || hasPermission("wallets");
-      allow update: if isSuperAdmin() || hasPermission("wallets");
-      allow create: if isSuperAdmin();
-      allow delete: if false;
-    }
-
-    match /transactions/{txId} {
-      allow read: if isSuperAdmin() || hasPermission("wallets") || request.auth.uid == resource.data.uid;
-      allow create: if isSuperAdmin() || hasPermission("wallets");
-      allow update, delete: if false;
-    }
-
-    // --------------------
-    // SYSTEM SETTINGS
-    // --------------------
     match /system/settings/{section}/{docId} {
       allow read: if isAdmin();
-      allow write: if isSuperAdmin() || hasPermission(section);
+      allow write: if hasPermission(section);
     }
 
-    // --------------------
-    // PROMOTIONS (PUBLIC READ)
-    // --------------------
     match /system/settings/promotions/{promoId} {
       allow read: if true;
-      allow write: if isSuperAdmin() || hasPermission("promotions");
+      allow create, update, delete: if hasPermission("promotions");
     }
 
-    // --------------------
-    // ADMIN MANAGEMENT
-    // --------------------
-    match /system/admins/{adminId} {
-      allow read: if isAdmin();
-      allow write: if isSuperAdmin();
-    }
-
-    // --------------------
-    // AUDIT LOGS
-    // --------------------
     match /system/logs/{logId} {
       allow read: if isAdmin();
       allow create: if isAdmin();
       allow update, delete: if false;
     }
 
-    // --------------------
-    // PUBLIC READ-ONLY COLLECTIONS
-    // --------------------
-    match /categories/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
+    match /system/admins/{adminId} {
+      allow read: if isAdmin();
+      allow create: if isSuperAdmin();
+      allow update: if isSuperAdmin();
+      allow delete: if isSuperAdmin();
     }
-     match /items/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-     match /rooms/{roomId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
+    
+    /* =====================================================
+       PUBLIC & USER-SPECIFIC RULES
+    ===================================================== */
 
-
-    // --------------------
-    // JOB & ORDER COLLECTIONS
-    // --------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow create: if request.auth.uid == userId;
+      allow update: if isOwner(userId) && !('role' in request.resource.data);
+      allow delete: if isOwner(userId) || isAdmin();
+      
+       match /rides/{rideId} {
+         allow read, write: if isOwner(userId);
+       }
+       
+       match /{subcollection}/{docId=**} {
+         allow read, write: if isOwner(userId);
+       }
+    }
+    
+    match /drivers/{driverId} {
+      allow read, update: if isOwner(driverId) || isAdmin();
+      allow create: if request.auth.uid == driverId || isAdmin();
+    }
+    
+    match /agents/{agentId} {
+      allow read, update: if isOwner(agentId) || isAdmin();
+      allow create: if request.auth.uid == agentId || isAdmin();
+    }
+    
+    match /vendors/{vendorId} {
+       allow get: if true;
+       allow create, update: if isOwner(vendorId) || isAdmin();
+       
+       match /{subcollection}/{docId=**} {
+         allow read, write: if isOwner(vendorId) || isAdmin();
+       }
+    }
+    
+    match /restaurants/{restaurantId} {
+      allow get: if true;
+    }
+    
     match /rides/{rideId} {
-      allow read: if isAdmin() || resource.data.userId == uid() || resource.data.driverId == uid();
-      allow create: if isSignedIn();
-      allow update: if isAdmin() || resource.data.driverId == uid();
-      allow delete: if false;
+      allow get: if isSignedIn(); // Allow any signed-in user to read ride details
+      allow create, update: if isOwner(request.resource.data.driverId) || isAdmin(); // Only the assigned driver or an admin can create/update
     }
-    match /food_orders/{orderId} {
-      allow read: if isAdmin() || resource.data.userId == uid() || resource.data.vendorId == uid();
-      allow create: if isSignedIn();
-      allow update: if isAdmin() || resource.data.vendorId == uid();
-      allow delete: if false;
-    }
-     match /parcel/{parcelId} {
-      allow read: if isAdmin() || resource.data.senderId == uid() || resource.data.agentId == uid();
-      allow create: if isSignedIn();
-      allow update: if isAdmin() || resource.data.agentId == uid();
-      allow delete: if false;
-    }
-    match /handyman_jobs/{jobId} {
-      allow read: if isAdmin() || resource.data.handymanId == uid() || resource.data.clientId == uid();
-      allow create: if isSignedIn();
-      allow update: if isAdmin() || resource.data.handymanId == uid();
-      allow delete: if false;
-    }
-    match /nanny_jobs/{jobId} {
-      allow read: if isAdmin() || resource.data.nannyId == uid() || resource.data.clientId == uid();
-      allow create: if isSignedIn();
-      allow update: if isAdmin() || resource.data.nannyId == uid();
+
+    match /wallets/{walletId} {
+      allow read: if isOwner(walletId) || hasPermission("wallets");
+      allow create: if request.auth.uid == walletId || isAdmin(); // Corrected Rule
+      allow update: if isSuperAdmin() || hasPermission("wallets");
       allow delete: if false;
     }
     
+    match /transactions/{transactionId} {
+        allow read: if isSuperAdmin() || hasPermission("wallets") || request.auth.uid == resource.data.uid;
+        allow create: if isSuperAdmin() || hasPermission("wallets");
+        allow update, delete: if false;
+    }
 
-    // --------------------
-    // CHATS
-    // --------------------
+    
     match /chats/{chatId} {
       allow read, write: if isSignedIn() && request.auth.uid in resource.data.participants;
     }
+    
+     match /chats/{chatId}/messages/{messageId} {
+       allow read, write: if isSignedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.participants[request.auth.uid] != null;
+     }
 
-    // --------------------
-    // DEFAULT DENY
-    // --------------------
+    /* =====================================================
+       DENY ALL ELSE (Fallback)
+    ===================================================== */
+    // This rule is a failsafe. More specific rules above take precedence.
+    // We deny by default.
     match /{document=**} {
       allow read, write: if false;
     }

@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, setDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, HelpCircle, Share, X, Star, MapPin, Clock, MessageSquare, Phone, CheckCircle } from 'lucide-react';
@@ -22,6 +22,7 @@ type Ride = {
     dropoffLocation: string;
     status: string;
     chatId: string;
+    fare: number;
 };
 
 // Simplified User type for this page
@@ -48,19 +49,9 @@ export default function DriverRidePage() {
     const [isCompleting, setIsCompleting] = useState(false);
 
     const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
-    const userPortrait = PlaceHolderImages.find(p => p.id === 'user-portrait'); // Assuming a placeholder for user
+    const userPortrait = PlaceHolderImages.find(p => p.id === 'user-portrait'); 
 
-     const rideRef = useMemoFirebase(() => {
-        if (!firestore || !rideId) return null;
-        // In a real app, you might query a top-level 'rides' collection
-        // For this demo, we'll assume the ride is in the user's subcollection and we know the user ID.
-        // This is a simplification. The ride document could be anywhere. We need a consistent path.
-        // Let's assume rides are in a top-level 'rides' collection for this to be robust.
-        // But sticking to existing structure:
-        const userId = ride?.userId || 'user-1'; // This is problematic. We need to fetch ride first.
-        return doc(firestore, 'users', userId, 'rides', rideId);
-    }, [firestore, rideId, ride?.userId]);
-
+    const [rideRefPath, setRideRefPath] = useState<{userId: string, rideId: string} | null>(null);
 
     useEffect(() => {
         if (!driverUser || !firestore || !rideId) return;
@@ -68,24 +59,26 @@ export default function DriverRidePage() {
         const fetchRideAndUser = async () => {
             setIsLoading(true);
             try {
-                // This is a simplification for demo purposes.
-                // A more robust solution would query a top-level 'rides' collection
-                // where driverId matches the current driver and status is active.
-                // We'll hardcode the user for now to find the ride document.
-                const rideDocRef = doc(firestore, 'users', 'user-1', 'rides', rideId); 
-                const rideSnap = await getDoc(rideDocRef);
+                // This is a simplification. A real app might query a top-level 'rides' collection
+                // where driverId matches. For now, we need to find the user subcollection.
+                // This is a placeholder for a more robust ride-finding mechanism.
+                const querySnapshot = await getDoc(doc(firestore, `rides/${rideId}`));
+                
+                let rideData: Ride;
+                let userId: string;
 
-                if (!rideSnap.exists()) {
-                    console.error("Ride not found");
-                    toast({ variant: 'destructive', title: 'Ride not found' });
-                    router.push('/driver/dashboard');
-                    return;
+                if (querySnapshot.exists()) {
+                    rideData = querySnapshot.data() as Ride;
+                    userId = rideData.userId;
+                } else {
+                     toast({ variant: 'destructive', title: 'Ride not found' });
+                     router.push('/driver/dashboard');
+                     return;
                 }
                 
-                const rideData = rideSnap.data() as Ride;
                 setRide(rideData);
+                setRideRefPath({ userId: userId, rideId: rideData.id });
 
-                // Fetch the user document based on userId from the ride
                 if (rideData.userId) {
                     const userRef = doc(firestore, 'users', rideData.userId);
                     const userSnap = await getDoc(userRef);
@@ -105,15 +98,29 @@ export default function DriverRidePage() {
     }, [driverUser, firestore, rideId, router, toast]);
 
     const handleCompleteRide = async () => {
-        if (!rideRef) return;
+        if (!rideRefPath || !firestore) return;
         setIsCompleting(true);
         try {
-            await updateDoc(rideRef, { status: 'completed' });
+            const userRideRef = doc(firestore, 'users', rideRefPath.userId, 'rides', rideRefPath.rideId);
+            
+            // 1. Update the ride status in the user's subcollection
+            await updateDoc(userRideRef, { status: 'completed' });
+            
+            // 2. Get the final ride data to copy it
+            const finalRideSnap = await getDoc(userRideRef);
+            if (finalRideSnap.exists()) {
+                const finalRideData = finalRideSnap.data();
+                
+                // 3. Create a copy in the top-level /rides collection
+                const topLevelRideRef = doc(firestore, 'rides', rideRefPath.rideId);
+                await setDoc(topLevelRideRef, finalRideData, { merge: true });
+            }
+
             toast({ title: 'Ride Completed!', description: 'Please rate your passenger.' });
             router.push(`/driver/ride/${rideId}/complete`);
-        } catch (error) {
+        } catch (error: any) {
             console.error("Error completing ride:", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not complete the ride.'});
+            toast({ variant: 'destructive', title: 'Error', description: `Could not complete the ride: ${error.message}`});
         } finally {
             setIsCompleting(false);
         }
