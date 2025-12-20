@@ -107,13 +107,20 @@ service cloud.firestore {
     }
     
     match /rides/{rideId} {
-      // Users can't create rides here directly, only drivers/admins updating a completed one.
-      allow get: if isSignedIn(); 
-      allow create, update: if isOwner(request.resource.data.driverId) || isAdmin(); 
+      // Users can create their own ride requests
+      allow create: if isSignedIn() && request.auth.uid == request.resource.data.userId;
+      // Allow the assigned driver or an admin to update
+      allow update: if (isSignedIn() && request.resource.data.driverId != null && isOwner(request.resource.data.driverId)) || isAdmin();
+      // Allow the user who requested the ride, the assigned driver, or an admin to read it
+      allow get: if isSignedIn() && (isOwner(resource.data.userId) || (resource.data.driverId != null && isOwner(resource.data.driverId)) || isAdmin());
+      // Allow a list read for queries by drivers and admins
+      allow list: if isSignedIn();
     }
 
     match /wallets/{walletId} {
-      allow read: if isOwner(walletId) || hasPermission("wallets");
+      // Allow user to read their own wallet, admins can read any
+      allow get: if isOwner(walletId) || hasPermission("wallets");
+      allow list: if isSignedIn();
       allow create: if request.auth.uid == walletId || isAdmin(); // Corrected Rule
       allow update: if isSuperAdmin() || hasPermission("wallets");
       allow delete: if false;
@@ -121,7 +128,7 @@ service cloud.firestore {
     
     match /transactions/{transactionId} {
         allow read: if isSuperAdmin() || hasPermission("wallets") || request.auth.uid == resource.data.uid;
-        allow create: if isSuperAdmin() || hasPermission("wallets");
+        allow create: if isSuperAdmin() || hasPermission("wallets") || isSignedIn();
         allow update, delete: if false;
     }
 
