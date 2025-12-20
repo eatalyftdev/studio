@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -10,7 +11,7 @@ import { useFirestore, useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem } from '@/components/ui/form';
-import { ArrowLeft, User as UserIcon, CreditCard, Wallet, CircleDollarSign, Search, Car, Briefcase, Gem, GraduationCap, Home, Star, Check, Info, Locate, Plus, Minus, ArrowRight, Clock, PlaneTakeoff, PlaneLanding, Users, Calendar, MapPin, Building, BedDouble, KeyRound, Ticket, Truck, Sparkles } from 'lucide-react';
+import { ArrowLeft, User as UserIcon, Locate, MapPin, CheckCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
@@ -21,6 +22,8 @@ import { useGeolocation } from '@/hooks/use-geolocation';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import Image from 'next/image';
 import { Slider } from '@/components/ui/slider';
+import { Input } from '@/components/ui/input';
+
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
@@ -33,10 +36,10 @@ const formSchema = z.object({
 type RideFormValue = z.infer<typeof formSchema>;
 
 const rideClasses = [
-  { id: 'eata-x', name: 'Speedster', pricePerKm: 600, icon: Car, imageId: 'vehicle-speedster', seats: '1 seat', duration: 2, popular: true },
-  { id: 'eata-eco', name: 'Eco-Pod', pricePerKm: 400, icon: Car, imageId: 'vehicle-ecopod', seats: '4 seats', duration: 5 },
-  { id: 'eata-van', name: 'Cargo', pricePerKm: 800, icon: Truck, imageId: 'vehicle-cargo', seats: 'Large', duration: 8 },
-  { id: 'eata-luxe', name: 'Luxe', pricePerKm: 1200, icon: Gem, imageId: 'vehicle-premium', seats: '4 seats', duration: 6 },
+    { id: 'eata-x', name: 'Speedster', pricePerKm: 600, icon: Car, imageId: 'vehicle-speedster', seats: '1 seat', popular: true },
+    { id: 'eata-eco', name: 'Eco-Pod', pricePerKm: 400, icon: Car, imageId: 'vehicle-ecopod', seats: '4 seats' },
+    { id: 'eata-van', name: 'Cargo', pricePerKm: 800, icon: Truck, imageId: 'vehicle-cargo', seats: 'Large' },
+    { id: 'eata-luxe', name: 'Luxe', pricePerKm: 1200, icon: Gem, imageId: 'vehicle-premium', seats: '4 seats' },
 ];
 
 const paymentMethods = [
@@ -86,6 +89,9 @@ function RidePageContent() {
   const [directionsResponse, setDirectionsResponse] = useState<google.maps.DirectionsResult | null>(null);
   const [distance, setDistance] = useState<string>('');
   const [duration, setDuration] = useState<string>('');
+
+  const [sliderValue, setSliderValue] = useState(0);
+  const sliderContainerRef = useRef<HTMLDivElement>(null);
 
   const pickupInputRef = useRef<HTMLInputElement>(null);
   const dropoffInputRef = useRef<HTMLInputElement>(null);
@@ -152,8 +158,23 @@ function RidePageContent() {
     }
   }, [pickupValue, dropoffValue]);
     
+  const handleSliderChange = (value: number[]) => {
+    setSliderValue(value[0]);
+    if (value[0] >= 95) { // Threshold for confirming
+        onSubmit();
+    }
+  };
+
+  const handleSliderRelease = () => {
+    if (sliderValue < 95) {
+        setSliderValue(0);
+    }
+  };
+
+
   const onSubmit = async () => {
     const data = form.getValues();
+    if(loading) return;
     setLoading(true);
 
     const selectedRide = rideClasses.find(rc => rc.id === data.rideClass);
@@ -232,7 +253,7 @@ function RidePageContent() {
 
   return (
     <div className="relative flex h-screen w-full flex-col group/design-root">
-        <div className="absolute inset-0 z-0">
+        <div className="absolute inset-0 z-0 bg-black/50">
              <GoogleMap
                 mapContainerStyle={{ width: '100%', height: '100%' }}
                 center={center}
@@ -288,11 +309,11 @@ function RidePageContent() {
             <form onSubmit={(e) => e.preventDefault()}>
             <div className="glass-panel w-full rounded-2xl p-4 shadow-2xl">
                 <RadioGroup value={bookingTime} onValueChange={setBookingTime} className="flex h-10 w-full items-center justify-center rounded-lg bg-black/40 p-1 mb-4">
-                    <Label className={cn("flex cursor-pointer h-full grow items-center justify-center overflow-hidden rounded-md px-2 text-gray-400 text-xs font-bold tracking-wide uppercase transition-all duration-200", bookingTime === 'now' && "bg-primary shadow-md text-white")}>
+                    <Label className={cn("flex cursor-pointer h-full grow items-center justify-center overflow-hidden rounded-md px-2 has-[:checked]:bg-primary has-[:checked]:shadow-md has-[:checked]:text-white text-gray-400 text-xs font-bold tracking-wide uppercase transition-all duration-200", bookingTime === 'now' && "bg-primary shadow-md text-white")}>
                         Ride Now
                         <RadioGroupItem value="now" className="sr-only"/>
                     </Label>
-                    <Label className={cn("flex cursor-pointer h-full grow items-center justify-center overflow-hidden rounded-md px-2 text-gray-400 text-xs font-bold tracking-wide uppercase transition-all duration-200", bookingTime === 'schedule' && "bg-primary shadow-md text-white")}>
+                    <Label className={cn("flex cursor-pointer h-full grow items-center justify-center overflow-hidden rounded-md px-2 has-[:checked]:bg-primary has-[:checked]:shadow-md has-[:checked]:text-white text-gray-400 text-xs font-bold tracking-wide uppercase transition-all duration-200", bookingTime === 'schedule' && "bg-primary shadow-md text-white")}>
                         Schedule
                          <RadioGroupItem value="schedule" className="sr-only"/>
                     </Label>
@@ -374,24 +395,24 @@ function RidePageContent() {
             )}/>
             
             <div className="px-6 pb-8 pt-2">
-                <div className="flex items-center justify-between mb-4 py-2 border-t border-white/10">
-                    <div className="flex items-center gap-3">
-                         <div className="size-8 rounded bg-white text-black flex items-center justify-center">
-                            <CreditCard className="h-5 w-5"/>
-                        </div>
-                        <div className="flex flex-col">
-                            <span className="text-sm font-medium text-white">Visa **** 8842</span>
-                            <span className="text-xs text-primary">Personal</span>
-                        </div>
+                 <div ref={sliderContainerRef} className="relative w-full h-14 bg-primary/10 rounded-full flex items-center p-1 my-4 border border-primary/20">
+                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <span className="text-sm font-bold text-primary/50 animate-pulse tracking-widest uppercase">
+                            {sliderValue > 95 ? "CONFIRMED" : "SLIDE TO CONFIRM"}
+                        </span>
                     </div>
-                     <button className="text-xs text-gray-400 font-medium hover:text-white transition-colors">Change</button>
+                     <Slider
+                        value={[sliderValue]}
+                        onValueChange={handleSliderChange}
+                        onPointerUp={handleSliderRelease}
+                        className="w-full h-full p-0 bg-transparent"
+                        rangeClassName="bg-primary"
+                        thumbClassName="h-12 w-12 bg-white flex items-center justify-center shadow-lg"
+                    >
+                         <ArrowRight className="text-primary h-6 w-6" />
+                    </Slider>
                 </div>
-                 <Button className="group w-full h-14 bg-primary hover:bg-red-600 rounded-xl flex items-center justify-between px-2 relative overflow-hidden shadow-[0_0_20px_rgba(242,13,13,0.4)] transition-all active:scale-[0.98]" onClick={form.handleSubmit(onSubmit)} disabled={loading}>
-                    <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
-                         <span className="text-white font-bold tracking-widest uppercase text-base">{loading ? 'Requesting...' : 'Confirm EATALYFT'}</span>
-                    </div>
-                </Button>
-                <p className="text-center text-[10px] text-gray-500 mt-3 font-body">By confirming, you agree to our Terms of Service.</p>
+                <p className="text-center text-[10px] text-gray-500 font-body">By confirming, you agree to our Terms of Service.</p>
             </div>
         </div>
     </div>
@@ -429,3 +450,5 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
+
+    
