@@ -1,10 +1,9 @@
 
 'use client';
 
-import { ArrowLeft, ShoppingBag } from "lucide-react";
+import { ArrowLeft, Search, MoreVertical } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "./ui/button";
-import { useCart } from "@/context/cart-context";
 
 interface MenuHeaderProps {
     restaurantName: string;
@@ -12,53 +11,20 @@ interface MenuHeaderProps {
 
 export function MenuHeader({ restaurantName }: MenuHeaderProps) {
     const router = useRouter();
-    const { cartCount, cart, handleCheckout } = useCart(); // Assuming handleCheckout exists in cart context
-
-    const goToCheckout = () => {
-        const cartData = JSON.stringify(cart);
-        // This is a simplified checkout navigation. You might need to pass more info like vendorId.
-        router.push(`/checkout?cart=${encodeURIComponent(cartData)}`);
-    }
 
     return (
-        <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-sm border-b">
-            <div className="container mx-auto flex h-16 items-center justify-between">
-            <Button variant="ghost" size="icon" onClick={() => router.back()}>
-                <ArrowLeft />
-                <span className="sr-only">Back</span>
+        <div className="absolute top-0 left-0 right-0 p-4 pt-12 flex items-center justify-between z-10">
+          <Button variant="ghost" size="icon" className="rounded-full bg-black/30 backdrop-blur-md border border-white/10 text-white hover:bg-black/50 transition-colors" onClick={() => router.back()}>
+            <ArrowLeft />
+          </Button>
+          <div className="flex gap-3">
+            <Button variant="ghost" size="icon" className="rounded-full bg-black/30 backdrop-blur-md border border-white/10 text-white hover:bg-black/50 transition-colors">
+              <Search />
             </Button>
-            <h1 className="text-lg font-bold truncate">{restaurantName}</h1>
-            <Button variant="ghost" size="icon" className="relative" onClick={goToCheckout}>
-                <ShoppingBag />
-                {cartCount > 0 && (
-                     <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                        {cartCount}
-                     </span>
-                )}
-                <span className="sr-only">View Cart</span>
+            <Button variant="ghost" size="icon" className="rounded-full bg-black/30 backdrop-blur-md border border-white/10 text-white hover:bg-black/50 transition-colors">
+              <MoreVertical />
             </Button>
-            </div>
-        </header>
+          </div>
+        </div>
     );
 }
-
-// Add handleCheckout to useCart if it doesn't exist
-// In your cart-context.tsx
-/*
-import { useRouter } from 'next/navigation';
-...
-export const CartProvider = ({ children }) => {
-    const router = useRouter();
-    ...
-    const handleCheckout = () => {
-        const cartData = JSON.stringify(cart);
-        router.push(`/checkout?cart=${encodeURIComponent(cartData)}`);
-    };
-
-    return (
-        <CartContext.Provider value={{ ..., handleCheckout }}>
-            {children}
-        </CartContext.Provider>
-    )
-}
-*/

@@ -24,7 +24,6 @@
     --border: 0 0% 14.9%;
     --input: 0 0% 14.9%;
     --ring: 0 89% 49%;
-    --surface-dark: #1e1e1e;
     --surface-highlight: #492222;
   }
 
@@ -55,7 +54,6 @@
 
   .dark {
     --background: 0 0% 7.1%;
-    --background-dark: hsl(0, 0%, 7.1%);
     --foreground: 0 0% 98%;
     --card: hsl(0, 0%, 11.0%);
     --card-foreground: 0 0% 98%;
@@ -76,8 +74,6 @@
     --ring: 0 72.2% 50.6%;
     --card-dark: hsl(0, 43%, 12%);
     --card-border: #492222;
-    --surface-card: #2a2a2a;
-    --surface-dark: #1e1e1e;
   }
 }
 
@@ -92,7 +88,10 @@
 
 @layer utilities {
     .glass-panel {
-        @apply bg-surface-dark/80 backdrop-blur-md border-t border-white/5;
+      background: rgba(30, 30, 30, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
     }
     .map-overlay-gradient {
         background: linear-gradient(to bottom, rgba(18,18,18,0.8) 0%, rgba(18,18,18,0) 20%, rgba(18,18,18,0) 80%, rgba(18,18,18,1) 100%);
@@ -124,3 +123,4 @@ html {
     -ms-overflow-style: none;
     scrollbar-width: none;
 }
+
