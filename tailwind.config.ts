@@ -23,7 +23,7 @@ export default {
       },
       colors: {
         background: 'hsl(var(--background))',
-        'background-dark': 'var(--background-dark)',
+        'background-dark': 'hsl(var(--background-dark))',
         foreground: 'hsl(var(--foreground))',
         card: {
           DEFAULT: 'hsl(var(--card))',
@@ -73,6 +73,7 @@ export default {
         lg: "0.75rem", 
         xl: "1rem",
         "2xl": "1.25rem",
+        "3xl": "1.5rem",
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
       },
