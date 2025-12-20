@@ -92,17 +92,16 @@ function RidePageContent() {
   const [sliderValue, setSliderValue] = useState(0);
   const sliderContainerRef = useRef<HTMLDivElement>(null);
 
-  const [sheetPosition, setSheetPosition] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
   const startY = useRef(0);
   const startHeight = useRef(0);
   
-  const [isClient, setIsClient] = useState(false)
+  const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
-    setIsClient(true)
-  }, [])
+    setIsClient(true);
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -253,9 +252,9 @@ function RidePageContent() {
     if (sheetRef.current) {
         startHeight.current = sheetRef.current.clientHeight;
     }
-    };
+  };
 
-    const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
     if (!isDragging || !sheetRef.current) return;
     const currentY = e.touches[0].clientY;
     const deltaY = currentY - startY.current;
@@ -267,9 +266,9 @@ function RidePageContent() {
     const clampedHeight = Math.max(minHeight, Math.min(newHeight, maxHeight));
 
     sheetRef.current.style.height = `${clampedHeight}px`;
-    };
+  };
 
-    const handleTouchEnd = () => {
+  const handleTouchEnd = () => {
     setIsDragging(false);
     if (!sheetRef.current) return;
 
@@ -283,7 +282,6 @@ function RidePageContent() {
         sheetRef.current.style.height = '50vh'; 
     }
   };
-
 
   if (isUserLoading || !user) {
     return <LoadingSpinner />;
@@ -344,7 +342,14 @@ function RidePageContent() {
         <div className="flex-1"></div>
 
         {/* Bottom Sheet */}
-        <div ref={sheetRef} onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} className="glass-panel rounded-t-3xl pt-2 pb-8 flex flex-col shadow-[0_-10px_40px_rgba(0,0,0,0.5)] transition-height duration-300 ease-out" style={{height: '50vh'}}>
+        <div 
+            ref={sheetRef} 
+            onTouchStart={handleTouchStart} 
+            onTouchMove={handleTouchMove} 
+            onTouchEnd={handleTouchEnd} 
+            className="glass-panel rounded-t-3xl pt-2 pb-8 flex flex-col shadow-[0_-10px_40px_rgba(0,0,0,0.5)] transition-height duration-300 ease-out" 
+            style={{height: '50vh'}}
+        >
              <div className="w-full flex justify-center pt-2 pb-1">
                 <div className="w-12 h-1.5 bg-white/20 rounded-full"></div>
             </div>
@@ -487,7 +492,8 @@ function RidePageContent() {
                     </div>
                  </div>
             </form>
-        </Form>
+            </Form>
+        </div>
       </div>
     </div>
   );
@@ -524,4 +530,3 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
-
