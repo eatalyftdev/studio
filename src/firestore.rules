@@ -100,6 +100,20 @@ service cloud.firestore {
     match /restaurants/{restaurantId} {
       allow get: if true;
     }
+
+    match /wallets/{walletId} {
+      allow read: if isOwner(walletId) || hasPermission("wallets");
+      allow create: if request.auth.uid == walletId || isAdmin(); // Corrected Rule
+      allow update: if isSuperAdmin() || hasPermission("wallets");
+      allow delete: if false;
+    }
+    
+    match /transactions/{transactionId} {
+        allow read: if isSuperAdmin() || hasPermission("wallets") || request.auth.uid == resource.data.uid;
+        allow create: if isSuperAdmin() || hasPermission("wallets");
+        allow update, delete: if false;
+    }
+
     
     match /chats/{chatId} {
       allow read, write: if isSignedIn() && request.auth.uid in resource.data.participants;
