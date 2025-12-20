@@ -87,6 +87,8 @@ function RidePageContent() {
   const [dropoffPosition, setDropoffPosition] = useState<MarkerPosition>(null);
   const [activeInput, setActiveInput] = useState<'pickup' | 'dropoff'>('dropoff');
 
+  const mapRef = useRef<google.maps.Map | null>(null);
+
 
   const form = useForm<RideFormValue>({
     resolver: zodResolver(formSchema),
@@ -96,6 +98,15 @@ function RidePageContent() {
       paymentMethod: 'wallet',
     },
   });
+
+  const onMapLoad = React.useCallback((map: google.maps.Map) => {
+    mapRef.current = map;
+  }, []);
+
+  const panTo = React.useCallback(({ lat, lng }: { lat: number; lng: number }) => {
+    mapRef.current?.panTo({ lat, lng });
+    mapRef.current?.setZoom(15);
+  }, []);
 
   useEffect(() => {
     const updateTimeAndGreeting = () => {
@@ -126,6 +137,7 @@ function RidePageContent() {
     if (location && window.google && !form.getValues('pickupLocation')) {
       const latlng = { lat: location.latitude, lng: location.longitude };
       setPickupPosition(latlng);
+      panTo(latlng);
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location: latlng }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
@@ -135,7 +147,7 @@ function RidePageContent() {
         }
       });
     }
-  }, [location, form]);
+  }, [location, form, panTo]);
 
   const pickupValue = form.watch('pickupLocation');
   const dropoffValue = form.watch('dropoffLocation');
@@ -304,6 +316,34 @@ function RidePageContent() {
     });
   };
 
+  const handleLocateMe = () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const latlng = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          };
+          panTo(latlng);
+          setPickupPosition(latlng);
+          const geocoder = new window.google.maps.Geocoder();
+          geocoder.geocode({ location: latlng }, (results, status) => {
+            if (status === 'OK' && results && results[0]) {
+              form.setValue('pickupLocation', results[0].formatted_address);
+            }
+          });
+        },
+        () => {
+          toast({
+            variant: 'destructive',
+            title: 'Location Error',
+            description: 'Could not retrieve your location.',
+          });
+        }
+      );
+    }
+  };
+
   if (isUserLoading || !user) {
     return <LoadingSpinner />;
   }
@@ -313,6 +353,7 @@ function RidePageContent() {
       {/* Map Layer */}
       <div className="absolute inset-0 z-0">
            <GoogleMap
+              onLoad={onMapLoad}
               mapContainerStyle={{ width: '100%', height: '100%' }}
               center={center}
               zoom={14}
@@ -371,7 +412,7 @@ function RidePageContent() {
         </header>
 
         <div className="absolute top-1/2 right-4 flex flex-col gap-3 pointer-events-auto z-10">
-            <Button variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-surface-dark text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-white/5">
+            <Button onClick={handleLocateMe} variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-surface-dark text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-white/5">
                 <LocateFixed />
             </Button>
         </div>
@@ -506,3 +547,4 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
+
