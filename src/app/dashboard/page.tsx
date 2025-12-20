@@ -80,9 +80,9 @@ export default function DashboardPage() {
             localStorage.setItem('theme', 'dark');
 
             if (user.displayName) {
-                generateWelcomeQuote({ name: user.displayName.split(' ')[0] })
-                    .then(output => setWelcomeQuote(output.quote))
-                    .catch(console.error);
+                // generateWelcomeQuote({ name: user.displayName.split(' ')[0] })
+                //     .then(output => setWelcomeQuote(output.quote))
+                //     .catch(console.error);
             }
             break;
     }
