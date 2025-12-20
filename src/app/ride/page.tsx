@@ -56,9 +56,11 @@ const paymentMethods = [
 
 const mapOptions: google.maps.MapOptions = {
     disableDefaultUI: true,
-    zoomControl: true,
+    zoomControl: false, // Explicitly disable default zoom to use custom one if needed
     mapId: 'eatalyft_dark_map',
 };
+
+type MarkerPosition = { lat: number; lng: number } | null;
 
 function RidePageContent() {
   const { user, isUserLoading } = useUser();
@@ -80,6 +82,10 @@ function RidePageContent() {
   const [promoCode, setPromoCode] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
   const [promoError, setPromoError] = useState('');
+
+  const [pickupPosition, setPickupPosition] = useState<MarkerPosition>(null);
+  const [dropoffPosition, setDropoffPosition] = useState<MarkerPosition>(null);
+  const [activeInput, setActiveInput] = useState<'pickup' | 'dropoff'>('dropoff');
 
 
   const form = useForm<RideFormValue>({
@@ -118,8 +124,10 @@ function RidePageContent() {
 
   useEffect(() => {
     if (location && window.google && !form.getValues('pickupLocation')) {
+      const latlng = { lat: location.latitude, lng: location.longitude };
+      setPickupPosition(latlng);
       const geocoder = new window.google.maps.Geocoder();
-      geocoder.geocode({ location: { lat: location.latitude, lng: location.longitude } }, (results, status) => {
+      geocoder.geocode({ location: latlng }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
           form.setValue('pickupLocation', results[0].formatted_address);
         } else {
@@ -149,6 +157,10 @@ function RidePageContent() {
           const route = result.routes[0].legs[0];
           setDistance(route.distance?.text || '');
           setDuration(route.duration?.text || '');
+          if (route.start_location && route.end_location) {
+            setPickupPosition({ lat: route.start_location.lat(), lng: route.start_location.lng() });
+            setDropoffPosition({ lat: route.end_location.lat(), lng: route.end_location.lng() });
+          }
         } else {
           console.error(`Directions request failed due to ${status}`);
         }
@@ -275,11 +287,22 @@ function RidePageContent() {
 
   const center = useMemo(() => location ? { lat: location.latitude, lng: location.longitude } : { lat: 3.8480, lng: 11.5021 }, [location]);
 
-  const autocompleteBounds = useMemo(() => {
-    if (!location || !window.google) return undefined;
-    const center = new window.google.maps.LatLng(location.latitude, location.longitude);
-    return new window.google.maps.Circle({ center, radius: 50000 }).getBounds();
-  }, [location]);
+  const handleMapClick = (e: google.maps.MapMouseEvent) => {
+    if (!e.latLng) return;
+    const latlng = { lat: e.latLng.lat(), lng: e.latLng.lng() };
+    const geocoder = new window.google.maps.Geocoder();
+    geocoder.geocode({ location: latlng }, (results, status) => {
+      if (status === 'OK' && results && results[0]) {
+        if (activeInput === 'pickup') {
+          form.setValue('pickupLocation', results[0].formatted_address);
+          setPickupPosition(latlng);
+        } else {
+          form.setValue('dropoffLocation', results[0].formatted_address);
+          setDropoffPosition(latlng);
+        }
+      }
+    });
+  };
 
   if (isUserLoading || !user) {
     return <LoadingSpinner />;
@@ -293,7 +316,8 @@ function RidePageContent() {
               mapContainerStyle={{ width: '100%', height: '100%' }}
               center={center}
               zoom={14}
-              options={mapOptions}
+              options={{...mapOptions, zoomControl: true}}
+              onClick={handleMapClick}
           >
                {directionsResponse && (
                   <DirectionsRenderer
@@ -309,11 +333,17 @@ function RidePageContent() {
                       }}
                   />
                 )}
-                {location && (
+                {pickupPosition && (
+                    <MarkerF position={pickupPosition} title="Pickup" />
+                )}
+                {dropoffPosition && (
+                    <MarkerF position={dropoffPosition} title="Dropoff" />
+                )}
+                {location && !pickupPosition && (
                     <MarkerF
                         position={{ lat: location.latitude, lng: location.longitude }}
                         icon={{
-                            url: '/user-location-marker.svg', // Custom SVG for pulsing dot
+                            url: '/user-location-marker.svg',
                             scaledSize: new window.google.maps.Size(60, 60),
                             anchor: new window.google.maps.Point(30, 30),
                         }}
@@ -361,20 +391,20 @@ function RidePageContent() {
                         <div className="absolute left-[11px] top-6 bottom-6 w-0.5 border-l-2 border-dotted border-gray-600 z-0"></div>
                         <div className="flex items-center gap-3 relative z-10">
                             <div className="size-6 rounded-full bg-primary/20 border border-primary text-primary flex items-center justify-center shrink-0"><LocateFixed className="h-3 w-3"/></div>
-                            <Autocomplete onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)} onPlaceChanged={() => pickupAutocomplete && form.setValue('pickupLocation', pickupAutocomplete.getPlace().formatted_address || '')} bounds={autocompleteBounds}>
+                            <Autocomplete onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)} onPlaceChanged={() => pickupAutocomplete && form.setValue('pickupLocation', pickupAutocomplete.getPlace().formatted_address || '')}>
                                 <FormField control={form.control} name="pickupLocation" render={({ field }) => (
                                     <FormControl>
-                                        <Input className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-black/40 h-12 placeholder:text-gray-500 px-4 text-sm font-medium" {...field} />
+                                        <Input onFocus={() => setActiveInput('pickup')} className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-black/40 h-12 placeholder:text-gray-500 px-4 text-sm font-medium" {...field} />
                                     </FormControl>
                                 )} />
                             </Autocomplete>
                         </div>
                         <div className="flex items-center gap-3 relative z-10">
                             <div className="size-6 rounded-full bg-white text-black flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(255,255,255,0.5)]"><MapPin className="h-4 w-4" /></div>
-                             <Autocomplete onLoad={(autocomplete) => setDropoffAutocomplete(autocomplete)} onPlaceChanged={() => dropoffAutocomplete && form.setValue('dropoffLocation', dropoffAutocomplete.getPlace().formatted_address || '')} bounds={autocompleteBounds}>
+                             <Autocomplete onLoad={(autocomplete) => setDropoffAutocomplete(autocomplete)} onPlaceChanged={() => dropoffAutocomplete && form.setValue('dropoffLocation', dropoffAutocomplete.getPlace().formatted_address || '')}>
                                 <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
                                     <FormControl>
-                                        <Input autoFocus className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-surface-dark h-12 placeholder:text-gray-500 px-4 text-sm font-medium" placeholder="Where to?" {...field} />
+                                        <Input onFocus={() => setActiveInput('dropoff')} autoFocus className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-surface-dark h-12 placeholder:text-gray-500 px-4 text-sm font-medium" placeholder="Where to?" {...field} />
                                     </FormControl>
                                 )} />
                             </Autocomplete>
