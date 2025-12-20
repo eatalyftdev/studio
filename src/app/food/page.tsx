@@ -37,6 +37,7 @@ import {
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { useState, useEffect } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
+import { useLoadScript } from '@react-google-maps/api';
 
 const categories = [
   { label: 'Trending', icon: Flame },
@@ -46,7 +47,9 @@ const categories = [
   { label: 'Sushi', icon: Salad },
 ];
 
-export default function FoodPage() {
+const libraries: ('places')[] = ['places'];
+
+function FoodPageContent() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
@@ -60,7 +63,7 @@ export default function FoodPage() {
   }, [isUserLoading, user, router]);
 
   useEffect(() => {
-    if (location) {
+    if (location && window.google) {
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
@@ -292,4 +295,34 @@ export default function FoodPage() {
       <BottomNav />
     </div>
   );
+}
+
+export default function FoodPage() {
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const { isLoaded, loadError } = useLoadScript({
+      googleMapsApiKey: apiKey ?? '',
+      libraries
+  });
+
+  if (loadError) {
+      return (
+          <div className="flex min-h-screen items-center justify-center">
+              <p>Error loading maps. Please check your API key.</p>
+          </div>
+      );
+  }
+  
+  if (!apiKey) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4 text-center">
+        <p>Google Maps API key is missing. Please add it to your environment variables to enable location services.</p>
+      </div>
+    );
+  }
+
+  if (!isLoaded) {
+    return <LoadingSpinner />;
+  }
+
+  return <FoodPageContent />;
 }
