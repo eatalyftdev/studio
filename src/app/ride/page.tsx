@@ -154,7 +154,7 @@ function RidePageContent() {
   const calculateRoute = async () => {
     const origin = pickupPosition ?? form.getValues('pickupLocation');
     const destination = dropoffPosition ?? form.getValues('dropoffLocation');
-
+    
     if (
       !origin ||
       !destination ||
@@ -187,7 +187,10 @@ function RidePageContent() {
             setDropoffPosition({ lat: route.end_location.lat(), lng: route.end_location.lng() });
           }
         } else {
-          console.error("Directions failed", status, { origin, destination });
+            console.error("Directions failed", status, {
+                pickupPosition,
+                dropoffPosition,
+              });
         }
       }
     );
@@ -260,7 +263,7 @@ function RidePageContent() {
         status: 'requested',
         rideClass: 'eata-x',
         paymentMethod: data.paymentMethod,
-        promoCode: appliedPromo?.code,
+        promoCode: appliedPromo?.code || null,
         createdAt: serverTimestamp(),
         chatId: chatRef.id,
       };
