@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -182,7 +183,7 @@ function RidePageContent() {
           setDistance(leg.distance?.text ?? '');
           setDuration(leg.duration?.text ?? '');
         } else {
-            console.error("Directions failed:", status, {
+             console.error("Directions failed:", status, {
                 pickupPosition,
                 dropoffPosition,
               });
@@ -251,7 +252,7 @@ function RidePageContent() {
       const rideData = {
         id: newRideRef.id,
         userId: user.uid,
-        driverId: null,
+        driverId: null, // Explicitly set to null
         pickup: pickupPosition,
         dropoff: dropoffPosition,
         pickupAddress: data.pickupLocation,
@@ -266,9 +267,11 @@ function RidePageContent() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
         chatId: chatRef.id,
+        // Conditionally add promoCode
         ...(appliedPromo && { promoCode: appliedPromo.code }),
       };
       
+      // Clean the data to remove any undefined values before writing to Firestore.
       const cleanRideData = JSON.parse(JSON.stringify(rideData));
   
       batch.set(newRideRef, cleanRideData);
@@ -611,3 +614,4 @@ export default function RidePage() {
     
 
     
+
