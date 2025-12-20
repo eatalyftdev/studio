@@ -181,7 +181,7 @@ function RidePageContent() {
   
   useEffect(() => {
     const handler = setTimeout(() => {
-        if (pickupValue && dropoffValue) {
+        if (pickupValue && dropoffValue && pickupValue !== 'Locating...') {
             calculateRoute();
         }
     }, 500); // Debounce API calls
