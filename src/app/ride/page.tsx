@@ -148,47 +148,36 @@ function RidePageContent() {
     }
   }, [location, form, panTo]);
 
-  const pickupValue = form.watch('pickupLocation');
-  const dropoffValue = form.watch('dropoffLocation');
-
-  const calculateRoute = async () => {
-    const origin = pickupPosition ?? form.getValues('pickupLocation');
-    const destination = dropoffPosition ?? form.getValues('dropoffLocation');
-    
-    if (
-        !origin ||
-        !destination ||
-        (typeof origin === 'string' && (origin.includes('Locating') || origin.includes('Current Location'))) ||
-        (typeof destination === 'string' && destination.trim() === '')
-      ) {
+  const calculateRoute = () => {
+    if (!window.google) return;
+    if (!pickupPosition || !dropoffPosition) {
         setDirectionsResponse(null);
         setDistance('');
         setDuration('');
         return;
-      }
-
-
-    if (!window.google) return;
-    
-    const directionsService = new window.google.maps.DirectionsService();
+    }
+  
+    const directionsService = new google.maps.DirectionsService();
+  
     directionsService.route(
       {
-        origin: origin,
-        destination: destination,
+        origin: pickupPosition,
+        destination: dropoffPosition,
         travelMode: google.maps.TravelMode.DRIVING,
+        provideRouteAlternatives: false,
       },
       (result, status) => {
         if (status === google.maps.DirectionsStatus.OK && result) {
           setDirectionsResponse(result);
-          const route = result.routes[0].legs[0];
-          setDistance(route.distance?.text || '');
-          setDuration(route.duration?.text || '');
-          if (route.start_location && route.end_location) {
-            setPickupPosition({ lat: route.start_location.lat(), lng: route.start_location.lng() });
-            setDropoffPosition({ lat: route.end_location.lat(), lng: route.end_location.lng() });
-          }
+  
+          const leg = result.routes[0].legs[0];
+          setDistance(leg.distance?.text ?? '');
+          setDuration(leg.duration?.text ?? '');
         } else {
-            console.error("Directions failed", status, { origin, destination });
+          console.error('Directions failed:', status, {
+            pickupPosition,
+            dropoffPosition,
+          });
         }
       }
     );
@@ -201,7 +190,7 @@ function RidePageContent() {
 
     return () => clearTimeout(handler);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickupValue, dropoffValue, pickupPosition, dropoffPosition]);
+  }, [pickupPosition, dropoffPosition]);
   
   const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
   
@@ -216,7 +205,7 @@ function RidePageContent() {
   const onSubmit = async () => {
     const data = form.getValues();
     if (loading) return;
-    if (!distance || distanceInKm <= 0 || !data.pickupLocation || !data.dropoffLocation || data.pickupLocation.includes('Locating...') || data.pickupLocation.includes('Current Location') ) {
+    if (distanceInKm <= 0 || !pickupPosition || !dropoffPosition) {
       toast({ variant: 'destructive', title: 'Please set a valid pickup and dropoff location.' });
       return;
     }
@@ -465,9 +454,6 @@ function RidePageContent() {
                                 onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)}
                                 onPlaceChanged={handlePickupPlaceChanged}
                                 fields={['formatted_address', 'geometry']}
-                                options={{
-                                    types: ['address'],
-                                }}
                             >
                                 <FormField control={form.control} name="pickupLocation" render={({ field }) => (
                                     <FormControl>
@@ -482,9 +468,6 @@ function RidePageContent() {
                                 onLoad={(autocomplete) => setDropoffAutocomplete(autocomplete)}
                                 onPlaceChanged={handleDropoffPlaceChanged}
                                 fields={['formatted_address', 'geometry']}
-                                options={{
-                                    types: ['address'],
-                                }}
                              >
                                 <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
                                     <FormControl>
