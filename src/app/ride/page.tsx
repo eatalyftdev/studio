@@ -92,7 +92,7 @@ function RidePageContent() {
   const form = useForm<RideFormValue>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      pickupLocation: '',
+      pickupLocation: 'Locating...',
       dropoffLocation: '',
       paymentMethod: 'wallet',
     },
@@ -133,7 +133,7 @@ function RidePageContent() {
   }, [isUserLoading, user, router]);
 
   useEffect(() => {
-    if (location && window.google && !form.getValues('pickupLocation')) {
+    if (location && window.google && form.getValues('pickupLocation') === 'Locating...') {
       const latlng = { lat: location.latitude, lng: location.longitude };
       setPickupPosition(latlng);
       panTo(latlng);
@@ -152,8 +152,8 @@ function RidePageContent() {
   const dropoffValue = form.watch('dropoffLocation');
 
   const calculateRoute = async () => {
-    if (!pickupValue || !dropoffValue || !window.google || pickupValue === 'Locating...') {
-      return;
+    if (!pickupValue || !dropoffValue || pickupValue === 'Locating...' || pickupValue === 'Current Location' || dropoffValue === '' || !window.google) {
+        return;
     }
     const directionsService = new window.google.maps.DirectionsService();
     directionsService.route(

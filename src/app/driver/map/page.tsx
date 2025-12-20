@@ -135,7 +135,7 @@ function DriverMapPageContent() {
 
 
     useEffect(() => {
-        if (acceptedRide && driverLocation && window.google) {
+        if (acceptedRide && acceptedRide.pickupLocation && driverLocation && window.google) {
             const directionsService = new window.google.maps.DirectionsService();
             directionsService.route({
                 origin: { lat: driverLocation.latitude, lng: driverLocation.longitude },
@@ -144,6 +144,8 @@ function DriverMapPageContent() {
             }, (result, status) => {
                 if (status === 'OK' && result) {
                     setDirectionsResponse(result);
+                } else {
+                    console.error('Directions request failed due to ' + status);
                 }
             });
         } else {
