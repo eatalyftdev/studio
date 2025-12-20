@@ -6,15 +6,15 @@ import { useFirestore } from '@/firebase/provider';
 import { useMemoFirebase } from '@/firebase/provider';
 import { doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
-import { Card } from '@/components/ui/card';
 import BottomNav from '@/components/bottom-nav';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { Star, Plus, Minus, ArrowLeft } from 'lucide-react';
+import { Star, Plus, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { useEffect } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
+import { useCart } from '@/context/cart-context';
+import { MenuHeader } from '@/components/menu-header';
 
 // Define types based on backend.json
 type MenuItem = {
@@ -34,9 +34,6 @@ type Restaurant = {
   menuItems: MenuItem[];
 };
 
-type CartItem = MenuItem & { quantity: number };
-
-
 export default function RestaurantMenuPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
@@ -44,7 +41,7 @@ export default function RestaurantMenuPage() {
   const restaurantId = params.restaurantId as string;
   const firestore = useFirestore();
 
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const { cart, addToCart, removeFromCart, getCartItemQuantity, cartTotal } = useCart();
 
   const restaurantRef = useMemoFirebase(() => {
     if (!firestore || !restaurantId) return null;
@@ -60,39 +57,10 @@ export default function RestaurantMenuPage() {
     }
   }, [isUserLoading, user, router]);
 
-  const addToCart = (item: MenuItem) => {
-    setCart((prevCart) => {
-      const existingItem = prevCart.find((cartItem) => cartItem.id === item.id);
-      if (existingItem) {
-        return prevCart.map((cartItem) =>
-          cartItem.id === item.id ? { ...cartItem, quantity: cartItem.quantity + 1 } : cartItem
-        );
-      }
-      return [...prevCart, { ...item, quantity: 1 }];
-    });
-  };
-  
-  const removeFromCart = (item: MenuItem) => {
-    setCart((prevCart) => {
-      const existingItem = prevCart.find((cartItem) => cartItem.id === item.id);
-      if (existingItem && existingItem.quantity > 1) {
-        return prevCart.map((cartItem) =>
-          cartItem.id === item.id ? { ...cartItem, quantity: cartItem.quantity - 1 } : cartItem
-        );
-      }
-      return prevCart.filter((cartItem) => cartItem.id !== item.id);
-    });
-  };
-
-  const getCartItemQuantity = (itemId: string) => {
-    return cart.find(item => item.id === itemId)?.quantity ?? 0;
-  }
-
-  const cartTotal = cart.reduce((total, item) => total + item.price * item.quantity, 0);
-
   const handleCheckout = () => {
     const cartData = JSON.stringify(cart);
-    router.push(`/checkout?cart=${encodeURIComponent(cartData)}`);
+    // Assuming vendorId is the same as restaurantId for this example
+    router.push(`/checkout?cart=${encodeURIComponent(cartData)}&vendorId=${restaurantId}`);
   };
 
   if (isUserLoading || isRestaurantLoading || !user) {
@@ -121,18 +89,7 @@ export default function RestaurantMenuPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-       <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-sm border-b">
-         <div className="container mx-auto flex h-16 items-center justify-between">
-           <Button variant="ghost" size="icon" asChild>
-             <Link href="/food">
-              <ArrowLeft />
-              <span className="sr-only">Back to Restaurants</span>
-             </Link>
-           </Button>
-           <h1 className="text-lg font-bold truncate">{restaurant.name}</h1>
-           <div className="w-10"></div>
-         </div>
-       </header>
+       <MenuHeader restaurantName={restaurant.name} />
 
       <main className="flex-1 pb-40">
         <div className="relative h-48 w-full">
@@ -166,7 +123,7 @@ export default function RestaurantMenuPage() {
                   const itemImage = PlaceHolderImages.find(img => img.id === item.id);
 
                   return (
-                    <Card key={item.id} className="flex gap-4 p-4 items-center">
+                    <div key={item.id} className="flex gap-4 p-4 items-center rounded-lg bg-card border">
                        {itemImage && (
                          <Image 
                             src={itemImage.imageUrl}
@@ -185,7 +142,7 @@ export default function RestaurantMenuPage() {
                        <div className="flex items-center gap-2">
                          {quantity > 0 ? (
                            <>
-                             <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => removeFromCart(item)}>
+                             <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => removeFromCart(item.id)}>
                                <Minus className="h-4 w-4" />
                              </Button>
                              <span className="font-bold w-4 text-center">{quantity}</span>
@@ -197,7 +154,7 @@ export default function RestaurantMenuPage() {
                            <Button variant="outline" onClick={() => addToCart(item)}>Add</Button>
                          )}
                        </div>
-                    </Card>
+                    </div>
                   )
                 })}
               </div>
@@ -208,8 +165,8 @@ export default function RestaurantMenuPage() {
 
       {cart.length > 0 && (
          <div className="fixed bottom-16 left-0 right-0 z-50 p-4">
-           <Card className="w-full max-w-2xl mx-auto bg-primary text-primary-foreground">
-             <CardContent className="p-4 flex items-center justify-between">
+           <div className="w-full max-w-2xl mx-auto bg-primary text-primary-foreground rounded-lg shadow-lg">
+             <div className="p-4 flex items-center justify-between">
                 <div>
                     <p className="text-sm">{cart.reduce((sum, item) => sum + item.quantity, 0)} items in cart</p>
                     <p className="text-xl font-bold">Total: ₣{cartTotal.toFixed(2)}</p>
@@ -217,8 +174,8 @@ export default function RestaurantMenuPage() {
                 <Button variant="secondary" size="lg" onClick={handleCheckout}>
                     View Cart
                 </Button>
-             </CardContent>
-           </Card>
+             </div>
+           </div>
         </div>
       )}
 

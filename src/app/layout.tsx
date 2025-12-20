@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { Metadata } from 'next';
@@ -12,6 +13,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import MaintenancePage from './maintenance/page';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useAdmin } from '@/hooks/use-admin';
+import { CartProvider } from '@/context/cart-context';
 
 const siteConfig = {
   name: "Eatalyft Horizon",
@@ -124,9 +126,11 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <FirebaseClientProvider>
           <LanguageProvider>
-            <AppInitializer>
-              {children}
-            </AppInitializer>
+            <CartProvider>
+              <AppInitializer>
+                {children}
+              </AppInitializer>
+            </CartProvider>
           </LanguageProvider>
         </FirebaseClientProvider>
         {isMounted && <Toaster />}
