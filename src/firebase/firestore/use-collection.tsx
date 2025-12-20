@@ -19,13 +19,19 @@ export interface UseCollectionResult<T> {
 }
 
 export function useCollection<T = any>(
-  target: CollectionReference<DocumentData> | Query<DocumentData>
+  target: CollectionReference<DocumentData> | Query<DocumentData> | null
 ): UseCollectionResult<T> {
   const [data, setData] = useState<WithId<T>[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<FirestoreError | null>(null);
 
   useEffect(() => {
+    if (!target) {
+      setIsLoading(false);
+      setData(null);
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
 
@@ -47,7 +53,7 @@ export function useCollection<T = any>(
       }
     );
 
-    return unsubscribe;
+    return () => unsubscribe();
   }, [target]);
 
   return { data, isLoading, error };
