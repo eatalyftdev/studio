@@ -7,7 +7,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { X, HelpCircle, Star, Check, ArrowRight, Map, Clock, Verified } from 'lucide-react';
+import { X, HelpCircle, Star, Check, ArrowRight, Map, Clock, Verified, Wallet } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { cn } from '@/lib/utils';
@@ -21,6 +21,8 @@ type Ride = {
     tip?: number;
     distance?: number;
     duration?: number;
+    paymentMethod: 'wallet' | 'cash' | 'card';
+    paymentStatus: 'pending' | 'paid';
 };
 
 type RideUser = {
@@ -85,6 +87,18 @@ export default function DriverRideCompletePage() {
 
     }, [driverUser, firestore, rideId, toast]);
 
+    const handleConfirmCashPayment = async () => {
+        if (!ride) return;
+        try {
+            const rideRef = doc(firestore, 'rides', ride.id);
+            await updateDoc(rideRef, { paymentStatus: 'paid' });
+            toast({ title: 'Payment Confirmed', description: 'Cash payment has been recorded.' });
+        } catch (error) {
+            console.error('Failed to confirm cash payment', error);
+            toast({ title: 'Error', description: 'Could not update payment status.', variant: 'destructive' });
+        }
+    }
+
     if (isDriverLoading || isLoading) {
         return <LoadingSpinner />;
     }
@@ -101,6 +115,23 @@ export default function DriverRideCompletePage() {
     }
 
     const totalEarnings = (ride.fare || 0) + (ride.tip || 0);
+
+    if (ride.paymentMethod === 'cash' && ride.paymentStatus === 'pending') {
+        return (
+             <div className="bg-background font-display min-h-screen relative flex flex-col overflow-x-hidden text-foreground selection:bg-primary selection:text-white p-4 justify-center items-center text-center">
+                <Wallet className="h-24 w-24 text-primary mb-6" />
+                <h1 className="text-3xl font-bold mb-2">Collect Cash Payment</h1>
+                <p className="text-muted-foreground mb-6">Please collect the final fare from {rideUser?.firstName || 'the passenger'}.</p>
+                <div className="bg-card p-6 rounded-2xl border border-border shadow-sm mb-8 w-full max-w-sm">
+                    <p className="text-sm uppercase tracking-widest text-muted-foreground">Total Fare</p>
+                    <p className="text-5xl font-bold text-primary tracking-tighter">₣{ride.fare.toFixed(2)}</p>
+                </div>
+                <Button onClick={handleConfirmCashPayment} className="w-full max-w-sm h-14 text-lg font-bold rounded-xl shadow-lg shadow-primary/30">
+                    Confirm Payment Received
+                </Button>
+            </div>
+        )
+    }
 
     return (
         <div className="bg-background font-display min-h-screen relative flex flex-col overflow-x-hidden text-foreground selection:bg-primary selection:text-white">
@@ -205,5 +236,3 @@ export default function DriverRideCompletePage() {
         </div>
     );
 }
-
-    

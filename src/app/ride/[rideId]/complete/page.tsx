@@ -24,6 +24,7 @@ type Ride = {
     fare: number;
     distance?: number;
     duration?: number;
+    paymentMethod: 'wallet' | 'cash' | 'card';
 };
 
 type Driver = {
@@ -66,9 +67,8 @@ export default function RideCompletePage() {
         const fetchRideAndDriver = async () => {
             setIsLoading(true);
             try {
-                // In a real app, the ride might be in a top-level collection.
-                // Assuming it's in a user subcollection for this example.
-                const rideRef = doc(firestore, 'users', user.uid, 'rides', rideId);
+                // The ride is now in the top-level 'rides' collection
+                const rideRef = doc(firestore, 'rides', rideId);
                 const rideSnap = await getDoc(rideRef);
 
                 if (!rideSnap.exists()) {
@@ -98,12 +98,6 @@ export default function RideCompletePage() {
 
     }, [user, firestore, rideId]);
 
-    const handleFeedbackToggle = (tag: string) => {
-        setSelectedFeedback(prev => 
-            prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]
-        );
-    };
-
     const handleSubmit = async () => {
         if (!ride || !firestore || !user) {
             toast({ title: "Error", description: "Could not submit feedback.", variant: "destructive" });
@@ -111,7 +105,7 @@ export default function RideCompletePage() {
         }
 
         try {
-            const rideRef = doc(firestore, 'users', user.uid, 'rides', ride.id);
+            const rideRef = doc(firestore, 'rides', ride.id);
             await updateDoc(rideRef, {
                 rating: rating,
                 tip: selectedTip,
@@ -146,6 +140,27 @@ export default function RideCompletePage() {
     const licensePlate = driver ? driver.vehicleDetails.licensePlate : '';
     const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
 
+    if (ride.paymentMethod === 'cash') {
+        return (
+            <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden max-w-md mx-auto shadow-2xl items-center justify-center text-center p-6">
+                <header className="absolute top-0 left-0 right-0 flex items-center p-6 justify-end sticky z-10">
+                    <Button variant="secondary" size="icon" className="rounded-full" onClick={() => router.push('/dashboard')}>
+                        <X />
+                    </Button>
+                </header>
+                <CheckCircle className="text-green-500 h-24 w-24 mb-6"/>
+                <h1 className="text-3xl font-bold">Ride Complete</h1>
+                <p className="text-muted-foreground mt-2 mb-6">Your cash payment has been completed. Thank you for riding with EATALYFT!</p>
+                <div className="bg-card p-4 rounded-xl w-full border">
+                    <p className="text-sm text-muted-foreground">Amount Paid</p>
+                    <p className="text-3xl font-bold text-primary">₣{ride.fare.toFixed(2)}</p>
+                </div>
+                 <Button onClick={handleSubmit} className="w-full mt-8 rounded-xl bg-primary py-4 h-auto text-center font-bold text-white shadow-xl shadow-primary/30 transition hover:bg-red-600 active:scale-[0.98]">
+                    Rate Your Driver
+                </Button>
+            </div>
+        );
+    }
 
     return (
         <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden max-w-md mx-auto shadow-2xl">
@@ -251,5 +266,3 @@ export default function RideCompletePage() {
         </div>
     );
 }
-
-    

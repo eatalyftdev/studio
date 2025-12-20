@@ -61,8 +61,8 @@ const mapOptions: google.maps.MapOptions = {
 
 type MarkerPosition = { lat: number; lng: number } | null;
 
-type UserProfile = {
-  walletBalance: number;
+type WalletData = {
+  balance: number;
 };
 
 function RidePageContent() {
@@ -92,12 +92,12 @@ function RidePageContent() {
 
   const mapRef = useRef<google.maps.Map | null>(null);
 
-  const userRef = useMemoFirebase(() => {
+  const walletRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
+    return doc(firestore, 'wallets', user.uid);
   }, [firestore, user]);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userRef);
+  const { data: walletData, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
 
   const form = useForm<RideFormValue>({
     resolver: zodResolver(formSchema),
@@ -158,13 +158,9 @@ function RidePageContent() {
     }
   }, [location, form, panTo]);
 
- const calculateRoute = () => {
-    if (!window.google) return;
-    
-    // Stricter guard to ensure positions are valid LatLng objects.
-    if (!pickupPosition || !dropoffPosition || typeof pickupPosition.lat !== 'number' || typeof dropoffPosition.lat !== 'number') {
-        setDirectionsResponse(null);
-        return;
+ const calculateRoute = React.useCallback(() => {
+    if (!window.google || !pickupPosition || !dropoffPosition) {
+      return;
     }
   
     const directionsService = new google.maps.DirectionsService();
@@ -191,11 +187,11 @@ function RidePageContent() {
         }
       }
     );
-  };
+  }, [pickupPosition, dropoffPosition]);
   
   useEffect(() => {
     calculateRoute();
-  }, [pickupPosition, dropoffPosition]);
+  }, [calculateRoute]);
   
   const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
   
@@ -215,7 +211,7 @@ function RidePageContent() {
       return;
     }
 
-    if (data.paymentMethod === 'wallet' && (userProfile?.walletBalance ?? 0) < finalFare) {
+    if (data.paymentMethod === 'wallet' && (walletData?.balance ?? 0) < finalFare) {
         toast({
             variant: 'destructive',
             title: 'Insufficient Wallet Balance',
@@ -297,23 +293,6 @@ function RidePageContent() {
 
   const center = useMemo(() => location ? { lat: location.latitude, lng: location.longitude } : { lat: 3.8480, lng: 11.5021 }, [location]);
 
-  const handleMapClick = (e: google.maps.MapMouseEvent) => {
-    if (!e.latLng) return;
-    const latlng = { lat: e.latLng.lat(), lng: e.latLng.lng() };
-    const geocoder = new window.google.maps.Geocoder();
-    geocoder.geocode({ location: latlng }, (results, status) => {
-      if (status === 'OK' && results && results[0]) {
-        if (activeInput === 'pickup') {
-          form.setValue('pickupLocation', results[0].formatted_address);
-          setPickupPosition(latlng);
-        } else {
-          form.setValue('dropoffLocation', results[0].formatted_address);
-          setDropoffPosition(latlng);
-        }
-      }
-    });
-  };
-  
   const handlePickupPlaceChanged = () => {
     if (pickupAutocomplete) {
         const place = pickupAutocomplete.getPlace();
@@ -387,7 +366,7 @@ function RidePageContent() {
     form.setValue('paymentMethod', value);
   };
 
-  if (isUserLoading || isProfileLoading || !user) {
+  if (isUserLoading || isWalletLoading || !user) {
     return <LoadingSpinner />;
   }
 
@@ -553,7 +532,7 @@ function RidePageContent() {
                             </Dialog>
                         </div>
                         
-                        <Button type="submit" disabled={loading} className="relative w-full overflow-hidden rounded-xl bg-primary py-4 group active:scale-[0.98] transition-all shadow-neon h-16">
+                        <Button type="submit" disabled={loading || finalFare <= 0} className="relative w-full overflow-hidden rounded-xl bg-primary py-4 group active:scale-[0.98] transition-all shadow-neon h-16">
                         <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-500 bg-gradient-to-r from-transparent via-white/20 to-transparent"></div>
                         <div className="relative flex items-center justify-between w-full px-4">
                             <span className="text-white text-lg font-bold tracking-wide">{loading ? 'Requesting...' : 'Confirm Ride'}</span>
@@ -605,6 +584,3 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
-
-
-    
