@@ -156,16 +156,16 @@ function RidePageContent() {
     const destination = dropoffPosition ?? form.getValues('dropoffLocation');
     
     if (
-      !origin ||
-      !destination ||
-      (typeof origin === 'string' && (origin.includes('Locating') || origin.includes('Current Location'))) ||
-      (typeof destination === 'string' && destination.trim() === '')
-    ) {
-      setDirectionsResponse(null);
-      setDistance('');
-      setDuration('');
-      return;
-    }
+        !origin ||
+        !destination ||
+        (typeof origin === 'string' && (origin.includes('Locating') || origin.includes('Current Location'))) ||
+        (typeof destination === 'string' && destination.trim() === '')
+      ) {
+        setDirectionsResponse(null);
+        setDistance('');
+        setDuration('');
+        return;
+      }
 
 
     if (!window.google) return;
@@ -261,9 +261,9 @@ function RidePageContent() {
         status: 'requested',
         rideClass: 'eata-x',
         paymentMethod: data.paymentMethod,
-        promoCode: appliedPromo?.code,
         createdAt: serverTimestamp(),
         chatId: chatRef.id,
+        ...(appliedPromo && { promoCode: appliedPromo.code }),
       };
   
       batch.set(newRideRef, rideData);
@@ -465,6 +465,9 @@ function RidePageContent() {
                                 onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)}
                                 onPlaceChanged={handlePickupPlaceChanged}
                                 fields={['formatted_address', 'geometry']}
+                                options={{
+                                    types: ['address'],
+                                }}
                             >
                                 <FormField control={form.control} name="pickupLocation" render={({ field }) => (
                                     <FormControl>
@@ -479,6 +482,9 @@ function RidePageContent() {
                                 onLoad={(autocomplete) => setDropoffAutocomplete(autocomplete)}
                                 onPlaceChanged={handleDropoffPlaceChanged}
                                 fields={['formatted_address', 'geometry']}
+                                options={{
+                                    types: ['address'],
+                                }}
                              >
                                 <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
                                     <FormControl>
