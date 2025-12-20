@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -13,7 +12,6 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem } from '@/components/ui/form';
 import {
   ArrowLeft,
-  User as UserIcon,
   Bell,
   Wallet,
   CreditCard,
@@ -23,12 +21,8 @@ import {
   MapPin,
   Car,
   Search,
-  Menu,
   ChevronDown,
   Layers,
-  Home,
-  Briefcase,
-  Plus,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -79,9 +73,6 @@ function RidePageContent() {
   const [directionsResponse, setDirectionsResponse] = useState<google.maps.DirectionsResult | null>(null);
   const [distance, setDistance] = useState<string>('');
   const [duration, setDuration] = useState<string>('');
-
-  const [sliderValue, setSliderValue] = useState(0);
-  const sliderContainerRef = useRef<HTMLDivElement>(null);
   
   const [promoCode, setPromoCode] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
@@ -272,10 +263,14 @@ function RidePageContent() {
                   />
                 )}
                 {location && (
-                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
-                      <div className="w-4 h-4 bg-primary rounded-full relative z-10 shadow-neon border-2 border-white"></div>
-                      <div className="w-16 h-16 bg-primary/20 rounded-full absolute animate-ping"></div>
-                  </div>
+                    <MarkerF
+                        position={{ lat: location.latitude, lng: location.longitude }}
+                        icon={{
+                            url: '/user-location-marker.svg', // Custom SVG for pulsing dot
+                            scaledSize: new window.google.maps.Size(60, 60),
+                            anchor: new window.google.maps.Point(30, 30),
+                        }}
+                    />
                 )}
           </GoogleMap>
           <div className="absolute inset-0 map-overlay-gradient pointer-events-none"></div>
@@ -441,5 +436,3 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
-
-    
