@@ -56,17 +56,29 @@ export default function RideStatusPage() {
 
         setIsLoading(true);
 
-        const rideRef = doc(firestore, `users/${user.uid}/rides`, rideId);
+        const rideRef = doc(firestore, `rides`, rideId);
         
         const unsubscribe = onSnapshot(rideRef, async (rideSnap) => {
             if (!rideSnap.exists()) {
-                console.error("Ride not found");
-                setIsLoading(false);
-                return;
+                // If not in top-level, check user's subcollection (for just-created rides)
+                 const userRideRef = doc(firestore, `users/${user.uid}/rides`, rideId);
+                 const userRideSnap = await getDoc(userRideRef);
+                 if (!userRideSnap.exists()) {
+                    console.error("Ride not found");
+                    setIsLoading(false);
+                    return;
+                 }
+                 handleRideUpdate(userRideSnap.data() as Ride);
+            } else {
+                handleRideUpdate(rideSnap.data() as Ride);
             }
-            
-            const rideData = rideSnap.data() as Ride;
-            setRide(rideData);
+        }, (error) => {
+            console.error("Error listening to ride document:", error);
+            setIsLoading(false);
+        });
+        
+        const handleRideUpdate = async (rideData: Ride) => {
+             setRide(rideData);
 
             if (rideData.driverId && (!driver || driver.id !== rideData.driverId)) {
                 const driverRef = doc(firestore, 'drivers', rideData.driverId);
@@ -78,15 +90,12 @@ export default function RideStatusPage() {
                 setDriver(null);
             }
             
-            if (rideData.status === 'completed') {
+            if (rideData.status === 'completed' || rideData.status === 'cancelled') {
                 router.push(`/ride/${rideId}/complete`);
             }
             
             setIsLoading(false);
-        }, (error) => {
-            console.error("Error listening to ride document:", error);
-            setIsLoading(false);
-        });
+        };
 
         return () => unsubscribe();
 
@@ -99,17 +108,18 @@ export default function RideStatusPage() {
     
     if (!ride) {
         return (
-             <div className="flex flex-col items-center justify-center min-h-screen text-center p-4">
-                <p className="text-destructive text-lg">Could not load ride details.</p>
-                <Button onClick={() => router.push('/dashboard')} className="mt-4">
-                    Go to Dashboard
-                </Button>
+             <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm">
+                <div className="w-full max-w-md flex flex-col items-center space-y-4 text-center p-4">
+                    <div className="w-24 h-24 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+                    <h2 className="text-3xl font-bold text-white mt-6">Looking for Drivers</h2>
+                    <p className="text-muted-foreground">Please wait a moment while we connect you with a nearby driver.</p>
+                </div>
             </div>
         )
     }
 
     if (!driver) {
-        return (
+         return (
             <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm">
                 <div className="w-full max-w-md flex flex-col items-center space-y-4 text-center p-4">
                     <div className="w-24 h-24 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
@@ -153,7 +163,7 @@ export default function RideStatusPage() {
                         4 min
                     </div>
                      <div className="bg-white p-1 rounded-full shadow-xl relative">
-                        <div className="w-12 h-12 bg-gray-200 rounded-full bg-cover bg-center" style={{backgroundImage: `url('https://lh3.googleusercontent.com/aida-public/AB6AXuA--xmiPTVXfAUPjWS3PVxFuuUZEYdprbpfg5L8CRlZIgEIE_MNrj6vSh8C7yBNHZdelm7pkYZhHZXBSNq2Zyu4wja4sv4P4tKM8lHXvPrQenc-rFdYlvpQ3r2LcjLJvpia-h-t9Xnqsm1u-SXm709ErAs6FSYXyippPjpQwW2CKN9nZOmAlPawwYzgrDi6NjT5ejqNGV1E4UxdAVghc5l0Z6Qs3Q5Hd8gW_FAC4Vp3JycC0YDHfsNKZJyidnL-zEbLuV2mKDIPcQ')`}}></div>
+                        <div className="w-12 h-12 bg-gray-200 rounded-full bg-cover bg-center" style={{backgroundImage: `url('${driver?.photoUrl || driverPortrait?.imageUrl}')`}}></div>
                         <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-primary rotate-45 transform origin-center"></div>
                     </div>
                 </div>

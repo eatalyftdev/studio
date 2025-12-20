@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { collection, doc, serverTimestamp, setDoc, getDocs, query, where, addDoc } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -152,21 +152,28 @@ function RidePageContent() {
   const dropoffValue = form.watch('dropoffLocation');
 
   const calculateRoute = async () => {
-    if (!pickupValue || !dropoffValue || pickupValue.includes('Locating...') || pickupValue.includes('Current Location') || dropoffValue === '' || !window.google) {
+    const origin = form.getValues('pickupLocation');
+    const destination = form.getValues('dropoffLocation');
+
+    // **FIX**: Add strict guards to prevent API calls with invalid data.
+    if (!origin || !destination || origin === 'Locating...' || origin === 'Current Location' || destination === '') {
         setDirectionsResponse(null);
         setDistance('');
         setDuration('');
         return;
     }
+
+    if (!window.google) return;
+    
     const directionsService = new window.google.maps.DirectionsService();
     directionsService.route(
       {
-        origin: pickupValue,
-        destination: dropoffValue,
+        origin: origin,
+        destination: destination,
         travelMode: window.google.maps.TravelMode.DRIVING,
       },
       (result, status) => {
-        if (status === 'OK' && result) {
+        if (status === google.maps.DirectionsStatus.OK && result) {
           setDirectionsResponse(result);
           const route = result.routes[0].legs[0];
           setDistance(route.distance?.text || '');
@@ -176,7 +183,8 @@ function RidePageContent() {
             setDropoffPosition({ lat: route.end_location.lat(), lng: route.end_location.lng() });
           }
         } else {
-          console.error(`Directions request failed due to ${status}`);
+          // Add contextual logging as requested
+          console.error(`Directions request failed due to ${status}`, { origin, destination });
         }
       }
     );
@@ -184,9 +192,7 @@ function RidePageContent() {
   
   useEffect(() => {
     const handler = setTimeout(() => {
-        if (pickupValue && dropoffValue && !pickupValue.includes('Locating...') && !pickupValue.includes('Current Location')) {
-            calculateRoute();
-        }
+        calculateRoute();
     }, 500); // Debounce API calls
 
     return () => clearTimeout(handler);
@@ -417,7 +423,11 @@ function RidePageContent() {
                         <div className="absolute left-[11px] top-6 bottom-6 w-0.5 border-l-2 border-dotted border-gray-600 z-0"></div>
                         <div className="flex items-center gap-3 relative z-10">
                             <div className="size-6 rounded-full bg-primary/20 border border-primary text-primary flex items-center justify-center shrink-0"><LocateFixed className="h-3 w-3"/></div>
-                            <Autocomplete onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)} onPlaceChanged={() => pickupAutocomplete && form.setValue('pickupLocation', pickupAutocomplete.getPlace().formatted_address || '')}>
+                            <Autocomplete
+                                onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)}
+                                onPlaceChanged={() => pickupAutocomplete && form.setValue('pickupLocation', pickupAutocomplete.getPlace().formatted_address || '')}
+                                fields={['formatted_address']}
+                            >
                                 <FormField control={form.control} name="pickupLocation" render={({ field }) => (
                                     <FormControl>
                                         <Input onFocus={() => setActiveInput('pickup')} className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-black/40 h-12 placeholder:text-gray-500 px-4 text-sm font-medium" {...field} />
@@ -427,7 +437,11 @@ function RidePageContent() {
                         </div>
                         <div className="flex items-center gap-3 relative z-10">
                             <div className="size-6 rounded-full bg-white text-black flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(255,255,255,0.5)]"><MapPin className="h-4 w-4" /></div>
-                             <Autocomplete onLoad={(autocomplete) => setDropoffAutocomplete(autocomplete)} onPlaceChanged={() => dropoffAutocomplete && form.setValue('dropoffLocation', dropoffAutocomplete.getPlace().formatted_address || '')}>
+                             <Autocomplete
+                                onLoad={(autocomplete) => setDropoffAutocomplete(autocomplete)}
+                                onPlaceChanged={() => dropoffAutocomplete && form.setValue('dropoffLocation', dropoffAutocomplete.getPlace().formatted_address || '')}
+                                fields={['formatted_address']}
+                             >
                                 <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
                                     <FormControl>
                                         <Input onFocus={() => setActiveInput('dropoff')} autoFocus className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-surface-dark h-12 placeholder:text-gray-500 px-4 text-sm font-medium" placeholder="Where to?" {...field} />

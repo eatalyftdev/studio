@@ -87,7 +87,7 @@ export default function DriverDashboardPage() {
         return query(
             collectionGroup(firestore, 'rides'), 
             where('status', '==', 'requested'),
-            where('driverId', '==', null),
+            // No driverId filter, to see all requests
             orderBy('createdAt', 'desc'),
             limit(1)
         );
@@ -200,9 +200,6 @@ export default function DriverDashboardPage() {
     const handleRideAccept = async () => {
         if (!incomingRide || !firestore || !user) return;
         
-        // This path is now correct, assuming ride ID is unique across all users' subcollections.
-        // A truly robust solution would need to know the user's ID to construct the path, 
-        // but for this flow where the driver sees the request, we already have the ride object.
         const rideRef = doc(firestore, 'users', incomingRide.userId, 'rides', incomingRide.id);
 
         try {
