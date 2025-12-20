@@ -80,7 +80,7 @@ function RidePageContent() {
   }, [isUserLoading, user, router]);
 
   useEffect(() => {
-    if (location) {
+    if (location && window.google) {
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
@@ -97,7 +97,7 @@ function RidePageContent() {
   const dropoffValue = form.watch('dropoffLocation');
 
   useEffect(() => {
-    if (pickupValue && dropoffValue && pickupValue !== 'Current Location' && dropoffValue !== '') {
+    if (pickupValue && dropoffValue && pickupValue !== 'Current Location' && dropoffValue !== '' && window.google) {
       // Simulate distance calculation. In a real app, use the Distance Matrix API.
       setEstimatedDistance(Math.floor(Math.random() * (25 - 3) + 3));
     } else {
