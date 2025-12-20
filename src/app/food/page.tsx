@@ -39,6 +39,7 @@ import { useState, useEffect, useMemo } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
 import { haversineDistance } from '@/lib/utils';
+import { useCart } from '@/context/cart-context';
 
 
 type Restaurant = {
@@ -72,6 +73,7 @@ function FoodPageContent() {
   const firestore = useFirestore();
   const { location } = useGeolocation();
   const [address, setAddress] = useState('Locating...');
+  const { cartCount } = useCart();
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -152,9 +154,16 @@ function FoodPageContent() {
             variant="outline"
             size="icon"
             className="relative h-10 w-10 shrink-0 rounded-full"
+            asChild
           >
-            <ShoppingBag />
-            <span className="absolute right-0 top-0 h-3 w-3 rounded-full border-2 border-background bg-primary"></span>
+            <Link href="/cart">
+                <ShoppingBag />
+                {cartCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-background bg-primary text-[10px] font-bold text-white">
+                        {cartCount}
+                    </span>
+                )}
+            </Link>
           </Button>
         </div>
         <div className="px-4 pb-3">
@@ -366,3 +375,4 @@ export default function FoodPage() {
 
   return <FoodPageContent />;
 }
+

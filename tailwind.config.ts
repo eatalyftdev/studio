@@ -17,13 +17,13 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ["Space Grotesk", "sans-serif"],
+        display: ["Plus Jakarta Sans", "sans-serif"],
         body: ["Noto Sans", "sans-serif"],
         code: ['monospace'],
       },
       colors: {
         background: 'hsl(var(--background))',
-        'background-dark': 'hsl(var(--background-dark))',
+        'background-dark': '#221010',
         foreground: 'hsl(var(--foreground))',
         card: {
           DEFAULT: 'hsl(var(--card))',
@@ -45,6 +45,7 @@ export default {
           DEFAULT: 'hsl(var(--muted))',
           foreground: 'hsl(var(--muted-foreground))',
         },
+        'text-muted': '#cb9090',
         accent: {
           DEFAULT: 'hsl(var(--accent))',
           foreground: 'hsl(var(--accent-foreground))',
@@ -63,7 +64,7 @@ export default {
           '4': 'hsl(var(--chart-4))',
           '5': 'hsl(var(--chart-5))',
         },
-        "surface-dark": "#1e1e1e",
+        "surface-dark": "#2a1515",
         "surface-highlight": "hsl(var(--surface-highlight))",
         "card-dark": "#2d1b1b",
         "card-border": "#492222",
