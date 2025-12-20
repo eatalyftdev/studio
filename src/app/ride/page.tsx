@@ -152,7 +152,7 @@ function RidePageContent() {
   const dropoffValue = form.watch('dropoffLocation');
 
   const calculateRoute = async () => {
-    if (!pickupValue || !dropoffValue || !window.google) {
+    if (!pickupValue || !dropoffValue || !window.google || pickupValue === 'Locating...') {
       return;
     }
     const directionsService = new window.google.maps.DirectionsService();
