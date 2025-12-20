@@ -56,7 +56,7 @@ const paymentMethods = [
 
 const mapOptions: google.maps.MapOptions = {
     disableDefaultUI: true,
-    zoomControl: false, // Explicitly disable default zoom to use custom one if needed
+    zoomControl: true,
     mapId: 'eatalyft_dark_map',
 };
 
@@ -309,7 +309,7 @@ function RidePageContent() {
   }
   
   return (
-    <div className="relative flex h-screen w-full flex-col bg-background-dark text-white font-display overflow-hidden max-w-md mx-auto">
+    <div className="relative h-screen w-full max-w-md mx-auto overflow-hidden bg-background-dark text-white font-display">
       {/* Map Layer */}
       <div className="absolute inset-0 z-0">
            <GoogleMap
@@ -354,8 +354,7 @@ function RidePageContent() {
       </div>
       
       {/* UI Layer */}
-      <div className="relative z-10 flex flex-col flex-1">
-        <header className="pt-12 px-4 pb-4">
+        <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-4 pb-4">
             <div className="flex items-center justify-between p-2 rounded-full bg-[#231010]/90 backdrop-blur-md shadow-lg border border-[#683131]/30">
                 <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white" onClick={() => router.back()}>
                     <ArrowLeft />
@@ -371,19 +370,17 @@ function RidePageContent() {
             </div>
         </header>
 
-        <div className="flex-1">
-            <div className="absolute bottom-4 right-4 flex flex-col gap-3 pointer-events-auto">
-                <Button variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-surface-dark text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-white/5">
-                    <LocateFixed />
-                </Button>
-                <Button variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-surface-dark text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-white/5">
-                    <Layers />
-                </Button>
-            </div>
+        <div className="absolute top-1/2 right-4 flex flex-col gap-3 pointer-events-auto z-10">
+            <Button variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-surface-dark text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-white/5">
+                <LocateFixed />
+            </Button>
+            <Button variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-surface-dark text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-white/5">
+                <Layers />
+            </Button>
         </div>
 
         {/* Bottom Sheet */}
-        <div className="glass-panel rounded-t-3xl pt-2 pb-8 flex flex-col shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
+        <div className="absolute bottom-0 left-0 right-0 z-20 glass-panel rounded-t-3xl pt-2 pb-8 flex flex-col shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
             <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col">
                 <div className="px-5 py-3">
@@ -477,7 +474,6 @@ function RidePageContent() {
             </form>
             </Form>
         </div>
-      </div>
     </div>
   );
 }
