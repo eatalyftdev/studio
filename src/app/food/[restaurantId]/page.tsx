@@ -8,7 +8,7 @@ import { doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { Star, Plus, ArrowLeft, Search, MoreVertical, MapPin, Ship, ShoppingBag } from 'lucide-react';
+import { Star, Plus, ArrowLeft, Search, MoreVertical, MapPin, Ship, ShoppingBag, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -41,7 +41,7 @@ export default function RestaurantMenuPage() {
   const restaurantId = params.restaurantId as string;
   const firestore = useFirestore();
 
-  const { cart, addToCart, cartCount, cartTotal } = useCart();
+  const { cart, addToCart, removeFromCart, getCartItemQuantity, cartCount, cartTotal } = useCart();
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
   const restaurantRef = useMemoFirebase(() => {
@@ -187,6 +187,7 @@ export default function RestaurantMenuPage() {
                 </div>
                 {menuByCategory[category]?.map(item => {
                   const itemImage = PlaceHolderImages.find(img => img.id === item.id);
+                  const quantity = getCartItemQuantity(item.id);
                   return (
                     <div key={item.id} className="px-4 mb-4">
                         <div className="flex gap-4 p-3 bg-surface-dark rounded-xl border border-white/5 shadow-sm active:bg-white/5 transition-colors cursor-pointer group">
@@ -197,9 +198,21 @@ export default function RestaurantMenuPage() {
                             </div>
                             <div className="mt-3 flex items-center justify-between">
                                 <span className="text-base font-bold text-white">₣ {item.price.toFixed(2)}</span>
-                                <Button size="icon" variant="outline" className="w-8 h-8 rounded-full bg-white/10 text-primary hover:bg-primary hover:text-white transition-all" onClick={() => addToCart(item)}>
-                                    <Plus className="text-[20px]" />
-                                </Button>
+                                {quantity === 0 ? (
+                                    <Button size="icon" variant="outline" className="w-8 h-8 rounded-full bg-white/10 text-primary hover:bg-primary hover:text-white transition-all" onClick={() => addToCart(item)}>
+                                        <Plus className="text-[20px]" />
+                                    </Button>
+                                ) : (
+                                    <div className="flex items-center gap-1 bg-[#3d1c1c] rounded-full p-0.5 border border-white/5">
+                                        <button onClick={() => removeFromCart(item.id)} className="flex h-7 w-7 items-center justify-center rounded-full bg-[#522525] hover:bg-primary hover:text-white text-white transition-colors cursor-pointer shadow-sm">
+                                            <Minus className="h-4 w-4" />
+                                        </button>
+                                        <input className="w-8 p-0 text-center bg-transparent focus:outline-0 border-none text-sm font-bold text-white" readOnly type="number" value={quantity} />
+                                        <button onClick={() => addToCart(item)} className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white hover:bg-red-600 transition-colors cursor-pointer shadow-sm shadow-primary/30">
+                                            <Plus className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         </div>
                         {itemImage && (
