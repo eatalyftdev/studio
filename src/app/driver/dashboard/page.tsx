@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc, getDoc, serverTimestamp, updateDoc, query, collection, where, orderBy, limit, collectionGroup } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, updateDoc, query, collection, where, orderBy, limit, collectionGroup, writeBatch } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -43,6 +43,7 @@ type DriverProfile = {
   lastName: string;
   isVerified: boolean;
   status: 'online' | 'offline' | 'pending_approval';
+  isAvailable: boolean;
   rating: number;
   vehicleDetails: {
     model: string;
@@ -54,12 +55,12 @@ type DriverProfile = {
 type Ride = {
     id: string;
     userId: string;
-    pickupLocation: string;
-    dropoffLocation: string;
+    pickupAddress: string;
+    dropoffAddress: string;
     fare: number;
     userName?: string;
     userPhoto?: string;
-    status: 'requested' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
+    status: 'searching' | 'matched' | 'driver_arriving' | 'in_progress' | 'completed' | 'cancelled' | 'paid';
     createdAt: {
         toDate: () => Date;
     };
@@ -82,15 +83,14 @@ export default function DriverDashboardPage() {
     const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
     
     const rideRequestQuery = useMemoFirebase(() => {
-        if (!firestore || !user || driver?.status !== 'online') return null;
+        if (!firestore || !user || driver?.status !== 'online' || !driver?.isAvailable) return null;
         return query(
             collection(firestore, 'rides'), 
-            where('status', '==', 'requested'),
-            where('driverId', '==', null),
+            where('status', '==', 'searching'),
             orderBy('createdAt', 'desc'),
             limit(1)
         );
-    }, [firestore, user, driver?.status]);
+    }, [firestore, user, driver?.status, driver?.isAvailable]);
     
     const allRidesQuery = useMemoFirebase(() => {
         if (!firestore || !user) return null;
@@ -189,19 +189,28 @@ export default function DriverDashboardPage() {
     const handleStatusChange = (isOnline: boolean) => {
         if (!driverProfileRef) return;
         const newStatus = isOnline ? 'online' : 'offline';
-        setDocumentNonBlocking(driverProfileRef, { status: newStatus, lastSeen: serverTimestamp() }, { merge: true });
+        setDocumentNonBlocking(driverProfileRef, { status: newStatus, isAvailable: newStatus === 'online', lastSeen: serverTimestamp() }, { merge: true });
         toast({
             title: `You are now ${newStatus}`,
         });
     };
     
     const handleRideAccept = async () => {
-        if (!incomingRide || !firestore || !user) return;
+        if (!incomingRide || !firestore || !user || !driverProfileRef) return;
         
         const rideRef = doc(firestore, 'rides', incomingRide.id);
 
         try {
-            await updateDoc(rideRef, { status: 'accepted', driverId: user.uid });
+            const batch = writeBatch(firestore);
+
+            batch.update(rideRef, { 
+                driverId: user.uid,
+                status: 'matched' 
+            });
+            batch.update(driverProfileRef, { isAvailable: false });
+
+            await batch.commit();
+
             toast({ title: 'Ride Accepted!', description: "Navigating to map..."});
             router.push(`/ride/${incomingRide.id}`);
         } catch (error) {
@@ -211,6 +220,8 @@ export default function DriverDashboardPage() {
 
     const handleRideDecline = async () => {
         if (!incomingRide || !firestore) return;
+        // In a real app, you might add this driver to an `excludedDrivers` array on the ride doc
+        // to prevent them from seeing it again.
         setIncomingRide(null); 
     }
     
@@ -294,7 +305,7 @@ export default function DriverDashboardPage() {
                             <div className="size-6 rounded-full border-2 border-primary bg-transparent shrink-0"></div>
                             <div className="flex-1">
                                 <p className="text-xs text-white/50">Pickup</p>
-                                <p className="font-medium text-sm truncate">{incomingRide.pickupLocation}</p>
+                                <p className="font-medium text-sm truncate">{incomingRide.pickupAddress}</p>
                             </div>
                         </div>
                         <div className="flex gap-3 items-center">
@@ -303,7 +314,7 @@ export default function DriverDashboardPage() {
                             </div>
                             <div className="flex-1">
                                 <p className="text-xs text-white/50">Dropoff</p>
-                                <p className="font-medium text-sm truncate">{incomingRide.dropoffLocation}</p>
+                                <p className="font-medium text-sm truncate">{incomingRide.dropoffAddress}</p>
                             </div>
                         </div>
                     </div>
@@ -401,5 +412,3 @@ export default function DriverDashboardPage() {
     </div>
   );
 }
-
-    

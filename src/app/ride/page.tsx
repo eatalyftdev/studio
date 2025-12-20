@@ -7,7 +7,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { useFirestore, useUser } from '@/firebase';
+import { useFirestore, useUser, useDoc, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem } from '@/components/ui/form';
@@ -61,6 +61,10 @@ const mapOptions: google.maps.MapOptions = {
 
 type MarkerPosition = { lat: number; lng: number } | null;
 
+type UserProfile = {
+  walletBalance: number;
+};
+
 function RidePageContent() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
@@ -88,6 +92,12 @@ function RidePageContent() {
 
   const mapRef = useRef<google.maps.Map | null>(null);
 
+  const userRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user]);
+
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userRef);
 
   const form = useForm<RideFormValue>({
     resolver: zodResolver(formSchema),
@@ -148,11 +158,8 @@ function RidePageContent() {
     }
   }, [location, form, panTo]);
 
-  const calculateRoute = () => {
-    if (!window.google || !pickupPosition || !dropoffPosition) {
-        setDirectionsResponse(null);
-        return;
-    };
+ const calculateRoute = () => {
+    if (!window.google || !pickupPosition || !dropoffPosition) return;
   
     const directionsService = new google.maps.DirectionsService();
   
@@ -171,7 +178,7 @@ function RidePageContent() {
           setDistance(leg.distance?.text ?? '');
           setDuration(leg.duration?.text ?? '');
         } else {
-            console.error("Directions failed", status, {
+            console.error("Directions failed:", status, {
                 pickupPosition,
                 dropoffPosition,
               });
@@ -181,11 +188,7 @@ function RidePageContent() {
   };
   
   useEffect(() => {
-    const handler = setTimeout(() => {
-        calculateRoute();
-    }, 500); // Debounce API calls
-
-    return () => clearTimeout(handler);
+    calculateRoute();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickupPosition, dropoffPosition]);
   
@@ -202,9 +205,18 @@ function RidePageContent() {
   const onSubmit = async () => {
     const data = form.getValues();
     if (loading) return;
-    if (distanceInKm <= 0 || !pickupPosition || !dropoffPosition) {
+    if (!pickupPosition || !dropoffPosition) {
       toast({ variant: 'destructive', title: 'Please set a valid pickup and dropoff location.' });
       return;
+    }
+
+    if (data.paymentMethod === 'wallet' && (userProfile?.walletBalance ?? 0) < finalFare) {
+        toast({
+            variant: 'destructive',
+            title: 'Insufficient Wallet Balance',
+            description: 'Please top up your wallet or choose another payment method.',
+        });
+        return;
     }
   
     setLoading(true);
@@ -218,7 +230,6 @@ function RidePageContent() {
     try {
       const batch = writeBatch(firestore);
 
-      // Create a chat document first
       const chatRef = doc(collection(firestore, 'chats'));
       const chatData = {
         id: chatRef.id,
@@ -232,22 +243,24 @@ function RidePageContent() {
       };
       batch.set(chatRef, chatData);
       
-      // Create the ride request in the top-level /rides collection
       const newRideRef = doc(collection(firestore, `rides`));
   
       const rideData = {
         id: newRideRef.id,
         userId: user.uid,
         driverId: null,
-        pickupLocation: data.pickupLocation,
-        dropoffLocation: data.dropoffLocation,
+        pickup: pickupPosition,
+        dropoff: dropoffPosition,
+        pickupAddress: data.pickupLocation,
+        dropoffAddress: data.dropoffLocation,
         fare: finalFare,
-        distance: distanceInKm,
-        duration: duration ? parseInt(duration) : 0,
-        status: 'requested',
-        rideClass: 'eata-x',
+        distanceKm: distanceInKm,
+        etaMinutes: duration ? parseInt(duration) : 0,
+        status: 'searching',
         paymentMethod: data.paymentMethod,
+        paymentStatus: 'pending',
         createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
         chatId: chatRef.id,
         ...(appliedPromo && { promoCode: appliedPromo.code }),
       };
@@ -353,7 +366,7 @@ function RidePageContent() {
     }
   };
 
-  if (isUserLoading || !user) {
+  if (isUserLoading || isProfileLoading || !user) {
     return <LoadingSpinner />;
   }
   
@@ -371,7 +384,6 @@ function RidePageContent() {
 
   return (
     <div className="relative h-screen w-full max-w-md mx-auto overflow-hidden bg-background-dark text-white font-display">
-      {/* Map Layer */}
       <div className="absolute inset-0 z-0">
            <GoogleMap
               onLoad={onMapLoad}
@@ -415,7 +427,6 @@ function RidePageContent() {
           <div className="absolute inset-0 map-overlay-gradient pointer-events-none"></div>
       </div>
       
-      {/* UI Layer */}
         <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-4 pb-4">
             <div className="flex items-center justify-between p-2 rounded-full bg-[#231010]/90 backdrop-blur-md shadow-lg border border-[#683131]/30">
                 <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white" onClick={() => router.back()}>
@@ -438,7 +449,6 @@ function RidePageContent() {
             </Button>
         </div>
 
-        {/* Bottom Sheet */}
         <div className="absolute bottom-0 left-0 right-0 z-20 glass-panel rounded-t-3xl pt-2 pb-8 flex flex-col shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
             <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col">
@@ -576,5 +586,3 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
-
-    

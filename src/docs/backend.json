@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "User": {
@@ -6,123 +7,87 @@
       "type": "object",
       "properties": {
         "id": { "type": "string", "description": "The unique identifier for the user, matching their Firebase Auth UID." },
+        "role": { "type": "string" },
         "firstName": { "type": "string", "description": "The user's first name." },
         "lastName": { "type": "string", "description": "The user's last name." },
-        "email": { "type": "string", "format": "email", "description": "The user's email address." }
+        "email": { "type": "string", "format": "email", "description": "The user's email address." },
+        "phone": { "type": "string" },
+        "walletBalance": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "isActive": { "type": "boolean" }
       },
       "required": ["id", "firstName", "lastName", "email"]
     },
     "Driver": {
       "title": "Driver",
       "description": "Represents a driver for ride-hailing services.",
-      "properties": { "id": { "type": "string" } }
-    },
-    "Agent": {
-      "title": "Agent",
-      "description": "Represents a delivery agent partner.",
-      "properties": { "id": { "type": "string" } }
-    },
-    "Vendor": {
-      "title": "Vendor",
-      "description": "Represents a vendor, such as a restaurant or store.",
-      "properties": { "id": { "type": "string" } }
-    },
-    "Handyman": {
-      "title": "Handyman",
-      "properties": { "id": { "type": "string" } }
-    },
-    "Bus": {
-      "title": "Bus",
-      "properties": { "id": { "type": "string" } }
-    },
-    "Hotel": {
-      "title": "Hotel",
-      "properties": { "id": { "type": "string" } }
-    },
-    "Flight": {
-      "title": "Flight",
-      "properties": { "id": { "type": "string" } }
-    },
-    "Nanny": {
-      "title": "Nanny",
-      "properties": { "id": { "type": "string" } }
-    },
-    "Wallet": {
-      "title": "Wallet",
       "type": "object",
-      "properties": {
-        "uid": { "type": "string" },
-        "role": { "type": "string" },
-        "balance": { "type": "number" },
-        "currency": { "type": "string" },
-        "status": { "type": "string", "enum": ["active", "frozen"] },
-        "updatedAt": { "type": "string", "format": "date-time" }
+      "properties": { 
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "vehicleType": { "type": "string" },
+        "location": { "type": "object", "properties": { "lat": { "type": "number" }, "lng": { "type": "number" } } },
+        "isOnline": { "type": "boolean" },
+        "isAvailable": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "lastUpdated": { "type": "string", "format": "date-time" }
       }
+    },
+    "Ride": {
+        "title": "Ride",
+        "description": "Represents a single ride request and its lifecycle.",
+        "type": "object",
+        "properties": {
+            "id": { "type": "string" },
+            "userId": { "type": "string" },
+            "driverId": { "type": "string" },
+            "pickup": { "type": "object", "properties": { "lat": { "type": "number" }, "lng": { "type": "number" } } },
+            "dropoff": { "type": "object", "properties": { "lat": { "type": "number" }, "lng": { "type": "number" } } },
+            "pickupAddress": { "type": "string" },
+            "dropoffAddress": { "type": "string" },
+            "fare": { "type": "number" },
+            "distanceKm": { "type": "number" },
+            "etaMinutes": { "type": "number" },
+            "paymentMethod": { "type": "string" },
+            "paymentStatus": { "type": "string", "enum": ["pending", "paid", "failed"] },
+            "status": { "type": "string", "enum": ["searching", "matched", "driver_arriving", "in_progress", "completed", "paid", "cancelled"] },
+            "createdAt": { "type": "string", "format": "date-time" },
+            "updatedAt": { "type": "string", "format": "date-time" }
+        }
     },
     "Transaction": {
       "title": "Transaction",
       "type": "object",
       "properties": {
-        "uid": { "type": "string" },
-        "role": { "type": "string" },
-        "walletId": { "type": "string" },
-        "type": { "type": "string", "enum": ["credit", "debit"] },
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "rideId": { "type": "string" },
+        "type": { "type": "string" },
         "amount": { "type": "number" },
-        "source": { "type": "string" },
-        "referenceId": { "type": "string" },
-        "createdBy": { "type": "string" },
+        "currency": { "type": "string" },
+        "status": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" }
       }
     },
-    "Admin": {
-      "title": "Admin",
-      "description": "Represents an administrator with elevated privileges.",
-      "type": "object",
-      "properties": {
-        "role": { "type": "string", "enum": ["super_admin", "admin"] },
-        "permissions": { "type": "object" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      }
-    },
-    "Log": {
-      "title": "Log",
-      "description": "An audit log entry for administrative actions.",
-      "type": "object",
-      "properties": {
-        "action": { "type": "string" },
-        "section": { "type": "string" },
-        "targetId": { "type": "string" },
-        "performedBy": { "type": "string" },
-        "metadata": { "type": "object" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      }
-    },
-    "MesombSettings": {
-      "title": "MeSomb Settings",
-      "properties": {
-        "application_key": { "type": "string" },
-        "access_key": { "type": "string" },
-        "secret_key": { "type": "string" },
-        "enabled": { "type": "boolean" },
-        "environment": { "type": "string", "enum": ["production", "sandbox"] },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      }
-    },
-    "FeatureFlag": {
-        "title": "Feature Flag",
-        "properties": {
-            "enabled": { "type": "boolean" },
-            "description": { "type": "string" },
-            "updatedAt": { "type": "string", "format": "date-time" }
-        }
-    }
+    "Agent": { "title": "Agent", "properties": { "id": { "type": "string" } } },
+    "Vendor": { "title": "Vendor", "properties": { "id": { "type": "string" } } },
+    "Handyman": { "title": "Handyman", "properties": { "id": { "type": "string" } } },
+    "Bus": { "title": "Bus", "properties": { "id": { "type": "string" } } },
+    "Hotel": { "title": "Hotel", "properties": { "id": { "type": "string" } } },
+    "Flight": { "title": "Flight", "properties": { "id": { "type": "string" } } },
+    "Nanny": { "title": "Nanny", "properties": { "id": { "type": "string" } } },
+    "Wallet": { "title": "Wallet", "properties": { "uid": { "type": "string" } } },
+    "Admin": { "title": "Admin", "properties": { "id": { "type": "string" } } },
+    "Log": { "title": "Log", "properties": { "id": { "type": "string" } } }
   },
   "auth": {
     "providers": ["password"]
   },
   "firestore": {
-    "/admins/{id}": { "schema": { "$ref": "#/entities/Admin" } },
-    "/drivers/{id}": { "schema": { "$ref": "#/entities/Driver" } },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/User" } },
+    "/drivers/{driverId}": { "schema": { "$ref": "#/entities/Driver" } },
+    "/rides/{rideId}": { "schema": { "$ref": "#/entities/Ride" } },
+    "/transactions/{txId}": { "schema": { "$ref": "#/entities/Transaction" } },
     "/agents/{id}": { "schema": { "$ref": "#/entities/Agent" } },
     "/vendors/{id}": { "schema": { "$ref": "#/entities/Vendor" } },
     "/handyman/{id}": { "schema": { "$ref": "#/entities/Handyman" } },
@@ -131,10 +96,7 @@
     "/flights/{id}": { "schema": { "$ref": "#/entities/Flight" } },
     "/nanny/{id}": { "schema": { "$ref": "#/entities/Nanny" } },
     "/wallets/{uid}": { "schema": { "$ref": "#/entities/Wallet" } },
-    "/transactions/{transactionId}": { "schema": { "$ref": "#/entities/Transaction" } },
-    "/system/settings/payments/mesomb": { "schema": { "$ref": "#/entities/MesombSettings" } },
-    "/system/settings/features/{featureId}": { "schema": { "$ref": "#/entities/FeatureFlag" } },
-    "/system/admins/{adminId}": { "schema": { "$ref": "#/entities/Admin" } },
+    "/admins/{adminId}": { "schema": { "$ref": "#/entities/Admin" } },
     "/system/logs/{logId}": { "schema": { "$ref": "#/entities/Log" } }
   }
 }
