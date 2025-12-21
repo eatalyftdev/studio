@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
+import { useLoadScript } from '@react-google-maps/api';
 
 const packageSizes = [
     { id: 'small', label: 'Small', description: 'Docs', icon: Mail },
@@ -26,7 +27,9 @@ const deliverySpeeds = [
     { id: 'drone', label: 'Hyper Drone', time: '10-15 mins', price: 15000, icon: Rocket, tag: 'Fast' },
 ]
 
-export default function ParcelPage() {
+const libraries: ('places')[] = ['places'];
+
+function ParcelPageContent() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { location } = useGeolocation();
@@ -42,7 +45,7 @@ export default function ParcelPage() {
   }, [isUserLoading, user, router]);
 
   useEffect(() => {
-    if (location) {
+    if (location && window.google) {
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
@@ -200,4 +203,34 @@ export default function ParcelPage() {
       <BottomNav />
     </div>
   );
+}
+
+export default function ParcelPage() {
+    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    const { isLoaded, loadError } = useLoadScript({
+        googleMapsApiKey: apiKey ?? '',
+        libraries
+    });
+  
+    if (loadError) {
+        return (
+            <div className="flex min-h-screen items-center justify-center">
+                <p>Error loading maps. Please check your API key.</p>
+            </div>
+        );
+    }
+    
+    if (!apiKey) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-background p-4 text-center">
+          <p>Google Maps API key is missing. Please add it to your environment variables to enable location services.</p>
+        </div>
+      );
+    }
+  
+    if (!isLoaded) {
+      return <LoadingSpinner />;
+    }
+  
+    return <ParcelPageContent />;
 }
