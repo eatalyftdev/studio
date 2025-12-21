@@ -74,7 +74,7 @@ export default function ParcelHistoryPage() {
   const renderContent = (
     isLoading: boolean,
     error: Error | null,
-    data: Parcel[] | null,
+    data: Parcel[],
     emptyMessage: string,
   ) => {
     if (isLoading) {
@@ -83,7 +83,7 @@ export default function ParcelHistoryPage() {
     if (error) {
       return <p className="text-center text-destructive mt-8">Could not fetch history.</p>;
     }
-    if (!data || data.length === 0) {
+    if (data.length === 0) {
       return <p className="text-center text-muted-foreground mt-8">{emptyMessage}</p>;
     }
     return (
@@ -146,4 +146,3 @@ export default function ParcelHistoryPage() {
     </div>
   );
 }
-
