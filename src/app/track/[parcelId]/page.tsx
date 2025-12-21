@@ -1,9 +1,9 @@
 
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useDoc, useFirestore } from '@/firebase';
+import { useFirestore } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -164,7 +164,7 @@ export default function PublicParcelTrackingPage() {
                         setAgent({ id: agentSnap.id, ...agentSnap.data() } as Agent);
                     }
                     setIsLoading(false);
-                });
+                }, () => setIsLoading(false)); // Add error handling for agent snapshot if needed
                 return () => unsubscribeAgent();
             } else {
                 setIsLoading(false);
@@ -215,7 +215,7 @@ export default function PublicParcelTrackingPage() {
       <div className="flex h-screen flex-col items-center justify-center p-4 text-center">
         <h2 className="text-xl font-bold">Parcel Not Found</h2>
         <p className="text-muted-foreground">The delivery you're looking for doesn't exist or has been removed.</p>
-        <Button onClick={() => router.push('/')} className="mt-4">Go Home</Button>
+        <Button onClick={() => router.push('/')} className="mt-4">Go Back</Button>
       </div>
     );
   }
@@ -286,12 +286,17 @@ export default function PublicParcelTrackingPage() {
                                         </div>
                                     </div>
                                     <div className="flex flex-col min-w-0">
-                                        <p className="text-white font-bold text-sm truncate">{agent.firstName} {agent.lastName.charAt(0)}.</p>
+                                        <p className="text-white font-bold text-sm truncate">{agent.firstName} {agent.lastName?.charAt(0)}.</p>
                                         <div className="flex items-center gap-1 text-gray-400 truncate">
                                             <span className="material-symbols-outlined text-[12px] text-amber-500 fill-current">star</span>
                                             <span className="text-xs font-medium">{agent.rating} Agent</span>
                                         </div>
                                     </div>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <a href="#" className="h-10 px-4 rounded-full bg-primary hover:bg-red-600 text-white flex items-center gap-2 shadow-lg shadow-primary/20 transition-all active:scale-95">
+                                        <span className="text-sm font-bold">Contact</span>
+                                    </a>
                                 </div>
                             </>
                         ) : (
@@ -331,7 +336,7 @@ export default function PublicParcelTrackingPage() {
                 <div className="size-16 rounded-lg bg-white/5 bg-cover bg-center shrink-0 border border-white/10" style={{backgroundImage: `url("${itemImage}")`}}></div>
                 <div className="flex-1">
                     <h4 className="text-white font-bold text-lg">{parcel.itemName || 'Parcel'}</h4>
-                    <p className="text-gray-400 text-sm">{parcel.itemDescription || `Weight: ${parcel.packageWeight}kg`}</p>
+                    <p className="text-gray-400 text-sm">{parcel.itemDescription || `Weight: ${parcel.packageWeight || 'N/A'}kg`}</p>
                 </div>
             </div>
         </main>
@@ -339,10 +344,10 @@ export default function PublicParcelTrackingPage() {
         <div className="fixed bottom-0 left-0 w-full bg-background-dark border-t border-white/5 p-4 z-40 pb-8">
             <div className="flex gap-3 max-w-lg mx-auto">
                 <Button asChild variant="outline" className="flex-1 h-12 rounded-xl border-white/10 bg-transparent text-white font-medium hover:bg-white/5 transition-colors flex items-center justify-center gap-2">
-                    <Link href="/contact">
-                      <span className="material-symbols-outlined text-[20px]">help</span>
-                      Support
-                    </Link>
+                    <a href="/">
+                      <span className="material-symbols-outlined text-[20px]">home</span>
+                      Home
+                    </a>
                 </Button>
             </div>
         </div>
