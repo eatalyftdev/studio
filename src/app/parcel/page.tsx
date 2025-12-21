@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -11,7 +10,6 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { ArrowLeft, History, Mail, Package, ShieldCheck, Search, MapPin, LocateFixed, Package2, Rocket, Bike,Zap, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import BottomNav from '@/components/bottom-nav';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
@@ -231,13 +229,13 @@ function ParcelPageContent() {
 
   return (
      <div className="flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-sm border-b">
-        <div className="container mx-auto flex h-16 items-center justify-between">
-          <Button variant="ghost" size="icon" onClick={() => router.back()}>
+      <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-4 pb-4">
+        <div className="flex items-center justify-between p-2 rounded-full bg-[#231010]/90 backdrop-blur-md shadow-lg border border-[#683131]/30">
+          <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white" onClick={() => router.back()}>
             <ArrowLeft />
           </Button>
-          <h1 className="text-lg font-bold uppercase tracking-wider">EATALYFT Logistics</h1>
-          <Button variant="ghost" size="icon" onClick={() => router.push('/parcel/history')}>
+          <h1 className="text-white text-lg font-bold tracking-[-0.015em] uppercase">Eatalyft Logistics</h1>
+          <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white relative" onClick={() => router.push('/parcel/history')}>
             <History />
           </Button>
         </div>
@@ -245,7 +243,7 @@ function ParcelPageContent() {
 
       <main className="flex-1 overflow-y-auto p-4 space-y-6 pb-40">
         {/* Tracking Card */}
-        <div className="bg-card rounded-xl p-4 border">
+        <div className="bg-card rounded-xl p-4 border mt-28">
           <div className="flex items-center gap-3 mb-3">
             <ShieldCheck className="text-primary h-5 w-5" />
             <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Quick Track</h3>
@@ -274,7 +272,11 @@ function ParcelPageContent() {
               </div>
               <div className="flex-1">
                 <Label className="block text-xs text-muted-foreground mb-1 font-medium">Pick-up Location</Label>
-                <Autocomplete onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)} onPlaceChanged={handlePickupPlaceChanged}>
+                <Autocomplete
+                    onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)}
+                    onPlaceChanged={handlePickupPlaceChanged}
+                    fields={['formatted_address', 'geometry']}
+                >
                     <Input className="w-full bg-transparent border-0 border-b rounded-none text-sm p-0 focus:ring-0 focus:border-primary font-medium placeholder:text-muted-foreground/80 h-auto pb-1" type="text" value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)}/>
                 </Autocomplete>
               </div>
@@ -285,7 +287,11 @@ function ParcelPageContent() {
               </div>
               <div className="flex-1">
                 <Label className="block text-xs text-muted-foreground mb-1 font-medium">Drop-off Location</Label>
-                 <Autocomplete onLoad={(autocomplete) => setDropoffAutocomplete(autocomplete)} onPlaceChanged={handleDropoffPlaceChanged}>
+                 <Autocomplete
+                    onLoad={(autocomplete) => setDropoffAutocomplete(autocomplete)}
+                    onPlaceChanged={handleDropoffPlaceChanged}
+                    fields={['formatted_address', 'geometry']}
+                 >
                     <Input className="w-full bg-transparent border-0 border-b rounded-none text-sm p-0 focus:ring-0 focus:border-primary font-medium placeholder:text-muted-foreground/80 h-auto pb-1" placeholder="Enter destination" type="text" value={dropoffLocation} onChange={(e) => setDropoffLocation(e.target.value)}/>
                 </Autocomplete>
               </div>
@@ -379,8 +385,6 @@ function ParcelPageContent() {
              <p className="text-center text-muted-foreground text-sm max-w-md mx-auto">Please fill in all details to get a price estimate.</p>
         )}
       </footer>
-
-      <BottomNav />
     </div>
   );
 }
