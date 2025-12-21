@@ -111,12 +111,12 @@ export default function AgentDashboardPage() {
     const { data: deliveredParcels, isLoading: areParcelsLoading } = useCollection<DeliveryRequest>(deliveredParcelsQuery);
     
     const parcelRequestQuery = useMemoFirebase(() => {
-        if (!firestore || !user || agent?.status !== 'online' || !agent?.isAvailable) return null;
+        if (!firestore || !user || agent?.status !== 'online') return null;
         return query(
             collection(firestore, 'parcels'),
             where('status', '==', 'requested'),
         );
-    }, [firestore, user, agent?.status, agent?.isAvailable]);
+    }, [firestore, user, agent?.status]);
 
     const { data: parcelRequests, isLoading: areParcelRequestsLoading } = useCollection<DeliveryRequest>(parcelRequestQuery);
 
@@ -374,5 +374,3 @@ export default function AgentDashboardPage() {
     </div>
   );
 }
-
-    
