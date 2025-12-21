@@ -58,6 +58,14 @@ type AgentProfile = {
   photoUrl?: string;
 };
 
+type Parcel = {
+    id: string;
+    agentId: string;
+    price: number;
+    status: 'delivered';
+    createdAt: { toDate: () => Date };
+};
+
 
 export default function AgentDashboardPage() {
     const { user, isUserLoading } = useUser();
@@ -76,15 +84,32 @@ export default function AgentDashboardPage() {
         return query(collection(firestore, 'agents', user.uid, 'orders'), where('status', '==', 'delivered'));
     }, [user, firestore]);
 
+    const deliveredParcelsQuery = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return query(
+            collection(firestore, 'parcels'), 
+            where('agentId', '==', user.uid),
+            where('status', '==', 'delivered')
+        );
+    }, [user, firestore]);
+
     const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentProfileRef);
     const { data: deliveredOrders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
+    const { data: deliveredParcels, isLoading: areParcelsLoading } = useCollection<Parcel>(deliveredParcelsQuery);
     
     const todaysEarnings = useMemo(() => {
-        if (!deliveredOrders) return 0;
-        return deliveredOrders
-            .filter(order => order.createdAt && isToday(order.createdAt.toDate()))
-            .reduce((total, order) => total + order.totalAmount, 0);
-    }, [deliveredOrders]);
+        if (!deliveredOrders && !deliveredParcels) return 0;
+        
+        const orderEarnings = deliveredOrders
+            ?.filter(order => order.createdAt && isToday(order.createdAt.toDate()))
+            .reduce((total, order) => total + order.totalAmount, 0) || 0;
+
+        const parcelEarnings = deliveredParcels
+            ?.filter(parcel => parcel.createdAt && isToday(parcel.createdAt.toDate()))
+            .reduce((total, parcel) => total + parcel.price, 0) || 0;
+
+        return orderEarnings + parcelEarnings;
+    }, [deliveredOrders, deliveredParcels]);
 
     useEffect(() => {
         if (isUserLoading) return;
@@ -117,7 +142,7 @@ export default function AgentDashboardPage() {
         });
     };
     
-    if (isUserLoading || isAgentLoading || isAgent === null || areOrdersLoading) {
+    if (isUserLoading || isAgentLoading || isAgent === null || areOrdersLoading || areParcelsLoading) {
         return <LoadingSpinner />;
     }
     
@@ -291,4 +316,3 @@ export default function AgentDashboardPage() {
     </div>
   );
 }
-
