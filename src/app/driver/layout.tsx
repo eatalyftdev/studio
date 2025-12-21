@@ -38,7 +38,7 @@ export default function DriverLayout({
 
         if (!user) {
             if (!isAuthPage) {
-                router.replace('/login');
+                router.replace('/driver/login');
             }
             setIsCheckingRole(false);
             return;
