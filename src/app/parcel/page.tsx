@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
-import { ArrowLeft, History, Mail, Package, ShieldCheck, Search, MapPin, LocateFixed, Package2, Rocket, Bike,Zap, ArrowRight } from 'lucide-react';
+import { ArrowLeft, History, Mail, Package, ShieldCheck, Search, MapPin, LocateFixed, Package2, Rocket, Bike,Zap, ArrowRight, ClipboardList } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -17,6 +17,7 @@ import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer, MarkerF } f
 import { useToast } from '@/hooks/use-toast';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Textarea } from '@/components/ui/textarea';
 
 const packageSizes = [
     { id: 'small', label: 'Small', description: 'Docs', icon: Mail },
@@ -58,6 +59,9 @@ function ParcelPageContent() {
   
   const [pickupLocation, setPickupLocation] = useState('Locating...');
   const [dropoffLocation, setDropoffLocation] = useState('');
+  
+  const [itemName, setItemName] = useState('');
+  const [itemDescription, setItemDescription] = useState('');
 
   const [pickupAutocomplete, setPickupAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
   const [dropoffAutocomplete, setDropoffAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
@@ -203,6 +207,8 @@ function ParcelPageContent() {
         price: estimatedPrice,
         status: 'requested',
         createdAt: serverTimestamp(),
+        itemName: itemName,
+        itemDescription: itemDescription,
     };
 
     try {
@@ -297,6 +303,32 @@ function ParcelPageContent() {
                 </Autocomplete>
               </div>
             </div>
+          </div>
+        </section>
+        
+        {/* Item Details */}
+        <section>
+          <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1">Item Details</h3>
+          <div className="bg-card rounded-xl p-5 border space-y-4">
+              <div>
+                  <Label className="block text-xs text-muted-foreground mb-1 font-medium">Item Name</Label>
+                  <Input 
+                      className="w-full bg-secondary border-border rounded-lg text-sm p-3 h-auto focus:ring-1 focus:ring-primary"
+                      placeholder="e.g., Birthday Gift, Important Documents"
+                      value={itemName}
+                      onChange={(e) => setItemName(e.target.value)}
+                  />
+              </div>
+              <div>
+                  <Label className="block text-xs text-muted-foreground mb-1 font-medium">Item Description (Optional)</Label>
+                  <Textarea
+                      className="w-full bg-secondary border-border rounded-lg text-sm p-3 h-auto resize-none focus:ring-1 focus:ring-primary"
+                      placeholder="Add any special instructions or details about the item."
+                      value={itemDescription}
+                      onChange={(e) => setItemDescription(e.target.value)}
+                      rows={3}
+                  />
+              </div>
           </div>
         </section>
 
