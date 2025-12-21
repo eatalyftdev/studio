@@ -48,6 +48,7 @@ const AdminSidebar = () => {
         items: [
           { href: '/admin/management/admins', label: 'Admins', icon: UserCog },
           { href: '/admin/settings/payments', label: 'Payments', icon: DollarSign },
+          { href: '/admin/settings/parcels', label: 'Parcel Settings', icon: Send },
           { href: '/admin/settings/seo', label: 'SEO', icon: Shield },
           { href: '/admin/settings/email', label: 'Email', icon: Mail },
           { href: '/admin/settings/system', label: 'System', icon: Settings },
