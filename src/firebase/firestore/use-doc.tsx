@@ -38,13 +38,20 @@ export interface UseDocResult<T> {
  * @returns {UseDocResult<T>} Object with data, isLoading, error.
  */
 export function useDoc<T = any>(
-  docRef: DocumentReference<DocumentData>,
+  docRef: DocumentReference<DocumentData> | null | undefined,
 ): UseDocResult<T> {
   const [data, setData] = useState<WithId<T> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<FirestoreError | null>(null);
 
   useEffect(() => {
+    // If the docRef is not available, set state accordingly and do nothing.
+    if (!docRef) {
+      setIsLoading(false);
+      setData(null);
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
 
