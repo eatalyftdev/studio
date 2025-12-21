@@ -59,6 +59,11 @@ service cloud.firestore {
     match /restaurants/{restaurantId} {
       allow get: if true;
     }
+
+    match /parcels/{parcelId} {
+      allow read, update: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isOwner(request.resource.data.userId);
+    }
     
     match /rides/{rideId} {
 
