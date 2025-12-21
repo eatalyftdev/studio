@@ -38,7 +38,7 @@ service cloud.firestore {
     
     // Drivers can be read by anyone to get public info, but only updated by owner or admin
     match /drivers/{driverId} {
-      allow read: if true;
+      allow read: if isOwner(driverId) || isAdmin() || true;
       allow create, update: if isOwner(driverId) || isAdmin();
     }
     
