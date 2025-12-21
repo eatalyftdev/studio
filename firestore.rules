@@ -72,28 +72,36 @@ service cloud.firestore {
         && request.resource.data.agentId == null;
     
       /* =========================
-         READ
+         READ (document-level)
          ========================= */
     
-      // User can read their own parcel
+      // User can read their own parcels
       allow get: if isSignedIn()
         && resource.data.userId == request.auth.uid;
     
-      // Agent can read parcels assigned to them
+      // Agent can read:
+      // 1. unassigned requested parcels
+      // 2. parcels assigned to them
       allow get: if isSignedIn()
         && exists(/databases/$(database)/documents/agents/$(request.auth.uid))
-        && resource.data.agentId == request.auth.uid;
+        && (
+          (resource.data.status == "requested" && resource.data.agentId == null) ||
+          resource.data.agentId == request.auth.uid
+        );
     
-      // 🔑 AGENTS can LIST ONLY "requested" parcels
+      /* =========================
+         LIST (query permission)
+         ========================= */
+    
+      // Agents are allowed to run parcel queries
       allow list: if isSignedIn()
-        && exists(/databases/$(database)/documents/agents/$(request.auth.uid))
-        && request.query.where('status', '==', 'requested');
+        && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
     
       /* =========================
          UPDATE
          ========================= */
     
-      // Agent accepts a parcel (atomic claim)
+      // Agent accepts a parcel
       allow update: if isSignedIn()
         && exists(/databases/$(database)/documents/agents/$(request.auth.uid))
         && resource.data.status == "requested"
@@ -101,7 +109,7 @@ service cloud.firestore {
         && request.resource.data.agentId == request.auth.uid
         && request.resource.data.status == "pickup";
     
-      // User can cancel before pickup
+      // User cancels before pickup
       allow update: if isSignedIn()
         && resource.data.userId == request.auth.uid
         && resource.data.status == "requested"
