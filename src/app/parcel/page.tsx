@@ -206,6 +206,7 @@ function ParcelPageContent() {
         deliverySpeed: selectedSpeed,
         price: estimatedPrice,
         status: 'requested',
+        agentId: null, // Explicitly set agentId to null
         createdAt: serverTimestamp(),
         itemName: itemName,
         itemDescription: itemDescription,
@@ -422,6 +423,7 @@ function ParcelPageContent() {
   );
 }
 
+const libraries: ('places')[] = ['places'];
 export default function ParcelPage() {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     const { isLoaded, loadError } = useLoadScript({
@@ -451,4 +453,5 @@ export default function ParcelPage() {
   
     return <ParcelPageContent />;
 }
+
 
