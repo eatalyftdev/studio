@@ -83,7 +83,7 @@ export default function AgentDashboardPage() {
     const router = useRouter();
     const { toast } = useToast();
     const [isAgent, setIsAgent] = useState<boolean | null>(null);
-    const [incomingRequest, setIncomingRequest] = useState<DeliveryRequest | null>(null);
+    const [incomingRequests, setIncomingRequests] = useState<DeliveryRequest[]>([]);
     const notificationSoundRef = useRef<HTMLAudioElement>(null);
 
 
@@ -115,7 +115,6 @@ export default function AgentDashboardPage() {
         return query(
             collection(firestore, 'parcels'),
             where('status', '==', 'requested'),
-            // where('assignedAgent', '==', null) // Add this if you pre-assign or want to filter out already seen requests
         );
     }, [firestore, user, agent?.status, agent?.isAvailable]);
 
@@ -124,26 +123,29 @@ export default function AgentDashboardPage() {
     useEffect(() => {
         const fetchRequestDetails = async () => {
             if (parcelRequests && parcelRequests.length > 0) {
-                const request = parcelRequests[0];
-                 if (request.id !== incomingRequest?.id) {
+                 if (parcelRequests.length > incomingRequests.length) {
                     notificationSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
                 }
 
                 if (!firestore) return;
-                const userDocRef = doc(firestore, 'users', request.userId);
-                const userDoc = await getDoc(userDocRef);
-                if(userDoc.exists()){
-                     const userData = userDoc.data();
-                    setIncomingRequest({ ...request, orderType: 'parcel', userName: userData.firstName });
-                } else {
-                     setIncomingRequest({ ...request, orderType: 'parcel' });
-                }
+
+                const detailedRequests = await Promise.all(parcelRequests.map(async (request) => {
+                    const userDocRef = doc(firestore, 'users', request.userId);
+                    const userDoc = await getDoc(userDocRef);
+                    if(userDoc.exists()){
+                         const userData = userDoc.data();
+                        return { ...request, orderType: 'parcel' as const, userName: userData.firstName };
+                    }
+                    return { ...request, orderType: 'parcel' as const };
+                }));
+
+                setIncomingRequests(detailedRequests);
             } else {
-                setIncomingRequest(null);
+                setIncomingRequests([]);
             }
         };
         fetchRequestDetails();
-    }, [parcelRequests, firestore, incomingRequest?.id]);
+    }, [parcelRequests, firestore, incomingRequests.length]);
 
 
     const { todaysEarnings, todaysTrips } = useMemo(() => {
@@ -195,11 +197,11 @@ export default function AgentDashboardPage() {
         });
     };
     
-    const handleAcceptRequest = async () => {
-        if (!incomingRequest || !firestore || !user || !agentProfileRef) return;
+    const handleAcceptRequest = async (request: DeliveryRequest) => {
+        if (!request || !firestore || !user || !agentProfileRef) return;
         
-        const collectionName = incomingRequest.orderType === 'parcel' ? 'parcels' : 'food_orders';
-        const requestRef = doc(firestore, collectionName, incomingRequest.id);
+        const collectionName = request.orderType === 'parcel' ? 'parcels' : 'food_orders';
+        const requestRef = doc(firestore, collectionName, request.id);
 
         try {
             const batch = writeBatch(firestore);
@@ -208,18 +210,15 @@ export default function AgentDashboardPage() {
             await batch.commit();
 
             toast({ title: 'Delivery Accepted!', description: "Please proceed to the pickup location."});
-            setIncomingRequest(null);
-            // Optionally, navigate to a detailed delivery page
-            // router.push(`/agent/delivery/${incomingRequest.id}`);
+            setIncomingRequests(prev => prev.filter(r => r.id !== request.id));
         } catch (error) {
             console.error("Error accepting request:", error);
             toast({ title: "Error", description: "Could not accept the request.", variant: 'destructive'});
         }
     }
     
-    const handleDeclineRequest = () => {
-        // In a real app, you might want to log this decline or temporarily hide this request for the agent
-        setIncomingRequest(null);
+    const handleDeclineRequest = (requestId: string) => {
+        setIncomingRequests(prev => prev.filter(r => r.id !== requestId));
     }
     
     if (isUserLoading || isAgentLoading || isAgent === null || areOrdersLoading || areParcelsLoading || areParcelRequestsLoading) {
@@ -335,32 +334,36 @@ export default function AgentDashboardPage() {
         <div className="px-5 py-2">
             <div className="flex items-center justify-between mb-3 px-1">
                 <h3 className="text-lg font-bold">New Requests</h3>
-                 {incomingRequest && <span className="bg-primary/20 text-primary text-xs font-bold px-2 py-1 rounded-full">1 New</span>}
+                 {incomingRequests.length > 0 && <span className="bg-primary/20 text-primary text-xs font-bold px-2 py-1 rounded-full">{incomingRequests.length} New</span>}
             </div>
-            {incomingRequest ? (
-                <div className="bg-surface-dark rounded-xl p-4 border border-white/5 relative overflow-hidden">
-                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
-                     <div className="flex justify-between items-start mb-4 pl-2">
-                        <div className="flex items-center gap-3">
-                            <div className="size-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                                {incomingRequest.orderType === 'parcel' ? <Package/> : <Utensils />}
-                            </div>
-                            <div>
-                                <h4 className="font-bold capitalize">{incomingRequest.orderType} Delivery</h4>
-                                <div className="flex items-center gap-2 mt-0.5">
-                                    <span className="text-xs text-white/50 flex items-center gap-1"><Map className="text-[12px]" /> {incomingRequest.pickupLocation.split(',')[0]}</span>
+            {incomingRequests.length > 0 ? (
+                <div className="flex flex-col gap-3">
+                    {incomingRequests.map((request) => (
+                        <div key={request.id} className="bg-surface-dark rounded-xl p-4 border border-white/5 relative overflow-hidden">
+                            <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
+                             <div className="flex justify-between items-start mb-4 pl-2">
+                                <div className="flex items-center gap-3">
+                                    <div className="size-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                                        {request.orderType === 'parcel' ? <Package/> : <Utensils />}
+                                    </div>
+                                    <div>
+                                        <h4 className="font-bold capitalize">{request.orderType} Delivery</h4>
+                                        <div className="flex items-center gap-2 mt-0.5">
+                                            <span className="text-xs text-white/50 flex items-center gap-1"><Map className="text-[12px]" /> {request.pickupLocation.split(',')[0]}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="text-right">
+                                    <p className="text-xl font-bold text-white">₣{request.price.toFixed(2)}</p>
+                                    <p className="text-[10px] text-white/40 uppercase font-bold tracking-wider">Est. Earnings</p>
                                 </div>
                             </div>
+                            <div className="grid grid-cols-2 gap-3 pl-2">
+                                <Button onClick={() => handleDeclineRequest(request.id)} variant="outline" className="py-2.5 rounded-lg border-white/10 text-white/60 font-medium text-sm hover:bg-white/5 transition-colors">Decline</Button>
+                                <Button onClick={() => handleAcceptRequest(request)} className="py-2.5 rounded-lg bg-primary text-white font-bold text-sm hover:bg-red-600 shadow-lg shadow-primary/20 transition-colors">Accept</Button>
+                            </div>
                         </div>
-                        <div className="text-right">
-                            <p className="text-xl font-bold text-white">₣{incomingRequest.price.toFixed(2)}</p>
-                            <p className="text-[10px] text-white/40 uppercase font-bold tracking-wider">Est. Earnings</p>
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 pl-2">
-                        <Button onClick={handleDeclineRequest} variant="outline" className="py-2.5 rounded-lg border-white/10 text-white/60 font-medium text-sm hover:bg-white/5 transition-colors">Decline</Button>
-                        <Button onClick={handleAcceptRequest} className="py-2.5 rounded-lg bg-primary text-white font-bold text-sm hover:bg-red-600 shadow-lg shadow-primary/20 transition-colors">Accept</Button>
-                    </div>
+                    ))}
                 </div>
             ) : (
                 <div className="text-center text-white/40 py-10 bg-surface-dark rounded-xl border border-white/5">No new requests</div>
@@ -371,3 +374,5 @@ export default function AgentDashboardPage() {
     </div>
   );
 }
+
+    
