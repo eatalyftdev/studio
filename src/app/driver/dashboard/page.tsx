@@ -412,5 +412,3 @@ export default function DriverDashboardPage() {
     </div>
   );
 }
-
-    
