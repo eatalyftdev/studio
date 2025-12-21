@@ -3,13 +3,14 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { useDoc, useFirestore, useUser } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Share } from 'lucide-react';
+import { ArrowLeft, Share, Link as LinkIcon } from 'lucide-react';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 type Parcel = {
   id: string;
@@ -63,7 +64,7 @@ function ParcelTrackingMap({ parcel, agent }: { parcel: Parcel, agent: Agent | n
     React.useEffect(() => {
         if (!window.google || !parcel.pickupCoords || !parcel.dropoffCoords) return;
 
-        const directionsService = new google.maps.DirectionsService();
+        const directionsService = new window.google.maps.DirectionsService();
         directionsService.route(
             {
                 origin: parcel.pickupCoords,
@@ -106,7 +107,7 @@ function ParcelTrackingMap({ parcel, agent }: { parcel: Parcel, agent: Agent | n
                 <MarkerF 
                     position={{ lat: agent.currentLocation.latitude, lng: agent.currentLocation.longitude }}
                     icon={{
-                        url: '/car-icon.svg', // Assuming you have a car icon for the agent
+                        url: '/car-icon.svg',
                         scaledSize: new window.google.maps.Size(40, 40),
                         anchor: new window.google.maps.Point(20, 20),
                     }}
@@ -117,7 +118,7 @@ function ParcelTrackingMap({ parcel, agent }: { parcel: Parcel, agent: Agent | n
                  <MarkerF 
                     position={parcel.dropoffCoords}
                     icon={{
-                        url: '/home-pin.svg', // A custom icon for the destination
+                        url: '/home-pin.svg',
                         scaledSize: new window.google.maps.Size(40, 40),
                         anchor: new window.google.maps.Point(20, 40),
                     }}
@@ -128,13 +129,13 @@ function ParcelTrackingMap({ parcel, agent }: { parcel: Parcel, agent: Agent | n
     );
 }
 
-
 export default function ParcelTrackingPage() {
   const router = useRouter();
   const params = useParams();
   const parcelId = params.parcelId as string;
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
+  const { toast } = useToast();
   
   const [parcel, setParcel] = useState<Parcel | null>(null);
   const [agent, setAgent] = useState<Agent | null>(null);
@@ -159,14 +160,13 @@ export default function ParcelTrackingPage() {
 
             if (parcelData.agentId && (!agent || agent.id !== parcelData.agentId)) {
                 const agentRef = doc(firestore, 'agents', parcelData.agentId);
-                // Listen for real-time agent updates (especially location)
                 const unsubscribeAgent = onSnapshot(agentRef, (agentSnap) => {
                     if (agentSnap.exists()) {
                         setAgent({ id: agentSnap.id, ...agentSnap.data() } as Agent);
                     }
-                    setIsLoading(false); // Stop loading once we have parcel and attempted agent fetch
+                    setIsLoading(false);
                 });
-                return () => unsubscribeAgent(); // Clean up agent listener
+                return () => unsubscribeAgent();
             } else {
                 setIsLoading(false);
             }
@@ -181,6 +181,32 @@ export default function ParcelTrackingPage() {
     return () => unsubscribeParcel();
   }, [user, firestore, parcelId, agent]);
   
+  const handleShare = async () => {
+    const shareUrl = `${window.location.origin}/track/${parcelId}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: 'Track Your Eatalyft Parcel',
+          text: `Track your package with ID #${parcel?.trackingId} here:`,
+          url: shareUrl,
+        });
+      } else {
+        await navigator.clipboard.writeText(shareUrl);
+        toast({
+          title: 'Link Copied!',
+          description: 'The tracking link has been copied to your clipboard.',
+        });
+      }
+    } catch (error) {
+      console.error('Error sharing:', error);
+       await navigator.clipboard.writeText(shareUrl);
+       toast({
+          title: 'Link Copied!',
+          description: 'The tracking link has been copied to your clipboard.',
+        });
+    }
+  };
+
   if (isLoading || isUserLoading) {
     return <LoadingSpinner />;
   }
@@ -200,7 +226,7 @@ export default function ParcelTrackingPage() {
   }
 
   const agentImage = agent?.photoUrl || 'https://via.placeholder.com/150';
-  const itemImage = 'https://via.placeholder.com/150'; // Placeholder
+  const itemImage = 'https://via.placeholder.com/150';
 
   const currentStatusIndex = ['requested', 'pickup', 'in_transit', 'delivered'].findIndex(status => status === parcel.status);
   
@@ -219,7 +245,7 @@ export default function ParcelTrackingPage() {
                     <ArrowLeft />
                 </button>
                 <h2 className="text-lg font-bold leading-tight tracking-[-0.015em] flex-1 text-center">Track Order</h2>
-                <button className="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 transition-colors">
+                <button onClick={handleShare} className="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 transition-colors">
                     <Share />
                 </button>
             </div>
@@ -329,18 +355,18 @@ export default function ParcelTrackingPage() {
         
         <div className="fixed bottom-0 left-0 w-full bg-background-dark border-t border-white/5 p-4 z-40 pb-8">
             <div className="flex gap-3 max-w-lg mx-auto">
-                <button className="flex-1 h-12 rounded-xl border border-white/10 bg-transparent text-white font-medium hover:bg-white/5 transition-colors flex items-center justify-center gap-2">
-                    <span className="material-symbols-outlined text-[20px]">help</span>
-                    Support
-                </button>
-                <button className="flex-[2] h-12 rounded-xl bg-primary text-white font-bold hover:bg-red-600 shadow-lg shadow-primary/20 transition-all flex items-center justify-center gap-2">
+                <Button asChild variant="outline" className="flex-1 h-12 rounded-xl border-white/10 bg-transparent text-white font-medium hover:bg-white/5 transition-colors flex items-center justify-center gap-2">
+                    <Link href="/contact">
+                      <span className="material-symbols-outlined text-[20px]">help</span>
+                      Support
+                    </Link>
+                </Button>
+                <Button onClick={handleShare} className="flex-[2] h-12 rounded-xl bg-primary text-white font-bold hover:bg-red-600 shadow-lg shadow-primary/20 transition-all flex items-center justify-center gap-2">
                     <span className="material-symbols-outlined text-[20px]">share_location</span>
                     Share Tracking
-                </button>
+                </Button>
             </div>
         </div>
     </div>
   );
 }
-
-    
