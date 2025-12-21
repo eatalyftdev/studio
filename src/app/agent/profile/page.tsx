@@ -4,7 +4,7 @@
 import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, collection, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, query, orderBy, limit, serverTimestamp, where } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -81,13 +81,41 @@ export default function AgentProfilePage() {
         return doc(firestore, 'agents', user.uid);
     }, [user, firestore]);
     
-    const ordersQuery = useMemoFirebase(() => {
+    const foodOrdersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'agents', user.uid, 'orders'), orderBy('createdAt', 'desc'), limit(3));
+        return query(collection(firestore, 'agents', user.uid, 'orders'), orderBy('createdAt', 'desc'));
+    }, [user, firestore]);
+
+     const parcelOrdersQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(collection(firestore, 'parcels'), where('agentId', '==', user.uid));
     }, [user, firestore]);
 
     const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentRef);
-    const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
+    const { data: foodOrders, isLoading: areFoodOrdersLoading } = useCollection<Order>(foodOrdersQuery);
+    const { data: parcelOrders, isLoading: areParcelOrdersLoading } = useCollection<Order>(parcelOrdersQuery);
+
+     const { totalEarnings, totalTrips, acceptanceRate, missionLog } = useMemo(() => {
+        const completedFoodOrders = foodOrders?.filter(o => o.status === 'delivered') || [];
+        const completedParcelOrders = parcelOrders?.filter(p => p.status === 'delivered') || [];
+
+        const foodEarnings = completedFoodOrders.reduce((acc, order) => acc + order.totalAmount, 0);
+        const parcelEarnings = completedParcelOrders.reduce((acc, parcel) => acc + parcel.price, 0);
+
+        const allCompletedJobs = [
+            ...completedFoodOrders,
+            ...completedParcelOrders.map(p => ({...p, totalAmount: p.price, orderId: p.id, orderType: 'parcel' as const}))
+        ];
+
+        const sortedMissions = allCompletedJobs.sort((a, b) => (b.createdAt?.toDate()?.getTime() || 0) - (a.createdAt?.toDate()?.getTime() || 0));
+
+        return {
+            totalEarnings: foodEarnings + parcelEarnings,
+            totalTrips: allCompletedJobs.length,
+            acceptanceRate: 98, // Placeholder
+            missionLog: sortedMissions.slice(0, 3)
+        };
+    }, [foodOrders, parcelOrders]);
 
     const handleStatusChange = (isOnline: boolean) => {
         if (!agentRef) return;
@@ -103,15 +131,13 @@ export default function AgentProfilePage() {
         }
     };
 
-    if (isUserLoading || isAgentLoading) {
+    if (isUserLoading || isAgentLoading || areFoodOrdersLoading || areParcelOrdersLoading) {
         return <LoadingSpinner />;
     }
 
     if (!agent) {
         return <div className="text-center p-8">Could not load agent profile.</div>;
     }
-    
-    const filteredOrders = orders?.filter(o => o.id !== '_init');
 
     return (
         <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-24">
@@ -181,7 +207,7 @@ export default function AgentProfilePage() {
                             <Wallet className="h-4 w-4"/>
                             <p className="text-xs font-bold uppercase tracking-wider">Earnings</p>
                         </div>
-                        <p className="text-2xl font-bold leading-tight">₣ 1,240</p>
+                        <p className="text-2xl font-bold leading-tight">₣{totalEarnings.toLocaleString()}</p>
                         <p className="text-[10px] text-green-500 font-bold">+12% vs yesterday</p>
                     </div>
                     <div className="flex min-w-[140px] flex-1 flex-col gap-1 rounded-xl p-4 bg-card-dark border border-white/5 shadow-sm">
@@ -189,15 +215,15 @@ export default function AgentProfilePage() {
                              <Package2 className="h-4 w-4"/>
                             <p className="text-xs font-bold uppercase tracking-wider">Trips</p>
                         </div>
-                        <p className="text-2xl font-bold leading-tight">12</p>
-                        <p className="text-[10px] text-gray-400 font-medium">Goal: 20</p>
+                        <p className="text-2xl font-bold leading-tight">{totalTrips}</p>
+                        <p className="text-[10px] text-gray-400 font-medium">All time</p>
                     </div>
                      <div className="flex min-w-[140px] flex-1 flex-col gap-1 rounded-xl p-4 bg-card-dark border border-white/5 shadow-sm">
                         <div className="flex items-center gap-2 mb-2 text-[#cb9090]">
                            <CheckCircle className="h-4 w-4"/>
                             <p className="text-xs font-bold uppercase tracking-wider">Accept</p>
                         </div>
-                        <p className="text-2xl font-bold leading-tight text-primary">98%</p>
+                        <p className="text-2xl font-bold leading-tight text-primary">{acceptanceRate}%</p>
                         <p className="text-[10px] text-gray-400 font-medium">Elite Tier</p>
                     </div>
                 </div>
@@ -207,12 +233,12 @@ export default function AgentProfilePage() {
                         <h3 className="text-sm font-bold uppercase tracking-widest text-[#cb9090]">Mission Log</h3>
                         <button className="text-xs font-bold text-primary hover:text-red-400 uppercase tracking-wide">View All</button>
                     </div>
-                    {areOrdersLoading ? (
+                    {(areFoodOrdersLoading || areParcelOrdersLoading) ? (
                         <p className="text-center text-gray-400">Loading missions...</p>
                     ) : (
                         <div className="flex flex-col gap-3">
-                            {filteredOrders && filteredOrders.length > 0 ? (
-                                filteredOrders.map(tx => <TransactionRow key={tx.id} tx={tx} />)
+                            {missionLog && missionLog.length > 0 ? (
+                                missionLog.map(tx => <TransactionRow key={tx.id} tx={tx} />)
                             ) : (
                                 <p className="text-center text-gray-400 py-4">No recent missions found.</p>
                             )}
@@ -226,3 +252,4 @@ export default function AgentProfilePage() {
         </div>
     );
 }
+
