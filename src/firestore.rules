@@ -60,6 +60,40 @@ service cloud.firestore {
       allow get: if true;
     }
     
+    match /parcels/{parcelId} {
+      // USER can create their parcel
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == "requested"
+        && request.resource.data.agentId == null;
+
+      // USER can read their own parcel
+      allow get: if isSignedIn()
+        && resource.data.userId == request.auth.uid;
+
+      // AGENTS can LIST requested parcels (to accept)
+      allow list: if isSignedIn()
+        && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
+
+      // AGENT can read parcels they are assigned
+      allow get: if isSignedIn()
+        && resource.data.agentId == request.auth.uid;
+    
+      // Public tracking page can read
+      allow get: if true;
+
+      // AGENT can ACCEPT parcel (one-time atomic claim)
+      allow update: if isSignedIn()
+        && exists(/databases/$(database)/documents/agents/$(request.auth.uid))
+        && resource.data.status == "requested"
+        && resource.data.agentId == null
+        && request.resource.data.agentId == request.auth.uid
+        && request.resource.data.status == "pickup";
+
+      // ADMIN override
+      allow read, update, delete: if isAdmin();
+    }
+    
     match /rides/{rideId} {
 
       // USER creates ride
