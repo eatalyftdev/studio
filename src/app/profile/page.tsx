@@ -201,8 +201,8 @@ export default function ProfilePage() {
                 </div>
             </div>
              <div className="pt-2 pb-6 flex flex-col gap-4">
-                <Button onClick={handleLogout} variant="destructive" className="w-full py-3 rounded-xl border border-red-500/30 bg-transparent text-red-400 font-bold hover:bg-red-500/10 transition-colors">
-                    Log Out
+                <Button onClick={handleLogout} variant="destructive" className="w-full py-3 rounded-xl border border-red-500/30 bg-transparent text-red-400 font-bold hover:bg-red-500/10 transition-colors flex items-center justify-center gap-2">
+                    <LogOut/> Log Out
                 </Button>
                 <p className="text-center text-xs text-gray-600 font-medium">EATALYFT v2.0.1 (Build 450)</p>
             </div>
@@ -214,4 +214,3 @@ export default function ProfilePage() {
   );
 }
 
-    
