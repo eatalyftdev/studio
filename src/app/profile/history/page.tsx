@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -29,8 +28,13 @@ type BusBooking = { id: string; busId: string; seatNumber: string; bookingDate: 
 
 const safeGetTime = (date: any): number => {
     if (!date) return 0;
+    // Check for Firestore Timestamp object
     if (typeof date.toDate === 'function') {
         return date.toDate().getTime();
+    }
+    // Check for serialized Firestore Timestamp
+    if (typeof date === 'object' && date !== null && 'seconds' in date) {
+        return new Date(date.seconds * 1000).getTime();
     }
     // Attempt to parse if it's a string or number
     const d = new Date(date);
@@ -123,11 +127,12 @@ export default function HistoryPage() {
             
             <TabsContent value="rides">
                  {renderContent(ridesLoading, ridesError, sortedRides, "No ride history found.", (ride: Ride) => {
-                    const rideDate = ride.createdAt && typeof ride.createdAt.toDate === 'function' ? ride.createdAt.toDate() : new Date(ride.createdAt);
+                    const rideTime = safeGetTime(ride.createdAt);
+                    const rideDate = rideTime > 0 ? new Date(rideTime) : null;
                     return (
                         <Card key={ride.id}>
                             <CardHeader>
-                            <CardTitle className="text-base">Ride on {ride.createdAt ? format(rideDate, 'PPP') : ''}</CardTitle>
+                            <CardTitle className="text-base">Ride on {rideDate ? format(rideDate, 'PPP') : 'Invalid Date'}</CardTitle>
                             <CardDescription>{ride.pickupAddress} to {ride.dropoffAddress}</CardDescription>
                             </CardHeader>
                             <CardContent className="flex justify-between items-center">
