@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { signOut } from 'firebase/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { LogOut, ChevronRight, User as UserIcon, History, Settings, LifeBuoy, Wallet, Star, CreditCard, Map, Badge, Bell, Moon, ArrowLeft, Sun, Car, Edit, Shield, Languages, BookOpen, HelpCircle } from 'lucide-react';
+import { LogOut, ChevronRight, User as UserIcon, History, Settings, LifeBuoy, Wallet, Star, CreditCard, Map, Badge, Bell, Moon, ArrowLeft, Sun, Car, Edit, Shield, Languages, BookOpen, HelpCircle, Tag } from 'lucide-react';
 import Link from 'next/link';
 import { doc, collection, query } from 'firebase/firestore';
 import { useState, useEffect } from 'react';
@@ -71,7 +71,7 @@ export default function ProfilePage() {
   const quickActions = [
     { label: 'Payment', href: '/profile/wallet', icon: CreditCard, detail: 'Manage cards' },
     { label: 'Saved Places', href: '#', icon: Map, detail: 'Home & Work', disabled: true },
-    { label: 'Promos', href: '#', icon: 'local_offer', detail: '2 Active', disabled: true },
+    { label: 'Promos', href: '#', icon: Tag, detail: '2 Active', disabled: true },
     { label: 'Ride History', href: '/profile/history', icon: History, detail: 'Past trips' },
   ];
 
@@ -213,3 +213,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    
