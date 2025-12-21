@@ -149,7 +149,7 @@ export default function ParcelTrackingPage() {
   });
 
   useEffect(() => {
-    if (!user || !firestore || !parcelId) return;
+    if (!firestore || !parcelId) return;
 
     const parcelRef = doc(firestore, 'parcels', parcelId);
 
@@ -179,7 +179,7 @@ export default function ParcelTrackingPage() {
     });
 
     return () => unsubscribeParcel();
-  }, [user, firestore, parcelId, agent]);
+  }, [firestore, parcelId, agent]);
   
   const handleShare = async () => {
     const shareUrl = `${window.location.origin}/track/${parcelId}`;
@@ -212,7 +212,13 @@ export default function ParcelTrackingPage() {
   }
   
   if (!user || (parcel && parcel.userId !== user.uid)) {
-     return <div className="text-center p-8">Access Denied.</div>;
+     return (
+        <div className="flex h-screen flex-col items-center justify-center p-4 text-center">
+            <h2 className="text-xl font-bold">Access Denied</h2>
+            <p className="text-muted-foreground">You do not have permission to view this page.</p>
+            <Button onClick={() => router.push('/')} className="mt-4">Go Home</Button>
+        </div>
+     );
   }
 
   if (!parcel) {
@@ -360,10 +366,6 @@ export default function ParcelTrackingPage() {
                       <span className="material-symbols-outlined text-[20px]">help</span>
                       Support
                     </Link>
-                </Button>
-                <Button onClick={handleShare} className="flex-[2] h-12 rounded-xl bg-primary text-white font-bold hover:bg-red-600 shadow-lg shadow-primary/20 transition-all flex items-center justify-center gap-2">
-                    <span className="material-symbols-outlined text-[20px]">share_location</span>
-                    Share Tracking
                 </Button>
             </div>
         </div>

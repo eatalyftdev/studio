@@ -64,6 +64,9 @@ export default function Footer() {
           <Link href="/cookie-policy" className="text-sm hover:text-primary" prefetch={false}>
             {t('footer_cookie')}
           </Link>
+           <Link href="/" className="text-sm hover:text-primary" prefetch={false}>
+            Track Your Order
+          </Link>
         </div>
         <div className="grid gap-2">
           <h3 className="text-lg font-semibold font-headline">{t('footer_contact')}</h3>
