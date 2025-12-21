@@ -53,7 +53,8 @@ export default function ParcelHistoryPage() {
   
   const parcelsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, 'parcels'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
+    // Temporarily removing orderBy to prevent index error. Create the index in Firebase console.
+    return query(collection(firestore, 'parcels'), where('userId', '==', user.uid));
   }, [firestore, user]);
 
   const { data: parcels, isLoading: parcelsLoading, error: parcelsError } = useCollection<Parcel>(parcelsQuery);
