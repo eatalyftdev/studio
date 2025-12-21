@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
-import { useLoadScript } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer } from '@react-google-maps/api';
 
 const packageSizes = [
     { id: 'small', label: 'Small', description: 'Docs', icon: Mail },
@@ -28,12 +28,40 @@ const deliverySpeeds = [
 ]
 
 const libraries: ('places')[] = ['places'];
+const mapContainerStyle = {
+  width: '100%',
+  height: '100%',
+};
+const mapOptions = {
+    disableDefaultUI: true,
+    zoomControl: false,
+    styles: [ // Dark mode styles
+        { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+        { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+        { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+        { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
+        { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#212a37" }] },
+    ],
+};
+type MarkerPosition = { lat: number; lng: number } | null;
+
 
 function ParcelPageContent() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { location } = useGeolocation();
+  
   const [pickupLocation, setPickupLocation] = useState('Locating...');
+  const [dropoffLocation, setDropoffLocation] = useState('');
+
+  const [pickupAutocomplete, setPickupAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
+  const [dropoffAutocomplete, setDropoffAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
+
+  const [pickupPosition, setPickupPosition] = useState<MarkerPosition>(null);
+  const [dropoffPosition, setDropoffPosition] = useState<MarkerPosition>(null);
+  const [directionsResponse, setDirectionsResponse] = useState<google.maps.DirectionsResult | null>(null);
+  const [distance, setDistance] = useState('');
+  
   const [weight, setWeight] = useState(2.5);
   const [selectedSize, setSelectedSize] = useState('medium');
   const [selectedSpeed, setSelectedSpeed] = useState('express');
@@ -45,9 +73,11 @@ function ParcelPageContent() {
   }, [isUserLoading, user, router]);
 
   useEffect(() => {
-    if (location && window.google) {
+    if (location && window.google && pickupLocation === 'Locating...') {
+      const latlng = { lat: location.latitude, lng: location.longitude };
+      setPickupPosition(latlng);
       const geocoder = new window.google.maps.Geocoder();
-      geocoder.geocode({ location }, (results, status) => {
+      geocoder.geocode({ location: latlng }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
           setPickupLocation(results[0].formatted_address);
         } else {
@@ -55,14 +85,72 @@ function ParcelPageContent() {
         }
       });
     }
-  }, [location]);
+  }, [location, pickupLocation]);
+  
+  const calculateRoute = React.useCallback(() => {
+    if (!window.google || !pickupPosition || !dropoffPosition) {
+      setDirectionsResponse(null);
+      return;
+    }
+  
+    const directionsService = new google.maps.DirectionsService();
+  
+    directionsService.route(
+      {
+        origin: pickupPosition,
+        destination: dropoffPosition,
+        travelMode: google.maps.TravelMode.DRIVING,
+      },
+      (result, status) => {
+        if (status === google.maps.DirectionsStatus.OK && result) {
+          setDirectionsResponse(result);
+          setDistance(result.routes[0].legs[0].distance?.text ?? '');
+        }
+      }
+    );
+  }, [pickupPosition, dropoffPosition]);
 
+  useEffect(() => {
+      calculateRoute();
+  }, [pickupPosition, dropoffPosition, calculateRoute]);
+
+  const handlePickupPlaceChanged = () => {
+    if (pickupAutocomplete) {
+        const place = pickupAutocomplete.getPlace();
+        if (place.formatted_address) {
+            setPickupLocation(place.formatted_address);
+        }
+        if (place.geometry?.location) {
+            setPickupPosition({
+                lat: place.geometry.location.lat(),
+                lng: place.geometry.location.lng(),
+            });
+        }
+    }
+  }
+  
+  const handleDropoffPlaceChanged = () => {
+      if (dropoffAutocomplete) {
+          const place = dropoffAutocomplete.getPlace();
+          if (place.formatted_address) {
+              setDropoffLocation(place.formatted_address);
+          }
+          if (place.geometry?.location) {
+              setDropoffPosition({
+                  lat: place.geometry.location.lat(),
+                  lng: place.geometry.location.lng(),
+              });
+          }
+      }
+  }
 
   if (isUserLoading || !user) {
     return <LoadingSpinner />;
   }
-
-  const selectedDelivery = deliverySpeeds.find(s => s.id === selectedSpeed);
+  
+  const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
+  const deliveryFee = deliverySpeeds.find(s => s.id === selectedSpeed)?.price || 0;
+  const estimatedPrice = deliveryFee + (distanceInKm > 5 ? (distanceInKm - 5) * 300 : 0); // Example pricing logic
 
   return (
      <div className="flex min-h-screen flex-col bg-background">
@@ -97,14 +185,21 @@ function ParcelPageContent() {
         <section>
           <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1">Route Details</h3>
           <div className="bg-card rounded-xl p-5 border relative overflow-hidden">
-            <div className="absolute left-[27px] top-[40px] bottom-[40px] w-0.5 border-l-2 border-dashed border-border z-0"></div>
+             <div className="h-40 w-full rounded-md overflow-hidden mb-4 border">
+                <GoogleMap mapContainerStyle={mapContainerStyle} center={pickupPosition || {lat: 4.04, lng: 9.7}} zoom={12} options={mapOptions}>
+                    {directionsResponse && <DirectionsRenderer directions={directionsResponse} options={{ suppressMarkers: true, polylineOptions: { strokeColor: '#f20d0d', strokeWeight: 4 } }} />}
+                </GoogleMap>
+             </div>
+            <div className="absolute left-[27px] top-[200px] bottom-[88px] w-0.5 border-l-2 border-dashed border-border z-0"></div>
             <div className="flex items-center gap-4 mb-6 relative z-10">
               <div className="size-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary border border-primary/20 shadow-md shadow-primary/10">
                 <LocateFixed className="h-5 w-5"/>
               </div>
               <div className="flex-1">
                 <Label className="block text-xs text-muted-foreground mb-1 font-medium">Pick-up Location</Label>
-                <Input className="w-full bg-transparent border-0 border-b rounded-none text-sm p-0 focus:ring-0 focus:border-primary font-medium placeholder:text-muted-foreground/80 h-auto pb-1" type="text" value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)}/>
+                <Autocomplete onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)} onPlaceChanged={handlePickupPlaceChanged}>
+                    <Input className="w-full bg-transparent border-0 border-b rounded-none text-sm p-0 focus:ring-0 focus:border-primary font-medium placeholder:text-muted-foreground/80 h-auto pb-1" type="text" value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)}/>
+                </Autocomplete>
               </div>
             </div>
             <div className="flex items-center gap-4 relative z-10">
@@ -113,7 +208,9 @@ function ParcelPageContent() {
               </div>
               <div className="flex-1">
                 <Label className="block text-xs text-muted-foreground mb-1 font-medium">Drop-off Location</Label>
-                <Input className="w-full bg-transparent border-0 border-b rounded-none text-sm p-0 focus:ring-0 focus:border-primary font-medium placeholder:text-muted-foreground/80 h-auto pb-1" placeholder="Enter destination" type="text"/>
+                 <Autocomplete onLoad={(autocomplete) => setDropoffAutocomplete(autocomplete)} onPlaceChanged={handleDropoffPlaceChanged}>
+                    <Input className="w-full bg-transparent border-0 border-b rounded-none text-sm p-0 focus:ring-0 focus:border-primary font-medium placeholder:text-muted-foreground/80 h-auto pb-1" placeholder="Enter destination" type="text" value={dropoffLocation} onChange={(e) => setDropoffLocation(e.target.value)}/>
+                </Autocomplete>
               </div>
             </div>
           </div>
@@ -185,11 +282,11 @@ function ParcelPageContent() {
         <div className="flex justify-between items-center mb-4 max-w-md mx-auto">
           <div>
             <span className="text-xs text-muted-foreground uppercase tracking-wide font-medium">Total Estimate</span>
-            <span className="text-2xl font-bold font-mono block">₣{selectedDelivery?.price.toFixed(2)}</span>
+            <span className="text-2xl font-bold font-mono block">₣{estimatedPrice.toFixed(2)}</span>
           </div>
           <div className="text-right">
-            <span className="text-xs text-muted-foreground block">Arrival by</span>
-            <span className="text-sm font-bold font-mono">14:45 PM</span>
+            <span className="text-xs text-muted-foreground block">Distance</span>
+            <span className="text-sm font-bold font-mono">{distance || '...'}</span>
           </div>
         </div>
         <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/30 flex items-center justify-between group transition-all transform active:scale-[0.98] max-w-md mx-auto">
