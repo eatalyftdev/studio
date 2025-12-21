@@ -29,6 +29,7 @@ import {
     Home,
     QrCode,
     Utensils,
+    X,
 } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -36,11 +37,11 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc, getDoc, serverTimestamp, collection, query, where, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, collection, query, where, Timestamp, writeBatch } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Order } from '@/lib/types';
 import { isToday } from 'date-fns';
@@ -55,25 +56,36 @@ type AgentProfile = {
   firstName: string;
   isVerified: boolean;
   status: 'online' | 'offline' | 'pending_approval';
+  isAvailable: boolean;
   rating: number;
   photoUrl?: string;
 };
 
-type Parcel = {
+type DeliveryRequest = {
     id: string;
-    agentId: string;
+    userId: string;
+    pickupLocation: string;
+    dropoffLocation: string;
     price: number;
-    status: 'delivered';
-    createdAt: { toDate: () => Date };
-};
+    userName?: string;
+    userPhoto?: string;
+    status: 'requested' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
+    orderType: 'parcel' | 'food';
+    createdAt: {
+        toDate: () => Date;
+    };
+}
 
 
 export default function AgentDashboardPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
-    router = useRouter();
+    const router = useRouter();
     const { toast } = useToast();
     const [isAgent, setIsAgent] = useState<boolean | null>(null);
+    const [incomingRequest, setIncomingRequest] = useState<DeliveryRequest | null>(null);
+    const notificationSoundRef = useRef<HTMLAudioElement>(null);
+
 
     const agentProfileRef = useMemoFirebase(() => {
         if (!firestore || !user) return null;
@@ -96,8 +108,44 @@ export default function AgentDashboardPage() {
 
     const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentProfileRef);
     const { data: deliveredOrders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
-    const { data: deliveredParcels, isLoading: areParcelsLoading } = useCollection<Parcel>(deliveredParcelsQuery);
+    const { data: deliveredParcels, isLoading: areParcelsLoading } = useCollection<DeliveryRequest>(deliveredParcelsQuery);
     
+    const parcelRequestQuery = useMemoFirebase(() => {
+        if (!firestore || !user || agent?.status !== 'online' || !agent?.isAvailable) return null;
+        return query(
+            collection(firestore, 'parcels'),
+            where('status', '==', 'requested'),
+            // where('assignedAgent', '==', null) // Add this if you pre-assign or want to filter out already seen requests
+        );
+    }, [firestore, user, agent?.status, agent?.isAvailable]);
+
+    const { data: parcelRequests, isLoading: areParcelRequestsLoading } = useCollection<DeliveryRequest>(parcelRequestQuery);
+
+    useEffect(() => {
+        const fetchRequestDetails = async () => {
+            if (parcelRequests && parcelRequests.length > 0) {
+                const request = parcelRequests[0];
+                 if (request.id !== incomingRequest?.id) {
+                    notificationSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
+                }
+
+                if (!firestore) return;
+                const userDocRef = doc(firestore, 'users', request.userId);
+                const userDoc = await getDoc(userDocRef);
+                if(userDoc.exists()){
+                     const userData = userDoc.data();
+                    setIncomingRequest({ ...request, orderType: 'parcel', userName: userData.firstName });
+                } else {
+                     setIncomingRequest({ ...request, orderType: 'parcel' });
+                }
+            } else {
+                setIncomingRequest(null);
+            }
+        };
+        fetchRequestDetails();
+    }, [parcelRequests, firestore, incomingRequest?.id]);
+
+
     const { todaysEarnings, todaysTrips } = useMemo(() => {
         if (!deliveredOrders && !deliveredParcels) return { todaysEarnings: 0, todaysTrips: 0 };
         
@@ -140,13 +188,41 @@ export default function AgentDashboardPage() {
     const handleStatusChange = (isOnline: boolean) => {
         if (!agentProfileRef) return;
         const newStatus = isOnline ? 'online' : 'offline';
-        setDocumentNonBlocking(agentProfileRef, { status: newStatus, lastSeen: serverTimestamp() }, { merge: true });
+        // When going online, also set isAvailable to true
+        setDocumentNonBlocking(agentProfileRef, { status: newStatus, isAvailable: newStatus === 'online', lastSeen: serverTimestamp() }, { merge: true });
         toast({
             title: `You are now ${newStatus}`,
         });
     };
     
-    if (isUserLoading || isAgentLoading || isAgent === null || areOrdersLoading || areParcelsLoading) {
+    const handleAcceptRequest = async () => {
+        if (!incomingRequest || !firestore || !user || !agentProfileRef) return;
+        
+        const collectionName = incomingRequest.orderType === 'parcel' ? 'parcels' : 'food_orders';
+        const requestRef = doc(firestore, collectionName, incomingRequest.id);
+
+        try {
+            const batch = writeBatch(firestore);
+            batch.update(requestRef, { agentId: user.uid, status: 'pickup' });
+            batch.update(agentProfileRef, { isAvailable: false });
+            await batch.commit();
+
+            toast({ title: 'Delivery Accepted!', description: "Please proceed to the pickup location."});
+            setIncomingRequest(null);
+            // Optionally, navigate to a detailed delivery page
+            // router.push(`/agent/delivery/${incomingRequest.id}`);
+        } catch (error) {
+            console.error("Error accepting request:", error);
+            toast({ title: "Error", description: "Could not accept the request.", variant: 'destructive'});
+        }
+    }
+    
+    const handleDeclineRequest = () => {
+        // In a real app, you might want to log this decline or temporarily hide this request for the agent
+        setIncomingRequest(null);
+    }
+    
+    if (isUserLoading || isAgentLoading || isAgent === null || areOrdersLoading || areParcelsLoading || areParcelRequestsLoading) {
         return <LoadingSpinner />;
     }
     
@@ -156,6 +232,7 @@ export default function AgentDashboardPage() {
 
   return (
     <div className="relative flex min-h-screen w-full flex-col pb-20">
+      <audio ref={notificationSoundRef} src="/notification.mp3" preload="auto"></audio>
       <header className="p-5 pb-2 flex items-center justify-between sticky top-0 z-20 bg-background-dark/95 backdrop-blur-sm transition-all duration-300">
         <div className="flex items-center gap-3">
           <div className="relative">
@@ -256,69 +333,41 @@ export default function AgentDashboardPage() {
         </div>
 
         <div className="px-5 py-2">
-            <h3 className="text-lg font-bold mb-3 px-1">Active Delivery</h3>
-            <div className="relative w-full rounded-2xl overflow-hidden shadow-lg border border-white/10 group">
-                {mapImage && 
-                    <Image src={mapImage.imageUrl} alt="Map" fill className="object-cover transition-transform duration-700 group-hover:scale-105" />
-                }
-                <div className="absolute inset-0 bg-background-dark/30"></div>
-                <div className="absolute bottom-3 left-3 right-3 bg-surface-dark/95 backdrop-blur-md p-4 rounded-xl border border-white/10">
-                    <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-3">
-                            <div className="size-10 bg-primary/20 rounded-lg flex items-center justify-center text-primary">
-                                <Utensils />
-                            </div>
-                            <div>
-                                <h4 className="font-bold text-sm">Cyber Sushi</h4>
-                                <p className="text-xs text-white/60">Sector 4 • 2.1km away</p>
-                            </div>
-                        </div>
-                        <span className="bg-yellow-500/20 text-yellow-500 text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider">Pick up</span>
-                    </div>
-                    <Button className="w-full bg-primary hover:bg-red-600 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2 text-sm transition-colors">
-                        <Map className="text-[18px]" />
-                        Start Navigation
-                    </Button>
-                </div>
-            </div>
-        </div>
-
-        <div className="px-5 pt-6 pb-4">
             <div className="flex items-center justify-between mb-3 px-1">
                 <h3 className="text-lg font-bold">New Requests</h3>
-                <span className="bg-primary/20 text-primary text-xs font-bold px-2 py-1 rounded-full">1 New</span>
+                 {incomingRequest && <span className="bg-primary/20 text-primary text-xs font-bold px-2 py-1 rounded-full">1 New</span>}
             </div>
-            <div className="bg-surface-dark rounded-xl p-4 border border-white/5 relative overflow-hidden">
-                <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
-                <div className="flex justify-between items-start mb-4 pl-2">
-                    <div className="flex items-center gap-3">
-                        {pizzaImage &&
-                            <Image src={pizzaImage.imageUrl} alt="Pizza" width={48} height={48} className="size-12 rounded-lg object-cover" />
-                        }
-                        <div>
-                            <h4 className="font-bold">Pizza Planet</h4>
-                            <div className="flex items-center gap-2 mt-0.5">
-                                <span className="text-xs text-white/50 flex items-center gap-1"><Map className="text-[12px]" /> 3.2km</span>
-                                <span className="text-white/20">•</span>
-                                <span className="text-xs text-white/50">2 items</span>
+            {incomingRequest ? (
+                <div className="bg-surface-dark rounded-xl p-4 border border-white/5 relative overflow-hidden">
+                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
+                     <div className="flex justify-between items-start mb-4 pl-2">
+                        <div className="flex items-center gap-3">
+                            <div className="size-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                                {incomingRequest.orderType === 'parcel' ? <Package/> : <Utensils />}
+                            </div>
+                            <div>
+                                <h4 className="font-bold capitalize">{incomingRequest.orderType} Delivery</h4>
+                                <div className="flex items-center gap-2 mt-0.5">
+                                    <span className="text-xs text-white/50 flex items-center gap-1"><Map className="text-[12px]" /> {incomingRequest.pickupLocation.split(',')[0]}</span>
+                                </div>
                             </div>
                         </div>
+                        <div className="text-right">
+                            <p className="text-xl font-bold text-white">₣{incomingRequest.price.toFixed(2)}</p>
+                            <p className="text-[10px] text-white/40 uppercase font-bold tracking-wider">Est. Earnings</p>
+                        </div>
                     </div>
-                    <div className="text-right">
-                        <p className="text-xl font-bold text-white">₣15.00</p>
-                        <p className="text-[10px] text-white/40 uppercase font-bold tracking-wider">Est. Earnings</p>
+                    <div className="grid grid-cols-2 gap-3 pl-2">
+                        <Button onClick={handleDeclineRequest} variant="outline" className="py-2.5 rounded-lg border-white/10 text-white/60 font-medium text-sm hover:bg-white/5 transition-colors">Decline</Button>
+                        <Button onClick={handleAcceptRequest} className="py-2.5 rounded-lg bg-primary text-white font-bold text-sm hover:bg-red-600 shadow-lg shadow-primary/20 transition-colors">Accept</Button>
                     </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3 pl-2">
-                    <Button variant="outline" className="py-2.5 rounded-lg border-white/10 text-white/60 font-medium text-sm hover:bg-white/5 transition-colors">Decline</Button>
-                    <Button className="py-2.5 rounded-lg bg-primary text-white font-bold text-sm hover:bg-red-600 shadow-lg shadow-primary/20 transition-colors">Accept</Button>
-                </div>
-            </div>
+            ) : (
+                <div className="text-center text-white/40 py-10 bg-surface-dark rounded-xl border border-white/5">No new requests</div>
+            )}
         </div>
       </main>
 
     </div>
   );
 }
-
-    
