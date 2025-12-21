@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
-import { ArrowLeft, Star, RocketLaunch, Trophy, WbTwilight } from 'lucide-react'; // Using Lucide icons for consistency
+import { ArrowLeft, Star, Rocket, Trophy, Sun as WbTwilight } from 'lucide-react'; // Using Lucide icons for consistency
 import { formatDistanceToNow } from 'date-fns';
 import LoadingSpinner from '@/components/loading-spinner';
 
@@ -24,7 +24,7 @@ type Review = {
 };
 
 const achievements = [
-    { label: 'Speedy', icon: RocketLaunch, tier: 'Top 10%' },
+    { label: 'Speedy', icon: Rocket, tier: 'Top 10%' },
     { label: 'Top Rated', icon: Trophy, tier: 'Elite' },
     { label: 'Early Bird', icon: WbTwilight, tier: 'Morning' },
 ];
@@ -32,7 +32,7 @@ const achievements = [
 const RatingBar = ({ rating, percentage }: { rating: number, percentage: number}) => (
     <div className="grid grid-cols-[16px_1fr_32px] items-center gap-x-3 text-xs font-medium text-gray-400">
       <span>{rating}</span>
-      <Progress value={percentage} className="h-1.5 bg-white/10" indicatorClassName="bg-primary" />
+      <Progress value={percentage} className="h-1.5 bg-white/10" />
       <span className="text-right">{percentage.toFixed(0)}%</span>
     </div>
 );
