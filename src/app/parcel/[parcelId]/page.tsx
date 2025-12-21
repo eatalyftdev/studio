@@ -1,16 +1,15 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Share, MapPin, CheckCircle, Home, RocketLaunch, LocalShipping, Call, Chat } from 'lucide-react';
-import Image from 'next/image';
+import { ArrowLeft, Share } from 'lucide-react';
+import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 type Parcel = {
   id: string;
@@ -25,6 +24,8 @@ type Parcel = {
   itemDescription?: string;
   packageWeight?: number;
   userId: string;
+  pickupCoords?: { lat: number, lng: number };
+  dropoffCoords?: { lat: number, lng: number };
 };
 
 type Agent = {
@@ -33,14 +34,100 @@ type Agent = {
     lastName: string;
     rating: number;
     photoUrl?: string;
+    currentLocation?: { latitude: number; longitude: number };
+};
+
+const mapContainerStyle = {
+  width: '100%',
+  height: '100%',
+};
+
+const mapOptions: google.maps.MapOptions = {
+    disableDefaultUI: true,
+    zoomControl: false,
+    styles: [ 
+        { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+        { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+        { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+        { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
+        { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#212a37" }] },
+    ],
+};
+
+const libraries: ('places')[] = ['places'];
+
+function ParcelTrackingMap({ parcel, agent }: { parcel: Parcel, agent: Agent | null }) {
+    const [directionsResponse, setDirectionsResponse] = React.useState<google.maps.DirectionsResult | null>(null);
+    const mapRef = React.useRef<google.maps.Map | null>(null);
+
+    React.useEffect(() => {
+        if (!window.google || !parcel.pickupCoords || !parcel.dropoffCoords) return;
+
+        const directionsService = new google.maps.DirectionsService();
+        directionsService.route(
+            {
+                origin: parcel.pickupCoords,
+                destination: parcel.dropoffCoords,
+                travelMode: window.google.maps.TravelMode.DRIVING,
+            },
+            (result, status) => {
+                if (status === google.maps.DirectionsStatus.OK && result) {
+                    setDirectionsResponse(result);
+                }
+            }
+        );
+    }, [parcel.pickupCoords, parcel.dropoffCoords]);
+
+    React.useEffect(() => {
+        if (mapRef.current && agent?.currentLocation && parcel.dropoffCoords) {
+            const bounds = new window.google.maps.LatLngBounds();
+            bounds.extend(new window.google.maps.LatLng(agent.currentLocation.latitude, agent.currentLocation.longitude));
+            bounds.extend(new window.google.maps.LatLng(parcel.dropoffCoords.lat, parcel.dropoffCoords.lng));
+            mapRef.current.fitBounds(bounds, 100); // 100px padding
+        }
+    }, [agent?.currentLocation, parcel.dropoffCoords]);
+    
+    return (
+        <GoogleMap
+            mapContainerStyle={mapContainerStyle}
+            center={parcel.pickupCoords || { lat: 0, lng: 0 }}
+            zoom={12}
+            options={mapOptions}
+            onLoad={(map) => { mapRef.current = map; }}
+        >
+            {directionsResponse && (
+                <DirectionsRenderer options={{
+                    directions: directionsResponse,
+                    suppressMarkers: true,
+                    polylineOptions: { strokeColor: '#f20d0d', strokeWeight: 5, strokeOpacity: 0.8 },
+                }} />
+            )}
+            {agent?.currentLocation && (
+                <MarkerF 
+                    position={{ lat: agent.currentLocation.latitude, lng: agent.currentLocation.longitude }}
+                    icon={{
+                        url: '/car-icon.svg', // Assuming you have a car icon for the agent
+                        scaledSize: new window.google.maps.Size(40, 40),
+                        anchor: new window.google.maps.Point(20, 20),
+                    }}
+                    title={agent.firstName}
+                />
+            )}
+             {parcel.dropoffCoords && (
+                 <MarkerF 
+                    position={parcel.dropoffCoords}
+                    icon={{
+                        url: '/home-pin.svg', // A custom icon for the destination
+                        scaledSize: new window.google.maps.Size(40, 40),
+                        anchor: new window.google.maps.Point(20, 40),
+                    }}
+                    title="Your Location"
+                />
+            )}
+        </GoogleMap>
+    );
 }
 
-const timelineSteps = [
-    { status: 'requested', label: 'Order Placed', icon: 'check_circle' },
-    { status: 'pickup', label: 'Package Picked Up', icon: 'check_circle' },
-    { status: 'in_transit', label: 'Out for Delivery', icon: 'local_shipping' },
-    { status: 'delivered', label: 'Arriving Soon', icon: 'location_on' },
-];
 
 export default function ParcelTrackingPage() {
   const router = useRouter();
@@ -53,32 +140,47 @@ export default function ParcelTrackingPage() {
   const [agent, setAgent] = useState<Agent | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const parcelRef = useMemoFirebase(() => {
-    if (!firestore || !parcelId) return null;
-    return doc(firestore, 'parcels', parcelId);
-  }, [firestore, parcelId]);
+  const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
-  const { data: parcelData, isLoading: isParcelLoading } = useDoc<Parcel>(parcelRef);
+  const { isLoaded, loadError } = useLoadScript({
+    googleMapsApiKey: googleMapsApiKey || '',
+    libraries,
+  });
 
   useEffect(() => {
-    const fetchAgentData = async () => {
-      if (parcelData && parcelData.agentId) {
-        const agentRef = doc(firestore, 'agents', parcelData.agentId);
-        const agentSnap = await getDoc(agentRef);
-        if (agentSnap.exists()) {
-          setAgent(agentSnap.data() as Agent);
+    if (!user || !firestore || !parcelId) return;
+
+    const parcelRef = doc(firestore, 'parcels', parcelId);
+
+    const unsubscribeParcel = onSnapshot(parcelRef, (docSnap) => {
+        if (docSnap.exists()) {
+            const parcelData = { id: docSnap.id, ...docSnap.data() } as Parcel;
+            setParcel(parcelData);
+
+            if (parcelData.agentId && (!agent || agent.id !== parcelData.agentId)) {
+                const agentRef = doc(firestore, 'agents', parcelData.agentId);
+                // Listen for real-time agent updates (especially location)
+                const unsubscribeAgent = onSnapshot(agentRef, (agentSnap) => {
+                    if (agentSnap.exists()) {
+                        setAgent({ id: agentSnap.id, ...agentSnap.data() } as Agent);
+                    }
+                    setIsLoading(false); // Stop loading once we have parcel and attempted agent fetch
+                });
+                return () => unsubscribeAgent(); // Clean up agent listener
+            } else {
+                setIsLoading(false);
+            }
+        } else {
+            setIsLoading(false);
         }
-      }
-      setParcel(parcelData);
-      setIsLoading(false);
-    };
+    }, (error) => {
+        console.error("Error fetching parcel:", error);
+        setIsLoading(false);
+    });
 
-    if (!isParcelLoading) {
-      fetchAgentData();
-    }
-  }, [parcelData, isParcelLoading, firestore]);
+    return () => unsubscribeParcel();
+  }, [user, firestore, parcelId, agent]);
   
-
   if (isLoading || isUserLoading) {
     return <LoadingSpinner />;
   }
@@ -96,51 +198,37 @@ export default function ParcelTrackingPage() {
       </div>
     );
   }
-  
-  const mapImage = PlaceHolderImages.find(p => p.id === 'map-background');
-  const agentImage = agent?.photoUrl || PlaceHolderImages.find(p => p.id === 'driver-portrait')?.imageUrl;
-  const itemImage = PlaceHolderImages.find(p => p.id === 'item-6a'); // Static for now
 
-  const currentStatusIndex = timelineSteps.findIndex(step => step.status === parcel.status);
+  const agentImage = agent?.photoUrl || 'https://via.placeholder.com/150';
+  const itemImage = 'https://via.placeholder.com/150'; // Placeholder
+
+  const currentStatusIndex = ['requested', 'pickup', 'in_transit', 'delivered'].findIndex(status => status === parcel.status);
+  
+  const timelineSteps = [
+    { status: 'requested', label: 'Order Placed', icon: 'check_circle' },
+    { status: 'pickup', label: 'Package Picked Up', icon: 'check_circle' },
+    { status: 'in_transit', label: 'Out for Delivery', icon: 'local_shipping' },
+    { status: 'delivered', label: 'Arriving Soon', icon: 'location_on' },
+  ];
 
   return (
     <div className="bg-background-dark font-display text-white overflow-x-hidden min-h-screen flex flex-col relative">
         <header className="fixed top-0 left-0 right-0 z-50 bg-background-dark/80 backdrop-blur-md border-b border-white/5">
             <div className="flex items-center px-4 py-3 justify-between">
                 <button className="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 transition-colors" onClick={() => router.back()}>
-                    <span className="material-symbols-outlined text-white">arrow_back</span>
+                    <ArrowLeft />
                 </button>
                 <h2 className="text-lg font-bold leading-tight tracking-[-0.015em] flex-1 text-center">Track Order</h2>
                 <button className="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 transition-colors">
-                    <span className="material-symbols-outlined text-white">share</span>
+                    <Share />
                 </button>
             </div>
         </header>
 
         <div className="relative w-full h-[45vh] mt-0">
-            {mapImage && 
-                <div className="w-full h-full bg-cover bg-center bg-no-repeat grayscale-[40%] brightness-[0.6] contrast-125" style={{backgroundImage: `url("${mapImage.imageUrl}")`}}></div>
-            }
-            <svg className="absolute top-0 left-0 w-full h-full pointer-events-none z-10" xmlns="http://www.w3.org/2000/svg">
-                <path className="drop-shadow-[0_0_8px_rgba(242,13,13,0.8)] opacity-80" d="M 120 200 Q 180 250 220 350 T 320 450" fill="none" stroke="#f20d0d" strokeDasharray="8 4" strokeLinecap="round" strokeWidth="4"></path>
-            </svg>
-            
-            {agent && (
-                 <div className="absolute top-[40%] left-[30%] -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-1">
-                    <div className="relative flex items-center justify-center size-12 bg-background-dark rounded-full border-2 border-primary shadow-neon">
-                        <span className="material-symbols-outlined text-primary text-[24px]">sports_motorsports</span>
-                        <div className="absolute inset-0 rounded-full border-2 border-primary map-pulse"></div>
-                    </div>
-                    <div className="bg-black/80 text-white text-xs px-2 py-1 rounded-md backdrop-blur-sm font-medium">{agent.firstName}.</div>
-                </div>
-            )}
-
-            <div className="absolute top-[65%] left-[70%] -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-1">
-                <div className="relative flex items-center justify-center size-8 bg-primary rounded-full shadow-lg border-2 border-background-dark">
-                    <span className="material-symbols-outlined text-white text-[18px]">home_pin</span>
-                </div>
-                <div className="bg-black/80 text-white text-xs px-2 py-1 rounded-md backdrop-blur-sm font-medium">You</div>
-            </div>
+             {isLoaded ? (
+                <ParcelTrackingMap parcel={parcel} agent={agent} />
+             ) : <div className="bg-black w-full h-full flex items-center justify-center">Loading Map...</div> }
             <div className="absolute bottom-0 left-0 w-full h-24 bg-gradient-to-t from-background-dark to-transparent z-10"></div>
         </div>
 
@@ -228,14 +316,14 @@ export default function ParcelTrackingPage() {
             </div>
 
             <div className="bg-surface-dark rounded-xl p-4 border border-white/5 flex items-center gap-4">
-                {itemImage && 
-                    <div className="size-16 rounded-lg bg-white/5 bg-cover bg-center shrink-0 border border-white/10" style={{backgroundImage: `url("${itemImage.imageUrl}")`}}></div>
-                }
+                <div className="size-16 rounded-lg bg-white/5 bg-cover bg-center shrink-0 border border-white/10" style={{backgroundImage: `url("${itemImage}")`}}></div>
                 <div className="flex-1">
                     <h4 className="text-white font-bold text-lg">{parcel.itemName || 'Parcel'}</h4>
                     <p className="text-gray-400 text-sm">{parcel.itemDescription || `Weight: ${parcel.packageWeight}kg`}</p>
                 </div>
-                <button className="text-primary text-sm font-bold px-3 py-2 hover:bg-primary/10 rounded-lg transition-colors">Details</button>
+                <button className="text-primary text-sm font-bold px-3 py-2 hover:bg-primary/10 rounded-lg transition-colors">
+                 Details
+                </button>
             </div>
         </main>
         
@@ -254,3 +342,9 @@ export default function ParcelTrackingPage() {
     </div>
   );
 }
+
+```></content>
+  </change>
+  <change>
+    <file>public/home-pin.svg</file>
+    <content><![CDATA[<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-home"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
