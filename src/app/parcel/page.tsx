@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -234,7 +235,7 @@ function ParcelPageContent() {
           <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white" onClick={() => router.back()}>
             <ArrowLeft />
           </Button>
-          <h1 className="text-white text-lg font-bold tracking-[-0.015em] uppercase">Eatalyft Logistics</h1>
+          <h1 className="text-white text-lg font-bold tracking-[-0.015em] uppercase">E-send</h1>
           <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white relative" onClick={() => router.push('/parcel/history')}>
             <History />
           </Button>
@@ -418,3 +419,4 @@ export default function ParcelPage() {
   
     return <ParcelPageContent />;
 }
+
