@@ -36,7 +36,6 @@ service cloud.firestore {
       allow delete: if isOwner(userId) || isAdmin();
     }
     
-    // Drivers can be read by anyone to get public info, but only updated by owner or admin
     match /drivers/{driverId} {
       allow read: if isOwner(driverId) || isAdmin() || true;
       allow create, update: if isOwner(driverId) || isAdmin();
@@ -61,11 +60,58 @@ service cloud.firestore {
     }
 
     match /parcels/{parcelId} {
-      // Allow anyone to read a specific parcel for tracking, but not list them.
-      allow get: if true;
-      allow list: if false;
-      allow create: if isOwner(request.resource.data.userId);
-      allow update: if isOwner(resource.data.userId) || isAdmin();
+
+      /* =========================
+         CREATE
+         ========================= */
+    
+      // User creates a parcel request
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == "requested"
+        && request.resource.data.agentId == null;
+    
+      /* =========================
+         READ
+         ========================= */
+    
+      // User can read their own parcel
+      allow get: if isSignedIn()
+        && resource.data.userId == request.auth.uid;
+    
+      // Agent can read parcels assigned to them
+      allow get: if isSignedIn()
+        && exists(/databases/$(database)/documents/agents/$(request.auth.uid))
+        && resource.data.agentId == request.auth.uid;
+    
+      // 🔑 AGENTS can LIST ONLY "requested" parcels
+      allow list: if isSignedIn()
+        && exists(/databases/$(database)/documents/agents/$(request.auth.uid))
+        && request.query.where('status', '==', 'requested');
+    
+      /* =========================
+         UPDATE
+         ========================= */
+    
+      // Agent accepts a parcel (atomic claim)
+      allow update: if isSignedIn()
+        && exists(/databases/$(database)/documents/agents/$(request.auth.uid))
+        && resource.data.status == "requested"
+        && resource.data.agentId == null
+        && request.resource.data.agentId == request.auth.uid
+        && request.resource.data.status == "pickup";
+    
+      // User can cancel before pickup
+      allow update: if isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status == "requested"
+        && request.resource.data.status == "cancelled";
+    
+      /* =========================
+         ADMIN
+         ========================= */
+    
+      allow read, update, delete: if isAdmin();
     }
     
     match /rides/{rideId} {
