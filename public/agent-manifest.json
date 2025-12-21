@@ -1,0 +1,21 @@
+{
+  "name": "Eatalyft Agent",
+  "short_name": "Agent",
+  "description": "The agent portal for the Eatalyft ecosystem.",
+  "start_url": "/agent/login",
+  "display": "standalone",
+  "background_color": "#1a0c0c",
+  "theme_color": "#1a0c0c",
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -8,6 +9,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from '@
 import { ReactNode, useState, useEffect, createContext, useContext } from 'react';
 import { collection, doc, getDoc, query, where } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
+import Head from 'next/head';
 
 const navItems = [
   { href: '/agent/dashboard', label: 'Home', icon: Home },
@@ -70,7 +72,7 @@ export default function AgentLayout({
 
         if (!user) {
             if (!isAuthPage) {
-                router.replace('/login');
+                router.replace('/agent/login');
             }
             setIsCheckingRole(false);
             return;
@@ -85,6 +87,9 @@ export default function AgentLayout({
             const agentDoc = await getDoc(agentDocRef);
             if (agentDoc.exists()) {
                 setIsAgent(true);
+                 if (isAuthPage) {
+                    router.replace('/agent/dashboard');
+                }
             } else {
                 if (!isAuthPage) {
                    notFound();
@@ -108,6 +113,10 @@ export default function AgentLayout({
 
   return (
     <AgentLayoutContext.Provider value={{ parcelRequests: parcelRequests || [], areParcelRequestsLoading }}>
+      <Head>
+        <link rel="manifest" href="/agent-manifest.json" />
+        <meta name="theme-color" content="#1a0c0c" />
+      </Head>
       <div>
         <main>{children}</main>
         {showNav && (
