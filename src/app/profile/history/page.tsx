@@ -27,6 +27,16 @@ type Ride = {
 type FoodOrder = { id: string; vendorId: string; totalAmount: number; orderDate: any; status: string; items: { name: string; quantity: number }[] };
 type BusBooking = { id: string; busId: string; seatNumber: string; bookingDate: any; paymentStatus: string; };
 
+const safeGetTime = (date: any): number => {
+    if (!date) return 0;
+    if (typeof date.toDate === 'function') {
+        return date.toDate().getTime();
+    }
+    // Attempt to parse if it's a string or number
+    const d = new Date(date);
+    return isNaN(d.getTime()) ? 0 : d.getTime();
+}
+
 export default function HistoryPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
@@ -40,7 +50,6 @@ export default function HistoryPage() {
   
   const ridesQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    // Removed orderBy to prevent missing index error. Sorting will be done client-side.
     return query(collection(firestore, 'rides'), where('userId', '==', user.uid));
   }, [firestore, user]);
 
@@ -61,7 +70,7 @@ export default function HistoryPage() {
   // Client-side sorting for rides
   const sortedRides = useMemo(() => {
     if (!rides) return [];
-    return [...rides].sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
+    return [...rides].sort((a, b) => safeGetTime(b.createdAt) - safeGetTime(a.createdAt));
   }, [rides]);
 
   if (isUserLoading || !user) {
@@ -113,18 +122,21 @@ export default function HistoryPage() {
             </TabsList>
             
             <TabsContent value="rides">
-                 {renderContent(ridesLoading, ridesError, sortedRides, "No ride history found.", (ride: Ride) => (
-                    <Card key={ride.id}>
-                        <CardHeader>
-                        <CardTitle className="text-base">Ride on {ride.createdAt ? format(ride.createdAt.toDate(), 'PPP') : ''}</CardTitle>
-                        <CardDescription>{ride.pickupAddress} to {ride.dropoffAddress}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex justify-between items-center">
-                        <span className="text-sm font-semibold capitalize px-2 py-1 rounded-full bg-secondary text-secondary-foreground">{ride.status}</span>
-                        <span className="text-lg font-bold">₣{ride.fare.toFixed(2)}</span>
-                        </CardContent>
-                    </Card>
-                ))}
+                 {renderContent(ridesLoading, ridesError, sortedRides, "No ride history found.", (ride: Ride) => {
+                    const rideDate = ride.createdAt && typeof ride.createdAt.toDate === 'function' ? ride.createdAt.toDate() : new Date(ride.createdAt);
+                    return (
+                        <Card key={ride.id}>
+                            <CardHeader>
+                            <CardTitle className="text-base">Ride on {ride.createdAt ? format(rideDate, 'PPP') : ''}</CardTitle>
+                            <CardDescription>{ride.pickupAddress} to {ride.dropoffAddress}</CardDescription>
+                            </CardHeader>
+                            <CardContent className="flex justify-between items-center">
+                            <span className="text-sm font-semibold capitalize px-2 py-1 rounded-full bg-secondary text-secondary-foreground">{ride.status}</span>
+                            <span className="text-lg font-bold">₣{ride.fare.toFixed(2)}</span>
+                            </CardContent>
+                        </Card>
+                    )
+                 })}
             </TabsContent>
 
             <TabsContent value="orders">
