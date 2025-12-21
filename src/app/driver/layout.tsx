@@ -37,6 +37,7 @@ export default function DriverLayout({
         if (isUserLoading) return;
 
         if (!user) {
+            // If user is not logged in and not on an auth page, redirect to driver login.
             if (!isAuthPage) {
                 router.replace('/driver/login');
             }
@@ -44,25 +45,39 @@ export default function DriverLayout({
             return;
         }
 
+        // If user is logged in, check their role.
         const checkDriverRole = async () => {
             if (!firestore) {
                 setIsCheckingRole(false);
                 return;
             }
             const driverDocRef = doc(firestore, 'drivers', user.uid);
-            const driverDoc = await getDoc(driverDocRef);
-            if (driverDoc.exists()) {
-                setIsDriver(true);
-                if (isAuthPage) {
-                    router.replace('/driver/dashboard');
+            try {
+                const driverDoc = await getDoc(driverDocRef);
+                if (driverDoc.exists()) {
+                    setIsDriver(true);
+                    // If they are a driver and on an auth page, redirect to dashboard.
+                    if (isAuthPage) {
+                        router.replace('/driver/dashboard');
+                    }
+                } else {
+                    setIsDriver(false);
+                    // If they are NOT a driver and trying to access a protected page, show notFound.
+                    if (!isAuthPage) {
+                       notFound();
+                    }
                 }
-            } else {
-                 if (!isAuthPage) {
-                   notFound();
+            } catch (error) {
+                console.error("Error checking driver role:", error);
+                // In case of error, deny access to protected pages.
+                if (!isAuthPage) {
+                    notFound();
                 }
+            } finally {
+                setIsCheckingRole(false);
             }
-            setIsCheckingRole(false);
         };
+        
         checkDriverRole();
 
     }, [user, isUserLoading, firestore, router, isAuthPage, pathname]);
@@ -70,7 +85,9 @@ export default function DriverLayout({
     if (isUserLoading || isCheckingRole) {
         return <LoadingSpinner />;
     }
-
+    
+    // This final check ensures non-drivers can't see driver pages,
+    // while still allowing auth pages to render for everyone.
     if (!isAuthPage && !isDriver) {
         return notFound();
     }
