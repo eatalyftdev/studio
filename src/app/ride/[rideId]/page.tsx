@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, HelpCircle, Share, X, Star, MapPin, Clock, MessageSquare, Phone, CheckCircle } from 'lucide-react';
@@ -47,6 +47,7 @@ export default function RideStatusPage() {
     const [ride, setRide] = useState<Ride | null>(null);
     const [driver, setDriver] = useState<Driver | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [showCancel, setShowCancel] = useState(false);
 
     const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
     const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
@@ -100,6 +101,31 @@ export default function RideStatusPage() {
         return () => unsubscribe();
 
     }, [user, firestore, rideId, driver, router]);
+
+    // Effect for the cancellation timeout
+    useEffect(() => {
+        let timeout: NodeJS.Timeout;
+        // Start timer only when we are searching for a driver (!driver)
+        if (!driver && !isLoading) {
+            timeout = setTimeout(() => {
+                setShowCancel(true);
+            }, 120000); // 2 minutes
+        }
+
+        // Cleanup timer if a driver is found or component unmounts
+        return () => clearTimeout(timeout);
+    }, [driver, isLoading]);
+    
+    const handleCancelSearch = async () => {
+        if (!ride) return;
+        const rideRef = doc(firestore, 'rides', ride.id);
+        try {
+            await updateDoc(rideRef, { status: 'cancelled' });
+            router.push('/dashboard');
+        } catch (error) {
+            console.error("Failed to cancel ride:", error);
+        }
+    };
     
 
     if (isUserLoading || isLoading) {
@@ -113,6 +139,14 @@ export default function RideStatusPage() {
                     <div className="w-24 h-24 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
                     <h2 className="text-3xl font-bold text-white mt-6">Looking for Drivers</h2>
                     <p className="text-muted-foreground">Please wait a moment while we connect you with a nearby driver.</p>
+                     {showCancel && (
+                        <div className="mt-8 flex flex-col gap-2 w-full">
+                             <p className="text-sm text-amber-400">It's taking longer than usual to find a driver.</p>
+                             <Button onClick={handleCancelSearch} variant="destructive">
+                                Cancel Search
+                            </Button>
+                        </div>
+                    )}
                 </div>
             </div>
         )
@@ -125,6 +159,14 @@ export default function RideStatusPage() {
                     <div className="w-24 h-24 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
                     <h2 className="text-3xl font-bold text-white mt-6">Looking for Drivers</h2>
                     <p className="text-muted-foreground">Please wait a moment while we connect you with a nearby driver.</p>
+                     {showCancel && (
+                        <div className="mt-8 flex flex-col gap-2 w-full">
+                             <p className="text-sm text-amber-400">It's taking longer than usual to find a driver.</p>
+                             <Button onClick={handleCancelSearch} variant="destructive">
+                                Cancel Search
+                            </Button>
+                        </div>
+                    )}
                 </div>
             </div>
         )
@@ -239,7 +281,7 @@ export default function RideStatusPage() {
                             <Share className="h-4 w-4"/> Share Status
                         </Button>
                         <div className="w-px h-4 bg-[#683131]"></div>
-                        <Button variant="ghost" className="text-[#cb9090] text-xs font-bold hover:text-white transition flex items-center gap-1.5">
+                        <Button onClick={handleCancelSearch} variant="ghost" className="text-[#cb9090] text-xs font-bold hover:text-white transition flex items-center gap-1.5">
                             <X className="h-4 w-4"/> Cancel Ride
                         </Button>
                     </div>
