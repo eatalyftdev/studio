@@ -61,8 +61,11 @@ service cloud.firestore {
     }
 
     match /parcels/{parcelId} {
-      allow read, update: if isOwner(resource.data.userId) || isAdmin();
+      // Allow anyone to read a specific parcel for tracking, but not list them.
+      allow get: if true;
+      allow list: if false;
       allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) || isAdmin();
     }
     
     match /rides/{rideId} {
