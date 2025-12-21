@@ -33,6 +33,7 @@ import { format, subDays, isToday } from 'date-fns';
 import {
   ChartContainer,
 } from '@/components/ui/chart';
+import { sendRideAcceptedNotification } from '@/ai/flows/ride-status-flow';
 
 const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const vehicleImageRed = PlaceHolderImages.find(p => p.id === 'vehicle-image-red');
@@ -203,7 +204,7 @@ export default function DriverDashboardPage() {
     };
     
     const handleRideAccept = async () => {
-        if (!incomingRide || !firestore || !user || !driverProfileRef) return;
+        if (!incomingRide || !firestore || !user || !driver || !driverProfileRef) return;
         
         const rideRef = doc(firestore, 'rides', incomingRide.id);
 
@@ -217,6 +218,14 @@ export default function DriverDashboardPage() {
             batch.update(driverProfileRef, { isAvailable: false });
 
             await batch.commit();
+
+            // Notify user in the background
+            sendRideAcceptedNotification({
+                userId: incomingRide.userId,
+                rideId: incomingRide.id,
+                driverName: driver.firstName,
+            }).catch(console.error);
+
 
             toast({ title: 'Ride Accepted!', description: "Navigating to map..."});
             router.push(`/driver/ride/${incomingRide.id}`);

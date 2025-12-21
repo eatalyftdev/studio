@@ -5,3 +5,4 @@ import './flows/send-notification-flow';
 import './flows/chat-flow';
 import './flows/payment-flow';
 import './flows/new-ride-flow';
+import './flows/ride-status-flow';
