@@ -9,6 +9,7 @@ import { useUser, useFirestore } from '@/firebase';
 import { ReactNode, useState, useEffect } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
+import Head from 'next/head';
 
 const navItems = [
   { href: '/driver/dashboard', label: 'Dashboard', icon: Home },
@@ -52,6 +53,9 @@ export default function DriverLayout({
             const driverDoc = await getDoc(driverDocRef);
             if (driverDoc.exists()) {
                 setIsDriver(true);
+                if (isAuthPage) {
+                    router.replace('/driver/dashboard');
+                }
             } else {
                  if (!isAuthPage) {
                    notFound();
@@ -71,37 +75,42 @@ export default function DriverLayout({
         return notFound();
     }
     
-    // Hide nav on auth pages and the driver map page
     const showNav = !isAuthPage && pathname !== '/driver/map';
 
   return (
-    <div className="max-w-md mx-auto bg-background-dark">
-      <main>{children}</main>
-       {showNav && (
-        <div className="fixed bottom-0 w-full max-w-md bg-background-dark/95 backdrop-blur-lg border-t border-surface-highlight/30 z-50">
-            <div className="flex justify-around items-center h-[70px] px-2">
-                {navItems.map((item) => {
-                    const isActive = item.href === pathname;
-                    if (item.isCentral) {
-                        return (
-                             <div key={item.label} className="relative -top-5">
-                                <button className="size-14 rounded-full bg-primary flex items-center justify-center shadow-[0_4px_14px_rgba(242,13,13,0.5)] border-4 border-background-dark">
-                                    <span className="material-symbols-outlined text-white text-3xl">add</span>
-                                </button>
-                            </div>
-                        )
-                    }
+    <>
+      <Head>
+        <link rel="manifest" href="/driver-manifest.json" />
+        <meta name="theme-color" content="#1a0c0c" />
+      </Head>
+      <div className="max-w-md mx-auto bg-background-dark">
+        <main>{children}</main>
+        {showNav && (
+          <div className="fixed bottom-0 w-full max-w-md bg-background-dark/95 backdrop-blur-lg border-t border-surface-highlight/30 z-50">
+              <div className="flex justify-around items-center h-[70px] px-2">
+                  {navItems.map((item) => {
+                      const isActive = item.href === pathname;
+                      if (item.isCentral) {
+                          return (
+                              <div key={item.label} className="relative -top-5">
+                                  <button className="size-14 rounded-full bg-primary flex items-center justify-center shadow-[0_4px_14px_rgba(242,13,13,0.5)] border-4 border-background-dark">
+                                      <span className="material-symbols-outlined text-white text-3xl">add</span>
+                                  </button>
+                              </div>
+                          )
+                      }
 
-                    return (
-                        <Link key={item.label} href={item.href} className={cn("flex flex-col items-center justify-center gap-1 w-full h-full", isActive ? "text-primary" : "text-white/40 hover:text-white transition")}>
-                            <item.icon className={cn("h-6 w-6", isActive && "fill-current")} />
-                            <span className="text-[10px] font-bold">{item.label}</span>
-                        </Link>
-                    )
-                })}
-            </div>
-        </div>
-      )}
-    </div>
+                      return (
+                          <Link key={item.label} href={item.href} className={cn("flex flex-col items-center justify-center gap-1 w-full h-full", isActive ? "text-primary" : "text-white/40 hover:text-white transition")}>
+                              <item.icon className={cn("h-6 w-6", isActive && "fill-current")} />
+                              <span className="text-[10px] font-bold">{item.label}</span>
+                          </Link>
+                      )
+                  })}
+              </div>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
