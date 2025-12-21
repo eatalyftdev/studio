@@ -96,6 +96,9 @@
     .map-overlay-gradient {
         background: linear-gradient(to bottom, rgba(18,18,18,0.8) 0%, rgba(18,18,18,0) 20%, rgba(18,18,18,0) 80%, rgba(18,18,18,1) 100%);
     }
+    .glow-bg {
+      background: radial-gradient(circle at 50% 100%, rgba(242, 13, 13, 0.15), transparent 60%);
+    }
 }
 
 html {
@@ -123,4 +126,3 @@ html {
     -ms-overflow-style: none;
     scrollbar-width: none;
 }
-
