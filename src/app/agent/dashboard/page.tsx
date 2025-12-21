@@ -55,6 +55,7 @@ type AgentProfile = {
   firstName: string;
   isVerified: boolean;
   status: 'online' | 'offline' | 'pending_approval';
+  rating: number;
   photoUrl?: string;
 };
 
@@ -70,7 +71,7 @@ type Parcel = {
 export default function AgentDashboardPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
-    const router = useRouter();
+    router = useRouter();
     const { toast } = useToast();
     const [isAgent, setIsAgent] = useState<boolean | null>(null);
 
@@ -97,18 +98,21 @@ export default function AgentDashboardPage() {
     const { data: deliveredOrders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
     const { data: deliveredParcels, isLoading: areParcelsLoading } = useCollection<Parcel>(deliveredParcelsQuery);
     
-    const todaysEarnings = useMemo(() => {
-        if (!deliveredOrders && !deliveredParcels) return 0;
+    const { todaysEarnings, todaysTrips } = useMemo(() => {
+        if (!deliveredOrders && !deliveredParcels) return { todaysEarnings: 0, todaysTrips: 0 };
         
-        const orderEarnings = deliveredOrders
-            ?.filter(order => order.createdAt && isToday(order.createdAt.toDate()))
-            .reduce((total, order) => total + order.totalAmount, 0) || 0;
+        const todaysDeliveredOrders = deliveredOrders?.filter(order => order.createdAt && isToday(order.createdAt.toDate())) || [];
+        const todaysDeliveredParcels = deliveredParcels?.filter(parcel => parcel.createdAt && isToday(parcel.createdAt.toDate())) || [];
+        
+        const orderEarnings = todaysDeliveredOrders.reduce((total, order) => total + order.totalAmount, 0);
+        const parcelEarnings = todaysDeliveredParcels.reduce((total, parcel) => total + parcel.price, 0);
 
-        const parcelEarnings = deliveredParcels
-            ?.filter(parcel => parcel.createdAt && isToday(parcel.createdAt.toDate()))
-            .reduce((total, parcel) => total + parcel.price, 0) || 0;
+        const trips = todaysDeliveredOrders.length + todaysDeliveredParcels.length;
 
-        return orderEarnings + parcelEarnings;
+        return {
+            todaysEarnings: orderEarnings + parcelEarnings,
+            todaysTrips: trips
+        };
     }, [deliveredOrders, deliveredParcels]);
 
     useEffect(() => {
@@ -220,7 +224,7 @@ export default function AgentDashboardPage() {
                         <Package className="text-[20px]" />
                         <span className="text-xs font-medium uppercase tracking-wider">Trips</span>
                     </div>
-                    <p className="text-xl font-bold">12</p>
+                    <p className="text-xl font-bold">{todaysTrips}</p>
                 </div>
                 <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
                     <div className="flex items-center gap-2 text-white/50">
@@ -234,7 +238,7 @@ export default function AgentDashboardPage() {
                         <Star className="text-[20px]" />
                         <span className="text-xs font-medium uppercase tracking-wider">Rating</span>
                     </div>
-                    <p className="text-xl font-bold flex items-center gap-1">4.9 <span className="text-yellow-500 text-sm">★</span></p>
+                    <p className="text-xl font-bold flex items-center gap-1">{agent.rating.toFixed(1)} <span className="text-yellow-500 text-sm">★</span></p>
                 </div>
                 <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
                     <div className="flex items-center gap-2 text-white/50">
@@ -316,3 +320,5 @@ export default function AgentDashboardPage() {
     </div>
   );
 }
+
+    
