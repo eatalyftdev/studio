@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useMemo, useEffect, useState } from 'react';
+import React, { useMemo, useEffect, useState, useRef } from 'react';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import {
   Bell,
@@ -74,6 +74,7 @@ export default function DriverDashboardPage() {
     const { toast } = useToast();
     const [isDriver, setIsDriver] = React.useState<boolean | null>(null);
     const [incomingRide, setIncomingRide] = useState<Ride | null>(null);
+    const notificationSoundRef = useRef<HTMLAudioElement>(null);
 
     const driverProfileRef = useMemoFirebase(() => {
         if (!firestore || !user) return null;
@@ -105,6 +106,12 @@ export default function DriverDashboardPage() {
             if (rideRequests && rideRequests.length > 0) {
                 const ride = rideRequests[0];
                 if (!firestore) return;
+                
+                // Only play sound if it's a new ride we haven't seen before
+                if (ride.id !== incomingRide?.id) {
+                    notificationSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
+                }
+
                 const userDocRef = doc(firestore, 'users', ride.userId);
                 const userDoc = await getDoc(userDocRef);
                 if (userDoc.exists()) {
@@ -122,7 +129,7 @@ export default function DriverDashboardPage() {
             }
         };
         fetchRideDetails();
-    }, [rideRequests, firestore]);
+    }, [rideRequests, firestore, incomingRide?.id]);
 
     React.useEffect(() => {
         if (isUserLoading) return;
@@ -235,6 +242,7 @@ export default function DriverDashboardPage() {
 
   return (
     <div className="relative flex min-h-screen w-full flex-col pb-24">
+      <audio ref={notificationSoundRef} src="/notification.mp3" preload="auto"></audio>
       <header className="sticky top-0 z-20 flex items-center bg-background-dark p-4 pb-2 justify-between border-b border-surface-highlight/20 backdrop-blur-md bg-opacity-90 dark:bg-opacity-90">
         <div className="flex items-center gap-3">
           <div className="relative">
@@ -412,3 +420,5 @@ export default function DriverDashboardPage() {
     </div>
   );
 }
+
+  
