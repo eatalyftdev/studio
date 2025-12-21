@@ -34,14 +34,16 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
-import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, collection, query, where, Timestamp } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
+import { Order } from '@/lib/types';
+import { isToday } from 'date-fns';
 
 const agentPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const pizzaImage = PlaceHolderImages.find(p => p.id === 'item-3b');
@@ -68,8 +70,21 @@ export default function AgentDashboardPage() {
         if (!firestore || !user) return null;
         return doc(firestore, 'agents', user.uid);
     }, [firestore, user]);
+    
+    const ordersQuery = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return query(collection(firestore, 'agents', user.uid, 'orders'), where('status', '==', 'delivered'));
+    }, [user, firestore]);
 
     const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentProfileRef);
+    const { data: deliveredOrders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
+    
+    const todaysEarnings = useMemo(() => {
+        if (!deliveredOrders) return 0;
+        return deliveredOrders
+            .filter(order => order.createdAt && isToday(order.createdAt.toDate()))
+            .reduce((total, order) => total + order.totalAmount, 0);
+    }, [deliveredOrders]);
 
     useEffect(() => {
         if (isUserLoading) return;
@@ -102,7 +117,7 @@ export default function AgentDashboardPage() {
         });
     };
     
-    if (isUserLoading || isAgentLoading || isAgent === null) {
+    if (isUserLoading || isAgentLoading || isAgent === null || areOrdersLoading) {
         return <LoadingSpinner />;
     }
     
@@ -160,7 +175,7 @@ export default function AgentDashboardPage() {
                         </div>
                     </div>
                     <div className="flex items-baseline gap-1 mt-2">
-                        <h1 className="text-4xl font-bold text-white tracking-tight">₣14,250.50</h1>
+                        <h1 className="text-4xl font-bold text-white tracking-tight">₣{todaysEarnings.toFixed(2)}</h1>
                     </div>
                     <div className="mt-4 h-1 w-full rounded-full bg-black/20 overflow-hidden">
                         <div className="h-full w-3/4 rounded-full bg-white/90 shadow-[0_0_10px_rgba(255,255,255,0.5)]"></div>
@@ -276,3 +291,4 @@ export default function AgentDashboardPage() {
     </div>
   );
 }
+
