@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -13,7 +14,7 @@ import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
-import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { useToast } from '@/hooks/use-toast';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -354,7 +355,7 @@ function ParcelPageContent() {
         </section>
       </main>
 
-      <div className="fixed bottom-0 left-0 right-0 w-full bg-card/90 backdrop-blur-lg border-t p-4 z-50 pb-[100px] md:pb-4">
+      <footer className="sticky bottom-0 left-0 right-0 w-full bg-card/90 backdrop-blur-lg border-t p-4 z-40">
         {canConfirm ? (
             <>
             <div className="flex justify-between items-center mb-4 max-w-md mx-auto">
@@ -377,7 +378,7 @@ function ParcelPageContent() {
         ) : (
              <p className="text-center text-muted-foreground text-sm max-w-md mx-auto">Please fill in all details to get a price estimate.</p>
         )}
-      </div>
+      </footer>
 
       <BottomNav />
     </div>
