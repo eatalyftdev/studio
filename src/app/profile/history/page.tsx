@@ -4,7 +4,7 @@
 import { useUser, useCollection } from '@/firebase';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
 import { useRouter } from 'next/navigation';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { collection, query, orderBy, where } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Car, Utensils, Bus, ArrowLeft } from 'lucide-react';
@@ -15,15 +15,17 @@ import { useEffect } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { FoodOrderCard } from '@/components/food-order-card';
 
-// Simplified types based on backend.json
-type Ride = { id: string; pickupLocation: string; dropoffLocation: string; fare: number; createdAt: any; status: string; };
+// Updated Ride type to match the new schema
+type Ride = { 
+    id: string; 
+    pickupAddress: string; 
+    dropoffAddress: string; 
+    fare: number; 
+    createdAt: any; 
+    status: string; 
+};
 type FoodOrder = { id: string; vendorId: string; totalAmount: number; orderDate: any; status: string; items: { name: string; quantity: number }[] };
 type BusBooking = { id: string; busId: string; seatNumber: string; bookingDate: any; paymentStatus: string; };
-
-const mockRides: Ride[] = [
-    { id: 'ride-demo-1', pickupLocation: 'Douala Airport', dropoffLocation: 'Akwa Palace', fare: 7500, createdAt: new Date(), status: 'Completed' },
-    { id: 'ride-demo-2', pickupLocation: 'Bonapriso', dropoffLocation: 'Joss Plateau', fare: 3000, createdAt: new Date(Date.now() - 86400000), status: 'Completed' },
-];
 
 export default function HistoryPage() {
   const { user, isUserLoading } = useUser();
@@ -35,11 +37,11 @@ export default function HistoryPage() {
       router.push('/login');
     }
   }, [isUserLoading, user, router]);
-
-  // RIDES FETCHING REMOVED, using mock data instead
-  const rides = mockRides;
-  const ridesLoading = false;
-  const ridesError = null;
+  
+  const ridesQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, 'rides'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
+  }, [firestore, user]);
 
   const foodOrdersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -51,6 +53,7 @@ export default function HistoryPage() {
     return query(collection(firestore, `users/${user.uid}/bus_bookings`), orderBy('bookingDate', 'desc'));
   }, [firestore, user]);
 
+  const { data: rides, isLoading: ridesLoading, error: ridesError } = useCollection<Ride>(ridesQuery);
   const { data: foodOrders, isLoading: ordersLoading, error: ordersError } = useCollection<FoodOrder>(foodOrdersQuery);
   const { data: busBookings, isLoading: bookingsLoading, error: bookingsError } = useCollection<BusBooking>(busBookingsQuery);
 
@@ -106,8 +109,8 @@ export default function HistoryPage() {
                  {renderContent(ridesLoading, ridesError, rides, "No ride history found.", (ride: Ride) => (
                     <Card key={ride.id}>
                         <CardHeader>
-                        <CardTitle className="text-base">Ride on {ride.createdAt ? format(ride.createdAt, 'PPP') : ''}</CardTitle>
-                        <CardDescription>{ride.pickupLocation} to {ride.dropoffLocation}</CardDescription>
+                        <CardTitle className="text-base">Ride on {ride.createdAt ? format(ride.createdAt.toDate(), 'PPP') : ''}</CardTitle>
+                        <CardDescription>{ride.pickupAddress} to {ride.dropoffAddress}</CardDescription>
                         </CardHeader>
                         <CardContent className="flex justify-between items-center">
                         <span className="text-sm font-semibold capitalize px-2 py-1 rounded-full bg-secondary text-secondary-foreground">{ride.status}</span>
