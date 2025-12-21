@@ -4,20 +4,20 @@
 import { useUser, useCollection } from '@/firebase';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
 import { useRouter } from 'next/navigation';
-import { collection, query, orderBy, where } from 'firebase/firestore';
+import { collection, query, where } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Car, Utensils, Bus, ArrowLeft } from 'lucide-react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { FoodOrderCard } from '@/components/food-order-card';
 
 // Updated Ride type to match the new schema
 type Ride = { 
-    id: string; 
+    id: string;
     pickupAddress: string; 
     dropoffAddress: string; 
     fare: number; 
@@ -40,22 +40,29 @@ export default function HistoryPage() {
   
   const ridesQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, 'rides'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
+    // Removed orderBy to prevent missing index error. Sorting will be done client-side.
+    return query(collection(firestore, 'rides'), where('userId', '==', user.uid));
   }, [firestore, user]);
 
   const foodOrdersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, `users/${user.uid}/food_orders`), orderBy('orderDate', 'desc'));
+    return query(collection(firestore, `users/${user.uid}/food_orders`), where("status", "!=", "init"));
   }, [firestore, user]);
   
   const busBookingsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, `users/${user.uid}/bus_bookings`), orderBy('bookingDate', 'desc'));
+    return query(collection(firestore, `users/${user.uid}/bus_bookings`), where("status", "!=", "init"));
   }, [firestore, user]);
 
   const { data: rides, isLoading: ridesLoading, error: ridesError } = useCollection<Ride>(ridesQuery);
   const { data: foodOrders, isLoading: ordersLoading, error: ordersError } = useCollection<FoodOrder>(foodOrdersQuery);
   const { data: busBookings, isLoading: bookingsLoading, error: bookingsError } = useCollection<BusBooking>(busBookingsQuery);
+
+  // Client-side sorting for rides
+  const sortedRides = useMemo(() => {
+    if (!rides) return [];
+    return [...rides].sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
+  }, [rides]);
 
   if (isUserLoading || !user) {
     return <LoadingSpinner />;
@@ -106,7 +113,7 @@ export default function HistoryPage() {
             </TabsList>
             
             <TabsContent value="rides">
-                 {renderContent(ridesLoading, ridesError, rides, "No ride history found.", (ride: Ride) => (
+                 {renderContent(ridesLoading, ridesError, sortedRides, "No ride history found.", (ride: Ride) => (
                     <Card key={ride.id}>
                         <CardHeader>
                         <CardTitle className="text-base">Ride on {ride.createdAt ? format(ride.createdAt.toDate(), 'PPP') : ''}</CardTitle>
