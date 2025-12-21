@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,6 +14,9 @@ import BottomNav from '@/components/bottom-nav';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer } from '@react-google-maps/api';
+import { useToast } from '@/hooks/use-toast';
+import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 const packageSizes = [
     { id: 'small', label: 'Small', description: 'Docs', icon: Mail },
@@ -22,10 +25,10 @@ const packageSizes = [
 ];
 
 const deliverySpeeds = [
-    { id: 'eco', label: 'Bike Courier', time: '45-60 mins', price: 4500, icon: Bike, tag: 'Eco' },
-    { id: 'express', label: 'Turbo Express', time: '20-30 mins', price: 7500, icon: Zap, tag: 'Popular' },
-    { id: 'drone', label: 'Hyper Drone', time: '10-15 mins', price: 15000, icon: Rocket, tag: 'Fast' },
-]
+    { id: 'eco', label: 'Bike Courier', time: '45-60 mins', icon: Bike, tag: 'Eco', enabled: true },
+    { id: 'express', label: 'Turbo Express', time: '20-30 mins', icon: Zap, tag: 'Popular', enabled: false },
+    { id: 'drone', label: 'Hyper Drone', time: '10-15 mins', icon: Rocket, tag: 'Fast', enabled: false },
+];
 
 const libraries: ('places')[] = ['places'];
 const mapContainerStyle = {
@@ -45,11 +48,13 @@ const mapOptions = {
 };
 type MarkerPosition = { lat: number; lng: number } | null;
 
-
 function ParcelPageContent() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const firestore = useFirestore();
+  const { toast } = useToast();
   const { location } = useGeolocation();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   
   const [pickupLocation, setPickupLocation] = useState('Locating...');
   const [dropoffLocation, setDropoffLocation] = useState('');
@@ -61,10 +66,11 @@ function ParcelPageContent() {
   const [dropoffPosition, setDropoffPosition] = useState<MarkerPosition>(null);
   const [directionsResponse, setDirectionsResponse] = useState<google.maps.DirectionsResult | null>(null);
   const [distance, setDistance] = useState('');
+  const [duration, setDuration] = useState('');
   
   const [weight, setWeight] = useState(2.5);
   const [selectedSize, setSelectedSize] = useState('medium');
-  const [selectedSpeed, setSelectedSpeed] = useState('express');
+  const [selectedSpeed, setSelectedSpeed] = useState('eco');
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -90,6 +96,8 @@ function ParcelPageContent() {
   const calculateRoute = React.useCallback(() => {
     if (!window.google || !pickupPosition || !dropoffPosition) {
       setDirectionsResponse(null);
+      setDistance('');
+      setDuration('');
       return;
     }
   
@@ -105,6 +113,7 @@ function ParcelPageContent() {
         if (status === google.maps.DirectionsStatus.OK && result) {
           setDirectionsResponse(result);
           setDistance(result.routes[0].legs[0].distance?.text ?? '');
+          setDuration(result.routes[0].legs[0].duration?.text ?? '');
         }
       }
     );
@@ -144,13 +153,80 @@ function ParcelPageContent() {
       }
   }
 
+  const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
+
+  const estimatedPrice = useMemo(() => {
+    if (distanceInKm <= 0) return 0;
+
+    let baseFare = 0;
+    let baseKm = 0;
+    const extraKmCost = 500;
+
+    if (weight >= 0.5 && weight <= 5) {
+        baseFare = 1000;
+        baseKm = 10;
+    } else if (weight >= 6 && weight <= 12) {
+        baseFare = 1600;
+        baseKm = 9;
+    } else if (weight >= 13 && weight <= 20) {
+        baseFare = 2000;
+        baseKm = 10;
+    }
+
+    if (distanceInKm > baseKm) {
+        return baseFare + (distanceInKm - baseKm) * extraKmCost;
+    }
+    
+    return baseFare;
+  }, [weight, distanceInKm]);
+
+  const canConfirm = selectedSize && weight > 0 && distanceInKm > 0 && estimatedPrice > 0;
+
+  const handleConfirmRequest = async () => {
+    if (!canConfirm || !firestore || !user) return;
+
+    setIsSubmitting(true);
+    const trackingId = `EATALYFT${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    const newParcelRef = doc(collection(firestore, 'parcels'));
+
+    const parcelData = {
+        id: newParcelRef.id,
+        trackingId: trackingId,
+        userId: user.uid,
+        pickupLocation: pickupLocation,
+        dropoffLocation: dropoffLocation,
+        pickupCoords: pickupPosition,
+        dropoffCoords: dropoffPosition,
+        packageSize: selectedSize,
+        packageWeight: weight,
+        deliverySpeed: selectedSpeed,
+        price: estimatedPrice,
+        status: 'requested',
+        createdAt: serverTimestamp(),
+    };
+
+    try {
+        setDocumentNonBlocking(newParcelRef, parcelData, {});
+        toast({
+            title: "Request Sent!",
+            description: `Your parcel delivery has been requested. Tracking ID: ${trackingId}`,
+        });
+        router.push(`/parcel/${newParcelRef.id}`);
+    } catch (error) {
+        console.error("Error creating parcel request:", error);
+        toast({
+            variant: "destructive",
+            title: "Request Failed",
+            description: "Could not create your parcel request. Please try again."
+        });
+    } finally {
+        setIsSubmitting(false);
+    }
+  }
+
   if (isUserLoading || !user) {
     return <LoadingSpinner />;
   }
-  
-  const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
-  const deliveryFee = deliverySpeeds.find(s => s.id === selectedSpeed)?.price || 0;
-  const estimatedPrice = deliveryFee + (distanceInKm > 5 ? (distanceInKm - 5) * 300 : 0); // Example pricing logic
 
   return (
      <div className="flex min-h-screen flex-col bg-background">
@@ -160,7 +236,7 @@ function ParcelPageContent() {
             <ArrowLeft />
           </Button>
           <h1 className="text-lg font-bold uppercase tracking-wider">EATALYFT Logistics</h1>
-          <Button variant="ghost" size="icon">
+          <Button variant="ghost" size="icon" onClick={() => router.push('/parcel/history')}>
             <History />
           </Button>
         </div>
@@ -220,7 +296,6 @@ function ParcelPageContent() {
         <section>
           <div className="flex justify-between items-end mb-3 px-1">
             <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Package Specs</h3>
-            <span className="text-xs text-primary font-medium cursor-pointer hover:underline">Guide</span>
           </div>
           <div className="bg-card rounded-xl p-5 border">
             <div className="grid grid-cols-3 gap-3 mb-6">
@@ -259,8 +334,9 @@ function ParcelPageContent() {
             <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1">Delivery Speed</h3>
             <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 snap-x">
                 {deliverySpeeds.map(speed => (
-                     <label key={speed.id} className="relative min-w-[160px] cursor-pointer snap-start" onClick={() => setSelectedSpeed(speed.id)}>
+                     <label key={speed.id} className={cn("relative min-w-[160px] snap-start", speed.enabled ? "cursor-pointer" : "cursor-not-allowed opacity-50")} onClick={() => speed.enabled && setSelectedSpeed(speed.id)}>
                         <div className={cn("h-full p-4 rounded-xl border bg-card peer-checked:border-primary peer-checked:shadow-primary/20 peer-checked:shadow-lg transition-all", selectedSpeed === speed.id && "border-primary shadow-lg shadow-primary/20 ring-1 ring-primary/20")}>
+                           {!speed.enabled && <div className="absolute inset-0 bg-background/50 z-10 rounded-xl flex items-center justify-center text-xs font-bold text-white uppercase tracking-wider">Soon</div>}
                            {speed.tag === 'Popular' && <div className="absolute -top-2 right-2 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg">POPULAR</div>}
                             <div className="flex justify-between items-start mb-3">
                                 <div className={cn("p-2 rounded-lg", selectedSpeed === speed.id ? 'bg-primary/10 text-primary': 'bg-secondary' )}>
@@ -270,7 +346,7 @@ function ParcelPageContent() {
                             </div>
                             <h4 className="font-bold text-sm mb-1">{speed.label}</h4>
                             <p className="text-xs text-muted-foreground mb-3">Est. {speed.time}</p>
-                            <p className={cn("text-lg font-bold font-mono", selectedSpeed === speed.id && "text-primary")}>₣{speed.price.toFixed(2)}</p>
+                            <p className={cn("text-lg font-bold font-mono", selectedSpeed === speed.id && "text-primary")}>from ₣{speed.price.toFixed(2)}</p>
                         </div>
                     </label>
                 ))}
@@ -279,22 +355,28 @@ function ParcelPageContent() {
       </main>
 
       <div className="fixed bottom-0 left-0 right-0 w-full bg-card/90 backdrop-blur-lg border-t p-4 z-50 pb-[100px] md:pb-4">
-        <div className="flex justify-between items-center mb-4 max-w-md mx-auto">
-          <div>
-            <span className="text-xs text-muted-foreground uppercase tracking-wide font-medium">Total Estimate</span>
-            <span className="text-2xl font-bold font-mono block">₣{estimatedPrice.toFixed(2)}</span>
-          </div>
-          <div className="text-right">
-            <span className="text-xs text-muted-foreground block">Distance</span>
-            <span className="text-sm font-bold font-mono">{distance || '...'}</span>
-          </div>
-        </div>
-        <Button className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/30 flex items-center justify-between group transition-all transform active:scale-[0.98] max-w-md mx-auto">
-          <span className="text-base tracking-wide">CONFIRM REQUEST</span>
-          <div className="bg-white/20 p-1.5 rounded-full group-hover:bg-white/30 transition-colors">
-            <ArrowRight className="h-5 w-5" />
-          </div>
-        </Button>
+        {canConfirm ? (
+            <>
+            <div className="flex justify-between items-center mb-4 max-w-md mx-auto">
+              <div>
+                <span className="text-xs text-muted-foreground uppercase tracking-wide font-medium">Total Estimate</span>
+                <span className="text-2xl font-bold font-mono block">₣{estimatedPrice.toFixed(2)}</span>
+              </div>
+              <div className="text-right">
+                <span className="text-xs text-muted-foreground block">Time / Distance</span>
+                <span className="text-sm font-bold font-mono">{duration} / {distance}</span>
+              </div>
+            </div>
+            <Button onClick={handleConfirmRequest} disabled={isSubmitting} className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/30 flex items-center justify-between group transition-all transform active:scale-[0.98] max-w-md mx-auto">
+              <span className="text-base tracking-wide">{isSubmitting ? 'Requesting...' : 'CONFIRM REQUEST'}</span>
+              <div className="bg-white/20 p-1.5 rounded-full group-hover:bg-white/30 transition-colors">
+                <ArrowRight className="h-5 w-5" />
+              </div>
+            </Button>
+            </>
+        ) : (
+             <p className="text-center text-muted-foreground text-sm max-w-md mx-auto">Please fill in all details to get a price estimate.</p>
+        )}
       </div>
 
       <BottomNav />
