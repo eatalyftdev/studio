@@ -1,19 +1,18 @@
 
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
-import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
+import { doc, collection, query, orderBy, limit, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, HelpCircle, TrendingUp, Wallet, ArrowRight, Star } from 'lucide-react';
+import { ArrowLeft, HelpCircle, TrendingUp, Wallet, ArrowRight, Star, Bolt, Receipt, Car, Utensils, User } from 'lucide-react';
 import Link from 'next/link';
-import { format } from 'date-fns';
+import { format, isToday } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Order } from '@/lib/types';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
-
 
 type AgentProfile = {
   walletBalance: number;
@@ -22,12 +21,20 @@ type AgentProfile = {
   isVerified?: boolean;
 };
 
+type Payout = {
+    id: string;
+    amount: number;
+    status: 'Completed' | 'Pending' | 'Failed';
+};
+
 const TransactionRow = ({ tx }: { tx: Order }) => {
     
     const getIcon = (type: string) => {
         if(type?.includes('bonus')) return <Bolt className="h-5 w-5"/>;
         if(type?.includes('tip')) return <Star className="h-5 w-5"/>;
-        return <Receipt className="h-5 w-5"/>;
+        if (tx.orderType === 'food') return <Utensils className="h-5 w-5"/>;
+        if (tx.orderType === 'parcel') return <Receipt className="h-5 w-5"/>;
+        return <Wallet className="h-5 w-5"/>;
     }
 
     return (
@@ -37,7 +44,7 @@ const TransactionRow = ({ tx }: { tx: Order }) => {
                     {getIcon(tx.details?.type || 'delivery')}
                 </div>
                 <div className="flex flex-col">
-                    <p className="font-bold text-sm">{tx.details?.title || `Delivery #${tx.orderId.substring(0,6)}`}</p>
+                    <p className="font-bold text-sm capitalize">{tx.details?.title || `${tx.orderType} Delivery #${tx.orderId.substring(0,6)}`}</p>
                     <p className="text-xs text-gray-400">{tx.createdAt ? format(tx.createdAt.toDate(), 'PPP, p') : 'Just now'}</p>
                 </div>
             </div>
@@ -55,16 +62,59 @@ export default function AgentWalletPage() {
     if (!firestore || !user) return null;
     return doc(firestore, `agents/${user.uid}`);
   }, [firestore, user]);
-  
-  const transactionsQuery = useMemoFirebase(() => {
+
+  const ordersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, `agents/${user.uid}/orders`), orderBy('createdAt', 'desc'), limit(5));
-  }, [firestore, user]);
+    return query(collection(firestore, 'agents', user.uid, 'orders'), orderBy('createdAt', 'desc'));
+  }, [user, firestore]);
+  
+  const parcelsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, 'parcels'), where('agentId', '==', user.uid), where('status', '==', 'delivered'), orderBy('createdAt', 'desc'));
+  }, [user, firestore]);
+
+  const payoutsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, 'agents', user.uid, 'payouts'));
+  }, [user, firestore]);
 
   const { data: agentProfile, isLoading: isProfileLoading } = useDoc<AgentProfile>(agentRef);
-  const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Order>(transactionsQuery);
+  const { data: foodOrders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
+  const { data: parcelOrders, isLoading: areParcelsLoading } = useCollection<Order>(parcelsQuery);
+  const { data: payouts, isLoading: arePayoutsLoading } = useCollection<Payout>(payoutsQuery);
 
-  if (isUserLoading || isProfileLoading || areTransactionsLoading) {
+  const { availableForPayout, todaysEarnings } = useMemo(() => {
+    const validFoodOrders = foodOrders?.filter(o => o.id !== '_init' && o.status === 'delivered') || [];
+    const validParcelOrders = parcelOrders || [];
+
+    const totalRevenue = 
+      validFoodOrders.reduce((acc, order) => acc + order.totalAmount, 0) +
+      validParcelOrders.reduce((acc, parcel) => acc + parcel.totalAmount, 0);
+
+    const paidOut = payouts?.filter(p => p.status === 'Completed').reduce((acc, p) => acc + p.amount, 0) || 0;
+    
+    const todaysFood = validFoodOrders.filter(o => o.createdAt && isToday(o.createdAt.toDate()));
+    const todaysParcels = validParcelOrders.filter(p => p.createdAt && isToday(p.createdAt.toDate()));
+    const earningsToday = 
+        todaysFood.reduce((acc, order) => acc + order.totalAmount, 0) +
+        todaysParcels.reduce((acc, parcel) => acc + parcel.totalAmount, 0);
+
+    return {
+      availableForPayout: totalRevenue - paidOut,
+      todaysEarnings: earningsToday,
+    };
+  }, [foodOrders, parcelOrders, payouts]);
+  
+  const recentTransactions = useMemo(() => {
+    const combined = [
+        ...(foodOrders?.filter(o => o.status === 'delivered') || []),
+        ...(parcelOrders || [])
+    ];
+    return combined.sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime()).slice(0, 5);
+  }, [foodOrders, parcelOrders]);
+
+
+  if (isUserLoading || isProfileLoading || areOrdersLoading || areParcelsLoading || arePayoutsLoading) {
     return <LoadingSpinner />;
   }
 
@@ -72,8 +122,6 @@ export default function AgentWalletPage() {
     router.push('/login');
     return <LoadingSpinner />;
   }
-  
-  const filteredTransactions = transactions?.filter(tx => tx.id !== '_init') || [];
 
   return (
     <div className="relative flex h-full min-h-screen w-full max-w-md mx-auto flex-col overflow-hidden pb-20 bg-background-dark">
@@ -99,7 +147,7 @@ export default function AgentWalletPage() {
                 <p className="text-gray-400 text-sm font-medium leading-normal mb-1 flex items-center gap-2">
                     Available Balance
                 </p>
-                <h1 className="text-5xl font-bold leading-tight tracking-tighter mb-6 relative z-10">₣ {agentProfile?.walletBalance?.toFixed(2) || '0.00'}</h1>
+                <h1 className="text-5xl font-bold leading-tight tracking-tighter mb-6 relative z-10">₣ {availableForPayout.toFixed(2)}</h1>
                 <Button onClick={() => router.push('/agent/payouts')} className="group flex cursor-pointer items-center justify-center overflow-hidden rounded-xl h-12 px-8 bg-primary text-white text-base font-bold leading-normal tracking-wide shadow-lg shadow-primary/30 active:scale-95 transition-all duration-200 w-[200px]">
                     <span className="mr-2">Withdraw Funds</span>
                     <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5" />
@@ -115,7 +163,7 @@ export default function AgentWalletPage() {
                             </div>
                             <p className="text-gray-400 text-xs font-medium uppercase tracking-wider">Today</p>
                         </div>
-                        <p className="text-2xl font-bold tracking-tight">₣ 120.00</p>
+                        <p className="text-2xl font-bold tracking-tight">₣ {todaysEarnings.toFixed(2)}</p>
                     </div>
                     <div className="flex min-w-[140px] flex-1 flex-col gap-1 rounded-2xl p-4 bg-surface-dark border border-white/5 shadow-sm">
                          <div className="flex items-center gap-2 mb-2">
@@ -124,7 +172,7 @@ export default function AgentWalletPage() {
                             </div>
                             <p className="text-gray-400 text-xs font-medium uppercase tracking-wider">Pending</p>
                         </div>
-                        <p className="text-2xl font-bold tracking-tight">₣ 45.50</p>
+                        <p className="text-2xl font-bold tracking-tight">₣ 0.00</p>
                     </div>
                      <div className="flex min-w-[140px] flex-1 flex-col gap-1 rounded-2xl p-4 bg-surface-dark border border-white/5 shadow-sm">
                          <div className="flex items-center gap-2 mb-2">
@@ -133,7 +181,7 @@ export default function AgentWalletPage() {
                             </div>
                             <p className="text-gray-400 text-xs font-medium uppercase tracking-wider">Incentives</p>
                         </div>
-                        <p className="text-2xl font-bold tracking-tight">₣ 25.00</p>
+                        <p className="text-2xl font-bold tracking-tight">₣ 0.00</p>
                     </div>
                 </div>
             </div>
@@ -141,13 +189,13 @@ export default function AgentWalletPage() {
             <div className="flex flex-col flex-1 px-4">
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="text-lg font-bold">Recent Activity</h3>
-                    <Link href="#" className="text-primary text-sm font-semibold hover:underline">View All</Link>
+                    <Link href="/agent/payouts" className="text-primary text-sm font-semibold hover:underline">View All</Link>
                 </div>
                 <div className="flex flex-col gap-3">
-                     {areTransactionsLoading ? (
+                     {areOrdersLoading || areParcelsLoading ? (
                         <p className="text-center text-gray-400 py-4">Loading transactions...</p>
-                     ) : filteredTransactions.length > 0 ? (
-                        filteredTransactions.map(tx => <TransactionRow key={tx.id} tx={tx} />)
+                     ) : recentTransactions.length > 0 ? (
+                        recentTransactions.map(tx => <TransactionRow key={tx.id} tx={tx} />)
                      ) : (
                         <p className="text-center text-gray-400 py-8">No recent activity.</p>
                      )}

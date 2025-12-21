@@ -1,8 +1,9 @@
+
 'use client';
 
 import React, { useMemo } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
+import { collection, query, where } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { DollarSign, Banknote, ArrowRight, ArrowLeft } from 'lucide-react';
@@ -36,7 +37,12 @@ export default function AgentPayoutsPage() {
 
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'agents', user.uid, 'orders'));
+        return query(collection(firestore, 'agents', user.uid, 'orders'), where('status', '==', 'delivered'));
+    }, [user, firestore]);
+    
+    const parcelsQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(collection(firestore, 'parcels'), where('agentId', '==', user.uid), where('status', '==', 'delivered'));
     }, [user, firestore]);
 
     const payoutsQuery = useMemoFirebase(() => {
@@ -44,15 +50,16 @@ export default function AgentPayoutsPage() {
         return query(collection(firestore, 'agents', user.uid, 'payouts'));
     }, [user, firestore]);
 
-    const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
+    const { data: foodOrders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
+    const { data: parcelOrders, isLoading: areParcelsLoading } = useCollection<Order>(parcelsQuery);
     const { data: payouts, isLoading: arePayoutsLoading } = useCollection<Payout>(payoutsQuery);
     
     const { totalRevenue, totalPaidOut, availableForPayout } = useMemo(() => {
-        const validOrders = orders?.filter(o => o.id !== '_init' && o.status === 'delivered') || [];
-        const revenue = validOrders.reduce((acc, order) => acc + order.totalAmount, 0);
+        const foodRevenue = foodOrders?.filter(o => o.id !== '_init').reduce((acc, order) => acc + order.totalAmount, 0) || 0;
+        const parcelRevenue = parcelOrders?.reduce((acc, parcel) => acc + parcel.totalAmount, 0) || 0;
+        const revenue = foodRevenue + parcelRevenue;
 
-        const validPayouts = payouts?.filter(p => p.id !== '_init' && p.status === 'Completed') || [];
-        const paidOut = validPayouts.reduce((acc, payout) => acc + payout.amount, 0);
+        const paidOut = payouts?.filter(p => p.id !== '_init' && p.status === 'Completed').reduce((acc, payout) => acc + payout.amount, 0) || 0;
 
         const available = revenue - paidOut;
 
@@ -61,9 +68,9 @@ export default function AgentPayoutsPage() {
             totalPaidOut: paidOut,
             availableForPayout: available > 0 ? available : 0,
         };
-    }, [orders, payouts]);
+    }, [foodOrders, parcelOrders, payouts]);
 
-    if (isUserLoading || areOrdersLoading || arePayoutsLoading) {
+    if (isUserLoading || areOrdersLoading || arePayoutsLoading || areParcelsLoading) {
         return <LoadingSpinner />;
     }
     
