@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { usePathname, useRouter, notFound } from 'next/navigation';
 import { Home, Wallet, History, Settings, QrCode, User as UserIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { ReactNode, useState, useEffect } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
+import { useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
+import { ReactNode, useState, useEffect, createContext, useContext } from 'react';
+import { collection, doc, getDoc, query, where } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 
 const navItems = [
@@ -16,6 +16,22 @@ const navItems = [
   { href: '/agent/history', label: 'History', icon: History },
   { href: '/agent/profile', label: 'Profile', icon: UserIcon },
 ];
+
+interface AgentLayoutContextType {
+  parcelRequests: any[];
+  areParcelRequestsLoading: boolean;
+}
+
+const AgentLayoutContext = createContext<AgentLayoutContextType | undefined>(undefined);
+
+export const useAgentLayout = () => {
+  const context = useContext(AgentLayoutContext);
+  if (!context) {
+    throw new Error('useAgentLayout must be used within an AgentLayout');
+  }
+  return context;
+};
+
 
 export default function AgentLayout({
   children,
@@ -30,6 +46,24 @@ export default function AgentLayout({
     const [isAgent, setIsAgent] = useState(false);
 
     const isAuthPage = pathname === '/agent/login' || pathname === '/signup/delivery';
+    
+    // Fetch agent profile to check status
+    const agentProfileRef = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return doc(firestore, 'agents', user.uid);
+    }, [firestore, user]);
+    const { data: agentProfile } = useDoc(agentProfileRef);
+
+    // Fetch pending parcels here
+    const parcelRequestQuery = useMemoFirebase(() => {
+        if (!firestore || agentProfile?.status !== 'online') return null;
+        return query(
+            collection(firestore, 'parcels'),
+            where('status', '==', 'requested'),
+        );
+    }, [firestore, agentProfile?.status]);
+
+    const { data: parcelRequests, isLoading: areParcelRequestsLoading } = useCollection(parcelRequestQuery);
 
     useEffect(() => {
         if (isUserLoading) return;
@@ -73,34 +107,43 @@ export default function AgentLayout({
     const showNav = !isAuthPage;
 
   return (
-    <div>
-      <main>{children}</main>
-       {showNav && (
-        <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background-dark/95 backdrop-blur-lg border-t border-white/5 max-w-md mx-auto">
-            <div className="flex items-center justify-around h-20 pb-2">
-            {navItems.map((item) => {
-                const isActive = item.isCentral ? false : pathname.startsWith(item.href);
-                
-                if (item.isCentral) {
-                    return (
-                        <Link key={item.label} href={item.href} className="-mt-8">
-                             <div className="flex items-center justify-center size-14 rounded-full bg-primary text-white shadow-lg shadow-primary/40 hover:scale-105 transition-transform">
-                                <item.icon className="text-[28px]" />
-                             </div>
-                        </Link>
-                    )
-                }
+    <AgentLayoutContext.Provider value={{ parcelRequests: parcelRequests || [], areParcelRequestsLoading }}>
+      <div>
+        <main>{children}</main>
+        {showNav && (
+          <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background-dark/95 backdrop-blur-lg border-t border-white/5 max-w-md mx-auto">
+              <div className="flex items-center justify-around h-20 pb-2">
+              {navItems.map((item) => {
+                  const isActive = item.isCentral ? false : pathname.startsWith(item.href);
+                  
+                  if (item.isCentral) {
+                      return (
+                          <Link key={item.label} href={item.href} className="-mt-8">
+                              <div className="flex items-center justify-center size-14 rounded-full bg-primary text-white shadow-lg shadow-primary/40 hover:scale-105 transition-transform">
+                                  <item.icon className="text-[28px]" />
+                              </div>
+                          </Link>
+                      )
+                  }
 
-                return (
-                    <Link key={item.label} href={item.href} className={cn("flex flex-col items-center justify-center gap-1 w-16 group transition-colors", isActive ? "text-primary" : "text-white/40 hover:text-white")}>
-                        <item.icon className={cn("transition-transform group-hover:scale-110", isActive && "fill-current")} />
-                        <span className="text-[10px] font-medium">{item.label}</span>
-                    </Link>
-                );
-            })}
-            </div>
-        </nav>
-      )}
-    </div>
+                  const showBadge = item.href === '/agent/dashboard' && (parcelRequests?.length ?? 0) > 0;
+
+                  return (
+                      <Link key={item.label} href={item.href} className={cn("flex flex-col items-center justify-center gap-1 w-16 group transition-colors relative", isActive ? "text-primary" : "text-white/40 hover:text-white")}>
+                          {showBadge && (
+                              <span className="absolute top-2 right-3 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
+                                  {parcelRequests?.length}
+                              </span>
+                          )}
+                          <item.icon className={cn("transition-transform group-hover:scale-110", isActive && "fill-current")} />
+                          <span className="text-[10px] font-medium">{item.label}</span>
+                      </Link>
+                  );
+              })}
+              </div>
+          </nav>
+        )}
+      </div>
+    </AgentLayoutContext.Provider>
   );
 }

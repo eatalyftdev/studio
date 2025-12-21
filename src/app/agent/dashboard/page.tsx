@@ -45,6 +45,7 @@ import { useEffect, useState, useMemo, useRef } from 'react';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Order } from '@/lib/types';
 import { isToday } from 'date-fns';
+import { useAgentLayout } from '../layout';
 
 const agentPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const pizzaImage = PlaceHolderImages.find(p => p.id === 'item-3b');
@@ -85,6 +86,7 @@ export default function AgentDashboardPage() {
     const [isAgent, setIsAgent] = useState<boolean | null>(null);
     const [incomingRequests, setIncomingRequests] = useState<DeliveryRequest[]>([]);
     const notificationSoundRef = useRef<HTMLAudioElement>(null);
+    const { parcelRequests, areParcelRequestsLoading } = useAgentLayout();
 
 
     const agentProfileRef = useMemoFirebase(() => {
@@ -110,15 +112,6 @@ export default function AgentDashboardPage() {
     const { data: deliveredOrders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
     const { data: deliveredParcels, isLoading: areParcelsLoading } = useCollection<DeliveryRequest>(deliveredParcelsQuery);
     
-    const parcelRequestQuery = useMemoFirebase(() => {
-        if (!firestore || !user || agent?.status !== 'online') return null;
-        return query(
-            collection(firestore, 'parcels'),
-            where('status', '==', 'requested'),
-        );
-    }, [firestore, user, agent?.status]);
-
-    const { data: parcelRequests, isLoading: areParcelRequestsLoading } = useCollection<DeliveryRequest>(parcelRequestQuery);
 
     useEffect(() => {
         const fetchRequestDetails = async () => {
