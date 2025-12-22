@@ -82,23 +82,6 @@ export default function HeroSection() {
         <p className="max-w-[700px] mx-auto mt-4 text-lg md:text-xl text-neutral-200 font-body">
           Your world of convenience in a single tap. Rides, food, deliveries, and more—all unified.
         </p>
-        
-        <form onSubmit={handleTrackParcel} className="mt-8 w-full max-w-lg">
-          <div className="group relative">
-              <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary" />
-              <Input
-                  className="h-14 w-full rounded-full border-2 border-white/20 bg-black/30 pl-12 pr-32 shadow-lg text-white font-mono uppercase placeholder:normal-case placeholder:font-sans"
-                  placeholder="Track your parcel..."
-                  value={trackingId}
-                  onChange={(e) => setTrackingId(e.target.value)}
-              />
-              <div className="absolute inset-y-0 right-2 flex items-center">
-                  <Button type="submit" disabled={isSearching} className="rounded-full h-11 w-24 text-base font-bold">
-                     {isSearching ? '...' : 'Track'}
-                  </Button>
-              </div>
-          </div>
-        </form>
 
         <div className="mt-8 flex flex-col sm:flex-row gap-4">
           <Button asChild size="lg" className="text-lg">
