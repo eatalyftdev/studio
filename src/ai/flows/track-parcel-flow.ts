@@ -53,7 +53,7 @@ const trackParcelFlow = ai.defineFlow(
 
     try {
       const parcelsRef = db.collection('parcels');
-      // Case-insensitive search might be needed in a real app, but for now we do exact match.
+      // Tracking IDs are stored in uppercase. Ensure the search is case-insensitive.
       const q = parcelsRef.where('trackingId', '==', trackingId.toUpperCase()).limit(1);
       const querySnapshot = await q.get();
 

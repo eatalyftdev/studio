@@ -24,9 +24,11 @@ export default function TrackOrderPage() {
 
     setIsSearching(true);
     try {
+      // Call the secure backend flow to find the parcel
       const result = await findParcelByTrackingId({ trackingId });
 
       if (result.parcelId) {
+        // If found, redirect to the public tracking page with the document ID
         router.push(`/track/${result.parcelId}`);
       } else {
         toast({
