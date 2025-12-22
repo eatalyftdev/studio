@@ -64,7 +64,7 @@ export default function Footer() {
           <Link href="/cookie-policy" className="text-sm hover:text-primary" prefetch={false}>
             {t('footer_cookie')}
           </Link>
-           <Link href="/" className="text-sm hover:text-primary" prefetch={false}>
+           <Link href="/track" className="text-sm hover:text-primary" prefetch={false}>
             Track Your Order
           </Link>
         </div>
