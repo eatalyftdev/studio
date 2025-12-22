@@ -10,9 +10,8 @@ import Link from "next/link";
 import { Badge } from "../ui/badge";
 import { Input } from "../ui/input";
 import { Search } from "lucide-react";
-import { useFirestore } from "@/firebase";
-import { collection, query, where, getDocs, limit } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
+import { findParcelByTrackingId } from "@/ai/flows/track-parcel-flow";
 
 
 export default function HeroSection() {
@@ -20,22 +19,18 @@ export default function HeroSection() {
   const [trackingId, setTrackingId] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const router = useRouter();
-  const firestore = useFirestore();
   const { toast } = useToast();
 
   const handleTrackParcel = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!trackingId.trim() || !firestore) return;
+    if (!trackingId.trim()) return;
 
     setIsSearching(true);
     try {
-      const parcelsRef = collection(firestore, 'parcels');
-      const q = query(parcelsRef, where('trackingId', '==', trackingId.toUpperCase()), limit(1));
-      const querySnapshot = await getDocs(q);
+      const result = await findParcelByTrackingId({ trackingId });
 
-      if (!querySnapshot.empty) {
-        const parcelDoc = querySnapshot.docs[0];
-        router.push(`/track/${parcelDoc.id}`);
+      if (result.parcelId) {
+        router.push(`/track/${result.parcelId}`);
       } else {
         toast({
           variant: 'destructive',
@@ -82,15 +77,29 @@ export default function HeroSection() {
         <p className="max-w-[700px] mx-auto mt-4 text-lg md:text-xl text-neutral-200 font-body">
           Your world of convenience in a single tap. Rides, food, deliveries, and more—all unified.
         </p>
+        
+        <form onSubmit={handleTrackParcel} className="mt-8 w-full max-w-md">
+          <div className="group relative">
+            <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary" />
+            <Input
+              className="h-14 w-full rounded-full border-2 border-transparent bg-background/50 pl-12 pr-32 font-mono text-sm uppercase tracking-widest shadow-lg backdrop-blur-md transition-colors focus:border-primary/50 focus:bg-background/70"
+              placeholder="Track Your Parcel..."
+              value={trackingId}
+              onChange={(e) => setTrackingId(e.target.value)}
+              disabled={isSearching}
+            />
+            <div className="absolute inset-y-0 right-2 flex items-center">
+              <Button
+                type="submit"
+                className="rounded-full shadow-md"
+                disabled={isSearching || !trackingId.trim()}
+              >
+                {isSearching ? "Searching..." : "Track"}
+              </Button>
+            </div>
+          </div>
+        </form>
 
-        <div className="mt-8 flex flex-col sm:flex-row gap-4">
-          <Button asChild size="lg" className="text-lg">
-            <Link href="#download">Download App</Link>
-          </Button>
-          <Button asChild variant="secondary" size="lg" className="text-lg">
-            <Link href="#services">Explore Services</Link>
-          </Button>
-        </div>
       </div>
     </section>
   );
