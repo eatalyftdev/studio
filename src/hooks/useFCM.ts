@@ -37,6 +37,14 @@ export const useFCM = () => {
 
   useEffect(() => {
     const retrieveToken = async () => {
+      const VAPID_KEY = process.env.NEXT_PUBLIC_FCM_VAPID_KEY;
+
+      if (!VAPID_KEY || VAPID_KEY === "...") {
+          console.error("VAPID key is missing from environment variables (NEXT_PUBLIC_FCM_VAPID_KEY). Push notifications will be disabled.");
+          setError("VAPID key is missing.");
+          return;
+      }
+      
       // Check for all requirements before proceeding
       if (typeof window !== 'undefined' && 
           firebaseApp && 
@@ -51,12 +59,7 @@ export const useFCM = () => {
 
           if (currentPermission === 'granted') {
             const messaging = getMessaging(firebaseApp);
-            const VAPID_KEY = process.env.NEXT_PUBLIC_FCM_VAPID_KEY;
-
-            if (!VAPID_KEY) {
-              throw new Error("VAPID key is missing from environment variables (NEXT_PUBLIC_FCM_VAPID_KEY).");
-            }
-
+            
             const currentToken = await getToken(messaging, { vapidKey: VAPID_KEY });
             
             if (currentToken) {
@@ -104,5 +107,3 @@ export const useFCM = () => {
 
   return { fcmToken, notificationPermission, error };
 };
-
-    
