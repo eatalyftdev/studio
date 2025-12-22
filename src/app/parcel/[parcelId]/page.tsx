@@ -7,10 +7,11 @@ import { useDoc, useFirestore, useUser } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Share, Link as LinkIcon } from 'lucide-react';
+import { ArrowLeft, Share, Link as LinkIcon, HelpCircle } from 'lucide-react';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import Link from 'next/link';
 
 type Parcel = {
   id: string;
@@ -363,7 +364,7 @@ export default function ParcelTrackingPage() {
             <div className="flex gap-3 max-w-lg mx-auto">
                 <Button asChild variant="outline" className="flex-1 h-12 rounded-xl border-white/10 bg-transparent text-white font-medium hover:bg-white/5 transition-colors flex items-center justify-center gap-2">
                     <Link href="/contact">
-                      <span className="material-symbols-outlined text-[20px]">help</span>
+                      <HelpCircle className="h-5 w-5"/>
                       Support
                     </Link>
                 </Button>
