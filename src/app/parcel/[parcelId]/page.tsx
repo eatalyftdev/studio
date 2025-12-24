@@ -130,7 +130,7 @@ function ParcelTrackingMap({ parcel, agent }: { parcel: Parcel, agent: Agent | n
     );
 }
 
-export default function ParcelTrackingPage() {
+function ParcelTrackingPageContent() {
   const router = useRouter();
   const params = useParams();
   const parcelId = params.parcelId as string;
@@ -141,13 +141,6 @@ export default function ParcelTrackingPage() {
   const [parcel, setParcel] = useState<Parcel | null>(null);
   const [agent, setAgent] = useState<Agent | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-
-  const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-
-  const { isLoaded, loadError } = useLoadScript({
-    googleMapsApiKey: googleMapsApiKey || '',
-    libraries,
-  });
 
   useEffect(() => {
     if (!firestore || !parcelId) return;
@@ -259,9 +252,7 @@ export default function ParcelTrackingPage() {
         </header>
 
         <div className="relative w-full h-[45vh] mt-0">
-             {isLoaded ? (
-                <ParcelTrackingMap parcel={parcel} agent={agent} />
-             ) : <div className="bg-black w-full h-full flex items-center justify-center">Loading Map...</div> }
+            <ParcelTrackingMap parcel={parcel} agent={agent} />
             <div className="absolute bottom-0 left-0 w-full h-24 bg-gradient-to-t from-background-dark to-transparent z-10"></div>
         </div>
 
@@ -372,4 +363,18 @@ export default function ParcelTrackingPage() {
         </div>
     </div>
   );
+}
+
+export default function ParcelTrackingPage() {
+    const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+
+    const { isLoaded, loadError } = useLoadScript({
+        googleMapsApiKey: googleMapsApiKey || '',
+        libraries,
+    });
+
+    if (loadError) return <div className="text-center p-4">Error loading map</div>;
+    if (!isLoaded) return <LoadingSpinner />;
+
+    return <ParcelTrackingPageContent />;
 }
