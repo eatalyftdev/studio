@@ -8,3 +8,4 @@ import './flows/new-ride-flow';
 import './flows/ride-status-flow';
 import './flows/new-delivery-flow';
 import './flows/track-parcel-flow';
+import './flows/auto-assign-flow';

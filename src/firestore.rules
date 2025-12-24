@@ -43,7 +43,8 @@ service cloud.firestore {
     }
     
     match /agents/{agentId} {
-      allow read, update: if isOwner(agentId) || isAdmin();
+      allow read: if true;
+      allow update: if isOwner(agentId) || isAdmin();
       allow create: if request.auth.uid == agentId || isAdmin();
     }
     
@@ -61,60 +62,22 @@ service cloud.firestore {
     }
     
     match /parcels/{parcelId} {
-
-      /* =========================
-         CREATE
-         ========================= */
-    
-      // User creates a parcel request
-      allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == "requested"
-        && request.resource.data.agentId == null;
-    
-      /* =========================
-         READ (document-level)
-         ========================= */
-    
-      // Allow anyone to get a parcel if they have the direct link (ID) for public tracking
+      // Public can get for tracking
       allow get: if true;
-    
-      /* =========================
-         LIST (query permission)
-         ========================= */
-    
-      // Agents are allowed to run parcel queries to find jobs
+      
+      // Agents can list requested parcels
       allow list: if isSignedIn()
         && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
-    
-      /* =========================
-         UPDATE
-         ========================= */
-    
-      // Agent accepts a parcel
-      allow update: if isSignedIn()
-        && exists(/databases/$(database)/documents/agents/$(request.auth.uid))
-        && resource.data.status == "requested"
-        && resource.data.agentId == null
-        && request.resource.data.agentId == request.auth.uid
-        && request.resource.data.status == "pickup";
-    
-      // User cancels before pickup
-      allow update: if isSignedIn()
-        && resource.data.userId == request.auth.uid
-        && resource.data.status == "requested"
-        && request.resource.data.status == "cancelled";
 
-      // Agent updates status during delivery
-       allow update: if isSignedIn()
-        && resource.data.agentId == request.auth.uid
-        && request.resource.data.status in ["in_transit", "delivered"];
-    
-      /* =========================
-         ADMIN
-         ========================= */
-    
-      allow update, delete: if isAdmin();
+      // User creates their own parcel
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid;
+
+      // System (via flow) or Agent or Admin can update
+      allow update: if isAdmin() 
+        || (exists(/databases/$(database)/documents/agents/$(request.auth.uid)) && resource.data.agentId == null) // Agent accepting
+        || (resource.data.agentId != null && isOwner(resource.data.agentId)) // Agent updating their own parcel
+        || isOwner(resource.data.userId); // User cancelling
     }
     
     match /rides/{rideId} {

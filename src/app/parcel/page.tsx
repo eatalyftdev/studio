@@ -18,6 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Textarea } from '@/components/ui/textarea';
+import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 
 const packageSizes = [
     { id: 'small', label: 'Small', description: 'Docs', icon: Mail },
@@ -206,19 +207,29 @@ function ParcelPageContent() {
         deliverySpeed: selectedSpeed,
         price: estimatedPrice,
         status: 'requested',
-        agentId: null, // Explicitly set agentId to null
+        agentId: null,
         createdAt: serverTimestamp(),
         itemName: itemName,
         itemDescription: itemDescription,
+        autoAssign: { attempted: false, attemptedAt: null },
     };
 
     try {
-        setDocumentNonBlocking(newParcelRef, parcelData, {});
+        await setDocumentNonBlocking(newParcelRef, parcelData, {});
+        
         toast({
             title: "Request Sent!",
-            description: `Your parcel delivery has been requested. Tracking ID: ${trackingId}`,
+            description: `Your parcel delivery has been requested. We are finding a courier now.`,
         });
+
+        // Trigger auto-assignment in the background
+        autoAssignParcel({ parcelId: newParcelRef.id }).catch(error => {
+            console.error("Auto-assignment failed to trigger:", error);
+            // Optionally, update the parcel doc to reflect the trigger failure
+        });
+        
         router.push(`/parcel/${newParcelRef.id}`);
+
     } catch (error) {
         console.error("Error creating parcel request:", error);
         toast({
@@ -423,6 +434,7 @@ function ParcelPageContent() {
   );
 }
 
+const libraries: ('places')[] = ['places'];
 export default function ParcelPage() {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     const { isLoaded, loadError } = useLoadScript({
@@ -452,6 +464,7 @@ export default function ParcelPage() {
   
     return <ParcelPageContent />;
 }
+
 
 
 
