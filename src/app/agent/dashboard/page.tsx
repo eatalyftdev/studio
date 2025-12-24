@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -70,7 +69,7 @@ type DeliveryRequest = {
     price: number;
     userName?: string;
     userPhoto?: string;
-    status: 'requested' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
+    status: 'requested' | 'pickup' | 'in_transit' | 'delivered' | 'cancelled';
     orderType: 'parcel' | 'food';
     createdAt: {
         toDate: () => Date;
@@ -198,12 +197,20 @@ export default function AgentDashboardPage() {
 
         try {
             const batch = writeBatch(firestore);
-            batch.update(requestRef, { agentId: user.uid, status: 'pickup' });
+            batch.update(requestRef, { 
+                agentId: user.uid, 
+                status: 'pickup',
+                acceptedAt: serverTimestamp(),
+            });
             batch.update(agentProfileRef, { isAvailable: false });
             await batch.commit();
 
             toast({ title: 'Delivery Accepted!', description: "Please proceed to the pickup location."});
             setIncomingRequests(prev => prev.filter(r => r.id !== request.id));
+            
+            // Redirect to a unified active task page
+            router.push(`/agent/delivery/${request.id}`);
+
         } catch (error) {
             console.error("Error accepting request:", error);
             toast({ title: "Error", description: "Could not accept the request.", variant: 'destructive'});
