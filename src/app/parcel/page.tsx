@@ -434,7 +434,6 @@ function ParcelPageContent() {
   );
 }
 
-const libraries: ('places')[] = ['places'];
 export default function ParcelPage() {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     const { isLoaded, loadError } = useLoadScript({
@@ -464,6 +463,7 @@ export default function ParcelPage() {
   
     return <ParcelPageContent />;
 }
+
 
 
 
