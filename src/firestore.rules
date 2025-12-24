@@ -76,7 +76,7 @@ service cloud.firestore {
          READ (document-level)
          ========================= */
     
-      // Allow anyone to get a parcel if they have the direct link (ID)
+      // Allow anyone to get a parcel if they have the direct link (ID) for public tracking
       allow get: if true;
     
       /* =========================
@@ -104,12 +104,17 @@ service cloud.firestore {
         && resource.data.userId == request.auth.uid
         && resource.data.status == "requested"
         && request.resource.data.status == "cancelled";
+
+      // Agent updates status during delivery
+       allow update: if isSignedIn()
+        && resource.data.agentId == request.auth.uid
+        && request.resource.data.status in ["in_transit", "delivered"];
     
       /* =========================
          ADMIN
          ========================= */
     
-      allow read, update, delete: if isAdmin();
+      allow update, delete: if isAdmin();
     }
     
     match /rides/{rideId} {
@@ -133,8 +138,14 @@ service cloud.firestore {
         && isOwner(resource.data.userId)
         && resource.data.status in ["searching", "matched"]
         && request.resource.data.status == "cancelled";
+        
+      // DRIVER can accept a ride.
+       allow update: if isSignedIn()
+        && resource.data.driverId == null
+        && request.resource.data.driverId == request.auth.uid
+        && request.resource.data.status == "matched";
 
-      // DRIVER can accept / update ride after assignment
+      // DRIVER can update the status of their assigned ride.
       allow update: if isSignedIn()
         && isOwner(resource.data.driverId)
         && request.resource.data.status in [

@@ -58,12 +58,13 @@ export default function AgentLayout({
 
     // Fetch pending parcels here
     const parcelRequestQuery = useMemoFirebase(() => {
-        if (!firestore || agentProfile?.status !== 'online') return null;
+        if (!firestore || agentProfile?.status !== 'online' || !agentProfile?.isAvailable) return null;
         return query(
             collection(firestore, 'parcels'),
             where('status', '==', 'requested'),
+            where('agentId', '==', null)
         );
-    }, [firestore, agentProfile?.status]);
+    }, [firestore, agentProfile?.status, agentProfile?.isAvailable]);
 
     const { data: parcelRequests, isLoading: areParcelRequestsLoading } = useCollection(parcelRequestQuery);
 
