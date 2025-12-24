@@ -21,8 +21,9 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() &&
-        exists(/databases/$(database)/documents/system/admins/$(request.auth.uid));
+      // In a real app, this should check a custom claim or a specific admin collection.
+      // For this demo, we check the /system/admins collection.
+      return isSignedIn() && exists(/databases/$(database)/documents/system/admins/$(request.auth.uid));
     }
 
     /* =====================================================
@@ -75,7 +76,7 @@ service cloud.firestore {
 
       // System (via flow) or Agent or Admin can update
       allow update: if isAdmin() 
-        || (exists(/databases/$(database)/documents/agents/$(request.auth.uid)) && resource.data.agentId == null) // Agent accepting
+        || (exists(/databases/$(database)/documents/agents/$(request.auth.uid)) && resource.data.status == 'requested')
         || (resource.data.agentId != null && isOwner(resource.data.agentId)) // Agent updating their own parcel
         || isOwner(resource.data.userId); // User cancelling
     }
@@ -140,6 +141,21 @@ service cloud.firestore {
      match /chats/{chatId}/messages/{messageId} {
        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.participants[request.auth.uid] != null;
      }
+
+    /* =====================================================
+      SYSTEM & ADMIN RULES
+    ===================================================== */
+    
+    // Admins can read/write their own document in the /admins collection
+    match /admins/{adminId} {
+      allow read, write: if isOwner(adminId) || isAdmin();
+    }
+
+    // Admins have full access to system-level settings and data
+    match /system/{path=**} {
+      allow read, write: if isAdmin();
+    }
+
 
     /* =====================================================
        DENY ALL ELSE (Fallback)
