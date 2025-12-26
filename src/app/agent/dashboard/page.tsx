@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -36,7 +37,7 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc, getDoc, serverTimestamp, collection, query, where, Timestamp, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, collection, query, where, Timestamp, runTransaction } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -206,30 +207,44 @@ export default function AgentDashboardPage() {
     };
     
     const handleAcceptRequest = async (request: DeliveryRequest) => {
-        if (!request || !firestore || !user || !agentProfileRef) return;
-        
-        const collectionName = request.orderType === 'parcel' ? 'parcels' : 'food_orders';
-        const requestRef = doc(firestore, collectionName, request.id);
-
+        if (!firestore || !user || !agentProfileRef) return
+      
+        const parcelRef = doc(firestore, 'parcels', request.id)
+        const agentRef = doc(firestore, 'agents', user.uid)
+      
         try {
-            const batch = writeBatch(firestore);
-            batch.update(requestRef, { 
-                agentId: user.uid, 
-                status: 'pickup',
-                acceptedAt: serverTimestamp(),
-            });
-            batch.update(agentProfileRef, { isAvailable: false });
-            await batch.commit();
-
-            toast({ title: 'Delivery Accepted!', description: "Please proceed to the pickup location."});
-            setIncomingRequests(prev => prev.filter(r => r.id !== request.id));
-            
-            // Redirect to a unified active task page
-            router.push(`/agent/delivery/${request.id}`);
-
-        } catch (error) {
-            console.error("Error accepting request:", error);
-            toast({ title: "Error", description: "Could not accept the request.", variant: 'destructive'});
+          await runTransaction(firestore, async (tx) => {
+            const parcelSnap = await tx.get(parcelRef)
+            const agentSnap = await tx.get(agentRef)
+      
+            if (!parcelSnap.exists()) throw 'Parcel not found'
+            if (parcelSnap.data().status !== 'requested') throw 'Already taken'
+            if (parcelSnap.data().agentId !== null) throw 'Already assigned'
+            if (!agentSnap.data()?.isAvailable) throw 'Agent unavailable'
+      
+            tx.update(parcelRef, {
+              agentId: user.uid,
+              status: 'pickup',
+              acceptedAt: serverTimestamp()
+            })
+      
+            tx.update(agentRef, {
+              isAvailable: false,
+              activeParcelId: request.id
+            })
+          })
+      
+          toast({ title: 'Delivery Accepted' })
+          router.push(`/agent/delivery/${request.id}`)
+      
+        } catch (e) {
+          toast({
+            title: 'Request Taken',
+            description: 'Another agent already accepted this delivery',
+            variant: 'destructive'
+          })
+          // Remove the stale request from the local state
+          setIncomingRequests(prev => prev.filter(r => r.id !== request.id));
         }
     }
     
