@@ -267,10 +267,10 @@ export default function DriverDashboardPage() {
           </div>
         </div>
         <div className="flex items-center justify-end">
-          <button className="flex items-center justify-center rounded-full size-10 bg-surface-highlight hover:bg-surface-highlight/80 transition-colors text-white relative">
+          <Link href="/notifications" className="flex items-center justify-center rounded-full size-10 bg-surface-highlight hover:bg-surface-highlight/80 transition-colors text-white relative">
             <Bell />
             <span className="absolute top-2 right-2 size-2 bg-primary rounded-full"></span>
-          </button>
+          </Link>
         </div>
       </header>
 

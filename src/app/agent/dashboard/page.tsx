@@ -45,6 +45,7 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Order } from '@/lib/types';
 import { isToday } from 'date-fns';
 import { useAgentLayout } from '../layout';
+import Link from 'next/link';
 
 const agentPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const pizzaImage = PlaceHolderImages.find(p => p.id === 'item-3b');
@@ -248,10 +249,10 @@ export default function AgentDashboardPage() {
             </h2>
           </div>
         </div>
-        <button className="flex items-center justify-center size-10 rounded-full bg-surface-dark/50 hover:bg-surface-highlight transition-colors text-white relative">
+        <Link href="/notifications" className="flex items-center justify-center size-10 rounded-full bg-surface-dark/50 hover:bg-surface-highlight transition-colors text-white relative">
             <Bell className="text-[22px]" />
             <span className="absolute top-2 right-2.5 size-2 bg-primary rounded-full"></span>
-        </button>
+        </Link>
       </header>
 
       <main className="flex-1 space-y-2">

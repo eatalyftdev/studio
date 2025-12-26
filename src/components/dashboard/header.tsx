@@ -5,6 +5,8 @@ import { User } from "firebase/auth";
 import { Bell, MapPin } from "lucide-react";
 import { useGeolocation } from "@/hooks/use-geolocation";
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Button } from "../ui/button";
 
 type DashboardHeaderProps = {
   user: User;
@@ -65,10 +67,12 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
             )}
           </div>
         </div>
-        <button className="relative flex items-center justify-center rounded-full size-10 bg-secondary text-foreground hover:bg-muted transition-colors">
-          <Bell className="h-6 w-6" />
-          <span className="absolute top-2 right-2.5 size-2 bg-primary rounded-full animate-pulse"></span>
-        </button>
+        <Button asChild variant="ghost" className="relative flex items-center justify-center rounded-full size-10 bg-secondary text-foreground hover:bg-muted transition-colors">
+          <Link href="/notifications">
+            <Bell className="h-6 w-6" />
+            <span className="absolute top-2 right-2.5 size-2 bg-primary rounded-full animate-pulse"></span>
+          </Link>
+        </Button>
       </div>
     </header>
   );

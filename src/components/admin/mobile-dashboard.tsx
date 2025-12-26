@@ -47,6 +47,7 @@ import {
   ChartTooltipContent,
   ChartConfig,
 } from '@/components/ui/chart';
+import Link from 'next/link';
 
 type Ride = {
   id: string;
@@ -218,10 +219,10 @@ const MobileAdminDashboard = () => {
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
-                    <button className="relative flex items-center justify-center size-9 rounded-full hover:bg-white/10 active:scale-95 transition-all text-white">
+                    <Link href="/notifications" className="relative flex items-center justify-center size-9 rounded-full hover:bg-white/10 active:scale-95 transition-all text-white">
                         <Bell className="text-[22px]" />
                         <span className="absolute top-2 right-2.5 size-2 rounded-full bg-primary ring-2 ring-background animate-pulse"></span>
-                    </button>
+                    </Link>
                     <div className="size-9 rounded-full overflow-hidden border-2 border-card-border shadow-md">
                         <Avatar>
                             <AvatarImage src={user?.photoURL || ''} />
