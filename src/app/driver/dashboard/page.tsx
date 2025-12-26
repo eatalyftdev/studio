@@ -76,6 +76,8 @@ export default function DriverDashboardPage() {
     const [isDriver, setIsDriver] = React.useState<boolean | null>(null);
     const [incomingRide, setIncomingRide] = useState<Ride | null>(null);
     const notificationSoundRef = useRef<HTMLAudioElement>(null);
+    const onlineSoundRef = useRef<HTMLAudioElement>(null);
+    const offlineSoundRef = useRef<HTMLAudioElement>(null);
 
     const driverProfileRef = useMemoFirebase(() => {
         if (!firestore || !user) return null;
@@ -197,6 +199,11 @@ export default function DriverDashboardPage() {
     const handleStatusChange = (isOnline: boolean) => {
         if (!driverProfileRef) return;
         const newStatus = isOnline ? 'online' : 'offline';
+        if (isOnline) {
+            onlineSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
+        } else {
+            offlineSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
+        }
         setDocumentNonBlocking(driverProfileRef, { status: newStatus, isAvailable: newStatus === 'online', lastSeen: serverTimestamp() }, { merge: true });
         toast({
             title: `You are now ${newStatus}`,
@@ -252,6 +259,8 @@ export default function DriverDashboardPage() {
   return (
     <div className="relative flex min-h-screen w-full flex-col pb-24">
       <audio ref={notificationSoundRef} src="/notification.mp3" preload="auto"></audio>
+      <audio ref={onlineSoundRef} src="/online.mp3" preload="auto"></audio>
+      <audio ref={offlineSoundRef} src="/offline.mp3" preload="auto"></audio>
       <header className="sticky top-0 z-20 flex items-center bg-background-dark p-4 pb-2 justify-between border-b border-surface-highlight/20 backdrop-blur-md bg-opacity-90 dark:bg-opacity-90">
         <div className="flex items-center gap-3">
           <div className="relative">

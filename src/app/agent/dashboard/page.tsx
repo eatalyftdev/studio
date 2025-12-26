@@ -86,6 +86,8 @@ export default function AgentDashboardPage() {
     const [isAgent, setIsAgent] = useState<boolean | null>(null);
     const [incomingRequests, setIncomingRequests] = useState<DeliveryRequest[]>([]);
     const notificationSoundRef = useRef<HTMLAudioElement>(null);
+    const onlineSoundRef = useRef<HTMLAudioElement>(null);
+    const offlineSoundRef = useRef<HTMLAudioElement>(null);
     const { parcelRequests, areParcelRequestsLoading } = useAgentLayout();
 
 
@@ -183,6 +185,11 @@ export default function AgentDashboardPage() {
     const handleStatusChange = (isOnline: boolean) => {
         if (!agentProfileRef) return;
         const newStatus = isOnline ? 'online' : 'offline';
+        if (isOnline) {
+            onlineSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
+        } else {
+            offlineSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
+        }
         // When going online, also set isAvailable to true
         setDocumentNonBlocking(agentProfileRef, { status: newStatus, isAvailable: newStatus === 'online', lastSeen: serverTimestamp() }, { merge: true });
         toast({
@@ -233,6 +240,8 @@ export default function AgentDashboardPage() {
   return (
     <div className="relative flex min-h-screen w-full flex-col pb-20">
       <audio ref={notificationSoundRef} src="/notification.mp3" preload="auto"></audio>
+      <audio ref={onlineSoundRef} src="/online.mp3" preload="auto"></audio>
+      <audio ref={offlineSoundRef} src="/offline.mp3" preload="auto"></audio>
       <header className="p-5 pb-2 flex items-center justify-between sticky top-0 z-20 bg-background-dark/95 backdrop-blur-sm transition-all duration-300">
         <div className="flex items-center gap-3">
           <div className="relative">
