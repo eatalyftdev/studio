@@ -66,9 +66,11 @@ service cloud.firestore {
       // Public can get for tracking
       allow get: if true;
       
-      // Agents can list requested parcels
+      // Agents can ONLY list parcels that are unassigned and in 'requested' status.
       allow list: if isSignedIn()
-        && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
+        && exists(/databases/$(database)/documents/agents/$(request.auth.uid))
+        && request.query.agentId == null
+        && request.query.status == 'requested';
 
       // User creates their own parcel
       allow create: if isSignedIn()
