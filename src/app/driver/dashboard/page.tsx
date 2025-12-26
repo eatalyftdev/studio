@@ -258,9 +258,9 @@ export default function DriverDashboardPage() {
 
   return (
     <div className="relative flex min-h-screen w-full flex-col pb-24">
-      <audio ref={notificationSoundRef} src="/notification.mp3" preload="auto"></audio>
-      <audio ref={onlineSoundRef} src="/online.mp3" preload="auto"></audio>
-      <audio ref={offlineSoundRef} src="/offline.mp3" preload="auto"></audio>
+      <audio ref={notificationSoundRef} src="/notification.mp3" preload="auto" playsInline></audio>
+      <audio ref={onlineSoundRef} src="/online.mp3" preload="auto" playsInline></audio>
+      <audio ref={offlineSoundRef} src="/offline.mp3" preload="auto" playsInline></audio>
       <header className="sticky top-0 z-20 flex items-center bg-background-dark p-4 pb-2 justify-between border-b border-surface-highlight/20 backdrop-blur-md bg-opacity-90 dark:bg-opacity-90">
         <div className="flex items-center gap-3">
           <div className="relative">

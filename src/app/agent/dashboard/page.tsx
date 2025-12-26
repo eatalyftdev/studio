@@ -239,9 +239,9 @@ export default function AgentDashboardPage() {
 
   return (
     <div className="relative flex min-h-screen w-full flex-col pb-20">
-      <audio ref={notificationSoundRef} src="/notification.mp3" preload="auto"></audio>
-      <audio ref={onlineSoundRef} src="/online.mp3" preload="auto"></audio>
-      <audio ref={offlineSoundRef} src="/offline.mp3" preload="auto"></audio>
+      <audio ref={notificationSoundRef} src="/notification.mp3" preload="auto" playsInline></audio>
+      <audio ref={onlineSoundRef} src="/online.mp3" preload="auto" playsInline></audio>
+      <audio ref={offlineSoundRef} src="/offline.mp3" preload="auto" playsInline></audio>
       <header className="p-5 pb-2 flex items-center justify-between sticky top-0 z-20 bg-background-dark/95 backdrop-blur-sm transition-all duration-300">
         <div className="flex items-center gap-3">
           <div className="relative">
