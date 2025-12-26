@@ -12,6 +12,8 @@ import * as admin from 'firebase-admin';
 import { getFirestore, GeoPoint, Timestamp } from 'firebase-admin/firestore';
 
 if (!admin.apps.length) {
+    // This is the single, secure point of initialization.
+    // It relies on the FIREBASE_SERVICE_ACCOUNT_KEY environment variable.
     const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY as string);
     admin.initializeApp({
         credential: admin.credential.cert(serviceAccount)

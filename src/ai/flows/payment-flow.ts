@@ -12,15 +12,9 @@ import { z } from 'genkit';
 import * as admin from 'firebase-admin';
 import { getFirestore } from 'firebase-admin/firestore';
 import { createHmac } from 'crypto';
-import serviceAccount from '@/locales/studio-5970129460-290fb-firebase-adminsdk-fbsvc-39faa7e215.json';
 
-// Initialize Firebase Admin SDK if not already initialized
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount as admin.ServiceAccount)
-  });
-}
-
+// This flow relies on the centralized initialization in another file (e.g., auto-assign-flow.ts)
+// No need to initialize here.
 const db = getFirestore();
 
 // Define the input schema for the payment flow

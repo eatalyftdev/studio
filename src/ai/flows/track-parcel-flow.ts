@@ -13,15 +13,8 @@ import { z } from 'genkit';
 import * as admin from 'firebase-admin';
 import { getFirestore } from 'firebase-admin/firestore';
 
-// Check if the app is already initialized to prevent errors
-if (!admin.apps.length) {
-  // In a real app, you would load the service account from a secure location
-  const serviceAccount = require('@/locales/studio-5970129460-290fb-firebase-adminsdk-fbsvc-39faa7e215.json');
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
-  });
-}
-
+// This flow relies on the centralized initialization in another file (e.g., auto-assign-flow.ts)
+// No need to initialize here.
 const db = getFirestore();
 
 const TrackParcelInputSchema = z.object({
