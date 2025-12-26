@@ -1,9 +1,8 @@
-
 'use client';
 
 import React, { useMemo } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LayoutDashboard, Receipt, Utensils, Star, Settings } from 'lucide-react';
+import { LayoutDashboard, Receipt, Utensils, Star, Settings, Bell } from 'lucide-react';
 import DesktopVendorDashboard from './desktop-dashboard';
 import VendorOrdersPage from '@/app/vendor/orders/page';
 import VendorMenuPage from '@/app/vendor/menu/page';
@@ -50,17 +49,28 @@ export default function MobileVendorDashboard() {
                 </Badge>
             )}
         </div>
-        <Link href="/vendor/profile" className="relative group">
-            <Avatar className="h-10 w-10 border-2 border-primary">
-                <AvatarImage src={vendorProfile?.photoUrl || user?.photoURL || ''} />
-                <AvatarFallback>{vendorProfile?.name?.[0] || user?.displayName?.[0]}</AvatarFallback>
-            </Avatar>
-            {vendorProfile?.isVerified && 
-                <div className="absolute -bottom-1 -right-1">
-                    <VerifiedBadge />
-                </div>
-            }
-        </Link>
+        <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" size="icon" className="relative rounded-full">
+                <Link href="/notifications">
+                    <Bell />
+                    <span className="absolute top-2 right-2 flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                    </span>
+                </Link>
+            </Button>
+            <Link href="/vendor/profile" className="relative group">
+                <Avatar className="h-10 w-10 border-2 border-primary">
+                    <AvatarImage src={vendorProfile?.photoUrl || user?.photoURL || ''} />
+                    <AvatarFallback>{vendorProfile?.name?.[0] || user?.displayName?.[0]}</AvatarFallback>
+                </Avatar>
+                {vendorProfile?.isVerified && 
+                    <div className="absolute -bottom-1 -right-1">
+                        <VerifiedBadge />
+                    </div>
+                }
+            </Link>
+        </div>
        </div>
         <Tabs defaultValue="dashboard" className="w-full">
         <TabsList className="grid w-full grid-cols-4 h-16">
