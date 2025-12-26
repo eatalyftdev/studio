@@ -22,8 +22,8 @@ service cloud.firestore {
 
     function isAdmin() {
       // In a real app, this should check a custom claim or a specific admin collection.
-      // For this demo, we can check for a specific UID or a document in an 'admins' collection.
-      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      // For this demo, we check the /system/admins collection.
+      return isSignedIn() && exists(/databases/$(database)/documents/system/admins/$(request.auth.uid));
     }
 
     /* =====================================================
@@ -32,17 +32,20 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
-      allow create, update: if isOwner(userId);
+      allow create: if request.auth.uid == userId;
+      allow update: if isOwner(userId) && !('role' in request.resource.data);
       allow delete: if isOwner(userId) || isAdmin();
     }
     
     match /drivers/{driverId} {
-      allow read: if isOwner(driverId) || isAdmin() || true;
-      allow create, update: if isOwner(driverId) || isAdmin();
+      allow read: if true; // Publicly readable for matching
+      allow update: if isOwner(driverId) || isAdmin();
+      allow create: if request.auth.uid == driverId || isAdmin();
     }
     
     match /agents/{agentId} {
-      allow read, update: if isOwner(agentId) || isAdmin();
+      allow read: if true;
+      allow update: if isOwner(agentId) || isAdmin();
       allow create: if request.auth.uid == agentId || isAdmin();
     }
     
@@ -58,79 +61,34 @@ service cloud.firestore {
     match /restaurants/{restaurantId} {
       allow get: if true;
     }
-
+    
     match /parcels/{parcelId} {
+      // User who created it, the assigned agent, or an admin can read.
+      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.agentId) || isAdmin());
+      
+      // Agents can list unassigned parcels OR parcels assigned to them.
+      allow list: if isSignedIn() && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
 
-      /* =========================
-         CREATE
-         ========================= */
-    
-      // User creates a parcel request
+      // User creates their own parcel
       allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == "requested"
-        && request.resource.data.agentId == null;
-    
-      /* =========================
-         READ (document-level)
-         ========================= */
-    
-      // User can read their own parcels
-      allow get: if isSignedIn()
-        && resource.data.userId == request.auth.uid;
-    
-      // Agent can read:
-      // 1. unassigned requested parcels
-      // 2. parcels assigned to them
-      allow get: if isSignedIn()
-        && exists(/databases/$(database)/documents/agents/$(request.auth.uid))
-        && (
-          (resource.data.status == "requested" && resource.data.agentId == null) ||
-          resource.data.agentId == request.auth.uid
-        );
-    
-      /* =========================
-         LIST (query permission)
-         ========================= */
-    
-      // Agents are allowed to run parcel queries
-      allow list: if isSignedIn()
-        && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
-    
-      /* =========================
-         UPDATE
-         ========================= */
-    
-      // Agent accepts a parcel
-      allow update: if isSignedIn()
-        && exists(/databases/$(database)/documents/agents/$(request.auth.uid))
-        && resource.data.status == "requested"
-        && resource.data.agentId == null
-        && request.resource.data.agentId == request.auth.uid
-        && request.resource.data.status == "pickup";
-    
-      // User cancels before pickup
-      allow update: if isSignedIn()
-        && resource.data.userId == request.auth.uid
-        && resource.data.status == "requested"
-        && request.resource.data.status == "cancelled";
-    
-      /* =========================
-         ADMIN
-         ========================= */
-    
-      allow read, update, delete: if isAdmin();
+        && request.resource.data.userId == request.auth.uid;
+
+      // Agent can accept. Agent can update their assigned parcel. User can cancel. Admin can do anything.
+      allow update: if isAdmin() 
+        || (exists(/databases/$(database)/documents/agents/$(request.auth.uid)) && resource.data.status == 'requested')
+        || (resource.data.agentId != null && isOwner(resource.data.agentId))
+        || (isOwner(resource.data.userId) && request.resource.data.status == 'cancelled');
     }
     
     match /rides/{rideId} {
 
-      // USER can create a ride request for themselves.
+      // USER creates ride
       allow create: if isSignedIn()
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.driverId == null
         && request.resource.data.status == "searching";
 
-      // USER/DRIVER/ADMIN can read a ride they are part of.
+      // USER/DRIVER/ADMIN can read a ride
       allow get: if isSignedIn()
         && (
           isOwner(resource.data.userId) ||
@@ -138,17 +96,17 @@ service cloud.firestore {
           isAdmin()
         );
 
-      // USER can cancel their own ride BEFORE a driver has started the trip.
+      // USER can cancel BEFORE pickup
       allow update: if isSignedIn()
         && isOwner(resource.data.userId)
-        && resource.data.status in ["searching", "accepted", "driver_arriving"]
+        && resource.data.status in ["searching", "matched"]
         && request.resource.data.status == "cancelled";
         
       // DRIVER can accept a ride.
-      allow update: if isSignedIn()
+       allow update: if isSignedIn()
         && resource.data.driverId == null
         && request.resource.data.driverId == request.auth.uid
-        && request.resource.data.status == "accepted";
+        && request.resource.data.status == "matched";
 
       // DRIVER can update the status of their assigned ride.
       allow update: if isSignedIn()
@@ -159,16 +117,15 @@ service cloud.firestore {
           "completed"
         ];
 
-      // ADMIN has full control.
+      // ADMIN full control
       allow read, update, delete: if isAdmin();
 
-      // Authenticated users (especially drivers) can list rides to find one.
+      // Drivers & admins can list for matching
       allow list: if isSignedIn();
     }
 
     match /wallets/{walletId} {
-      allow get: if isOwner(walletId) || isAdmin();
-      allow create, update: if isOwner(walletId) || isAdmin();
+      allow read, write: if isOwner(walletId) || isAdmin();
     }
     
     match /transactions/{transactionId} {
@@ -177,18 +134,24 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow create: if isSignedIn()
-        && request.auth.uid in request.resource.data.participants;
-
-      allow read, update: if isSignedIn()
-        && request.auth.uid in resource.data.participants;
+      allow read, write: if isSignedIn() && request.auth.uid in resource.data.participants;
     }
     
      match /chats/{chatId}/messages/{messageId} {
        allow read, write: if isSignedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.participants[request.auth.uid] != null;
      }
-     
-    match /system/{document=**} {
+
+    /* =====================================================
+      SYSTEM & ADMIN RULES
+    ===================================================== */
+    
+    // Admins can read/write their own document in the /admins collection
+    match /admins/{adminId} {
+      allow read, write: if isOwner(adminId) || isAdmin();
+    }
+
+    // Admins have full access to system-level settings and data
+    match /system/{path=**} {
       allow read, write: if isAdmin();
     }
 
@@ -196,7 +159,7 @@ service cloud.firestore {
     /* =====================================================
        DENY ALL ELSE (Fallback)
     ===================================================== */
-    match /{path=**} {
+    match /{document=**} {
       allow read, write: if false;
     }
   }
