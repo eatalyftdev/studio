@@ -44,7 +44,6 @@ import { useEffect, useState, useMemo, useRef } from 'react';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Order } from '@/lib/types';
 import { isToday } from 'date-fns';
-import { useAgentLayout } from '../layout';
 import Link from 'next/link';
 
 const agentPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
@@ -88,13 +87,23 @@ export default function AgentDashboardPage() {
     const notificationSoundRef = useRef<HTMLAudioElement>(null);
     const onlineSoundRef = useRef<HTMLAudioElement>(null);
     const offlineSoundRef = useRef<HTMLAudioElement>(null);
-    const { parcelRequests, areParcelRequestsLoading } = useAgentLayout();
-
 
     const agentProfileRef = useMemoFirebase(() => {
         if (!firestore || !user) return null;
         return doc(firestore, 'agents', user.uid);
     }, [firestore, user]);
+    const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentProfileRef);
+
+    const parcelRequestsQuery = useMemoFirebase(() => {
+        if (!firestore || agent?.status !== 'online' || !agent?.isAvailable) return null;
+        return query(
+            collection(firestore, 'parcels'),
+            where('status', '==', 'requested'),
+            where('agentId', '==', null)
+        );
+    }, [firestore, agent?.status, agent?.isAvailable]);
+
+    const { data: parcelRequests, isLoading: areParcelRequestsLoading } = useCollection<DeliveryRequest>(parcelRequestsQuery);
     
     const ordersQuery = useMemoFirebase(() => {
         if (!firestore || !user) return null;
@@ -110,7 +119,6 @@ export default function AgentDashboardPage() {
         );
     }, [user, firestore]);
 
-    const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentProfileRef);
     const { data: deliveredOrders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
     const { data: deliveredParcels, isLoading: areParcelsLoading } = useCollection<DeliveryRequest>(deliveredParcelsQuery);
     

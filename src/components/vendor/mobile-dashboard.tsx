@@ -29,7 +29,7 @@ export default function MobileVendorDashboard() {
 
   const vendorRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid); // Fetching from central users collection
+    return doc(firestore, 'vendors', user.uid);
   }, [firestore, user]);
 
   const { data: vendorProfile, isLoading: isProfileLoading } = useDoc<VendorProfile>(vendorRef);

@@ -19,22 +19,6 @@ const navItems = [
   { href: '/agent/profile', label: 'Profile', icon: UserIcon },
 ];
 
-interface AgentLayoutContextType {
-  parcelRequests: any[];
-  areParcelRequestsLoading: boolean;
-}
-
-const AgentLayoutContext = createContext<AgentLayoutContextType | undefined>(undefined);
-
-export const useAgentLayout = () => {
-  const context = useContext(AgentLayoutContext);
-  if (!context) {
-    throw new Error('useAgentLayout must be used within an AgentLayout');
-  }
-  return context;
-};
-
-
 export default function AgentLayout({
   children,
 }: {
@@ -49,25 +33,6 @@ export default function AgentLayout({
 
     const isAuthPage = pathname === '/agent/login' || pathname === '/signup/delivery';
     
-    // Fetch agent profile to check status
-    const agentProfileRef = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return doc(firestore, 'agents', user.uid);
-    }, [firestore, user]);
-    const { data: agentProfile } = useDoc(agentProfileRef);
-
-    // Fetch pending parcels here
-    const parcelRequestQuery = useMemoFirebase(() => {
-        if (!firestore || agentProfile?.status !== 'online' || !agentProfile?.isAvailable) return null;
-        return query(
-            collection(firestore, 'parcels'),
-            where('status', '==', 'requested'),
-            where('agentId', '==', null)
-        );
-    }, [firestore, agentProfile?.status, agentProfile?.isAvailable]);
-
-    const { data: parcelRequests, isLoading: areParcelRequestsLoading } = useCollection(parcelRequestQuery);
-
     useEffect(() => {
         if (isUserLoading) return;
 
@@ -113,7 +78,7 @@ export default function AgentLayout({
     const showNav = !isAuthPage;
 
   return (
-    <AgentLayoutContext.Provider value={{ parcelRequests: parcelRequests || [], areParcelRequestsLoading }}>
+    <>
       <Head>
         <link rel="manifest" href="/agent-manifest.json" />
         <meta name="theme-color" content="#1a0c0c" />
@@ -136,15 +101,8 @@ export default function AgentLayout({
                       )
                   }
 
-                  const showBadge = item.href === '/agent/dashboard' && (parcelRequests?.length ?? 0) > 0;
-
                   return (
                       <Link key={item.label} href={item.href} className={cn("flex flex-col items-center justify-center gap-1 w-16 group transition-colors relative", isActive ? "text-primary" : "text-white/40 hover:text-white")}>
-                          {showBadge && (
-                              <span className="absolute top-2 right-3 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
-                                  {parcelRequests?.length}
-                              </span>
-                          )}
                           <item.icon className={cn("transition-transform group-hover:scale-110", isActive && "fill-current")} />
                           <span className="text-[10px] font-medium">{item.label}</span>
                       </Link>
@@ -154,6 +112,6 @@ export default function AgentLayout({
           </nav>
         )}
       </div>
-    </AgentLayoutContext.Provider>
+    </>
   );
 }

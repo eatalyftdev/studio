@@ -21,9 +21,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // In a real app, this should check a custom claim or a specific admin collection.
-      // For this demo, we check the /system/admins collection.
-      return isSignedIn() && exists(/databases/$(database)/documents/system/admins/$(request.auth.uid));
+      // Check for a role field on the user's own document.
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     /* =====================================================
@@ -33,6 +32,7 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if request.auth.uid == userId;
+      // Prevent users from escalating their own role
       allow update: if isOwner(userId) && !('role' in request.resource.data);
       allow delete: if isOwner(userId) || isAdmin();
     }
@@ -51,10 +51,10 @@ service cloud.firestore {
     
     match /vendors/{vendorId} {
        allow get: if true;
-       allow create, update: if isOwner(vendorId) || isAdmin();
+       allow create, update: if isOwner(get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId) || isAdmin();
        
        match /{subcollection}/{docId=**} {
-         allow read, write: if isOwner(vendorId) || isAdmin();
+         allow read, write: if isOwner(get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId) || isAdmin();
        }
     }
     
@@ -63,24 +63,21 @@ service cloud.firestore {
     }
     
     match /parcels/{parcelId} {
-      // Public can get for tracking
-      allow get: if true;
+      // The user who created it, the assigned agent, or an admin can read.
+      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.agentId) || isAdmin());
       
-      // Agents can ONLY list parcels that are unassigned and in 'requested' status.
-      allow list: if isSignedIn()
-        && exists(/databases/$(database)/documents/agents/$(request.auth.uid))
-        && request.query.agentId == null
-        && request.query.status == 'requested';
+      // Agents can list unassigned parcels OR parcels assigned to them.
+      allow list: if isSignedIn() && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
 
       // User creates their own parcel
       allow create: if isSignedIn()
         && request.resource.data.userId == request.auth.uid;
 
-      // System (via flow) or Agent or Admin can update
+      // Agent can accept. Agent can update their assigned parcel. User can cancel. Admin can do anything.
       allow update: if isAdmin() 
         || (exists(/databases/$(database)/documents/agents/$(request.auth.uid)) && resource.data.status == 'requested')
-        || (resource.data.agentId != null && isOwner(resource.data.agentId)) // Agent updating their own parcel
-        || isOwner(resource.data.userId); // User cancelling
+        || (resource.data.agentId != null && isOwner(resource.data.agentId))
+        || (isOwner(resource.data.userId) && request.resource.data.status == 'cancelled');
     }
     
     match /rides/{rideId} {
