@@ -21,9 +21,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // In a real app, this should check a custom claim or a specific admin collection.
-      // For this demo, we check the /system/admins collection.
-      return isSignedIn() && exists(/databases/$(database)/documents/system/admins/$(request.auth.uid));
+      // Check for a role field on the user's own document.
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     /* =====================================================
@@ -33,6 +32,7 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if request.auth.uid == userId;
+      // Prevent users from escalating their own role
       allow update: if isOwner(userId) && !('role' in request.resource.data);
       allow delete: if isOwner(userId) || isAdmin();
     }
@@ -51,10 +51,10 @@ service cloud.firestore {
     
     match /vendors/{vendorId} {
        allow get: if true;
-       allow create, update: if isOwner(vendorId) || isAdmin();
+       allow create, update: if isOwner(get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId) || isAdmin();
        
        match /{subcollection}/{docId=**} {
-         allow read, write: if isOwner(vendorId) || isAdmin();
+         allow read, write: if isOwner(get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId) || isAdmin();
        }
     }
     
@@ -63,7 +63,7 @@ service cloud.firestore {
     }
     
     match /parcels/{parcelId} {
-      // User who created it, the assigned agent, or an admin can read.
+      // The user who created it, the assigned agent, or an admin can read.
       allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.agentId) || isAdmin());
       
       // Agents can list unassigned parcels OR parcels assigned to them.
