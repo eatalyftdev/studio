@@ -50,18 +50,27 @@ export default function AgentLayout({
                 return;
             }
             const agentDocRef = doc(firestore, 'agents', user.uid);
-            const agentDoc = await getDoc(agentDocRef);
-            if (agentDoc.exists()) {
-                setIsAgent(true);
-                 if (isAuthPage) {
-                    router.replace('/agent/dashboard');
-                }
-            } else {
+            try {
+              const agentDoc = await getDoc(agentDocRef);
+              if (agentDoc.exists()) {
+                  setIsAgent(true);
+                  if (isAuthPage) {
+                      router.replace('/agent/dashboard');
+                  }
+              } else {
+                  setIsAgent(false);
+                  if (!isAuthPage) {
+                     notFound();
+                  }
+              }
+            } catch (error) {
+                console.error("Error checking agent role:", error);
                 if (!isAuthPage) {
-                   notFound();
+                    notFound();
                 }
+            } finally {
+               setIsCheckingRole(false);
             }
-            setIsCheckingRole(false);
         };
         checkAgentRole();
 

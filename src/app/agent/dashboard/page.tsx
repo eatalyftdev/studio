@@ -97,10 +97,10 @@ export default function AgentDashboardPage() {
 
     const parcelRequestsQuery = useMemoFirebase(() => {
         if (!firestore || agent?.status !== 'online' || !agent?.isAvailable) return null;
+        // This query is now more reliable for fetching unassigned jobs.
         return query(
             collection(firestore, 'parcels'),
-            where('status', '==', 'requested'),
-            where('agentId', '==', null)
+            where('status', '==', 'requested')
         );
     }, [firestore, agent?.status, agent?.isAvailable]);
 
@@ -126,14 +126,17 @@ export default function AgentDashboardPage() {
 
     useEffect(() => {
         const fetchRequestDetails = async () => {
-            if (parcelRequests && parcelRequests.length > 0) {
-                 if (parcelRequests.length > incomingRequests.length) {
+            // Filter out parcels that already have an agentId on the client-side
+            const unassignedParcels = parcelRequests?.filter(p => !p.agentId) || [];
+
+            if (unassignedParcels.length > 0) {
+                 if (unassignedParcels.length > incomingRequests.length) {
                     notificationSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
                 }
 
                 if (!firestore) return;
 
-                const detailedRequests = await Promise.all(parcelRequests.map(async (request) => {
+                const detailedRequests = await Promise.all(unassignedParcels.map(async (request) => {
                     const userDocRef = doc(firestore, 'users', request.userId);
                     const userDoc = await getDoc(userDocRef);
                     if(userDoc.exists()){
