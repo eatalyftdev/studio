@@ -283,7 +283,7 @@ export default function AgentDashboardPage() {
         </div>
         <Link href="/notifications" className="flex items-center justify-center size-10 rounded-full bg-surface-dark/50 hover:bg-surface-highlight transition-colors text-white relative">
             <Bell className="text-[22px]" />
-            <span className="absolute top-2 right-2.5 size-2 bg-primary rounded-full"></span>
+            {incomingRequests.length > 0 && <span className="absolute top-2 right-2.5 size-2 bg-primary rounded-full"></span>}
         </Link>
       </header>
 
