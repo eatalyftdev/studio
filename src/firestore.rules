@@ -63,21 +63,19 @@ service cloud.firestore {
     }
     
     match /parcels/{parcelId} {
-
-      // Public-safe read for tracking (no sensitive fields)
+      // Public can read for tracking pages
       allow get: if true;
 
-      // Agents can list unassigned parcels
+      // Any authenticated agent can list parcels to find jobs.
+      // The query on the client will filter for status=='requested'.
       allow list: if isSignedIn()
         && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
 
-      // User creates parcel
+      // User creates their own parcel
       allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.agentId == null
-        && request.resource.data.status == 'requested';
+        && request.resource.data.userId == request.auth.uid;
 
-      // ===== ACCEPT (AGENT) & UPDATES =====
+      // Agent can accept a parcel, and assigned agent/user can update/cancel
       allow update: if
         // ADMIN override
         isAdmin()
@@ -91,13 +89,13 @@ service cloud.firestore {
           && request.resource.data.status == 'pickup'
         )
 
-        // Assigned agent updating parcel
+        // Assigned agent updating the status through the delivery lifecycle
         || (
           resource.data.agentId == request.auth.uid
-          && request.resource.data.status in ['pickup','in_transit','delivered']
+          && request.resource.data.status in ['in_transit', 'delivered']
         )
 
-        // User cancelling
+        // User can cancel their own parcel before it's picked up
         || (
           isOwner(resource.data.userId)
           && request.resource.data.status == 'cancelled'

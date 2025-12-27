@@ -72,6 +72,7 @@ type DeliveryRequest = {
     userPhoto?: string;
     status: 'requested' | 'pickup' | 'in_transit' | 'delivered' | 'cancelled';
     orderType: 'parcel' | 'food';
+    agentId?: string | null;
     createdAt: {
         toDate: () => Date;
     };
