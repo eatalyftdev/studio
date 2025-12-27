@@ -63,43 +63,36 @@ service cloud.firestore {
     }
     
     match /parcels/{parcelId} {
-      // Public can read for tracking pages
+      // Public-safe read for tracking pages
       allow get: if true;
 
-      // Any authenticated agent can list parcels to find jobs.
-      // The query on the client will filter for status=='requested'.
+      // Agents can list unassigned parcels
       allow list: if isSignedIn()
         && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
 
       // User creates their own parcel
       allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.agentId == ''
+        && request.resource.data.status == 'requested';
 
-      // Agent can accept a parcel, and assigned agent/user can update/cancel
-      allow update: if
-        // ADMIN override
-        isAdmin()
-
+      // Agent can accept. Agent can update their assigned parcel. User can cancel. Admin can do anything.
+      allow update: if isAdmin() 
         // Agent ACCEPTING a requested parcel
         || (
           exists(/databases/$(database)/documents/agents/$(request.auth.uid))
           && resource.data.status == 'requested'
-          && resource.data.agentId == null
+          && resource.data.agentId == ''
           && request.resource.data.agentId == request.auth.uid
           && request.resource.data.status == 'pickup'
         )
-
         // Assigned agent updating the status through the delivery lifecycle
         || (
           resource.data.agentId == request.auth.uid
           && request.resource.data.status in ['in_transit', 'delivered']
         )
-
         // User can cancel their own parcel before it's picked up
-        || (
-          isOwner(resource.data.userId)
-          && request.resource.data.status == 'cancelled'
-        );
+        || (isOwner(resource.data.userId) && request.resource.data.status == 'cancelled');
     }
     
     match /rides/{rideId} {
