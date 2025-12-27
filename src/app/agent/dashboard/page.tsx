@@ -37,7 +37,7 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc, getDoc, serverTimestamp, collection, query, where, Timestamp, runTransaction } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, collection, query, where, Timestamp, runTransaction, orderBy, limit } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -98,10 +98,12 @@ export default function AgentDashboardPage() {
 
     const parcelRequestsQuery = useMemoFirebase(() => {
         if (!firestore || agent?.status !== 'online' || !agent?.isAvailable) return null;
-        // This query is now more reliable for fetching unassigned jobs.
+        // Listen to dispatchStatus for new jobs
         return query(
             collection(firestore, 'parcels'),
-            where('status', '==', 'requested')
+            where('dispatchStatus', '==', 'open'),
+            orderBy('createdAt', 'desc'),
+            limit(10)
         );
     }, [firestore, agent?.status, agent?.isAvailable]);
 
@@ -128,7 +130,7 @@ export default function AgentDashboardPage() {
     useEffect(() => {
         const fetchRequestDetails = async () => {
             // Filter out parcels that already have an agentId on the client-side
-            const unassignedParcels = parcelRequests?.filter(p => !p.agentId) || [];
+            const unassignedParcels = parcelRequests || [];
 
             if (unassignedParcels.length > 0) {
                  if (unassignedParcels.length > incomingRequests.length) {
@@ -223,12 +225,13 @@ export default function AgentDashboardPage() {
       
             if (!parcelSnap.exists()) throw 'Parcel not found'
             if (parcelSnap.data().status !== 'requested') throw 'Already taken'
-            if (parcelSnap.data().agentId !== null) throw 'Already assigned'
+            if (parcelSnap.data().agentId !== '') throw 'Already assigned'
             if (!agentSnap.data()?.isAvailable) throw 'Agent unavailable'
       
             tx.update(parcelRef, {
               agentId: user.uid,
               status: 'pickup',
+              dispatchStatus: 'accepted',
               acceptedAt: serverTimestamp()
             })
       
@@ -241,10 +244,10 @@ export default function AgentDashboardPage() {
           toast({ title: 'Delivery Accepted' })
           router.push(`/agent/delivery/${request.id}`)
       
-        } catch (e) {
+        } catch (e: any) {
           toast({
             title: 'Request Taken',
-            description: 'Another agent already accepted this delivery',
+            description: e || 'Another agent already accepted this delivery',
             variant: 'destructive'
           })
           // Remove the stale request from the local state
@@ -411,3 +414,5 @@ export default function AgentDashboardPage() {
     </div>
   );
 }
+
+    

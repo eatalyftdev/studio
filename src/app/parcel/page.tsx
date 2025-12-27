@@ -15,7 +15,7 @@ import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { useToast } from '@/hooks/use-toast';
-import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Textarea } from '@/components/ui/textarea';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
@@ -196,10 +196,10 @@ function ParcelPageContent() {
 
     const parcelData = {
         id: newParcelRef.id,
-        trackingId: trackingId,
+        trackingId,
         userId: user.uid,
-        pickupLocation: pickupLocation,
-        dropoffLocation: dropoffLocation,
+        pickupLocation,
+        dropoffLocation,
         pickupCoords: pickupPosition,
         dropoffCoords: dropoffPosition,
         packageSize: selectedSize,
@@ -207,11 +207,15 @@ function ParcelPageContent() {
         deliverySpeed: selectedSpeed,
         price: estimatedPrice,
         status: 'requested',
-        agentId: null,
+        dispatchStatus: 'open', // dispatch visibility
+        agentId: '', // Use empty string for reliable queries
+        itemName,
+        itemDescription,
+        autoAssign: {
+            attempted: false,
+            attemptedAt: null,
+        },
         createdAt: serverTimestamp(),
-        itemName: itemName,
-        itemDescription: itemDescription,
-        autoAssign: { attempted: false, attemptedAt: null },
     };
 
     try {
@@ -220,6 +224,12 @@ function ParcelPageContent() {
         toast({
             title: "Request Sent!",
             description: `Your parcel delivery has been requested. We are finding a courier now.`,
+        });
+        
+        // Mark that auto-assign is being attempted
+        await updateDoc(newParcelRef, {
+            'autoAssign.attempted': true,
+            'autoAssign.attemptedAt': serverTimestamp(),
         });
 
         // Trigger auto-assignment in the background
@@ -465,6 +475,4 @@ export default function ParcelPage() {
 }
 
 
-
-
-
+    

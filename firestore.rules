@@ -1,4 +1,5 @@
 
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -63,20 +64,35 @@ service cloud.firestore {
     }
     
     match /parcels/{parcelId} {
-      // The user who created it, the assigned agent, or an admin can read.
-      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.agentId) || isAdmin());
-      
-      // Agents can list unassigned parcels OR parcels assigned to them.
-      allow list: if isSignedIn() && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
+      // Public-safe read for tracking pages
+      allow get: if true;
+
+      // Agents can list unassigned parcels
+      allow list: if isSignedIn()
+        && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
 
       // User creates their own parcel
       allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.agentId == ''
+        && request.resource.data.status == 'requested';
 
       // Agent can accept. Agent can update their assigned parcel. User can cancel. Admin can do anything.
       allow update: if isAdmin() 
-        || (exists(/databases/$(database)/documents/agents/$(request.auth.uid)) && resource.data.status == 'requested')
-        || (resource.data.agentId != null && isOwner(resource.data.agentId))
+        // Agent ACCEPTING a requested parcel
+        || (
+          exists(/databases/$(database)/documents/agents/$(request.auth.uid))
+          && resource.data.status == 'requested'
+          && resource.data.agentId == ''
+          && request.resource.data.agentId == request.auth.uid
+          && request.resource.data.status == 'pickup'
+        )
+        // Assigned agent updating the status through the delivery lifecycle
+        || (
+          resource.data.agentId == request.auth.uid
+          && request.resource.data.status in ['in_transit', 'delivered']
+        )
+        // User can cancel their own parcel before it's picked up
         || (isOwner(resource.data.userId) && request.resource.data.status == 'cancelled');
     }
     
@@ -164,3 +180,5 @@ service cloud.firestore {
     }
   }
 }
+
+    
