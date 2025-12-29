@@ -1,3 +1,4 @@
+
 'use client';
 
 import { ColumnDef } from '@tanstack/react-table';
@@ -88,10 +89,13 @@ export const columns = (deleteUser: (userId: string) => void): ColumnDef<User>[]
     },
     cell: ({ row }) => {
       const amount = parseFloat(String(row.getValue('walletBalance') || 0))
+      // Use XAF (CFA Franc BEAC) which is a valid ISO currency code, then replace the symbol.
+      // The default symbol for XAF might be "FCFA", so we replace it with "₣".
       const formatted = new Intl.NumberFormat('en-US', {
         style: 'currency',
-        currency: 'F', // Using a placeholder
-      }).format(amount).replace('F', '₣');
+        currency: 'XAF', 
+        currencyDisplay: 'code' // Use code to ensure we have a consistent string to replace
+      }).format(amount).replace('XAF', '₣');
  
       return <div className="text-right font-medium">{formatted}</div>
     },
