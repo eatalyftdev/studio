@@ -1,8 +1,8 @@
 
 'use client';
 
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, getDocs, query, limit } from 'firebase/firestore';
+import { useUser, useFirestore } from '@/firebase';
+import { collection, getDocs, doc } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 
 export function useAdmin() {
@@ -19,22 +19,36 @@ export function useAdmin() {
 
     const checkAdminStatus = async () => {
       setIsCheckingAdmin(true);
-
-      // First, check if the admins collection exists and has any documents.
-      const adminsRef = collection(firestore, 'admins');
-      const setupQuery = query(adminsRef, limit(1));
-      const setupSnapshot = await getDocs(setupQuery);
-      const setupComplete = !setupSnapshot.empty;
-      setAdminSetupComplete(setupComplete);
-
-      // Then, check if the current user is an admin.
-      if (user && setupComplete) {
-        const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
-        setIsAdmin(adminDoc.exists());
-      } else {
+      try {
+        const adminsRef = collection(firestore, 'admins');
+        const adminSnapshot = await getDocs(adminsRef);
+        
+        if (adminSnapshot.empty) {
+          // If the collection is empty, setup is not complete and user is not an admin.
+          setAdminSetupComplete(false);
+          setIsAdmin(false);
+        } else {
+          // If collection is not empty, setup is complete.
+          setAdminSetupComplete(true);
+          // Now check if the current user is in the list of admins.
+          let isCurrentUserAdmin = false;
+          if (user) {
+            for (const adminDoc of adminSnapshot.docs) {
+              if (adminDoc.id === user.uid) {
+                isCurrentUserAdmin = true;
+                break;
+              }
+            }
+          }
+          setIsAdmin(isCurrentUserAdmin);
+        }
+      } catch (error) {
+        console.error("Error checking admin status:", error);
         setIsAdmin(false);
+        setAdminSetupComplete(false); // Assume setup is not complete on error
+      } finally {
+        setIsCheckingAdmin(false);
       }
-      setIsCheckingAdmin(false);
     };
 
     checkAdminStatus();
