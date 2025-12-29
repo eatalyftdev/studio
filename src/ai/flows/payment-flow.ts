@@ -76,7 +76,7 @@ const processPaymentFlow = ai.defineFlow(
       service,
       country: 'CM',
       currency: 'XAF',
-      fees: true, // Let MeSomb handle fees
+      fees: true, 
       trxID,
       message: `Eatalyft Wallet Top-Up of ₣${amount}`
     };
