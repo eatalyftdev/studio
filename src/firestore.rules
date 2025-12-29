@@ -25,7 +25,7 @@ service cloud.firestore {
       return request.auth.uid == 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
     }
 
-    // Check if the user is listed in the /admins collection
+    // Check if the user is listed in the /admins collection OR is the Super Admin
     function isAdmin() {
       return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
@@ -175,8 +175,6 @@ service cloud.firestore {
     
     // Admins can read/write their own document in the /admins collection
     match /admins/{adminId} {
-      // This rule grants specific write access to the owner of the document,
-      // which is needed to save the FCM token after login.
       allow read, write: if isOwner(adminId) || isAdmin();
     }
 
