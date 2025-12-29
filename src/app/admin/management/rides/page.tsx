@@ -28,7 +28,7 @@ type Ride = {
   driverId?: string;
   status: 'searching' | 'matched' | 'in_progress' | 'completed' | 'cancelled';
   fare: number;
-  createdAt: { toDate: () => Date };
+  createdAt: any; // More flexible type for createdAt
 };
 
 const UserDisplay = ({ userId, label }: { userId?: string, label: string }) => {
@@ -76,7 +76,17 @@ const getColumns = (): ColumnDef<Ride>[] => [
   {
     accessorKey: 'createdAt',
     header: 'Date',
-    cell: ({ row }) => row.original.createdAt ? format(row.original.createdAt.toDate(), 'PPP') : 'N/A',
+    cell: ({ row }) => {
+        const { createdAt } = row.original;
+        if (!createdAt) return 'N/A';
+        // Handle both Firestore Timestamp and serialized objects/strings
+        const date = createdAt.toDate ? createdAt.toDate() : new Date(createdAt);
+        try {
+            return format(date, 'PPP');
+        } catch {
+            return 'Invalid Date';
+        }
+    }
   },
    {
     accessorKey: 'status',
