@@ -32,6 +32,7 @@ const AdminSidebar = () => {
         items: [
           { href: '/admin/management/users', label: 'Users', icon: Users },
           { href: '/admin/management/drivers', label: 'Drivers', icon: Car },
+          { href: '/admin/management/rides', label: 'Rides', icon: Car },
           { href: '/admin/management/vendors', label: 'Vendors', icon: Utensils },
           { href: '/admin/management/delivery-agents', label: 'Delivery Agents', icon: Truck },
           { href: '/admin/management/orders', label: 'Orders', icon: Package },
