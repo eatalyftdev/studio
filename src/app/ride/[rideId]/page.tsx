@@ -4,13 +4,14 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, updateDoc, writeBatch, collection, serverTimestamp } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, HelpCircle, Share, X, Star, MapPin, Clock, MessageSquare, Phone, CheckCircle } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
 
 // Define types based on your data structure
 type Ride = {
@@ -38,17 +39,30 @@ type Driver = {
     phoneNumber?: string;
 };
 
+type Wallet = {
+    balance: number;
+};
+
 export default function RideStatusPage() {
     const { user, isUserLoading } = useUser();
     const router = useRouter();
     const params = useParams();
     const rideId = params.rideId as string;
     const firestore = useFirestore();
+    const { toast } = useToast();
 
     const [ride, setRide] = useState<Ride | null>(null);
     const [driver, setDriver] = useState<Driver | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [showCancel, setShowCancel] = useState(false);
+    
+    const walletRef = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return doc(firestore, 'wallets', user.uid);
+    }, [firestore, user]);
+
+    const { data: walletData, isLoading: isWalletLoading } = useDoc<Wallet>(walletRef);
+
 
     const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
     const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
@@ -128,23 +142,75 @@ export default function RideStatusPage() {
         }
     };
 
-    const handleWhatsAppBooking = () => {
-        if (!ride) return;
-        const companyPhone = '237676998732';
-        const message = encodeURIComponent(
-`Hello Eatalyft, I'd like to book a ride.
+    const handleWhatsAppBooking = async () => {
+        if (!ride || !firestore || !walletRef || !user) return;
+
+        if ((walletData?.balance ?? 0) < ride.fare) {
+            toast({
+                variant: 'destructive',
+                title: 'Insufficient Balance',
+                description: 'Please top up your wallet before booking via WhatsApp.',
+            });
+            return;
+        }
+
+        const batch = writeBatch(firestore);
+
+        // 1. Update ride status
+        const rideRef = doc(firestore, 'rides', ride.id);
+        batch.update(rideRef, { status: 'booked_via_whatsapp' });
+        
+        // 2. Deduct from wallet
+        const newBalance = (walletData?.balance ?? 0) - ride.fare;
+        batch.update(walletRef, { balance: newBalance });
+
+        // 3. Create transaction log
+        const transactionRef = doc(collection(firestore, 'transactions'));
+        batch.set(transactionRef, {
+            id: transactionRef.id,
+            userId: user.uid,
+            amount: ride.fare,
+            type: 'debit',
+            status: 'completed',
+            serviceType: 'ride',
+            serviceId: ride.id,
+            details: `WhatsApp booking for ride to ${ride.dropoffAddress.split(',')[0]}`,
+            transactionDate: serverTimestamp(),
+        });
+        
+        try {
+            await batch.commit();
+
+            toast({
+                title: 'Payment Successful',
+                description: `₣${ride.fare} has been deducted. Opening WhatsApp...`,
+            });
+            
+            const companyPhone = '237676998732';
+            const message = encodeURIComponent(
+    `Hello Eatalyft, I've confirmed a ride booking.
 
 From: ${ride.pickupAddress}
 To: ${ride.dropoffAddress}
-Estimated Fare: ₣${ride.fare.toFixed(2)}
+Fare: ₣${ride.fare.toFixed(2)} (Paid via Wallet)
 Ride ID: ${ride.id}`
-        );
-        const whatsappUrl = `https://wa.me/${companyPhone}?text=${message}`;
-        window.open(whatsappUrl, '_blank');
+            );
+            const whatsappUrl = `https://wa.me/${companyPhone}?text=${message}`;
+            window.open(whatsappUrl, '_blank');
+            router.push('/dashboard');
+
+        } catch (error) {
+            console.error('WhatsApp booking transaction failed:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Booking Failed',
+                description: 'Could not process the payment. Please try again.',
+            });
+        }
     };
     
 
-    if (isUserLoading || isLoading) {
+    if (isUserLoading || isLoading || isWalletLoading) {
         return <LoadingSpinner />;
     }
     
