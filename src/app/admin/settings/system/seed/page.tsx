@@ -99,7 +99,7 @@ export default function SeedPage() {
 
       // --- SYSTEM ADMINS ---
       adminsData.forEach(admin => {
-        batch.set(doc(firestore, 'system/admins', admin.id), admin);
+        batch.set(doc(firestore, 'admins', admin.id), admin);
         totalDocs++;
       });
 

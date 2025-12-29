@@ -1,5 +1,4 @@
 
-
 // NOTE: This data is for initializing the database structure and system settings.
 // It follows a specific schema to ensure the application starts correctly.
 // Do NOT add sample user data here for production seeding.
@@ -14,10 +13,10 @@ const SERVER_TIMESTAMP = Timestamp.now();
 export const systemSettingsData = {
     payments: {
       mesomb: {
-        application_key: "",
-        access_key: "",
-        secret_key: "",
-        enabled: false,
+        applicationKey: "9a10f3678ce2bf9fb938c4b3031a716c1cdf5fa8",
+        accessKey: "1fbdad27-b35c-4b0a-bb30-ed7a7fa1b4ba",
+        secretKey: "91e24ee3-27db-415d-bc16-b45510d27d25",
+        enabled: true,
         environment: "sandbox",
         updatedAt: SERVER_TIMESTAMP,
       }
@@ -29,7 +28,7 @@ export const systemSettingsData = {
         updatedAt: SERVER_TIMESTAMP
       },
       promotions: {
-        enabled: false,
+        enabled: true,
         description: "Enables promo code functionality at checkout.",
         updatedAt: SERVER_TIMESTAMP
       },
@@ -74,17 +73,17 @@ export const systemSettingsData = {
     },
     frontend: {
       config: {
-        appName: "",
-        logoUrl: "",
-        supportEmail: "",
+        appName: "Eatalyft Horizon",
+        logoUrl: "/logo-color.png",
+        supportEmail: "support@eatalyft.cm",
         updatedAt: SERVER_TIMESTAMP,
       }
     },
     seo: {
       config: {
-        title: "",
-        description: "",
-        keywords: [],
+        title: "Eatalyft",
+        description: "One App, Infinite Moves.",
+        keywords: ["ride hailing", "food delivery", "parcel", "cameroon"],
         updatedAt: SERVER_TIMESTAMP,
       }
     }

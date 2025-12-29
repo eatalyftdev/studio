@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -8,6 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { useAdmin } from '@/hooks/use-admin';
+import { useDoc, useFirestore, setDocumentNonBlocking, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
 
 const mesombSchema = z.object({
   applicationKey: z.string().min(1, 'Application Key is required'),
@@ -19,17 +23,30 @@ type MesombFormValue = z.infer<typeof mesombSchema>;
 
 export default function PaymentsPage() {
   const { toast } = useToast();
+  const { isAdmin } = useAdmin();
+  const firestore = useFirestore();
 
-  // Data fetching is disabled. Using static data.
-  const mesombSettings: MesombFormValue = { applicationKey: '', accessKey: '', secretKey: '' };
+  const settingsRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/payments', 'mesomb');
+  }, [firestore]);
+
+  const { data: mesombSettings, isLoading } = useDoc<MesombFormValue>(settingsRef);
   
   const form = useForm<MesombFormValue>({
     resolver: zodResolver(mesombSchema),
-    values: mesombSettings,
+    values: {
+        applicationKey: mesombSettings?.applicationKey || '',
+        accessKey: mesombSettings?.accessKey || '',
+        secretKey: mesombSettings?.secretKey || '',
+    },
   });
 
   const onSubmit = async (data: MesombFormValue) => {
-    toast({ title: "Action Disabled", description: "Payment settings updates are currently disabled." });
+    if (!settingsRef) return;
+
+    setDocumentNonBlocking(settingsRef, data, { merge: true });
+    toast({ title: "Settings Saved", description: "MeSomb API keys have been updated." });
   };
 
   return (
@@ -50,7 +67,7 @@ export default function PaymentsPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Application Key</FormLabel>
-                    <FormControl><Input {...field} placeholder="Your MeSomb Application Key" /></FormControl>
+                    <FormControl><Input {...field} placeholder="Your MeSomb Application Key" disabled={!isAdmin || isLoading} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -61,7 +78,7 @@ export default function PaymentsPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Access Key</FormLabel>
-                    <FormControl><Input {...field} placeholder="Your MeSomb Access Key" /></FormControl>
+                    <FormControl><Input {...field} placeholder="Your MeSomb Access Key" disabled={!isAdmin || isLoading} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -72,13 +89,13 @@ export default function PaymentsPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Secret Key</FormLabel>
-                    <FormControl><Input type="password" {...field} placeholder="••••••••" /></FormControl>
+                    <FormControl><Input type="password" {...field} placeholder="••••••••" disabled={!isAdmin || isLoading}/></FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              <Button type="submit" disabled={form.formState.isSubmitting}>
-                Save MeSomb Settings
+              <Button type="submit" disabled={form.formState.isSubmitting || !isAdmin}>
+                {form.formState.isSubmitting ? 'Saving...' : 'Save MeSomb Settings'}
               </Button>
             </form>
           </Form>

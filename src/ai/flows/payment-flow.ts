@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A flow to handle MeSomb payment requests.
@@ -48,7 +49,7 @@ const processPaymentFlow = ai.defineFlow(
     // 1. Fetch MeSomb credentials from Firestore
     let mesombConfig;
     try {
-      const settingsDoc = await db.collection('settings').doc('mesomb').get();
+      const settingsDoc = await db.collection('system/settings/payments').doc('mesomb').get();
       if (!settingsDoc.exists) {
         throw new Error('MeSomb settings are not configured in the admin panel.');
       }
@@ -107,7 +108,7 @@ const processPaymentFlow = ai.defineFlow(
       }
       
       if (result.success) {
-         // Create a transaction record in Firestore in the background
+         // Create a transaction record in the global transactions collection
          const transactionData = {
             id: trxID,
             userId,
@@ -119,7 +120,7 @@ const processPaymentFlow = ai.defineFlow(
             transactionDate: admin.firestore.FieldValue.serverTimestamp(),
             mesombTrxId: result.transaction_id,
         };
-        db.collection('users').doc(userId).collection('transactions').doc(trxID).set(transactionData);
+        db.collection('transactions').doc(trxID).set(transactionData);
 
         return {
           success: true,
