@@ -1,5 +1,4 @@
 
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -21,9 +20,17 @@ service cloud.firestore {
       return isSignedIn() && uid() == id;
     }
 
+    // Correctly checks if the user's UID exists in the /admins collection.
     function isAdmin() {
-      // Check for a role field on the user's own document.
-      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    /* =====================================================
+       UNIVERSAL ADMIN RULE
+    ===================================================== */
+    // If the user is an Admin, allow all reads and writes everywhere.
+    match /{path=**} {
+      allow read, write: if isAdmin();
     }
 
     /* =====================================================
@@ -52,10 +59,10 @@ service cloud.firestore {
     
     match /vendors/{vendorId} {
        allow get: if true;
-       allow create, update: if isOwner(get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId) || isAdmin();
+       allow create, update: if (resource.data.ownerId == request.auth.uid) || isAdmin();
        
        match /{subcollection}/{docId=**} {
-         allow read, write: if isOwner(get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId) || isAdmin();
+         allow read, write: if (get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId == request.auth.uid) || isAdmin();
        }
     }
     
@@ -158,7 +165,7 @@ service cloud.firestore {
      }
 
     /* =====================================================
-      SYSTEM & ADMIN RULES
+       SYSTEM & ADMIN RULES
     ===================================================== */
     
     // Admins can read/write their own document in the /admins collection
@@ -180,5 +187,3 @@ service cloud.firestore {
     }
   }
 }
-
-    

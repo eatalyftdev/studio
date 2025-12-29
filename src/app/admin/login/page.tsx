@@ -41,7 +41,7 @@ export default function AdminLoginPage() {
     },
   });
   
-  // This effect handles the case where a user is already logged in and is an admin.
+  // This effect handles the case where a user is ALREADY logged in and is an admin.
   useEffect(() => {
     if (!isAdminLoading && isAdmin) {
       router.replace('/admin/dashboard');
@@ -65,7 +65,7 @@ export default function AdminLoginPage() {
       const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
 
-      // After sign-in, explicitly check if the user is an admin.
+      // After successful sign-in, explicitly check if the user is an admin.
       const adminDocRef = doc(firestore, 'admins', user.uid);
       const adminDocSnap = await getDoc(adminDocRef);
 
@@ -93,13 +93,13 @@ export default function AdminLoginPage() {
     }
   };
   
-  // This handles the initial loading state of the page
+  // This handles the initial loading state of the page while checking auth status.
   if (isAdminLoading) {
       return <LoadingSpinner />;
   }
 
   // If already an admin, the useEffect will handle the redirect.
-  // We can show a spinner or null while that happens.
+  // We can show a spinner or null while that happens to prevent flashing the login form.
   if (isAdmin) {
     return <LoadingSpinner />;
   }

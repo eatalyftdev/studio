@@ -48,6 +48,7 @@ export function useAdmin() {
         setAdminSetupComplete(adminListCache.length > 0);
         
         if (user) {
+          // The single source of truth: is the user's UID in the cached list?
           setIsAdmin(adminListCache.includes(user.uid));
         } else {
           setIsAdmin(false);
