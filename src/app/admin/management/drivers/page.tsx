@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -19,6 +20,8 @@ import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query } from 'firebase/firestore';
 
 type Driver = {
   id: string;
@@ -107,10 +110,14 @@ const getColumns = (
 
 export default function DriversPage() {
   const { toast } = useToast();
+  const firestore = useFirestore();
 
-  // Data fetching is disabled. Using static empty array.
-  const drivers: Driver[] = [];
-  const isLoading = false;
+  const driversQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'drivers'));
+  }, [firestore]);
+
+  const { data: drivers, isLoading } = useCollection<Driver>(driversQuery);
 
   const toggleVerification = (driver: Driver) => {
     toast({
@@ -128,6 +135,7 @@ export default function DriversPage() {
   };
   
   const columns = React.useMemo(() => getColumns(toggleVerification, deleteDriver), []);
+  const filteredDrivers = drivers?.filter(d => d.id !== '_init') || [];
 
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
@@ -138,7 +146,7 @@ export default function DriversPage() {
         </CardHeader>
         <CardContent>
           {isLoading ? <p>Loading drivers...</p> : (
-            <DataTable columns={columns} data={drivers} filterColumn="email" />
+            <DataTable columns={columns} data={filteredDrivers} filterColumn="email" />
           )}
         </CardContent>
       </Card>

@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -19,6 +20,8 @@ import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query } from 'firebase/firestore';
 
 type Agent = {
   id: string;
@@ -107,10 +110,14 @@ const getColumns = (
 
 export default function DeliveryAgentsPage() {
   const { toast } = useToast();
+  const firestore = useFirestore();
 
-  // Data fetching is disabled. Using static empty array.
-  const agents: Agent[] = [];
-  const isLoading = false;
+  const agentsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'agents'));
+  }, [firestore]);
+
+  const { data: agents, isLoading } = useCollection<Agent>(agentsQuery);
 
   const toggleVerification = (agent: Agent) => {
     toast({
@@ -128,7 +135,8 @@ export default function DeliveryAgentsPage() {
   };
   
   const columns = React.useMemo(() => getColumns(toggleVerification, deleteAgent), []);
-  
+  const filteredAgents = agents?.filter(a => a.id !== '_init') || [];
+
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
       <Card>
@@ -138,7 +146,7 @@ export default function DeliveryAgentsPage() {
         </CardHeader>
         <CardContent>
           {isLoading ? <p>Loading agents...</p> : (
-            <DataTable columns={columns} data={agents} filterColumn="email" />
+            <DataTable columns={columns} data={filteredAgents} filterColumn="email" />
           )}
         </CardContent>
       </Card>

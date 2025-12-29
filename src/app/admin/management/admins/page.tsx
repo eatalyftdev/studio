@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
@@ -18,8 +18,9 @@ import { Badge } from '@/components/ui/badge';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, writeBatch, query } from 'firebase/firestore';
 import { deleteDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -59,7 +60,8 @@ function AddAdminForm({ onFormSubmit }: { onFormSubmit: () => void }) {
         setIsSubmitting(true);
         toast({
             title: "Action Disabled",
-            description: `Admin creation is currently disabled. In a real app, this would trigger a secure server-side process.`,
+            description: `Admin creation is currently disabled. This requires a secure server-side function.`,
+            variant: "destructive"
         });
         console.log("Simulating admin creation with data:", data);
         setTimeout(() => {
@@ -133,6 +135,11 @@ const getColumns = (openDeleteDialog: (adminId: string, adminName: string) => vo
       id: 'actions',
       cell: ({ row }) => {
         const admin = row.original;
+        // Prevent deleting the main super admin
+        if (admin.id === 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2') {
+            return null;
+        }
+
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -173,15 +180,17 @@ export default function AdminsPage() {
 
     const handleDeleteAdmin = useCallback(async () => {
         if (!adminToDelete || !firestore) return;
+        
         // This is a simplified deletion. In a real app, this should be a Cloud Function
-        // that also deletes the user from Firebase Authentication.
+        // that also deletes the user from Firebase Authentication. Deleting from client-side is risky.
         const adminRef = doc(firestore, 'admins', adminToDelete.id);
         deleteDocumentNonBlocking(adminRef);
 
+        // Also remove their user doc to revoke role-based access if any
         const userRef = doc(firestore, 'users', adminToDelete.id);
         deleteDocumentNonBlocking(userRef);
 
-        toast({ title: 'Admin Removed', description: `${adminToDelete.name} has been removed.` });
+        toast({ title: 'Admin Removed', description: `${adminToDelete.name} has been removed. Remember to delete their auth account.` });
         setAdminToDelete(null);
     }, [firestore, adminToDelete, toast]);
     
@@ -190,6 +199,7 @@ export default function AdminsPage() {
     };
 
     const tableColumns = useMemo(() => getColumns(openDeleteDialog), []);
+    const filteredAdmins = admins?.filter(a => a.id !== '_init') || [];
 
   return (
     <>
@@ -207,7 +217,7 @@ export default function AdminsPage() {
                       {isLoading ? <p>Loading admins...</p> : (
                           <DataTable 
                               columns={tableColumns} 
-                              data={admins || []}
+                              data={filteredAdmins}
                               filterColumn='email'
                           />
                       )}

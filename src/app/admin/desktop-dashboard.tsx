@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -26,6 +27,23 @@ import DispatchPanel from '@/components/admin/dispatch-panel';
 import ActivityFeed from './activity-feed';
 import { Button } from '@/components/ui/button';
 import { format, subDays } from 'date-fns';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, collectionGroup, query } from 'firebase/firestore';
+
+type Ride = {
+  id: string;
+  fare: number;
+  status: string;
+  createdAt: { toDate: () => Date };
+};
+
+type Order = {
+  id: string;
+  totalAmount: number;
+  status: string;
+  orderDate: { toDate: () => Date };
+};
+
 
 const chartConfig = {
   sales: {
@@ -34,27 +52,62 @@ const chartConfig = {
   },
 } satisfies ChartConfig;
 
-// Data fetching is disabled. Using static data for UI development.
+// Data fetching is now enabled.
 export default function DesktopAdminDashboard() {
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
   const [analyticsTimespan, setAnalyticsTimespan] = useState<'daily' | 'weekly'>('daily');
+  const firestore = useFirestore();
+
+  const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users')) : null, [firestore]);
+  const completedRidesQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'rides'), where('status', '==', 'completed')) : null, [firestore]);
+  const deliveredOrdersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders'), where('status', '==', 'delivered')) : null, [firestore]);
+  const allOrdersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders')) : null, [firestore]);
+  const vendorsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'vendors')) : null, [firestore]);
+  
+  const { data: users, isLoading: areUsersLoading } = useCollection(usersQuery);
+  const { data: completedRides, isLoading: areRidesLoading } = useCollection<Ride>(completedRidesQuery);
+  const { data: deliveredOrders, isLoading: areOrdersLoading } = useCollection<Order>(deliveredOrdersQuery);
+  const { data: allOrders, isLoading: areAllOrdersLoading } = useCollection(allOrdersQuery);
+  const { data: vendors, isLoading: areVendorsLoading } = useCollection(vendorsQuery);
+
 
   const { totalRevenue, totalUsers, totalOrders, totalVendors } = useMemo(() => {
-      // Using static values
-      return { totalRevenue: 0, totalUsers: 0, totalOrders: 0, totalVendors: 0 };
-  }, []);
+      const rideRevenue = completedRides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
+      const orderRevenue = deliveredOrders?.reduce((sum, order) => sum + (order.totalAmount || 0), 0) || 0;
+      return { 
+        totalRevenue: rideRevenue + orderRevenue, 
+        totalUsers: users?.length || 0, 
+        totalOrders: allOrders?.filter(o => o.id !== '_init').length || 0,
+        totalVendors: vendors?.filter(v => v.id !== '_init').length || 0,
+      };
+  }, [completedRides, deliveredOrders, users, allOrders, vendors]);
   
   const analyticsChartData = useMemo(() => {
-    // Return empty array for chart
-    return Array.from({ length: 7 }, (_, i) => {
-        const date = subDays(new Date(), 6 - i);
+     const combinedTransactions = [
+        ...(completedRides || []).map(r => ({ date: r.createdAt?.toDate(), amount: r.fare })),
+        ...(deliveredOrders || []).map(o => ({ date: o.orderDate?.toDate(), amount: o.totalAmount })),
+     ].filter(t => t.date && t.amount > 0);
+
+     const salesByDay: { [key: string]: number } = {};
+     const daysToShow = analyticsTimespan === 'daily' ? 7 : 28;
+     
+     combinedTransactions.forEach(tx => {
+         if (tx.date >= subDays(new Date(), daysToShow -1)) {
+             const dayKey = format(tx.date, 'eee');
+             salesByDay[dayKey] = (salesByDay[dayKey] || 0) + tx.amount;
+         }
+     });
+
+    return Array.from({ length: daysToShow }, (_, i) => {
+        const date = subDays(new Date(), (daysToShow - 1) - i);
         const day = format(date, 'eee');
-        return { day, sales: 0 };
+        return { day, sales: salesByDay[day] || 0 };
     });
-  }, [analyticsTimespan]);
+  }, [analyticsTimespan, completedRides, deliveredOrders]);
 
+  const isLoading = isAdminLoading || areUsersLoading || areRidesLoading || areOrdersLoading || areVendorsLoading || areAllOrdersLoading;
 
-  if (isAdminLoading) {
+  if (isLoading) {
     return (
       <div className="flex h-full items-center justify-center">
         <p>Loading Dashboard...</p>
@@ -137,13 +190,13 @@ export default function DesktopAdminDashboard() {
                         size="sm" 
                         onClick={() => setAnalyticsTimespan('daily')} 
                         className={`rounded-md h-8 px-3 text-xs ${analyticsTimespan === 'daily' ? 'bg-primary' : 'bg-transparent text-muted-foreground hover:bg-muted/50 hover:text-white'}`}>
-                        Daily
+                        Weekly
                     </Button>
                      <Button 
                         size="sm" 
                         onClick={() => setAnalyticsTimespan('weekly')} 
                         className={`rounded-md h-8 px-3 text-xs ${analyticsTimespan === 'weekly' ? 'bg-primary' : 'bg-transparent text-muted-foreground hover:bg-muted/50 hover:text-white'}`}>
-                        Weekly
+                        Monthly
                     </Button>
                 </div>
             </CardHeader>

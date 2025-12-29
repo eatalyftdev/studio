@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -18,6 +19,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Handyman } from '@/lib/handyman-types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query } from 'firebase/firestore';
 
 const getColumns = (
   deleteHandyman: (id: string) => void
@@ -100,10 +103,14 @@ const getColumns = (
 
 export default function HandymenPage() {
   const { toast } = useToast();
+  const firestore = useFirestore();
 
-  // Data fetching is disabled. Using static empty array.
-  const handymen: Handyman[] = [];
-  const isLoading = false;
+  const handymenQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'handymen'));
+  }, [firestore]);
+
+  const { data: handymen, isLoading } = useCollection<Handyman>(handymenQuery);
 
   const deleteHandyman = (id: string) => {
     toast({
@@ -114,6 +121,7 @@ export default function HandymenPage() {
   };
   
   const columns = React.useMemo(() => getColumns(deleteHandyman), []);
+  const filteredHandymen = handymen?.filter(h => h.id !== '_init') || [];
 
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
@@ -124,7 +132,7 @@ export default function HandymenPage() {
         </CardHeader>
         <CardContent>
           {isLoading ? <p>Loading handymen...</p> : (
-            <DataTable columns={columns} data={handymen} filterColumn="name" />
+            <DataTable columns={columns} data={filteredHandymen} filterColumn="name" />
           )}
         </CardContent>
       </Card>

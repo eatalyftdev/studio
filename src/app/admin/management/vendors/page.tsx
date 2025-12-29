@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -19,6 +20,8 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query } from 'firebase/firestore';
 
 type Vendor = {
   id: string;
@@ -107,10 +110,14 @@ const getColumns = (
 
 export default function VendorsPage() {
   const { toast } = useToast();
+  const firestore = useFirestore();
 
-  // Data fetching is disabled. Using static empty array.
-  const vendors: Vendor[] = [];
-  const isLoading = false;
+  const vendorsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'vendors'));
+  }, [firestore]);
+
+  const { data: vendors, isLoading } = useCollection<Vendor>(vendorsQuery);
 
   const toggleVerification = React.useCallback((vendor: Vendor) => {
     toast({
@@ -128,6 +135,7 @@ export default function VendorsPage() {
   }, [toast]);
   
   const columns = React.useMemo(() => getColumns(toggleVerification, deleteVendor), [toggleVerification, deleteVendor]);
+  const filteredVendors = vendors?.filter(v => v.id !== '_init') || [];
 
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
@@ -138,7 +146,7 @@ export default function VendorsPage() {
         </CardHeader>
         <CardContent>
           {isLoading ? <p>Loading vendors...</p> : (
-            <DataTable columns={columns} data={vendors} filterColumn="name" />
+            <DataTable columns={columns} data={filteredVendors} filterColumn="name" />
           )}
         </CardContent>
       </Card>

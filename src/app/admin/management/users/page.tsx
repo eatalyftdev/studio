@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -13,6 +14,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query, doc } from 'firebase/firestore';
+import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 const userSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -39,8 +44,8 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
 
     const onSubmit = async (data: UserFormValue) => {
         setIsSubmitting(true);
-        // Data submission is disabled.
-        toast({ title: "Action Disabled", description: "User creation is currently disabled." });
+        // Data submission is disabled for security. A cloud function would handle this.
+        toast({ title: "Action Disabled", description: "User creation is disabled on the client. This should be a server-side action." });
         console.log("Simulating user creation with data:", data);
         setTimeout(() => {
             setIsSubmitting(false);
@@ -106,23 +111,43 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
 
 export default function UsersPage() {
     const { toast } = useToast();
+    const firestore = useFirestore();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [userToDelete, setUserToDelete] = useState<{ id: string; name: string } | null>(null);
 
-    // Data fetching is disabled. Using static empty array.
-    const users: User[] = [];
-    const isLoading = false;
+    const usersQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'users'));
+    }, [firestore]);
 
-    const handleDeleteUser = useCallback(async (userId: string) => {
+    const { data: users, isLoading } = useCollection<User>(usersQuery);
+
+    const handleDeleteUser = useCallback(async () => {
+        if (!userToDelete || !firestore) return;
+
+        // Note: This only deletes the Firestore record.
+        // A robust solution requires a Cloud Function to delete the Firebase Auth user as well.
+        const userRef = doc(firestore, 'users', userToDelete.id);
+        deleteDocumentNonBlocking(userRef);
+
         toast({
-            variant: 'destructive',
-            title: 'Action Disabled',
-            description: 'User deletion is currently disabled.',
+            variant: 'default',
+            title: 'User Removed',
+            description: `${userToDelete.name} has been removed from Firestore. Remember to delete from Firebase Auth.`,
         });
-    }, [toast]);
+        setUserToDelete(null);
+    }, [firestore, userToDelete, toast]);
+
+    const openDeleteDialog = (id: string, name: string) => {
+        setUserToDelete({ id, name });
+    };
     
-    const tableColumns = useMemo(() => columns(handleDeleteUser), [handleDeleteUser]);
+    const tableColumns = useMemo(() => columns(openDeleteDialog), [handleDeleteUser]);
+
+    const filteredUsers = users?.filter(u => u.id !== '_init') || [];
 
   return (
+    <>
     <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
         <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
             <Card>
@@ -134,7 +159,7 @@ export default function UsersPage() {
                     {isLoading ? <p>Loading users...</p> : (
                         <DataTable 
                             columns={tableColumns} 
-                            data={users} 
+                            data={filteredUsers} 
                             filterColumn="email"
                             onAddClick={() => setIsCreateOpen(true)}
                         />
@@ -149,5 +174,20 @@ export default function UsersPage() {
             <AddUserForm onFormSubmit={() => setIsCreateOpen(false)} />
         </DialogContent>
     </Dialog>
+    <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    This will permanently delete the user <strong>{userToDelete?.name}</strong>. This action cannot be undone.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDeleteUser} className="bg-destructive hover:bg-destructive/80">Delete</AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
