@@ -1,9 +1,10 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, getDoc, updateDoc, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, onSnapshot, writeBatch } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, HelpCircle, Share, X, Star, MapPin, Clock, MessageSquare, Phone, CheckCircle, Package } from 'lucide-react';
@@ -82,18 +83,26 @@ export default function AgentDeliveryPage() {
     }, [agentUser, firestore, deliveryId, router, toast]);
 
     const handleUpdateStatus = async (newStatus: 'in_transit' | 'delivered') => {
-        if (!delivery || !firestore) return;
+        if (!delivery || !firestore || !agentUser) return;
         setIsCompleting(true);
         try {
             const deliveryRef = doc(firestore, 'parcels', delivery.id);
-            await updateDoc(deliveryRef, { status: newStatus });
+            const agentRef = doc(firestore, 'agents', agentUser.uid);
+            
+            const batch = writeBatch(firestore);
+            batch.update(deliveryRef, { status: newStatus });
             
             if (newStatus === 'delivered') {
+                // When delivered, set agent back to available
+                batch.update(agentRef, { isAvailable: true, activeParcelId: null });
                 toast({ title: 'Delivery Completed!', description: 'Great job!' });
                 router.push(`/agent/dashboard`);
             } else {
                  toast({ title: 'Status Updated!', description: `Delivery is now ${newStatus.replace('_', ' ')}.`});
             }
+
+            await batch.commit();
+
         } catch (error: any) {
             console.error("Error updating status:", error);
             toast({ variant: 'destructive', title: 'Error', description: `Could not update status: ${error.message}`});
@@ -203,5 +212,3 @@ export default function AgentDeliveryPage() {
         </div>
     );
 }
-
-    
