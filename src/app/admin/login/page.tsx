@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -5,8 +6,9 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { useAuth } from '@/firebase';
+import { signInWithEmailAndPassword, User } from 'firebase/auth';
+import { useAuth, useFirestore } from '@/firebase';
+import { doc, getDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,6 +28,7 @@ type UserFormValue = z.infer<typeof formSchema>;
 export default function AdminLoginPage() {
   const router = useRouter();
   const auth = useAuth();
+  const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
@@ -37,10 +40,9 @@ export default function AdminLoginPage() {
       password: '',
     },
   });
-
+  
+  // This effect handles the case where a user is already logged in and is an admin.
   useEffect(() => {
-    // This effect will run when isAdmin or isAdminLoading changes.
-    // If the loading is done and the user is confirmed to be an admin, redirect.
     if (!isAdminLoading && isAdmin) {
       router.replace('/admin/dashboard');
     }
@@ -49,7 +51,7 @@ export default function AdminLoginPage() {
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
     
-    if (!auth) {
+    if (!auth || !firestore) {
         toast({
             variant: 'destructive',
             title: 'Authentication Error',
@@ -60,11 +62,26 @@ export default function AdminLoginPage() {
     }
 
     try {
-      // Just sign in. The useAdmin hook and the useEffect above will handle redirection.
-      await signInWithEmailAndPassword(auth, data.email, data.password);
-      // After successful sign-in, the onAuthStateChanged listener will fire,
-      // which will trigger the useAdmin hook to re-evaluate, setting isAdmin to true.
-      // The useEffect will then catch this change and redirect.
+      const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+      const user = userCredential.user;
+
+      // After sign-in, explicitly check if the user is an admin.
+      const adminDocRef = doc(firestore, 'admins', user.uid);
+      const adminDocSnap = await getDoc(adminDocRef);
+
+      if (adminDocSnap.exists()) {
+        // If they are an admin, redirect them to the dashboard.
+        router.replace('/admin/dashboard');
+      } else {
+        // If they are not an admin, deny access and log them out.
+        await auth.signOut();
+        toast({
+            variant: 'destructive',
+            title: 'Permission Denied',
+            description: 'This account does not have admin privileges.',
+        });
+      }
+
     } catch (error: any) {
        toast({
           variant: 'destructive',
@@ -76,12 +93,13 @@ export default function AdminLoginPage() {
     }
   };
   
+  // This handles the initial loading state of the page
   if (isAdminLoading) {
       return <LoadingSpinner />;
   }
 
-  // If already admin, the useEffect will handle the redirect.
-  // We can show a spinner while that happens.
+  // If already an admin, the useEffect will handle the redirect.
+  // We can show a spinner or null while that happens.
   if (isAdmin) {
     return <LoadingSpinner />;
   }
@@ -106,7 +124,7 @@ export default function AdminLoginPage() {
                   <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input placeholder="admin@example.com" {...field} disabled={loading} />
+                      <Input placeholder="admin@eatalyft.cm" {...field} disabled={loading} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
