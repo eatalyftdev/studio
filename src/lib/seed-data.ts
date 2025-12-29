@@ -92,7 +92,7 @@ export const systemSettingsData = {
 
 export const adminsData = [
   {
-    id: 'RH3WWddMBzO71Ty7LmcxoP3bzy23',
+    id: 'EATALYFT_SUPER_ADMIN_UID',
     email: 'admin@eatalyft.cm',
     displayName: 'Super Admin',
     role: 'super_admin',
