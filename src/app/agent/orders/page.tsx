@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy } from 'firebase/firestore';
@@ -11,7 +11,8 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 
 type AssignedOrder = {
-  id: string;
+  id: string; // Document ID from its collection
+  orderId: string; // The original order ID (for food orders)
   userId: string;
   pickupLocation: string;
   dropoffLocation: string;
@@ -23,10 +24,13 @@ type AssignedOrder = {
 
 const OrderCard = ({ order }: { order: AssignedOrder }) => {
   const router = useRouter();
+  
+  // Parcels have their ID as the main identifier. Food orders use `orderId`.
+  const deliveryId = order.orderType === 'parcel' ? order.id : order.orderId;
 
   return (
     <div
-      onClick={() => router.push(`/agent/delivery/${order.id}`)}
+      onClick={() => router.push(`/agent/delivery/${deliveryId}`)}
       className="bg-card-dark rounded-xl p-4 border border-white/5 shadow-sm active:bg-white/5 transition-colors cursor-pointer"
     >
       <div className="flex justify-between items-start mb-3">
@@ -60,7 +64,8 @@ export default function AgentOrdersPage() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
 
-  const assignedOrdersQuery = useMemoFirebase(() => {
+  // Query for assigned PARCELS
+  const assignedParcelsQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
     return query(
       collection(firestore, 'parcels'),
@@ -70,10 +75,33 @@ export default function AgentOrdersPage() {
     );
   }, [user, firestore]);
 
-  const { data: assignedOrders, isLoading } = useCollection<AssignedOrder>(assignedOrdersQuery);
-  const filteredOrders = assignedOrders?.filter(o => o.id !== '_init') || [];
+  // Query for assigned FOOD ORDERS from the agent's subcollection
+  const assignedFoodOrdersQuery = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return query(
+      collection(firestore, `agents/${user.uid}/orders`),
+      where('orderType', '==', 'food'),
+      where('status', 'in', ['assigned', 'pickup', 'in_transit']),
+      orderBy('createdAt', 'desc')
+    );
+  }, [user, firestore]);
 
-  if (isUserLoading || isLoading) {
+  const { data: assignedParcels, isLoading: isLoadingParcels } = useCollection<AssignedOrder>(assignedParcelsQuery);
+  const { data: assignedFoodOrders, isLoading: isLoadingFoodOrders } = useCollection<AssignedOrder>(assignedFoodOrdersQuery);
+
+  const allAssignedOrders = useMemo(() => {
+    const parcels = (assignedParcels || []).map(p => ({ ...p, id: p.id, orderId: p.id, price: p.price || 0 }));
+    const foodOrders = (assignedFoodOrders || []).map(o => ({ ...o, price: o.totalAmount || 0, id: o.orderId }));
+
+    // Combine, filter, and sort
+    return [...parcels, ...foodOrders]
+      .filter(order => order && order.createdAt) // Ensure createdAt exists
+      .sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
+  }, [assignedParcels, assignedFoodOrders]);
+
+  const isLoading = isUserLoading || isLoadingParcels || isLoadingFoodOrders;
+
+  if (isLoading) {
     return <LoadingSpinner />;
   }
 
@@ -87,9 +115,9 @@ export default function AgentOrdersPage() {
       </header>
 
       <main className="flex-1 p-4">
-        {filteredOrders.length > 0 ? (
+        {allAssignedOrders.length > 0 ? (
           <div className="space-y-3">
-            {filteredOrders.map((order) => (
+            {allAssignedOrders.map((order) => (
               <OrderCard key={order.id} order={order} />
             ))}
           </div>
