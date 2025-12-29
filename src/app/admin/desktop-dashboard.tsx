@@ -28,7 +28,7 @@ import ActivityFeed from './activity-feed';
 import { Button } from '@/components/ui/button';
 import { format, subDays } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, collectionGroup, query } from 'firebase/firestore';
+import { collection, collectionGroup, query, where } from 'firebase/firestore';
 
 type Ride = {
   id: string;

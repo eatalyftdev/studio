@@ -1,13 +1,8 @@
 
 'use client';
 
-import React, { useMemo } from 'react';
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  CartesianGrid
-} from 'recharts';
+import React, { useMemo, useState } from 'react';
+import { AreaChart, Area, XAxis, CartesianGrid } from 'recharts';
 import {
   Bell,
   Search,
@@ -40,7 +35,7 @@ import DispatchPanel from '@/components/admin/dispatch-panel';
 import LoadingSpinner from '../loading-spinner';
 import ActivityFeed from './activity-feed';
 import { useToast } from '@/hooks/use-toast';
-import { formatDistanceToNow, format, subDays } from 'date-fns';
+import { format, subDays } from 'date-fns';
 import {
   ChartContainer,
   ChartTooltip,
@@ -255,11 +250,6 @@ const MobileAdminDashboard = () => {
                             <Search className="text-gray-400 group-focus-within:text-primary transition-colors text-[20px]" />
                         </div>
                         <Input className="block w-full pl-10 pr-4 py-3.5 bg-card-dark border-2 border-card-border rounded-xl text-sm font-medium text-white placeholder-gray-400 focus:outline-none focus:border-primary/50 focus:ring-0 shadow-sm transition-all" placeholder="Search users, rides, or services..." type="text" />
-                         <div className="absolute inset-y-0 right-0 pr-2 flex items-center">
-                            <button className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 transition-colors">
-                                <SlidersHorizontal className="text-[20px]" />
-                            </button>
-                        </div>
                     </div>
                 </div>
                 
@@ -284,53 +274,7 @@ const MobileAdminDashboard = () => {
                             <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalUsers.toLocaleString()}</p>
                         </div>
                     </div>
-                    <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
-                        <div className="flex justify-between items-start">
-                            <div className="p-2 rounded-xl bg-red-500/10 text-red-500 ring-1 ring-red-500/20"><ShoppingCart /></div>
-                        </div>
-                        <div>
-                            <span className="text-sm font-medium text-gray-400">Total Orders</span>
-                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalOrders.toLocaleString()}</p>
-                        </div>
-                    </div>
-                     <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
-                        <div className="flex justify-between items-start">
-                            <div className="p-2 rounded-xl bg-orange-500/10 text-orange-500 ring-1 ring-orange-500/20"><Car /></div>
-                             <Badge variant="secondary" className="bg-destructive/10 text-destructive border-destructive/20 gap-1"><TrendingDown className="h-3 w-3"/>1.4%</Badge>
-                        </div>
-                        <div>
-                            <span className="text-sm font-medium text-gray-400">Active Rides</span>
-                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalActiveRides.toLocaleString()}</p>
-                        </div>
-                    </div>
-                    <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
-                        <div className="flex justify-between items-start">
-                            <div className="p-2 rounded-xl bg-purple-500/10 text-purple-500 ring-1 ring-purple-500/20"><Package /></div>
-                        </div>
-                        <div>
-                            <span className="text-sm font-medium text-gray-400">Total Vendors</span>
-                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalVendors.toLocaleString()}</p>
-                        </div>
-                    </div>
-                     <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
-                        <div className="flex justify-between items-start">
-                            <div className="p-2 rounded-xl bg-yellow-500/10 text-yellow-500 ring-1 ring-yellow-500/20"><Wrench /></div>
-                        </div>
-                        <div>
-                            <span className="text-sm font-medium text-gray-400">Handymen</span>
-                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalHandymen.toLocaleString()}</p>
-                        </div>
-                    </div>
-                     <div className="snap-center min-w-[240px] bg-gradient-to-br from-card-dark to-[#251616] p-5 rounded-2xl border border-card-border shadow-sm flex flex-col justify-between h-[140px] shrink-0">
-                        <div className="flex justify-between items-start">
-                            <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500 ring-1 ring-indigo-500/20"><BedDouble /></div>
-                        </div>
-                        <div>
-                            <span className="text-sm font-medium text-gray-400">Hotels</span>
-                            <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{totalHotels.toLocaleString()}</p>
-                        </div>
-                    </div>
-                </div>
+                 </div>
 
                  <div className="mt-4 px-5">
                     <Card className="bg-card-dark rounded-2xl border-card-border shadow-sm">
@@ -419,28 +363,6 @@ const MobileAdminDashboard = () => {
                         </div>
                     </details>
                 </div>
-                
-                 <div className="mt-6 px-5">
-                    <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wide mb-3">Quick Actions</h3>
-                    <div className="grid grid-cols-2 gap-3">
-                        <button className="flex flex-col items-center justify-center p-4 rounded-xl bg-card-dark border border-card-border hover:border-primary/50 active:bg-white/5 transition-all group shadow-sm">
-                            <div className="p-3 rounded-full bg-red-500/10 text-primary mb-2 group-hover:scale-110 transition-transform"><UserX /></div>
-                            <span className="text-xs font-bold text-white">Suspend User</span>
-                        </button>
-                        <button className="flex flex-col items-center justify-center p-4 rounded-xl bg-card-dark border border-card-border hover:border-primary/50 active:bg-white/5 transition-all group shadow-sm">
-                            <div className="p-3 rounded-full bg-red-500/10 text-primary mb-2 group-hover:scale-110 transition-transform"><Megaphone /></div>
-                            <span className="text-xs font-bold text-white">Push Alert</span>
-                        </button>
-                        <button className="flex flex-col items-center justify-center p-4 rounded-xl bg-card-dark border border-card-border hover:border-primary/50 active:bg-white/5 transition-all group shadow-sm">
-                            <div className="p-3 rounded-full bg-red-500/10 text-primary mb-2 group-hover:scale-110 transition-transform"><FileText /></div>
-                            <span className="text-xs font-bold text-white">Export Report</span>
-                        </button>
-                    </div>
-                </div>
-
-                <div className="mt-8 px-5">
-                   <ActivityFeed />
-                </div>
                 <div className="h-8"></div>
             </main>
         </div>
@@ -448,6 +370,3 @@ const MobileAdminDashboard = () => {
 };
 
 export default MobileAdminDashboard;
-
-
-    
