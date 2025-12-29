@@ -9,7 +9,6 @@ import { Timestamp } from "firebase/firestore";
 // For the data file, we use a placeholder that the seeding script can interpret if needed,
 // but for simplicity, we'll often just use a new Date() for the seed file itself.
 const SERVER_TIMESTAMP = Timestamp.now();
-const ADMIN_UID = "pIjFp8ajD0ZLIE4rCqucJQFMQwZ2";
 
 export const systemSettingsData = {
     payments: {
@@ -91,30 +90,11 @@ export const systemSettingsData = {
 }
 
 
-export const adminsData: any[] = [
-  {
-    id: ADMIN_UID,
-    role: "super_admin",
-    email: "admin@eatalyft.cm", // Placeholder email
-    displayName: "Super Admin", // Placeholder name
-    createdAt: SERVER_TIMESTAMP,
-  }
-];
+export const adminsData: any[] = []; // Empty this array to trigger setup flow
 
 // Placeholder data to ensure collections are created.
-// We now include a user record for the admin to satisfy security rules.
-export const usersData = [
-  { 
-    id: ADMIN_UID,
-    uid: ADMIN_UID,
-    role: "admin",
-    firstName: "Super",
-    lastName: "Admin",
-    email: "admin@eatalyft.cm",
-    createdAt: SERVER_TIMESTAMP,
-  },
-  { id: "_init" }
-];
+// We now create the admin user via the setup page, not here.
+export const usersData = [{ id: "_init" }];
 export const driversData = [{ id: "_init" }];
 export const agentsData = [{ id: "_init" }];
 export const vendorsData = [{ id: "_init" }];
