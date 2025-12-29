@@ -46,7 +46,6 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Order } from '@/lib/types';
 import { isToday } from 'date-fns';
 import Link from 'next/link';
-import { sendRideAcceptedNotification } from '@/ai/flows/ride-status-flow';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 
 const agentPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
@@ -111,7 +110,19 @@ export default function AgentDashboardPage() {
         );
     }, [firestore, agent?.status, agent?.isAvailable]);
 
+    const assignedParcelQuery = useMemoFirebase(() => {
+        if (!firestore || !user) return null;
+        return query(
+            collection(firestore, 'parcels'),
+            where('agentId', '==', user.uid),
+            where('status', 'in', ['assigned', 'pickup']),
+            limit(1)
+        );
+    }, [firestore, user]);
+
     const { data: parcelRequests, isLoading: areParcelRequestsLoading } = useCollection<DeliveryRequest>(parcelRequestsQuery);
+    const { data: assignedParcels } = useCollection<DeliveryRequest>(assignedParcelQuery);
+    const activeDelivery = assignedParcels?.[0];
    
     const ordersQuery = useMemoFirebase(() => {
         if (!firestore || !user) return null;
@@ -227,16 +238,13 @@ export default function AgentDashboardPage() {
             const agentSnap = await tx.get(agentRef)
       
             if (!parcelSnap.exists()) throw 'Parcel not found'
-            // The request could have been assigned by admin in the meantime
-            if (parcelSnap.data().status !== 'requested' && parcelSnap.data().status !== 'assigned') throw 'Already taken'
+            if (parcelSnap.data().status !== 'requested') throw 'Already taken'
             if (parcelSnap.data().agentId && parcelSnap.data().agentId !== '') throw 'Already assigned'
             if (!agentSnap.data()?.isAvailable) throw 'Agent unavailable'
       
             tx.update(parcelRef, {
               agentId: user.uid,
-              status: 'pickup', // The first step after acceptance is pickup
-              dispatchStatus: 'accepted',
-              acceptedAt: serverTimestamp()
+              status: 'assigned', // Status changes to 'assigned' first
             })
       
             tx.update(agentRef, {
@@ -246,7 +254,7 @@ export default function AgentDashboardPage() {
           })
       
           toast({ title: 'Delivery Accepted' })
-          router.push(`/agent/delivery/${request.id}`)
+          // The UI will update automatically due to the activeDelivery query
       
         } catch (e: any) {
           toast({
@@ -312,6 +320,17 @@ export default function AgentDashboardPage() {
             </div>
         </div>
         
+        {activeDelivery ? (
+            <div className="px-5 py-4">
+                <div className="bg-primary/10 rounded-xl p-4 border border-primary/20 shadow-lg shadow-primary/10">
+                    <h3 className="text-sm font-bold text-primary uppercase tracking-wider mb-2">Active Delivery</h3>
+                    <p className="text-white font-medium">You have an assigned delivery. Tap to view details and start the delivery process.</p>
+                    <Button onClick={() => router.push(`/agent/delivery/${activeDelivery.id}`)} className="w-full mt-4">
+                        View Delivery
+                    </Button>
+                </div>
+            </div>
+        ) : (
         <>
             <div className="px-5 py-4">
                 <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-[#8f0606] p-6 shadow-xl shadow-primary/20">
@@ -415,10 +434,9 @@ export default function AgentDashboardPage() {
                 )}
             </div>
         </>
+        )}
       </main>
 
     </div>
   );
 }
-
-    
