@@ -91,7 +91,13 @@ export const systemSettingsData = {
 
 
 export const adminsData: any[] = [
-  // The admin collection is now seeded via the setup page. This array is empty.
+  {
+    id: "pIjFp8ajD0ZLIE4rCqucJQFMQwZ2",
+    role: "super_admin",
+    email: "super.admin@eatalyft.cm", // Placeholder email
+    displayName: "Super Admin", // Placeholder name
+    createdAt: SERVER_TIMESTAMP,
+  }
 ];
 
 // Placeholder data to ensure collections are created.
