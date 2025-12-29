@@ -21,6 +21,7 @@ type Ride = {
     dropoffLocation: string;
     status: string;
     chatId: string;
+    fare: number;
 };
 
 type Driver = {
@@ -126,33 +127,28 @@ export default function RideStatusPage() {
             console.error("Failed to cancel ride:", error);
         }
     };
+
+    const handleWhatsAppBooking = () => {
+        if (!ride) return;
+        const companyPhone = '237676998732';
+        const message = encodeURIComponent(
+`Hello Eatalyft, I'd like to book a ride.
+
+From: ${ride.pickupLocation}
+To: ${ride.dropoffLocation}
+Estimated Fare: ₣${ride.fare.toFixed(2)}
+Ride ID: ${ride.id}`
+        );
+        const whatsappUrl = `https://wa.me/${companyPhone}?text=${message}`;
+        window.open(whatsappUrl, '_blank');
+    };
     
 
     if (isUserLoading || isLoading) {
         return <LoadingSpinner />;
     }
     
-    if (!ride) {
-        return (
-             <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm">
-                <div className="w-full max-w-md flex flex-col items-center space-y-4 text-center p-4">
-                    <div className="w-24 h-24 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-                    <h2 className="text-3xl font-bold text-white mt-6">Looking for Drivers</h2>
-                    <p className="text-muted-foreground">Please wait a moment while we connect you with a nearby driver.</p>
-                     {showCancel && (
-                        <div className="mt-8 flex flex-col gap-2 w-full">
-                             <p className="text-sm text-amber-400">It's taking longer than usual to find a driver.</p>
-                             <Button onClick={handleCancelSearch} variant="destructive">
-                                Cancel Search
-                            </Button>
-                        </div>
-                    )}
-                </div>
-            </div>
-        )
-    }
-
-    if (!driver) {
+    if (!ride || !driver) {
          return (
             <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm">
                 <div className="w-full max-w-md flex flex-col items-center space-y-4 text-center p-4">
@@ -162,6 +158,9 @@ export default function RideStatusPage() {
                      {showCancel && (
                         <div className="mt-8 flex flex-col gap-2 w-full">
                              <p className="text-sm text-amber-400">It's taking longer than usual to find a driver.</p>
+                             <Button onClick={handleWhatsAppBooking} variant="secondary" className="bg-green-500 hover:bg-green-600 text-white">
+                                Book via WhatsApp
+                             </Button>
                              <Button onClick={handleCancelSearch} variant="destructive">
                                 Cancel Search
                             </Button>
