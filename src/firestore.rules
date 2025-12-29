@@ -21,8 +21,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      // Check for a role field on the user's own document.
-      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      // Check for the user's existence in the /admins collection.
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     /* =====================================================
