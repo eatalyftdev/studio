@@ -226,6 +226,7 @@ function AssignAgentDialog({ parcel, onAssign, onOpenChange }: { parcel: Parcel,
                     status: 'assigned',
                     assignedBy: 'admin',
                     assignedAt: Timestamp.now(),
+                    publicToAgents: false, // Make it private
                 });
                 tx.update(agentRef, { 
                     isAvailable: false, 
@@ -419,4 +420,3 @@ export default function ParcelsPage() {
     </>
   );
 }
-

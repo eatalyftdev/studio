@@ -20,13 +20,18 @@ service cloud.firestore {
       return isSignedIn() && uid() == id;
     }
 
-    // Correctly checks if the user's UID exists in the /admins collection.
+    // Explicitly grant God Mode to the Super Admin UID
+    function isSuperAdmin() {
+      return request.auth.uid == 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+    }
+
+    // Check if the user is listed in the /admins collection OR is the Super Admin
     function isAdmin() {
-      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
     /* =====================================================
-       UNIVERSAL ADMIN RULE
+       UNIVERSAL GOD MODE RULE
     ===================================================== */
     // If the user is an Admin, allow all reads and writes everywhere.
     match /{path=**} {
@@ -71,12 +76,12 @@ service cloud.firestore {
     }
     
     match /parcels/{parcelId} {
-      // Public-safe read for tracking pages
       allow get: if true;
 
-      // Agents can list unassigned parcels
+      // Agents can list unassigned parcels only if they are public
       allow list: if isSignedIn()
-        && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
+        && exists(/databases/$(database)/documents/agents/$(request.auth.uid))
+        && resource.data.publicToAgents == true;
 
       // User creates their own parcel
       allow create: if isSignedIn()
@@ -92,12 +97,13 @@ service cloud.firestore {
           && resource.data.status == 'requested'
           && resource.data.agentId == ''
           && request.resource.data.agentId == request.auth.uid
-          && request.resource.data.status == 'pickup'
+          && request.resource.data.status == 'assigned'
+          && request.resource.data.publicToAgents == false
         )
         // Assigned agent updating the status through the delivery lifecycle
         || (
           resource.data.agentId == request.auth.uid
-          && request.resource.data.status in ['in_transit', 'delivered']
+          && request.resource.data.status in ['in_transit', 'delivered', 'pickup']
         )
         // User can cancel their own parcel before it's picked up
         || (isOwner(resource.data.userId) && request.resource.data.status == 'cancelled');

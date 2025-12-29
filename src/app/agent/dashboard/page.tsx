@@ -1,52 +1,49 @@
 
 'use client';
 
+import React, { useMemo, useEffect, useState, useRef } from 'react';
+import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from '@/components/ui/card';
-import {
-    CheckCircle,
-    TrendingUp,
-    Bell,
-    Wallet,
-    PersonStanding,
-    Plus,
-    Check,
-    ChevronRight,
-    Star, 
-    Package,
-    Hourglass,
-    Phone,
-    MessageSquare,
-    Bolt,
-    Map,
-    History,
-    Settings,
-    Home,
-    QrCode,
-    Utensils,
-    X,
+  Bell,
+  Star,
+  CheckCircle,
+  TrendingUp,
+  MapPin,
+  ChevronRight,
+  Car,
+  User,
+  Settings,
+  Wallet,
+  Home,
+  Map,
+  X,
+  Package,
+  Hourglass,
+  Bolt,
+  Utensils,
+  MessageSquare,
+  Phone,
 } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import Image from 'next/image';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc, getDoc, serverTimestamp, collection, query, where, Timestamp, runTransaction, orderBy, limit } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, updateDoc, query, collection, where, orderBy, limit, collectionGroup, writeBatch, runTransaction, Timestamp } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
-import { useEffect, useState, useMemo, useRef } from 'react';
-import { VerifiedBadge } from '@/components/ui/verified-badge';
-import { Order } from '@/lib/types';
-import { isToday } from 'date-fns';
 import Link from 'next/link';
+import { format, subDays, isToday } from 'date-fns';
+import {
+  ChartContainer,
+} from '@/components/ui/chart';
+import { sendRideAcceptedNotification } from '@/ai/flows/ride-status-flow';
+import { Order } from '@/lib/types';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
+
 
 const agentPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const pizzaImage = PlaceHolderImages.find(p => p.id === 'item-3b');
@@ -104,7 +101,7 @@ export default function AgentDashboardPage() {
         return query(
             collection(firestore, 'parcels'),
             where('status', '==', 'requested'),
-            where('agentId', '==', ''),
+            where('publicToAgents', '==', true), // Secure query
             orderBy('createdAt', 'desc'),
             limit(10)
         );
@@ -245,6 +242,7 @@ export default function AgentDashboardPage() {
             tx.update(parcelRef, {
               agentId: user.uid,
               status: 'assigned', // Status changes to 'assigned' first
+              publicToAgents: false, // Make it private
             })
       
             tx.update(agentRef, {

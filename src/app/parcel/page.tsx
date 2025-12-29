@@ -207,7 +207,7 @@ function ParcelPageContent() {
         deliverySpeed: selectedSpeed,
         price: estimatedPrice,
         status: 'requested',
-        dispatchStatus: 'open', // dispatch visibility
+        publicToAgents: true, // Make it available for agent queries
         agentId: '', // Use empty string for reliable queries
         itemName,
         itemDescription,
