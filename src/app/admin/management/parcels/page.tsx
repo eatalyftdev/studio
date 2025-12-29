@@ -22,6 +22,9 @@ import { format } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useRouter } from 'next/navigation';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, doc, getDoc, query, orderBy } from 'firebase/firestore';
+import LoadingSpinner from '@/components/loading-spinner';
 
 type Parcel = {
   id: string;
@@ -31,8 +34,7 @@ type Parcel = {
   price: number;
   createdAt: { toDate: () => Date };
   agentId?: string;
-  // Mocked for display
-  userName?: string; 
+  userName?: string; // Will be added dynamically
   userAvatar?: string;
 };
 
@@ -42,14 +44,52 @@ type Agent = {
     lastName: string;
 };
 
-// Mock data, as fetching is disabled.
-const mockParcels: Parcel[] = [];
-const mockAgents: Agent[] = [];
+const UserDisplay = ({ userId }: { userId: string }) => {
+    const firestore = useFirestore();
+    const [customer, setCustomer] = React.useState<{ name: string; avatar: string; } | null>(null);
+
+    React.useEffect(() => {
+        if (!firestore || !userId) return;
+        const fetchUser = async () => {
+            const userRef = doc(firestore, 'users', userId);
+            const userSnap = await getDoc(userRef);
+            if (userSnap.exists()) {
+                const userData = userSnap.data();
+                setCustomer({
+                    name: `${userData.firstName} ${userData.lastName?.[0] || ''}.`,
+                    avatar: userData.photoURL || ''
+                });
+            } else {
+                 setCustomer({ name: 'Unknown User', avatar: '' });
+            }
+        };
+        fetchUser();
+    }, [firestore, userId]);
+
+    if (!customer) return <span>Loading...</span>;
+
+    return (
+         <div className="flex items-center gap-2">
+            <Avatar className="h-8 w-8">
+                <AvatarImage src={customer.avatar} />
+                <AvatarFallback>{customer.name?.[0] || 'U'}</AvatarFallback>
+            </Avatar>
+            <span>{customer.name}</span>
+        </div>
+    )
+}
 
 
 function AssignAgentDialog({ parcel, onAssign }: { parcel: Parcel, onAssign: () => void }) {
     const { toast } = useToast();
     const [selectedAgent, setSelectedAgent] = React.useState<string | null>(null);
+    const firestore = useFirestore();
+
+    const agentsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'agents'), where('isAvailable', '==', true));
+    }, [firestore]);
+    const { data: availableAgents } = useCollection<Agent>(agentsQuery);
 
     const handleAssign = () => {
         if (!selectedAgent) {
@@ -68,12 +108,12 @@ function AssignAgentDialog({ parcel, onAssign }: { parcel: Parcel, onAssign: () 
                     <SelectValue placeholder="Choose an agent..." />
                 </SelectTrigger>
                 <SelectContent>
-                    {mockAgents.map(agent => (
+                    {availableAgents?.map(agent => (
                         <SelectItem key={agent.id} value={agent.id}>
                             {agent.firstName} {agent.lastName}
                         </SelectItem>
                     ))}
-                    {mockAgents.length === 0 && <p className="p-4 text-sm text-muted-foreground">No online agents.</p>}
+                    {availableAgents?.length === 0 && <p className="p-4 text-sm text-muted-foreground">No online agents.</p>}
                 </SelectContent>
             </Select>
             <Button onClick={handleAssign} disabled={!selectedAgent}>Confirm Assignment</Button>
@@ -87,25 +127,17 @@ const getColumns = (
   {
     accessorKey: 'trackingId',
     header: 'Tracking ID',
-    cell: ({ row }) => <span className="font-mono">{row.original.trackingId}</span>
+    cell: ({ row }) => <Link href={`/track/${row.original.id}`} className="font-mono hover:underline">{row.original.trackingId}</Link>
   },
   {
-    accessorKey: 'userName',
+    accessorKey: 'userId',
     header: 'Customer',
-    cell: ({ row }) => (
-        <div className="flex items-center gap-2">
-            <Avatar className="h-8 w-8">
-                <AvatarImage src={row.original.userAvatar} />
-                <AvatarFallback>{row.original.userName?.[0] || 'U'}</AvatarFallback>
-            </Avatar>
-            <span>{row.original.userName || 'Unknown User'}</span>
-        </div>
-    )
+    cell: ({ row }) => <UserDisplay userId={row.original.userId} />
   },
   {
     accessorKey: 'createdAt',
     header: 'Date',
-    cell: ({ row }) => format(row.original.createdAt.toDate(), 'PPP'),
+    cell: ({ row }) => row.original.createdAt ? format(row.original.createdAt.toDate(), 'PPP') : 'N/A',
   },
    {
     accessorKey: 'status',
@@ -152,14 +184,22 @@ const getColumns = (
 export default function ParcelsPage() {
     const { toast } = useToast();
     const router = useRouter();
+    const firestore = useFirestore();
     const [selectedParcel, setSelectedParcel] = React.useState<Parcel | null>(null);
-    const isLoading = false; // Data fetching is disabled.
+
+    const parcelsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'parcels'), orderBy('createdAt', 'desc'));
+    }, [firestore]);
+
+    const { data: parcels, isLoading } = useCollection<Parcel>(parcelsQuery);
 
     const openAssignDialog = (parcel: Parcel) => {
         setSelectedParcel(parcel);
     };
     
     const columns = React.useMemo(() => getColumns(openAssignDialog), []);
+    const filteredParcels = parcels?.filter(p => p.id !== '_init') || [];
 
   return (
     <Dialog open={!!selectedParcel} onOpenChange={(isOpen) => !isOpen && setSelectedParcel(null)}>
@@ -189,8 +229,8 @@ export default function ParcelsPage() {
                 </DropdownMenu>
             </CardHeader>
             <CardContent>
-            {isLoading ? <p>Loading parcels...</p> : (
-                <DataTable columns={columns} data={mockParcels} filterColumn="trackingId" />
+            {isLoading ? <LoadingSpinner /> : (
+                <DataTable columns={columns} data={filteredParcels} filterColumn="trackingId" />
             )}
             </CardContent>
         </Card>
