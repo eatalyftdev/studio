@@ -20,9 +20,22 @@ service cloud.firestore {
       return isSignedIn() && uid() == id;
     }
 
+    // Explicitly grant God Mode to the Super Admin UID
+    function isSuperAdmin() {
+      return request.auth.uid == 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+    }
+
     function isAdmin() {
       // Check for the user's existence in the /admins collection.
-      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    /* =====================================================
+       UNIVERSAL GOD MODE RULE
+    ===================================================== */
+    // If the user is the Super Admin, allow all reads and writes everywhere.
+    match /{path=**} {
+      allow read, write: if isSuperAdmin();
     }
 
     /* =====================================================
@@ -51,10 +64,10 @@ service cloud.firestore {
     
     match /vendors/{vendorId} {
        allow get: if true;
-       allow create, update: if isOwner(get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId) || isAdmin();
+       allow create, update: if (resource.data.ownerId == request.auth.uid) || isAdmin();
        
        match /{subcollection}/{docId=**} {
-         allow read, write: if isOwner(get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId) || isAdmin();
+         allow read, write: if (get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId == request.auth.uid) || isAdmin();
        }
     }
     

@@ -2,8 +2,12 @@
 'use client';
 
 import { useUser, useFirestore } from '@/firebase';
-import { collection, getDocs, doc } from 'firebase/firestore';
-import { useEffect, useState } from 'react';
+import { collection, getDocs, doc, getDoc } from 'firebase/firestore';
+import { useEffect, useState, useMemo } from 'react';
+
+// Memoize admin list to prevent re-fetching on every useAdmin call
+let adminListCache: string[] | null = null;
+let isFetchingAdminList = false;
 
 export function useAdmin() {
   const { user, isUserLoading, userError } = useUser();
@@ -19,36 +23,38 @@ export function useAdmin() {
 
     const checkAdminStatus = async () => {
       setIsCheckingAdmin(true);
-      try {
-        const adminsRef = collection(firestore, 'admins');
-        const adminSnapshot = await getDocs(adminsRef);
-        
-        if (adminSnapshot.empty) {
-          // If the collection is empty, setup is not complete and user is not an admin.
-          setAdminSetupComplete(false);
-          setIsAdmin(false);
-        } else {
-          // If collection is not empty, setup is complete.
-          setAdminSetupComplete(true);
-          // Now check if the current user is in the list of admins.
-          let isCurrentUserAdmin = false;
-          if (user) {
-            for (const adminDoc of adminSnapshot.docs) {
-              if (adminDoc.id === user.uid) {
-                isCurrentUserAdmin = true;
-                break;
-              }
-            }
-          }
-          setIsAdmin(isCurrentUserAdmin);
+      
+      // Fetch admin list only once and cache it.
+      if (!adminListCache && !isFetchingAdminList) {
+        isFetchingAdminList = true;
+        try {
+          const adminsRef = collection(firestore, 'admins');
+          const adminSnapshot = await getDocs(adminsRef);
+          adminListCache = adminSnapshot.docs.map(doc => doc.id);
+        } catch (error) {
+          console.error("Error fetching admin list:", error);
+          adminListCache = []; // On error, assume no admins to prevent blocking
+        } finally {
+          isFetchingAdminList = false;
         }
-      } catch (error) {
-        console.error("Error checking admin status:", error);
-        setIsAdmin(false);
-        setAdminSetupComplete(false); // Assume setup is not complete on error
-      } finally {
-        setIsCheckingAdmin(false);
       }
+      
+      // Wait if another component is already fetching the list
+      while (isFetchingAdminList) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+
+      if (adminListCache) {
+        setAdminSetupComplete(adminListCache.length > 0);
+        
+        if (user) {
+          setIsAdmin(adminListCache.includes(user.uid));
+        } else {
+          setIsAdmin(false);
+        }
+      }
+
+      setIsCheckingAdmin(false);
     };
 
     checkAdminStatus();
