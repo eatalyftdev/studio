@@ -62,6 +62,7 @@ type AgentProfile = {
   isAvailable: boolean;
   rating: number;
   photoUrl?: string;
+  activeParcelId?: string;
 };
 
 type DeliveryRequest = {
@@ -72,7 +73,7 @@ type DeliveryRequest = {
     price: number;
     userName?: string;
     userPhoto?: string;
-    status: 'requested' | 'pickup' | 'in_transit' | 'delivered' | 'cancelled';
+    status: 'requested' | 'pickup' | 'in_transit' | 'delivered' | 'cancelled' | 'assigned';
     orderType: 'parcel' | 'food';
     agentId?: string | null;
     createdAt: {
@@ -98,6 +99,7 @@ export default function AgentDashboardPage() {
     }, [firestore, user]);
     const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentProfileRef);
 
+    // This query finds parcels that are OPEN for anyone to take
     const parcelRequestsQuery = useMemoFirebase(() => {
         if (!firestore || agent?.status !== 'online' || !agent?.isAvailable) return null;
         return query(
@@ -109,8 +111,22 @@ export default function AgentDashboardPage() {
         );
     }, [firestore, agent?.status, agent?.isAvailable]);
 
+    // This new query finds a parcel SPECIFICALLY ASSIGNED to this agent
+    const assignedParcelQuery = useMemoFirebase(() => {
+        if (!firestore || !user || !agent || agent.status !== 'online') return null;
+        // Look for parcels assigned to this agent that are in the 'assigned' state
+        return query(
+            collection(firestore, 'parcels'),
+            where('agentId', '==', user.uid),
+            where('status', '==', 'assigned'),
+            limit(1)
+        );
+    }, [firestore, user, agent]);
+
     const { data: parcelRequests, isLoading: areParcelRequestsLoading } = useCollection<DeliveryRequest>(parcelRequestsQuery);
-    
+    const { data: assignedParcels, isLoading: isAssignedParcelLoading } = useCollection<DeliveryRequest>(assignedParcelQuery);
+    const activeDelivery = assignedParcels?.[0]; // The one parcel assigned to me
+
     const ordersQuery = useMemoFirebase(() => {
         if (!firestore || !user) return null;
         return query(collection(firestore, 'agents', user.uid, 'orders'), where('status', '==', 'delivered'));
@@ -225,13 +241,14 @@ export default function AgentDashboardPage() {
             const agentSnap = await tx.get(agentRef)
       
             if (!parcelSnap.exists()) throw 'Parcel not found'
-            if (parcelSnap.data().status !== 'requested') throw 'Already taken'
-            if (parcelSnap.data().agentId !== '') throw 'Already assigned'
+            // The request could have been assigned by admin in the meantime
+            if (parcelSnap.data().status !== 'requested' && parcelSnap.data().status !== 'assigned') throw 'Already taken'
+            if (parcelSnap.data().agentId && parcelSnap.data().agentId !== '') throw 'Already assigned'
             if (!agentSnap.data()?.isAvailable) throw 'Agent unavailable'
       
             tx.update(parcelRef, {
               agentId: user.uid,
-              status: 'pickup',
+              status: 'pickup', // The first step after acceptance is pickup
               dispatchStatus: 'accepted',
               acceptedAt: serverTimestamp()
             })
@@ -260,7 +277,7 @@ export default function AgentDashboardPage() {
         setIncomingRequests(prev => prev.filter(r => r.id !== requestId));
     }
     
-    if (isUserLoading || isAgentLoading || isAgent === null || areOrdersLoading || areParcelsLoading || areParcelRequestsLoading) {
+    if (isUserLoading || isAgentLoading || isAgent === null || areOrdersLoading || areParcelsLoading || areParcelRequestsLoading || isAssignedParcelLoading) {
         return <LoadingSpinner />;
     }
     
@@ -308,110 +325,142 @@ export default function AgentDashboardPage() {
                 </label>
             </div>
         </div>
-
-        <div className="px-5 py-4">
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-[#8f0606] p-6 shadow-xl shadow-primary/20">
-                <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-3xl"></div>
-                <div className="relative z-10 flex flex-col gap-1">
-                    <div className="flex items-start justify-between">
-                        <p className="text-white/80 text-sm font-medium">Today's Earnings</p>
-                        <div className="flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 backdrop-blur-md">
-                            <TrendingUp className="text-[14px] text-green-300" />
-                            <span className="text-xs font-bold text-white">+12%</span>
+        
+        {activeDelivery ? (
+            <div className="px-5 py-2">
+                <div className="flex items-center justify-between mb-3 px-1">
+                    <h3 className="text-lg font-bold">Assigned Delivery</h3>
+                </div>
+                <div className="bg-primary/10 rounded-xl p-4 border border-primary/50 relative overflow-hidden animate-pulse">
+                    <div className="flex justify-between items-start mb-4">
+                        <div className="flex items-center gap-3">
+                            <div className="size-12 rounded-lg bg-primary/20 text-primary flex items-center justify-center">
+                                <Package/>
+                            </div>
+                            <div>
+                                <h4 className="font-bold capitalize">New Parcel Delivery</h4>
+                                <p className="text-xs text-white/50 mt-0.5">{activeDelivery.pickupLocation.split(',')[0]} ➞ {activeDelivery.dropoffLocation.split(',')[0]}</p>
+                            </div>
+                        </div>
+                        <div className="text-right">
+                            <p className="text-xl font-bold text-white">₣{activeDelivery.price.toFixed(2)}</p>
+                            <p className="text-[10px] text-white/40 uppercase font-bold tracking-wider">Est. Earnings</p>
                         </div>
                     </div>
-                    <div className="flex items-baseline gap-1 mt-2">
-                        <h1 className="text-4xl font-bold text-white tracking-tight">₣{todaysEarnings.toFixed(2)}</h1>
-                    </div>
-                    <div className="mt-4 h-1 w-full rounded-full bg-black/20 overflow-hidden">
-                        <div className="h-full w-3/4 rounded-full bg-white/90 shadow-[0_0_10px_rgba(255,255,255,0.5)]"></div>
-                    </div>
-                    <p className="mt-2 text-xs text-white/60">Goal: ₣20,000.00</p>
+                    <Button onClick={() => router.push(`/agent/delivery/${activeDelivery.id}`)} className="w-full py-2.5 rounded-lg bg-primary text-white font-bold text-sm hover:bg-red-600 shadow-lg shadow-primary/20 transition-colors">
+                        Start Delivery
+                    </Button>
                 </div>
             </div>
-        </div>
-
-        <div className="px-5 pt-2 pb-4">
-            <div className="flex items-center justify-between mb-3">
-                <h3 className="text-lg font-bold">Daily Metrics</h3>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
-                    <div className="flex items-center gap-2 text-white/50">
-                        <Package className="text-[20px]" />
-                        <span className="text-xs font-medium uppercase tracking-wider">Trips</span>
-                    </div>
-                    <p className="text-xl font-bold">{todaysTrips}</p>
-                </div>
-                <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
-                    <div className="flex items-center gap-2 text-white/50">
-                        <Hourglass className="text-[20px]" />
-                        <span className="text-xs font-medium uppercase tracking-wider">Hours</span>
-                    </div>
-                    <p className="text-xl font-bold">4.5h</p>
-                </div>
-                <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
-                    <div className="flex items-center gap-2 text-white/50">
-                        <Star className="text-[20px]" />
-                        <span className="text-xs font-medium uppercase tracking-wider">Rating</span>
-                    </div>
-                    <p className="text-xl font-bold flex items-center gap-1">{agent.rating.toFixed(1)} <span className="text-yellow-500 text-sm">★</span></p>
-                </div>
-                <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
-                    <div className="flex items-center gap-2 text-white/50">
-                        <Bolt className="text-[20px]" />
-                        <span className="text-xs font-medium uppercase tracking-wider">Energy</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <p className="text-xl font-bold">82%</p>
-                        <div className="h-2 w-8 rounded-full bg-surface-highlight overflow-hidden">
-                            <div className="h-full w-[82%] bg-green-500"></div>
+        ) : (
+            <>
+                <div className="px-5 py-4">
+                    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-[#8f0606] p-6 shadow-xl shadow-primary/20">
+                        <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-3xl"></div>
+                        <div className="relative z-10 flex flex-col gap-1">
+                            <div className="flex items-start justify-between">
+                                <p className="text-white/80 text-sm font-medium">Today's Earnings</p>
+                                <div className="flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 backdrop-blur-md">
+                                    <TrendingUp className="text-[14px] text-green-300" />
+                                    <span className="text-xs font-bold text-white">+12%</span>
+                                </div>
+                            </div>
+                            <div className="flex items-baseline gap-1 mt-2">
+                                <h1 className="text-4xl font-bold text-white tracking-tight">₣{todaysEarnings.toFixed(2)}</h1>
+                            </div>
+                            <div className="mt-4 h-1 w-full rounded-full bg-black/20 overflow-hidden">
+                                <div className="h-full w-3/4 rounded-full bg-white/90 shadow-[0_0_10px_rgba(255,255,255,0.5)]"></div>
+                            </div>
+                            <p className="mt-2 text-xs text-white/60">Goal: ₣20,000.00</p>
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
 
-        <div className="px-5 py-2">
-            <div className="flex items-center justify-between mb-3 px-1">
-                <h3 className="text-lg font-bold">New Requests</h3>
-                 {incomingRequests.length > 0 && <span className="bg-primary/20 text-primary text-xs font-bold px-2 py-1 rounded-full">{incomingRequests.length} New</span>}
-            </div>
-            {incomingRequests.length > 0 ? (
-                <div className="flex flex-col gap-3">
-                    {incomingRequests.map((request) => (
-                        <div key={request.id} className="bg-surface-dark rounded-xl p-4 border border-white/5 relative overflow-hidden">
-                            <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
-                             <div className="flex justify-between items-start mb-4 pl-2">
-                                <div className="flex items-center gap-3">
-                                    <div className="size-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                                        {request.orderType === 'parcel' ? <Package/> : <Utensils />}
-                                    </div>
-                                    <div>
-                                        <h4 className="font-bold capitalize">{request.orderType} Delivery</h4>
-                                        <div className="flex items-center gap-2 mt-0.5">
-                                            <span className="text-xs text-white/50 flex items-center gap-1"><Map className="text-[12px]" /> {request.pickupLocation.split(',')[0]}</span>
+                <div className="px-5 pt-2 pb-4">
+                    <div className="flex items-center justify-between mb-3">
+                        <h3 className="text-lg font-bold">Daily Metrics</h3>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
+                            <div className="flex items-center gap-2 text-white/50">
+                                <Package className="text-[20px]" />
+                                <span className="text-xs font-medium uppercase tracking-wider">Trips</span>
+                            </div>
+                            <p className="text-xl font-bold">{todaysTrips}</p>
+                        </div>
+                        <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
+                            <div className="flex items-center gap-2 text-white/50">
+                                <Hourglass className="text-[20px]" />
+                                <span className="text-xs font-medium uppercase tracking-wider">Hours</span>
+                            </div>
+                            <p className="text-xl font-bold">4.5h</p>
+                        </div>
+                        <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
+                            <div className="flex items-center gap-2 text-white/50">
+                                <Star className="text-[20px]" />
+                                <span className="text-xs font-medium uppercase tracking-wider">Rating</span>
+                            </div>
+                            <p className="text-xl font-bold flex items-center gap-1">{agent.rating.toFixed(1)} <span className="text-yellow-500 text-sm">★</span></p>
+                        </div>
+                        <div className="flex flex-col gap-2 rounded-xl bg-surface-dark p-4 border border-white/5">
+                            <div className="flex items-center gap-2 text-white/50">
+                                <Bolt className="text-[20px]" />
+                                <span className="text-xs font-medium uppercase tracking-wider">Energy</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <p className="text-xl font-bold">82%</p>
+                                <div className="h-2 w-8 rounded-full bg-surface-highlight overflow-hidden">
+                                    <div className="h-full w-[82%] bg-green-500"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="px-5 py-2">
+                    <div className="flex items-center justify-between mb-3 px-1">
+                        <h3 className="text-lg font-bold">New Requests</h3>
+                        {incomingRequests.length > 0 && <span className="bg-primary/20 text-primary text-xs font-bold px-2 py-1 rounded-full">{incomingRequests.length} New</span>}
+                    </div>
+                    {incomingRequests.length > 0 ? (
+                        <div className="flex flex-col gap-3">
+                            {incomingRequests.map((request) => (
+                                <div key={request.id} className="bg-surface-dark rounded-xl p-4 border border-white/5 relative overflow-hidden">
+                                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
+                                    <div className="flex justify-between items-start mb-4 pl-2">
+                                        <div className="flex items-center gap-3">
+                                            <div className="size-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                                                {request.orderType === 'parcel' ? <Package/> : <Utensils />}
+                                            </div>
+                                            <div>
+                                                <h4 className="font-bold capitalize">{request.orderType} Delivery</h4>
+                                                <div className="flex items-center gap-2 mt-0.5">
+                                                    <span className="text-xs text-white/50 flex items-center gap-1"><Map className="text-[12px]" /> {request.pickupLocation.split(',')[0]}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="text-xl font-bold text-white">₣{request.price.toFixed(2)}</p>
+                                            <p className="text-[10px] text-white/40 uppercase font-bold tracking-wider">Est. Earnings</p>
                                         </div>
                                     </div>
+                                    <div className="grid grid-cols-2 gap-3 pl-2">
+                                        <Button onClick={() => handleDeclineRequest(request.id)} variant="outline" className="py-2.5 rounded-lg border-white/10 text-white/60 font-medium text-sm hover:bg-white/5 transition-colors">Decline</Button>
+                                        <Button onClick={() => handleAcceptRequest(request)} className="py-2.5 rounded-lg bg-primary text-white font-bold text-sm hover:bg-red-600 shadow-lg shadow-primary/20 transition-colors">Accept</Button>
+                                    </div>
                                 </div>
-                                <div className="text-right">
-                                    <p className="text-xl font-bold text-white">₣{request.price.toFixed(2)}</p>
-                                    <p className="text-[10px] text-white/40 uppercase font-bold tracking-wider">Est. Earnings</p>
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-2 gap-3 pl-2">
-                                <Button onClick={() => handleDeclineRequest(request.id)} variant="outline" className="py-2.5 rounded-lg border-white/10 text-white/60 font-medium text-sm hover:bg-white/5 transition-colors">Decline</Button>
-                                <Button onClick={() => handleAcceptRequest(request)} className="py-2.5 rounded-lg bg-primary text-white font-bold text-sm hover:bg-red-600 shadow-lg shadow-primary/20 transition-colors">Accept</Button>
-                            </div>
+                            ))}
                         </div>
-                    ))}
+                    ) : (
+                        <div className="text-center text-white/40 py-10 bg-surface-dark rounded-xl border border-white/5">No new requests</div>
+                    )}
                 </div>
-            ) : (
-                <div className="text-center text-white/40 py-10 bg-surface-dark rounded-xl border border-white/5">No new requests</div>
-            )}
-        </div>
+            </>
+        )}
       </main>
 
     </div>
   );
 }
+
+    
