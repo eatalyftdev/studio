@@ -81,10 +81,14 @@ const processPaymentFlow = ai.defineFlow(
       message: `Eatalyft Wallet Top-Up of ₣${amount}`
     };
     const bodyString = JSON.stringify(body);
+    const contentLength = Buffer.byteLength(bodyString, 'utf8');
+    const contentType = 'application/json';
 
-    // 3. Create the HMAC-SHA1 signature
+
+    // 3. Create the HMAC-SHA1 signature - This section is corrected
     const method = 'POST';
-    const toSign = `${method}\n${url}\n${date}\n${nonce}\n${bodyString}`;
+    const toSign = `${method}\n${new URL(url).hostname}\n${new URL(url).pathname}\n${date}\n${nonce}\n${contentType}\n${contentLength}\n${bodyString}`;
+
     const signature = createHmac('sha1', secretKey).update(toSign).digest('base64');
 
     // 4. Make the API call to MeSomb
@@ -92,7 +96,8 @@ const processPaymentFlow = ai.defineFlow(
       const response = await fetch(url, {
         method,
         headers: {
-          'Content-Type': 'application/json',
+          'Content-Type': contentType,
+          'Content-Length': String(contentLength),
           'x-mesomb-date': date,
           'x-mesomb-nonce': nonce,
           'x-mesomb-application': applicationKey,
