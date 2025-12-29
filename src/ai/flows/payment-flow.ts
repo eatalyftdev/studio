@@ -85,7 +85,7 @@ const processPaymentFlow = ai.defineFlow(
     // 3. Create the HMAC-SHA1 signature
     const method = 'POST';
     const toSign = `${method}\n${url}\n${date}\n${nonce}\n${bodyString}`;
-    const signature = createHmac('sha1', secretKey).update(toSign).digest('hex');
+    const signature = createHmac('sha1', secretKey).update(toSign).digest('base64');
 
     // 4. Make the API call to MeSomb
     try {
