@@ -96,7 +96,7 @@ const processPaymentFlow = ai.defineFlow(
           'x-mesomb-date': date,
           'x-mesomb-nonce': nonce,
           'x-mesomb-application': applicationKey,
-          'Authorization': `MèSomb ${accessKey}:${signature}`,
+          'Authorization': `MeSomb ${accessKey}:${signature}`,
         },
         body: bodyString,
       });
