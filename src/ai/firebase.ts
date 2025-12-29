@@ -4,51 +4,43 @@
  */
 
 import * as admin from 'firebase-admin';
+import { App } from 'firebase-admin/app';
 import serviceAccount from '@/locales/studio-5970129460-290fb-firebase-adminsdk-fbsvc-39faa7e215.json';
 
-// A global variable to hold the initialized Firebase app instance.
-let app: admin.app.App | null = null;
+let app: App;
 
-/**
- * Initializes the Firebase Admin SDK if it hasn't been already.
- * It securely reads credentials from the imported service account file.
- * @returns {admin.app.App} The initialized Firebase Admin App instance.
- */
-function initializeAdminApp(): admin.app.App {
-  if (app) {
-    return app;
-  }
-
+if (!admin.apps.length) {
   try {
     app = admin.initializeApp({
       credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
     });
-
     console.log('Firebase Admin SDK initialized successfully.');
-    return app;
-
   } catch (error: any) {
     console.error("Error initializing Firebase Admin SDK:", error);
-    throw new Error("Failed to initialize Firebase Admin SDK. Check your service account key file.");
+    // In a serverless environment, this might still throw if another instance is initializing.
+    // A secondary check can be useful, but getApp() is the standard way.
+    if (!/already exists/i.test(error.message)) {
+      throw new Error("Failed to initialize Firebase Admin SDK. Check your service account key file.");
+    }
+    app = admin.app(); // Get the already-initialized app
   }
+} else {
+  app = admin.app();
 }
+
 
 /**
  * Gets the initialized Firestore database instance.
- * Ensures the app is initialized before returning the instance.
  * @returns {admin.firestore.Firestore} The Firestore database instance.
  */
 export function getDb(): admin.firestore.Firestore {
-  const adminApp = initializeAdminApp();
-  return admin.firestore(adminApp);
+  return admin.firestore(app);
 }
 
 /**
  * Gets the initialized Cloud Messaging instance.
- * Ensures the app is initialized before returning the instance.
  * @returns {admin.messaging.Messaging} The Firebase Cloud Messaging instance.
  */
 export function getMessaging(): admin.messaging.Messaging {
-  const adminApp = initializeAdminApp();
-  return admin.messaging(adminApp);
+  return admin.messaging(app);
 }
