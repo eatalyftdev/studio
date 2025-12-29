@@ -90,25 +90,8 @@ export const systemSettingsData = {
 }
 
 
-export const adminsData = [
-  {
-    id: 'EATALYFT_SUPER_ADMIN_UID',
-    email: 'admin@eatalyft.cm',
-    displayName: 'Super Admin',
-    role: 'super_admin',
-    permissions: {
-        payments: true,
-        seo: true,
-        email: true,
-        promotions: true,
-        users: true,
-        system: true,
-        maintenance: true,
-        fcm: true,
-        frontend: true,
-    },
-    createdAt: SERVER_TIMESTAMP,
-  }
+export const adminsData: any[] = [
+  // The admin collection is now seeded via the setup page. This array is empty.
 ];
 
 // Placeholder data to ensure collections are created.
