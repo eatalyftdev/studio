@@ -31,6 +31,7 @@ import { Badge } from '@/components/ui/badge';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { collection, collectionGroup, query, where } from 'firebase/firestore';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { cn } from '@/lib/utils';
 
 type Ride = {
   id: string;
@@ -103,8 +104,8 @@ export default function MobileAdminDashboard() {
                 <div className="px-5 pt-6 pb-2">
                     <div className="flex justify-between items-end mb-4">
                         <div>
-                            <p className="text-xs font-bold text-gray-400 uppercase tracking-wide mb-1">Overview</p>
-                            <h2 className="text-2xl font-bold text-white leading-tight">Dashboard</h2>
+                            <p className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-1">Overview</p>
+                            <h2 className="text-2xl font-bold dark:text-white leading-tight">Dashboard</h2>
                         </div>
                          <div className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-green-500/10 text-green-400 border border-green-500/20 shadow-sm">
                             <span className="relative flex h-2 w-2">
