@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, notFound } from 'next/navigation';
-import { Home, Wallet, History, Settings, QrCode, User as UserIcon } from 'lucide-react';
+import { Home, Wallet, History, Settings, QrCode, User as UserIcon, ClipboardList } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { ReactNode, useState, useEffect, createContext, useContext } from 'react';
@@ -13,7 +13,7 @@ import Head from 'next/head';
 
 const navItems = [
   { href: '/agent/dashboard', label: 'Home', icon: Home },
-  { href: '/agent/wallet', label: 'Wallet', icon: Wallet },
+  { href: '/agent/orders', label: 'Orders', icon: ClipboardList },
   { href: '/agent/scan', label: 'Scan', icon: QrCode, isCentral: true },
   { href: '/agent/history', label: 'History', icon: History },
   { href: '/agent/profile', label: 'Profile', icon: UserIcon },
@@ -98,7 +98,7 @@ export default function AgentLayout({
           <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background-dark/95 backdrop-blur-lg border-t border-white/5 max-w-md mx-auto">
               <div className="flex items-center justify-around h-20 pb-2">
               {navItems.map((item) => {
-                  const isActive = item.isCentral ? false : pathname.startsWith(item.href);
+                  const isActive = !item.isCentral && pathname.startsWith(item.href);
                   
                   if (item.isCentral) {
                       return (

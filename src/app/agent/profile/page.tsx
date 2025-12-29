@@ -12,10 +12,11 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { Bell, Settings, Star, Wallet, Package2, CheckCircle, BellRing, User, MessageSquare, Power, Receipt, Banknote, Bike, Ship, Truck } from 'lucide-react';
+import { Bell, Settings, Star, Wallet, Package2, CheckCircle, BellRing, User, MessageSquare, Power, Receipt, Banknote, Bike, Ship, Truck, ChevronRight } from 'lucide-react';
 import { format } from 'date-fns';
 import { Order } from '@/lib/types';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
+import Link from 'next/link';
 
 
 const TransactionRow = ({ tx }: { tx: Order }) => {
@@ -200,6 +201,17 @@ export default function AgentProfilePage() {
                         <Switch checked={agent.status === 'online'} onCheckedChange={handleStatusChange} />
                     </div>
                 </div>
+
+                <Link href="/agent/wallet" className="flex items-center p-4 rounded-xl bg-card-dark border border-white/5 shadow-sm active:bg-white/5 transition-colors group">
+                    <div className="text-white flex items-center justify-center rounded-lg bg-green-500/10 text-green-400 shrink-0 size-10">
+                        <Wallet />
+                    </div>
+                    <div className="flex flex-col mx-4 flex-1">
+                        <p className="text-base font-bold leading-none">Wallet & Payouts</p>
+                        <p className="text-xs font-medium mt-1 text-gray-400">View balance and manage payouts</p>
+                    </div>
+                    <ChevronRight className="text-gray-400 group-hover:text-primary transition-colors" />
+                </Link>
             
                 <div className="flex gap-3 px-0 overflow-x-auto no-scrollbar pb-2">
                     <div className="flex min-w-[140px] flex-1 flex-col gap-1 rounded-xl p-4 bg-card-dark border border-white/5 shadow-sm">
@@ -252,4 +264,3 @@ export default function AgentProfilePage() {
         </div>
     );
 }
-
