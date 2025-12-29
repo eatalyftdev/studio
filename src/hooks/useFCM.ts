@@ -66,18 +66,19 @@ export const useFCM = () => {
               setFcmToken(currentToken);
 
               // Determine user's role and save token accordingly
-              // This is a simplified role check. A more robust system might use custom claims.
               let userDocRef;
               if (isAdmin) {
-                userDocRef = doc(firestore, 'admins', user.uid);
+                // For admins, we will save the token to their main user profile in the /users collection
+                userDocRef = doc(firestore, 'users', user.uid);
               } else if (await isAgent(user.uid)) {
                 userDocRef = doc(firestore, 'agents', user.uid);
               } else {
                 userDocRef = doc(firestore, 'users', user.uid);
               }
 
+              // Update the document with the new FCM token
+              // This is a non-blocking write.
               setDocumentNonBlocking(userDocRef, { fcmToken: currentToken }, { merge: true });
-
             } else {
               setError('No registration token available. Request permission to generate one.');
             }
@@ -89,11 +90,11 @@ export const useFCM = () => {
       }
     };
 
-    // Helper to check if a user is a agent
+    // Helper to check if a user is an agent (avoids circular dependency with useAdmin)
     const isAgent = async (uid: string) => {
         if (!firestore) return false;
         try {
-            const agentDoc = await doc(firestore, 'agents', uid).get();
+            const agentDoc = await getDoc(doc(firestore, 'agents', uid));
             return agentDoc.exists();
         } catch {
             return false;
