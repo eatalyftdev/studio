@@ -170,11 +170,13 @@ service cloud.firestore {
      }
 
     /* =====================================================
-      SYSTEM & ADMIN RULES
+       SYSTEM & ADMIN RULES
     ===================================================== */
     
     // Admins can read/write their own document in the /admins collection
     match /admins/{adminId} {
+      // This rule grants specific write access to the owner of the document,
+      // which is needed to save the FCM token after login.
       allow read, write: if isOwner(adminId) || isAdmin();
     }
 
