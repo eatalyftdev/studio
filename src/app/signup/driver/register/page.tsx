@@ -93,6 +93,7 @@ function DriverRegistrationForm() {
                 balance: 0,
                 currency: "XAF",
                 status: "active",
+                createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
             };
             batch.set(walletRef, walletData);

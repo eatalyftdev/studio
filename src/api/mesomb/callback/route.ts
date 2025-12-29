@@ -26,29 +26,33 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'Missing required fields in callback.' }, { status: 400 });
     }
 
-    const transactionQuery = await db.collectionGroup('transactions').where('id', '==', trxID).limit(1).get();
+    // Since transactions might be in different places, we have to check.
+    // Let's prioritize the global transactions collection first.
+    const globalTransactionQuery = await db.collection('transactions').where('id', '==', trxID).limit(1).get();
     
-    if (transactionQuery.empty) {
-        const globalTransactionQuery = await db.collection('transactions').where('id', '==', trxID).limit(1).get();
-        if (globalTransactionQuery.empty) {
-            console.error(`Transaction with trxID: ${trxID} not found.`);
-            return new Response(null, { status: 200 });
+    if (!globalTransactionQuery.empty) {
+        const transactionDoc = globalTransactionQuery.docs[0];
+        const { userId } = transactionDoc.data();
+        await handleTransactionUpdate(transactionDoc.ref, userId, status, amount);
+    } else {
+        // Fallback to searching within user subcollections if needed
+        const userTransactionQuery = await db.collectionGroup('transactions').where('id', '==', trxID).limit(1).get();
+        if (userTransactionQuery.empty) {
+            console.error(`Transaction with trxID: ${trxID} not found in any collection.`);
+            return new Response(null, { status: 200 }); // Acknowledge MeSomb even if we can't find the tx
         }
         
-        const transactionDoc = globalTransactionQuery.docs[0];
-        const { uid } = transactionDoc.data();
-        await handleTransactionUpdate(transactionDoc.ref, uid, status, amount);
-        
-    } else {
-        const transactionDoc = transactionQuery.docs[0];
+        const transactionDoc = userTransactionQuery.docs[0];
         const { userId } = transactionDoc.data(); // Assuming subcollection transactions have userId
         await handleTransactionUpdate(transactionDoc.ref, userId, status, amount);
     }
     
+    // Always return a 200 OK to MeSomb to prevent retries.
     return new Response(null, { status: 200 });
 
   } catch (error: any) {
     console.error('Error processing MeSomb callback:', error);
+    // Even on internal error, we send 200 to MeSomb to prevent it from resending the same callback.
     return new Response(null, { status: 200 });
   }
 }
@@ -68,13 +72,15 @@ async function handleTransactionUpdate(transactionRef: admin.firestore.DocumentR
                     updatedAt: FieldValue.serverTimestamp()
                 });
             } else {
-                // If wallet doesn't exist, create it. Adjust role as needed.
+                // If wallet doesn't exist (edge case), create it.
+                // Role can be determined by checking other collections if needed.
                 t.set(walletRef, {
                     uid: userId,
-                    role: 'user', // Default role
+                    role: 'user', // Default role if unknown
                     balance: amount,
                     currency: 'XAF',
                     status: 'active',
+                    createdAt: FieldValue.serverTimestamp(),
                     updatedAt: FieldValue.serverTimestamp()
                 });
             }

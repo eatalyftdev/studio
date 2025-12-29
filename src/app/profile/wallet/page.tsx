@@ -71,8 +71,8 @@ export default function WalletPage() {
 
   const transactionsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    // Corrected: Transactions are now in a top-level collection
-    return query(collection(firestore, 'transactions'), where('uid', '==', user.uid), orderBy('createdAt', 'desc'), limit(4));
+    // Query the global transactions collection for this user's transactions
+    return query(collection(firestore, 'transactions'), where('userId', '==', user.uid), orderBy('transactionDate', 'desc'), limit(4));
   }, [firestore, user]);
 
   const { data: walletData, isLoading: isWalletLoading } = useDoc<UserProfile['wallet']>(walletRef);
@@ -264,5 +264,3 @@ export default function WalletPage() {
     </div>
   );
 }
-
-    
