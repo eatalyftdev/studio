@@ -90,7 +90,15 @@ export const systemSettingsData = {
 }
 
 
-export const adminsData: any[] = []; // Empty this array to trigger setup flow
+export const adminsData = [
+  {
+    id: "pIjFp8ajD0ZLIE4rCqucJQFMQwZ2",
+    email: "admin@eatalyft.cm",
+    displayName: "Super Admin",
+    role: "super_admin",
+    createdAt: SERVER_TIMESTAMP,
+  }
+];
 
 // Placeholder data to ensure collections are created.
 // We now create the admin user via the setup page, not here.
