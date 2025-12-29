@@ -96,13 +96,9 @@ export default function DashboardPage() {
   }, [user, userProfile, isUserLoading, isProfileLoading, userError, router]);
 
 
-  if (isUserLoading || isProfileLoading || isWalletLoading || !user || !userProfile) {
+  // Show a loading spinner while the role check and redirect are happening.
+  if (isUserLoading || isProfileLoading || !user || !userProfile || userProfile.role !== 'user') {
     return <LoadingSpinner />;
-  }
-
-  // Final check to prevent rendering for non-user roles before redirect
-  if (userProfile.role !== 'user') {
-      return <LoadingSpinner />;
   }
 
   return (
