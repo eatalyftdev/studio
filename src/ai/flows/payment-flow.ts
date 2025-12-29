@@ -85,11 +85,23 @@ const processPaymentFlow = ai.defineFlow(
     const contentType = 'application/json';
 
 
-    // 3. Create the HMAC-SHA1 signature - This section is corrected
+    // 3. Create the HMAC-SHA1 signature
     const method = 'POST';
-    const toSign = `${method}\n${new URL(url).hostname}\n${new URL(url).pathname}\n${date}\n${nonce}\n${contentType}\n${contentLength}\n${bodyString}`;
+    const parsedUrl = new URL(url);
+    const toSign = [
+        method,
+        parsedUrl.hostname,
+        parsedUrl.pathname,
+        date,
+        nonce,
+        contentType,
+        contentLength,
+        bodyString
+    ].join('\n');
 
-    const signature = createHmac('sha1', secretKey).update(toSign).digest('base64');
+    const signature = createHmac('sha1', secretKey)
+      .update(toSign)
+      .digest('base64');
 
     // 4. Make the API call to MeSomb
     try {
@@ -106,7 +118,15 @@ const processPaymentFlow = ai.defineFlow(
         body: bodyString,
       });
 
-      const result = await response.json();
+      const responseText = await response.text();
+      let result: any;
+
+      try {
+        result = JSON.parse(responseText);
+      } catch (e) {
+        console.error('MeSomb returned non-JSON response:', responseText);
+        throw new Error('Payment gateway returned an invalid response. Please try again later.');
+      }
 
       if (!response.ok) {
         throw new Error(result.detail || `MeSomb API returned status ${response.status}`);
