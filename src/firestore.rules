@@ -25,9 +25,9 @@ service cloud.firestore {
       return request.auth.uid == 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
     }
 
+    // isAdmin is now just an alias for isSuperAdmin
     function isAdmin() {
-      // Check for the user's existence in the /admins collection.
-      return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+      return isSuperAdmin();
     }
 
     /* =====================================================

@@ -7,8 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
-import { useAuth, useFirestore } from '@/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { useAuth } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,10 +24,11 @@ const formSchema = z.object({
 
 type UserFormValue = z.infer<typeof formSchema>;
 
+const SUPER_ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+
 export default function AdminLoginPage() {
   const router = useRouter();
   const auth = useAuth();
-  const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
@@ -51,7 +51,7 @@ export default function AdminLoginPage() {
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
     
-    if (!auth || !firestore) {
+    if (!auth) {
         toast({
             variant: 'destructive',
             title: 'Authentication Error',
@@ -65,12 +65,9 @@ export default function AdminLoginPage() {
       const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
 
-      // After successful sign-in, explicitly check if the user is an admin.
-      const adminDocRef = doc(firestore, 'admins', user.uid);
-      const adminDocSnap = await getDoc(adminDocRef);
-
-      if (adminDocSnap.exists()) {
-        // If they are an admin, redirect them to the dashboard.
+      // After successful sign-in, explicitly check if the user is the super admin.
+      if (user.uid === SUPER_ADMIN_UID) {
+        // If they are the super admin, redirect them to the dashboard.
         router.replace('/admin/dashboard');
       } else {
         // If they are not an admin, deny access and log them out.
