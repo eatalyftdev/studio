@@ -28,7 +28,7 @@ export default function AdminDashboardPage() {
 
   // Avoid rendering mismatch during server-side rendering
   if (isMobile === undefined) {
-    return null; 
+    return <LoadingSpinner />; 
   }
 
   return isMobile ? <MobileAdminDashboard /> : <DesktopAdminDashboard />;

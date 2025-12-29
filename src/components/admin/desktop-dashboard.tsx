@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { Bar, BarChart, CartesianGrid, XAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, XAxis } from 'recharts';
 import {
   Card,
   CardContent,
@@ -11,20 +11,11 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import {
-  Table,
-  TableHeader,
-  TableRow,
-  TableHead,
-  TableBody,
-  TableCell,
-} from '@/components/ui/table';
-import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
   ChartConfig,
 } from '@/components/ui/chart';
-import { Badge } from '@/components/ui/badge';
 import { useAdmin } from '@/hooks/use-admin';
 import {
   DollarSign,
@@ -33,76 +24,88 @@ import {
   Users,
 } from 'lucide-react';
 import DispatchPanel from '@/components/admin/dispatch-panel';
+import ActivityFeed from './activity-feed';
+import { Button } from '@/components/ui/button';
+import { format, subDays } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, collectionGroup, query, where } from 'firebase/firestore';
-import ActivityFeed from './activity-feed';
-
-const chartData = [
-  { month: 'January', desktop: 186, mobile: 80 },
-  { month: 'February', desktop: 305, mobile: 200 },
-  { month: 'March', desktop: 237, mobile: 120 },
-  { month: 'April', desktop: 73, mobile: 190 },
-  { month: 'May', desktop: 209, mobile: 130 },
-  { month: 'June', desktop: 214, mobile: 140 },
-];
-
-const chartConfig = {
-  desktop: {
-    label: 'Desktop',
-    color: 'hsl(var(--chart-1))',
-  },
-  mobile: {
-    label: 'Mobile',
-    color: 'hsl(var(--chart-2))',
-  },
-} satisfies ChartConfig;
 
 type Ride = {
   id: string;
   fare: number;
   status: string;
+  createdAt: { toDate: () => Date };
 };
 
+type Order = {
+  id: string;
+  totalAmount: number;
+  status: string;
+  orderDate: { toDate: () => Date };
+};
+
+
+const chartConfig = {
+  sales: {
+    label: "Sales",
+    color: "hsl(var(--primary))",
+  },
+} satisfies ChartConfig;
+
+// Data fetching is now enabled.
 export default function DesktopAdminDashboard() {
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
+  const [analyticsTimespan, setAnalyticsTimespan] = React.useState<'daily' | 'weekly'>('daily');
   const firestore = useFirestore();
 
-  const usersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'users'));
-  }, [firestore]);
+  const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users')) : null, [firestore]);
+  const completedRidesQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'rides'), where('status', '==', 'completed')) : null, [firestore]);
+  const deliveredOrdersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders'), where('status', '==', 'delivered')) : null, [firestore]);
+  const allOrdersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders')) : null, [firestore]);
+  const vendorsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'vendors')) : null, [firestore]);
   
-  const ridesQuery = useMemoFirebase(() => {
-      if (!firestore) return null;
-      return query(collectionGroup(firestore, 'rides'), where('status', '==', 'completed'));
-  }, [firestore]);
-
-  const ordersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collectionGroup(firestore, 'food_orders'));
-  }, [firestore]);
-
-  const vendorsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'vendors'));
-  }, [firestore]);
-
-
   const { data: users, isLoading: areUsersLoading } = useCollection(usersQuery);
-  const { data: rides, isLoading: areRidesLoading } = useCollection<Ride>(ridesQuery);
-  const { data: orders, isLoading: areOrdersLoading } = useCollection(ordersQuery);
+  const { data: completedRides, isLoading: areRidesLoading } = useCollection<Ride>(completedRidesQuery);
+  const { data: deliveredOrders, isLoading: areOrdersLoading } = useCollection<Order>(deliveredOrdersQuery);
+  const { data: allOrders, isLoading: areAllOrdersLoading } = useCollection(allOrdersQuery);
   const { data: vendors, isLoading: areVendorsLoading } = useCollection(vendorsQuery);
 
+
   const { totalRevenue, totalUsers, totalOrders, totalVendors } = useMemo(() => {
-      const revenue = rides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
-      const usersCount = users?.length || 0;
-      const ordersCount = orders?.filter(o => o.id !== '_init').length || 0;
-      const vendorsCount = vendors?.filter(v => v.id !== '_init').length || 0;
-      return { totalRevenue: revenue, totalUsers: usersCount, totalOrders: ordersCount, totalVendors: vendorsCount };
-  }, [rides, users, orders, vendors]);
+      const rideRevenue = completedRides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
+      const orderRevenue = deliveredOrders?.reduce((sum, order) => sum + (order.totalAmount || 0), 0) || 0;
+      return { 
+        totalRevenue: rideRevenue + orderRevenue, 
+        totalUsers: users?.length || 0, 
+        totalOrders: allOrders?.filter(o => o.id !== '_init').length || 0,
+        totalVendors: vendors?.filter(v => v.id !== '_init').length || 0,
+      };
+  }, [completedRides, deliveredOrders, users, allOrders, vendors]);
+  
+  const analyticsChartData = useMemo(() => {
+     const combinedTransactions = [
+        ...(completedRides || []).map(r => ({ date: r.createdAt?.toDate(), amount: r.fare })),
+        ...(deliveredOrders || []).map(o => ({ date: o.orderDate?.toDate(), amount: o.totalAmount })),
+     ].filter(t => t.date && t.amount > 0);
 
+     const salesByDay: { [key: string]: number } = {};
+     const daysToShow = analyticsTimespan === 'daily' ? 7 : 28;
+     
+     combinedTransactions.forEach(tx => {
+         if (tx.date >= subDays(new Date(), daysToShow -1)) {
+             const dayKey = format(tx.date, 'eee');
+             salesByDay[dayKey] = (salesByDay[dayKey] || 0) + tx.amount;
+         }
+     });
 
-  const isLoading = isAdminLoading || areUsersLoading || areRidesLoading || areOrdersLoading || areVendorsLoading;
+    return Array.from({ length: daysToShow }, (_, i) => {
+        const date = subDays(new Date(), (daysToShow - 1) - i);
+        const day = format(date, 'eee');
+        return { day, sales: salesByDay[day] || 0 };
+    });
+  }, [analyticsTimespan, completedRides, deliveredOrders]);
+
+  const isLoading = isAdminLoading || areUsersLoading || areRidesLoading || areOrdersLoading || areVendorsLoading || areAllOrdersLoading;
 
   if (isLoading) {
     return (
@@ -131,9 +134,9 @@ export default function DesktopAdminDashboard() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">₣{totalRevenue.toLocaleString()}</div>
+            <div className="text-2xl font-bold">₣{totalRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
             <p className="text-xs text-muted-foreground">
-              From all completed rides
+              From all completed transactions
             </p>
           </CardContent>
         </Card>
@@ -177,33 +180,89 @@ export default function DesktopAdminDashboard() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-7">
         <Card className="col-span-1 lg:col-span-4">
-          <CardHeader>
-            <CardTitle>Overview</CardTitle>
-          </CardHeader>
-          <CardContent className="pl-2">
-            <ChartContainer config={chartConfig} className="h-[350px] w-full">
-              <BarChart accessibilityLayer data={chartData}>
-                <CartesianGrid vertical={false} />
-                <XAxis
-                  dataKey="month"
-                  tickLine={false}
-                  tickMargin={10}
-                  axisLine={false}
-                  tickFormatter={(value) => value.slice(0, 3)}
-                />
-                <ChartTooltip
-                  cursor={false}
-                  content={<ChartTooltipContent indicator="dashed" />}
-                />
-                <Bar dataKey="desktop" fill="var(--color-desktop)" radius={4} />
-                <Bar dataKey="mobile" fill="var(--color-mobile)" radius={4} />
-              </BarChart>
-            </ChartContainer>
-          </CardContent>
+            <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                    <CardTitle>Analytics</CardTitle>
+                    <CardDescription>Transaction Volume</CardDescription>
+                </div>
+                <div className="flex items-center gap-2 rounded-lg bg-secondary p-1">
+                    <Button 
+                        size="sm" 
+                        onClick={() => setAnalyticsTimespan('daily')} 
+                        className={`rounded-md h-8 px-3 text-xs ${analyticsTimespan === 'daily' ? 'bg-primary' : 'bg-transparent text-muted-foreground hover:bg-muted/50 hover:text-white'}`}>
+                        Weekly
+                    </Button>
+                     <Button 
+                        size="sm" 
+                        onClick={() => setAnalyticsTimespan('weekly')} 
+                        className={`rounded-md h-8 px-3 text-xs ${analyticsTimespan === 'weekly' ? 'bg-primary' : 'bg-transparent text-muted-foreground hover:bg-muted/50 hover:text-white'}`}>
+                        Monthly
+                    </Button>
+                </div>
+            </CardHeader>
+            <CardContent className="h-[350px] w-full p-2">
+                <ChartContainer config={chartConfig} className="w-full h-full">
+                    <AreaChart
+                        data={analyticsChartData}
+                        margin={{
+                            top: 5,
+                            right: 10,
+                            left: -20,
+                            bottom: 0,
+                        }}
+                    >
+                        <defs>
+                            <linearGradient id="fillSales" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
+                                <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.1}/>
+                            </linearGradient>
+                        </defs>
+                        <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted/20" />
+                        <XAxis
+                            dataKey="day"
+                            tickLine={false}
+                            axisLine={false}
+                            tickMargin={8}
+                            tickFormatter={(value) => value.charAt(0)}
+                            className="text-xs"
+                        />
+                        <ChartTooltip
+                            cursor={false}
+                            content={
+                                <ChartTooltipContent 
+                                    indicator="dot"
+                                    formatter={(value) => `₣${(Number(value) / 1000).toFixed(1)}k`}
+                                    className="bg-background/90 backdrop-blur-md"
+                                />
+                            }
+                        />
+                        <Area
+                            dataKey="sales"
+                            type="monotone"
+                            fill="url(#fillSales)"
+                            stroke="hsl(var(--primary))"
+                            strokeWidth={2}
+                            dot={{
+                                r: 4,
+                                strokeWidth: 2,
+                                stroke: 'hsl(var(--background))',
+                                fill: 'hsl(var(--primary))'
+                            }}
+                            activeDot={{
+                                r: 6,
+                                 strokeWidth: 2,
+                                stroke: 'hsl(var(--background))',
+                                fill: 'hsl(var(--primary))'
+                            }}
+                        />
+                    </AreaChart>
+                </ChartContainer>
+            </CardContent>
         </Card>
-
+        
         <ActivityFeed />
       </div>
+
        <Card>
         <CardHeader>
             <CardTitle>Live Dispatch Panel</CardTitle>
