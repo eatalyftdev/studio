@@ -46,6 +46,8 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Order } from '@/lib/types';
 import { isToday } from 'date-fns';
 import Link from 'next/link';
+import { sendRideAcceptedNotification } from '@/ai/flows/ride-status-flow';
+import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 
 const agentPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const pizzaImage = PlaceHolderImages.find(p => p.id === 'item-3b');
@@ -98,10 +100,10 @@ export default function AgentDashboardPage() {
 
     const parcelRequestsQuery = useMemoFirebase(() => {
         if (!firestore || agent?.status !== 'online' || !agent?.isAvailable) return null;
-        // Listen to dispatchStatus for new jobs
         return query(
             collection(firestore, 'parcels'),
-            where('dispatchStatus', '==', 'open'),
+            where('status', '==', 'requested'),
+            where('agentId', '==', ''),
             orderBy('createdAt', 'desc'),
             limit(10)
         );
@@ -129,7 +131,6 @@ export default function AgentDashboardPage() {
 
     useEffect(() => {
         const fetchRequestDetails = async () => {
-            // Filter out parcels that already have an agentId on the client-side
             const unassignedParcels = parcelRequests || [];
 
             if (unassignedParcels.length > 0) {
@@ -414,5 +415,3 @@ export default function AgentDashboardPage() {
     </div>
   );
 }
-
-    
