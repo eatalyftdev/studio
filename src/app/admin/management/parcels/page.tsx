@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, ChevronDown, Settings, List } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, ChevronDown, Settings, List, MapPin, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -19,13 +19,14 @@ import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { format } from 'date-fns';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useRouter } from 'next/navigation';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, doc, getDoc, query, orderBy, where } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
+import { GoogleMap, useLoadScript, DirectionsRenderer } from '@react-google-maps/api';
 
 type Parcel = {
   id: string;
@@ -35,8 +36,12 @@ type Parcel = {
   price: number;
   createdAt: { toDate: () => Date };
   agentId?: string;
-  userName?: string; // Will be added dynamically
+  userName?: string; 
   userAvatar?: string;
+  pickupCoords?: { lat: number; lng: number };
+  dropoffCoords?: { lat: number; lng: number };
+  pickupLocation: string;
+  dropoffLocation: string;
 };
 
 type Agent = {
@@ -44,6 +49,107 @@ type Agent = {
     firstName: string;
     lastName: string;
 };
+
+const mapContainerStyle = {
+  width: '100%',
+  height: '250px',
+  borderRadius: '0.5rem',
+};
+
+const mapOptions = {
+  disableDefaultUI: true,
+  zoomControl: false,
+  styles: [
+    { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+    { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+    { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+    { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
+  ],
+};
+
+function ParcelRouteMap({ parcel }: { parcel: Parcel }) {
+    const { isLoaded, loadError } = useLoadScript({
+        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+        libraries: ['places'],
+    });
+    const [directionsResponse, setDirectionsResponse] = React.useState<google.maps.DirectionsResult | null>(null);
+
+    React.useEffect(() => {
+        if (isLoaded && parcel.pickupCoords && parcel.dropoffCoords) {
+            const directionsService = new window.google.maps.DirectionsService();
+            directionsService.route({
+                origin: parcel.pickupCoords,
+                destination: parcel.dropoffCoords,
+                travelMode: window.google.maps.TravelMode.DRIVING,
+            }, (result, status) => {
+                if (status === 'OK' && result) {
+                    setDirectionsResponse(result);
+                }
+            });
+        }
+    }, [isLoaded, parcel]);
+
+    if (loadError) return <div>Map cannot be loaded right now, sorry.</div>;
+    if (!isLoaded) return <LoadingSpinner />;
+
+    return (
+        <GoogleMap
+            mapContainerStyle={mapContainerStyle}
+            center={parcel.pickupCoords || { lat: 0, lng: 0 }}
+            zoom={10}
+            options={mapOptions}
+        >
+            {directionsResponse && <DirectionsRenderer directions={directionsResponse} options={{ suppressMarkers: true }} />}
+        </GoogleMap>
+    );
+}
+
+
+function ParcelDetailsDialog({ parcel, agentName }: { parcel: Parcel; agentName?: string }) {
+    if (!parcel) return null;
+    return (
+        <div className="space-y-4">
+            <ParcelRouteMap parcel={parcel} />
+             <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                    <p className="text-xs font-semibold text-muted-foreground">TRACKING ID</p>
+                    <p className="font-mono text-sm">{parcel.trackingId}</p>
+                </div>
+                <div className="space-y-1 text-right">
+                    <p className="text-xs font-semibold text-muted-foreground">STATUS</p>
+                    <Badge className="capitalize">{parcel.status}</Badge>
+                </div>
+             </div>
+             <div className="space-y-1">
+                <p className="text-xs font-semibold text-muted-foreground">ROUTE</p>
+                <div className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-primary" />
+                    <p className="text-sm">{parcel.pickupLocation} ➞ {parcel.dropoffLocation}</p>
+                </div>
+             </div>
+             <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                    <p className="text-xs font-semibold text-muted-foreground">CUSTOMER</p>
+                    <UserDisplay userId={parcel.userId} />
+                </div>
+                 <div className="space-y-1 text-right">
+                    <p className="text-xs font-semibold text-muted-foreground">AGENT</p>
+                    <p className="text-sm font-medium">{agentName || (parcel.agentId ? 'Loading...' : 'Unassigned')}</p>
+                </div>
+             </div>
+             <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                    <p className="text-xs font-semibold text-muted-foreground">FARE</p>
+                    <p className="font-bold">₣{parcel.price.toFixed(2)}</p>
+                </div>
+                 <div className="space-y-1 text-right">
+                    <p className="text-xs font-semibold text-muted-foreground">DATE</p>
+                    <p className="text-sm">{format(parcel.createdAt.toDate(), 'PPP p')}</p>
+                </div>
+             </div>
+        </div>
+    )
+}
 
 const UserDisplay = ({ userId }: { userId: string }) => {
     const firestore = useFirestore();
@@ -123,7 +229,8 @@ function AssignAgentDialog({ parcel, onAssign }: { parcel: Parcel, onAssign: () 
 }
 
 const getColumns = (
-    openAssignDialog: (parcel: Parcel) => void
+    openAssignDialog: (parcel: Parcel) => void,
+    openDetailsDialog: (parcel: Parcel) => void
 ): ColumnDef<Parcel>[] => [
   {
     accessorKey: 'trackingId',
@@ -174,7 +281,7 @@ const getColumns = (
                 Assign to Agent
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>View Details</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => openDetailsDialog(parcel)}>View Details</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       );
@@ -186,7 +293,8 @@ export default function ParcelsPage() {
     const { toast } = useToast();
     const router = useRouter();
     const firestore = useFirestore();
-    const [selectedParcel, setSelectedParcel] = React.useState<Parcel | null>(null);
+    const [assigningParcel, setAssigningParcel] = React.useState<Parcel | null>(null);
+    const [detailsParcel, setDetailsParcel] = React.useState<Parcel | null>(null);
 
     const parcelsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -196,14 +304,18 @@ export default function ParcelsPage() {
     const { data: parcels, isLoading } = useCollection<Parcel>(parcelsQuery);
 
     const openAssignDialog = (parcel: Parcel) => {
-        setSelectedParcel(parcel);
+        setAssigningParcel(parcel);
     };
     
-    const columns = React.useMemo(() => getColumns(openAssignDialog), []);
+    const openDetailsDialog = (parcel: Parcel) => {
+        setDetailsParcel(parcel);
+    }
+    
+    const columns = React.useMemo(() => getColumns(openAssignDialog, openDetailsDialog), []);
     const filteredParcels = parcels?.filter(p => p.id !== '_init') || [];
 
   return (
-    <Dialog open={!!selectedParcel} onOpenChange={(isOpen) => !isOpen && setSelectedParcel(null)}>
+    <>
         <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
         <Card>
             <CardHeader className="flex flex-row items-center justify-between">
@@ -236,17 +348,30 @@ export default function ParcelsPage() {
             </CardContent>
         </Card>
         </div>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Assign Parcel #{selectedParcel?.id.substring(0,6)}</DialogTitle>
-            </DialogHeader>
-            {selectedParcel && (
-                <AssignAgentDialog 
-                    parcel={selectedParcel}
-                    onAssign={() => setSelectedParcel(null)}
-                />
-            )}
-        </DialogContent>
-    </Dialog>
+        <Dialog open={!!assigningParcel} onOpenChange={(isOpen) => !isOpen && setAssigningParcel(null)}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Assign Parcel #{assigningParcel?.id.substring(0,6)}</DialogTitle>
+                </DialogHeader>
+                {assigningParcel && (
+                    <AssignAgentDialog 
+                        parcel={assigningParcel}
+                        onAssign={() => setAssigningParcel(null)}
+                    />
+                )}
+            </DialogContent>
+        </Dialog>
+        <Dialog open={!!detailsParcel} onOpenChange={(isOpen) => !isOpen && setDetailsParcel(null)}>
+            <DialogContent className="sm:max-w-[625px]">
+                <DialogHeader>
+                    <DialogTitle>Parcel Details</DialogTitle>
+                    <DialogDescription>
+                        Complete overview of the delivery.
+                    </DialogDescription>
+                </DialogHeader>
+                {detailsParcel && <ParcelDetailsDialog parcel={detailsParcel} />}
+            </DialogContent>
+        </Dialog>
+    </>
   );
 }
