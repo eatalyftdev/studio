@@ -22,6 +22,7 @@ type AssignedOrder = {
   status: 'assigned' | 'pickup' | 'in_transit' | 'preparing' | 'ready' | 'out_for_delivery';
   orderType: 'parcel' | 'food';
   createdAt: { toDate: () => Date };
+  orderDate?: { toDate: () => Date };
 };
 
 const OrderCard = ({ order }: { order: AssignedOrder }) => {
@@ -95,8 +96,8 @@ export default function AgentOrdersPage() {
     const foodOrders = (assignedFoodOrders || []).map(o => ({ ...o, id: o.id, orderType: 'food' as const, createdAt: o.orderDate, price: o.totalAmount, pickupLocation: 'Restaurant' }));
 
     return [...parcels, ...foodOrders]
-      .filter(order => order && order.createdAt)
-      .sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime());
+      .filter(order => order && (order.createdAt || order.orderDate))
+      .sort((a, b) => (b.createdAt?.toDate()?.getTime() || b.orderDate?.toDate()?.getTime() || 0) - (a.createdAt?.toDate()?.getTime() || a.orderDate?.toDate()?.getTime() || 0));
   }, [assignedParcels, assignedFoodOrders]);
 
   const isLoading = isUserLoading || isLoadingParcels || isLoadingFoodOrders;
