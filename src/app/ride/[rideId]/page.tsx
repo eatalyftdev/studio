@@ -17,8 +17,8 @@ type Ride = {
     id: string;
     userId: string;
     driverId: string;
-    pickupLocation: string;
-    dropoffLocation: string;
+    pickupAddress: string;
+    dropoffAddress: string;
     status: string;
     chatId: string;
     fare: number;
@@ -134,8 +134,8 @@ export default function RideStatusPage() {
         const message = encodeURIComponent(
 `Hello Eatalyft, I'd like to book a ride.
 
-From: ${ride.pickupLocation}
-To: ${ride.dropoffLocation}
+From: ${ride.pickupAddress}
+To: ${ride.dropoffAddress}
 Estimated Fare: ₣${ride.fare.toFixed(2)}
 Ride ID: ${ride.id}`
         );
