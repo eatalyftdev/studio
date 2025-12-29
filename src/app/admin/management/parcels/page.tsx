@@ -23,7 +23,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useRouter } from 'next/navigation';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, getDoc, query, orderBy, where } from 'firebase/firestore';
+import { collection, doc, getDoc, query, orderBy, where, runTransaction, Timestamp } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { GoogleMap, useLoadScript, DirectionsRenderer } from '@react-google-maps/api';
@@ -32,7 +32,7 @@ type Parcel = {
   id: string;
   trackingId: string;
   userId: string;
-  status: 'requested' | 'pickup' | 'in_transit' | 'delivered' | 'cancelled';
+  status: 'requested' | 'pickup' | 'in_transit' | 'delivered' | 'cancelled' | 'assigned';
   price: number;
   createdAt: { toDate: () => Date };
   agentId?: string;
@@ -187,10 +187,11 @@ const UserDisplay = ({ userId }: { userId: string }) => {
 }
 
 
-function AssignAgentDialog({ parcel, onAssign }: { parcel: Parcel, onAssign: () => void }) {
+function AssignAgentDialog({ parcel, onAssign, onOpenChange }: { parcel: Parcel, onAssign: () => void, onOpenChange: (open: boolean) => void }) {
     const { toast } = useToast();
     const [selectedAgent, setSelectedAgent] = React.useState<string | null>(null);
     const firestore = useFirestore();
+    const [isAssigning, setIsAssigning] = React.useState(false);
 
     const agentsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -198,13 +199,49 @@ function AssignAgentDialog({ parcel, onAssign }: { parcel: Parcel, onAssign: () 
     }, [firestore]);
     const { data: availableAgents } = useCollection<Agent>(agentsQuery);
 
-    const handleAssign = () => {
-        if (!selectedAgent) {
+    const handleAssign = async () => {
+        if (!selectedAgent || !firestore) {
             toast({ title: "Please select an agent.", variant: "destructive" });
             return;
         }
-        toast({ title: "Action Disabled", description: `Assignment for parcel #${parcel.id.substring(0,6)} is disabled.` });
-        onAssign();
+
+        setIsAssigning(true);
+        const parcelRef = doc(firestore, 'parcels', parcel.id);
+        const agentRef = doc(firestore, 'agents', selectedAgent);
+
+        try {
+            await runTransaction(firestore, async (tx) => {
+                const parcelSnap = await tx.get(parcelRef);
+                const agentSnap = await tx.get(agentRef);
+
+                if (!parcelSnap.exists() || parcelSnap.data().status !== 'requested') {
+                    throw new Error("Parcel is no longer available for assignment.");
+                }
+                if (!agentSnap.exists() || !agentSnap.data().isAvailable) {
+                    throw new Error("Selected agent is no longer available.");
+                }
+
+                tx.update(parcelRef, { 
+                    agentId: selectedAgent, 
+                    status: 'assigned',
+                    assignedBy: 'admin',
+                    assignedAt: Timestamp.now(),
+                });
+                tx.update(agentRef, { 
+                    isAvailable: false, 
+                    activeParcelId: parcel.id 
+                });
+            });
+
+            toast({ title: "Success", description: `Parcel assigned to agent.` });
+            onAssign();
+
+        } catch (error: any) {
+            toast({ title: "Assignment Failed", description: error.message, variant: "destructive" });
+        } finally {
+            setIsAssigning(false);
+            onOpenChange(false);
+        }
     };
 
     return (
@@ -223,7 +260,9 @@ function AssignAgentDialog({ parcel, onAssign }: { parcel: Parcel, onAssign: () 
                     {availableAgents?.length === 0 && <p className="p-4 text-sm text-muted-foreground">No online agents.</p>}
                 </SelectContent>
             </Select>
-            <Button onClick={handleAssign} disabled={!selectedAgent}>Confirm Assignment</Button>
+            <Button onClick={handleAssign} disabled={!selectedAgent || isAssigning}>
+                {isAssigning ? 'Assigning...' : 'Confirm Assignment'}
+            </Button>
         </div>
     );
 }
@@ -310,6 +349,10 @@ export default function ParcelsPage() {
     const openDetailsDialog = (parcel: Parcel) => {
         setDetailsParcel(parcel);
     }
+
+    const handleAssignSuccess = () => {
+        // Data will refresh automatically due to real-time listeners.
+    };
     
     const columns = React.useMemo(() => getColumns(openAssignDialog, openDetailsDialog), []);
     const filteredParcels = parcels?.filter(p => p.id !== '_init') || [];
@@ -356,7 +399,8 @@ export default function ParcelsPage() {
                 {assigningParcel && (
                     <AssignAgentDialog 
                         parcel={assigningParcel}
-                        onAssign={() => setAssigningParcel(null)}
+                        onAssign={handleAssignSuccess}
+                        onOpenChange={(open) => !open && setAssigningParcel(null)}
                     />
                 )}
             </DialogContent>
@@ -375,3 +419,4 @@ export default function ParcelsPage() {
     </>
   );
 }
+
