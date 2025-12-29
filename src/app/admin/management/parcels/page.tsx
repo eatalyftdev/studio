@@ -23,8 +23,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useRouter } from 'next/navigation';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, getDoc, query, orderBy } from 'firebase/firestore';
+import { collection, doc, getDoc, query, orderBy, where } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
+import Link from 'next/link';
 
 type Parcel = {
   id: string;
@@ -249,4 +250,3 @@ export default function ParcelsPage() {
     </Dialog>
   );
 }
-
