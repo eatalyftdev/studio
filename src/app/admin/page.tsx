@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect } from 'react';
@@ -12,13 +13,20 @@ export default function AdminRootPage() {
 
   useEffect(() => {
     if (isLoading) {
-      return; // Wait until we know the user's status
+      return; // Wait until we know the admin and setup status
     }
-    // If setup is complete and user is admin, go to dashboard.
-    if (adminSetupComplete && isAdmin) {
+    
+    // If setup is NOT complete, redirect to the setup page.
+    if (!adminSetupComplete) {
+      router.replace('/admin/setup');
+      return;
+    }
+    
+    // If setup is complete and user is an admin, go to dashboard.
+    if (isAdmin) {
       router.replace('/admin/dashboard');
     } else {
-      // Otherwise, everyone goes to the login page.
+      // Otherwise, everyone else goes to the login page.
       router.replace('/admin/login');
     }
   }, [isAdmin, adminSetupComplete, isLoading, router]);

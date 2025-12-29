@@ -1,32 +1,50 @@
+
 'use client';
 
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, getDocs, query, limit } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
-
-// Hard-coded list of root admin UIDs
-const ROOT_ADMIN_UIDS = ["RH3WWddMBzO71Ty7LmcxoP3bzy23"];
 
 export function useAdmin() {
   const { user, isUserLoading, userError } = useUser();
+  const firestore = useFirestore();
   const [isAdmin, setIsAdmin] = useState(false);
-  
-  // The concept of 'admin setup complete' is always true with this approach.
-  const adminSetupComplete = true;
+  const [adminSetupComplete, setAdminSetupComplete] = useState(false);
+  const [isCheckingAdmin, setIsCheckingAdmin] = useState(true);
 
   useEffect(() => {
-    // As soon as we know the user's state, we can determine if they are an admin.
-    if (!isUserLoading && user) {
-      setIsAdmin(ROOT_ADMIN_UIDS.includes(user.uid));
-    } else {
-      setIsAdmin(false);
+    if (isUserLoading || !firestore) {
+      return;
     }
-  }, [user, isUserLoading]);
+
+    const checkAdminStatus = async () => {
+      setIsCheckingAdmin(true);
+
+      // First, check if the admins collection exists and has any documents.
+      const adminsRef = collection(firestore, 'admins');
+      const setupQuery = query(adminsRef, limit(1));
+      const setupSnapshot = await getDocs(setupQuery);
+      const setupComplete = !setupSnapshot.empty;
+      setAdminSetupComplete(setupComplete);
+
+      // Then, check if the current user is an admin.
+      if (user && setupComplete) {
+        const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
+        setIsAdmin(adminDoc.exists());
+      } else {
+        setIsAdmin(false);
+      }
+      setIsCheckingAdmin(false);
+    };
+
+    checkAdminStatus();
+  }, [user, isUserLoading, firestore]);
 
   return {
     isAdmin,
     adminSetupComplete,
     user,
-    isLoading: isUserLoading, // The loading state is now directly tied to the user auth state.
+    isLoading: isUserLoading || isCheckingAdmin,
     error: userError,
   };
 }
