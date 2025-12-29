@@ -34,7 +34,7 @@ import { Label } from '@/components/ui/label';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { sendNewRideNotification } from '@/ai/flows/new-ride-flow';
+import { sendNewRideNotification } from '@/ai/flows/new-ride-notification-flow';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
@@ -252,7 +252,7 @@ function RidePageContent() {
       const rideData = {
         id: newRideRef.id,
         userId: user.uid,
-        driverId: null, // Explicitly set to null
+        driverId: null,
         pickup: pickupPosition,
         dropoff: dropoffPosition,
         pickupAddress: data.pickupLocation,
@@ -261,24 +261,22 @@ function RidePageContent() {
         distanceKm: distanceInKm,
         etaMinutes: duration ? parseInt(duration) : 0,
         status: 'searching',
+        publicToDrivers: true,
         rideClass: 'eata-x',
         paymentMethod: data.paymentMethod,
         paymentStatus: 'pending',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
         chatId: chatRef.id,
-        // Conditionally add promoCode
         ...(appliedPromo && { promoCode: appliedPromo.code }),
       };
       
-      // Clean the data to remove any undefined values before writing to Firestore.
       const cleanRideData = JSON.parse(JSON.stringify(rideData));
   
       batch.set(newRideRef, cleanRideData);
 
       await batch.commit();
 
-      // Send notification to available drivers in the background
       sendNewRideNotification({ rideId: newRideRef.id }).catch(console.error);
   
       router.push(`/ride/${newRideRef.id}`);
@@ -614,4 +612,5 @@ export default function RidePage() {
     
 
     
+
 

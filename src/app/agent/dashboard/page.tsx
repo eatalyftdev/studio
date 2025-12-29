@@ -100,8 +100,7 @@ export default function AgentDashboardPage() {
         if (!firestore || agent?.status !== 'online' || !agent?.isAvailable) return null;
         return query(
             collection(firestore, 'parcels'),
-            where('status', '==', 'requested'),
-            where('publicToAgents', '==', true), // Secure query
+            where('publicToAgents', '==', true), 
             orderBy('createdAt', 'desc'),
             limit(10)
         );
@@ -227,40 +226,38 @@ export default function AgentDashboardPage() {
         if (!firestore || !user || !agentProfileRef) return
       
         const parcelRef = doc(firestore, 'parcels', request.id)
-        const agentRef = doc(firestore, 'agents', user.uid)
       
         try {
           await runTransaction(firestore, async (tx) => {
             const parcelSnap = await tx.get(parcelRef)
-            const agentSnap = await tx.get(agentRef)
+            const agentSnap = await tx.get(agentProfileRef)
       
-            if (!parcelSnap.exists()) throw 'Parcel not found'
-            if (parcelSnap.data().status !== 'requested') throw 'Already taken'
-            if (parcelSnap.data().agentId && parcelSnap.data().agentId !== '') throw 'Already assigned'
-            if (!agentSnap.data()?.isAvailable) throw 'Agent unavailable'
+            if (!parcelSnap.exists()) throw 'Parcel not found';
+            if (parcelSnap.data().status !== 'requested') throw 'This request is no longer available.';
+            if (parcelSnap.data().agentId) throw 'This request has already been assigned.';
+            if (!agentSnap.data()?.isAvailable) throw 'You are currently not available for new jobs.';
       
             tx.update(parcelRef, {
               agentId: user.uid,
-              status: 'assigned', // Status changes to 'assigned' first
-              publicToAgents: false, // Make it private
+              status: 'assigned',
+              publicToAgents: false,
             })
       
-            tx.update(agentRef, {
+            tx.update(agentProfileRef, {
               isAvailable: false,
               activeParcelId: request.id
             })
           })
       
           toast({ title: 'Delivery Accepted' })
-          // The UI will update automatically due to the activeDelivery query
+          router.push(`/agent/delivery/${request.id}`);
       
         } catch (e: any) {
           toast({
             title: 'Request Taken',
-            description: e || 'Another agent already accepted this delivery',
+            description: typeof e === 'string' ? e : 'Another agent already accepted this delivery.',
             variant: 'destructive'
           })
-          // Remove the stale request from the local state
           setIncomingRequests(prev => prev.filter(r => r.id !== request.id));
         }
     }

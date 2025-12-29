@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc, getDoc, serverTimestamp, updateDoc, query, collection, where, orderBy, limit, collectionGroup, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, updateDoc, query, collection, where, orderBy, limit, collectionGroup, writeBatch, runTransaction } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -90,7 +90,7 @@ export default function DriverDashboardPage() {
         if (!firestore || !user || driver?.status !== 'online' || !driver?.isAvailable) return null;
         return query(
             collection(firestore, 'rides'), 
-            where('status', '==', 'searching'),
+            where('publicToDrivers', '==', true),
             orderBy('createdAt', 'desc'),
             limit(1)
         );
@@ -110,7 +110,6 @@ export default function DriverDashboardPage() {
                 const ride = rideRequests[0];
                 if (!firestore) return;
                 
-                // Only play sound if it's a new ride we haven't seen before
                 if (ride.id !== incomingRide?.id) {
                     notificationSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
                 }
@@ -216,15 +215,20 @@ export default function DriverDashboardPage() {
         const rideRef = doc(firestore, 'rides', incomingRide.id);
 
         try {
-            const batch = writeBatch(firestore);
+            await runTransaction(firestore, async (tx) => {
+                const rideSnap = await tx.get(rideRef);
 
-            batch.update(rideRef, { 
-                driverId: user.uid,
-                status: 'matched' 
+                if (!rideSnap.exists() || rideSnap.data().status !== 'searching' || rideSnap.data().driverId) {
+                    throw new Error("This ride is no longer available.");
+                }
+
+                tx.update(rideRef, { 
+                    driverId: user.uid,
+                    status: 'matched',
+                    publicToDrivers: false,
+                });
+                tx.update(driverProfileRef, { isAvailable: false });
             });
-            batch.update(driverProfileRef, { isAvailable: false });
-
-            await batch.commit();
 
             // Notify user in the background
             sendRideAcceptedNotification({
@@ -235,16 +239,14 @@ export default function DriverDashboardPage() {
 
 
             toast({ title: 'Ride Accepted!', description: "Navigating to map..."});
-            router.push(`/driver/ride/${incomingRide.id}`);
-        } catch (error) {
-            toast({ title: 'Error', description: 'Could not accept ride.', variant: 'destructive'});
+            router.push(`/ride/${incomingRide.id}`);
+        } catch (error: any) {
+            toast({ title: 'Error accepting ride', description: error.message, variant: 'destructive'});
         }
     };
 
     const handleRideDecline = async () => {
         if (!incomingRide || !firestore) return;
-        // In a real app, you might add this driver to an `excludedDrivers` array on the ride doc
-        // to prevent them from seeing it again.
         setIncomingRide(null); 
     }
     
