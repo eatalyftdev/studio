@@ -4,13 +4,14 @@
  */
 
 import * as admin from 'firebase-admin';
+import serviceAccount from '@/locales/studio-5970129460-290fb-firebase-adminsdk-fbsvc-39faa7e215.json';
 
 // A global variable to hold the initialized Firebase app instance.
 let app: admin.app.App | null = null;
 
 /**
  * Initializes the Firebase Admin SDK if it hasn't been already.
- * It securely reads credentials from environment variables.
+ * It securely reads credentials from the imported service account file.
  * @returns {admin.app.App} The initialized Firebase Admin App instance.
  */
 function initializeAdminApp(): admin.app.App {
@@ -18,24 +19,17 @@ function initializeAdminApp(): admin.app.App {
     return app;
   }
 
-  // Check if the service account key is available in environment variables.
-  if (!process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
-    throw new Error('FIREBASE_SERVICE_ACCOUNT_KEY environment variable is not set. Cannot initialize Firebase Admin SDK.');
-  }
-
   try {
-    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
-    
     app = admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
+      credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
     });
 
     console.log('Firebase Admin SDK initialized successfully.');
     return app;
 
   } catch (error: any) {
-    console.error("Error parsing FIREBASE_SERVICE_ACCOUNT_KEY or initializing Firebase Admin SDK:", error);
-    throw new Error("Failed to initialize Firebase Admin SDK. Check your service account key.");
+    console.error("Error initializing Firebase Admin SDK:", error);
+    throw new Error("Failed to initialize Firebase Admin SDK. Check your service account key file.");
   }
 }
 
