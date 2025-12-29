@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview A flow to notify a user about updates to their ride status.
@@ -9,12 +8,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import * as admin from 'firebase-admin';
-import { getFirestore } from 'firebase-admin/firestore';
-
-// This flow relies on the centralized initialization in another file (e.g., auto-assign-flow.ts)
-// No need to initialize here.
-const db = getFirestore();
+import { getDb, getMessaging } from '@/ai/firebase';
 
 const RideAcceptedNotificationInputSchema = z.object({
   userId: z.string().describe("The UID of the user to notify."),
@@ -34,6 +28,8 @@ const sendRideAcceptedNotificationFlow = ai.defineFlow(
     outputSchema: z.object({ success: z.boolean(), error: z.string().optional() }),
   },
   async ({ userId, rideId, driverName }) => {
+    const db = getDb();
+    const messaging = getMessaging();
     
     // 1. Get the user's FCM token from their document
     let fcmToken: string | undefined;
@@ -75,7 +71,7 @@ const sendRideAcceptedNotificationFlow = ai.defineFlow(
 
     // 3. Send the message
     try {
-      const response = await admin.messaging().send(notificationPayload);
+      const response = await messaging.send(notificationPayload);
       console.log('Successfully sent ride accepted notification:', response);
       return { success: true };
     } catch (error: any) {

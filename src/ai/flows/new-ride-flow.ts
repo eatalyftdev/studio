@@ -8,12 +8,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import * as admin from 'firebase-admin';
-import { getFirestore } from 'firebase-admin/firestore';
-
-// This flow relies on the centralized initialization in another file (e.g., auto-assign-flow.ts)
-// No need to initialize here.
-const db = getFirestore();
+import { getDb, getMessaging } from '@/ai/firebase';
 
 const NewRideNotificationInputSchema = z.object({
   rideId: z.string().describe('The ID of the new ride request.'),
@@ -31,6 +26,8 @@ const sendNewRideNotificationFlow = ai.defineFlow(
     outputSchema: z.object({ success: z.boolean(), error: z.string().optional(), notifiedCount: z.number() }),
   },
   async ({ rideId }) => {
+    const db = getDb();
+    const messaging = getMessaging();
     
     let fcmTokens: string[] = [];
     try {
@@ -90,7 +87,7 @@ const sendNewRideNotificationFlow = ai.defineFlow(
 
     // 4. Send the multicast message to all tokens
     try {
-      const response = await admin.messaging().sendToDevice(fcmTokens, notificationPayload);
+      const response = await messaging.sendToDevice(fcmTokens, notificationPayload);
       console.log('Successfully sent notifications:', response);
 
       // Handle potential cleanup for tokens that are no longer registered

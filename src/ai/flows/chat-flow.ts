@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview A flow to send a push notification for a new chat message.
@@ -9,12 +8,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import * as admin from 'firebase-admin';
-import { getFirestore } from 'firebase-admin/firestore';
-
-// This flow relies on the centralized initialization in another file (e.g., auto-assign-flow.ts)
-// No need to initialize here.
-const db = getFirestore();
+import { getDb, getMessaging } from '@/ai/firebase';
 
 const ChatNotificationInputSchema = z.object({
   recipientId: z.string().describe('The UID of the user to notify.'),
@@ -35,6 +29,8 @@ const sendChatNotificationFlow = ai.defineFlow(
     outputSchema: z.object({ success: z.boolean(), error: z.string().optional() }),
   },
   async ({ recipientId, senderName, message, chatId }) => {
+    const db = getDb();
+    const messaging = getMessaging();
     
     // 1. Get the recipient's FCM token from their user document
     let fcmToken: string | undefined;
@@ -89,7 +85,7 @@ const sendChatNotificationFlow = ai.defineFlow(
 
     // 3. Send the message
     try {
-      const response = await admin.messaging().send(notificationPayload);
+      const response = await messaging.send(notificationPayload);
       console.log('Successfully sent message:', response);
       return { success: true };
     } catch (error: any) {

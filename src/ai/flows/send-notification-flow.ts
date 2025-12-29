@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview A flow to send a push notification via FCM.
@@ -9,10 +8,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import * as admin from 'firebase-admin';
-
-// This flow relies on the centralized initialization in another file (e.g., auto-assign-flow.ts)
-// No need to initialize here.
+import { getMessaging } from '@/ai/firebase';
 
 const NotificationInputSchema = z.object({
   fcmToken: z.string().describe('The Firebase Cloud Messaging token of the device to notify.'),
@@ -32,6 +28,7 @@ const sendNotificationFlow = ai.defineFlow(
     outputSchema: z.object({ success: z.boolean(), error: z.string().optional() }),
   },
   async ({ fcmToken, title, body }) => {
+    const messaging = getMessaging();
     const message = {
       token: fcmToken,
       notification: {
@@ -41,7 +38,7 @@ const sendNotificationFlow = ai.defineFlow(
     };
 
     try {
-      const response = await admin.messaging().send(message);
+      const response = await messaging.send(message);
       console.log('Successfully sent message:', response);
       return { success: true };
     } catch (error: any) {

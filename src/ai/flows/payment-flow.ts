@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview A flow to handle MeSomb payment requests.
@@ -9,13 +8,9 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
+import { getDb } from '@/ai/firebase';
 import * as admin from 'firebase-admin';
-import { getFirestore } from 'firebase-admin/firestore';
 import { createHmac } from 'crypto';
-
-// This flow relies on the centralized initialization in another file (e.g., auto-assign-flow.ts)
-// No need to initialize here.
-const db = getFirestore();
 
 // Define the input schema for the payment flow
 const PaymentInputSchema = z.object({
@@ -48,6 +43,8 @@ const processPaymentFlow = ai.defineFlow(
     outputSchema: PaymentOutputSchema,
   },
   async ({ userId, payer, amount, service }) => {
+    const db = getDb();
+
     // 1. Fetch MeSomb credentials from Firestore
     let mesombConfig;
     try {

@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview A flow to securely find a parcel by its tracking ID.
@@ -10,12 +9,7 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import * as admin from 'firebase-admin';
-import { getFirestore } from 'firebase-admin/firestore';
-
-// This flow relies on the centralized initialization in another file (e.g., auto-assign-flow.ts)
-// No need to initialize here.
-const db = getFirestore();
+import { getDb } from '@/ai/firebase';
 
 const TrackParcelInputSchema = z.object({
   trackingId: z.string().describe('The tracking ID of the parcel.'),
@@ -44,6 +38,8 @@ const trackParcelFlow = ai.defineFlow(
       return { parcelId: undefined };
     }
 
+    const db = getDb();
+    
     try {
       const parcelsRef = db.collection('parcels');
       // Tracking IDs are stored in uppercase. Ensure the search is case-insensitive.

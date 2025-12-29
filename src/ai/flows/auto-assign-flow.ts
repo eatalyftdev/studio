@@ -8,19 +8,8 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import * as admin from 'firebase-admin';
-import { getFirestore, GeoPoint, Timestamp } from 'firebase-admin/firestore';
-
-if (!admin.apps.length) {
-    // This is the single, secure point of initialization.
-    // It relies on the FIREBASE_SERVICE_ACCOUNT_KEY environment variable.
-    const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY as string);
-    admin.initializeApp({
-        credential: admin.credential.cert(serviceAccount)
-    });
-}
-
-const db = getFirestore();
+import { getDb } from '@/ai/firebase';
+import { Timestamp } from 'firebase-admin/firestore';
 
 // Haversine distance function
 function getHaversineDistance(
@@ -60,7 +49,7 @@ const autoAssignParcelFlow = ai.defineFlow(
     outputSchema: z.object({ success: z.boolean(), message: z.string() }),
   },
   async ({ parcelId }) => {
-    
+    const db = getDb();
     const parcelRef = db.collection('parcels').doc(parcelId);
     
     try {
