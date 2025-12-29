@@ -138,11 +138,11 @@ export default function UsersPage() {
         setUserToDelete(null);
     }, [firestore, userToDelete, toast]);
 
-    const openDeleteDialog = (id: string, name: string) => {
+    const openDeleteDialog = useCallback((id: string, name: string) => {
         setUserToDelete({ id, name });
-    };
+    }, []);
     
-    const tableColumns = useMemo(() => columns(openDeleteDialog), [handleDeleteUser]);
+    const tableColumns = useMemo(() => columns(openDeleteDialog), [openDeleteDialog]);
 
     const filteredUsers = users?.filter(u => u.id !== '_init') || [];
 
