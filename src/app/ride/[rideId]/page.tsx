@@ -143,68 +143,37 @@ export default function RideStatusPage() {
     };
 
     const handleWhatsAppBooking = async () => {
-        if (!ride || !firestore || !walletRef || !user) return;
-
-        if ((walletData?.balance ?? 0) < ride.fare) {
-            toast({
-                variant: 'destructive',
-                title: 'Insufficient Balance',
-                description: 'Please top up your wallet before booking via WhatsApp.',
-            });
-            return;
-        }
-
-        const batch = writeBatch(firestore);
-
-        // 1. Update ride status in the top-level collection
-        const rideRef = doc(firestore, 'rides', ride.id);
-        batch.update(rideRef, { status: 'booked_via_whatsapp' });
-        
-        // 2. Deduct from wallet
-        const newBalance = (walletData?.balance ?? 0) - ride.fare;
-        batch.update(walletRef, { balance: newBalance });
-
-        // 3. Create transaction log in the user's subcollection
-        const transactionRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
-        batch.set(transactionRef, {
-            id: transactionRef.id,
-            userId: user.uid,
-            amount: ride.fare,
-            type: 'debit',
-            status: 'completed',
-            serviceType: 'ride',
-            serviceId: ride.id,
-            details: `WhatsApp booking for ride to ${ride.dropoffAddress.split(',')[0]}`,
-            transactionDate: serverTimestamp(),
-        });
-        
+        if (!ride || !firestore || !user) return;
+    
         try {
-            await batch.commit();
-
+            // 1. Update ride status in the top-level collection
+            const rideRef = doc(firestore, 'rides', ride.id);
+            await updateDoc(rideRef, { status: 'booked_via_whatsapp' });
+    
             toast({
-                title: 'Payment Successful',
-                description: `₣${ride.fare} has been deducted. Opening WhatsApp...`,
+                title: 'Opening WhatsApp',
+                description: `Please send the pre-filled message to confirm your booking.`,
             });
             
             const companyPhone = '237676998732';
             const message = encodeURIComponent(
-    `Hello Eatalyft, I've confirmed a ride booking.
-
+                `Hello Eatalyft, I'd like to confirm a ride booking.
+    
 From: ${ride.pickupAddress}
 To: ${ride.dropoffAddress}
-Fare: ₣${ride.fare.toFixed(2)} (Paid via Wallet)
+Fare: ₣${ride.fare.toFixed(2)}
 Ride ID: ${ride.id}`
             );
             const whatsappUrl = `https://wa.me/${companyPhone}?text=${message}`;
             window.open(whatsappUrl, '_blank');
             router.push('/dashboard');
-
+    
         } catch (error) {
-            console.error('WhatsApp booking transaction failed:', error);
+            console.error('WhatsApp booking update failed:', error);
             toast({
                 variant: 'destructive',
                 title: 'Booking Failed',
-                description: 'Could not process the payment. Please try again.',
+                description: 'Could not update ride status. Please try again.',
             });
         }
     };
