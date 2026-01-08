@@ -156,7 +156,7 @@ export default function RideStatusPage() {
 
         const batch = writeBatch(firestore);
 
-        // 1. Update ride status
+        // 1. Update ride status in the top-level collection
         const rideRef = doc(firestore, 'rides', ride.id);
         batch.update(rideRef, { status: 'booked_via_whatsapp' });
         
@@ -164,8 +164,8 @@ export default function RideStatusPage() {
         const newBalance = (walletData?.balance ?? 0) - ride.fare;
         batch.update(walletRef, { balance: newBalance });
 
-        // 3. Create transaction log
-        const transactionRef = doc(collection(firestore, 'transactions'));
+        // 3. Create transaction log in the user's subcollection
+        const transactionRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
         batch.set(transactionRef, {
             id: transactionRef.id,
             userId: user.uid,
