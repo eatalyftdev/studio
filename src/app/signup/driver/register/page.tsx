@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -71,19 +71,29 @@ function DriverRegistrationForm() {
 
             const batch = writeBatch(firestore);
 
-            // 3. Create central user doc
-            const userRef = doc(firestore, 'users', user.uid);
-            const centralUserData = {
-                uid: user.uid,
-                role: "driver",
-                active: true,
+            // 3. Create Driver Document in Firestore
+            const driverRef = doc(firestore, 'drivers', user.uid);
+            const driverData = {
+                id: user.uid,
                 firstName: firstName,
                 lastName: lastName,
                 email: data.email,
                 phoneNumber: data.phoneNumber,
+                vehicleDetails: {
+                    type: 'car',
+                    model: data.vehicleModel,
+                    licensePlate: data.licensePlate,
+                },
+                isOnline: false,
+                availability: 'offline',
+                accountStatus: 'pending_approval',
+                rating: 0,
+                totalTrips: 0,
+                isVerified: false,
                 createdAt: serverTimestamp(),
+                lastSeen: serverTimestamp(),
             };
-            batch.set(userRef, centralUserData);
+            batch.set(driverRef, driverData);
             
             // 4. Create Wallet doc
             const walletRef = doc(firestore, 'wallets', user.uid);
@@ -98,27 +108,6 @@ function DriverRegistrationForm() {
             };
             batch.set(walletRef, walletData);
 
-            // 5. Create Driver Document in Firestore
-            const driverRef = doc(firestore, 'drivers', user.uid);
-            const driverData = {
-                id: user.uid,
-                firstName: firstName,
-                lastName: lastName,
-                email: data.email,
-                phoneNumber: data.phoneNumber,
-                vehicleDetails: {
-                    type: 'car',
-                    model: data.vehicleModel,
-                    licensePlate: data.licensePlate,
-                },
-                status: 'pending_approval',
-                rating: 0,
-                totalTrips: 0,
-                isVerified: false,
-                createdAt: serverTimestamp(),
-            };
-            batch.set(driverRef, driverData);
-
             await batch.commit();
             
             toast({
@@ -126,7 +115,7 @@ function DriverRegistrationForm() {
                 description: "Your application has been submitted for review. Redirecting to your dashboard.",
             });
 
-            router.push('/driver/dashboard');
+            router.replace('/driver/dashboard');
 
         } catch (error: any) {
             console.error("Driver registration failed:", error);
@@ -277,7 +266,7 @@ function DriverRegistrationForm() {
                                         <ArrowLeft className="h-5 w-5 rotate-180 group-hover:translate-x-1 transition-transform" />
                                     </Button>
                                     <p className="text-center text-xs text-muted-foreground">
-                                        Already have an account? <Link href="/login" className="text-primary hover:underline font-semibold">Log in</Link>
+                                        Already have an account? <Link href="/driver/login" className="text-primary hover:underline font-semibold">Log in</Link>
                                     </p>
                                 </div>
                             </div>

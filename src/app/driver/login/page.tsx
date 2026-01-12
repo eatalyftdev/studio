@@ -39,10 +39,6 @@ export default function DriverLoginPage() {
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
-
-    if (!user.emailVerified) {
-        // For simplicity, we'll allow login but you might want a verification step
-    }
     
     const driverDocRef = doc(firestore, 'drivers', user.uid);
     const driverDocSnap = await getDoc(driverDocRef);

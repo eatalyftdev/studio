@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -8,7 +9,7 @@ import * as z from 'zod';
 import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, FacebookAuthProvider, OAuthProvider, User } from 'firebase/auth';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { AuthForm } from '@/components/auth-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -46,38 +47,36 @@ export default function LoginPage() {
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
+
+    // Check for role in dedicated collections first
+    const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
+    if (adminDoc.exists()) {
+        router.replace('/admin/dashboard');
+        return;
+    }
+    const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
+    if (driverDoc.exists()) {
+        router.replace('/driver/dashboard');
+        return;
+    }
+     const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
+    if (agentDoc.exists()) {
+        router.replace('/agent/dashboard');
+        return;
+    }
+    const vendorDoc = await getDoc(doc(firestore, 'vendors', user.uid));
+    if (vendorDoc.exists()) {
+        router.replace('/vendor/dashboard');
+        return;
+    }
     
-    // For non-social sign-ins, check email verification unless they are an admin
+    // Check email verification for regular users
     if (!user.providerData.some(p => p.providerId !== 'password') && !user.emailVerified) {
-        const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
-        if (!adminDoc.exists()) {
-            router.replace('/verify-email');
-            return;
-        }
+        router.replace('/verify-email');
+        return;
     }
 
-    // Check for a role in the /users collection first
-    const userDocRef = doc(firestore, 'users', user.uid);
-    const userDocSnap = await getDoc(userDocRef);
-    if (userDocSnap.exists()) {
-        const userData = userDocSnap.data();
-        switch (userData.role) {
-            case 'admin':
-                router.replace('/admin/dashboard');
-                return;
-            case 'agent':
-                router.replace('/agent/dashboard');
-                return;
-            case 'vendor':
-                router.replace('/vendor/dashboard');
-                return;
-            case 'driver':
-                router.replace('/driver/dashboard');
-                return;
-        }
-    }
-    
-    // Default to user dashboard
+    // Default to user dashboard if no specific role is found
     router.replace('/dashboard');
   };
 

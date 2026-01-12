@@ -18,10 +18,6 @@ import { generateWelcomeQuote } from '@/ai/flows/quote-flow';
 import { useFCM } from '@/hooks/useFCM';
 import { useDoc } from '@/firebase';
 
-type UserProfile = {
-  role?: string;
-};
-
 type Wallet = {
   balance: number;
   points: number;
@@ -33,22 +29,17 @@ export default function DashboardPage() {
   const firestore = useFirestore();
   const [welcomeQuote, setWelcomeQuote] = useState('');
   const { fcmToken, notificationPermission, error: fcmError } = useFCM();
+  const [isCheckingRole, setIsCheckingRole] = useState(true);
   
-  const userRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-
   const walletRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return doc(firestore, 'wallets', user.uid);
   }, [firestore, user]);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userRef);
   const { data: wallet, isLoading: isWalletLoading } = useDoc<Wallet>(walletRef);
 
   useEffect(() => {
-    if (isUserLoading || isProfileLoading) {
+    if (isUserLoading) {
       return; 
     }
 
@@ -57,63 +48,59 @@ export default function DashboardPage() {
       return;
     }
     
-    // Check if the user document exists. If not, they might be in another collection.
-    if (!userProfile) {
-        const checkRoles = async () => {
-            if (!firestore) return;
-            const roles = ['admins', 'agents', 'drivers', 'vendors'];
-            for (const role of roles) {
-                const docRef = doc(firestore, role, user.uid);
-                const docSnap = await getDoc(docRef);
-                if (docSnap.exists()) {
-                    router.replace(`/${role.replace(/s$/, '')}/dashboard`);
-                    return;
-                }
-            }
-            // If not found in any role collection, it's a regular user, but their doc is missing.
-            // This might happen with social logins for the first time. The /login page handles user doc creation.
-            // For now, we let them stay, but a robust app might force a profile setup.
+    const checkUserRole = async () => {
+        if (!firestore) {
+          setIsCheckingRole(false);
+          return;
         };
-        checkRoles();
-    } else {
-        const role = userProfile.role;
-        switch (role) {
-            case 'admin':
-                router.replace('/admin/dashboard');
-                return;
-            case 'agent':
-                router.replace('/agent/dashboard');
-                return;
-            case 'vendor':
-                router.replace('/vendor/dashboard');
-                return;
-            case 'driver':
-                router.replace('/driver/dashboard');
-                return;
+
+        const roles = ['admins', 'agents', 'drivers', 'vendors'];
+        let userRole = 'user';
+        let redirected = false;
+
+        for (const role of roles) {
+            const docRef = doc(firestore, role, user.uid);
+            const docSnap = await getDoc(docRef);
+            if (docSnap.exists()) {
+                userRole = role.slice(0, -1); // "admins" -> "admin"
+                router.replace(`/${userRole}/dashboard`);
+                redirected = true;
+                break;
+            }
         }
-    }
-    
-    // If it's a regular user or no specific role is found, proceed with dashboard setup.
-    if (!user.emailVerified && !user.providerData.some(p => p.providerId !== 'password')) {
-        router.replace('/verify-email');
-        return;
-    }
-    
-    document.documentElement.classList.add('dark');
-    localStorage.setItem('theme', 'dark');
+        
+        if (!redirected) {
+          // If not redirected, it's a regular user
+          if (!user.emailVerified && !user.providerData.some(p => p.providerId !== 'password')) {
+              router.replace('/verify-email');
+          } else {
+            // Only set theme and generate quote if we are sure it's a user staying on this page
+            document.documentElement.classList.add('dark');
+            localStorage.setItem('theme', 'dark');
 
-    if (user.displayName) {
-        // generateWelcomeQuote({ name: user.displayName.split(' ')[0] })
-        //     .then(output => setWelcomeQuote(output.quote))
-        //     .catch(console.error);
-    }
+            if (user.displayName) {
+                generateWelcomeQuote({ name: user.displayName.split(' ')[0] })
+                    .then(output => setWelcomeQuote(output.quote))
+                    .catch(console.error);
+            }
+          }
+        }
+        setIsCheckingRole(false);
+    };
 
-  }, [user, userProfile, isUserLoading, isProfileLoading, userError, router, firestore]);
+    checkUserRole();
+
+  }, [user, isUserLoading, userError, router, firestore]);
 
 
   // Show a loading spinner while the initial checks and redirects are happening.
-  if (isUserLoading || isProfileLoading || !user || (userProfile && userProfile.role !== 'user')) {
+  if (isUserLoading || isWalletLoading || isCheckingRole) {
     return <LoadingSpinner />;
+  }
+
+  // This check prevents flashing the dashboard for users who will be redirected
+  if (!user || (user && firestore && !isCheckingRole && !isWalletLoading && !isUserLoading && doc(firestore, 'users', user.uid) === null)) {
+      return <LoadingSpinner />;
   }
 
   return (
