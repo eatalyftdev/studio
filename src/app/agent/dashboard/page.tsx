@@ -54,8 +54,8 @@ type AgentProfile = {
   id: string;
   firstName: string;
   isVerified: boolean;
-  status: 'online' | 'offline' | 'pending_approval';
-  isAvailable: boolean;
+  isOnline: boolean;
+  availability: 'available' | 'busy' | 'offline';
   rating: number;
   photoUrl?: string;
   activeParcelId?: string;
@@ -97,14 +97,14 @@ export default function AgentDashboardPage() {
 
     // This query finds parcels that are OPEN for anyone to take
     const parcelRequestsQuery = useMemoFirebase(() => {
-        if (!firestore || agent?.status !== 'online' || !agent?.isAvailable) return null;
+        if (!firestore || !agent?.isOnline || agent?.availability !== 'available') return null;
         return query(
             collection(firestore, 'parcels'),
             where('publicToAgents', '==', true), 
             orderBy('createdAt', 'desc'),
             limit(10)
         );
-    }, [firestore, agent?.status, agent?.isAvailable]);
+    }, [firestore, agent?.isOnline, agent?.availability]);
 
     const assignedParcelQuery = useMemoFirebase(() => {
         if (!firestore || !user) return null;
@@ -209,16 +209,15 @@ export default function AgentDashboardPage() {
 
     const handleStatusChange = (isOnline: boolean) => {
         if (!agentProfileRef) return;
-        const newStatus = isOnline ? 'online' : 'offline';
+        const availability = isOnline ? 'available' : 'offline';
         if (isOnline) {
             onlineSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
         } else {
             offlineSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
         }
-        // When going online, also set isAvailable to true
-        setDocumentNonBlocking(agentProfileRef, { status: newStatus, isAvailable: newStatus === 'online', lastSeen: serverTimestamp() }, { merge: true });
+        setDocumentNonBlocking(agentProfileRef, { isOnline, availability, lastSeen: serverTimestamp() }, { merge: true });
         toast({
-            title: `You are now ${newStatus}`,
+            title: `You are now ${availability}`,
         });
     };
     
@@ -305,11 +304,11 @@ export default function AgentDashboardPage() {
         <div className="px-5 py-2">
             <div className="flex items-center justify-between gap-4 rounded-xl border border-white/5 bg-surface-dark p-4 shadow-lg">
                 <div className="flex flex-col">
-                    <p className="text-white text-base font-bold">{agent.status === 'online' ? 'Go Offline' : 'Go Online'}</p>
-                    <p className="text-white/50 text-xs font-normal">You are currently {agent.status}</p>
+                    <p className="text-white text-base font-bold">{agent.isOnline ? 'Go Offline' : 'Go Online'}</p>
+                    <p className="text-white/50 text-xs font-normal">You are currently {agent.isOnline ? 'online' : 'offline'}</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
-                    <input checked={agent.status === 'online'} onChange={(e) => handleStatusChange(e.target.checked)} className="sr-only peer" type="checkbox" value=""/>
+                    <input checked={agent.isOnline} onChange={(e) => handleStatusChange(e.target.checked)} className="sr-only peer" type="checkbox" value=""/>
                     <div className="w-12 h-7 bg-surface-highlight peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-primary"></div>
                 </label>
             </div>
@@ -435,3 +434,5 @@ export default function AgentDashboardPage() {
     </div>
   );
 }
+
+    

@@ -29,7 +29,7 @@ type Agent = {
   lastName: string;
   email: string;
   phoneNumber: string;
-  status: 'online' | 'offline' | 'pending_approval' | 'suspended';
+  isOnline: boolean;
   isVerified: boolean;
   photoUrl?: string;
 };
@@ -75,9 +75,9 @@ const getColumns = (
     header: 'Phone Number',
   },
   {
-    accessorKey: 'status',
+    accessorKey: 'isOnline',
     header: 'Status',
-    cell: ({ row }) => <Badge variant={row.original.status === 'online' ? 'default' : 'secondary'} className="capitalize">{row.original.status}</Badge>,
+    cell: ({ row }) => <Badge variant={row.original.isOnline ? 'default' : 'secondary'} className="capitalize">{row.original.isOnline ? 'Online' : 'Offline'}</Badge>,
   },
   {
     id: 'actions',
@@ -153,3 +153,5 @@ export default function DeliveryAgentsPage() {
     </div>
   );
 }
+
+    
