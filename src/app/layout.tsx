@@ -14,6 +14,7 @@ import MaintenancePage from './maintenance/page';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useAdmin } from '@/hooks/use-admin';
 import { CartProvider } from '@/context/cart-context';
+import { Analytics } from '@vercel/analytics/next';
 
 const siteConfig = {
   name: "Eatalyft Horizon",
@@ -135,6 +136,7 @@ export default function RootLayout({
           </LanguageProvider>
         </FirebaseClientProvider>
         {isMounted && <Toaster />}
+        <Analytics />
       </body>
     </html>
   );
