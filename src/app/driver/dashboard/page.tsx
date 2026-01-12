@@ -33,7 +33,7 @@ import { format, subDays, isToday } from 'date-fns';
 import {
   ChartContainer,
 } from '@/components/ui/chart';
-import { sendRideAcceptedNotification } from '@/ai/flows/new-ride-flow';
+import { sendRideAcceptedNotification } from '@/ai/flows/ride-status-flow';
 
 const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const vehicleImageRed = PlaceHolderImages.find(p => p.id === 'vehicle-image-red');
