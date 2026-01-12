@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -7,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, FacebookAuthProvider, OAuthProvider, User } from 'firebase/auth';
-import { useAuth, useFirestore } from '@/firebase';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { AuthForm } from '@/components/auth-form';
@@ -35,6 +34,8 @@ export default function LoginPage() {
   const [facebookLoading, setFacebookLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  const { user: currentUser, isUserLoading } = useUser();
+
   const form = useForm<UserFormValue>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -46,39 +47,46 @@ export default function LoginPage() {
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
     
-    const isSocialSignIn = user.providerData.some(p => p.providerId !== 'password');
-    if (!isSocialSignIn && !user.emailVerified) {
-        const userDocRef = doc(firestore, 'users', user.uid);
-        const userDoc = await getDoc(userDocRef);
-        // Exception for admin account to bypass email verification
-        if (!userDoc.exists() || userDoc.data().role !== 'admin') {
+    // For non-social sign-ins, check email verification unless they are an admin
+    if (!user.providerData.some(p => p.providerId !== 'password') && !user.emailVerified) {
+        const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
+        if (!adminDoc.exists()) {
             router.replace('/verify-email');
             return;
         }
     }
 
+    // Check for a role in the /users collection first
     const userDocRef = doc(firestore, 'users', user.uid);
-    const userDoc = await getDoc(userDocRef);
-    const role = userDoc.exists() ? userDoc.data().role : 'user';
-
-    switch (role) {
-      case 'admin':
-        router.replace('/admin/dashboard');
-        break;
-      case 'agent':
-        router.replace('/agent/dashboard');
-        break;
-      case 'vendor':
-        router.replace('/vendor/dashboard');
-        break;
-      case 'driver':
-        router.replace('/driver/dashboard');
-        break;
-      default:
-        router.replace('/dashboard');
-        break;
+    const userDocSnap = await getDoc(userDocRef);
+    if (userDocSnap.exists()) {
+        const userData = userDocSnap.data();
+        switch (userData.role) {
+            case 'admin':
+                router.replace('/admin/dashboard');
+                return;
+            case 'agent':
+                router.replace('/agent/dashboard');
+                return;
+            case 'vendor':
+                router.replace('/vendor/dashboard');
+                return;
+            case 'driver':
+                router.replace('/driver/dashboard');
+                return;
+        }
     }
+    
+    // Default to user dashboard
+    router.replace('/dashboard');
   };
+
+  useEffect(() => {
+    if (!isUserLoading && currentUser) {
+        handleLoginSuccess(currentUser);
+    }
+  }, [currentUser, isUserLoading]);
+
 
   const saveUserToFirestore = async (user: any) => {
     if (!firestore) return;
@@ -89,6 +97,8 @@ export default function LoginPage() {
       const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
       const lastName = lastNameParts.join(' ');
       
+      const batch = writeBatch(firestore);
+      
       const userData = {
         uid: user.uid,
         role: "user",
@@ -98,15 +108,22 @@ export default function LoginPage() {
         email: user.email,
         phoneNumber: user.phoneNumber || '',
         createdAt: serverTimestamp(),
-        wallet: {
-            balance: 0,
-            currency: "XAF",
-            locked: false,
-            updatedAt: serverTimestamp(),
-        }
       };
-      
-      await setDoc(userRef, userData);
+      batch.set(userRef, userData);
+
+      const walletRef = doc(firestore, 'wallets', user.uid);
+      const walletData = {
+        uid: user.uid,
+        role: "user",
+        balance: 0,
+        currency: "XAF",
+        status: "active",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      batch.set(walletRef, walletData);
+
+      await batch.commit();
     }
   };
 
@@ -123,7 +140,7 @@ export default function LoginPage() {
     }
     try {
       const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
-      await handleLoginSuccess(userCredential.user);
+      // Let the useEffect handle the redirect
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -135,61 +152,37 @@ export default function LoginPage() {
     }
   };
   
-  const handleGoogleSignIn = async () => {
-    setGoogleLoading(true);
-    if (!auth) return;
+  const handleSocialSignIn = async (provider: GoogleAuthProvider | FacebookAuthProvider | OAuthProvider) => {
+    if (!auth || !firestore) return;
     try {
-      const provider = new GoogleAuthProvider();
       const result = await signInWithPopup(auth, provider);
       await saveUserToFirestore(result.user);
-      await handleLoginSuccess(result.user);
+      // Let the useEffect handle the redirect
     } catch (error: any) {
       toast({
         variant: 'destructive',
-        title: 'Google Sign-In Failed',
-        description: error.message || 'Could not sign in with Google. Please try again.',
+        title: 'Sign-In Failed',
+        description: error.message || 'Could not sign in. Please try again.',
       });
-    } finally {
-      setGoogleLoading(false);
     }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setGoogleLoading(true);
+    await handleSocialSignIn(new GoogleAuthProvider());
+    setGoogleLoading(false);
   };
   
   const handleAppleSignIn = async () => {
     setAppleLoading(true);
-    if (!auth) return;
-    try {
-      const provider = new OAuthProvider('apple.com');
-      const result = await signInWithPopup(auth, provider);
-      await saveUserToFirestore(result.user);
-      await handleLoginSuccess(result.user);
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Apple Sign-In Failed',
-        description: error.message || 'Could not sign in with Apple. Please try again.',
-      });
-    } finally {
-      setAppleLoading(false);
-    }
+    await handleSocialSignIn(new OAuthProvider('apple.com'));
+    setAppleLoading(false);
   };
   
   const handleFacebookSignIn = async () => {
     setFacebookLoading(true);
-    if (!auth) return;
-    try {
-      const provider = new FacebookAuthProvider();
-      const result = await signInWithPopup(auth, provider);
-      await saveUserToFirestore(result.user);
-      await handleLoginSuccess(result.user);
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Facebook Sign-In Failed',
-        description: error.message || 'Could not sign in with Facebook. Please try again.',
-      });
-    } finally {
-      setFacebookLoading(false);
-    }
+    await handleSocialSignIn(new FacebookAuthProvider());
+    setFacebookLoading(false);
   };
 
   const loginForm = (

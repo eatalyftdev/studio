@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
-import { useAuth } from '@/firebase';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,6 +16,8 @@ import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { useAdmin } from '@/hooks/use-admin';
 import LoadingSpinner from '@/components/loading-spinner';
+import { doc, getDoc } from 'firebase/firestore';
+
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -24,13 +26,14 @@ const formSchema = z.object({
 
 type UserFormValue = z.infer<typeof formSchema>;
 
-const SUPER_ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
-
 export default function AdminLoginPage() {
   const router = useRouter();
   const auth = useAuth();
+  const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  
+  const { user, isUserLoading } = useUser();
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
 
   const form = useForm<UserFormValue>({
@@ -48,6 +51,25 @@ export default function AdminLoginPage() {
     }
   }, [isAdmin, isAdminLoading, router]);
 
+  const handleAdminLogin = async (user: User) => {
+     if (!firestore) {
+         toast({ variant: 'destructive', title: 'Error', description: 'Firestore not available.' });
+         if (auth) await auth.signOut();
+         return;
+     }
+      const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
+      if (adminDoc.exists()) {
+        router.replace('/admin/dashboard');
+      } else {
+        if (auth) await auth.signOut();
+        toast({
+            variant: 'destructive',
+            title: 'Permission Denied',
+            description: 'This account does not have admin privileges.',
+        });
+      }
+  }
+
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
     
@@ -55,7 +77,7 @@ export default function AdminLoginPage() {
         toast({
             variant: 'destructive',
             title: 'Authentication Error',
-            description: 'Firebase Auth is not initialized. Please try again later.',
+            description: 'Firebase Auth is not initialized.',
         });
         setLoading(false);
         return;
@@ -63,22 +85,7 @@ export default function AdminLoginPage() {
 
     try {
       const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
-      const user = userCredential.user;
-
-      // After successful sign-in, explicitly check if the user is the super admin.
-      if (user.uid === SUPER_ADMIN_UID) {
-        // If they are the super admin, redirect them to the dashboard.
-        router.replace('/admin/dashboard');
-      } else {
-        // If they are not an admin, deny access and log them out.
-        await auth.signOut();
-        toast({
-            variant: 'destructive',
-            title: 'Permission Denied',
-            description: 'This account does not have admin privileges.',
-        });
-      }
-
+      await handleAdminLogin(userCredential.user);
     } catch (error: any) {
        toast({
           variant: 'destructive',
@@ -90,14 +97,14 @@ export default function AdminLoginPage() {
     }
   };
   
-  // This handles the initial loading state of the page while checking auth status.
-  if (isAdminLoading) {
+  // While hooks are loading, show a spinner
+  if (isUserLoading || isAdminLoading) {
       return <LoadingSpinner />;
   }
 
-  // If already an admin, the useEffect will handle the redirect.
-  // We can show a spinner or null while that happens to prevent flashing the login form.
-  if (isAdmin) {
+  // If user is already logged in and determined to be an admin, the useEffect will redirect.
+  // Showing a spinner here prevents flashing the login form.
+  if (user && isAdmin) {
     return <LoadingSpinner />;
   }
 
