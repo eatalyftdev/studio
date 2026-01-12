@@ -41,25 +41,20 @@
           "description": "The unique identifier for the driver, matching their Firebase Auth UID."
         },
         "firstName": {
-          "type": "string",
-          "description": "The driver's first name."
+          "type": "string"
         },
         "lastName": {
-          "type": "string",
-          "description": "The driver's last name."
+          "type": "string"
         },
         "email": {
           "type": "string",
-          "format": "email",
-          "description": "The driver's email address."
+          "format": "email"
         },
         "phoneNumber": {
-          "type": "string",
-          "description": "The driver's mobile phone number."
+          "type": "string"
         },
         "vehicleDetails": {
           "type": "object",
-          "description": "Information about the driver's vehicle.",
           "properties": {
             "type": {
               "type": "string"
@@ -72,31 +67,40 @@
             }
           }
         },
-        "status": {
+        "accountStatus": {
           "type": "string",
           "enum": [
-            "online",
-            "offline",
+            "active",
             "pending_approval",
             "suspended"
-          ],
-          "description": "The driver's current status."
+          ]
+        },
+        "isOnline": {
+            "type": "boolean"
+        },
+        "availability": {
+            "type": "string",
+            "enum": ["available", "busy", "offline"]
+        },
+        "currentJobId": {
+            "type": "string"
+        },
+        "jobType": {
+            "type": "string",
+            "enum": ["ride", "parcel", "food"]
+        },
+        "lastSeen": {
+            "type": "string",
+            "format": "date-time"
         },
         "rating": {
-          "type": "number",
-          "description": "The driver's average rating."
+          "type": "number"
         },
         "totalTrips": {
-          "type": "number",
-          "description": "The total number of trips completed by the driver."
+          "type": "number"
         },
         "isVerified": {
-          "type": "boolean",
-          "description": "Indicates if the driver has been verified by an admin."
-        },
-        "walletBalance": {
-          "type": "number",
-          "description": "The driver's current account balance."
+          "type": "boolean"
         }
       },
       "required": [
@@ -106,7 +110,7 @@
         "email",
         "phoneNumber",
         "vehicleDetails",
-        "status"
+        "accountStatus"
       ]
     },
     "Agent": {
@@ -115,29 +119,23 @@
       "type": "object",
       "properties": {
         "id": {
-          "type": "string",
-          "description": "The unique identifier for the agent, matching their Firebase Auth UID."
+          "type": "string"
         },
         "firstName": {
-          "type": "string",
-          "description": "The agent's first name."
+          "type": "string"
         },
         "lastName": {
-          "type": "string",
-          "description": "The agent's last name."
+          "type": "string"
         },
         "email": {
           "type": "string",
-          "format": "email",
-          "description": "The agent's email address."
+          "format": "email"
         },
         "phoneNumber": {
-          "type": "string",
-          "description": "The agent's mobile phone number."
+          "type": "string"
         },
         "vehicleDetails": {
           "type": "object",
-          "description": "Information about the agent's vehicle.",
           "properties": {
             "type": {
               "type": "string"
@@ -150,31 +148,43 @@
             }
           }
         },
-        "status": {
+        "accountStatus": {
           "type": "string",
           "enum": [
-            "online",
-            "offline",
+            "active",
             "pending_approval",
             "suspended"
-          ],
-          "description": "The agent's current status."
+          ]
+        },
+        "isOnline": {
+            "type": "boolean"
+        },
+        "isAvailable": {
+            "type": "boolean"
+        },
+        "availability": {
+            "type": "string",
+            "enum": ["available", "busy", "offline"]
+        },
+        "currentJobId": {
+            "type": "string"
+        },
+        "jobType": {
+            "type": "string",
+            "enum": ["ride", "parcel", "food"]
+        },
+        "lastSeen": {
+            "type": "string",
+            "format": "date-time"
         },
         "rating": {
-          "type": "number",
-          "description": "The agent's average rating."
+          "type": "number"
         },
         "totalTrips": {
-          "type": "number",
-          "description": "The total number of trips completed by the agent."
+          "type": "number"
         },
         "isVerified": {
-          "type": "boolean",
-          "description": "Indicates if the agent has been verified by an admin."
-        },
-        "walletBalance": {
-          "type": "number",
-          "description": "The agent's current account balance."
+          "type": "boolean"
         }
       },
       "required": [
@@ -184,7 +194,7 @@
         "email",
         "phoneNumber",
         "vehicleDetails",
-        "status"
+        "accountStatus"
       ]
     },
     "Admin": {
@@ -986,6 +996,10 @@
         },
         "vendorId": {
           "type": "string"
+        },
+        "agentId": {
+          "type": "string",
+          "description": "The UID of the agent assigned to deliver the order."
         },
         "items": {
           "type": "array",

@@ -33,7 +33,7 @@ import { format, subDays, isToday } from 'date-fns';
 import {
   ChartContainer,
 } from '@/components/ui/chart';
-import { sendRideAcceptedNotification } from '@/ai/flows/ride-status-flow';
+import { sendRideAcceptedNotification } from '@/ai/flows/new-ride-flow';
 
 const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const vehicleImageRed = PlaceHolderImages.find(p => p.id === 'vehicle-image-red');
@@ -43,8 +43,8 @@ type DriverProfile = {
   firstName: string;
   lastName: string;
   isVerified: boolean;
-  status: 'online' | 'offline' | 'pending_approval';
-  isAvailable: boolean;
+  isOnline: boolean;
+  availability: 'available' | 'busy' | 'offline';
   rating: number;
   vehicleDetails: {
     model: string;
@@ -87,14 +87,14 @@ export default function DriverDashboardPage() {
     const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
     
     const rideRequestQuery = useMemoFirebase(() => {
-        if (!firestore || !user || driver?.status !== 'online' || !driver?.isAvailable) return null;
+        if (!firestore || !user || !driver?.isOnline || driver?.availability !== 'available') return null;
         return query(
             collection(firestore, 'rides'), 
             where('publicToDrivers', '==', true),
             orderBy('createdAt', 'desc'),
             limit(1)
         );
-    }, [firestore, user, driver?.status, driver?.isAvailable]);
+    }, [firestore, user, driver?.isOnline, driver?.availability]);
     
     const allRidesQuery = useMemoFirebase(() => {
         if (!firestore || !user) return null;
@@ -197,15 +197,15 @@ export default function DriverDashboardPage() {
 
     const handleStatusChange = (isOnline: boolean) => {
         if (!driverProfileRef) return;
-        const newStatus = isOnline ? 'online' : 'offline';
+        const availability = isOnline ? 'available' : 'offline';
         if (isOnline) {
             onlineSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
         } else {
             offlineSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
         }
-        setDocumentNonBlocking(driverProfileRef, { status: newStatus, isAvailable: newStatus === 'online', lastSeen: serverTimestamp() }, { merge: true });
+        setDocumentNonBlocking(driverProfileRef, { isOnline, availability, lastSeen: serverTimestamp() }, { merge: true });
         toast({
-            title: `You are now ${newStatus}`,
+            title: `You are now ${availability}`,
         });
     };
     
@@ -227,7 +227,7 @@ export default function DriverDashboardPage() {
                     status: 'matched',
                     publicToDrivers: false,
                 });
-                tx.update(driverProfileRef, { isAvailable: false });
+                tx.update(driverProfileRef, { availability: 'busy', currentJobId: incomingRide.id, jobType: 'ride' });
             });
 
             // Notify user in the background
@@ -291,11 +291,11 @@ export default function DriverDashboardPage() {
                 <div className="absolute -right-10 -top-10 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none"></div>
                 <div className="flex items-center justify-between z-10">
                     <div className="flex flex-col gap-1">
-                        <p className="text-white text-lg font-bold leading-tight">You are {driver.status === 'online' ? 'Online' : 'Offline'}</p>
-                        <p className="text-white/60 text-sm font-normal">{driver.status === 'online' ? 'Looking for rides nearby...' : 'You are not receiving ride requests.'}</p>
+                        <p className="text-white text-lg font-bold leading-tight">You are {driver.isOnline ? 'Online' : 'Offline'}</p>
+                        <p className="text-white/60 text-sm font-normal">{driver.isOnline ? 'Looking for rides nearby...' : 'You are not receiving ride requests.'}</p>
                     </div>
                     <Switch
-                        checked={driver.status === 'online'}
+                        checked={driver.isOnline}
                         onCheckedChange={handleStatusChange}
                         className="peer sr-only"
                         id="status-toggle"

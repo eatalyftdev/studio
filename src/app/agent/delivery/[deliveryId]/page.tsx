@@ -94,7 +94,7 @@ export default function AgentDeliveryPage() {
             
             if (newStatus === 'delivered') {
                 // When delivered, set agent back to available
-                batch.update(agentRef, { isAvailable: true, activeParcelId: null });
+                batch.update(agentRef, { availability: 'available', currentJobId: null, jobType: null });
                 toast({ title: 'Delivery Completed!', description: 'Great job!' });
                 router.push(`/agent/dashboard`);
             } else {

@@ -12,6 +12,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 type Ride = {
     id: string;
@@ -75,6 +76,15 @@ export default function DriverRideCompletePage() {
                         setRideUser(userSnap.data() as RideUser);
                     }
                 }
+                
+                // Reset driver's availability
+                const driverRef = doc(firestore, 'drivers', driverUser.uid);
+                setDocumentNonBlocking(driverRef, {
+                    availability: 'available',
+                    currentJobId: null,
+                    jobType: null
+                }, { merge: true });
+
             } catch (error) {
                 console.error("Error fetching ride data:", error);
                 toast({ variant: 'destructive', title: 'Error fetching ride data' });
@@ -236,3 +246,4 @@ export default function DriverRideCompletePage() {
         </div>
     );
 }
+
