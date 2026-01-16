@@ -610,8 +610,3 @@ export default function RidePage() {
 }
 
     
-
-    
-
-
-

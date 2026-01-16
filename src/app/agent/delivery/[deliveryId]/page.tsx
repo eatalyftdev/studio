@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -130,7 +131,7 @@ export default function AgentDeliveryPage() {
     const displayUserName = deliveryUser ? `${deliveryUser.firstName} ${deliveryUser.lastName?.charAt(0)}.` : "User";
     const displayUserInitials = deliveryUser ? `${deliveryUser.firstName?.charAt(0)}${deliveryUser.lastName?.charAt(0)}` : "U";
 
-    const isAtPickup = delivery.status === 'pickup';
+    const isAtPickup = delivery.status === 'pickup' || delivery.status === 'assigned';
 
 
     return (
@@ -212,3 +213,5 @@ export default function AgentDeliveryPage() {
         </div>
     );
 }
+
+    

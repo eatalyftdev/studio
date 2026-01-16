@@ -40,6 +40,10 @@
           "type": "string",
           "description": "The unique identifier for the driver, matching their Firebase Auth UID."
         },
+        "role": {
+            "type": "string",
+            "enum": ["driver"]
+        },
         "firstName": {
           "type": "string"
         },
@@ -121,6 +125,10 @@
         "id": {
           "type": "string"
         },
+        "role": {
+            "type": "string",
+            "enum": ["agent"]
+        },
         "firstName": {
           "type": "string"
         },
@@ -157,9 +165,6 @@
           ]
         },
         "isOnline": {
-            "type": "boolean"
-        },
-        "isAvailable": {
             "type": "boolean"
         },
         "availability": {
@@ -475,12 +480,19 @@
           "type": "string",
           "enum": [
             "requested",
+            "assigned",
             "pickup",
             "in_transit",
             "delivered",
             "cancelled"
-          ],
-          "description": "Current status of the delivery."
+          ]
+        },
+        "publicToAgents": {
+            "type": "boolean"
+        },
+        "assignedBy": {
+            "type": "string",
+            "enum": ["auto", "dispatch"]
         }
       },
       "required": [
@@ -940,12 +952,20 @@
         "status": {
           "type": "string",
           "enum": [
-            "requested",
-            "accepted",
+            "searching",
+            "matched",
+            "driver_arriving",
             "in_progress",
             "completed",
             "cancelled"
           ]
+        },
+        "publicToDrivers": {
+            "type": "boolean"
+        },
+        "assignedBy": {
+            "type": "string",
+            "enum": ["auto", "dispatch"]
         },
         "rideClass": {
           "type": "string"
@@ -1384,3 +1404,5 @@
     }
   }
 }
+
+    
