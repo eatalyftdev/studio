@@ -8,6 +8,7 @@ import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore
 import { useToast } from '@/hooks/use-toast';
 import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
+import { getDatabase, ref, set } from 'firebase/database';
 
 interface RideRequestData {
     pickupCoords: { latitude: number; longitude: number };
@@ -36,6 +37,7 @@ interface ParcelRequestData {
 export function useBooking() {
   const { user } = useUser();
   const firestore = useFirestore();
+  const rtdb = getDatabase();
   const router = useRouter();
   const { toast } = useToast();
   const [isBooking, setIsBooking] = useState(false);
@@ -70,9 +72,13 @@ export function useBooking() {
         };
         batch.set(newRideRef, fullRideData);
         
+        // Also write to RTDB to trigger driver listeners
+        const pendingRideRtdbRef = ref(rtdb, `pending_rides/${newRideRef.id}`);
+        await set(pendingRideRtdbRef, fullRideData);
+
         await batch.commit();
         
-        // Trigger auto-assignment in the background
+        // This can be triggered in the background
         assignRideToNearestDriver({ rideId: newRideRef.id }).catch(console.error);
 
         router.push(`/ride/${newRideRef.id}`);
@@ -106,11 +112,18 @@ export function useBooking() {
       };
 
       try {
-        await setDoc(newParcelRef, fullParcelData);
+        const batch = writeBatch(firestore);
+        batch.set(newParcelRef, fullParcelData);
+
+        // Write to RTDB to trigger agent listeners
+        const pendingParcelRtdbRef = ref(rtdb, `pending_parcels/${newParcelRef.id}`);
+        await set(pendingParcelRtdbRef, fullParcelData);
+        
+        await batch.commit();
         
         toast({ title: "Request Sent!", description: "We are finding a courier for your parcel." });
         
-        // Trigger auto-assignment in the background
+        // This can be triggered in the background
         autoAssignParcel({ parcelId: newParcelRef.id }).catch(console.error);
 
         router.push(`/parcel/${newParcelRef.id}`);

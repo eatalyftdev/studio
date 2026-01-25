@@ -1,0 +1,42 @@
+{
+  "rules": {
+    "presence": {
+      "$role": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+    "pending_rides": {
+      ".read": "auth != null && root.child('drivers').child(auth.uid).exists()",
+      "$rideId": {
+        ".write": "auth != null && (newData.exists() || !data.exists())"
+      }
+    },
+    "active_rides": {
+      "$driverId": {
+        ".read": "auth != null && auth.uid === $driverId",
+        "$rideId": {
+           ".write": "auth != null && auth.uid === $driverId"
+        }
+      }
+    },
+     "pending_parcels": {
+      ".read": "auth != null && root.child('agents').child(auth.uid).exists()",
+      "$parcelId": {
+        ".write": "auth != null && (newData.exists() || !data.exists())"
+      }
+    },
+    "active_parcels": {
+      "$agentId": {
+        ".read": "auth != null && auth.uid === $agentId",
+        "$parcelId": {
+           ".write": "auth != null && auth.uid === $agentId"
+        }
+      }
+    },
+    ".read": false,
+    ".write": false
+  }
+}

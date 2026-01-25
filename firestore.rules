@@ -132,12 +132,20 @@ service cloud.firestore {
     }
 
     match /wallets/{walletId} {
-      allow read, write: if isOwner(walletId) || isAdmin();
+      // Only allow owner to read. Writes must be done by server (admin).
+      allow read: if isOwner(walletId) || isAdmin();
+      allow write: if isAdmin(); // Prevents client from updating their own balance.
     }
     
+    // Global transactions collection can be read by involved parties or admins
     match /transactions/{transactionId} {
-        allow read: if isAdmin() || isOwner(resource.data.userId);
-        allow create: if isSignedIn(); // System can create, or user for certain types
+        allow read: if isAdmin() || isOwner(resource.data.userId) || isOwner(resource.data.driverId) || isOwner(resource.data.agentId);
+        allow create: if isSignedIn(); // System (server) can create, or user for certain types
+    }
+
+    // User-specific sub-collections
+    match /users/{userId}/{subcollection}/{docId} {
+      allow read, write: if isOwner(userId);
     }
 
     match /chats/{chatId} {
@@ -171,5 +179,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
