@@ -42,11 +42,11 @@ export function calculateRideFare({
   };
 }): number {
   const cfg = {
-    baseFare: 1000, // cents
-    baseKm: 3, // km
-    perKm: 200, // cents per km beyond base
-    perMin: 15, // cents per minute
-    minFare: 600, // cents
+    baseFare: 1000, 
+    baseKm: 3,
+    perKm: 200, 
+    perMin: 15,
+    minFare: 600,
     surge: 1.0,
     ...options,
   };

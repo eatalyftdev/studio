@@ -9,9 +9,8 @@
  * Behavior:
  * - Creates /presence/{role}/{uid} node in RTDB with { state: 'online', lastSeen, clientId }
  * - Uses onDisconnect() to set state:'offline' and lastSeen to RTDB server timestamp
- * - Also writes canonical Firestore fields (status, lastSeen) with non-blocking update so Firestore readers remain consistent
- *
- * Note: For full reliability use RTDB onDisconnect (this file does), and optionally use periodic heartbeats too.
+ * - Also writes canonical Firestore fields (isOnline, lastSeen) with non-blocking update
+ *   so Firestore readers remain consistent.
  */
 
 import { ref, onDisconnect, serverTimestamp as rtdbServerTimestamp, set as rtdbSet, Database } from 'firebase/database';
@@ -63,11 +62,8 @@ export function startRtdbPresence({
     const coll = role === 'agent' ? 'agents' : role === 'driver' ? 'drivers' : 'users';
     const fsRef = doc(firestore, `${coll}/${userId}`);
     setDocumentNonBlocking(fsRef, {
-      status: 'online',
+      isOnline: true,
       lastSeen: firestoreServerTimestamp(),
-      // keep legacy compatibility if needed
-      isAvailable: true,
-      availability: 'online',
     }, { merge: true });
   }
 
@@ -81,10 +77,8 @@ export function startRtdbPresence({
       const coll = role === 'agent' ? 'agents' : role === 'driver' ? 'drivers' : 'users';
       const fsRef = doc(firestore, `${coll}/${userId}`);
       setDocumentNonBlocking(fsRef, {
-        status: 'offline',
+        isOnline: false,
         lastSeen: firestoreServerTimestamp(),
-        isAvailable: false,
-        availability: 'offline',
       }, { merge: true });
     }
 

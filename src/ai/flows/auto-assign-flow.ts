@@ -1,7 +1,8 @@
-
 'use server';
 /**
  * @fileOverview A flow to automatically assign a parcel to the nearest available agent.
+ * This flow polls for available agents for a specified duration and uses a transaction
+ * to atomically assign the parcel to the nearest one found.
  *
  * - autoAssignParcel - A function that finds the nearest agent and assigns them a parcel.
  * - AutoAssignInput - The input type for the autoAssignParcel function.
@@ -12,7 +13,9 @@ import { z } from 'genkit';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
-// Haversine distance function
+const AUTO_ASSIGN_TIMEOUT_SECONDS = 10;
+const POLL_INTERVAL_MS = 1200;
+
 function getHaversineDistance(
   coords1: { latitude: number; longitude: number },
   coords2: { latitude: number; longitude: number }
@@ -33,7 +36,6 @@ function getHaversineDistance(
   return R * c;
 }
 
-
 const AutoAssignInputSchema = z.object({
   parcelId: z.string().describe('The ID of the parcel to be assigned.'),
 });
@@ -52,100 +54,97 @@ const autoAssignParcelFlow = ai.defineFlow(
   async ({ parcelId }) => {
     const db = getDb();
     const parcelRef = db.collection('parcels').doc(parcelId);
-    
+    const start = Date.now();
+    const timeout = (AUTO_ASSIGN_TIMEOUT_SECONDS || 10) * 1000;
+
     try {
         const parcelDoc = await parcelRef.get();
         if (!parcelDoc.exists) {
             return { success: false, message: "Parcel not found." };
         }
         const parcel = parcelDoc.data();
-        if (!parcel || parcel.status !== 'requested' || !parcel.pickupCoords) {
+         if (!parcel || parcel.status !== 'requested' || !parcel.pickupCoords) {
              return { success: false, message: `Parcel is not in a requested state or has no pickup coordinates. Status: ${parcel?.status}` };
         }
 
-        // 1. Fetch available agents using the new presence model
-        const agentsQuery = db.collection('agents')
-            .where('isOnline', '==', true)
-            .where('availability', '==', 'available');
-        
-        const agentsSnap = await agentsQuery.get();
-
-        if (agentsSnap.empty) {
-            await parcelRef.update({
-                'autoAssign.attempted': true,
-                'autoAssign.attemptedAt': Timestamp.now(),
-                'autoAssign.failedReason': 'NO_AVAILABLE_AGENTS'
-            });
-            return { success: false, message: "No available agents found." };
-        }
-
-        // 2. Find nearest agent
-        const parcelPickupCoords = {
-            latitude: parcel.pickupCoords.lat,
-            longitude: parcel.pickupCoords.lng
-        };
-        
-        const nearestAgent = agentsSnap.docs
-            .map(doc => ({ id: doc.id, ...doc.data() }))
-            .sort((a, b) => {
-                if (!a.location || !b.location) return 0;
-                const distA = getHaversineDistance(parcelPickupCoords, { latitude: a.location.latitude, longitude: a.location.longitude });
-                const distB = getHaversineDistance(parcelPickupCoords, { latitude: b.location.latitude, longitude: b.location.longitude });
-                return distA - distB;
-            })[0];
+        while (Date.now() - start < timeout) {
+            const agentsQuery = db.collection('agents')
+                .where('isOnline', '==', true)
+                .where('availability', '==', 'available');
             
-        if (!nearestAgent) {
-            // This case should ideally not be hit if agentsSnap is not empty, but it's a good safeguard.
-            await parcelRef.update({
-                'autoAssign.attempted': true,
-                'autoAssign.attemptedAt': Timestamp.now(),
-                'autoAssign.failedReason': 'COULD_NOT_DETERMINE_NEAREST'
-            });
-            return { success: false, message: "Could not determine nearest agent." };
+            const agentsSnap = await agentsQuery.get();
+            if (agentsSnap.empty) {
+                await new Promise(r => setTimeout(r, POLL_INTERVAL_MS));
+                continue;
+            }
+
+            const parcelPickupCoords = {
+                latitude: parcel.pickupCoords.lat,
+                longitude: parcel.pickupCoords.lng
+            };
+            
+            const nearestAgent = agentsSnap.docs
+                .map(doc => ({ id: doc.id, ...doc.data() }))
+                .sort((a, b) => {
+                    if (!a.location || !b.location) return 0;
+                    const distA = getHaversineDistance(parcelPickupCoords, { latitude: a.location.latitude, longitude: a.location.longitude });
+                    const distB = getHaversineDistance(parcelPickupCoords, { latitude: b.location.latitude, longitude: b.location.longitude });
+                    return distA - distB;
+                })[0];
+                
+            if (!nearestAgent) {
+                await new Promise(r => setTimeout(r, POLL_INTERVAL_MS));
+                continue;
+            }
+            
+            try {
+                await db.runTransaction(async (tx) => {
+                    const agentRef = db.collection('agents').doc(nearestAgent.id);
+                    const currentParcelSnap = await tx.get(parcelRef);
+                    const currentAgentSnap = await tx.get(agentRef);
+
+                    if (!currentParcelSnap.exists() || currentParcelSnap.data()?.status !== 'requested') {
+                        throw new Error("Parcel is no longer available for assignment.");
+                    }
+                    if (!currentAgentSnap.exists() || !currentAgentSnap.data()?.isOnline || currentAgentSnap.data()?.availability !== 'available') {
+                         throw new Error("Agent is no longer available.");
+                    }
+
+                    tx.update(parcelRef, {
+                        status: 'assigned',
+                        agentId: nearestAgent.id,
+                        assignedBy: 'auto',
+                        publicToAgents: false,
+                        assignedAt: Timestamp.now(),
+                    });
+
+                    tx.update(agentRef, {
+                        availability: 'busy',
+                        currentJobId: parcelId,
+                    });
+                });
+                
+                return { success: true, message: `Parcel ${parcelId} assigned to agent ${nearestAgent.id}` };
+
+            } catch (error: any) {
+                console.warn(`Transaction failed for agent ${nearestAgent.id}, retrying...`, error.message);
+                await new Promise(r => setTimeout(r, POLL_INTERVAL_MS));
+                continue;
+            }
         }
+        
+        await parcelRef.update({
+            'autoAssign.failedReason': 'NO_AVAILABLE_AGENTS_IN_TIMEOUT'
+        }).catch(console.error);
 
-
-        // 3. Transaction-Safe Assignment
-        await db.runTransaction(async (tx) => {
-            const agentRef = db.collection('agents').doc(nearestAgent.id);
-            const currentParcelSnap = await tx.get(parcelRef);
-            const currentAgentSnap = await tx.get(agentRef);
-
-            if (!currentParcelSnap.exists() || currentParcelSnap.data()?.status !== 'requested') {
-                throw new Error("Parcel is no longer available for assignment.");
-            }
-            if (!currentAgentSnap.exists() || !currentAgentSnap.data()?.isOnline || currentAgentSnap.data()?.availability !== 'available') {
-                 throw new Error("Agent is no longer available.");
-            }
-
-            tx.update(parcelRef, {
-                status: 'assigned',
-                agentId: nearestAgent.id,
-                assignedBy: 'auto',
-                publicToAgents: false, // Make it private
-                assignedAt: Timestamp.now(),
-                'autoAssign.attempted': true,
-                'autoAssign.attemptedAt': Timestamp.now(),
-            });
-
-            tx.update(agentRef, {
-                availability: 'busy',
-                currentJobId: parcelId
-            });
-        });
-
-        return { success: true, message: `Parcel ${parcelId} assigned to agent ${nearestAgent.id}` };
-
+        return { success: false, message: 'No available agents found within the timeout period.' };
+        
     } catch (error: any) {
-      console.error("Auto-assignment failed:", error);
+      console.error("Auto-assignment flow failed:", error);
        await parcelRef.update({
-            'autoAssign.attempted': true,
-            'autoAssign.attemptedAt': Timestamp.now(),
             'autoAssign.failedReason': error.message
         }).catch(console.error);
       return { success: false, message: error.message };
     }
   }
 );
-
-    

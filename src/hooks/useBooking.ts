@@ -1,0 +1,126 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useFirestore, useUser } from '@/firebase';
+import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
+import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
+
+interface RideRequestData {
+    pickup: { lat: number; lng: number };
+    dropoff: { lat: number; lng: number };
+    pickupAddress: string;
+    dropoffAddress: string;
+    fare: number;
+    distanceKm: number;
+    etaMinutes: number;
+    paymentMethod: string;
+    promoCode?: string;
+}
+
+interface ParcelRequestData {
+    pickup: { lat: number; lng: number };
+    dropoff: { lat: number; lng: number };
+    pickupAddress: string;
+    dropoffAddress: string;
+    itemName: string;
+    itemDescription?: string;
+    packageSize: string;
+    packageWeight: number;
+    price: number;
+}
+
+export function useBooking() {
+  const { user } = useUser();
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const [isBooking, setIsBooking] = useState(false);
+
+  const requestRide = async (rideData: RideRequestData) => {
+    if (!user || !firestore) {
+      toast({ title: 'You must be logged in to book a ride.', variant: 'destructive' });
+      return;
+    }
+    setIsBooking(true);
+    
+    try {
+        const batch = writeBatch(firestore);
+        const newRideRef = doc(collection(firestore, 'rides'));
+        const chatRef = doc(collection(firestore, 'chats'));
+        
+        batch.set(chatRef, {
+            id: chatRef.id,
+            participants: { [user.uid]: { name: user.displayName || 'User', avatarUrl: user.photoURL || '' } },
+            lastMessage: null,
+            createdAt: serverTimestamp(),
+        });
+        
+        const fullRideData = {
+            ...rideData,
+            id: newRideRef.id,
+            userId: user.uid,
+            status: 'searching',
+            publicToDrivers: true,
+            createdAt: serverTimestamp(),
+            chatId: chatRef.id,
+        };
+        batch.set(newRideRef, fullRideData);
+        
+        await batch.commit();
+        
+        // Trigger auto-assignment in the background
+        assignRideToNearestDriver({ rideId: newRideRef.id }).catch(console.error);
+
+        router.push(`/ride/${newRideRef.id}`);
+
+    } catch (error: any) {
+        console.error('Error requesting ride:', error);
+        toast({ title: 'Booking Failed', description: error.message, variant: 'destructive' });
+    } finally {
+        setIsBooking(false);
+    }
+  };
+
+  const requestParcel = async (parcelData: ParcelRequestData) => {
+      if (!user || !firestore) {
+        toast({ title: 'You must be logged in to send a parcel.', variant: 'destructive' });
+        return;
+      }
+      setIsBooking(true);
+
+      const trackingId = `EATALYFT${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+      const newParcelRef = doc(collection(firestore, 'parcels'));
+
+      const fullParcelData = {
+        ...parcelData,
+        id: newParcelRef.id,
+        trackingId,
+        userId: user.uid,
+        status: 'requested',
+        publicToAgents: true,
+        createdAt: serverTimestamp(),
+      };
+
+      try {
+        await setDoc(newParcelRef, fullParcelData);
+        
+        toast({ title: "Request Sent!", description: "We are finding a courier for your parcel." });
+        
+        // Trigger auto-assignment in the background
+        autoAssignParcel({ parcelId: newParcelRef.id }).catch(console.error);
+
+        router.push(`/parcel/${newParcelRef.id}`);
+
+      } catch (error: any) {
+        console.error("Error creating parcel request:", error);
+        toast({ title: "Request Failed", description: error.message, variant: "destructive" });
+      } finally {
+          setIsBooking(false);
+      }
+  };
+
+  return { isBooking, requestRide, requestParcel };
+}
