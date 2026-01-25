@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -9,8 +10,8 @@ import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 
 interface RideRequestData {
-    pickup: { lat: number; lng: number };
-    dropoff: { lat: number; lng: number };
+    pickupCoords: { latitude: number; longitude: number };
+    dropoffCoords: { latitude: number; longitude: number };
     pickupAddress: string;
     dropoffAddress: string;
     fare: number;
@@ -21,8 +22,8 @@ interface RideRequestData {
 }
 
 interface ParcelRequestData {
-    pickup: { lat: number; lng: number };
-    dropoff: { lat: number; lng: number };
+    pickupCoords: { latitude: number; longitude: number };
+    dropoffCoords: { latitude: number; longitude: number };
     pickupAddress: string;
     dropoffAddress: string;
     itemName: string;

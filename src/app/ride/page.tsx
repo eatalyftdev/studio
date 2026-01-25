@@ -7,8 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { useFirestore, useUser, useDoc, useMemoFirebase } from '@/firebase';
+import { useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem } from '@/components/ui/form';
@@ -31,11 +30,10 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { Label } from '@/components/ui/label';
-import { useGeolocation } from '@/hooks/use-geolocation';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
 import { calculateRideFare } from '@/lib/fare';
+import { useBooking } from '@/hooks/useBooking';
 
 
 const formSchema = z.object({
@@ -61,7 +59,7 @@ const mapOptions: google.maps.MapOptions = {
     mapId: 'eatalyft_dark_map',
 };
 
-type MarkerPosition = { lat: number; lng: number } | null;
+type MarkerPosition = { latitude: number; longitude: number } | null;
 
 type WalletData = {
   balance: number;
@@ -70,10 +68,7 @@ type WalletData = {
 function RidePageContent() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
-  const firestore = useFirestore();
   const { toast } = useToast();
-  const { location } = useGeolocation();
-  const [loading, setLoading] = useState(false);
   const [currentTime, setCurrentTime] = useState('');
   const [greeting, setGreeting] = useState('Good evening');
   
@@ -94,12 +89,8 @@ function RidePageContent() {
 
   const mapRef = useRef<google.maps.Map | null>(null);
 
-  const walletRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'wallets', user.uid);
-  }, [firestore, user]);
-
   const { data: walletData, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
+  const { requestRide, isBooking } = useBooking();
 
   const form = useForm<RideFormValue>({
     resolver: zodResolver(formSchema),
@@ -114,8 +105,8 @@ function RidePageContent() {
     mapRef.current = map;
   }, []);
 
-  const panTo = React.useCallback(({ lat, lng }: { lat: number; lng: number }) => {
-    mapRef.current?.panTo({ lat, lng });
+  const panTo = React.useCallback(({ latitude, longitude }: { latitude: number; longitude: number }) => {
+    mapRef.current?.panTo({ lat: latitude, lng: longitude });
     mapRef.current?.setZoom(15);
   }, []);
 
@@ -146,11 +137,11 @@ function RidePageContent() {
 
   useEffect(() => {
     if (location && window.google && form.getValues('pickupLocation') === 'Locating...') {
-      const latlng = { lat: location.latitude, lng: location.longitude };
+      const latlng = { latitude: location.latitude, longitude: location.longitude };
       setPickupPosition(latlng);
       panTo(latlng);
       const geocoder = new window.google.maps.Geocoder();
-      geocoder.geocode({ location: latlng }, (results, status) => {
+      geocoder.geocode({ location: { lat: latlng.latitude, lng: latlng.longitude } }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
           form.setValue('pickupLocation', results[0].formatted_address);
         } else {
@@ -170,8 +161,8 @@ function RidePageContent() {
   
     directionsService.route(
       {
-        origin: pickupPosition,
-        destination: dropoffPosition,
+        origin: { lat: pickupPosition.latitude, lng: pickupPosition.longitude },
+        destination: { lat: dropoffPosition.latitude, lng: dropoffPosition.longitude },
         travelMode: google.maps.TravelMode.DRIVING,
         provideRouteAlternatives: false,
       },
@@ -209,7 +200,7 @@ function RidePageContent() {
 
   const onSubmit = async () => {
     const data = form.getValues();
-    if (loading) return;
+    if (isBooking) return;
     if (!pickupPosition || !dropoffPosition) {
       toast({ variant: 'destructive', title: 'Please set a valid pickup and dropoff location.' });
       return;
@@ -224,70 +215,17 @@ function RidePageContent() {
         return;
     }
   
-    setLoading(true);
-  
-    if (!firestore || !user) {
-      toast({ variant: 'destructive', title: 'Authentication error.' });
-      setLoading(false);
-      return;
-    }
-  
-    try {
-      const batch = writeBatch(firestore);
-
-      const chatRef = doc(collection(firestore, 'chats'));
-      const chatData = {
-        id: chatRef.id,
-        participants: {
-          [user.uid]: {
-            name: user.displayName || 'User',
-            avatarUrl: user.photoURL || '',
-          },
-        },
-        lastMessage: null,
-      };
-      batch.set(chatRef, chatData);
-      
-      const newRideRef = doc(collection(firestore, `rides`));
-  
-      const rideData = {
-        id: newRideRef.id,
-        userId: user.uid,
-        driverId: null,
-        pickup: pickupPosition,
-        dropoff: dropoffPosition,
+    await requestRide({
+        pickupCoords: pickupPosition,
+        dropoffCoords: dropoffPosition,
         pickupAddress: data.pickupLocation,
         dropoffAddress: data.dropoffLocation,
         fare: finalFare,
         distanceKm: distanceInKm,
         etaMinutes: duration ? parseInt(duration) : 0,
-        status: 'searching',
-        publicToDrivers: true,
-        assignedBy: null,
-        rideClass: 'eata-x',
         paymentMethod: data.paymentMethod,
-        paymentStatus: 'pending',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        chatId: chatRef.id,
         ...(appliedPromo && { promoCode: appliedPromo.code }),
-      };
-      
-      const cleanRideData = JSON.parse(JSON.stringify(rideData));
-  
-      batch.set(newRideRef, cleanRideData);
-
-      await batch.commit();
-
-      assignRideToNearestDriver({ rideId: newRideRef.id }).catch(console.error);
-  
-      router.push(`/ride/${newRideRef.id}`);
-  
-    } catch (error) {
-      console.error('Error requesting ride:', error);
-      toast({ variant: 'destructive', title: 'Request Failed', description: 'Could not request a ride at this time.' });
-      setLoading(false);
-    }
+    });
   };
   
   const handleApplyPromo = () => {
@@ -311,8 +249,8 @@ function RidePageContent() {
         }
         if (place.geometry?.location) {
             const latLng = {
-                lat: place.geometry.location.lat(),
-                lng: place.geometry.location.lng(),
+                latitude: place.geometry.location.lat(),
+                longitude: place.geometry.location.lng(),
             };
             setPickupPosition(latLng);
             panTo(latLng);
@@ -328,8 +266,8 @@ function RidePageContent() {
           }
           if (place.geometry?.location) {
               const latLng = {
-                  lat: place.geometry.location.lat(),
-                  lng: place.geometry.location.lng(),
+                  latitude: place.geometry.location.lat(),
+                  longitude: place.geometry.location.lng(),
               };
               setDropoffPosition(latLng);
               panTo(latLng);
@@ -342,13 +280,13 @@ function RidePageContent() {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           const latlng = {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude,
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
           };
           panTo(latlng);
           setPickupPosition(latlng);
           const geocoder = new window.google.maps.Geocoder();
-          geocoder.geocode({ location: latlng }, (results, status) => {
+          geocoder.geocode({ location: { lat: latlng.latitude, lng: latlng.longitude } }, (results, status) => {
             if (status === 'OK' && results && results[0]) {
               form.setValue('pickupLocation', results[0].formatted_address);
             }
@@ -368,12 +306,12 @@ function RidePageContent() {
   const handleMapClick = (e: google.maps.MapMouseEvent) => {
     if (e.latLng) {
       const latLng = {
-        lat: e.latLng.lat(),
-        lng: e.latLng.lng(),
+        latitude: e.latLng.lat(),
+        longitude: e.latLng.lng(),
       };
       setDropoffPosition(latLng);
       const geocoder = new window.google.maps.Geocoder();
-      geocoder.geocode({ location: latLng }, (results, status) => {
+      geocoder.geocode({ location: { lat: latLng.latitude, lng: latLng.longitude }}, (results, status) => {
         if (status === "OK" && results && results[0]) {
           form.setValue("dropoffLocation", results[0].formatted_address);
         }
@@ -422,10 +360,10 @@ function RidePageContent() {
                   />
                 )}
                 {pickupPosition && (
-                    <MarkerF position={pickupPosition} title="Pickup" />
+                    <MarkerF position={{ lat: pickupPosition.latitude, lng: pickupPosition.longitude }} title="Pickup" />
                 )}
                 {dropoffPosition && (
-                    <MarkerF position={dropoffPosition} title="Dropoff" />
+                    <MarkerF position={{ lat: dropoffPosition.latitude, lng: dropoffPosition.longitude }} title="Dropoff" />
                 )}
                 {location && !pickupPosition && (
                     <MarkerF
@@ -463,7 +401,7 @@ function RidePageContent() {
             </Button>
         </div>
 
-        {loading ? (
+        {isBooking ? (
              <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm">
                 <div className="w-full max-w-md flex flex-col items-center space-y-4 text-center p-4">
                     <div className="w-24 h-24 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
@@ -558,10 +496,10 @@ function RidePageContent() {
                             </Dialog>
                         </div>
                         
-                        <Button type="submit" disabled={loading || finalFare <= 0} className="relative w-full overflow-hidden rounded-xl bg-primary py-4 group active:scale-[0.98] transition-all shadow-neon h-16">
+                        <Button type="submit" disabled={isBooking || finalFare <= 0} className="relative w-full overflow-hidden rounded-xl bg-primary py-4 group active:scale-[0.98] transition-all shadow-neon h-16">
                         <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-500 bg-gradient-to-r from-transparent via-white/20 to-transparent"></div>
                         <div className="relative flex items-center justify-between w-full px-4">
-                            <span className="text-white text-lg font-bold tracking-wide">{loading ? 'Requesting...' : 'Confirm Ride'}</span>
+                            <span className="text-white text-lg font-bold tracking-wide">{isBooking ? 'Requesting...' : 'Confirm Ride'}</span>
                             <div className="flex items-center gap-2">
                             {appliedPromo && baseFare > 0 && <span className="text-white/70 text-lg font-bold line-through">₣{baseFare.toLocaleString()}</span>}
                             <span className="text-white text-lg font-bold">
