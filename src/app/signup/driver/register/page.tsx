@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, Suspense } from 'react';
@@ -92,6 +93,8 @@ function DriverRegistrationForm() {
                 isVerified: false,
                 createdAt: serverTimestamp(),
                 lastSeen: serverTimestamp(),
+                currentJobId: null,
+                jobType: null
             };
             batch.set(driverRef, driverData);
             
@@ -287,3 +290,5 @@ export default function DriverRegistrationPage() {
         </Suspense>
     );
 }
+
+    

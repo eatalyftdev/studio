@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -262,6 +261,7 @@ function RidePageContent() {
         etaMinutes: duration ? parseInt(duration) : 0,
         status: 'searching',
         publicToDrivers: true,
+        assignedBy: null,
         rideClass: 'eata-x',
         paymentMethod: data.paymentMethod,
         paymentStatus: 'pending',

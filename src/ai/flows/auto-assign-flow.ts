@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A flow to automatically assign a parcel to the nearest available agent.
@@ -62,10 +63,10 @@ const autoAssignParcelFlow = ai.defineFlow(
              return { success: false, message: `Parcel is not in a requested state or has no pickup coordinates. Status: ${parcel?.status}` };
         }
 
-        // 1. Fetch available agents
+        // 1. Fetch available agents using the new presence model
         const agentsQuery = db.collection('agents')
-            .where('isAvailable', '==', true)
-            .where('status', '==', 'online');
+            .where('isOnline', '==', true)
+            .where('availability', '==', 'available');
         
         const agentsSnap = await agentsQuery.get();
 
@@ -94,7 +95,13 @@ const autoAssignParcelFlow = ai.defineFlow(
             })[0];
             
         if (!nearestAgent) {
-            throw new Error("Could not determine nearest agent.");
+            // This case should ideally not be hit if agentsSnap is not empty, but it's a good safeguard.
+            await parcelRef.update({
+                'autoAssign.attempted': true,
+                'autoAssign.attemptedAt': Timestamp.now(),
+                'autoAssign.failedReason': 'COULD_NOT_DETERMINE_NEAREST'
+            });
+            return { success: false, message: "Could not determine nearest agent." };
         }
 
 
@@ -107,7 +114,7 @@ const autoAssignParcelFlow = ai.defineFlow(
             if (!currentParcelSnap.exists() || currentParcelSnap.data()?.status !== 'requested') {
                 throw new Error("Parcel is no longer available for assignment.");
             }
-            if (!currentAgentSnap.exists() || !currentAgentSnap.data()?.isAvailable) {
+            if (!currentAgentSnap.exists() || !currentAgentSnap.data()?.isOnline || currentAgentSnap.data()?.availability !== 'available') {
                  throw new Error("Agent is no longer available.");
             }
 
@@ -115,14 +122,15 @@ const autoAssignParcelFlow = ai.defineFlow(
                 status: 'assigned',
                 agentId: nearestAgent.id,
                 assignedBy: 'auto',
+                publicToAgents: false, // Make it private
                 assignedAt: Timestamp.now(),
                 'autoAssign.attempted': true,
                 'autoAssign.attemptedAt': Timestamp.now(),
             });
 
             tx.update(agentRef, {
-                isAvailable: false,
-                activeParcelId: parcelId
+                availability: 'busy',
+                currentJobId: parcelId
             });
         });
 
@@ -139,3 +147,5 @@ const autoAssignParcelFlow = ai.defineFlow(
     }
   }
 );
+
+    

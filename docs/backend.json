@@ -440,6 +440,10 @@
           "type": "string",
           "description": "The UID of the user requesting the delivery."
         },
+        "agentId": {
+          "type": "string",
+          "description": "The UID of the agent assigned to the delivery."
+        },
         "trackingId": {
           "type": "string",
           "description": "Publicly trackable ID for the parcel."
@@ -493,6 +497,10 @@
         "assignedBy": {
             "type": "string",
             "enum": ["auto", "dispatch"]
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time"
         }
       },
       "required": [

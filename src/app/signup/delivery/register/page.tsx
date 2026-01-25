@@ -83,34 +83,7 @@ export default function DeliverySignupPage() {
         await updateProfile(user, { displayName: data.fullName });
 
         const batch = writeBatch(firestore);
-
-        // Create central user doc
-        const userRef = doc(firestore, 'users', user.uid);
-        const centralUserData = {
-            uid: user.uid,
-            role: "agent",
-            active: true,
-            firstName: firstName,
-            lastName: lastName,
-            email: data.email,
-            phoneNumber: data.phoneNumber,
-            createdAt: serverTimestamp(),
-        };
-        batch.set(userRef, centralUserData);
         
-        // Create wallet doc
-        const walletRef = doc(firestore, 'wallets', user.uid);
-        const walletData = {
-            uid: user.uid,
-            role: "agent",
-            balance: 0,
-            currency: "XAF",
-            status: "active",
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-        };
-        batch.set(walletRef, walletData);
-
         // Create agent doc
         const agentRef = doc(firestore, 'agents', user.uid);
         const agentData = {
@@ -129,10 +102,13 @@ export default function DeliverySignupPage() {
             accountStatus: 'pending_approval',
             isOnline: false,
             availability: 'offline',
+            currentJobId: null,
+            jobType: null,
             rating: 0,
             totalTrips: 0,
             isVerified: false,
             createdAt: serverTimestamp(),
+            lastSeen: serverTimestamp()
         };
         batch.set(agentRef, agentData);
         

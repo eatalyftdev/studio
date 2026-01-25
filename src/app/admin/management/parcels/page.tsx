@@ -23,7 +23,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useRouter } from 'next/navigation';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, getDoc, query, orderBy, where, runTransaction, Timestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, query, orderBy, where, runTransaction, Timestamp, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { GoogleMap, useLoadScript, DirectionsRenderer } from '@react-google-maps/api';
@@ -195,7 +195,7 @@ function AssignAgentDialog({ parcel, onAssign, onOpenChange }: { parcel: Parcel,
 
     const agentsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collection(firestore, 'agents'), where('isAvailable', '==', true));
+        return query(collection(firestore, 'agents'), where('availability', '==', 'available'));
     }, [firestore]);
     const { data: availableAgents } = useCollection<Agent>(agentsQuery);
 
@@ -217,20 +217,19 @@ function AssignAgentDialog({ parcel, onAssign, onOpenChange }: { parcel: Parcel,
                 if (!parcelSnap.exists() || parcelSnap.data().status !== 'requested') {
                     throw new Error("Parcel is no longer available for assignment.");
                 }
-                if (!agentSnap.exists() || !agentSnap.data().isAvailable) {
+                if (!agentSnap.exists() || agentSnap.data().availability !== 'available') {
                     throw new Error("Selected agent is no longer available.");
                 }
 
                 tx.update(parcelRef, { 
                     agentId: selectedAgent, 
                     status: 'assigned',
-                    assignedBy: 'admin',
-                    assignedAt: Timestamp.now(),
-                    publicToAgents: false, // Make it private
+                    assignedBy: 'dispatch',
+                    publicToAgents: false,
                 });
                 tx.update(agentRef, { 
-                    isAvailable: false, 
-                    activeParcelId: parcel.id 
+                    availability: 'busy', 
+                    currentJobId: parcel.id 
                 });
             });
 
@@ -270,7 +269,8 @@ function AssignAgentDialog({ parcel, onAssign, onOpenChange }: { parcel: Parcel,
 
 const getColumns = (
     openAssignDialog: (parcel: Parcel) => void,
-    openDetailsDialog: (parcel: Parcel) => void
+    openDetailsDialog: (parcel: Parcel) => void,
+    handleStatusUpdate: (parcelId: string, status: Parcel['status']) => void,
 ): ColumnDef<Parcel>[] => [
   {
     accessorKey: 'trackingId',
@@ -322,6 +322,11 @@ const getColumns = (
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => openDetailsDialog(parcel)}>View Details</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Manual Status Update</DropdownMenuLabel>
+            <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'pickup')}>Mark as Picked Up</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'in_transit')}>Mark as In Transit</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'delivered')}>Mark as Delivered</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       );
@@ -350,12 +355,24 @@ export default function ParcelsPage() {
     const openDetailsDialog = (parcel: Parcel) => {
         setDetailsParcel(parcel);
     }
+    
+    const handleManualStatusUpdate = async (parcelId: string, status: Parcel['status']) => {
+        if (!firestore) return;
+        const parcelRef = doc(firestore, 'parcels', parcelId);
+        try {
+            await updateDoc(parcelRef, { status });
+            toast({ title: 'Status Updated', description: `Parcel ${parcelId.substring(0,6)} marked as ${status}.` });
+        } catch (error: any) {
+            toast({ title: 'Update Failed', description: error.message, variant: 'destructive' });
+        }
+    };
+
 
     const handleAssignSuccess = () => {
         // Data will refresh automatically due to real-time listeners.
     };
     
-    const columns = React.useMemo(() => getColumns(openAssignDialog, openDetailsDialog), []);
+    const columns = React.useMemo(() => getColumns(openAssignDialog, openDetailsDialog, handleManualStatusUpdate), []);
     const filteredParcels = parcels?.filter(p => p.id !== '_init') || [];
 
   return (
@@ -420,3 +437,5 @@ export default function ParcelsPage() {
     </>
   );
 }
+
+    

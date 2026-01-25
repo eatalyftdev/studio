@@ -207,8 +207,9 @@ function ParcelPageContent() {
         deliverySpeed: selectedSpeed,
         price: estimatedPrice,
         status: 'requested',
-        publicToAgents: true, // Make it available for agent queries
-        agentId: '', // Use empty string for reliable queries
+        publicToAgents: true,
+        agentId: null,
+        assignedBy: null,
         itemName,
         itemDescription,
         autoAssign: {
@@ -444,6 +445,7 @@ function ParcelPageContent() {
   );
 }
 
+const libraries: ('places')[] = ['places'];
 export default function ParcelPage() {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     const { isLoaded, loadError } = useLoadScript({
@@ -474,5 +476,7 @@ export default function ParcelPage() {
     return <ParcelPageContent />;
 }
 
+
+    
 
     
