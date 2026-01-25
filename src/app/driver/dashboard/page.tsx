@@ -1,3 +1,4 @@
+
 'use client';
 /**
  * Driver dashboard: uses canonical fields (status, lastSeen) and RTDB onDisconnect presence.
@@ -13,13 +14,13 @@ import { getDatabase } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
-<<<<<<< HEAD
 import Link from 'next/link';
 import { format, subDays, isToday } from 'date-fns';
 import {
   ChartContainer,
 } from '@/components/ui/chart';
 import { sendRideAcceptedNotification } from '@/ai/flows/ride-status-flow';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 const vehicleImageRed = PlaceHolderImages.find(p => p.id === 'vehicle-image-red');
@@ -53,9 +54,6 @@ type Ride = {
     };
 };
 
-=======
->>>>>>> f76d84822213b86ed791e882590c5e719ac232ea
-
 export default function DriverDashboardPage() {
   const firestore = useFirestore();
   const firebaseApp = useFirebaseApp();
@@ -68,15 +66,15 @@ export default function DriverDashboardPage() {
     return doc(firestore, 'drivers', user.uid);
   }, [firestore, user]);
 
-  const { data: driver, isLoading: isDriverLoading } = useDoc(driverProfileRef);
+  const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
 
   const rideRequestQuery = useMemoFirebase(() => {
     if (!firestore || !user || !driver) return null;
-    const isOnlineCanonical = driver.status === 'online';
-    const isAvailableLegacy = driver.isAvailable === true || driver.availability === 'online';
+    const isOnlineCanonical = driver.isOnline;
+    const isAvailableLegacy = driver.availability === 'available';
     if (!isOnlineCanonical || !isAvailableLegacy) return null;
     return query(collection(firestore, 'rides'), where('publicToDrivers', '==', true), orderBy('createdAt', 'desc'), limit(1));
-  }, [firestore, user, driver?.status, driver?.isAvailable, driver?.availability]);
+  }, [firestore, user, driver]);
 
   const { data: rideRequests } = useCollection(rideRequestQuery);
 
@@ -87,7 +85,7 @@ export default function DriverDashboardPage() {
   }, [rtdb, firestore, user, driver]);
 
   async function acceptRide(ride: any) {
-    if (!firestore || !user || !driverProfileRef) return;
+    if (!firestore || !user || !driverProfileRef || !driver) return;
     const rideRef = doc(firestore, 'rides', ride.id);
     const driverRef = driverProfileRef;
     try {
@@ -107,13 +105,19 @@ export default function DriverDashboardPage() {
         });
 
         tx.update(driverRef, {
-          status: 'busy',
-          isAvailable: false,
           availability: 'busy',
           currentJobId: ride.id,
           lastSeen: new Date(),
         });
       });
+      
+      // After transaction succeeds, send notification to the user
+      await sendRideAcceptedNotification({
+        userId: ride.userId,
+        rideId: ride.id,
+        driverName: driver.firstName
+      });
+
 
       toast({ title: 'Ride accepted', description: 'You have been matched to the ride.' });
     } catch (err: any) {
@@ -137,10 +141,3 @@ export default function DriverDashboardPage() {
     </div>
   );
 }
-<<<<<<< HEAD
-
-  
-
-    
-=======
->>>>>>> f76d84822213b86ed791e882590c5e719ac232ea
