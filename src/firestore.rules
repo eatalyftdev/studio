@@ -29,6 +29,14 @@ service cloud.firestore {
     function isAdmin() {
       return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
+    
+    function isDriver() {
+      return exists(/databases/$(database)/documents/drivers/$(request.auth.uid));
+    }
+
+    function isAgent() {
+      return exists(/databases/$(database)/documents/agents/$(request.auth.uid));
+    }
 
     /* =====================================================
        UNIVERSAL GOD MODE RULE
@@ -76,80 +84,51 @@ service cloud.firestore {
     }
     
     match /parcels/{parcelId} {
-      // Public-safe read for tracking pages
       allow get: if true;
 
-      // Agents can list unassigned parcels
       allow list: if isSignedIn()
-        && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
+        && isAgent()
+        && resource.data.publicToAgents == true;
 
-      // User creates their own parcel
       allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.agentId == ''
-        && request.resource.data.status == 'requested';
+        && request.resource.data.userId == request.auth.uid;
 
-      // Agent can accept. Agent can update their assigned parcel. User can cancel. Admin can do anything.
       allow update: if isAdmin() 
-        // Agent ACCEPTING a requested parcel
         || (
-          exists(/databases/$(database)/documents/agents/$(request.auth.uid))
+          isAgent()
           && resource.data.status == 'requested'
-          && resource.data.agentId == ''
+          && resource.data.agentId == null
           && request.resource.data.agentId == request.auth.uid
-          && request.resource.data.status == 'pickup'
+          && request.resource.data.publicToAgents == false
         )
-        // Assigned agent updating the status through the delivery lifecycle
-        || (
-          resource.data.agentId == request.auth.uid
-          && request.resource.data.status in ['in_transit', 'delivered']
-        )
-        // User can cancel their own parcel before it's picked up
         || (isOwner(resource.data.userId) && request.resource.data.status == 'cancelled');
     }
     
     match /rides/{rideId} {
+      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.driverId));
 
-      // USER creates ride
-      allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.driverId == null
-        && request.resource.data.status == "searching";
+      allow list: if isSignedIn()
+        && isDriver()
+        && resource.data.publicToDrivers == true;
 
-      // USER/DRIVER/ADMIN can read a ride
-      allow get: if isSignedIn()
-        && (
-          isOwner(resource.data.userId) ||
-          isOwner(resource.data.driverId) ||
-          isAdmin()
-        );
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
 
-      // USER can cancel BEFORE pickup
-      allow update: if isSignedIn()
-        && isOwner(resource.data.userId)
-        && resource.data.status in ["searching", "matched"]
-        && request.resource.data.status == "cancelled";
-        
-      // DRIVER can accept a ride.
-       allow update: if isSignedIn()
-        && resource.data.driverId == null
-        && request.resource.data.driverId == request.auth.uid
-        && request.resource.data.status == "matched";
-
-      // DRIVER can update the status of their assigned ride.
-      allow update: if isSignedIn()
-        && isOwner(resource.data.driverId)
-        && request.resource.data.status in [
-          "driver_arriving",
-          "in_progress",
-          "completed"
-        ];
-
-      // ADMIN full control
-      allow read, update, delete: if isAdmin();
-
-      // Drivers & admins can list for matching
-      allow list: if isSignedIn();
+      allow update: if (
+        isAdmin() ||
+        (
+          isDriver()
+          && resource.data.status == 'searching'
+          && resource.data.driverId == null
+          && request.resource.data.driverId == request.auth.uid
+          && request.resource.data.publicToDrivers == false
+          && request.resource.data.status == 'matched'
+        ) ||
+        (
+          isOwner(resource.data.userId) &&
+          resource.data.status in ['searching', 'matched'] &&
+          request.resource.data.status == 'cancelled'
+        )
+      );
     }
 
     match /wallets/{walletId} {
@@ -192,3 +171,5 @@ service cloud.firestore {
     }
   }
 }
+
+    
