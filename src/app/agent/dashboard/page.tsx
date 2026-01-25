@@ -1,39 +1,17 @@
-
 'use client';
+/**
+ * Agent dashboard: uses canonical fields and RTDB presence.
+ * - agent can accept parcels via transaction-safe flow
+ */
 
-import React, { useMemo, useEffect, useState, useRef } from 'react';
-import { Area, AreaChart, ResponsiveContainer } from 'recharts';
-import {
-  Bell,
-  Star,
-  CheckCircle,
-  TrendingUp,
-  MapPin,
-  ChevronRight,
-  Car,
-  User,
-  Settings,
-  Wallet,
-  Home,
-  Map,
-  X,
-  Package,
-  Hourglass,
-  Bolt,
-  Utensils,
-  MessageSquare,
-  Phone,
-} from 'lucide-react';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { Switch } from '@/components/ui/switch';
-import { Button } from '@/components/ui/button';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
+import React, { useEffect, useMemo } from 'react';
+import { collection, query, where, orderBy, limit, doc, runTransaction } from 'firebase/firestore';
+import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase, useFirebaseApp } from '@/firebase';
+import { getDatabase } from 'firebase/database';
+import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
-import { doc, getDoc, serverTimestamp, updateDoc, query, collection, where, orderBy, limit, collectionGroup, writeBatch, runTransaction, Timestamp } from 'firebase/firestore';
-import { useRouter } from 'next/navigation';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
+<<<<<<< HEAD
 import Link from 'next/link';
 import { format, subDays, isToday } from 'date-fns';
 import {
@@ -77,24 +55,22 @@ type DeliveryRequest = {
     };
 }
 
+=======
+>>>>>>> f76d84822213b86ed791e882590c5e719ac232ea
 
 export default function AgentDashboardPage() {
-    const { user, isUserLoading } = useUser();
-    const firestore = useFirestore();
-    const router = useRouter();
-    const { toast } = useToast();
-    const [isAgent, setIsAgent] = useState<boolean | null>(null);
-    const [incomingRequests, setIncomingRequests] = useState<DeliveryRequest[]>([]);
-    const notificationSoundRef = useRef<HTMLAudioElement>(null);
-    const onlineSoundRef = useRef<HTMLAudioElement>(null);
-    const offlineSoundRef = useRef<HTMLAudioElement>(null);
+  const firestore = useFirestore();
+  const firebaseApp = useFirebaseApp();
+  const rtdb = firebaseApp ? getDatabase(firebaseApp) : null;
+  const { user, isUserLoading } = useUser();
+  const { toast } = useToast();
 
-    const agentProfileRef = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return doc(firestore, 'agents', user.uid);
-    }, [firestore, user]);
-    const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentProfileRef);
+  const agentProfileRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'agents', user.uid);
+  }, [firestore, user]);
 
+<<<<<<< HEAD
     // This query finds parcels that are OPEN for anyone to take
     const parcelRequestsQuery = useMemoFirebase(() => {
         if (!firestore || !agent?.isOnline || agent?.availability !== 'available') return null;
@@ -105,48 +81,43 @@ export default function AgentDashboardPage() {
             limit(10)
         );
     }, [firestore, agent?.isOnline, agent?.availability]);
+=======
+  const { data: agent, isLoading: isAgentLoading } = useDoc(agentProfileRef);
+>>>>>>> f76d84822213b86ed791e882590c5e719ac232ea
 
-    const assignedParcelQuery = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return query(
-            collection(firestore, 'parcels'),
-            where('agentId', '==', user.uid),
-            where('status', 'in', ['assigned', 'pickup']),
-            limit(1)
-        );
-    }, [firestore, user]);
+  const parcelRequestsQuery = useMemoFirebase(() => {
+    if (!firestore || !agent) return null;
+    const isOnlineCanonical = agent.status === 'online';
+    const isAvailableLegacy = agent.isAvailable === true || agent.availability === 'online';
+    if (!isOnlineCanonical || !isAvailableLegacy) return null;
+    return query(collection(firestore, 'parcels'), where('publicToAgents', '==', true), orderBy('createdAt', 'desc'), limit(10));
+  }, [firestore, agent?.status, agent?.isAvailable, agent?.availability]);
 
-    const { data: parcelRequests, isLoading: areParcelRequestsLoading } = useCollection<DeliveryRequest>(parcelRequestsQuery);
-    const { data: assignedParcels } = useCollection<DeliveryRequest>(assignedParcelQuery);
-    const activeDelivery = assignedParcels?.[0];
-   
-    const ordersQuery = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return query(collection(firestore, 'agents', user.uid, 'orders'), where('status', '==', 'delivered'));
-    }, [user, firestore]);
+  const { data: parcelRequests } = useCollection(parcelRequestsQuery);
 
-    const deliveredParcelsQuery = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return query(
-            collection(firestore, 'parcels'), 
-            where('agentId', '==', user.uid),
-            where('status', '==', 'delivered')
-        );
-    }, [user, firestore]);
+  useEffect(() => {
+    if (!rtdb || !firestore || !user || !agent) return;
+    const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'agent' });
+    return () => stop();
+  }, [rtdb, firestore, user, agent]);
 
-    const { data: deliveredOrders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
-    const { data: deliveredParcels, isLoading: areParcelsLoading } = useCollection<DeliveryRequest>(deliveredParcelsQuery);
-    
+  async function acceptParcel(request: any) {
+    if (!firestore || !user || !agentProfileRef) return;
+    const parcelRef = doc(firestore, 'parcels', request.id);
+    try {
+      await runTransaction(firestore, async (tx) => {
+        const parcelSnap = await tx.get(parcelRef);
+        const agentSnap = await tx.get(agentProfileRef);
 
-    useEffect(() => {
-        const fetchRequestDetails = async () => {
-            const unassignedParcels = parcelRequests || [];
+        if (!parcelSnap.exists()) throw new Error('Parcel not found');
+        const parcelData = parcelSnap.data();
+        if (parcelData.status !== 'requested') throw new Error('Parcel not available');
 
-            if (unassignedParcels.length > 0) {
-                 if (unassignedParcels.length > incomingRequests.length) {
-                    notificationSoundRef.current?.play().catch(e => console.error("Audio play failed:", e));
-                }
+        const agentData = agentSnap.data();
+        const isAvailable = agentData && (agentData.status === 'online' || agentData.isAvailable === true || agentData.availability === 'online');
+        if (!isAvailable) throw new Error('Agent no longer available');
 
+<<<<<<< HEAD
                 if (!firestore) return;
 
                 const detailedRequests = await Promise.all(unassignedParcels.map(async (request) => {
@@ -218,82 +189,42 @@ export default function AgentDashboardPage() {
         setDocumentNonBlocking(agentProfileRef, { isOnline, availability, lastSeen: serverTimestamp() }, { merge: true });
         toast({
             title: `You are now ${availability}`,
+=======
+        tx.update(parcelRef, {
+          status: 'assigned',
+          agentId: user.uid,
+          assignedBy: 'agent',
+          assignedAt: new Date(),
+          publicToAgents: false,
+>>>>>>> f76d84822213b86ed791e882590c5e719ac232ea
         });
-    };
-    
-    const handleAcceptRequest = async (request: DeliveryRequest) => {
-        if (!firestore || !user || !agentProfileRef) return
-      
-        const parcelRef = doc(firestore, 'parcels', request.id)
-      
-        try {
-          await runTransaction(firestore, async (tx) => {
-            const parcelSnap = await tx.get(parcelRef)
-            const agentSnap = await tx.get(agentProfileRef)
-      
-            if (!parcelSnap.exists()) throw 'Parcel not found';
-            if (parcelSnap.data().status !== 'requested') throw 'This request is no longer available.';
-            if (parcelSnap.data().agentId) throw 'This request has already been assigned.';
-            if (!agentSnap.data()?.isAvailable) throw 'You are currently not available for new jobs.';
-      
-            tx.update(parcelRef, {
-              agentId: user.uid,
-              status: 'assigned',
-              publicToAgents: false,
-            })
-      
-            tx.update(agentProfileRef, {
-              isAvailable: false,
-              activeParcelId: request.id
-            })
-          })
-      
-          toast({ title: 'Delivery Accepted' })
-          router.push(`/agent/delivery/${request.id}`);
-      
-        } catch (e: any) {
-          toast({
-            title: 'Request Taken',
-            description: typeof e === 'string' ? e : 'Another agent already accepted this delivery.',
-            variant: 'destructive'
-          })
-          setIncomingRequests(prev => prev.filter(r => r.id !== request.id));
-        }
+
+        tx.update(agentProfileRef, {
+          status: 'busy',
+          isAvailable: false,
+          availability: 'busy',
+          currentJobId: request.id,
+          lastSeen: new Date(),
+        });
+      });
+
+      toast({ title: 'Parcel accepted', description: 'You have accepted the parcel.' });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Could not accept parcel', description: err?.message || String(err) });
     }
-    
-    const handleDeclineRequest = (requestId: string) => {
-        setIncomingRequests(prev => prev.filter(r => r.id !== requestId));
-    }
-    
-    if (isUserLoading || isAgentLoading || isAgent === null || areOrdersLoading || areParcelsLoading || areParcelRequestsLoading) {
-        return <LoadingSpinner />;
-    }
-    
-    if (!agent || !isAgent) {
-        return <LoadingSpinner />;
-    }
+  }
+
+  if (isUserLoading || isAgentLoading) return <LoadingSpinner />;
 
   return (
-    <div className="relative flex min-h-screen w-full flex-col pb-20">
-      <audio ref={notificationSoundRef} src="/notification.mp3" preload="auto" playsInline></audio>
-      <audio ref={onlineSoundRef} src="/online.mp3" preload="auto" playsInline></audio>
-      <audio ref={offlineSoundRef} src="/offline.mp3" preload="auto" playsInline></audio>
-      <header className="p-5 pb-2 flex items-center justify-between sticky top-0 z-20 bg-background-dark/95 backdrop-blur-sm transition-all duration-300">
-        <div className="flex items-center gap-3">
-          <div className="relative">
-             <Avatar className="size-10 border-2 border-surface-highlight">
-                <AvatarImage src={agent.photoUrl || agentPortrait?.imageUrl} alt={agent.firstName} />
-                <AvatarFallback>{agent.firstName?.[0] || 'A'}</AvatarFallback>
-            </Avatar>
-            {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1" />}
-          </div>
-          <div>
-            <p className="text-xs text-white/60 font-medium">Welcome back,</p>
-            <h2 className="text-lg font-bold leading-none">
-              {agent.firstName}
-            </h2>
-          </div>
+    <div>
+      {parcelRequests && parcelRequests.length > 0 ? (
+        <div>
+          <h3>Available Parcels</h3>
+          <pre>{JSON.stringify(parcelRequests[0], null, 2)}</pre>
+          <button onClick={() => acceptParcel(parcelRequests[0])}>Accept Parcel</button>
         </div>
+<<<<<<< HEAD
         <Link href="/notifications" className="flex items-center justify-center size-10 rounded-full bg-surface-dark/50 hover:bg-surface-highlight transition-colors text-white relative">
             <Bell className="text-[22px]" />
             {incomingRequests.length > 0 && <span className="absolute top-2 right-2.5 size-2 bg-primary rounded-full"></span>}
@@ -431,6 +362,11 @@ export default function AgentDashboardPage() {
         )}
       </main>
 
+=======
+      ) : (
+        <div>No parcels available</div>
+      )}
+>>>>>>> f76d84822213b86ed791e882590c5e719ac232ea
     </div>
   );
 }
