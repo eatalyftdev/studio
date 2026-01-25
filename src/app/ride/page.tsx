@@ -7,7 +7,8 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useUser } from '@/firebase';
+import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem } from '@/components/ui/form';
@@ -34,6 +35,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { calculateRideFare } from '@/lib/fare';
 import { useBooking } from '@/hooks/useBooking';
+import { useGeolocation } from '@/hooks/use-geolocation';
 
 
 const formSchema = z.object({
@@ -67,10 +69,12 @@ type WalletData = {
 
 function RidePageContent() {
   const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
   const [currentTime, setCurrentTime] = useState('');
   const [greeting, setGreeting] = useState('Good evening');
+  const { location } = useGeolocation();
   
   const [pickupAutocomplete, setPickupAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
   const [dropoffAutocomplete, setDropoffAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
@@ -88,6 +92,11 @@ function RidePageContent() {
   const [activeInput, setActiveInput] = useState<'pickup' | 'dropoff'>('dropoff');
 
   const mapRef = useRef<google.maps.Map | null>(null);
+
+  const walletRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'wallets', user.uid);
+  }, [firestore, user]);
 
   const { data: walletData, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
   const { requestRide, isBooking } = useBooking();
@@ -550,3 +559,4 @@ export default function RidePage() {
 }
 
     
+
