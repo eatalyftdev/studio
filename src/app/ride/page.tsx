@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -33,7 +34,9 @@ import { Label } from '@/components/ui/label';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { sendNewRideNotification } from '@/ai/flows/new-ride-flow';
+import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
+import { calculateRideFare } from '@/lib/fare';
+
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
@@ -43,8 +46,6 @@ const formSchema = z.object({
 
 type RideFormValue = z.infer<typeof formSchema>;
 
-const FARE_PER_KM = 1000;
-const MINIMUM_FARE = 1200;
 const VALID_PROMO_CODE = 'EATALYFT25';
 const PROMO_DISCOUNT_PERCENTAGE = 0.25; // 25%
 
@@ -198,10 +199,11 @@ function RidePageContent() {
   const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
   
   const baseFare = useMemo(() => {
-    if (distanceInKm <= 0) return 0;
-    if (distanceInKm < 1) return MINIMUM_FARE;
-    return Math.round(FARE_PER_KM * distanceInKm);
-  }, [distanceInKm]);
+    return calculateRideFare({
+        distanceMeters: distanceInKm * 1000,
+        durationMinutes: duration ? parseInt(duration) : 0,
+    });
+  }, [distanceInKm, duration]);
 
   const finalFare = appliedPromo ? baseFare * (1 - appliedPromo.discount) : baseFare;
 
@@ -277,7 +279,7 @@ function RidePageContent() {
 
       await batch.commit();
 
-      sendNewRideNotification({ rideId: newRideRef.id }).catch(console.error);
+      assignRideToNearestDriver({ rideId: newRideRef.id }).catch(console.error);
   
       router.push(`/ride/${newRideRef.id}`);
   
