@@ -9,7 +9,8 @@
  *
  * Notes:
  * - All modifications use transactions to avoid races and ensure single-winner assignment.
- * - Payment via wallet debits user balance atomically; cash marks paymentPending and completes ride.
+ * - Payment via wallet debits user wallet atomically; if insufficient -> fail.
+ * - Cash marks paymentPending and completes ride.
  * - Notifications hooks (sendWhatsApp, sendPush) are placeholders and should be implemented per env.
  *
  * Environment requirements:
@@ -279,9 +280,3 @@ const RideFlowInputSchema = z.object({
 export async function assignRideFlow(input: { rideId: string }) {
   return assignRideToNearestDriver({ rideId: input.rideId, waitSeconds: 8 });
 }
-
-export default {
-  assignRideToNearestDriver,
-  startRide,
-  completeRide,
-};
