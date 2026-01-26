@@ -1,3 +1,5 @@
+
+
 import { NextRequest, NextResponse } from 'next/server';
 import * as admin from 'firebase-admin';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
@@ -14,10 +16,15 @@ if (!admin.apps.length) {
 
 const db = getFirestore();
 
+// In a real app, you would add authentication to ensure only admins can call this.
+// For example, checking a custom claim on the authenticated user.
+// const auth = getAuth();
+// const idToken = request.headers.get('Authorization')?.split('Bearer ')[1];
+// const decodedToken = await auth.verifyIdToken(idToken);
+// if (!decodedToken.admin) { ... }
+
 export async function POST(request: NextRequest) {
   try {
-    // In a real app, you would add authentication to ensure only admins can call this.
-    // For example, checking a custom claim on the authenticated user.
     const { type, id, collectedBy } = await request.json();
 
     if (!type || !id || !collectedBy) {
@@ -42,11 +49,11 @@ export async function POST(request: NextRequest) {
              throw new Error(`Data missing for ${type} ${id}.`);
         }
         
-        // Update the payment status on the original document
+        // 1. Update the payment status on the original document
         t.update(docRef, { paymentStatus: 'paid', paidAt: FieldValue.serverTimestamp() });
 
-        // Create a transaction record
-        const transactionRef = db.collection('transactions').doc(); // Create a new doc in the global transactions collection
+        // 2. Create a global transaction record for audit
+        const transactionRef = db.collection('transactions').doc();
         const transactionData = {
             id: transactionRef.id,
             userId: data.userId,
@@ -61,6 +68,29 @@ export async function POST(request: NextRequest) {
             }
         };
         t.set(transactionRef, transactionData);
+        
+        // 3. Create a payout record for the driver/agent
+        const partnerId = data.driverId || data.agentId;
+        if(partnerId) {
+            const payoutRef = db.collection('payouts').doc();
+            const commissionRate = 0.2; // Example 20% commission
+            const grossAmount = data.fare || data.price;
+            const commission = grossAmount * commissionRate;
+            const netAmount = grossAmount - commission;
+
+            t.set(payoutRef, {
+                id: payoutRef.id,
+                driverId: partnerId,
+                rideId: id,
+                grossAmount: grossAmount,
+                commission: commission,
+                netAmount: netAmount,
+                status: 'pending',
+                createdAt: FieldValue.serverTimestamp(),
+                processedAt: null,
+                mesombRef: null
+            });
+        }
     });
 
     return NextResponse.json({ success: true, message: `Cash payment for ${type} ${id} has been recorded.` });
@@ -70,3 +100,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, message: error.message }, { status: 500 });
   }
 }
+
+    

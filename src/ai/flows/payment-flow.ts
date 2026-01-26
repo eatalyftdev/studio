@@ -1,93 +1,107 @@
+
 'use server';
 /**
  * Payment helpers:
- * - chargeWallet: debit a user's wallet in a transaction-safe fashion.
- * - meSombWebhookHandler: example express handler to verify and process MeSomb webhook (server).
+ * - processPayment: securely initiates a MeSomb payment request.
  *
- * NOTE: Adapt MeSomb verification to their actual webhook signature algorithm.
+ * NOTE: This is a server-side flow.
  */
 
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
-export async function chargeWallet({
+export async function processPayment({
   userId,
-  amount, // integer in cents
-  metadata = {},
+  payer,
+  amount,
+  service,
 }: {
   userId: string;
+  payer: string;
   amount: number;
-  metadata?: Record<string, any>;
+  service: 'MTN' | 'ORANGE';
 }) {
   const db = getDb();
-  const userRef = db.collection('users').doc(userId);
-  return db.runTransaction(async (tx: any) => {
-    const uSnap = await tx.get(userRef);
-    if (!uSnap.exists()) throw new Error('User not found');
-    const data = uSnap.data();
-    const balance = (data?.wallet?.balance || 0);
-    if (balance < amount) throw new Error('Insufficient balance');
+  
+  // In a real application, you would make an API call to MeSomb here.
+  // For now, we will simulate the creation of the transaction and the event.
+  
+  const transactionRef = db.collection('transactions').doc();
+  const mesombEventRef = db.collection('mesomb_events').doc(transactionRef.id); // Use tx ID as a unique ref
+  
+  const batch = db.batch();
 
-    tx.update(userRef, { 'wallet.balance': balance - amount });
-
-    const txRef = db.collection('transactions').doc();
-    tx.set(txRef, {
-      id: txRef.id,
-      userId,
-      amount,
-      method: 'wallet',
-      metadata,
-      createdAt: Timestamp.now(),
-    });
-
-    return { success: true, transactionId: txRef.id };
+  // Create the initial transaction record
+  batch.set(transactionRef, {
+      id: transactionRef.id,
+      userId: userId,
+      amount: amount,
+      type: 'TOPUP',
+      status: 'pending',
+      method: 'mesomb',
+      service: service,
+      transactionDate: Timestamp.now(),
+      metadata: { payer }
   });
+
+  // Create the unverified MeSomb event
+  // In a real scenario, the 'serviceRef' would come from MeSomb's API response.
+  batch.set(mesombEventRef, {
+      id: mesombEventRef.id,
+      serviceRef: `SIM_${transactionRef.id}`, // Simulated Service Ref
+      amount: amount,
+      uid: userId,
+      status: 'unverified',
+      rawPayload: { simulated: true },
+      createdAt: Timestamp.now()
+  });
+
+  try {
+    await batch.commit();
+    return { success: true, transactionId: transactionRef.id };
+  } catch (error: any) {
+    console.error("Failed to initiate payment:", error);
+    return { success: false, error: error.message };
+  }
 }
 
 /**
  * Example MeSomb webhook handler (Express style).
+ * This would be a separate API route.
  * Replace verification logic with the provider's requirements.
  */
 export async function meSombWebhookHandler(req: any, res: any) {
   try {
-    // Example: receive JSON body with { paymentId, trackingId, status, amount }
-    const body = req.body;
     // TODO: verify signature from headers per MeSomb docs
-
-    const { trackingId, status, amount } = body;
-    if (!trackingId) {
-      res.status(400).send('missing trackingId');
+    const body = req.body;
+    const { trxID, status, amount, service } = body;
+    
+    if (!trxID) {
+      res.status(400).send('missing trxID');
       return;
     }
     const db = getDb();
-    // find ride/parcel with trackingId
-    const rides = await db.collection('rides').where('trackingId', '==', trackingId).get();
-    if (!rides.empty) {
-      const rideDoc = rides.docs[0];
-      if (status === 'success') {
-        await db.collection('rides').doc(rideDoc.id).update({ paymentStatus: 'paid', paidAt: Timestamp.now(), paymentMethod: 'momo' });
-      } else {
-        await db.collection('rides').doc(rideDoc.id).update({ paymentStatus: 'failed' });
-      }
-      res.status(200).send('ok');
-      return;
+
+    // Instead of directly updating, we create an event for manual verification.
+    const eventRef = db.collection('mesomb_events').doc(trxID);
+    const eventSnap = await eventRef.get();
+
+    if (!eventSnap.exists) {
+         await eventRef.set({
+            serviceRef: trxID,
+            amount: amount,
+            uid: 'unknown', // We need to resolve this
+            status: 'unverified',
+            rawPayload: body,
+            createdAt: Timestamp.now()
+        });
     }
 
-    const parcels = await db.collection('parcels').where('trackingId', '==', trackingId).get();
-    if (!parcels.empty) {
-      const pDoc = parcels.docs[0];
-      if (status === 'success') {
-        await db.collection('parcels').doc(pDoc.id).update({ paymentStatus: 'paid', paidAt: Timestamp.now(), paymentMethod: 'momo' });
-      } else {
-        await db.collection('parcels').doc(pDoc.id).update({ paymentStatus: 'failed' });
-      }
-      res.status(200).send('ok');
-      return;
-    }
-
-    res.status(404).send('not found');
+    res.status(200).send('ok');
   } catch (err) {
     console.error('MeSomb webhook handler error', err);
     res.status(500).send('error');
   }
 }
+
+    

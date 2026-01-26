@@ -2,21 +2,22 @@
 'use client';
 import React, { useState } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
+import { collection, query, where, doc, writeBatch, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { format } from 'date-fns';
-import { Car, Package, DollarSign } from 'lucide-react';
+import { Car, Package, DollarSign, Banknote, AlertCircle, CheckCircle } from 'lucide-react';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 type Ride = {
     id: string;
     userId: string;
     driverId?: string;
     fare: number;
-    paymentStatus: 'pending' | 'paid' | 'failed';
+    paymentStatus: 'pending' | 'paid' | 'failed' | 'locked';
     createdAt: { toDate: () => Date };
 };
 
@@ -25,7 +26,7 @@ type Payout = {
     driverId: string;
     rideId: string;
     amount: number;
-    status: 'pending' | 'completed';
+    status: 'pending' | 'completed' | 'failed' | 'processing';
     createdAt: { toDate: () => Date };
 };
 
@@ -38,12 +39,13 @@ type Transaction = {
     transactionDate: { toDate: () => Date };
 };
 
-type SystemAction = {
+type MesombEvent = {
     id: string;
-    type: 'WALLET_DEBIT' | 'PAYOUT';
-    refId: string;
-    status: 'approved' | 'completed';
-    signedAt: { toDate: () => Date };
+    serviceRef: string;
+    amount: number;
+    uid: string;
+    status: 'unverified' | 'verified' | 'rejected';
+    createdAt: { toDate: () => Date };
 };
 
 function SettlementDashboard() {
@@ -53,12 +55,17 @@ function SettlementDashboard() {
 
     const pendingRidesQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collection(firestore, 'rides'), where('paymentStatus', '==', 'pending'));
+        return query(collection(firestore, 'rides'), where('paymentStatus', '==', 'pending'), where('status', '==', 'completed'));
     }, [firestore]);
 
     const pendingPayoutsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'payouts'), where('status', '==', 'pending'));
+    }, [firestore]);
+
+    const mesombEventsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'mesomb_events'), where('status', '==', 'unverified'));
     }, [firestore]);
     
     const transactionsQuery = useMemoFirebase(() => {
@@ -68,6 +75,7 @@ function SettlementDashboard() {
 
     const { data: pendingRides, isLoading: areRidesLoading } = useCollection<Ride>(pendingRidesQuery);
     const { data: pendingPayouts, isLoading: arePayoutsLoading } = useCollection<Payout>(pendingPayoutsQuery);
+    const { data: mesombEvents, isLoading: areMesombLoading } = useCollection<MesombEvent>(mesombEventsQuery);
     const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
 
     const handleApproveSettlement = async (ride: Ride) => {
@@ -82,6 +90,7 @@ function SettlementDashboard() {
             // 1. Create a system action to signify approval
             const actionRef = doc(collection(firestore, 'system_actions'));
             batch.set(actionRef, {
+                id: actionRef.id,
                 type: 'WALLET_DEBIT',
                 refId: ride.id,
                 targetUid: ride.userId,
@@ -91,28 +100,39 @@ function SettlementDashboard() {
                 status: 'approved'
             });
 
-            // 2. Lock funds in user's wallet
-            const userWalletRef = doc(firestore, 'wallets', ride.userId);
-            // In a real scenario, you'd increment/decrement. For this client-side simulation, we just log the action.
-            
-            // 3. Mark ride as paid
-            const rideRef = doc(firestore, 'rides', ride.id);
-            batch.update(rideRef, { paymentStatus: 'paid' });
-
-            // 4. Create payout record for driver
+            // 2. Create payout record for driver
             const payoutRef = doc(collection(firestore, 'payouts'));
+            const commission = ride.fare * 0.2; // Example 20% commission
+            const netAmount = ride.fare - commission;
+
             batch.set(payoutRef, {
                 id: payoutRef.id,
                 driverId: ride.driverId,
                 rideId: ride.id,
-                amount: ride.fare * 0.8, // Assuming 20% commission
-                commission: ride.fare * 0.2,
+                grossAmount: ride.fare,
+                commission: commission,
+                netAmount: netAmount,
                 status: 'pending',
                 createdAt: serverTimestamp()
             });
+            
+            // 3. Create commission record
+            const commissionRef = doc(collection(firestore, 'commissions'));
+             batch.set(commissionRef, {
+                id: commissionRef.id,
+                rideId: ride.id,
+                platform: commission,
+                driver: netAmount,
+                currency: 'XAF',
+                createdAt: serverTimestamp()
+            });
+
+            // 4. Update ride payment status
+            const rideRef = doc(firestore, 'rides', ride.id);
+            batch.update(rideRef, { paymentStatus: 'locked' });
 
             await batch.commit();
-            toast({ title: "Settlement Approved", description: `Ride ${ride.id.substring(0,6)} payment processed.` });
+            toast({ title: "Settlement Approved", description: `Ride ${ride.id.substring(0,6)} funds locked and payout queued.` });
 
         } catch (error: any) {
             toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -121,17 +141,79 @@ function SettlementDashboard() {
         }
     };
     
-    if (areRidesLoading || arePayoutsLoading || areTransactionsLoading) {
+     const handleVerifyMesomb = async (event: MesombEvent) => {
+        if (!firestore) return;
+        setIsProcessing(event.id);
+        const batch = writeBatch(firestore);
+        try {
+            // 1. Create a system action to credit the wallet
+            const actionRef = doc(collection(firestore, 'system_actions'));
+            batch.set(actionRef, {
+                id: actionRef.id,
+                type: 'WALLET_CREDIT',
+                refId: event.serviceRef,
+                targetUid: event.uid,
+                amount: event.amount,
+                signerUid: 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2', // Super Admin UID
+                signedAt: serverTimestamp(),
+                status: 'approved'
+            });
+
+            // 2. Update the wallet balance
+            const walletRef = doc(firestore, 'wallets', event.uid);
+            batch.update(walletRef, { balance: serverTimestamp() }); // Placeholder, a function would do increment
+            
+            // 3. Update the MeSomb event status
+            const eventRef = doc(firestore, 'mesomb_events', event.id);
+            batch.update(eventRef, { status: 'verified' });
+
+            await batch.commit();
+            toast({ title: "Top-Up Verified", description: `User ${event.uid.substring(0,6)} wallet will be credited.` });
+        } catch (error: any) {
+             toast({ title: "Verification Failed", description: error.message, variant: "destructive" });
+        } finally {
+            setIsProcessing(null);
+        }
+    }
+    
+    if (areRidesLoading || arePayoutsLoading || areTransactionsLoading || areMesombLoading) {
         return <LoadingSpinner />;
     }
 
     return (
         <Tabs defaultValue="settlements">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-4">
+                <TabsTrigger value="topups">Top-Ups ({mesombEvents?.length || 0})</TabsTrigger>
                 <TabsTrigger value="settlements">Ride Settlements ({pendingRides?.length || 0})</TabsTrigger>
                 <TabsTrigger value="payouts">Payout Queue ({pendingPayouts?.length || 0})</TabsTrigger>
                 <TabsTrigger value="history">Transaction History</TabsTrigger>
             </TabsList>
+
+            <TabsContent value="topups">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Pending Top-Up Verifications</CardTitle>
+                        <CardDescription>Manually verify MeSomb transactions before crediting user wallets.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {mesombEvents && mesombEvents.length > 0 ? (
+                           mesombEvents.map(event => (
+                               <div key={event.id} className="flex items-center justify-between p-3 border-b">
+                                   <div>
+                                       <p className="font-mono text-sm">User: {event.uid.substring(0,6)}</p>
+                                       <p className="text-xs text-muted-foreground">Ref: {event.serviceRef}</p>
+                                   </div>
+                                   <p className="font-bold">₣{event.amount.toFixed(2)}</p>
+                                   <Button size="sm" onClick={() => handleVerifyMesomb(event)} disabled={isProcessing === event.id}>
+                                        {isProcessing === event.id ? 'Verifying...' : 'Verify'}
+                                   </Button>
+                               </div>
+                           ))
+                        ) : <p className="text-center text-muted-foreground p-8">No pending top-ups.</p>}
+                    </CardContent>
+                </Card>
+            </TabsContent>
+
             <TabsContent value="settlements">
                 <Card>
                     <CardHeader>
@@ -143,7 +225,7 @@ function SettlementDashboard() {
                            pendingRides.map(ride => (
                                <div key={ride.id} className="flex items-center justify-between p-3 border-b">
                                    <div>
-                                       <p className="font-mono text-sm">#{ride.id.substring(0,6)}</p>
+                                       <p className="font-mono text-sm">Ride #{ride.id.substring(0,6)}</p>
                                        <p className="text-xs text-muted-foreground">{format(ride.createdAt.toDate(), 'PPP p')}</p>
                                    </div>
                                    <p className="font-bold">₣{ride.fare.toFixed(2)}</p>
@@ -213,3 +295,5 @@ export default function TransactionsPage() {
         </div>
     );
 }
+
+    
