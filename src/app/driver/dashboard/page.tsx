@@ -3,7 +3,7 @@
 /**
  * Driver dashboard: uses canonical fields (status, lastSeen) and RTDB onDisconnect presence.
  * - starts RTDB presence when driver is present
- * - shows only publicToDrivers when driver profile is online && isAvailable === true
+ * - shows only public rides only when driver.status === 'online'
  * - uses transaction-safe acceptRide
  */
 
@@ -14,12 +14,15 @@ import { getDatabase, ref, onChildAdded, off, remove, set } from 'firebase/datab
 import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
-import Link from 'next/link';
 import { sendRideAcceptedNotification } from '@/ai/flows/ride-status-flow';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Bell, CheckCircle, Clock, DollarSign, MapPin, TrendingDown, TrendingUp, Users } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 
 
 const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
@@ -44,8 +47,8 @@ type DriverProfile = {
 type Ride = {
     id: string;
     userId: string;
-    pickupAddress: string;
-    dropoffAddress: string;
+    pickupLocation: string;
+    dropoffLocation: string;
     fare: number;
     userName?: string;
     userPhoto?: string;
@@ -166,32 +169,107 @@ export default function DriverDashboardPage() {
         title: `You are now ${availability}`,
     });
   };
+  
+  const currentRequest = useMemo(() => availableRequests.length > 0 ? availableRequests[0] : null, [availableRequests]);
 
   if (isUserLoading || isDriverLoading) return <LoadingSpinner />;
   
   if (driver?.currentJobId) {
       return (
-          <div className="p-4 text-center">
-              <p>You have an active ride.</p>
-              <Button onClick={() => router.push(`/driver/ride/${driver.currentJobId}`)}>View Ride</Button>
+          <div className="flex flex-col items-center justify-center min-h-screen text-center p-4">
+              <p className="text-lg mb-4">You have an active ride.</p>
+              <Button onClick={() => router.push(`/driver/ride/${driver.currentJobId}`)}>View Active Ride</Button>
           </div>
       )
   }
 
   return (
-    <div>
-      <button onClick={() => handleStatusChange(!driver?.isOnline)}>
-        {driver?.isOnline ? 'Go Offline' : 'Go Online'}
-      </button>
-      {availableRequests.length > 0 ? (
-        <div>
-          <h3>Incoming Ride</h3>
-          <pre>{JSON.stringify(availableRequests[0], null, 2)}</pre>
-          <button onClick={() => acceptRide(availableRequests[0])}>Accept</button>
+    <div className="relative flex min-h-screen w-full flex-col pb-20">
+        <header className="sticky top-0 z-20 flex items-center bg-background-light dark:bg-background-dark p-4 pb-2 justify-between border-b border-surface-highlight/20 backdrop-blur-md bg-opacity-90 dark:bg-opacity-90">
+            <div className="flex items-center gap-3">
+                <div className="relative">
+                    <Avatar className="size-10 border-2 border-primary">
+                        <AvatarImage src={driver?.photoUrl || driverPortrait?.imageUrl} />
+                        <AvatarFallback>{driver?.firstName?.[0]}</AvatarFallback>
+                    </Avatar>
+                    <div className="absolute bottom-0 right-0 size-3 bg-green-500 rounded-full border-2 border-background-dark"></div>
+                </div>
+                <div className="flex flex-col">
+                    <h2 className="text-lg font-bold leading-tight tracking-tight">Hello, {driver?.firstName || 'Driver'}</h2>
+                    <span className="text-xs text-white/60 font-medium">Pro Driver • {driver?.rating.toFixed(1) || 'N/A'} <span className="material-symbols-outlined text-yellow-500 text-[10px] align-middle">star</span></span>
+                </div>
+            </div>
+            <div className="flex items-center justify-end">
+                <button className="flex items-center justify-center rounded-full size-10 bg-surface-highlight hover:bg-surface-highlight/80 transition-colors text-white relative">
+                    <Bell />
+                    <span className="absolute top-2 right-2 size-2 bg-primary rounded-full"></span>
+                </button>
+            </div>
+        </header>
+        
+        <div className="px-4 pt-4 pb-2">
+            <div className="flex flex-col gap-4 rounded-xl border border-surface-highlight bg-surface-dark p-5 shadow-lg relative overflow-hidden">
+                <div className="absolute -right-10 -top-10 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none"></div>
+                <div className="flex items-center justify-between z-10">
+                    <div className="flex flex-col gap-1">
+                        <p className="text-white text-lg font-bold leading-tight">{driver?.isOnline ? 'You are Online' : 'You are Offline'}</p>
+                        <p className="text-white/60 text-sm font-normal">{driver?.isOnline ? 'Looking for rides nearby...' : 'Go online to receive requests.'}</p>
+                    </div>
+                    <Switch checked={driver?.isOnline || false} onCheckedChange={handleStatusChange} />
+                </div>
+            </div>
         </div>
-      ) : (
-        <div>No available rides</div>
-      )}
+
+        {currentRequest ? (
+            <div className="px-4 py-2">
+                <h3 className="text-white/80 text-sm font-bold uppercase tracking-wider mb-3 ml-1">Current Request</h3>
+                <div className="rounded-xl bg-gradient-to-br from-surface-highlight to-surface-dark border border-surface-highlight/50 p-5 shadow-xl">
+                    <div className="flex justify-between items-start mb-4">
+                        <div className="flex gap-3 items-center">
+                             <div className="bg-white/10 p-2 rounded-lg">
+                                <span className="material-symbols-outlined text-white">local_taxi</span>
+                            </div>
+                            <div>
+                                <p className="font-bold text-lg">LyftGo</p>
+                                <p className="text-xs text-white/50">4 min away</p>
+                            </div>
+                        </div>
+                        <div className="text-right">
+                            <p className="text-2xl font-display font-bold text-white">₣{currentRequest.fare.toFixed(2)}</p>
+                            <p className="text-xs text-white/50">Est. Fare</p>
+                        </div>
+                    </div>
+                    <div className="space-y-4 relative">
+                        <div className="absolute left-[11px] top-3 bottom-8 w-0.5 bg-white/10 border-l border-dashed border-white/20 h-[40px]"></div>
+                        <div className="flex gap-3 items-center">
+                            <div className="size-6 rounded-full border-2 border-primary bg-transparent shrink-0"></div>
+                            <div className="flex-1">
+                                <p className="text-xs text-white/50">Pickup</p>
+                                <p className="font-medium text-sm truncate">{currentRequest.pickupLocation}</p>
+                            </div>
+                        </div>
+                        <div className="flex gap-3 items-center">
+                            <div className="size-6 rounded-full bg-primary flex items-center justify-center shrink-0">
+                                <div className="size-2 bg-white rounded-full"></div>
+                            </div>
+                            <div className="flex-1">
+                                <p className="text-xs text-white/50">Dropoff</p>
+                                <p className="font-medium text-sm truncate">{currentRequest.dropoffLocation}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="flex gap-3 mt-6">
+                        <Button variant="ghost" onClick={() => setAvailableRequests(prev => prev.slice(1))} className="flex-1 py-3 rounded-lg bg-white/5 text-white font-bold text-sm hover:bg-white/10 transition">Decline</Button>
+                        <Button onClick={() => acceptRide(currentRequest)} className="flex-[2] py-3 rounded-lg bg-primary text-white font-bold text-sm shadow-[0_0_15px_rgba(242,13,13,0.4)] hover:shadow-[0_0_20px_rgba(242,13,13,0.6)] transition">Accept Ride</Button>
+                    </div>
+                </div>
+            </div>
+        ) : (
+             <div className="px-4 py-2 text-center text-white/40 mt-16">
+                <p>No new ride requests right now.</p>
+            </div>
+        )}
+
     </div>
   );
 }
