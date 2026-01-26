@@ -18,7 +18,6 @@ import { sendRideAcceptedNotification } from '@/ai/flows/ride-status-flow';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Bell, CheckCircle, Clock, DollarSign, MapPin, TrendingDown, TrendingUp, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -67,6 +66,7 @@ export default function DriverDashboardPage() {
   const router = useRouter();
 
   const [availableRequests, setAvailableRequests] = useState<Ride[]>([]);
+  const [presenceStopper, setPresenceStopper] = useState<(() => void) | null>(null);
 
   const driverProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -74,37 +74,61 @@ export default function DriverDashboardPage() {
   }, [firestore, user]);
 
   const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
-
+  
+  // Effect to manage presence connection based on driver's online status
   useEffect(() => {
-    if (!rtdb || !firestore || !user || !driver) return;
-    
-    // Start RTDB presence which also updates Firestore
-    const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'driver' });
-    
-    const isAvailable = driver.isOnline && driver.availability === 'available';
-    const pendingRidesRef = ref(rtdb, 'pending_rides');
-    
-    let listener: any;
+    if (!driver || !rtdb || !firestore || !user) return;
 
-    if (isAvailable) {
-      // Listen for new rides in RTDB
-      listener = onChildAdded(pendingRidesRef, (snapshot) => {
-          const newRide = { id: snapshot.key, ...snapshot.val() } as Ride;
-          setAvailableRequests(prev => [newRide, ...prev]);
-          // Play notification sound
-          new Audio('/notification.mp3').play().catch(e => console.error("Audio play failed", e));
-      });
+    if (driver.isOnline && !presenceStopper) {
+      const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'driver' });
+      setPresenceStopper(() => stop);
+    } else if (!driver.isOnline && presenceStopper) {
+      presenceStopper();
+      setPresenceStopper(null);
+    }
+    
+    // Cleanup on unmount
+    return () => {
+      if (presenceStopper) {
+        presenceStopper();
+      }
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driver?.isOnline, rtdb, firestore, user]);
+
+
+  // Effect to listen for new rides when online
+  useEffect(() => {
+    if (!rtdb || !driver?.isOnline) {
+      setAvailableRequests([]); // Clear requests when offline
+      return;
     }
 
-    // Cleanup RTDB listener and presence on unmount
-    return () => {
-      if (listener) {
-        off(pendingRidesRef, 'child_added', listener);
-      }
-      stop();
-    };
+    const pendingRidesRef = ref(rtdb, 'pending_rides');
+    const listener = onChildAdded(pendingRidesRef, (snapshot) => {
+      const newRide = { id: snapshot.key, ...snapshot.val() } as Ride;
+      setAvailableRequests((prev) => [newRide, ...prev.filter(r => r.id !== newRide.id)]);
+      new Audio('/notification.mp3').play().catch(e => console.error("Audio play failed", e));
+    });
 
-  }, [rtdb, firestore, user, driver]);
+    return () => {
+      off(pendingRidesRef, 'child_added', listener);
+    };
+  }, [rtdb, driver?.isOnline]);
+
+  const handleStatusChange = (isOnline: boolean) => {
+    if (!driverProfileRef) return;
+    const availability = isOnline ? 'available' : 'offline';
+    // This write triggers the useDoc hook to update `driver`, which in turn triggers the presence useEffect
+    runTransaction(firestore, async (tx) => {
+      tx.update(driverProfileRef, { isOnline, availability, lastSeen: serverTimestamp() });
+    }).then(() => {
+      toast({ title: `You are now ${availability}` });
+    }).catch((err) => {
+      console.error("Failed to update status:", err);
+      toast({ title: 'Status update failed', variant: 'destructive' });
+    });
+  };
 
   async function acceptRide(ride: Ride) {
     if (!firestore || !user || !driverProfileRef || !driver || !rtdb) return;
@@ -161,14 +185,6 @@ export default function DriverDashboardPage() {
     }
   }
 
-  const handleStatusChange = (isOnline: boolean) => {
-    if (!driverProfileRef) return;
-    const availability = isOnline ? 'available' : 'offline';
-    setDocumentNonBlocking(driverProfileRef, { isOnline, availability, lastSeen: serverTimestamp() }, { merge: true });
-    toast({
-        title: `You are now ${availability}`,
-    });
-  };
   
   const currentRequest = useMemo(() => availableRequests.length > 0 ? availableRequests[0] : null, [availableRequests]);
 

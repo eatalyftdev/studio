@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useFirestore, useUser } from '@/firebase';
+import { useFirestore, useUser, useFirebaseApp } from '@/firebase';
 import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
@@ -37,7 +37,7 @@ interface ParcelRequestData {
 export function useBooking() {
   const { user } = useUser();
   const firestore = useFirestore();
-  const rtdb = getDatabase();
+  const firebaseApp = useFirebaseApp();
   const router = useRouter();
   const { toast } = useToast();
   const [isBooking, setIsBooking] = useState(false);
@@ -73,6 +73,7 @@ export function useBooking() {
         batch.set(newRideRef, fullRideData);
         
         // Also write to RTDB to trigger driver listeners
+        const rtdb = getDatabase(firebaseApp);
         const pendingRideRtdbRef = ref(rtdb, `pending_rides/${newRideRef.id}`);
         await set(pendingRideRtdbRef, fullRideData);
 
@@ -116,6 +117,7 @@ export function useBooking() {
         batch.set(newParcelRef, fullParcelData);
 
         // Write to RTDB to trigger agent listeners
+        const rtdb = getDatabase(firebaseApp);
         const pendingParcelRtdbRef = ref(rtdb, `pending_parcels/${newParcelRef.id}`);
         await set(pendingParcelRtdbRef, fullParcelData);
         
