@@ -53,9 +53,8 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if request.auth.uid == userId;
-      // Prevent users from escalating their own role
-      allow update: if isOwner(userId) && !('role' in request.resource.data);
-      allow delete: if isOwner(userId) || isAdmin();
+      allow update: if isOwner(userId) && request.resource.data.role == resource.data.role;
+      allow delete: if isAdmin();
     }
     
     match /drivers/{driverId} {
@@ -99,7 +98,6 @@ service cloud.firestore {
           && resource.data.status == 'requested'
           && resource.data.agentId == null
           && request.resource.data.agentId == request.auth.uid
-          && request.resource.data.publicToAgents == false
         )
         || (isOwner(resource.data.userId) && request.resource.data.status == 'cancelled');
     }
@@ -120,7 +118,6 @@ service cloud.firestore {
           && resource.data.status == 'searching'
           && resource.data.driverId == null
           && request.resource.data.driverId == request.auth.uid
-          && request.resource.data.publicToDrivers == false
           && request.resource.data.status == 'matched'
         ) ||
         (
@@ -132,20 +129,14 @@ service cloud.firestore {
     }
 
     match /wallets/{walletId} {
-      // Only allow owner to read. Writes must be done by server (admin).
-      allow read: if isOwner(walletId) || isAdmin();
-      allow write: if isAdmin(); // Prevents client from updating their own balance.
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow write: if isAdmin();
     }
     
-    // Global transactions collection can be read by involved parties or admins
     match /transactions/{transactionId} {
         allow read: if isAdmin() || isOwner(resource.data.userId) || isOwner(resource.data.driverId) || isOwner(resource.data.agentId);
-        allow create: if isSignedIn(); // System (server) can create, or user for certain types
-    }
-
-    // User-specific sub-collections
-    match /users/{userId}/{subcollection}/{docId} {
-      allow read, write: if isOwner(userId);
+        allow create: if isSignedIn() && request.resource.data.status == 'pending' && isOwner(request.resource.data.userId);
+        allow update: if isAdmin();
     }
 
     match /chats/{chatId} {
