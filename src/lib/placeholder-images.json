@@ -2,9 +2,9 @@
   "placeholderImages": [
     {
       "id": "hero-background",
-      "description": "A vibrant, daytime shot of a busy city street with taxis and modern architecture.",
-      "imageUrl": "https://images.unsplash.com/photo-1542317118-2705570b5428?q=80&w=2070&auto=format&fit=crop",
-      "imageHint": "city street day"
+      "description": "A vibrant, wide-angle shot of a futuristic city with glowing lights and smooth roads.",
+      "imageUrl": "https://images.unsplash.com/photo-1577450775949-58ec8d02cad9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxjaXR5JTIwbGlnaHRzfGVufDB8fHx8MTc3MDExODExMnww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "city lights"
     },
     {
       "id": "restaurant-1",
@@ -35,6 +35,42 @@
       "description": "Abstract neon red and black gradient.",
       "imageUrl": "https://images.unsplash.com/photo-1550275994-cdc89cd1948f?q=80&w=1000&auto=format&fit=crop",
       "imageHint": "neon background"
+    },
+    {
+      "id": "driver-onboarding-hero",
+      "description": "A modern car dashboard with a focus on navigation and connectivity.",
+      "imageUrl": "https://images.unsplash.com/photo-1562618817-253b06cf2b6e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxjYXIlMjBkYXNoYm9hcmR8ZW58MHx8fHwxNzcwMDYxMTI1fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "car dashboard"
+    },
+    {
+      "id": "partner-driver",
+      "description": "A professional driver checking their smartphone while standing next to a car.",
+      "imageUrl": "https://images.unsplash.com/photo-1727391058101-155467e33bea?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxkcml2ZXIlMjBwaG9uZXxlbnwwfHx8fDE3NzAxNDQyNTF8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "driver phone"
+    },
+    {
+      "id": "partner-vendor",
+      "description": "A chef in a clean kitchen preparing a fresh meal.",
+      "imageUrl": "https://images.unsplash.com/photo-1577219492769-b63a779fac28?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxjaGVmJTIwY29va2luZ3xlbnwwfHx8fDE3NzAwNjYyMzZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "chef cooking"
+    },
+    {
+      "id": "logistics-truck",
+      "description": "A large cargo truck on a highway at sunset.",
+      "imageUrl": "https://images.unsplash.com/photo-1592838064575-70ed626d3a0e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxjYXJnbyUyMHRydWNrfGVufDB8fHx8MTc3MDExNzcwNHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "cargo truck"
+    },
+    {
+      "id": "logistics-car",
+      "description": "A delivery car parked in a residential neighborhood.",
+      "imageUrl": "https://images.unsplash.com/photo-1600320254374-ce2d293c324e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxkZWxpdmVyeSUyMGNhcnxlbnwwfHx8fDE3NzAxNDQyNTF8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "delivery car"
+    },
+    {
+      "id": "logistics-bike",
+      "description": "A bicycle with a delivery box on the back.",
+      "imageUrl": "https://images.unsplash.com/photo-1658556479851-96614b8c7e23?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8ZGVsaXZlcnklMjBiaWtlfGVufDB8fHx8MTc3MDA3ODgwOXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "delivery bike"
     }
   ]
 }
