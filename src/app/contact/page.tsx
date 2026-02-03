@@ -2,13 +2,13 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Mail, MessageSquare, Facebook, Instagram, Linkedin, Link as LinkIcon, Phone } from 'lucide-react';
+import { Mail, MessageSquare, Facebook, Instagram, Linkedin, Link as LinkIcon, Phone, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import Header from '@/components/header';
 import Footer from '@/components/footer';
 
 export default function ContactPage() {
-    const phoneNumber = "676998732";
+    const phoneNumber = "237676998732";
     const whatsappMessage = encodeURIComponent("Hello Eatalyft Support, I need help with...");
     const whatsappLink = `https://wa.me/${phoneNumber}?text=${whatsappMessage}`;
     const phoneLink = `tel:${phoneNumber}`;
@@ -18,6 +18,7 @@ export default function ContactPage() {
     const instagramLink = "https://www.instagram.com/eatalyft/";
     const linkedinLink = "https://www.linkedin.com/company/eatalyft";
     const linktreeLink = "https://linktr.ee/eatalyft";
+    const companyLocation = "Bamenda, Cameroon";
 
     const contactMethods = [
         { href: whatsappLink, text: 'Chat on WhatsApp', icon: MessageSquare, variant: 'default' as const, target: '_blank' },
@@ -54,6 +55,14 @@ export default function ContactPage() {
                                 </a>
                             </Button>
                         ))}
+                    </div>
+
+                    <div className="flex items-center gap-3 p-4 rounded-xl bg-secondary/50 border">
+                        <MapPin className="text-primary h-6 w-6" />
+                        <div>
+                            <p className="text-sm font-bold">Our Headquarters</p>
+                            <p className="text-sm text-muted-foreground">{companyLocation}</p>
+                        </div>
                     </div>
 
                     <div className="relative">

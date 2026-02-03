@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -10,7 +9,7 @@ import { useTranslation } from "@/lib/i18n.tsx";
 export default function Footer() {
   const phoneNumber = "237676998732";
   const phoneLink = `tel:${phoneNumber}`;
-  const companyLocation = "Akwa, Douala, Cameroon";
+  const companyLocation = "Bamenda, Cameroon";
   const googleMapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(companyLocation)}`;
   const { t } = useTranslation();
 
@@ -19,7 +18,7 @@ export default function Footer() {
       <div className="container mx-auto grid grid-cols-1 gap-8 px-4 md:grid-cols-2 lg:grid-cols-4 md:px-6">
         <div className="flex flex-col gap-4">
           <Link href="#" className="flex items-center gap-2" prefetch={false}>
-            <span className="text-2xl font-bold font-headline">
+            <span className="text-2xl font-bold font-headline text-primary">
               Eatalyft
             </span>
           </Link>

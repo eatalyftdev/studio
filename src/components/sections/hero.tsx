@@ -8,7 +8,7 @@ import { PlaceHolderImages } from "@/lib/placeholder-images";
 import Link from "next/link";
 import { Badge } from "../ui/badge";
 import { Input } from "../ui/input";
-import { Search, ArrowRight } from "lucide-react";
+import { Search, ArrowRight, MessageSquare } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { findParcelByTrackingId } from "@/ai/flows/track-parcel-flow";
 import { useUser } from "@/firebase";
@@ -20,6 +20,9 @@ export default function HeroSection() {
   const router = useRouter();
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
+
+  const whatsappNumber = "237676998732";
+  const whatsappUrl = `https://wa.me/${whatsappNumber}`;
 
   const handleTrackParcel = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,10 +121,13 @@ export default function HeroSection() {
                   <p className="text-white/60 text-sm font-bold uppercase tracking-[0.2em]">Start your journey</p>
                   <div className="flex flex-wrap justify-center gap-4">
                     <Button asChild size="lg" className="rounded-full px-8 h-14 text-base font-bold shadow-xl shadow-primary/30 active:scale-95 transition-all">
-                      <Link href="/signup">Create Account</Link>
+                      <Link href="/signup">Get Started</Link>
                     </Button>
                     <Button asChild variant="outline" size="lg" className="rounded-full px-8 h-14 text-base font-bold border-white/20 bg-white/5 text-white hover:bg-white/10 active:scale-95 transition-all backdrop-blur-md">
-                      <Link href="/login">Log In</Link>
+                      <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
+                        <MessageSquare className="h-5 w-5" />
+                        Contact Us
+                      </a>
                     </Button>
                   </div>
                 </div>
