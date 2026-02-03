@@ -3,284 +3,38 @@
     {
       "id": "hero-background",
       "description": "A vibrant, daytime shot of a busy city street with taxis and modern architecture.",
-      "imageUrl": "https://images.unsplash.com/photo-1542317118-2705570b5428?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+      "imageUrl": "https://images.unsplash.com/photo-1542317118-2705570b5428?q=80&w=2070&auto=format&fit=crop",
       "imageHint": "city street day"
     },
     {
       "id": "restaurant-1",
-      "description": "A close-up of a delicious gourmet cheeseburger with a side of crispy fries on a wooden board.",
-      "imageUrl": "https://images.unsplash.com/photo-1626869300069-eb1c0866feea?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxnb3VybWV0JTIwYnVyZ2VyfGVufDB8fHx8MTc2NTM1NDY2OXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "description": "A close-up of a delicious gourmet cheeseburger with a side of crispy fries.",
+      "imageUrl": "https://images.unsplash.com/photo-1626869300069-eb1c0866feea?q=80&w=1080&auto=format&fit=crop",
       "imageHint": "gourmet burger"
     },
     {
-      "id": "restaurant-2",
-      "description": "A vibrant and healthy quinoa salad in a white bowl, filled with fresh vegetables.",
-      "imageUrl": "https://images.unsplash.com/photo-1641148755723-19cdf98f01a9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8c2FsYWQlMjBib3dsfGVufDB8fHx8MTc2NTQ1MjExOHww&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "salad bowl"
-    },
-    {
-      "id": "restaurant-3",
-      "description": "A classic wood-fired Margherita pizza with fresh basil and mozzarella.",
-      "imageUrl": "https://images.unsplash.com/photo-1513104890138-7c749659a591?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxwaXp6YXxlbnwwfHx8fDE3NjUzNzU3MTl8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "pizza"
-    },
-    {
-      "id": "restaurant-4",
-      "description": "A steaming bowl of authentic Japanese ramen with pork, egg, and noodles.",
-      "imageUrl": "https://images.unsplash.com/photo-1591325418441-ff678baf78ef?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxyYW1lbnxlbnwwfHx8fDE3NjUzODMwMjN8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "ramen"
-    },
-    {
-      "id": "restaurant-5",
-      "description": "A beautiful platter of assorted sushi rolls, including salmon, tuna, and California rolls.",
-      "imageUrl": "https://images.unsplash.com/photo-1736885978380-8d7d9f7d7880?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxzdXNoaSUyMHBsYXR0ZXJ8ZW58MHx8fHwxNzY1NDA1NjI0fDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "sushi platter"
-    },
-    {
-      "id": "restaurant-6",
-      "description": "A plate of three authentic Mexican street tacos with fresh cilantro and salsa.",
-      "imageUrl": "https://images.unsplash.com/photo-1683062332605-4e1209d75346?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxzdHJlZXQlMjB0YWNvc3xlbnwwfHx8fDE3NjUzOTEzNjZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "street tacos"
-    },
-    {
-      "id": "offer-1",
-      "description": "A vibrant spread of various delicious food dishes, representing a food discount.",
-      "imageUrl": "https://images.unsplash.com/photo-1761479947769-7ff3a8924bb7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxmb29kJTIwZGVhbHxlbnwwfHx8fDE3NjU0NTI1ODl8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "food deal"
-    },
-    {
-      "id": "offer-2",
-      "description": "A yellow taxi cab driving through a bustling city, representing a ride discount.",
-      "imageUrl": "https://images.unsplash.com/photo-1514960364170-81c37ad627f1?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHx0YXhpJTIwY2l0eXxlbnwwfHx8fDE3NjU0NTI1ODl8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "taxi city"
-    },
-    {
-      "id": "offer-3",
-      "description": "A delivery person in uniform handing a package to a customer at their door.",
-      "imageUrl": "https://images.unsplash.com/photo-1646143542229-8f8b9ad26747?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxkZWxpdmVyeSUyMGNvdXJpZXJ8ZW58MHx8fHwxNzY1Mzc0MDQ0fDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "delivery courier"
-    },
-    {
-      "id": "card-background",
-      "description": "An abstract pattern of red and blue neon lights, giving a futuristic feel.",
-      "imageUrl": "https://images.unsplash.com/photo-1550275994-cdc89cd1948f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxhYnN0cmFjdCUyMG5lb258ZW58MHx8fHwxNzY1MzYwMzY0fDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "abstract neon"
-    },
-    {
-      "id": "map-background",
-      "description": "A dark, stylized map of a city grid with street layout, suitable for a background.",
-      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuBe0iy6UqORTnM8KNOsFyRNU9hhI2w7zSughw0OVD39C1cC4d3C9ZOQ_0SXtTRDE3qgxte2XQbcy_jswEoOqykBVKWNdLXyde6lhB099XblII8-V5gKo2o_lBIs5_lyrdZvbobbcUU4d8Zu_X-4PmZYFwCNDzRz3HeFmEiY_HdqT47lmsI3rmf89j02LJWB6NJIongbqtS3tX6OEIBP6XCgfHGhDPDUmA2hwwm0TygF259Qv36FuBqMDjLfkbCTpbxhCBXOFngjvw",
-      "imageHint": "dark map"
-    },
-    {
-      "id": "driver-1",
-      "description": "A professional portrait of a smiling male driver.",
-      "imageUrl": "https://images.unsplash.com/photo-1531891437562-4301cf35b7e4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxtYWxlJTIwcG9ydHJhaXR8ZW58MHx8fHwxNzY1MzY5OTMzfDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "male portrait"
-    },
-    {
-      "id": "logistics-truck",
-      "description": "A large, modern white delivery truck driving on a highway at sunset.",
-      "imageUrl": "https://images.unsplash.com/photo-1665521032636-e8d2f6927053?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxkZWxpdmVyeSUyMHRydWNrfGVufDB8fHx8MTc2NTQwMzk1MXww&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "delivery truck"
-    },
-    {
-      "id": "logistics-car",
-      "description": "A white delivery car parked on a city street, ready for a pickup.",
-      "imageUrl": "https://images.unsplash.com/photo-1627019866926-b6030ff785fe?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxkZWxpdmVyeSUyMGNhcnxlbnwwfHx8fDE3NjU0NTI1ODl8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "delivery car"
-    },
-    {
-      "id": "logistics-bike",
-      "description": "A fast delivery person on a scooter navigating through city traffic.",
-      "imageUrl": "https://images.unsplash.com/photo-1762851452423-34e7cf452780?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxkZWxpdmVyeSUyMHNjb290ZXJ8ZW58MHx8fHwxNzY1NDUyNTg5fDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "delivery scooter"
-    },
-    {
-      "id": "partner-driver",
-      "description": "A friendly rideshare driver smiling from the driver's seat of a clean car.",
-      "imageUrl": "https://images.unsplash.com/photo-1699727268792-0515ef2cdfa8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxkcml2ZXIlMjBjYXJ8ZW58MHx8fHwxNzY1NDQ0MzEyfDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "driver car"
-    },
-    {
-      "id": "partner-vendor",
-      "description": "A professional chef meticulously plating a gourmet dish in a restaurant kitchen.",
-      "imageUrl": "https://images.unsplash.com/photo-1668270973870-bb22ba5d1381?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxjaGVmJTIwcmVzdGF1cmFudHxlbnwwfHx8fDE3NjU0NTI1ODl8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "chef restaurant"
-    },
-    {
-      "id": "driver-onboarding-hero",
-      "description": "Futuristic electric car driving through a neon city at night.",
-      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuBA_vc2XVdd5xo7ybQtLnCKaceGD-raqzaL3WIMp4Ey7AN04lpphOPAonAUQgHhToERQElhlL_3yaDq_KfrAZ1TMZilPVcL2vB4D7-q25s0aII5UZ2puLjuEj6a2eisCHUCxrhazfFjrbrE8poCgEQ_mhXhA5ZG5USa03MSmvQ1PRZHNjuTFrpbWy2Z6yn4OSyORSfC4KMM9CM07g92aN9Zh92NdkeQNoXc3vn_p7bKlX3WxKfZSCWVCfTxFII-qaKmDaJsio0l_g",
-      "imageHint": "electric car"
-    },
-    {
       "id": "driver-portrait",
-      "description": "Portrait of a smiling driver in a modern uniform",
-      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuAIiS6iJryqwGxkX1caMyvYWOXOkYS0dP-hUXwCvzTcO5sP1DVfLtR6m2TYX2cWNyL2Fu7U7rYdyzjtaqHmdsOrzRZzxHWX71hrB6-Tr1dYEuXoCg2GoGuLTVSUZhDtPApV6JJovx8jv5x3GE7jUcB-MJ8h9isr-yvpqkUNuEhihwacR_0LuLnBjXTY3nHjHEpaUNxG3Suw5zWI8nsccBeIXSJBHH38t0y0DK8dE6RyAfuAWGkAASirPlmGYtZDOZNXBC7TAQ2Ezg",
+      "description": "Portrait of a smiling professional driver in a modern uniform.",
+      "imageUrl": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=1000&auto=format&fit=crop",
       "imageHint": "driver portrait"
     },
     {
       "id": "vehicle-image-red",
-      "description": "Side view of a red Tesla Model 3",
-      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuDX9Kia57cL-j5Wzeqks_PFkHOT7JUyv01EAk0Eb-rq6fpEDI6VhcaPblZorckguBvZQPscd4skv6KsmFgUpc2u1N3LtgiCbpwvrmNe37762WMezleQFYJnxPmtuS2w5uMzPLu46IIO1RmzCokJgsdiZctqycQe4BQig1CqViQ3DXrE3lOPDpY5WzmojiBoyFvn_757Xvl8A4OsfHDf0V6lrPqBABTsPWbHUn-3a2uOlMdC1c-I0dH4BjMidRERgcicvXy1qDRnIA",
+      "description": "A sleek red electric sedan driving through a city.",
+      "imageUrl": "https://images.unsplash.com/photo-1560179707-f14e90ef3623?q=80&w=1000&auto=format&fit=crop",
       "imageHint": "red car"
     },
     {
-      "id": "item-1a",
-      "description": "A mouth-watering gourmet cheeseburger with lettuce, tomato, and a sesame seed bun.",
-      "imageUrl": "https://images.unsplash.com/photo-1619901282828-7cbde1c89884?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxjaGVlc2VidXJnZXJ8ZW58MHx8fHwxNzY1NDE1MzQ2fDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "cheeseburger"
+      "id": "map-background",
+      "description": "A dark, stylized map of a city grid.",
+      "imageUrl": "https://images.unsplash.com/photo-1569336415962-a4bd4f79c3f2?q=80&w=1000&auto=format&fit=crop",
+      "imageHint": "dark map"
     },
     {
-      "id": "item-1b",
-      "description": "A bowl of crispy golden fries seasoned with truffle oil and parmesan cheese.",
-      "imageUrl": "https://images.unsplash.com/photo-1619158411623-f6e5b94bef0e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHx0cnVmZmxlJTIwZnJpZXN8ZW58MHx8fHwxNzY1NDQ0NzA2fDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "truffle fries"
-    },
-    {
-      "id": "item-1c",
-      "description": "A decadent chocolate lava cake with a molten chocolate center, dusted with powdered sugar.",
-      "imageUrl": "https://images.unsplash.com/photo-1673551490243-f29547426841?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxsYXZhJTIwY2FrZXxlbnwwfHx8fDE3NjU0NTI1ODl8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "lava cake"
-    },
-    {
-      "id": "item-2a",
-      "description": "A healthy and colorful quinoa salad with fresh vegetables and a light vinaigrette.",
-      "imageUrl": "https://images.unsplash.com/photo-1623428187425-873f16e10554?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxxdWlub2ElMjBzYWxhZHxlbnwwfHx8fDE3NjUzOTE2OTd8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "quinoa salad"
-    },
-    {
-      "id": "item-2b",
-      "description": "A delicious plant-based Beyond Burger on a fluffy vegan bun with all the fixings.",
-      "imageUrl": "https://images.unsplash.com/photo-1629680871149-434f75071693?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8dmVnYW4lMjBidXJnZXJ8ZW58MHx8fHwxNzY1Mzg3MDg4fDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "vegan burger"
-    },
-    {
-      "id": "item-2c",
-      "description": "Perfectly toasted sourdough bread topped with creamy smashed avocado and seasonings.",
-      "imageUrl": "https://images.unsplash.com/photo-1650092194571-d3c1534562be?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxhdm9jYWRvJTIwdG9hc3R8ZW58MHx8fHwxNzY1NDE1MTIxfDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "avocado toast"
-    },
-    {
-      "id": "item-3a",
-      "description": "A classic Italian Margherita pizza with fresh mozzarella, tomatoes, and basil.",
-      "imageUrl": "https://images.unsplash.com/photo-1598023696416-0193a0bcd302?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxtYXJnaGVyaXRhJTIwcGl6emF8ZW58MHx8fHwxNzY1MzQyODcwfDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "margherita pizza"
-    },
-    {
-      "id": "item-3b",
-      "description": "A classic pepperoni pizza, generously topped with spicy pepperoni slices.",
-      "imageUrl": "https://images.unsplash.com/photo-1605478371310-a9f1e96b4ff4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxwZXBwZXJvbmklMjBwaXp6YXxlbnwwfHx8fDE3NjU0MTI4Njh8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "pepperoni pizza"
-    },
-    {
-      "id": "item-3c",
-      "description": "A serving of warm, buttery garlic knots fresh from the oven.",
-      "imageUrl": "https://images.unsplash.com/photo-1637057755212-e7d3798a74f5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxnYXJsaWMlMjBrbm90c3xlbnwwfHx8fDE3NjU0NTI1OTB8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "garlic knots"
-    },
-    {
-      "id": "item-4a",
-      "description": "A rich and savory bowl of Tonkotsu ramen with pork belly and a soft-boiled egg.",
-      "imageUrl": "https://images.unsplash.com/photo-1635379511574-bc167ca085c8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHx0b25rb3RzdSUyMHJhbWVufGVufDB8fHx8MTc2NTQ1MjU4OXww&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "tonkotsu ramen"
-    },
-    {
-      "id": "item-4b",
-      "description": "A bowl of spicy miso ramen with ground pork, corn, and green onions.",
-      "imageUrl": "https://images.unsplash.com/photo-1715755991417-12bd09e46f44?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxzcGljeSUyMHJhbWVufGVufDB8fHx8MTc2NTQ1MjU4OXww&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "spicy ramen"
-    },
-    {
-      "id": "item-4c",
-      "description": "A plate of perfectly pan-fried gyoza (pork dumplings) with a dipping sauce.",
-      "imageUrl": "https://images.unsplash.com/photo-1589047133481-02b4a5327d89?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxneW96YSUyMGR1bXBsaW5nc3xlbnwwfHx8fDE3NjU0NTI1ODl8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "gyoza dumplings"
-    },
-    {
-      "id": "item-5a",
-      "description": "A classic California roll sushi with crab, avocado, and cucumber, rolled in seaweed and rice.",
-      "imageUrl": "https://images.unsplash.com/photo-1660017542792-ad67b8eb745d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxjYWxpZm9ybmlhJTIwcm9sbHxlbnwwfHx8fDE3NjU0NTI1ODl8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "california roll"
-    },
-    {
-      "id": "item-5b",
-      "description": "A spicy tuna sushi roll with fresh tuna, spicy mayo, and a sprinkle of sesame seeds.",
-      "imageUrl": "https://images.unsplash.com/photo-1607247098729-accb1f156620?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8c3BpY3klMjB0dW5hfGVufDB8fHx8MTc2NTQ1MjU4OXww&ixlibrb-4.1.0&q=80&w=1080",
-      "imageHint": "spicy tuna"
-    },
-    {
-      "id": "item-5c",
-      "description": "A bowl of steamed and lightly salted edamame pods, a perfect appetizer.",
-      "imageUrl": "https://images.unsplash.com/photo-1602768201544-302a3bf80742?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxlZGFtYW1lfGVufDB8fHx8MTc2NTQ1MjU4OXww&ixlib.rb-4.1.0&q=80&w=1080",
-      "imageHint": "edamame"
-    },
-    {
-      "id": "item-6a",
-      "description": "Juicy, grilled carne asada tacos on corn tortillas with fresh salsa and cilantro.",
-      "imageUrl": "https://images.unsplash.com/photo-1650939959602-d8b3e9d50083?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxhc2FkYSUyMHRhY29zfGVufDB8fHx8MTc2NTQ1MjU4OXww&ixlib.rb-4.1.0&q=80&w=1080",
-      "imageHint": "asada tacos"
-    },
-    {
-      "id": "item-6b",
-      "description": "Flavorful al pastor tacos with marinated pork, pineapple, and onions.",
-      "imageUrl": "https://images.unsplash.com/photo-1700628651129-c9ee104c5240?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxhbCUyMHBhc3RvcnxlbnwwfHx8fDE3NjU0NTI1ODl8MA&ixlib.rb-4.1.0&q=80&w=1080",
-      "imageHint": "al pastor"
-    },
-    {
-      "id": "item-6c",
-      "description": "A large bowl of freshly made guacamole served with crispy tortilla chips.",
-      "imageUrl": "https://images.unsplash.com/photo-1761405378461-1bac87589693?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxndWFjYW1vbGUlMjBjaGlwc3xlbnwwfHx8fDE3NjU0NTI1OTB8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "guacamole chips"
-    },
-    {
-      "id": "vehicle-lyftgo",
-      "description": "A modern sedan for everyday rides.",
-      "imageUrl": "https://images.unsplash.com/photo-1648197295778-433b7bed847d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8c2VkYW4lMjBjYXJ8ZW58MHx8fHwxNzY1NDE1MzQ2fDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "sedan car"
-    },
-    {
-      "id": "vehicle-business",
-      "description": "A sleek, black executive car.",
-      "imageUrl": "https://images.unsplash.com/photo-1758384076382-21f6587e1048?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxleGVjdXRpdmUlMjBjYXJ8ZW58MHx8fHwxNzY1NDUzMjg0fDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "executive car"
-    },
-    {
-      "id": "vehicle-student",
-      "description": "A compact, economical car perfect for students.",
-      "imageUrl": "https://images.unsplash.com/photo-1705769943793-821f557c6942?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxjb21wYWN0JTIwY2FyfGVufDB8fHx8MTc2NTM1OTEwMXww&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "compact car"
-    },
-    {
-      "id": "vehicle-premium",
-      "description": "A luxury black SUV.",
-      "imageUrl": "https://images.unsplash.com/photo-1758217209786-95458c5d30a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxsdXh1cnklMjBzdXZ8ZW58MHx8fHwxNzY1MzU5ODU0fDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "luxury suv"
-    },
-    {
-      "id": "vehicle-speedster",
-      "description": "Futuristic red sports car floating.",
-      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuCWtf0t3O28l_di41PRYkzxS5z5BAUiXr4KBvx8bF4uRmMqGNB8NJxqSAj5apzOTtxbSIAuS7W5On6UEiRn3n4_1wvosur4PsAd1tB3xX51YkE2VcCSzN9zM4Dob4RkEjJJb-4MbcLHjHRFOqryObAvgk_mFahmVmn7yZjUkzhkTHOAeMjB49d4-trzyV7rvOcEQWlvhQJs6zekFowuh82NZHbepkAYivfGEAkKhq-A8qTcJLHcHFTO7mVM-2R7lkFk-AWhQlkZIg",
-      "imageHint": "futuristic car"
-    },
-    {
-      "id": "vehicle-ecopod",
-      "description": "White autonomous pod vehicle.",
-      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuA7GMwpV9ReElrykC0WePYRxmiHhVsSwqdXWfC_6gaRb1jRFP0QGj5OjFTFXvV-Zr5y1JWYVwZXfmvwk2X5-vrMtg1W4EMEcodF9uhXX3jmL57QL5O7oJB6yf7pq5_b78NDo-01SodVuHztnbOGg1XckDFmzYIhOELgPpge9Pmgrz-Q3TcwaHE7z1AWnM7GfRwD0vjFe5b7yzFJshMJl4BPvqGrNEiMDs0oBdNKOMFUQCDiJaQ1faOt0jEUZ2mdzgvh4YaJx-sLKQ",
-      "imageHint": "pod vehicle"
-    },
-    {
-      "id": "vehicle-cargo",
-      "description": "Large futuristic cargo van.",
-      "imageUrl": "https://lh3.googleusercontent.com/aida-public/AB6AXuAy2_juAeajT4RR_DOK53fNETF01oryDLx3l31o-SSYG9R2R_ghnqk3kc4fftlCx_Vz32Kc50XH4_sYiOQoV0Eh1byu39kaXfMg9luB9T3Nb16ltI8cHxNg_B1ImlNdRwqmolsd6QXsdgdETYsh9RhYA3hAVLT1A409JUfE3drn7Kkaq4I8TbJ_hgTHPlvBUzGPQ2i_GTaWAeD38c4hCyUbLERL7jA3NtKyxwoY30kZGZqCntZNd83DksZpdXn6hG_6t3Z1ae749Q",
-      "imageHint": "cargo van"
-    },
-    {
-      "id": "user-portrait",
-      "description": "A close-up portrait of a smiling person.",
-      "imageUrl": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=1964&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
-      "imageHint": "smiling person"
+      "id": "card-background",
+      "description": "Abstract neon red and black gradient.",
+      "imageUrl": "https://images.unsplash.com/photo-1550275994-cdc89cd1948f?q=80&w=1000&auto=format&fit=crop",
+      "imageHint": "neon background"
     }
   ]
 }

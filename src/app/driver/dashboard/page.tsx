@@ -1,14 +1,8 @@
 
 'use client';
-/**
- * Driver dashboard: uses canonical fields (status, lastSeen) and RTDB onDisconnect presence.
- * - starts RTDB presence when driver is present
- * - shows only public rides only when driver.status === 'online'
- * - uses transaction-safe acceptRide
- */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { query, collection, doc, runTransaction, serverTimestamp, getDoc } from 'firebase/firestore';
+import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
 import { getDatabase, ref, onChildAdded, off, remove, set } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
@@ -19,13 +13,9 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Bell, CheckCircle, Clock, DollarSign, MapPin, TrendingDown, TrendingUp, Users } from 'lucide-react';
+import { Bell, Star, Car, CheckCircle, Clock, TrendingUp, Receipt, UserPlus, AlertTriangle, Truck, ChevronRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
-
-
-const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
-const vehicleImageRed = PlaceHolderImages.find(p => p.id === 'vehicle-image-red');
 
 type DriverProfile = {
   id: string;
@@ -50,11 +40,8 @@ type Ride = {
     dropoffLocation: string;
     fare: number;
     userName?: string;
-    userPhoto?: string;
-    status: 'searching' | 'matched' | 'driver_arriving' | 'in_progress' | 'completed' | 'cancelled' | 'paid';
-    createdAt: {
-        toDate: () => Date;
-    };
+    status: string;
+    createdAt: any;
 };
 
 export default function DriverDashboardPage() {
@@ -75,7 +62,9 @@ export default function DriverDashboardPage() {
 
   const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
   
-  // Effect to manage presence connection based on driver's online status
+  const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
+  const vehicleImage = PlaceHolderImages.find(p => p.id === 'vehicle-image-red');
+
   useEffect(() => {
     if (!driver || !rtdb || !firestore || !user) return;
 
@@ -87,20 +76,14 @@ export default function DriverDashboardPage() {
       setPresenceStopper(null);
     }
     
-    // Cleanup on unmount
     return () => {
-      if (presenceStopper) {
-        presenceStopper();
-      }
+      if (presenceStopper) presenceStopper();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [driver?.isOnline, rtdb, firestore, user]);
 
-
-  // Effect to listen for new rides when online
   useEffect(() => {
     if (!rtdb || !driver?.isOnline) {
-      setAvailableRequests([]); // Clear requests when offline
+      setAvailableRequests([]);
       return;
     }
 
@@ -119,7 +102,6 @@ export default function DriverDashboardPage() {
   const handleStatusChange = (isOnline: boolean) => {
     if (!driverProfileRef) return;
     const availability = isOnline ? 'available' : 'offline';
-    // This write triggers the useDoc hook to update `driver`, which in turn triggers the presence useEffect
     runTransaction(firestore, async (tx) => {
       tx.update(driverProfileRef, { isOnline, availability, lastSeen: serverTimestamp() });
     }).then(() => {
@@ -138,7 +120,6 @@ export default function DriverDashboardPage() {
     const activeRideRtdbRef = ref(rtdb, `active_rides/${user.uid}/${ride.id}`);
     
     try {
-        // Optimistically move the ride in RTDB to make it unavailable to others
         await set(activeRideRtdbRef, ride);
         await remove(pendingRideRtdbRef);
 
@@ -166,18 +147,16 @@ export default function DriverDashboardPage() {
       
         setAvailableRequests(prev => prev.filter(r => r.id !== ride.id));
       
-        // After transaction succeeds, send notification to the user
         await sendRideAcceptedNotification({
             userId: ride.userId,
             rideId: ride.id,
             driverName: driver.firstName
         });
 
-        toast({ title: 'Ride accepted', description: 'You have been matched to the ride.' });
+        toast({ title: 'Ride accepted', description: 'Heading to pickup...' });
         router.push(`/driver/ride/${ride.id}`);
 
     } catch (err: any) {
-        // If Firestore transaction fails, roll back RTDB
         await set(pendingRideRtdbRef, ride);
         await remove(activeRideRtdbRef);
         console.error("Failed to accept ride:", err);
@@ -185,107 +164,173 @@ export default function DriverDashboardPage() {
     }
   }
 
-  
-  const currentRequest = useMemo(() => availableRequests.length > 0 ? availableRequests[0] : null, [availableRequests]);
-
   if (isUserLoading || isDriverLoading) return <LoadingSpinner />;
   
   if (driver?.currentJobId) {
       return (
-          <div className="flex flex-col items-center justify-center min-h-screen text-center p-4">
-              <p className="text-lg mb-4">You have an active ride.</p>
-              <Button onClick={() => router.push(`/driver/ride/${driver.currentJobId}`)}>View Active Ride</Button>
+          <div className="flex flex-col items-center justify-center min-h-screen text-center p-4 bg-background-dark text-white">
+              <Car className="size-16 text-primary mb-4 animate-bounce" />
+              <h2 className="text-2xl font-bold mb-2">Active Mission</h2>
+              <p className="text-gray-400 mb-6">You have an ongoing ride request.</p>
+              <Button onClick={() => router.push(`/driver/ride/${driver.currentJobId}`)} className="bg-primary hover:bg-red-600 px-8 py-6 text-lg font-bold rounded-xl shadow-lg shadow-primary/20">
+                  Return to Active Ride
+              </Button>
           </div>
       )
   }
 
+  const currentRequest = availableRequests[0] || null;
+
   return (
-    <div className="relative flex min-h-screen w-full flex-col pb-20">
-        <header className="sticky top-0 z-20 flex items-center bg-background-light dark:bg-background-dark p-4 pb-2 justify-between border-b border-surface-highlight/20 backdrop-blur-md bg-opacity-90 dark:bg-opacity-90">
+    <div className="relative flex min-h-screen w-full flex-col pb-20 bg-background-dark text-white font-display">
+        {/* Top App Bar */}
+        <div className="sticky top-0 z-50 flex items-center bg-background-dark/95 p-4 pb-2 justify-between border-b border-surface-highlight/20 backdrop-blur-md">
             <div className="flex items-center gap-3">
                 <div className="relative">
                     <Avatar className="size-10 border-2 border-primary">
-                        <AvatarImage src={driver?.photoUrl || driverPortrait?.imageUrl} />
+                        <AvatarImage src={driver?.photoUrl || driverPortrait?.imageUrl} data-ai-hint="driver portrait" />
                         <AvatarFallback>{driver?.firstName?.[0]}</AvatarFallback>
                     </Avatar>
-                    <div className="absolute bottom-0 right-0 size-3 bg-green-500 rounded-full border-2 border-background-dark"></div>
+                    <div className="absolute bottom-0 right-0 size-3 bg-green-500 rounded-full border-2 border-background-dark shadow-sm"></div>
                 </div>
                 <div className="flex flex-col">
                     <h2 className="text-lg font-bold leading-tight tracking-tight">Hello, {driver?.firstName || 'Driver'}</h2>
-                    <span className="text-xs text-white/60 font-medium">Pro Driver • {driver?.rating.toFixed(1) || 'N/A'} <span className="material-symbols-outlined text-yellow-500 text-[10px] align-middle">star</span></span>
+                    <span className="text-xs text-white/60 font-medium">Pro Driver • {driver?.rating?.toFixed(1) || '4.9'} <Star className="inline size-2.5 text-yellow-500 fill-current" /></span>
                 </div>
             </div>
             <div className="flex items-center justify-end">
                 <button className="flex items-center justify-center rounded-full size-10 bg-surface-highlight hover:bg-surface-highlight/80 transition-colors text-white relative">
-                    <Bell />
-                    <span className="absolute top-2 right-2 size-2 bg-primary rounded-full"></span>
+                    <Bell className="size-5" />
+                    <span className="absolute top-2 right-2.5 size-2 bg-primary rounded-full ring-2 ring-background-dark"></span>
                 </button>
             </div>
-        </header>
-        
+        </div>
+
+        {/* Status & Availability */}
         <div className="px-4 pt-4 pb-2">
-            <div className="flex flex-col gap-4 rounded-xl border border-surface-highlight bg-surface-dark p-5 shadow-lg relative overflow-hidden">
-                <div className="absolute -right-10 -top-10 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none"></div>
+            <div className="flex flex-col gap-4 rounded-xl border border-surface-highlight bg-surface-dark p-5 shadow-lg relative overflow-hidden group">
+                <div className="absolute -right-10 -top-10 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none group-hover:bg-primary/20 transition-all duration-500"></div>
                 <div className="flex items-center justify-between z-10">
                     <div className="flex flex-col gap-1">
                         <p className="text-white text-lg font-bold leading-tight">{driver?.isOnline ? 'You are Online' : 'You are Offline'}</p>
-                        <p className="text-white/60 text-sm font-normal">{driver?.isOnline ? 'Looking for rides nearby...' : 'Go online to receive requests.'}</p>
+                        <p className="text-white/60 text-sm font-normal">{driver?.isOnline ? 'Looking for missions nearby...' : 'Go online to receive requests.'}</p>
                     </div>
                     <Switch checked={driver?.isOnline || false} onCheckedChange={handleStatusChange} />
                 </div>
             </div>
         </div>
 
+        {/* Active Request Card */}
         {currentRequest ? (
-            <div className="px-4 py-2">
-                <h3 className="text-white/80 text-sm font-bold uppercase tracking-wider mb-3 ml-1">Current Request</h3>
-                <div className="rounded-xl bg-gradient-to-br from-surface-highlight to-surface-dark border border-surface-highlight/50 p-5 shadow-xl">
-                    <div className="flex justify-between items-start mb-4">
+            <div className="px-4 py-2 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <h3 className="text-white/80 text-xs font-bold uppercase tracking-widest mb-3 ml-1">Current Request</h3>
+                <div className="rounded-2xl bg-gradient-to-br from-surface-highlight to-surface-dark border border-surface-highlight/50 p-5 shadow-2xl relative overflow-hidden">
+                    <div className="absolute top-0 right-0 p-4 opacity-10">
+                        <Car className="size-20" />
+                    </div>
+                    <div className="flex justify-between items-start mb-4 relative z-10">
                         <div className="flex gap-3 items-center">
-                             <div className="bg-white/10 p-2 rounded-lg">
-                                <span className="material-symbols-outlined text-white">local_taxi</span>
+                            <div className="bg-primary/20 p-2 rounded-xl text-primary border border-primary/20">
+                                <Car className="size-6" />
                             </div>
                             <div>
-                                <p className="font-bold text-lg">LyftGo</p>
-                                <p className="text-xs text-white/50">4 min away</p>
+                                <p className="font-bold text-lg leading-none">LyftGo</p>
+                                <p className="text-xs text-white/50 mt-1.5 flex items-center gap-1"><Clock className="size-3"/> 4 min away</p>
                             </div>
                         </div>
                         <div className="text-right">
-                            <p className="text-2xl font-display font-bold text-white">₣{currentRequest.fare.toFixed(2)}</p>
-                            <p className="text-xs text-white/50">Est. Fare</p>
+                            <p className="text-2xl font-bold text-white tracking-tighter">₣{currentRequest.fare.toLocaleString()}</p>
+                            <p className="text-[10px] text-white/40 uppercase font-bold tracking-widest">Est. Revenue</p>
                         </div>
                     </div>
-                    <div className="space-y-4 relative">
-                        <div className="absolute left-[11px] top-3 bottom-8 w-0.5 bg-white/10 border-l border-dashed border-white/20 h-[40px]"></div>
-                        <div className="flex gap-3 items-center">
-                            <div className="size-6 rounded-full border-2 border-primary bg-transparent shrink-0"></div>
-                            <div className="flex-1">
-                                <p className="text-xs text-white/50">Pickup</p>
-                                <p className="font-medium text-sm truncate">{currentRequest.pickupLocation}</p>
+                    <div className="space-y-5 relative pl-2">
+                        <div className="absolute left-[15px] top-3 bottom-8 w-0.5 border-l-2 border-dashed border-white/10 h-[45px]"></div>
+                        <div className="flex gap-4 items-center relative z-10">
+                            <div className="size-3 rounded-full border-2 border-primary bg-background-dark shrink-0"></div>
+                            <div className="flex-1 min-w-0">
+                                <p className="text-[10px] text-white/40 uppercase font-bold tracking-wider">Pickup</p>
+                                <p className="font-medium text-sm truncate text-white/90">{currentRequest.pickupLocation}</p>
                             </div>
                         </div>
-                        <div className="flex gap-3 items-center">
-                            <div className="size-6 rounded-full bg-primary flex items-center justify-center shrink-0">
-                                <div className="size-2 bg-white rounded-full"></div>
-                            </div>
-                            <div className="flex-1">
-                                <p className="text-xs text-white/50">Dropoff</p>
-                                <p className="font-medium text-sm truncate">{currentRequest.dropoffLocation}</p>
+                        <div className="flex gap-4 items-center relative z-10">
+                            <div className="size-3 rounded-none rotate-45 bg-primary shrink-0"></div>
+                            <div className="flex-1 min-w-0">
+                                <p className="text-[10px] text-white/40 uppercase font-bold tracking-wider">Dropoff</p>
+                                <p className="font-medium text-sm truncate text-white/90">{currentRequest.dropoffLocation}</p>
                             </div>
                         </div>
                     </div>
-                    <div className="flex gap-3 mt-6">
-                        <Button variant="ghost" onClick={() => setAvailableRequests(prev => prev.slice(1))} className="flex-1 py-3 rounded-lg bg-white/5 text-white font-bold text-sm hover:bg-white/10 transition">Decline</Button>
-                        <Button onClick={() => acceptRide(currentRequest)} className="flex-[2] py-3 rounded-lg bg-primary text-white font-bold text-sm shadow-[0_0_15px_rgba(242,13,13,0.4)] hover:shadow-[0_0_20px_rgba(242,13,13,0.6)] transition">Accept Ride</Button>
+                    <div className="flex gap-3 mt-8 relative z-10">
+                        <Button variant="ghost" onClick={() => setAvailableRequests(prev => prev.slice(1))} className="flex-1 py-6 rounded-xl bg-white/5 text-white font-bold text-sm hover:bg-white/10 active:scale-95 transition-all">Decline</Button>
+                        <Button onClick={() => acceptRide(currentRequest)} className="flex-[2] py-6 rounded-xl bg-primary text-white font-bold text-sm shadow-xl shadow-primary/30 active:scale-[0.98] transition-all group">
+                            Accept Mission
+                            <ChevronRight className="size-4 group-hover:translate-x-1 transition-transform" />
+                        </Button>
                     </div>
                 </div>
             </div>
         ) : (
-             <div className="px-4 py-2 text-center text-white/40 mt-16">
-                <p>No new ride requests right now.</p>
+             <div className="px-4 py-12 text-center text-white/20 flex flex-col items-center justify-center">
+                <div className="size-16 rounded-full bg-white/5 flex items-center justify-center mb-4">
+                    <Car className="size-8 opacity-20" />
+                </div>
+                <p className="text-sm font-medium tracking-wide">Scanning for available missions...</p>
             </div>
         )}
 
+        {/* Stats Grid */}
+        <div className="px-4 py-4">
+            <h3 className="text-white/80 text-xs font-bold uppercase tracking-widest mb-4 ml-1">Performance</h3>
+            <div className="grid grid-cols-2 gap-3">
+                <div className="bg-surface-dark border border-white/5 rounded-2xl p-4 flex flex-col items-start gap-3 shadow-sm group hover:border-primary/30 transition-colors">
+                    <div className="bg-yellow-500/10 p-2 rounded-xl text-yellow-500 border border-yellow-500/20">
+                        <Star className="size-5 fill-current" />
+                    </div>
+                    <div>
+                        <p className="text-2xl font-bold text-white tracking-tighter">4.95</p>
+                        <p className="text-[10px] text-white/40 uppercase font-bold tracking-widest">Global Rating</p>
+                    </div>
+                </div>
+                <div className="bg-surface-dark border border-white/5 rounded-2xl p-4 flex flex-col items-start gap-3 shadow-sm group hover:border-primary/30 transition-colors">
+                    <div className="bg-green-500/10 p-2 rounded-xl text-green-500 border border-green-500/20">
+                        <CheckCircle className="size-5" />
+                    </div>
+                    <div>
+                        <p className="text-2xl font-bold text-white tracking-tighter">98%</p>
+                        <p className="text-[10px] text-white/40 uppercase font-bold tracking-widest">Acceptance</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {/* Management Menu */}
+        <div className="px-4 py-4 mb-4">
+            <h3 className="text-white/80 text-xs font-bold uppercase tracking-widest mb-4 ml-1">Management</h3>
+            <div className="flex flex-col gap-2">
+                <button className="flex items-center gap-4 p-4 rounded-2xl bg-surface-dark border border-white/5 hover:border-primary/30 transition-all w-full text-left group">
+                    <div className="relative size-12 shrink-0 rounded-xl overflow-hidden border border-white/10">
+                        <Avatar className="size-full rounded-none">
+                            <AvatarImage src={vehicleImage?.imageUrl} className="object-cover" data-ai-hint="red tesla" />
+                        </Avatar>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <p className="text-white font-bold text-sm">Tesla Model 3</p>
+                        <p className="text-white/40 text-[10px] font-bold uppercase tracking-wider mt-0.5">Red • {driver?.vehicleDetails?.licensePlate || 'EATA-99'}</p>
+                    </div>
+                    <ChevronRight className="size-5 text-white/20 group-hover:text-primary group-hover:translate-x-1 transition-all" />
+                </button>
+                <button className="flex items-center gap-4 p-4 rounded-2xl bg-surface-dark border border-white/5 hover:border-primary/30 transition-all w-full text-left group">
+                    <div className="size-12 shrink-0 rounded-xl bg-surface-highlight flex items-center justify-center text-white/60 border border-white/5">
+                        <Star className="size-6" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                        <p className="text-white font-bold text-sm">Profile Settings</p>
+                        <p className="text-white/40 text-[10px] font-bold uppercase tracking-wider mt-0.5">Personal info, Documents</p>
+                    </div>
+                    <ChevronRight className="size-5 text-white/20 group-hover:text-primary group-hover:translate-x-1 transition-all" />
+                </button>
+            </div>
+        </div>
     </div>
   );
 }
