@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
 import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { useFirebaseApp, useFirestore, useUser } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useAdmin } from './use-admin';
 
@@ -16,7 +15,7 @@ export const useFCM = () => {
   const firebaseApp = useFirebaseApp();
   const firestore = useFirestore();
   const { user } = useUser();
-  const { isAdmin } = useAdmin(); // Use the admin hook
+  const { isAdmin } = useAdmin();
 
   useEffect(() => {
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -39,18 +38,17 @@ export const useFCM = () => {
     const retrieveToken = async () => {
       const VAPID_KEY = process.env.NEXT_PUBLIC_FCM_VAPID_KEY;
 
-      if (!VAPID_KEY || VAPID_KEY === "...") {
-          console.error("VAPID key is missing from environment variables (NEXT_PUBLIC_FCM_VAPID_KEY). Push notifications will be disabled.");
+      if (!VAPID_KEY) {
+          console.warn("VAPID key is missing from environment variables (NEXT_PUBLIC_FCM_VAPID_KEY). Push notifications will be disabled.");
           setError("VAPID key is missing.");
           return;
       }
       
-      // Check for all requirements before proceeding
       if (typeof window !== 'undefined' && 
           firebaseApp && 
           firestore && 
           user &&
-          (await isSupported()) && // Ensure messaging is supported
+          (await isSupported()) &&
           'serviceWorker' in navigator)
       {
         try {
@@ -65,20 +63,22 @@ export const useFCM = () => {
             if (currentToken) {
               setFcmToken(currentToken);
 
-              // Determine user's role and save token accordingly
               let userDocRef;
               if (isAdmin) {
-                // For admins, we will save the token to their main user profile in the /users collection
                 userDocRef = doc(firestore, 'users', user.uid);
-              } else if (await isAgent(user.uid)) {
-                userDocRef = doc(firestore, 'agents', user.uid);
               } else {
-                userDocRef = doc(firestore, 'users', user.uid);
+                // Check if user is an agent
+                const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
+                if (agentDoc.exists()) {
+                    userDocRef = doc(firestore, 'agents', user.uid);
+                } else {
+                    userDocRef = doc(firestore, 'users', user.uid);
+                }
               }
 
-              // Update the document with the new FCM token
-              // This is a non-blocking write.
-              setDocumentNonBlocking(userDocRef, { fcmToken: currentToken }, { merge: true });
+              if (userDocRef) {
+                setDocumentNonBlocking(userDocRef, { fcmToken: currentToken }, { merge: true });
+              }
             } else {
               setError('No registration token available. Request permission to generate one.');
             }
@@ -89,18 +89,6 @@ export const useFCM = () => {
         }
       }
     };
-
-    // Helper to check if a user is an agent (avoids circular dependency with useAdmin)
-    const isAgent = async (uid: string) => {
-        if (!firestore) return false;
-        try {
-            const agentDoc = await getDoc(doc(firestore, 'agents', uid));
-            return agentDoc.exists();
-        } catch {
-            return false;
-        }
-    }
-
 
     retrieveToken();
 

@@ -1,34 +1,23 @@
-// This service worker file is intentionally left almost empty.
-// It's used by Firebase Cloud Messaging to handle background notifications.
+// Give the service worker access to Firebase Messaging.
+importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js');
 
-// When you build your project, Firebase's own service worker logic will be
-// automatically injected into a file named firebase-messaging-sw.js in your output directory.
-// This empty file serves as a placeholder to ensure that your build process
-// correctly includes the Firebase service worker.
-
-// You can add custom service worker logic here if needed, but for basic FCM
-// functionality, this is all that's required.
-
-self.addEventListener('install', function(event) {
-  console.log('FCM Service Worker installing.');
+// Initialize the Firebase app in the service worker.
+// This needs to match your project's messagingSenderId.
+firebase.initializeApp({
+  messagingSenderId: "36525718166"
 });
 
-self.addEventListener('activate', function(event) {
-  console.log('FCM Service Worker activating.');
-});
+const messaging = firebase.messaging();
 
-self.addEventListener('push', function(event) {
-  console.log('[FCM Service Worker] Push Received.');
-  console.log(`[FCM Service Worker] Push had this data: "${event.data.text()}"`);
+messaging.onBackgroundMessage((payload) => {
+  console.log('[firebase-messaging-sw.js] Received background message ', payload);
+  const notificationTitle = payload.notification.title || 'Eatalyft Update';
+  const notificationOptions = {
+    body: payload.notification.body || 'You have a new update.',
+    icon: 'https://picsum.photos/seed/eatalyft-192/192/192',
+    data: payload.data
+  };
 
-  if (event.data) {
-    const notificationData = event.data.json();
-    const title = notificationData.notification.title;
-    const options = {
-      body: notificationData.notification.body,
-      icon: '/logo-color.png' // Make sure you have an icon here
-    };
-    
-    event.waitUntil(self.registration.showNotification(title, options));
-  }
+  self.registration.showNotification(notificationTitle, notificationOptions);
 });
