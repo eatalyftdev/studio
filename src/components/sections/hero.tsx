@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from "react";
@@ -9,10 +8,10 @@ import { PlaceHolderImages } from "@/lib/placeholder-images";
 import Link from "next/link";
 import { Badge } from "../ui/badge";
 import { Input } from "../ui/input";
-import { Search } from "lucide-react";
+import { Search, ArrowRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { findParcelByTrackingId } from "@/ai/flows/track-parcel-flow";
-
+import { useUser } from "@/firebase";
 
 export default function HeroSection() {
   const heroImage = PlaceHolderImages.find((img) => img.id === "hero-background");
@@ -20,6 +19,7 @@ export default function HeroSection() {
   const [isSearching, setIsSearching] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
+  const { user, isUserLoading } = useUser();
 
   const handleTrackParcel = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,7 +51,7 @@ export default function HeroSection() {
   };
 
   return (
-    <section id="home" className="relative w-full min-h-screen flex items-center justify-center">
+    <section id="home" className="relative w-full min-h-screen flex items-center justify-center overflow-hidden">
       {heroImage && (
         <Image
           src={heroImage.imageUrl}
@@ -99,6 +99,36 @@ export default function HeroSection() {
             </div>
           </div>
         </form>
+
+        <div className="mt-12 flex flex-col items-center gap-6 animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-300">
+          {!isUserLoading && (
+            <>
+              {user ? (
+                <div className="flex flex-col items-center gap-4">
+                  <p className="text-white/80 text-sm font-medium tracking-wide">Welcome back, {user.displayName?.split(' ')[0]}</p>
+                  <Button asChild size="lg" className="rounded-full px-10 h-14 text-base font-bold shadow-2xl shadow-primary/40 group active:scale-95 transition-all">
+                    <Link href="/dashboard">
+                      Go to Dashboard
+                      <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
+                    </Link>
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-6">
+                  <p className="text-white/60 text-sm font-bold uppercase tracking-[0.2em]">Start your journey</p>
+                  <div className="flex flex-wrap justify-center gap-4">
+                    <Button asChild size="lg" className="rounded-full px-8 h-14 text-base font-bold shadow-xl shadow-primary/30 active:scale-95 transition-all">
+                      <Link href="/signup">Create Account</Link>
+                    </Button>
+                    <Button asChild variant="outline" size="lg" className="rounded-full px-8 h-14 text-base font-bold border-white/20 bg-white/5 text-white hover:bg-white/10 active:scale-95 transition-all backdrop-blur-md">
+                      <Link href="/login">Log In</Link>
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
 
       </div>
     </section>
