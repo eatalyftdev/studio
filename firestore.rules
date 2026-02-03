@@ -53,8 +53,9 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if request.auth.uid == userId;
-      allow update: if isOwner(userId) && request.resource.data.role == resource.data.role;
-      allow delete: if isAdmin();
+      // Prevent users from escalating their own role
+      allow update: if isOwner(userId) && !('role' in request.resource.data);
+      allow delete: if isOwner(userId) || isAdmin();
     }
     
     match /drivers/{driverId} {
@@ -79,7 +80,11 @@ service cloud.firestore {
     }
     
     match /restaurants/{restaurantId} {
-      allow get: if true;
+      allow read: if true;
+    }
+    
+    match /offers/{offerId} {
+      allow read: if true;
     }
     
     match /parcels/{parcelId} {
@@ -98,6 +103,7 @@ service cloud.firestore {
           && resource.data.status == 'requested'
           && resource.data.agentId == null
           && request.resource.data.agentId == request.auth.uid
+          && request.resource.data.publicToAgents == false
         )
         || (isOwner(resource.data.userId) && request.resource.data.status == 'cancelled');
     }
@@ -118,6 +124,7 @@ service cloud.firestore {
           && resource.data.status == 'searching'
           && resource.data.driverId == null
           && request.resource.data.driverId == request.auth.uid
+          && request.resource.data.publicToDrivers == false
           && request.resource.data.status == 'matched'
         ) ||
         (
@@ -129,14 +136,12 @@ service cloud.firestore {
     }
 
     match /wallets/{walletId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
-      allow write: if isAdmin();
+      allow read, write: if isOwner(walletId) || isAdmin();
     }
     
     match /transactions/{transactionId} {
-        allow read: if isAdmin() || isOwner(resource.data.userId) || isOwner(resource.data.driverId) || isOwner(resource.data.agentId);
-        allow create: if isSignedIn() && request.resource.data.status == 'pending' && isOwner(request.resource.data.userId);
-        allow update: if isAdmin();
+        allow read: if isAdmin() || isOwner(resource.data.userId);
+        allow create: if isSignedIn(); 
     }
 
     match /chats/{chatId} {
@@ -151,6 +156,15 @@ service cloud.firestore {
        SYSTEM & ADMIN RULES
     ===================================================== */
     
+    // Allow public read for maintenance and seo settings so app can initialize
+    match /system/settings/maintenance/main {
+      allow get: if true;
+    }
+
+    match /system/settings/seo/config {
+      allow get: if true;
+    }
+
     // Admins can read/write their own document in the /admins collection
     match /admins/{adminId} {
       allow read, write: if isOwner(adminId) || isAdmin();
