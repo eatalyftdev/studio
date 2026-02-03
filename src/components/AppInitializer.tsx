@@ -17,21 +17,17 @@ function PwaRedirect() {
   const firestore = useFirestore();
 
   useEffect(() => {
-    // If the app is installed (standalone) and user opens the root, 
-    // immediately jump to their specific dashboard based on their role.
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
     
     const handleRedirect = async () => {
         if (!isUserLoading && user && (pathname === '/' || pathname === '/login')) {
             if (!firestore) return;
 
-            // Priority 1: Admin
             if (isAdmin) {
                 router.replace('/admin/dashboard');
                 return;
             }
             
-            // Priority 2: Partners
             const roles = ['agents', 'drivers', 'vendors'];
             for (const role of roles) {
                 const docSnap = await getDoc(doc(firestore, role, user.uid));
@@ -42,7 +38,6 @@ function PwaRedirect() {
                 }
             }
 
-            // Priority 3: Standard User
             router.replace('/dashboard');
         }
     };
@@ -66,6 +61,7 @@ function PwaRedirect() {
 export default function AppInitializer({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
   const { isAdmin } = useAdmin();
+  const [themeLoaded, setThemeLoaded] = useState(false);
   
   const settingsRef = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -74,7 +70,18 @@ export default function AppInitializer({ children }: { children: React.ReactNode
 
   const { data: settings, isLoading } = useDoc(settingsRef);
 
-  if (isLoading) {
+  useEffect(() => {
+    // Apply theme on mount
+    const theme = localStorage.getItem('theme') || 'light';
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+    setThemeLoaded(true);
+  }, []);
+
+  if (isLoading || !themeLoaded) {
     return <LoadingSpinner />;
   }
 

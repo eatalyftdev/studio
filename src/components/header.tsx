@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -29,11 +28,10 @@ const navLinks = [
   { href: "/contact", label: "nav_contact" },
 ];
 
-function ThemeToggleButton() {
+export function ThemeToggleButton() {
   const [theme, setTheme] = useState('light');
 
   useEffect(() => {
-    // On mount, read the theme from localStorage or default to light
     const storedTheme = localStorage.getItem('theme') || 'light';
     setTheme(storedTheme);
     if (storedTheme === 'dark') {
@@ -55,7 +53,7 @@ function ThemeToggleButton() {
   };
 
   return (
-    <Button variant="ghost" size="icon" onClick={toggleTheme}>
+    <Button variant="ghost" size="icon" onClick={toggleTheme} className="rounded-full">
       <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
       <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
       <span className="sr-only">Toggle theme</span>
@@ -71,7 +69,7 @@ function LanguageToggleButton() {
   };
 
   return (
-    <Button variant="ghost" size="icon" onClick={toggleLanguage} className="w-auto px-2">
+    <Button variant="ghost" size="icon" onClick={toggleLanguage} className="w-auto px-2 rounded-full">
       <span className="text-sm font-semibold">{language === 'en' ? 'EN' : 'FR'}</span>
       <span className="sr-only">Toggle language</span>
     </Button>
@@ -119,13 +117,11 @@ export default function Header() {
                         setDashboardUrl('/dashboard');
                 }
             } else {
-                 // Fallback for users that might exist in other collections but not 'users'
-                 // This can be adapted based on your specific logic for partner-only signups
                  setDashboardUrl('/dashboard');
             }
         } catch (error) {
             console.error("Error checking user role:", error);
-            setDashboardUrl('/dashboard'); // Default to user dashboard on error
+            setDashboardUrl('/dashboard');
         }
     };
 
@@ -291,8 +287,14 @@ export default function Header() {
                             </Button>
                         </>
                         )}
-                    <ThemeToggleButton />
-                    <LanguageToggleButton />
+                    <div className="flex items-center justify-between mt-4">
+                        <span className="text-sm font-medium">Appearance</span>
+                        <ThemeToggleButton />
+                    </div>
+                    <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium">Language</span>
+                        <LanguageToggleButton />
+                    </div>
                 </div>
                 </div>
             </SheetContent>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser } from '@/firebase';
@@ -55,14 +54,13 @@ export default function DashboardPage() {
         };
 
         const roles = ['admins', 'agents', 'drivers', 'vendors'];
-        let userRole = 'user';
         let redirected = false;
 
         for (const role of roles) {
             const docRef = doc(firestore, role, user.uid);
             const docSnap = await getDoc(docRef);
             if (docSnap.exists()) {
-                userRole = role.slice(0, -1); // "admins" -> "admin"
+                const userRole = role.slice(0, -1);
                 router.replace(`/${userRole}/dashboard`);
                 redirected = true;
                 break;
@@ -70,14 +68,9 @@ export default function DashboardPage() {
         }
         
         if (!redirected) {
-          // If not redirected, it's a regular user
           if (!user.emailVerified && !user.providerData.some(p => p.providerId !== 'password')) {
               router.replace('/verify-email');
           } else {
-            // Only set theme and generate quote if we are sure it's a user staying on this page
-            document.documentElement.classList.add('dark');
-            localStorage.setItem('theme', 'dark');
-
             if (user.displayName) {
                 generateWelcomeQuote({ name: user.displayName.split(' ')[0] })
                     .then(output => setWelcomeQuote(output.quote))
@@ -93,13 +86,11 @@ export default function DashboardPage() {
   }, [user, isUserLoading, userError, router, firestore]);
 
 
-  // Show a loading spinner while the initial checks and redirects are happening.
   if (isUserLoading || isWalletLoading || isCheckingRole) {
     return <LoadingSpinner />;
   }
 
-  // This check prevents flashing the dashboard for users who will be redirected
-  if (!user || (user && firestore && !isCheckingRole && !isWalletLoading && !isUserLoading && doc(firestore, 'users', user.uid) === null)) {
+  if (!user) {
       return <LoadingSpinner />;
   }
 
