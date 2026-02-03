@@ -1,5 +1,3 @@
-
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -21,10 +19,6 @@ import {
   ArrowRight,
   LocateFixed,
   MapPin,
-  Car,
-  Search,
-  ChevronDown,
-  Layers,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -37,7 +31,6 @@ import { calculateRideFare } from '@/lib/fare';
 import { useBooking } from '@/hooks/useBooking';
 import { useGeolocation } from '@/hooks/use-geolocation';
 
-
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
   dropoffLocation: z.string().min(1, 'Dropoff location is required.'),
@@ -47,7 +40,7 @@ const formSchema = z.object({
 type RideFormValue = z.infer<typeof formSchema>;
 
 const VALID_PROMO_CODE = 'EATALYFT25';
-const PROMO_DISCOUNT_PERCENTAGE = 0.25; // 25%
+const PROMO_DISCOUNT_PERCENTAGE = 0.25;
 
 const paymentMethods = [
     { id: 'wallet', name: 'Wallet', icon: Wallet },
@@ -89,7 +82,6 @@ function RidePageContent() {
 
   const [pickupPosition, setPickupPosition] = useState<MarkerPosition>(null);
   const [dropoffPosition, setDropoffPosition] = useState<MarkerPosition>(null);
-  const [activeInput, setActiveInput] = useState<'pickup' | 'dropoff'>('dropoff');
 
   const mapRef = useRef<google.maps.Map | null>(null);
 
@@ -182,11 +174,6 @@ function RidePageContent() {
           const leg = result.routes[0].legs[0];
           setDistance(leg.distance?.text ?? '');
           setDuration(leg.duration?.text ?? '');
-        } else {
-             console.error("Directions failed:", status, {
-                pickupPosition,
-                dropoffPosition,
-              });
         }
       }
     );
@@ -434,7 +421,7 @@ function RidePageContent() {
                                 >
                                     <FormField control={form.control} name="pickupLocation" render={({ field }) => (
                                         <FormControl>
-                                            <Input onFocus={() => setActiveInput('pickup')} className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-black/40 h-12 placeholder:text-gray-500 px-4 text-sm font-medium" {...field} />
+                                            <Input onFocus={() => router.push('#')} className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-black/40 h-12 placeholder:text-gray-500 px-4 text-sm font-medium" {...field} />
                                         </FormControl>
                                     )} />
                                 </Autocomplete>
@@ -448,7 +435,7 @@ function RidePageContent() {
                                 >
                                     <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
                                         <FormControl>
-                                            <Input onFocus={() => setActiveInput('dropoff')} autoFocus className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-surface-dark h-12 placeholder:text-gray-500 px-4 text-sm font-medium" placeholder="Where to?" {...field} />
+                                            <Input autoFocus className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-surface-dark h-12 placeholder:text-gray-500 px-4 text-sm font-medium" placeholder="Where to?" {...field} />
                                         </FormControl>
                                     )} />
                                 </Autocomplete>
@@ -557,6 +544,3 @@ export default function RidePage() {
 
   return <RidePageContent />;
 }
-
-    
-

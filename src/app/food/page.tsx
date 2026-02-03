@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -41,7 +40,6 @@ import { useLoadScript } from '@react-google-maps/api';
 import { haversineDistance } from '@/lib/utils';
 import { useCart } from '@/context/cart-context';
 
-
 type Restaurant = {
   id: string;
   name: string;
@@ -53,9 +51,8 @@ type Restaurant = {
     latitude: number;
     longitude: number;
   };
-  distance?: number; // Add distance property
+  distance?: number;
 };
-
 
 const categories = [
   { label: 'Trending', icon: Flame },
@@ -101,7 +98,7 @@ function FoodPageContent() {
 
   const trendingQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'restaurants'), limit(5)); // Example logic for trending
+    return query(collection(firestore, 'restaurants'), limit(5));
   }, [firestore]);
 
   const { data: restaurants, isLoading: areRestaurantsLoading } =
@@ -117,18 +114,16 @@ function FoodPageContent() {
             const distance = haversineDistance(location, r.location);
             return { ...r, distance };
         }
-        return { ...r, distance: Infinity }; // Restaurants without location go to the end
+        return { ...r, distance: Infinity };
     });
 
     return restaurantsWithDistance.sort((a, b) => a.distance - b.distance);
 
   }, [restaurants, location]);
 
-
   if (isUserLoading || !user) {
     return <LoadingSpinner />;
   }
-
 
   return (
     <div className="flex min-h-screen flex-col bg-background pb-24">
@@ -202,8 +197,6 @@ function FoodPageContent() {
       </div>
 
       <main className="flex-1 space-y-8 px-4">
-        {/* Promo Banner could be here */}
-
         <section>
           <div className="mb-4 flex items-center justify-between">
             <h3 className="text-lg font-bold">Trending</h3>
@@ -375,4 +368,3 @@ export default function FoodPage() {
 
   return <FoodPageContent />;
 }
-

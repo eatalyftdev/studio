@@ -1,19 +1,17 @@
-
-
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
-import { ArrowLeft, History, Mail, Package, ShieldCheck, Search, MapPin, LocateFixed, Package2, Rocket, Bike,Zap, ArrowRight, ClipboardList } from 'lucide-react';
+import { ArrowLeft, History, Mail, Package, ShieldCheck, Search, MapPin, LocateFixed, Package2, Rocket, Bike,Zap, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
-import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer } from '@react-google-maps/api';
 import { useToast } from '@/hooks/use-toast';
 import { collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -40,7 +38,7 @@ const mapContainerStyle = {
 const mapOptions = {
     disableDefaultUI: true,
     zoomControl: false,
-    styles: [ // Dark mode styles
+    styles: [
         { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
         { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
         { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
@@ -227,16 +225,13 @@ function ParcelPageContent() {
             description: `Your parcel delivery has been requested. We are finding a courier now.`,
         });
         
-        // Mark that auto-assign is being attempted
         await updateDoc(newParcelRef, {
             'autoAssign.attempted': true,
             'autoAssign.attemptedAt': serverTimestamp(),
         });
 
-        // Trigger auto-assignment in the background
         autoAssignParcel({ parcelId: newParcelRef.id }).catch(error => {
             console.error("Auto-assignment failed to trigger:", error);
-            // Optionally, update the parcel doc to reflect the trigger failure
         });
         
         router.push(`/parcel/${newParcelRef.id}`);
@@ -272,7 +267,6 @@ function ParcelPageContent() {
       </header>
 
       <main className="flex-1 overflow-y-auto p-4 space-y-6 pb-40">
-        {/* Tracking Card */}
         <div className="bg-card rounded-xl p-4 border mt-28">
           <div className="flex items-center gap-3 mb-3">
             <ShieldCheck className="text-primary h-5 w-5" />
@@ -286,7 +280,6 @@ function ParcelPageContent() {
           </div>
         </div>
 
-        {/* Route Details */}
         <section>
           <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1">Route Details</h3>
           <div className="bg-card rounded-xl p-5 border relative overflow-hidden">
@@ -329,7 +322,6 @@ function ParcelPageContent() {
           </div>
         </section>
         
-        {/* Item Details */}
         <section>
           <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1">Item Details</h3>
           <div className="bg-card rounded-xl p-5 border space-y-4">
@@ -355,7 +347,6 @@ function ParcelPageContent() {
           </div>
         </section>
 
-        {/* Package Specs */}
         <section>
           <div className="flex justify-between items-end mb-3 px-1">
             <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Package Specs</h3>
@@ -392,7 +383,6 @@ function ParcelPageContent() {
           </div>
         </section>
         
-        {/* Delivery Speed */}
         <section>
             <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1">Delivery Speed</h3>
             <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 snap-x">
@@ -445,7 +435,6 @@ function ParcelPageContent() {
   );
 }
 
-const libraries: ('places')[] = ['places'];
 export default function ParcelPage() {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     const { isLoaded, loadError } = useLoadScript({
@@ -475,8 +464,3 @@ export default function ParcelPage() {
   
     return <ParcelPageContent />;
 }
-
-
-    
-
-    
