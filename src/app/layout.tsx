@@ -12,6 +12,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
+  viewportFit: 'cover',
 };
 
 export const metadata: Metadata = {
@@ -23,6 +24,15 @@ export const metadata: Metadata = {
   keywords: ['ride hailing cameroon', 'food delivery douala', 'parcel delivery africa', 'logistics management', 'eatalyft', 'smart mobility', 'on-demand services'],
   authors: [{ name: 'Eatalyft Technologies' }],
   metadataBase: new URL('https://eatalyft.cm'),
+  applicationName: 'Eatalyft',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Eatalyft',
+  },
+  formatDetection: {
+    telephone: false,
+  },
   alternates: {
     canonical: '/',
   },
@@ -73,7 +83,7 @@ export default function RootLayout({
         />
         <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
       </head>
-      <body className="font-body antialiased">
+      <body className="font-body antialiased bg-background-dark overflow-x-hidden min-h-screen">
         <FirebaseClientProvider>
           <LanguageProvider>
             <CartProvider>

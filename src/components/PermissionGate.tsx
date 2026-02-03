@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState }from 'react';
+import { useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -13,37 +13,23 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Camera, MapPin, Bell } from 'lucide-react';
 import { hasRequestedPermissions, setPermissionsRequested } from '@/lib/permissions-store';
-import { useFCM } from '@/hooks/useFCM'; // We still use this to get the token after permission is granted
+import { useFCM } from '@/hooks/useFCM';
 
 export default function PermissionGate({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
   const [showPermissionDialog, setShowPermissionDialog] = useState(false);
   
-  // This hook will now just attempt to get the token if permission is already granted.
-  // The request logic is handled here.
   useFCM();
 
   useEffect(() => {
-    // Only show the dialog if permissions have never been requested before.
+    // Only show the dialog if permissions have never been requested before in this browser/WebView
     if (!hasRequestedPermissions()) {
       setShowPermissionDialog(true);
-    } else {
-        // If already requested, we can try to re-activate non-intrusive ones silently
-        // or let features request them as needed. Geolocation is a good example.
-        if ('geolocation' in navigator && navigator.permissions) {
-             navigator.permissions.query({ name: 'geolocation' }).then(permissionStatus => {
-                if (permissionStatus.state === 'granted') {
-                    // It's already granted, we can trigger a location read if needed by the app
-                    navigator.geolocation.getCurrentPosition(() => {}, () => {});
-                }
-             });
-        }
     }
   }, []);
 
   const requestAllPermissions = async () => {
     setShowPermissionDialog(false);
-    // Mark that we've gone through the permission request flow once.
     setPermissionsRequested();
 
     // 1. Location
@@ -53,14 +39,14 @@ export default function PermissionGate({ children }: { children: React.ReactNode
           () => {
              toast({
               title: 'Location Enabled',
-              description: 'Location services are active.',
+              description: 'We can now find the best services near you.',
             });
           }, 
           () => { 
             toast({
               variant: 'destructive',
               title: 'Location Access Denied',
-              description: 'Please enable location permissions in your browser settings for a better experience.',
+              description: 'You can still use the app, but manual address entry will be required.',
             });
           }
         );
@@ -75,69 +61,49 @@ export default function PermissionGate({ children }: { children: React.ReactNode
         const permission = await Notification.requestPermission();
         if (permission === 'granted') {
            toast({
-              title: 'Notifications Enabled',
-              description: 'You will now receive updates.',
+              title: 'Notifications Active',
+              description: 'You will receive real-time updates on your trips and orders.',
             });
-            // The useFCM hook will pick this up and get the token.
-        } else if (permission === 'denied') {
-          toast({
-            variant: 'destructive',
-            title: 'Notification Access Denied',
-            description: 'Please enable notifications to stay updated.',
-          });
         }
       }
     } catch (error) {
         console.error('Error requesting notifications:', error);
     }
-
-    // 3. Camera (Optional, good to prime the user but not essential on startup)
-    // We can let features that need the camera request it on-demand.
-    // This avoids asking for too much upfront.
   };
 
   return (
     <>
       <AlertDialog open={showPermissionDialog} onOpenChange={setShowPermissionDialog}>
-        <AlertDialogContent>
+        <AlertDialogContent className="bg-background-dark border-card-border max-w-[90vw] rounded-2xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>Enhance Your Eatalyft Experience</AlertDialogTitle>
-            <AlertDialogDescription>
-             To provide the best service, Eatalyft works best with the following permissions:
+            <AlertDialogTitle className="text-white text-2xl font-bold tracking-tight">Unlock Full Experience</AlertDialogTitle>
+            <AlertDialogDescription className="text-[#cb9090] font-medium">
+             Eatalyft works best when we can communicate with you and know your location.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-4 py-4">
-            <div className="flex items-start gap-4">
+            <div className="flex items-start gap-4 bg-surface-dark p-4 rounded-xl border border-white/5">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <MapPin />
+                <MapPin className="h-6 w-6" />
               </div>
-              <div>
-                <h4 className="font-semibold">Location</h4>
-                <p className="text-sm text-muted-foreground">Find nearby services, drivers, and restaurants.</p>
+              <div className="flex-1">
+                <h4 className="font-bold text-white text-sm">Real-time Logistics</h4>
+                <p className="text-xs text-white/50 leading-relaxed">Required for ride-matching and accurate delivery tracking.</p>
               </div>
             </div>
-            <div className="flex items-start gap-4">
+            <div className="flex items-start gap-4 bg-surface-dark p-4 rounded-xl border border-white/5">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Bell />
+                <Bell className="h-6 w-6" />
               </div>
-              <div>
-                <h4 className="font-semibold">Notifications</h4>
-                <p className="text-sm text-muted-foreground">Get real-time updates on your rides and orders.</p>
-              </div>
-            </div>
-             <div className="flex items-start gap-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Camera />
-              </div>
-              <div>
-                <h4 className="font-semibold">Camera (Optional)</h4>
-                <p className="text-sm text-muted-foreground">To scan QR codes and update your profile picture.</p>
+              <div className="flex-1">
+                <h4 className="font-bold text-white text-sm">Instant Alerts</h4>
+                <p className="text-xs text-white/50 leading-relaxed">Get pings when your driver arrives or your food is ready.</p>
               </div>
             </div>
           </div>
           <AlertDialogFooter>
-            <AlertDialogAction onClick={requestAllPermissions} className="w-full">
-              Allow Access
+            <AlertDialogAction onClick={requestAllPermissions} className="w-full h-12 bg-primary hover:bg-red-600 font-bold uppercase tracking-widest text-sm shadow-lg shadow-primary/20">
+              Enable Smart Services
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

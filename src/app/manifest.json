@@ -6,6 +6,8 @@
   "display": "standalone",
   "background_color": "#221010",
   "theme_color": "#f20d0d",
+  "orientation": "portrait",
+  "scope": "/",
   "icons": [
     {
       "src": "/favicon.ico",
@@ -23,6 +25,18 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Book a Ride",
+      "url": "/ride",
+      "icons": [{ "src": "/icons/ride-shortcut.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "Order Food",
+      "url": "/food",
+      "icons": [{ "src": "/icons/food-shortcut.png", "sizes": "96x96" }]
     }
   ]
 }

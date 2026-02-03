@@ -7,6 +7,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
 import MaintenancePage from '@/app/maintenance/page';
 import LoadingSpinner from '@/components/loading-spinner';
+import InstallPrompt from '@/components/InstallPrompt';
 
 function PwaRedirect() {
   const { user, isUserLoading } = useUser();
@@ -16,37 +17,48 @@ function PwaRedirect() {
   const firestore = useFirestore();
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.matchMedia('(display-mode: standalone)').matches) {
-        const handleRedirect = async () => {
-            if (!isUserLoading && user && pathname === '/') {
-                if (!firestore) return;
+    // If the app is installed (standalone) and user opens the root, 
+    // immediately jump to their specific dashboard based on their role.
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
+    
+    const handleRedirect = async () => {
+        if (!isUserLoading && user && (pathname === '/' || pathname === '/login')) {
+            if (!firestore) return;
 
-                if (isAdmin) {
-                    router.replace('/admin/dashboard');
-                    return;
-                }
-                
-                const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
-                if (agentDoc.exists()) {
-                    router.replace('/agent/dashboard');
-                    return;
-                }
-                const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
-                if (driverDoc.exists()) {
-                    router.replace('/driver/dashboard');
-                    return;
-                }
-                const vendorDoc = await getDoc(doc(firestore, 'vendors', user.uid));
-                if (vendorDoc.exists()) {
-                    router.replace('/vendor/dashboard');
-                    return;
-                }
-                router.replace('/dashboard');
+            // Priority 1: Admin
+            if (isAdmin) {
+                router.replace('/admin/dashboard');
+                return;
             }
-        };
+            
+            // Priority 2: Partners
+            const roles = ['agents', 'drivers', 'vendors'];
+            for (const role of roles) {
+                const docSnap = await getDoc(doc(firestore, role, user.uid));
+                if (docSnap.exists()) {
+                    const dashboardPath = `/${role.slice(0, -1)}/dashboard`;
+                    router.replace(dashboardPath);
+                    return;
+                }
+            }
+
+            // Priority 3: Standard User
+            router.replace('/dashboard');
+        }
+    };
+
+    if (isStandalone || localStorage.getItem('eatalyft_logged_in') === 'true') {
         handleRedirect();
     }
   }, [user, isUserLoading, router, pathname, firestore, isAdmin]);
+
+  useEffect(() => {
+    if (user) {
+        localStorage.setItem('eatalyft_logged_in', 'true');
+    } else if (!isUserLoading) {
+        localStorage.removeItem('eatalyft_logged_in');
+    }
+  }, [user, isUserLoading]);
 
   return null;
 }
@@ -73,6 +85,7 @@ export default function AppInitializer({ children }: { children: React.ReactNode
   return (
     <>
       <PwaRedirect />
+      <InstallPrompt />
       {children}
     </>
   );
