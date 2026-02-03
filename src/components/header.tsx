@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, User as UserIcon, LogOut, Sun, Moon } from "lucide-react";
+import { Menu, User as UserIcon, LogOut, Sun, Moon, Globe } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUser, useAuth, useFirestore } from "@/firebase";
 import { signOut } from "firebase/auth";
@@ -53,7 +53,7 @@ export function ThemeToggleButton() {
   };
 
   return (
-    <Button variant="ghost" size="icon" onClick={toggleTheme} className="rounded-full">
+    <Button variant="ghost" size="icon" onClick={toggleTheme} className="rounded-full hover:bg-accent hover:text-accent-foreground">
       <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
       <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
       <span className="sr-only">Toggle theme</span>
@@ -69,8 +69,9 @@ function LanguageToggleButton() {
   };
 
   return (
-    <Button variant="ghost" size="icon" onClick={toggleLanguage} className="w-auto px-2 rounded-full">
-      <span className="text-sm font-semibold">{language === 'en' ? 'EN' : 'FR'}</span>
+    <Button variant="ghost" size="sm" onClick={toggleLanguage} className="gap-2 rounded-full px-3 hover:bg-accent">
+      <Globe className="h-4 w-4" />
+      <span className="text-xs font-bold tracking-widest">{language === 'en' ? 'EN' : 'FR'}</span>
       <span className="sr-only">Toggle language</span>
     </Button>
   );
@@ -158,144 +159,148 @@ export default function Header() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-50 w-full transition-all duration-300",
-        isScrolled ? "bg-background/80 backdrop-blur-sm shadow-md" : "bg-transparent"
+        "fixed top-0 left-0 right-0 z-50 w-full transition-all duration-500",
+        isScrolled 
+          ? "bg-background/80 backdrop-blur-lg border-b border-border shadow-sm py-2" 
+          : "bg-transparent py-4"
       )}
     >
-      <div className="container mx-auto flex h-20 items-center justify-between px-4 md:px-6">
+      <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
         <Link href="/#home" className="flex items-center gap-2 group" prefetch={false}>
-          <span className="text-2xl font-bold font-headline text-foreground transition-colors duration-300 group-hover:text-primary">
-            Eatalyft
+          <span className="text-2xl font-extrabold font-headline text-foreground tracking-tighter transition-all duration-300 group-hover:text-primary group-hover:scale-105">
+            EATALYFT
           </span>
         </Link>
-        <nav className="hidden items-center gap-6 md:flex">
+        
+        <nav className="hidden items-center gap-1 md:flex">
           {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className="text-sm font-medium transition-colors hover:text-primary relative group"
+              className="text-sm font-bold uppercase tracking-widest px-4 py-2 rounded-full transition-all hover:bg-accent hover:text-primary relative group"
               prefetch={false}
             >
               {t(link.label)}
-              <span className="absolute bottom-0 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full"></span>
+              <span className="absolute bottom-2 left-1/2 -translate-x-1/2 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-4"></span>
             </Link>
           ))}
         </nav>
-        <div className="hidden items-center gap-2 md:flex">
-           <ThemeToggleButton />
-           <LanguageToggleButton />
+
+        <div className="hidden items-center gap-3 md:flex">
+           <div className="flex items-center gap-1 bg-secondary/50 p-1 rounded-full border border-border/50">
+             <LanguageToggleButton />
+             <div className="w-[1px] h-4 bg-border/50"></div>
+             <ThemeToggleButton />
+           </div>
+
           {isUserLoading ? null : user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-10 w-10 rounded-full">
-                  <Avatar className="h-10 w-10">
+                <Button variant="ghost" className="relative h-10 w-10 rounded-full border-2 border-primary/20 p-0.5 overflow-hidden hover:border-primary transition-all">
+                  <Avatar className="h-full w-full">
                     <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? 'User'} />
-                    <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
+                    <AvatarFallback className="bg-primary text-white font-bold">{getInitials(user.displayName)}</AvatarFallback>
                   </Avatar>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56" align="end" forceMount>
+              <DropdownMenuContent className="w-64 mt-2" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">{user.displayName || 'User'}</p>
-                    <p className="text-xs leading-none text-muted-foreground">
+                    <p className="text-sm font-bold leading-none">{user.displayName || 'User'}</p>
+                    <p className="text-xs leading-none text-muted-foreground truncate">
                       {user.email}
                     </p>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild disabled={!dashboardUrl}>
+                <DropdownMenuItem asChild disabled={!dashboardUrl} className="cursor-pointer">
                   <Link href={dashboardUrl || '#'}>
                     <UserIcon className="mr-2 h-4 w-4" />
-                    <span>{t('dashboard')}</span>
+                    <span className="font-medium">{t('dashboard')}</span>
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleLogout}>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-destructive focus:text-destructive">
                   <LogOut className="mr-2 h-4 w-4" />
-                  <span>{t('logout')}</span>
+                  <span className="font-medium">{t('logout')}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <>
-              <Button variant="ghost" asChild>
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" className="font-bold uppercase tracking-widest text-xs h-10 px-5 rounded-full" asChild>
                 <Link href="/login">{t('login')}</Link>
               </Button>
-              <Button asChild>
+              <Button className="font-bold uppercase tracking-widest text-xs h-10 px-6 rounded-full shadow-lg shadow-primary/20" asChild>
                 <Link href="/signup">{t('signup')}</Link>
               </Button>
-            </>
+            </div>
           )}
         </div>
+
         {isClient && (
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger asChild>
-                <Button variant="outline" size="icon" className="md:hidden">
-                <Menu className="h-6 w-6" />
+                <Button variant="outline" size="icon" className="md:hidden rounded-full border-border/50 bg-background/50">
+                <Menu className="h-5 w-5" />
                 <span className="sr-only">Toggle navigation menu</span>
                 </Button>
             </SheetTrigger>
-            <SheetContent side="right">
-                <SheetHeader className="sr-only">
-                  <SheetTitle>Mobile Menu</SheetTitle>
-                  <SheetDescription>
-                    Navigate through the Eatalyft website.
+            <SheetContent side="right" className="w-[300px] border-l border-border/50 bg-background flex flex-col p-0">
+                <SheetHeader className="p-6 border-b border-border/10">
+                  <SheetTitle className="text-left font-black tracking-tighter text-2xl text-primary">EATALYFT</SheetTitle>
+                  <SheetDescription className="text-left text-xs font-medium uppercase tracking-widest opacity-60">
+                    Smart Mobility ecosystem
                   </SheetDescription>
                 </SheetHeader>
-                <div className="flex flex-col gap-6 p-6 h-full">
-                <Link
-                    href="/#home"
-                    className="flex items-center gap-2"
-                    prefetch={false}
-                    onClick={() => setMobileMenuOpen(false)}
-                >
-                    <span className="text-2xl font-bold font-headline">
-                    Eatalyft
-                    </span>
-                </Link>
-                <nav className="flex flex-col gap-4">
-                    {navLinks.map((link) => (
-                    <Link
-                        key={link.href}
-                        href={link.href}
-                        className="text-lg font-medium transition-colors hover:text-primary"
-                        onClick={() => setMobileMenuOpen(false)}
-                        prefetch={false}
-                    >
-                        {t(link.label)}
-                    </Link>
-                    ))}
-                </nav>
-                <div className="flex flex-col gap-4 border-t pt-6 mt-auto">
+                
+                <div className="flex-1 overflow-y-auto py-6">
+                  <nav className="flex flex-col px-2">
+                      {navLinks.map((link) => (
+                      <Link
+                          key={link.href}
+                          href={link.href}
+                          className="flex items-center h-14 px-4 rounded-xl text-lg font-bold transition-all hover:bg-accent hover:text-primary active:scale-95"
+                          onClick={() => setMobileMenuOpen(false)}
+                          prefetch={false}
+                      >
+                          {t(link.label)}
+                      </Link>
+                      ))}
+                  </nav>
+                </div>
+
+                <div className="p-6 border-t border-border/10 bg-secondary/20 space-y-6">
+                    <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold uppercase tracking-widest opacity-60">Preferences</span>
+                        <div className="flex items-center gap-2">
+                          <LanguageToggleButton />
+                          <ThemeToggleButton />
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col gap-3">
                         {user ? (
                         <>
-                            <Button variant="outline" asChild onClick={() => setMobileMenuOpen(false)} disabled={!dashboardUrl}>
+                            <Button className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm" asChild onClick={() => setMobileMenuOpen(false)} disabled={!dashboardUrl}>
                                 <Link href={dashboardUrl || '#'}>{t('go_to_dashboard')}</Link>
                             </Button>
-                            <Button variant="destructive" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>
+                            <Button variant="ghost" className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm text-destructive" onClick={() => { handleLogout(); setMobileMenuOpen(false); }}>
                                 <LogOut className="mr-2 h-4 w-4" />
                                 {t('logout')}
                             </Button>
                         </>
                         ) : (
                         <>
-                            <Button variant="outline" asChild onClick={() => setMobileMenuOpen(false)}>
+                            <Button variant="outline" className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm" asChild onClick={() => setMobileMenuOpen(false)}>
                                 <Link href="/login">{t('login')}</Link>
                             </Button>
-                            <Button asChild onClick={() => setMobileMenuOpen(false)}>
+                            <Button className="w-full h-12 rounded-xl font-bold uppercase tracking-widest text-sm shadow-lg shadow-primary/20" asChild onClick={() => setMobileMenuOpen(false)}>
                                 <Link href="/signup">{t('signup')}</Link>
                             </Button>
                         </>
                         )}
-                    <div className="flex items-center justify-between mt-4">
-                        <span className="text-sm font-medium">Appearance</span>
-                        <ThemeToggleButton />
                     </div>
-                    <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium">Language</span>
-                        <LanguageToggleButton />
-                    </div>
-                </div>
                 </div>
             </SheetContent>
             </Sheet>
