@@ -4,7 +4,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      allow: '/',
+      allow: ['/', '/services', '/food', '/ride', '/parcel', '/contact', '/track', '/terms', '/privacy'],
       disallow: [
         '/admin/',
         '/agent/',
@@ -12,7 +12,10 @@ export default function robots(): MetadataRoute.Robots {
         '/vendor/',
         '/dashboard/',
         '/profile/',
+        '/chat/',
         '/api/',
+        '/checkout/',
+        '/verify-email'
       ],
     },
     sitemap: 'https://eatalyft.cm/sitemap.xml',

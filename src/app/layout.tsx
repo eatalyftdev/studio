@@ -7,7 +7,7 @@ import { CartProvider } from '@/context/cart-context';
 import AppInitializer from '@/components/AppInitializer';
 
 export const viewport: Viewport = {
-  themeColor: '#180a0a',
+  themeColor: '#221010',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -51,7 +51,9 @@ export const metadata: Metadata = {
   },
   manifest: '/manifest.json',
   icons: {
-    apple: '/icons/icon-192x192.png',
+    icon: '/favicon.ico',
+    shortcut: '/favicon.ico',
+    apple: '/icons/apple-touch-icon.png',
   },
 };
 

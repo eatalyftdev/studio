@@ -1,19 +1,18 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 20 14.3% 4.1%; /* background-dark */
-    --foreground: 0 0% 98%; /* White text */
-    --card: 0 40% 10%; /* surface-darker */
+    --background: 0 36% 10%; /* #221010 */
+    --foreground: 0 0% 98%; 
+    --card: 0 43% 12%; /* #2d1b1b */
     --card-foreground: 0 0% 98%;
-    --popover: 20 14.3% 4.1%;
+    --popover: 0 36% 10%;
     --popover-foreground: 0 0% 98%;
     --primary: 0 89% 49%; /* #f20d0d */
     --primary-foreground: 0 0% 100%;
-    --secondary: 0 40% 15%; /* surface-dark */
+    --secondary: 0 40% 15%; 
     --secondary-foreground: 0 0% 98%;
     --muted: 0 40% 15%;
     --muted-foreground: 0 0% 63.9%;
@@ -28,7 +27,7 @@
   }
 
   .light {
-    --background: 0 0% 97.3%; /* background-light */
+    --background: 0 0% 97.3%;
     --foreground: 20 14.3% 4.1%;
     --card: 0 0% 100%;
     --card-foreground: 20 14.3% 4.1%;
@@ -53,26 +52,26 @@
   }
 
   .dark {
-    --background: 0 0% 7.1%;
+    --background: 0 36% 10%;
     --foreground: 0 0% 98%;
-    --card: hsl(0, 0%, 11.0%);
+    --card: 0 43% 12%;
     --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
+    --popover: 0 36% 10%;
     --popover-foreground: 0 0% 98%;
     --primary: 0 89% 49%;
     --primary-foreground: 0 0% 100%;
-    --secondary: hsl(0, 0%, 13.7%);
+    --secondary: 0 40% 15%;
     --secondary-foreground: 0 0% 98%;
-    --muted: hsl(0, 0%, 13.7%);
+    --muted: 0 40% 15%;
     --muted-foreground: 0 0% 63.9%;
-    --accent: hsl(0, 0%, 13.7%);
+    --accent: 0 40% 15%;
     --accent-foreground: 0 0% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: hsl(0, 0%, 14.9%);
-    --input: hsl(0, 0%, 14.9%);
+    --border: 0 0% 14.9%;
+    --input: 0 0% 14.9%;
     --ring: 0 72.2% 50.6%;
-    --card-dark: hsl(0, 43%, 12%);
+    --card-dark: 0 43% 12%;
     --card-border: #492222;
   }
 }
@@ -88,13 +87,13 @@
 
 @layer utilities {
     .glass-panel {
-      background: rgba(30, 30, 30, 0.85);
+      background: rgba(34, 16, 16, 0.85);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
     }
     .map-overlay-gradient {
-        background: linear-gradient(to bottom, rgba(18,18,18,0.8) 0%, rgba(18,18,18,0) 20%, rgba(18,18,18,0) 80%, rgba(18,18,18,1) 100%);
+        background: linear-gradient(to bottom, rgba(34,16,16,0.8) 0%, rgba(34,16,16,0) 20%, rgba(34,16,16,0) 80%, rgba(34,16,16,1) 100%);
     }
     .glow-bg {
       background: radial-gradient(circle at 50% 100%, rgba(242, 13, 13, 0.15), transparent 60%);
