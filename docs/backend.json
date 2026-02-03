@@ -333,6 +333,19 @@
         "ownerId"
       ]
     },
+    "SeoSettings": {
+      "title": "SEO Settings",
+      "description": "Configuration for search engine optimization and social sharing.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "keywords": { "type": "string" },
+        "ogImage": { "type": "string", "format": "uri" },
+        "twitterHandle": { "type": "string" }
+      },
+      "required": ["title", "description"]
+    },
     "Restaurant": {
       "title": "Restaurant",
       "description": "Represents the public-facing profile of a restaurant.",
@@ -1376,6 +1389,12 @@
       },
       "description": "Stores global system settings like default fees."
     },
+    "/system/settings/seo/config": {
+      "schema": {
+        "$ref": "#/entities/SeoSettings"
+      },
+      "description": "Global SEO configuration managed by admins."
+    },
     "/settings/menu_categories": {
       "schema": {
         "type": "object",
@@ -1412,5 +1431,3 @@
     }
   }
 }
-
-    
