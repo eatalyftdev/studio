@@ -17,6 +17,26 @@
     },
     {
       "collectionGroup": "rides",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "food_orders",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rides",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -46,5 +66,3 @@
   ],
   "fieldOverrides": []
 }
-
-    
