@@ -9,12 +9,12 @@ import * as z from 'zod';
 import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, FacebookAuthProvider, OAuthProvider, User } from 'firebase/auth';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { AuthForm } from '@/components/auth-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Mail, ArrowRight } from 'lucide-react';
+import { Mail, ArrowRight, Lock } from 'lucide-react';
 import Link from 'next/link';
 
 const formSchema = z.object({
@@ -48,7 +48,6 @@ export default function LoginPage() {
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
 
-    // Check for role in dedicated collections first
     const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
     if (adminDoc.exists()) {
         router.replace('/admin/dashboard');
@@ -70,13 +69,11 @@ export default function LoginPage() {
         return;
     }
     
-    // Check email verification for regular users
     if (!user.providerData.some(p => p.providerId !== 'password') && !user.emailVerified) {
         router.replace('/verify-email');
         return;
     }
 
-    // Default to user dashboard if no specific role is found
     router.replace('/dashboard');
   };
 
@@ -129,22 +126,17 @@ export default function LoginPage() {
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
     if (!auth) {
-        toast({
-            variant: 'destructive',
-            title: 'Auth service not available',
-            description: 'Please try again later.',
-        });
+        toast({ variant: 'destructive', title: 'Auth Error', description: 'Service unavailable.' });
         setLoading(false);
         return;
     }
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
-      // Let the useEffect handle the redirect
+      await signInWithEmailAndPassword(auth, data.email, data.password);
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Login Failed',
-        description: error.message || 'An unexpected error occurred. Please try again.',
+        description: error.message,
       });
     } finally {
       setLoading(false);
@@ -156,32 +148,9 @@ export default function LoginPage() {
     try {
       const result = await signInWithPopup(auth, provider);
       await saveUserToFirestore(result.user);
-      // Let the useEffect handle the redirect
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Sign-In Failed',
-        description: error.message || 'Could not sign in. Please try again.',
-      });
+      toast({ variant: 'destructive', title: 'Sign-In Failed', description: error.message });
     }
-  };
-
-  const handleGoogleSignIn = async () => {
-    setGoogleLoading(true);
-    await handleSocialSignIn(new GoogleAuthProvider());
-    setGoogleLoading(false);
-  };
-  
-  const handleAppleSignIn = async () => {
-    setAppleLoading(true);
-    await handleSocialSignIn(new OAuthProvider('apple.com'));
-    setAppleLoading(false);
-  };
-  
-  const handleFacebookSignIn = async () => {
-    setFacebookLoading(true);
-    await handleSocialSignIn(new FacebookAuthProvider());
-    setFacebookLoading(false);
   };
 
   const loginForm = (
@@ -190,12 +159,12 @@ export default function LoginPage() {
           control={form.control}
           name="email"
           render={({ field }) => (
-            <FormItem className="flex flex-col gap-1.5">
-              <FormLabel className="text-sm font-medium text-muted-foreground ml-1">Email</FormLabel>
+            <FormItem>
+              <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Email</FormLabel>
               <FormControl>
-                <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
-                    <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="Enter your email" {...field} />
-                    <div className="pr-4 text-muted-foreground"><Mail /></div>
+                <div className="relative group">
+                    <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="name@example.com" {...field} />
+                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary" />
                 </div>
               </FormControl>
               <FormMessage />
@@ -206,26 +175,27 @@ export default function LoginPage() {
           control={form.control}
           name="password"
           render={({ field }) => (
-            <FormItem className="flex flex-col gap-1.5">
-              <FormLabel className="text-sm font-medium text-muted-foreground ml-1">Password</FormLabel>
+            <FormItem>
+              <div className="flex justify-between items-center ml-1">
+                <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Password</Label>
+                <Link href="#" className="text-xs text-primary font-bold hover:underline">Forgot?</Link>
+              </div>
               <FormControl>
-                 <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
-                    <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="Enter password" type={showPassword ? 'text' : 'password'} {...field} />
-                    <div className="pr-4 text-muted-foreground cursor-pointer hover:text-white transition-colors" onClick={() => setShowPassword(!showPassword)}>
-                        <ArrowRight />
-                    </div>
+                 <div className="relative group">
+                    <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary" />
+                    <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary" onClick={() => setShowPassword(!showPassword)}>
+                        <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
+                    </button>
                 </div>
               </FormControl>
-               <div className="flex justify-end mt-1">
-                    <Link href="#" className="text-xs text-muted-foreground hover:text-primary transition-colors">Forgot Password?</Link>
-                </div>
               <FormMessage />
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-bold py-4 h-auto rounded-lg shadow-lg shadow-red-900/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading || googleLoading || appleLoading || facebookLoading}>
-             <span className="tracking-wide">{loading ? 'ACCESSING...' : 'ACCESS PLATFORM'}</span>
-             <ArrowRight className="group-hover:translate-x-1 transition-transform text-lg"/>
+        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
+             <span>{loading ? 'ACCESSING...' : 'SIGN IN'}</span>
+             <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
         </Button>
     </form>
   )
@@ -242,6 +212,8 @@ export default function LoginPage() {
       handleGoogleSignIn={handleGoogleSignIn}
       handleAppleSignIn={handleAppleSignIn}
       handleFacebookSignIn={handleFacebookSignIn}
+      title="Welcome Back"
+      subtitle="Sign in to your Eatalyft account."
     />
   );
 }

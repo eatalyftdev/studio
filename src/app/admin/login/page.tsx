@@ -10,14 +10,14 @@ import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import Link from 'next/link';
 import { useAdmin } from '@/hooks/use-admin';
 import LoadingSpinner from '@/components/loading-spinner';
 import { doc, getDoc } from 'firebase/firestore';
-
+import { AuthForm } from '@/components/auth-form';
+import { Mail, Lock, ArrowRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -32,6 +32,7 @@ export default function AdminLoginPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   
   const { user, isUserLoading } = useUser();
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
@@ -44,7 +45,6 @@ export default function AdminLoginPage() {
     },
   });
   
-  // This effect handles the case where a user is ALREADY logged in and is an admin.
   useEffect(() => {
     if (!isAdminLoading && isAdmin) {
       router.replace('/admin/dashboard');
@@ -53,7 +53,7 @@ export default function AdminLoginPage() {
 
   const handleAdminLogin = async (user: User) => {
      if (!firestore) {
-         toast({ variant: 'destructive', title: 'Error', description: 'Firestore not available.' });
+         toast({ variant: 'destructive', title: 'Error', description: 'Firestore unavailable.' });
          if (auth) await auth.signOut();
          return;
      }
@@ -72,13 +72,8 @@ export default function AdminLoginPage() {
 
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
-    
     if (!auth) {
-        toast({
-            variant: 'destructive',
-            title: 'Authentication Error',
-            description: 'Firebase Auth is not initialized.',
-        });
+        toast({ variant: 'destructive', title: 'Auth Error', description: 'Auth not initialized.' });
         setLoading(false);
         return;
     }
@@ -90,70 +85,75 @@ export default function AdminLoginPage() {
        toast({
           variant: 'destructive',
           title: 'Login Failed',
-          description: error.message || 'An unexpected error occurred. Please try again.',
+          description: error.message,
       });
     } finally {
       setLoading(false);
     }
   };
   
-  // While hooks are loading, show a spinner
   if (isUserLoading || isAdminLoading) {
       return <LoadingSpinner />;
   }
 
-  // If user is already logged in and determined to be an admin, the useEffect will redirect.
-  // Showing a spinner here prevents flashing the login form.
-  if (user && isAdmin) {
-    return <LoadingSpinner />;
-  }
+  const loginForm = (
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Admin Email</FormLabel>
+              <FormControl>
+                <div className="relative group">
+                    <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="admin@eatalyft.cm" {...field} />
+                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary" />
+                </div>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="password"
+          render={({ field }) => (
+            <FormItem>
+              <div className="flex justify-between items-center ml-1">
+                <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Master Key</FormLabel>
+              </div>
+              <FormControl>
+                 <div className="relative group">
+                    <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary" />
+                    <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary" onClick={() => setShowPassword(!showPassword)}>
+                        <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
+                    </button>
+                </div>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
+             <span>{loading ? 'AUTHORIZING...' : 'UNLOCK DASHBOARD'}</span>
+             <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
+        </Button>
+    </form>
+  )
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
-       <Link href="/" className="absolute top-4 left-4 flex items-center gap-2 text-foreground">
-          <span className="font-semibold">Eatalyft Horizon</span>
-        </Link>
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl font-bold">Admin Panel</CardTitle>
-          <CardDescription>Sign in to manage the Eatalyft ecosystem.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email</FormLabel>
-                    <FormControl>
-                      <Input placeholder="admin@eatalyft.cm" {...field} disabled={loading} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Password</FormLabel>
-                    <FormControl>
-                      <Input type="password" placeholder="••••••••" {...field} disabled={loading} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? 'Signing In...' : 'Sign In'}
-              </Button>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthForm
+      form={form}
+      activeTab="login"
+      formFields={loginForm}
+      loading={loading}
+      googleLoading={false}
+      handleGoogleSignIn={() => {}}
+      title="Admin Access"
+      subtitle="Authorized personnel only."
+      heroTitle="CONTROL CENTER"
+      heroSubtitle="Ecosystem Intelligence"
+    />
   );
 }
