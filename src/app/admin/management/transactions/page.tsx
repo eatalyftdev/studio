@@ -2,7 +2,7 @@
 'use client';
 import React, { useState } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, writeBatch, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { collection, query, where, doc, writeBatch, serverTimestamp, updateDoc, orderBy, limit } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { format } from 'date-fns';
 import { Car, Package, DollarSign, Banknote, AlertCircle, CheckCircle } from 'lucide-react';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Badge } from '@/components/ui/badge';
 
 type Ride = {
     id: string;
@@ -295,5 +296,3 @@ export default function TransactionsPage() {
         </div>
     );
 }
-
-    

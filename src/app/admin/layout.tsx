@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -139,7 +140,7 @@ const AdminTopHeader = () => {
     };
 
     return (
-        <header className="sticky top-0 z-40 w-full bg-background/95 backdrop-blur-md border-b border-border/50 h-[80px] px-4 md:px-8 flex items-center justify-between shadow-sm">
+        <header className="sticky top-0 z-40 w-full bg-background/95 backdrop-blur-md border-b border-border/50 h-[80px] px-4 md:px-6 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-4 flex-1">
                 <SidebarTrigger className="md:hidden" />
                 <div className="hidden md:flex items-center gap-2 max-w-md w-full relative">
