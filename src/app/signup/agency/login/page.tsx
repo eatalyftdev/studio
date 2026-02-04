@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -70,7 +69,7 @@ export default function AgencyLoginPage() {
     }
   };
 
-  const loginForm = (
+  const loginFormFields = (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
         <FormField
           control={form.control}
@@ -121,7 +120,7 @@ export default function AgencyLoginPage() {
     <AuthForm
       form={form}
       activeTab="login"
-      formFields={loginForm}
+      formFields={loginFormFields}
       loading={loading}
       googleLoading={false}
       handleGoogleSignIn={() => {}}

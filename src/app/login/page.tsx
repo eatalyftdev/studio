@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -16,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Mail, ArrowRight, Lock } from 'lucide-react';
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -153,7 +153,11 @@ export default function LoginPage() {
     }
   };
 
-  const loginForm = (
+  const handleGoogleSignIn = () => handleSocialSignIn(new GoogleAuthProvider());
+  const handleAppleSignIn = () => handleSocialSignIn(new OAuthProvider('apple.com'));
+  const handleFacebookSignIn = () => handleSocialSignIn(new FacebookAuthProvider());
+
+  const loginFormFields = (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
         <FormField
           control={form.control}
@@ -177,7 +181,7 @@ export default function LoginPage() {
           render={({ field }) => (
             <FormItem>
               <div className="flex justify-between items-center ml-1">
-                <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Password</Label>
+                <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Password</FormLabel>
                 <Link href="#" className="text-xs text-primary font-bold hover:underline">Forgot?</Link>
               </div>
               <FormControl>
@@ -204,7 +208,7 @@ export default function LoginPage() {
     <AuthForm
       form={form}
       activeTab="login"
-      formFields={loginForm}
+      formFields={loginFormFields}
       loading={loading}
       googleLoading={googleLoading}
       appleLoading={appleLoading}

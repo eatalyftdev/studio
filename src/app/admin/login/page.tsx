@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -96,7 +95,7 @@ export default function AdminLoginPage() {
       return <LoadingSpinner />;
   }
 
-  const loginForm = (
+  const loginFormFields = (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
         <FormField
           control={form.control}
@@ -146,7 +145,7 @@ export default function AdminLoginPage() {
     <AuthForm
       form={form}
       activeTab="login"
-      formFields={loginForm}
+      formFields={loginFormFields}
       loading={loading}
       googleLoading={false}
       handleGoogleSignIn={() => {}}
