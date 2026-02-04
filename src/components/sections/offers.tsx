@@ -10,6 +10,7 @@ import { collection, query, where, orderBy, limit } from "firebase/firestore";
 import { Tag, Sparkles, Percent, Ticket } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 
 type PromoCode = {
   id: string;
@@ -24,10 +25,11 @@ type PromoCode = {
 
 export default function OffersSection() {
   const firestore = useFirestore();
+  const { toast } = useToast();
 
   const promosQuery = useMemoFirebase(() => {
       if (!firestore) return null;
-      // Fetch only active promos for the public gallery
+      // Fetch only active promos for the public gallery, sorted by creation date
       return query(
         collection(firestore, 'promo_codes'), 
         where('isActive', '==', true),
@@ -39,6 +41,14 @@ export default function OffersSection() {
   const { data: promos, isLoading } = useCollection<PromoCode>(promosQuery);
 
   const filteredPromos = promos?.filter(p => p.id !== '_init') || [];
+
+  const handleCopyCode = (code: string) => {
+    navigator.clipboard.writeText(code);
+    toast({
+        title: "Code Copied!",
+        description: `Promo code ${code} is ready to use at checkout.`
+    });
+  };
 
   return (
     <section id="offers" className="py-16 lg:py-24 bg-secondary">
@@ -85,8 +95,8 @@ export default function OffersSection() {
                       </Badge>
                     </div>
                     <div className="absolute bottom-4 left-4 right-4">
-                       <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em] mb-1">Active Campaign</p>
-                       <h3 className="text-xl font-black text-foreground uppercase tracking-tighter truncate">{promo.name}</h3>
+                       <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em] mb-1 text-white">Active Campaign</p>
+                       <h3 className="text-xl font-black text-white uppercase tracking-tighter truncate">{promo.name}</h3>
                     </div>
                   </div>
                   <CardHeader className="pt-4">
@@ -107,10 +117,7 @@ export default function OffersSection() {
                         <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">PROMO CODE</span>
                         <span className="text-lg font-mono font-black text-foreground tracking-widest uppercase">{promo.code}</span>
                       </div>
-                      <Button size="sm" className="h-9 px-4 font-black text-[10px] uppercase tracking-widest shadow-md shadow-primary/20" onClick={() => {
-                        navigator.clipboard.writeText(promo.code);
-                        // Optional: trigger a toast here
-                      }}>
+                      <Button size="sm" className="h-9 px-4 font-black text-[10px] uppercase tracking-widest shadow-md shadow-primary/20" onClick={() => handleCopyCode(promo.code)}>
                         Copy Code
                       </Button>
                     </div>

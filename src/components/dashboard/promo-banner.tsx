@@ -4,7 +4,7 @@ import { useCollection } from '@/firebase';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { Badge } from '../ui/badge';
-import { Button } from '../ui/button';
+import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
 type PromoCode = {
@@ -18,6 +18,7 @@ type PromoCode = {
 
 export function PromoBanner() {
   const firestore = useFirestore();
+  const { toast } = useToast();
   
   const promoQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -37,6 +38,14 @@ export function PromoBanner() {
   }
   
   const promo = promos[0];
+
+  const handleCopyCode = () => {
+    navigator.clipboard.writeText(promo.code);
+    toast({
+        title: "Voucher Copied!",
+        description: `Apply ${promo.code} at checkout for your discount.`
+    });
+  };
 
   return (
     <section className="mt-2 animate-in fade-in slide-in-from-bottom-2 duration-700">
@@ -73,10 +82,7 @@ export function PromoBanner() {
         
         <button 
             className="w-full bg-primary/5 hover:bg-primary/10 py-3 border-t border-primary/10 flex items-center justify-center gap-2 transition-colors group/btn"
-            onClick={() => {
-                navigator.clipboard.writeText(promo.code);
-                // Optional toast
-            }}
+            onClick={handleCopyCode}
         >
             <span className="text-[10px] font-black uppercase tracking-[0.3em] text-white">Copy Voucher Code</span>
             <ArrowRight className="size-3 text-primary group-hover/btn:translate-x-1 transition-transform" />
