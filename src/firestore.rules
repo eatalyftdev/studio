@@ -56,6 +56,22 @@ service cloud.firestore {
       allow delete: if isOwner(userId) || isAdmin();
     }
     
+    match /promo_codes/{promoId} {
+      // Users can read active codes
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+    }
+
+    match /promo_usage/{usageId} {
+      // composite ID: promoId_userId
+      allow get: if isSignedIn() && usageId.split('_')[1] == uid();
+      allow create, update: if isSignedIn() && request.resource.data.userId == uid();
+    }
+
+    match /broadcast_notifications/{notifId} {
+      allow read: if isSignedIn();
+    }
+    
     match /faqs/{faqId} {
       allow read: if true;
     }

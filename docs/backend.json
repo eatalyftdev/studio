@@ -9,9 +9,60 @@
         "id": { "type": "string" },
         "firstName": { "type": "string" },
         "lastName": { "type": "string" },
-        "email": { "type": "string", "format": "email" }
+        "email": { "type": "string", "format": "email" },
+        "fcmToken": { "type": "string" }
       },
       "required": ["id", "firstName", "lastName", "email"]
+    },
+    "PromoCode": {
+      "title": "Promo Code",
+      "description": "Defines a discount campaign.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "discountType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "discountValue": { "type": "number" },
+        "maxUses": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "maxUsesPerUser": { "type": "number" },
+        "validFrom": { "type": "string", "format": "date-time" },
+        "validUntil": { "type": "string", "format": "date-time" },
+        "isActive": { "type": "boolean" },
+        "applicableServices": { "type": "array", "items": { "type": "string" } },
+        "minimumOrderAmount": { "type": "number" },
+        "maximumDiscountAmount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "discountType", "discountValue", "isActive"]
+    },
+    "PromoUsage": {
+      "title": "Promo Usage",
+      "description": "Tracks per-user usage of a specific promo code.",
+      "type": "object",
+      "properties": {
+        "promoId": { "type": "string" },
+        "userId": { "type": "string" },
+        "usedCount": { "type": "number" },
+        "lastUsedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "BroadcastNotification": {
+      "title": "Broadcast Notification",
+      "description": "A notification sent by admins to a group of users.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "deepLink": { "type": "string" },
+        "targetAudience": { "type": "string", "enum": ["all", "drivers", "riders", "agents"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "sentBy": { "type": "string" }
+      },
+      "required": ["id", "title", "body", "targetAudience", "createdAt"]
     },
     "SupportTicket": {
       "title": "Support Ticket",
@@ -80,6 +131,18 @@
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/User" },
       "description": "Stores individual user profiles."
+    },
+    "/promo_codes/{promoId}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Global discount campaigns."
+    },
+    "/promo_usage/{usageId}": {
+      "schema": { "$ref": "#/entities/PromoUsage" },
+      "description": "Tracks usage counts for promo codes (composite ID: promoId_userId)."
+    },
+    "/broadcast_notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/BroadcastNotification" },
+      "description": "Platform-wide push notification logs."
     },
     "/support_tickets/{ticketId}": {
       "schema": { "$ref": "#/entities/SupportTicket" },

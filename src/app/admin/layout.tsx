@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -5,7 +6,7 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown, Ticket, ShoppingCart, Building, Wallet, ReceiptText, Boxes, MessageSquare, LifeBuoy, FileQuestion, FileText, Sparkles } from 'lucide-react';
+import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown, Ticket, ShoppingCart, Building, Wallet, ReceiptText, Boxes, MessageSquare, LifeBuoy, FileQuestion, FileText, Sparkles, Megaphone, Tag } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -34,6 +35,13 @@ const AdminSidebar = () => {
           { href: '/admin/management/delivery-agents', label: 'Agents', icon: Truck },
           { href: '/admin/management/parcels', label: 'Parcels', icon: Send },
           { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket },
+        ],
+      },
+      {
+        group: 'Marketing & Engagement',
+        items: [
+          { href: '/admin/management/promotions', label: 'Promo Codes', icon: Tag },
+          { href: '/admin/management/broadcasts', label: 'Push Notifications', icon: Megaphone },
         ],
       },
       {
