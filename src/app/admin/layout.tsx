@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 const AdminSidebar = () => {
     const pathname = usePathname();
@@ -142,6 +143,14 @@ const AdminTopHeader = () => {
         }
     };
 
+    const notifications = [
+        { id: 1, title: 'Piter Joined the Team!', desc: 'Congratulate him', avatar: 'https://picsum.photos/seed/10/100/100', time: '2m ago' },
+        { id: 2, title: 'New message', desc: 'Devid sent a new message', avatar: 'https://picsum.photos/seed/11/100/100', time: '15m ago' },
+        { id: 3, title: 'New Payment received', desc: 'Check your earnings', avatar: 'https://picsum.photos/seed/12/100/100', time: '1h ago', highlight: true },
+        { id: 4, title: 'Jolly completed tasks', desc: 'Assign new task', avatar: 'https://picsum.photos/seed/13/100/100', time: '3h ago' },
+        { id: 5, title: 'Roman Joined the Team!', desc: 'Congratulate him', avatar: 'https://picsum.photos/seed/14/100/100', time: '5h ago' },
+    ];
+
     return (
         <header className="sticky top-0 z-40 w-full bg-background/95 backdrop-blur-md border-b border-border/50 h-[80px] px-4 md:px-6 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-4 flex-1">
@@ -157,10 +166,47 @@ const AdminTopHeader = () => {
                     <Button variant="ghost" size="icon" onClick={toggleTheme} className="rounded-full bg-secondary/50 text-muted-foreground hover:text-primary">
                         {theme === 'dark' ? <Sun className="size-5" /> : <Moon className="size-5" />}
                     </Button>
-                    <Button variant="ghost" size="icon" className="relative rounded-full bg-secondary/50 text-muted-foreground hover:text-primary">
-                        <Bell className="size-5" />
-                        <span className="absolute top-2 right-2 size-2 bg-primary rounded-full animate-pulse"></span>
-                    </Button>
+                    
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="relative rounded-full bg-secondary/50 text-muted-foreground hover:text-primary transition-all">
+                                <Bell className="size-5" />
+                                <span className="absolute top-2 right-2 size-2 bg-primary rounded-full animate-pulse"></span>
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-[320px] p-0 mt-2 rounded-2xl overflow-hidden shadow-2xl border-border/50">
+                            <div className="flex items-center justify-between p-4 border-b bg-background">
+                                <h3 className="text-lg font-bold">Notifications</h3>
+                                <Badge className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold border-none rounded-lg px-2">5 new</Badge>
+                            </div>
+                            <div className="max-h-[400px] overflow-y-auto bg-background">
+                                {notifications.map((notif) => (
+                                    <DropdownMenuItem key={notif.id} className={cn(
+                                        "flex items-start gap-4 p-4 border-b border-border/10 cursor-pointer transition-colors focus:bg-muted/50",
+                                        notif.highlight && "bg-muted/30"
+                                    )}>
+                                        <Avatar className="size-12 shrink-0 border border-border/10">
+                                            <AvatarImage src={notif.avatar} />
+                                            <AvatarFallback>U</AvatarFallback>
+                                        </Avatar>
+                                        <div className="flex flex-col gap-0.5 min-w-0">
+                                            <p className="font-bold text-sm text-foreground truncate">{notif.title}</p>
+                                            <p className="text-xs text-muted-foreground font-medium">{notif.desc}</p>
+                                        </div>
+                                    </DropdownMenuItem>
+                                ))}
+                            </div>
+                            <div className="p-4 bg-background">
+                                <Button 
+                                    variant="outline" 
+                                    className="w-full rounded-xl h-12 text-indigo-600 font-bold border-indigo-100 hover:bg-indigo-50 hover:text-indigo-700 transition-all"
+                                    asChild
+                                >
+                                    <Link href="/notifications">See all notifications</Link>
+                                </Button>
+                            </div>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
 
                 <DropdownMenu>
