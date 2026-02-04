@@ -21,6 +21,7 @@ import { useToast } from '@/hooks/use-toast';
 import { processPayment } from '@/ai/flows/payment-flow';
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import BottomNav from '@/components/bottom-nav';
 
 type UserProfile = {
   wallet: {
