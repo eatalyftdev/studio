@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -6,25 +5,21 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Wrench, Sparkles, Ticket, Building, BedDouble, Mail, UserCog } from 'lucide-react';
+import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Wrench, Sparkles, Ticket, Building, BedDouble, Mail, UserCog, Search, Bell, Moon, Sun, ChevronDown } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { Input } from '@/components/ui/input';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 const AdminSidebar = () => {
     const pathname = usePathname();
-    const auth = useAuth();
-    const router = useRouter();
+    const { user } = useAdmin();
 
-    const handleLogout = async () => {
-      if (auth) {
-        await signOut(auth);
-        router.push('/admin/login');
-      }
-    };
-  
     const menuItems = useMemo(() => [
       { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
       {
@@ -37,63 +32,64 @@ const AdminSidebar = () => {
           { href: '/admin/management/delivery-agents', label: 'Delivery Agents', icon: Truck },
           { href: '/admin/management/orders', label: 'Orders', icon: Package },
           { href: '/admin/management/parcels', label: 'Parcels', icon: Send },
-          { href: '/admin/management/handymen', label: 'Handymen', icon: Wrench },
-          { href: '/admin/management/nanny', label: 'Nanny/Cleaning', icon: Sparkles },
-          { href: '/admin/management/travel', label: 'Travel', icon: Ticket },
-          { href: '/admin/management/properties', label: 'Properties', icon: Building },
-          { href: '/admin/management/hotels', label: 'Hotels', icon: BedDouble },
         ],
       },
       {
         group: 'Platform',
         items: [
           { href: '/admin/management/admins', label: 'Admins', icon: UserCog },
-          { href: '/admin/management/transactions', label: 'Transactions', icon: DollarSign },
-          { href: '/admin/settings/payments', label: 'Payments', icon: DollarSign },
-          { href: '/admin/settings/parcels', label: 'Parcel Settings', icon: Send },
-          { href: '/admin/settings/seo', label: 'SEO', icon: Shield },
-          { href: '/admin/settings/email', label: 'Email', icon: Mail },
+          { href: '/admin/management/transactions', label: 'Settlements', icon: DollarSign },
+          { href: '/admin/settings/seo', label: 'SEO Settings', icon: Shield },
           { href: '/admin/settings/system', label: 'System', icon: Settings },
         ],
       },
     ], []);
-
-    const accountItems = useMemo(() => [
-        { href: '/admin/profile', label: 'Account', icon: UserIcon },
-    ], []);
   
     return (
-      <Sidebar collapsible="icon" variant="sidebar" side="left">
-        <SidebarHeader>
-          <div className="flex items-center gap-2 p-2">
-            <Avatar>
-              <AvatarImage src="/logo.png" alt="Logo" />
-              <AvatarFallback>EH</AvatarFallback>
-            </Avatar>
-            <span className="text-lg font-semibold">Eatalyft Admin</span>
-          </div>
+      <Sidebar collapsible="icon" className="border-r border-border/50 bg-[#1c2434] text-white">
+        <SidebarHeader className="py-6 px-6">
+          <Link href="/admin/dashboard" className="flex items-center gap-3">
+            <div className="size-10 bg-primary rounded-lg flex items-center justify-center shadow-lg shadow-primary/20">
+                <span className="text-2xl font-black italic">E</span>
+            </div>
+            <span className="text-xl font-black tracking-tighter group-data-[collapsible=icon]:hidden">EATALYFT</span>
+          </Link>
         </SidebarHeader>
-        <SidebarContent>
+        <SidebarContent className="px-4">
           <SidebarMenu>
             {menuItems.map((menu, index) => (
               <React.Fragment key={index}>
                 {menu.href ? (
                   <SidebarMenuItem>
                     <Link href={menu.href} passHref>
-                      <SidebarMenuButton isActive={pathname === menu.href} tooltip={menu.label}>
-                        <menu.icon />
+                      <SidebarMenuButton 
+                        isActive={pathname === menu.href} 
+                        tooltip={menu.label}
+                        className={cn(
+                            "h-11 rounded-lg px-4 font-medium transition-all",
+                            pathname === menu.href ? "bg-[#333a48] text-white" : "text-[#8a99af] hover:bg-[#333a48] hover:text-white"
+                        )}
+                      >
+                        <menu.icon className="size-5" />
                         <span>{menu.label}</span>
                       </SidebarMenuButton>
                     </Link>
                   </SidebarMenuItem>
                 ) : menu.group && (
-                  <SidebarGroup>
-                    <SidebarGroupLabel>{menu.group}</SidebarGroupLabel>
+                  <SidebarGroup className="mt-4">
+                    <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a99af] mb-2">{menu.group}</SidebarGroupLabel>
                     {menu.items.map(item => (
                        <SidebarMenuItem key={item.href}>
                          <Link href={item.href} passHref>
-                           <SidebarMenuButton isActive={pathname.startsWith(item.href)} tooltip={item.label}>
-                             <item.icon />
+                           <SidebarMenuButton 
+                             isActive={pathname.startsWith(item.href)} 
+                             tooltip={item.label}
+                             className={cn(
+                                "h-11 rounded-lg px-4 font-medium transition-all mb-1",
+                                pathname.startsWith(item.href) ? "bg-[#333a48] text-white" : "text-[#8a99af] hover:bg-[#333a48] hover:text-white"
+                            )}
+                           >
+                             <item.icon className="size-5" />
                              <span>{item.label}</span>
                            </SidebarMenuButton>
                          </Link>
@@ -105,27 +101,102 @@ const AdminSidebar = () => {
             ))}
           </SidebarMenu>
         </SidebarContent>
-        <SidebarFooter>
-            <SidebarMenu>
-                {accountItems.map(item => (
-                    <SidebarMenuItem key={item.href}>
-                        <Link href={item.href} passHref>
-                        <SidebarMenuButton isActive={pathname.startsWith(item.href)} tooltip={item.label}>
-                            <item.icon />
-                            <span>{item.label}</span>
-                        </SidebarMenuButton>
-                        </Link>
-                    </SidebarMenuItem>
-                ))}
-                 <SidebarMenuItem>
-                    <SidebarMenuButton onClick={handleLogout} tooltip="Log Out">
-                        <Power/>
-                        <span>Log Out</span>
-                    </SidebarMenuButton>
-                 </SidebarMenuItem>
-            </SidebarMenu>
+        <SidebarFooter className="p-4">
+             <div className="rounded-xl bg-[#333a48] p-4 group-data-[collapsible=icon]:hidden">
+                <p className="text-xs font-bold text-white mb-1">Eatalyft Pro</p>
+                <p className="text-[10px] text-[#8a99af] mb-3">One App, Infinite Moves.</p>
+                <Button size="sm" variant="secondary" className="w-full text-[10px] font-bold h-8">UPGRADE</Button>
+             </div>
         </SidebarFooter>
       </Sidebar>
+    );
+};
+
+const AdminTopHeader = () => {
+    const { user } = useAdmin();
+    const auth = useAuth();
+    const router = useRouter();
+    const [theme, setTheme] = useState('light');
+
+    useEffect(() => {
+        const storedTheme = localStorage.getItem('theme') || 'light';
+        setTheme(storedTheme);
+    }, []);
+
+    const toggleTheme = () => {
+        const newTheme = theme === 'light' ? 'dark' : 'light';
+        setTheme(newTheme);
+        localStorage.setItem('theme', newTheme);
+        if (newTheme === 'dark') {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    };
+
+    const handleLogout = async () => {
+        if (auth) {
+            await signOut(auth);
+            router.push('/admin/login');
+        }
+    };
+
+    return (
+        <header className="sticky top-0 z-40 w-full bg-background border-b border-border/50 h-[80px] px-4 md:px-8 flex items-center justify-between shadow-sm">
+            <div className="flex items-center gap-4 flex-1">
+                <SidebarTrigger className="md:hidden" />
+                <div className="hidden md:flex items-center gap-2 max-w-md w-full relative">
+                    <Search className="absolute left-3 size-4 text-muted-foreground" />
+                    <Input className="w-full bg-secondary/50 border-none pl-10 rounded-full h-10 text-sm focus-visible:ring-primary/20" placeholder="Search for everything..." />
+                </div>
+            </div>
+
+            <div className="flex items-center gap-3 md:gap-6">
+                <div className="flex items-center gap-2 border-r border-border pr-4">
+                    <Button variant="ghost" size="icon" onClick={toggleTheme} className="rounded-full bg-secondary/50 text-muted-foreground hover:text-primary">
+                        {theme === 'dark' ? <Sun className="size-5" /> : <Moon className="size-5" />}
+                    </Button>
+                    <Button variant="ghost" size="icon" className="relative rounded-full bg-secondary/50 text-muted-foreground hover:text-primary">
+                        <Bell className="size-5" />
+                        <span className="absolute top-2 right-2 size-2 bg-primary rounded-full animate-pulse"></span>
+                    </Button>
+                </div>
+
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <button className="flex items-center gap-3 group">
+                            <div className="flex flex-col items-end hidden md:flex">
+                                <span className="text-sm font-bold leading-none">{user?.displayName || 'Admin'}</span>
+                                <span className="text-[10px] font-medium text-muted-foreground uppercase mt-1">Super Admin</span>
+                            </div>
+                            <Avatar className="size-11 border-2 border-primary/20 group-hover:border-primary transition-all">
+                                <AvatarImage src={user?.photoURL || ''} />
+                                <AvatarFallback className="bg-primary text-white font-bold">{user?.displayName?.[0] || 'A'}</AvatarFallback>
+                            </Avatar>
+                            <ChevronDown className="size-4 text-muted-foreground group-hover:text-primary transition-all" />
+                        </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-56 mt-2 rounded-xl">
+                        <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem asChild className="cursor-pointer py-3">
+                            <Link href="/admin/profile" className="flex items-center gap-2">
+                                <UserIcon size={16}/> Profile Settings
+                            </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem className="cursor-pointer py-3">
+                            <Link href="/admin/settings/system" className="flex items-center gap-2">
+                                <Settings size={16}/> System Config
+                            </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive cursor-pointer py-3">
+                            <Power size={16} className="mr-2"/> Log Out
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+        </header>
     );
 };
 
@@ -144,10 +215,9 @@ const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
   }
 
   if (!isAdmin) {
-    return null; // Don't render anything if not an admin, redirect will handle it
+    return null;
   }
 
-  // Render the actual page content for the admin
   return <>{children}</>;
 }
 
@@ -163,20 +233,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return <>{children}</>;
   }
 
-  if (isMobile) {
-    return (
-        <SidebarProvider>
-            <AdminSidebar/>
-            <AdminAuthGuard>{children}</AdminAuthGuard>
-        </SidebarProvider>
-    );
-  }
-
   return (
     <SidebarProvider>
       <AdminSidebar />
-      <SidebarInset>
-        <AdminAuthGuard>{children}</AdminAuthGuard>
+      <SidebarInset className="bg-[#f1f5f9] dark:bg-[#1a222c]">
+        <AdminAuthGuard>
+            <AdminTopHeader />
+            <div className="p-4 md:p-8 lg:p-10 max-w-[1600px] mx-auto w-full">
+                {children}
+            </div>
+        </AdminAuthGuard>
       </SidebarInset>
     </SidebarProvider>
   );

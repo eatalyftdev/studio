@@ -1,8 +1,7 @@
-
 'use client';
 
-import React, { useMemo } from 'react';
-import { Area, AreaChart, CartesianGrid, XAxis } from 'recharts';
+import React, { useMemo, useState } from 'react';
+import { Area, AreaChart, CartesianGrid, XAxis, ResponsiveContainer } from 'recharts';
 import {
   Card,
   CardContent,
@@ -22,6 +21,11 @@ import {
   Package,
   ShoppingCart,
   Users,
+  TrendingUp,
+  ArrowUpRight,
+  ArrowDownRight,
+  Truck,
+  Eye,
 } from 'lucide-react';
 import DispatchPanel from '@/components/admin/dispatch-panel';
 import ActivityFeed from './activity-feed';
@@ -29,6 +33,7 @@ import { Button } from '@/components/ui/button';
 import { format, subDays } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, collectionGroup, query, where } from 'firebase/firestore';
+import { cn } from '@/lib/utils';
 
 type Ride = {
   id: string;
@@ -44,7 +49,6 @@ type Order = {
   orderDate: { toDate: () => Date };
 };
 
-
 const chartConfig = {
   sales: {
     label: "Sales",
@@ -52,24 +56,48 @@ const chartConfig = {
   },
 } satisfies ChartConfig;
 
-// Data fetching is now enabled.
+const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: string, value: string, detail: string, trend: 'up' | 'down', icon: React.ElementType, color: string }) => (
+    <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300">
+        <CardContent className="p-6">
+            <div className="flex justify-between items-start mb-4">
+                <div className={cn("size-12 rounded-full flex items-center justify-center text-white shadow-lg shadow-opacity-20", color)}>
+                    <Icon className="size-6" />
+                </div>
+                {trend === 'up' ? (
+                    <span className="flex items-center text-xs font-bold text-green-500 bg-green-500/10 px-2 py-1 rounded-full">
+                        <ArrowUpRight className="size-3 mr-1" /> 12.5%
+                    </span>
+                ) : (
+                    <span className="flex items-center text-xs font-bold text-destructive bg-destructive/10 px-2 py-1 rounded-full">
+                        <ArrowDownRight className="size-3 mr-1" /> 2.1%
+                    </span>
+                )}
+            </div>
+            <div>
+                <h3 className="text-2xl font-black tracking-tight text-foreground">{value}</h3>
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">{title}</p>
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-4 flex items-center gap-1">
+                {detail}
+            </p>
+        </CardContent>
+    </Card>
+);
+
 export default function DesktopAdminDashboard() {
   const { isAdmin, isLoading: isAdminLoading } = useAdmin();
-  const [analyticsTimespan, setAnalyticsTimespan] = React.useState<'daily' | 'weekly'>('daily');
+  const [analyticsTimespan, setAnalyticsTimespan] = useState<'daily' | 'weekly'>('daily');
   const firestore = useFirestore();
 
   const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users')) : null, [firestore]);
   const completedRidesQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'rides'), where('status', '==', 'completed')) : null, [firestore]);
   const deliveredOrdersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders'), where('status', '==', 'delivered')) : null, [firestore]);
-  const allOrdersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders')) : null, [firestore]);
   const vendorsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'vendors')) : null, [firestore]);
   
-  const { data: users, isLoading: areUsersLoading } = useCollection(usersQuery);
-  const { data: completedRides, isLoading: areRidesLoading } = useCollection<Ride>(completedRidesQuery);
-  const { data: deliveredOrders, isLoading: areOrdersLoading } = useCollection<Order>(deliveredOrdersQuery);
-  const { data: allOrders, isLoading: areAllOrdersLoading } = useCollection(allOrdersQuery);
-  const { data: vendors, isLoading: areVendorsLoading } = useCollection(vendorsQuery);
-
+  const { data: users } = useCollection(usersQuery);
+  const { data: completedRides } = useCollection<Ride>(completedRidesQuery);
+  const { data: deliveredOrders } = useCollection<Order>(deliveredOrdersQuery);
+  const { data: vendors } = useCollection(vendorsQuery);
 
   const { totalRevenue, totalUsers, totalOrders, totalVendors } = useMemo(() => {
       const rideRevenue = completedRides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
@@ -77,10 +105,10 @@ export default function DesktopAdminDashboard() {
       return { 
         totalRevenue: rideRevenue + orderRevenue, 
         totalUsers: users?.length || 0, 
-        totalOrders: allOrders?.filter(o => o.id !== '_init').length || 0,
+        totalOrders: (completedRides?.length || 0) + (deliveredOrders?.length || 0),
         totalVendors: vendors?.filter(v => v.id !== '_init').length || 0,
       };
-  }, [completedRides, deliveredOrders, users, allOrders, vendors]);
+  }, [completedRides, deliveredOrders, users, vendors]);
   
   const analyticsChartData = useMemo(() => {
      const combinedTransactions = [
@@ -105,134 +133,99 @@ export default function DesktopAdminDashboard() {
     });
   }, [analyticsTimespan, completedRides, deliveredOrders]);
 
-  const isLoading = isAdminLoading || areUsersLoading || areRidesLoading || areOrdersLoading || areVendorsLoading || areAllOrdersLoading;
-
-  if (isLoading) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <p>Loading Dashboard...</p>
-      </div>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <p>You are not authorized to view this page.</p>
-      </div>
-    );
-  }
+  if (isAdminLoading) return <LoadingSpinner />;
 
   return (
-    <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-      <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
-
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">₣{totalRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
-            <p className="text-xs text-muted-foreground">
-              From all completed transactions
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Users</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">+{totalUsers}</div>
-            <p className="text-xs text-muted-foreground">
-              Registered users on the platform
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
-            <ShoppingCart className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">+{totalOrders}</div>
-            <p className="text-xs text-muted-foreground">
-              Across all vendors
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Vendors</CardTitle>
-            <Package className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">+{totalVendors}</div>
-            <p className="text-xs text-muted-foreground">
-              Verified and pending partners
-            </p>
-          </CardContent>
-        </Card>
+    <div className="space-y-8 animate-in fade-in duration-700">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <StatCard 
+            title="Total Revenue" 
+            value={`₣${totalRevenue.toLocaleString()}`} 
+            detail="From all completed transactions" 
+            trend="up" 
+            icon={DollarSign} 
+            color="bg-primary shadow-primary/30"
+        />
+        <StatCard 
+            title="Registered Users" 
+            value={totalUsers.toString()} 
+            detail="Growth in unique signups" 
+            trend="up" 
+            icon={Users} 
+            color="bg-blue-500 shadow-blue-500/30"
+        />
+        <StatCard 
+            title="Total Missions" 
+            value={totalOrders.toString()} 
+            detail="Completed rides & deliveries" 
+            trend="up" 
+            icon={Truck} 
+            color="bg-orange-500 shadow-orange-500/30"
+        />
+        <StatCard 
+            title="Active Vendors" 
+            value={totalVendors.toString()} 
+            detail="Verified business partners" 
+            trend="down" 
+            icon={Package} 
+            color="bg-emerald-500 shadow-emerald-500/30"
+        />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-7">
-        <Card className="col-span-1 lg:col-span-4">
-            <CardHeader className="flex flex-row items-center justify-between">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-7">
+        <Card className="col-span-1 lg:col-span-4 border-none shadow-sm h-full">
+            <CardHeader className="flex flex-row items-center justify-between pb-8">
                 <div>
-                    <CardTitle>Analytics</CardTitle>
-                    <CardDescription>Transaction Volume</CardDescription>
+                    <CardTitle className="text-xl font-black">Transaction Analytics</CardTitle>
+                    <CardDescription className="text-xs font-medium uppercase tracking-wider mt-1">Platform volume over time</CardDescription>
                 </div>
-                <div className="flex items-center gap-2 rounded-lg bg-secondary p-1">
+                <div className="flex items-center gap-2 rounded-xl bg-secondary p-1">
                     <Button 
                         size="sm" 
                         onClick={() => setAnalyticsTimespan('daily')} 
-                        className={`rounded-md h-8 px-3 text-xs ${analyticsTimespan === 'daily' ? 'bg-primary' : 'bg-transparent text-muted-foreground hover:bg-muted/50 hover:text-white'}`}>
+                        variant={analyticsTimespan === 'daily' ? 'default' : 'ghost'}
+                        className={cn("rounded-lg h-8 px-4 text-[10px] font-bold uppercase tracking-widest", analyticsTimespan === 'daily' ? "shadow-md" : "text-muted-foreground")}
+                    >
                         Weekly
                     </Button>
                      <Button 
                         size="sm" 
                         onClick={() => setAnalyticsTimespan('weekly')} 
-                        className={`rounded-md h-8 px-3 text-xs ${analyticsTimespan === 'weekly' ? 'bg-primary' : 'bg-transparent text-muted-foreground hover:bg-muted/50 hover:text-white'}`}>
+                        variant={analyticsTimespan === 'weekly' ? 'default' : 'ghost'}
+                        className={cn("rounded-lg h-8 px-4 text-[10px] font-bold uppercase tracking-widest", analyticsTimespan === 'weekly' ? "shadow-md" : "text-muted-foreground")}
+                    >
                         Monthly
                     </Button>
                 </div>
             </CardHeader>
-            <CardContent className="h-[350px] w-full p-2">
+            <CardContent className="h-[380px] w-full p-2">
                 <ChartContainer config={chartConfig} className="w-full h-full">
                     <AreaChart
                         data={analyticsChartData}
-                        margin={{
-                            top: 5,
-                            right: 10,
-                            left: -20,
-                            bottom: 0,
-                        }}
+                        margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                     >
                         <defs>
                             <linearGradient id="fillSales" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
-                                <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0.1}/>
+                                <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.2}/>
+                                <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
                             </linearGradient>
                         </defs>
-                        <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted/20" />
+                        <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted/30" />
                         <XAxis
                             dataKey="day"
                             tickLine={false}
                             axisLine={false}
-                            tickMargin={8}
-                            tickFormatter={(value) => value.charAt(0)}
-                            className="text-xs"
+                            tickMargin={12}
+                            tickFormatter={(value) => value.toUpperCase()}
+                            className="text-[10px] font-bold text-muted-foreground"
                         />
                         <ChartTooltip
-                            cursor={false}
+                            cursor={{ stroke: 'hsl(var(--primary))', strokeWidth: 1, strokeDasharray: '4 4' }}
                             content={
                                 <ChartTooltipContent 
-                                    indicator="dot"
+                                    indicator="line"
                                     formatter={(value) => `₣${(Number(value) / 1000).toFixed(1)}k`}
-                                    className="bg-background/90 backdrop-blur-md"
+                                    className="bg-background/95 backdrop-blur-md border-primary/20 shadow-xl"
                                 />
                             }
                         />
@@ -241,7 +234,7 @@ export default function DesktopAdminDashboard() {
                             type="monotone"
                             fill="url(#fillSales)"
                             stroke="hsl(var(--primary))"
-                            strokeWidth={2}
+                            strokeWidth={3}
                             dot={{
                                 r: 4,
                                 strokeWidth: 2,
@@ -250,9 +243,10 @@ export default function DesktopAdminDashboard() {
                             }}
                             activeDot={{
                                 r: 6,
-                                 strokeWidth: 2,
+                                strokeWidth: 3,
                                 stroke: 'hsl(var(--background))',
-                                fill: 'hsl(var(--primary))'
+                                fill: 'hsl(var(--primary))',
+                                className: "shadow-lg shadow-primary/50"
                             }}
                         />
                     </AreaChart>
@@ -263,12 +257,20 @@ export default function DesktopAdminDashboard() {
         <ActivityFeed />
       </div>
 
-       <Card>
-        <CardHeader>
-            <CardTitle>Live Dispatch Panel</CardTitle>
-            <CardDescription>Real-time monitoring of all ongoing platform activities.</CardDescription>
+       <Card className="border-none shadow-sm overflow-hidden">
+        <CardHeader className="bg-secondary/30 border-b border-border/10">
+            <div className="flex justify-between items-center">
+                <div>
+                    <CardTitle className="text-xl font-black">Live Dispatch Monitoring</CardTitle>
+                    <CardDescription className="text-xs font-medium uppercase tracking-wider mt-1">Real-time status of all ongoing operations</CardDescription>
+                </div>
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-500/10 text-green-500 text-[10px] font-black uppercase tracking-widest animate-pulse border border-green-500/20">
+                    <div className="size-2 bg-green-500 rounded-full"></div>
+                    System Operational
+                </div>
+            </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
             <DispatchPanel />
         </CardContent>
       </Card>
