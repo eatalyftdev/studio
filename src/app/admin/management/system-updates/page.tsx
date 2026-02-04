@@ -1,11 +1,10 @@
-
 'use client';
 
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, doc, serverTimestamp } from 'firebase/firestore';
-import { setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { setDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -63,32 +62,50 @@ export default function AdminSystemUpdates() {
         setIsAddOpen(false);
     };
 
+    const handleDelete = (id: string) => {
+        if (!firestore) return;
+        const updateRef = doc(firestore, 'system_updates', id);
+        deleteDocumentNonBlocking(updateRef);
+        toast({ title: 'Log Removed' });
+    }
+
     const columns: ColumnDef<SystemUpdate>[] = [
-        { accessorKey: 'version', header: 'v-Core' },
+        { accessorKey: 'version', header: 'v-Core', cell: ({ row }) => <span className="font-mono font-black text-xs">v.{row.original.version}</span> },
         { 
             accessorKey: 'type', 
             header: 'Category',
-            cell: ({ row }) => (
-                <Badge variant={row.original.type === 'security' ? 'destructive' : 'default'} className="uppercase text-[9px] font-black">
-                    {row.original.type}
-                </Badge>
-            )
+            cell: ({ row }) => {
+                const type = row.original.type;
+                const colors = {
+                    feature: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
+                    fix: 'bg-green-500/10 text-green-500 border-green-500/20',
+                    improvement: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
+                    security: 'bg-destructive/10 text-destructive border-destructive/20'
+                };
+                return (
+                    <Badge variant="outline" className={cn("uppercase text-[9px] font-black h-5 px-2", colors[type] || 'default')}>
+                        {type}
+                    </Badge>
+                )
+            }
         },
-        { accessorKey: 'title', header: 'Headline' },
+        { accessorKey: 'title', header: 'Headline', cell: ({ row }) => <span className="font-bold text-sm">{row.original.title}</span> },
         { 
             accessorKey: 'createdAt', 
-            header: 'Date',
+            header: 'Release Time',
             cell: ({ row }) => {
                 const date = row.original.createdAt?.toDate?.() || new Date();
-                return format(date, 'MMM d, p');
+                return <span className="text-[10px] font-black text-muted-foreground uppercase">{format(date, 'MMM d, p')}</span>;
             }
         },
         {
             id: 'actions',
             cell: ({ row }) => (
-                <Button variant="ghost" size="icon" className="text-destructive">
-                    <Trash size={14} />
-                </Button>
+                <div className="flex justify-end">
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(row.original.id)}>
+                        <Trash size={14} />
+                    </Button>
+                </div>
             )
         }
     ];
@@ -96,38 +113,38 @@ export default function AdminSystemUpdates() {
     if (isLoading) return <LoadingSpinner />;
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 animate-in fade-in duration-700">
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-3xl font-black uppercase tracking-tight">System Changelog</h2>
-                    <p className="text-sm text-muted-foreground uppercase tracking-widest mt-1">Manage platform version updates</p>
+                    <h2 className="text-3xl font-black uppercase tracking-tight">Ecosystem Ledger</h2>
+                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em] mt-1">Broadcast system changelogs and platform evolution</p>
                 </div>
-                <Button onClick={() => setIsAddOpen(true)}>
-                    <Plus className="mr-2" size={16} /> New Log
+                <Button onClick={() => setIsAddOpen(true)} className="h-11 px-6 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
+                    <Plus className="mr-2" size={16} /> Log System Update
                 </Button>
             </div>
 
-            <Card>
+            <Card className="border-none shadow-sm overflow-hidden bg-card">
                 <CardContent className="pt-6">
                     <DataTable columns={columns} data={updates?.filter(u => u.id !== '_init') || []} filterColumn="title" />
                 </CardContent>
             </Card>
 
             <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-                <DialogContent>
+                <DialogContent className="max-w-md rounded-2xl">
                     <DialogHeader>
-                        <DialogTitle>Log System Change</DialogTitle>
+                        <DialogTitle className="font-black uppercase tracking-tighter text-xl text-primary">Log Update Vector</DialogTitle>
                     </DialogHeader>
-                    <form onSubmit={handleSaveUpdate} className="space-y-4 pt-4">
+                    <form onSubmit={handleSaveUpdate} className="space-y-5 pt-4">
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <Label>Build Version</Label>
-                                <Input name="version" placeholder="e.g. 2.0.4" required />
+                                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Build Version</Label>
+                                <Input name="version" placeholder="e.g. 2.0.4" required className="h-12 bg-secondary/50 border-none rounded-xl font-mono font-bold" />
                             </div>
                             <div className="space-y-2">
-                                <Label>Update Type</Label>
+                                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Update Type</Label>
                                 <Select name="type" defaultValue="improvement">
-                                    <SelectTrigger>
+                                    <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -140,15 +157,17 @@ export default function AdminSystemUpdates() {
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <Label>Headline</Label>
-                            <Input name="title" required />
+                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Vector Headline</Label>
+                            <Input name="title" required className="h-12 bg-secondary/50 border-none rounded-xl font-bold" />
                         </div>
                         <div className="space-y-2">
-                            <Label>Technical Description</Label>
-                            <Textarea name="description" rows={4} required />
+                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Technical Insight</Label>
+                            <Textarea name="description" rows={5} required className="bg-secondary/50 border-none rounded-xl font-medium resize-none leading-relaxed" placeholder="Detail the technical shifts..." />
                         </div>
-                        <DialogFooter>
-                            <Button type="submit" className="w-full">Release Update</Button>
+                        <DialogFooter className="pt-2">
+                            <Button type="submit" className="w-full h-12 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
+                                Deploy Log Entry
+                            </Button>
                         </DialogFooter>
                     </form>
                 </DialogContent>

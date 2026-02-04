@@ -1,11 +1,10 @@
-
 'use client';
 
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, doc, serverTimestamp } from 'firebase/firestore';
-import { setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { setDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,6 +16,7 @@ import { FileQuestion, Plus, Pencil, Trash } from 'lucide-react';
 import { DataTable } from '../users/data-table';
 import { ColumnDef } from '@tanstack/react-table';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 type FAQ = {
   id: string;
@@ -70,21 +70,22 @@ export default function AdminFAQManager() {
     const handleDelete = (id: string) => {
         if (!firestore) return;
         const faqRef = doc(firestore, 'faqs', id);
+        deleteDocumentNonBlocking(faqRef);
         toast({ title: 'FAQ Removed', description: 'Item has been deleted from the registry.' });
     };
 
     const columns: ColumnDef<FAQ>[] = [
         { accessorKey: 'order', header: '#' },
-        { accessorKey: 'category', header: 'Category', cell: ({ row }) => <Badge variant="outline">{row.original.category}</Badge> },
-        { accessorKey: 'question', header: 'Question' },
+        { accessorKey: 'category', header: 'Category', cell: ({ row }) => <Badge variant="outline" className="uppercase text-[10px] font-black">{row.original.category}</Badge> },
+        { accessorKey: 'question', header: 'Question', cell: ({ row }) => <span className="font-bold text-sm">{row.original.question}</span> },
         {
             id: 'actions',
             cell: ({ row }) => (
                 <div className="flex justify-end gap-2">
-                    <Button variant="ghost" size="icon" onClick={() => { setEditingFaq(row.original); setIsAddOpen(true); }}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingFaq(row.original); setIsAddOpen(true); }}>
                         <Pencil size={14} />
                     </Button>
-                    <Button variant="ghost" size="icon" className="text-destructive" onClick={() => handleDelete(row.original.id)}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(row.original.id)}>
                         <Trash size={14} />
                     </Button>
                 </div>
@@ -95,57 +96,62 @@ export default function AdminFAQManager() {
     if (isLoading) return <LoadingSpinner />;
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 animate-in fade-in duration-700">
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-3xl font-black uppercase tracking-tight">FAQ Manager</h2>
-                    <p className="text-sm text-muted-foreground uppercase tracking-widest mt-1">Manage platform help articles</p>
+                    <h2 className="text-3xl font-black uppercase tracking-tight">Help Architecture</h2>
+                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em] mt-1">Manage ecosystem FAQs and documentation</p>
                 </div>
-                <Button onClick={() => setIsAddOpen(true)}>
-                    <Plus className="mr-2" size={16} /> Add FAQ
+                <Button onClick={() => { setEditingFaq(null); setIsAddOpen(true); }} className="h-11 px-6 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
+                    <Plus className="mr-2 h-4 w-4" /> Add Help Article
                 </Button>
             </div>
 
-            <Card>
+            <Card className="border-none shadow-sm overflow-hidden bg-card">
                 <CardContent className="pt-6">
                     <DataTable columns={columns} data={faqs?.filter(f => f.id !== '_init') || []} filterColumn="question" />
                 </CardContent>
             </Card>
 
             <Dialog open={isAddOpen} onOpenChange={(open) => { setIsAddOpen(open); if(!open) setEditingFaq(null); }}>
-                <DialogContent>
+                <DialogContent className="max-w-md rounded-2xl">
                     <DialogHeader>
-                        <DialogTitle>{editingFaq ? 'Edit FAQ' : 'Add New FAQ'}</DialogTitle>
+                        <DialogTitle className="font-black uppercase tracking-tighter text-xl">{editingFaq ? 'Edit Article' : 'New Help Article'}</DialogTitle>
                     </DialogHeader>
-                    <form onSubmit={handleSaveFaq} className="space-y-4 pt-4">
+                    <form onSubmit={handleSaveFaq} className="space-y-5 pt-4">
                         <div className="space-y-2">
-                            <Label>Question</Label>
-                            <Input name="question" defaultValue={editingFaq?.question} required />
+                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Question / Title</Label>
+                            <Input name="question" defaultValue={editingFaq?.question} required className="h-12 bg-secondary/50 border-none rounded-xl font-bold" />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Category</Label>
+                                <Select name="category" defaultValue={editingFaq?.category || 'general'}>
+                                    <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="general">General</SelectItem>
+                                        <SelectItem value="payments">Payments</SelectItem>
+                                        <SelectItem value="rides">Rides</SelectItem>
+                                        <SelectItem value="vendors">Vendors</SelectItem>
+                                        <SelectItem value="delivery">Delivery</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Sort Priority</Label>
+                                <Input name="order" type="number" defaultValue={editingFaq?.order || 0} className="h-12 bg-secondary/50 border-none rounded-xl font-bold" />
+                            </div>
                         </div>
                         <div className="space-y-2">
-                            <Label>Category</Label>
-                            <Select name="category" defaultValue={editingFaq?.category || 'general'}>
-                                <SelectTrigger>
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="general">General</SelectItem>
-                                    <SelectItem value="payments">Payments</SelectItem>
-                                    <SelectItem value="rides">Rides</SelectItem>
-                                    <SelectItem value="vendors">Vendors</SelectItem>
-                                </SelectContent>
-                            </Select>
+                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Official Answer</Label>
+                            <Textarea name="answer" defaultValue={editingFaq?.answer} rows={6} required className="bg-secondary/50 border-none rounded-xl font-medium resize-none" />
                         </div>
-                        <div className="space-y-2">
-                            <Label>Answer</Label>
-                            <Textarea name="answer" defaultValue={editingFaq?.answer} rows={5} required />
-                        </div>
-                        <div className="space-y-2">
-                            <Label>Sort Order</Label>
-                            <Input name="order" type="number" defaultValue={editingFaq?.order || 0} />
-                        </div>
-                        <DialogFooter>
-                            <Button type="submit">{editingFaq ? 'Save Changes' : 'Create FAQ'}</Button>
+                        <DialogFooter className="pt-2">
+                            <Button type="submit" className="w-full h-12 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
+                                {editingFaq ? 'Synchronize Changes' : 'Publish Article'}
+                            </Button>
                         </DialogFooter>
                     </form>
                 </DialogContent>
