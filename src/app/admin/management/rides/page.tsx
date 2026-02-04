@@ -1,10 +1,9 @@
-
 'use client';
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Receipt } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -21,6 +20,7 @@ import { format } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, doc, getDoc, query, orderBy } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
+import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
 
 type Ride = {
   id: string;
@@ -28,7 +28,10 @@ type Ride = {
   driverId?: string;
   status: 'searching' | 'matched' | 'in_progress' | 'completed' | 'cancelled';
   fare: number;
-  createdAt: any; // More flexible type for createdAt
+  pickupLocation: string;
+  dropoffLocation: string;
+  distanceKm?: number;
+  createdAt: any;
 };
 
 const UserDisplay = ({ userId, label }: { userId?: string, label: string }) => {
@@ -57,7 +60,7 @@ const UserDisplay = ({ userId, label }: { userId?: string, label: string }) => {
     return <span>{name}</span>;
 }
 
-const getColumns = (): ColumnDef<Ride>[] => [
+const getColumns = (handleViewInvoice: (ride: Ride) => void): ColumnDef<Ride>[] => [
   {
     accessorKey: 'id',
     header: 'Ride ID',
@@ -79,7 +82,6 @@ const getColumns = (): ColumnDef<Ride>[] => [
     cell: ({ row }) => {
         const { createdAt } = row.original;
         if (!createdAt) return 'N/A';
-        // Handle both Firestore Timestamp and serialized objects/strings
         const date = createdAt.toDate ? createdAt.toDate() : new Date(createdAt);
         try {
             return format(date, 'PPP');
@@ -121,6 +123,9 @@ const getColumns = (): ColumnDef<Ride>[] => [
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>Actions</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => handleViewInvoice(row.original)}>
+              <Receipt className="mr-2 h-4 w-4" /> View Invoice
+            </DropdownMenuItem>
             <DropdownMenuItem disabled>View Details</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -131,6 +136,7 @@ const getColumns = (): ColumnDef<Ride>[] => [
 
 export default function RidesPage() {
     const firestore = useFirestore();
+    const [selectedInvoice, setSelectedInvoice] = React.useState<InvoiceData | null>(null);
 
     const ridesQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -138,8 +144,50 @@ export default function RidesPage() {
     }, [firestore]);
 
     const { data: rides, isLoading } = useCollection<Ride>(ridesQuery);
+
+    const handleViewInvoice = async (ride: Ride) => {
+        if (!firestore) return;
+        
+        const userRef = doc(firestore, 'users', ride.userId);
+        const driverRef = ride.driverId ? doc(firestore, 'drivers', ride.driverId) : null;
+        
+        const userSnap = await getDoc(userRef);
+        const driverSnap = driverRef ? await getDoc(driverRef) : null;
+
+        const userData = userSnap.exists() ? userSnap.data() : null;
+        const driverData = driverSnap?.exists() ? driverSnap.data() : null;
+
+        const invoiceData: InvoiceData = {
+            id: ride.id,
+            date: ride.createdAt?.toDate() || new Date(),
+            status: ride.status === 'completed' ? 'paid' : 'pending',
+            type: 'Ride',
+            customer: {
+                name: userData ? `${userData.firstName} ${userData.lastName}` : 'Guest Rider',
+                email: userData?.email,
+                phone: userData?.phoneNumber,
+                address: ride.dropoffLocation,
+            },
+            provider: {
+                name: driverData ? `${driverData.firstName} ${driverData.lastName}` : 'Eatalyft Fleet',
+                details: driverData?.vehicleDetails ? `${driverData.vehicleDetails.model} (${driverData.vehicleDetails.licensePlate})` : 'System Assigned',
+            },
+            items: [
+                { description: `Ride from ${ride.pickupLocation} to ${ride.dropoffLocation}`, quantity: 1, price: ride.fare * 0.8 },
+                { description: 'Platform Service Fee', quantity: 1, price: ride.fare * 0.1 },
+                { description: 'Urban Logistics Tax', quantity: 1, price: ride.fare * 0.1 },
+            ],
+            subtotal: ride.fare * 0.8,
+            tax: ride.fare * 0.1,
+            fees: ride.fare * 0.1,
+            total: ride.fare,
+            notes: "This invoice covers the transport service provided through the Eatalyft Platform. Insurance included for the duration of the trip.",
+        };
+
+        setSelectedInvoice(invoiceData);
+    };
     
-    const columns = React.useMemo(() => getColumns(), []);
+    const columns = React.useMemo(() => getColumns(handleViewInvoice), []);
     const filteredRides = rides?.filter(p => p.id !== '_init') || [];
 
   return (
@@ -159,6 +207,12 @@ export default function RidesPage() {
             </CardContent>
         </Card>
         </div>
+
+        <InvoiceDialog 
+            isOpen={!!selectedInvoice} 
+            onOpenChange={(open) => !open && setSelectedInvoice(null)} 
+            data={selectedInvoice} 
+        />
     </>
   );
 }

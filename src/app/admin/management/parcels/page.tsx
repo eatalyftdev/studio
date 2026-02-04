@@ -1,10 +1,9 @@
-
 'use client';
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, ChevronDown, Settings, List, MapPin, Clock } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, ChevronDown, Settings, List, MapPin, Clock, Receipt } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -27,6 +26,7 @@ import { collection, doc, getDoc, query, orderBy, where, runTransaction, Timesta
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { GoogleMap, useLoadScript, DirectionsRenderer } from '@react-google-maps/api';
+import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
 
 type Parcel = {
   id: string;
@@ -42,6 +42,8 @@ type Parcel = {
   dropoffCoords?: { lat: number; lng: number };
   pickupLocation: string;
   dropoffLocation: string;
+  itemName?: string;
+  packageWeight?: number;
 };
 
 type Agent = {
@@ -271,6 +273,7 @@ const getColumns = (
     openAssignDialog: (parcel: Parcel) => void,
     openDetailsDialog: (parcel: Parcel) => void,
     handleStatusUpdate: (parcelId: string, status: Parcel['status']) => void,
+    handleViewInvoice: (parcel: Parcel) => void
 ): ColumnDef<Parcel>[] => [
   {
     accessorKey: 'trackingId',
@@ -317,6 +320,9 @@ const getColumns = (
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>Actions</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => handleViewInvoice(parcel)}>
+              <Receipt className="mr-2 h-4 w-4" /> View Invoice
+            </DropdownMenuItem>
              <DropdownMenuItem disabled={!!parcel.agentId} onClick={() => openAssignDialog(parcel)}>
                 Assign to Agent
             </DropdownMenuItem>
@@ -340,6 +346,7 @@ export default function ParcelsPage() {
     const firestore = useFirestore();
     const [assigningParcel, setAssigningParcel] = React.useState<Parcel | null>(null);
     const [detailsParcel, setDetailsParcel] = React.useState<Parcel | null>(null);
+    const [selectedInvoice, setSelectedInvoice] = React.useState<InvoiceData | null>(null);
 
     const parcelsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -367,12 +374,53 @@ export default function ParcelsPage() {
         }
     };
 
+    const handleViewInvoice = async (parcel: Parcel) => {
+        if (!firestore) return;
+        
+        const userRef = doc(firestore, 'users', parcel.userId);
+        const agentRef = parcel.agentId ? doc(firestore, 'agents', parcel.agentId) : null;
+        
+        const [userSnap, agentSnap] = await Promise.all([
+            getDoc(userRef),
+            agentRef ? getDoc(agentRef) : Promise.resolve(null)
+        ]);
 
-    const handleAssignSuccess = () => {
-        // Data will refresh automatically due to real-time listeners.
+        const userData = userSnap.exists() ? userSnap.data() : null;
+        const agentData = agentSnap?.exists() ? agentSnap.data() : null;
+
+        const invoiceData: InvoiceData = {
+            id: parcel.id,
+            date: parcel.createdAt?.toDate() || new Date(),
+            status: parcel.status === 'delivered' ? 'paid' : 'pending',
+            type: 'Parcel',
+            customer: {
+                name: userData ? `${userData.firstName} ${userData.lastName}` : 'Guest Customer',
+                email: userData?.email,
+                phone: userData?.phoneNumber,
+                address: parcel.dropoffLocation,
+            },
+            provider: {
+                name: agentData ? `${agentData.firstName} ${agentData.lastName}` : 'Logistics Fleet',
+                details: 'Verified Eatalyft Delivery Agent',
+            },
+            items: [
+                { description: `Parcel Delivery: ${parcel.itemName || 'Package'} (${parcel.packageWeight || 0}kg)`, quantity: 1, price: parcel.price * 0.85 },
+                { description: 'Insurance Coverage', quantity: 1, price: parcel.price * 0.05 },
+                { description: 'Admin & Processing', quantity: 1, price: parcel.price * 0.1 },
+            ],
+            subtotal: parcel.price * 0.85,
+            tax: parcel.price * 0.05,
+            fees: parcel.price * 0.1,
+            total: parcel.price,
+            notes: `Tracking ID: ${parcel.trackingId}. This delivery is insured by Eatalyft Partner Protection.`,
+        };
+
+        setSelectedInvoice(invoiceData);
     };
+
+    const handleAssignSuccess = () => {};
     
-    const columns = React.useMemo(() => getColumns(openAssignDialog, openDetailsDialog, handleManualStatusUpdate), []);
+    const columns = React.useMemo(() => getColumns(openAssignDialog, openDetailsDialog, handleManualStatusUpdate, handleViewInvoice), []);
     const filteredParcels = parcels?.filter(p => p.id !== '_init') || [];
 
   return (
@@ -434,8 +482,12 @@ export default function ParcelsPage() {
                 {detailsParcel && <ParcelDetailsDialog parcel={detailsParcel} />}
             </DialogContent>
         </Dialog>
+
+        <InvoiceDialog 
+            isOpen={!!selectedInvoice} 
+            onOpenChange={(open) => !open && setSelectedInvoice(null)} 
+            data={selectedInvoice} 
+        />
     </>
   );
 }
-
-    

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Ticket, MapPin, Calendar as CalendarIcon } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Ticket, MapPin, Calendar as CalendarIcon, Receipt } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -20,6 +20,7 @@ import { format } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
+import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
 
 type BusTicket = {
   id: string;
@@ -55,7 +56,7 @@ const UserDisplay = ({ userId }: { userId: string }) => {
     return <span>{name}</span>;
 }
 
-const getColumns = (): ColumnDef<BusTicket>[] => [
+const getColumns = (handleViewInvoice: (ticket: BusTicket) => void): ColumnDef<BusTicket>[] => [
   {
     accessorKey: 'id',
     header: 'Ticket ID',
@@ -124,6 +125,9 @@ const getColumns = (): ColumnDef<BusTicket>[] => [
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>Ticket Actions</DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => handleViewInvoice(row.original)}>
+              <Receipt className="mr-2 h-4 w-4" /> View Invoice
+            </DropdownMenuItem>
             <DropdownMenuItem disabled>Print E-Ticket</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem className="text-destructive">Revoke Ticket</DropdownMenuItem>
@@ -136,16 +140,52 @@ const getColumns = (): ColumnDef<BusTicket>[] => [
 
 export default function BusTicketsPage() {
     const firestore = useFirestore();
+    const [selectedInvoice, setSelectedInvoice] = React.useState<InvoiceData | null>(null);
 
     const ticketsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        // Seed data uses 'bus' collection for bookings
         return query(collection(firestore, 'bus'), orderBy('departureDate', 'desc'));
     }, [firestore]);
 
     const { data: tickets, isLoading } = useCollection<BusTicket>(ticketsQuery);
+
+    const handleViewInvoice = async (ticket: BusTicket) => {
+        if (!firestore) return;
+        
+        const userRef = doc(firestore, 'users', ticket.userId);
+        const userSnap = await getDoc(userRef);
+        const userData = userSnap.exists() ? userSnap.data() : null;
+
+        const invoiceData: InvoiceData = {
+            id: ticket.id,
+            date: new Date(), // Booking date
+            status: 'paid',
+            type: 'Bus Ticket',
+            customer: {
+                name: userData ? `${userData.firstName} ${userData.lastName}` : 'Passenger',
+                email: userData?.email,
+                phone: userData?.phoneNumber,
+            },
+            provider: {
+                name: 'Inter-City Express',
+                details: `Bus ID: ${ticket.busId}`,
+            },
+            items: [
+                { description: `Travel from ${ticket.from} to ${ticket.to} (Seat: ${ticket.seatNumber})`, quantity: 1, price: ticket.price * 0.92 },
+                { description: 'Passenger Insurance', quantity: 1, price: ticket.price * 0.05 },
+                { description: 'Station Processing', quantity: 1, price: ticket.price * 0.03 },
+            ],
+            subtotal: ticket.price * 0.92,
+            tax: ticket.price * 0.05,
+            fees: ticket.price * 0.03,
+            total: ticket.price,
+            notes: "This ticket is non-transferable. Please present your digital or printed invoice at the terminal 30 minutes before departure.",
+        };
+
+        setSelectedInvoice(invoiceData);
+    };
     
-    const columns = React.useMemo(() => getColumns(), []);
+    const columns = React.useMemo(() => getColumns(handleViewInvoice), []);
     const filteredTickets = tickets?.filter(p => p.id !== '_init') || [];
 
   return (
@@ -168,6 +208,12 @@ export default function BusTicketsPage() {
             )}
             </CardContent>
         </Card>
+
+        <InvoiceDialog 
+            isOpen={!!selectedInvoice} 
+            onOpenChange={(open) => !open && setSelectedInvoice(null)} 
+            data={selectedInvoice} 
+        />
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Clock, ShoppingBag, ShoppingCart } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Clock, ShoppingBag, ShoppingCart, Receipt } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -20,6 +20,7 @@ import { format } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, collectionGroup, query, orderBy, doc, getDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
+import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
 
 type FoodOrder = {
   id: string;
@@ -28,7 +29,7 @@ type FoodOrder = {
   totalAmount: number;
   status: 'pending' | 'preparing' | 'ready' | 'out_for_delivery' | 'delivered' | 'cancelled';
   orderDate: any;
-  items?: { name: string; quantity: number }[];
+  items?: { name: string; quantity: number; price: number }[];
 };
 
 const NameDisplay = ({ id, collectionName }: { id: string, collectionName: string }) => {
@@ -53,7 +54,10 @@ const NameDisplay = ({ id, collectionName }: { id: string, collectionName: strin
     return <span>{name}</span>;
 }
 
-const getColumns = (handleStatusUpdate: (id: string, status: FoodOrder['status']) => void): ColumnDef<FoodOrder>[] => [
+const getColumns = (
+  handleStatusUpdate: (id: string, status: FoodOrder['status']) => void,
+  handleViewInvoice: (order: FoodOrder) => void
+): ColumnDef<FoodOrder>[] => [
   {
     accessorKey: 'id',
     header: 'Order ID',
@@ -113,7 +117,9 @@ const getColumns = (handleStatusUpdate: (id: string, status: FoodOrder['status']
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem disabled>View Order Items</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => handleViewInvoice(order)}>
+              <Receipt className="mr-2 h-4 w-4" /> View Invoice
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground">Update Status</DropdownMenuLabel>
             <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'preparing')}>Mark Preparing</DropdownMenuItem>
@@ -129,10 +135,10 @@ const getColumns = (handleStatusUpdate: (id: string, status: FoodOrder['status']
 export default function FoodOrdersManagementPage() {
     const firestore = useFirestore();
     const { toast } = useToast();
+    const [selectedInvoice, setSelectedInvoice] = React.useState<InvoiceData | null>(null);
 
     const ordersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        // Using collectionGroup to aggregate orders from all vendors
         return query(collectionGroup(firestore, 'food_orders'), orderBy('orderDate', 'desc'));
     }, [firestore]);
 
@@ -140,9 +146,6 @@ export default function FoodOrdersManagementPage() {
 
     const handleStatusUpdate = async (orderId: string, status: FoodOrder['status']) => {
         if (!firestore) return;
-        
-        // Note: For collectionGroup updates, we need to find the full path. 
-        // In this architecture, orders are under /vendors/{vendorId}/food_orders/{orderId}
         const order = orders?.find(o => o.id === orderId);
         if (!order) return;
 
@@ -154,8 +157,53 @@ export default function FoodOrdersManagementPage() {
             toast({ variant: 'destructive', title: "Update Failed", description: error.message });
         }
     };
+
+    const handleViewInvoice = async (order: FoodOrder) => {
+        if (!firestore) return;
+        
+        // Fetch customer and vendor details for the invoice
+        const userRef = doc(firestore, 'users', order.userId);
+        const vendorRef = doc(firestore, 'vendors', order.vendorId);
+        
+        const [userSnap, vendorSnap] = await Promise.all([
+            getDoc(userRef),
+            getDoc(vendorRef)
+        ]);
+
+        const userData = userSnap.exists() ? userSnap.data() : null;
+        const vendorData = vendorSnap.exists() ? vendorSnap.data() : null;
+
+        const invoiceData: InvoiceData = {
+            id: order.id,
+            date: order.orderDate?.toDate() || new Date(),
+            status: order.status === 'delivered' ? 'paid' : 'pending',
+            type: 'Food Order',
+            customer: {
+                name: userData ? `${userData.firstName} ${userData.lastName}` : 'Unknown Customer',
+                email: userData?.email,
+                phone: userData?.phoneNumber,
+            },
+            provider: {
+                name: vendorData?.name || 'Restaurant Partner',
+                details: vendorData?.address,
+            },
+            items: order.items?.map(i => ({
+                description: i.name,
+                quantity: i.quantity,
+                price: i.price || (order.totalAmount / (order.items?.length || 1)),
+            })) || [
+                { description: 'Meal Order', quantity: 1, price: order.totalAmount }
+            ],
+            subtotal: order.totalAmount * 0.9,
+            tax: order.totalAmount * 0.05,
+            fees: order.totalAmount * 0.05,
+            total: order.totalAmount,
+        };
+
+        setSelectedInvoice(invoiceData);
+    };
     
-    const columns = React.useMemo(() => getColumns(handleStatusUpdate), [orders]);
+    const columns = React.useMemo(() => getColumns(handleStatusUpdate, handleViewInvoice), [orders]);
     const filteredOrders = orders?.filter(p => p.id !== '_init') || [];
 
   return (
@@ -178,6 +226,12 @@ export default function FoodOrdersManagementPage() {
             )}
             </CardContent>
         </Card>
+
+        <InvoiceDialog 
+            isOpen={!!selectedInvoice} 
+            onOpenChange={(open) => !open && setSelectedInvoice(null)} 
+            data={selectedInvoice} 
+        />
     </div>
   );
 }
