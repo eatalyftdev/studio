@@ -56,7 +56,7 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: string, value: string, detail: string, trend: 'up' | 'down', icon: React.ElementType, color: string }) => (
-    <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300 group">
+    <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300 group flex-1">
         <CardContent className="p-6">
             <div className="flex justify-between items-start mb-4">
                 <div className={cn("size-12 rounded-full flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-110", color)}>
@@ -141,9 +141,9 @@ export default function DesktopAdminDashboard() {
   }
 
   return (
-    <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
-      {/* Stats Grid - Fluid 1 to 4 columns */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6">
+    <div className="w-full flex-1 space-y-6 lg:space-y-8 animate-in fade-in duration-700 min-w-0">
+      {/* Stats Grid - Fully Responsive stack to 4 cols */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 w-full">
         <StatCard 
             title="Total Revenue" 
             value={`₣${totalRevenue.toLocaleString()}`} 
@@ -178,10 +178,10 @@ export default function DesktopAdminDashboard() {
         />
       </div>
 
-      {/* Analytics and Activity Sections */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* Main Chart Section - Takes 8/12 of the space on XL screens */}
-        <Card className="xl:col-span-8 border-none shadow-sm h-full flex flex-col">
+      {/* Main Content Area */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 w-full min-w-0">
+        {/* Analytics Section */}
+        <Card className="xl:col-span-8 border-none shadow-sm flex flex-col min-w-0">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8">
                 <div>
                     <CardTitle className="text-xl font-black">Transaction Analytics</CardTitle>
@@ -206,70 +206,72 @@ export default function DesktopAdminDashboard() {
                     </Button>
                 </div>
             </CardHeader>
-            <CardContent className="flex-1 min-h-[350px] w-full p-2">
+            <CardContent className="flex-1 w-full p-2 min-h-[350px]">
                 <ChartContainer config={chartConfig} className="w-full h-full">
-                    <AreaChart
-                        data={analyticsChartData}
-                        margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-                    >
-                        <defs>
-                            <linearGradient id="fillSales" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.2}/>
-                                <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
-                            </linearGradient>
-                        </defs>
-                        <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted/30" />
-                        <XAxis
-                            dataKey="day"
-                            tickLine={false}
-                            axisLine={false}
-                            tickMargin={12}
-                            tickFormatter={(value) => value.toUpperCase()}
-                            className="text-[10px] font-bold text-muted-foreground"
-                        />
-                        <ChartTooltip
-                            cursor={{ stroke: 'hsl(var(--primary))', strokeWidth: 1, strokeDasharray: '4 4' }}
-                            content={
-                                <ChartTooltipContent 
-                                    indicator="line"
-                                    formatter={(value) => `₣${(Number(value) / 1000).toFixed(1)}k`}
-                                    className="bg-background/95 backdrop-blur-md border-primary/20 shadow-xl"
-                                />
-                            }
-                        />
-                        <Area
-                            dataKey="sales"
-                            type="monotone"
-                            fill="url(#fillSales)"
-                            stroke="hsl(var(--primary))"
-                            strokeWidth={3}
-                            dot={{
-                                r: 4,
-                                strokeWidth: 2,
-                                stroke: 'hsl(var(--background))',
-                                fill: 'hsl(var(--primary))'
-                            }}
-                            activeDot={{
-                                r: 6,
-                                strokeWidth: 3,
-                                stroke: 'hsl(var(--background))',
-                                fill: 'hsl(var(--primary))',
-                                className: "shadow-lg shadow-primary/50"
-                            }}
-                        />
-                    </AreaChart>
+                    <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart
+                            data={analyticsChartData}
+                            margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                        >
+                            <defs>
+                                <linearGradient id="fillSales" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.2}/>
+                                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                                </linearGradient>
+                            </defs>
+                            <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted/30" />
+                            <XAxis
+                                dataKey="day"
+                                tickLine={false}
+                                axisLine={false}
+                                tickMargin={12}
+                                tickFormatter={(value) => value.toUpperCase()}
+                                className="text-[10px] font-bold text-muted-foreground"
+                            />
+                            <ChartTooltip
+                                cursor={{ stroke: 'hsl(var(--primary))', strokeWidth: 1, strokeDasharray: '4 4' }}
+                                content={
+                                    <ChartTooltipContent 
+                                        indicator="line"
+                                        formatter={(value) => `₣${(Number(value) / 1000).toFixed(1)}k`}
+                                        className="bg-background/95 backdrop-blur-md border-primary/20 shadow-xl"
+                                    />
+                                }
+                            />
+                            <Area
+                                dataKey="sales"
+                                type="monotone"
+                                fill="url(#fillSales)"
+                                stroke="hsl(var(--primary))"
+                                strokeWidth={3}
+                                dot={{
+                                    r: 4,
+                                    strokeWidth: 2,
+                                    stroke: 'hsl(var(--background))',
+                                    fill: 'hsl(var(--primary))'
+                                }}
+                                activeDot={{
+                                    r: 6,
+                                    strokeWidth: 3,
+                                    stroke: 'hsl(var(--background))',
+                                    fill: 'hsl(var(--primary))',
+                                    className: "shadow-lg shadow-primary/50"
+                                }}
+                            />
+                        </AreaChart>
+                    </ResponsiveContainer>
                 </ChartContainer>
             </CardContent>
         </Card>
         
-        {/* Activity Feed Section - Takes 4/12 of the space on XL screens */}
-        <div className="xl:col-span-4 h-full">
+        {/* Activity Feed Section */}
+        <div className="xl:col-span-4 h-full min-w-0">
             <ActivityFeed />
         </div>
       </div>
 
-      {/* Full-width Live Dispatch Monitoring */}
-       <Card className="border-none shadow-sm overflow-hidden w-full">
+      {/* Full-width Dispatch Monitoring */}
+       <Card className="border-none shadow-sm overflow-hidden w-full min-w-0">
         <CardHeader className="bg-secondary/30 border-b border-border/10">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
@@ -282,7 +284,7 @@ export default function DesktopAdminDashboard() {
                 </div>
             </div>
         </CardHeader>
-        <CardContent className="p-0 overflow-hidden">
+        <CardContent className="p-0 overflow-hidden w-full">
             <DispatchPanel />
         </CardContent>
       </Card>
