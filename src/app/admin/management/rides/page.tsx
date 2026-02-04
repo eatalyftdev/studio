@@ -82,7 +82,7 @@ const getColumns = (handleViewInvoice: (ride: Ride) => void): ColumnDef<Ride>[] 
     cell: ({ row }) => {
         const { createdAt } = row.original;
         if (!createdAt) return 'N/A';
-        const date = createdAt.toDate ? createdAt.toDate() : new Date(createdAt);
+        const date = createdAt.toDate ? createdAt.toDate() : (createdAt.seconds ? new Date(createdAt.seconds * 1000) : new Date(createdAt));
         try {
             return format(date, 'PPP');
         } catch {
@@ -157,9 +157,11 @@ export default function RidesPage() {
         const userData = userSnap.exists() ? userSnap.data() : null;
         const driverData = driverSnap?.exists() ? driverSnap.data() : null;
 
+        const rideDate = ride.createdAt?.toDate ? ride.createdAt.toDate() : (ride.createdAt?.seconds ? new Date(ride.createdAt.seconds * 1000) : new Date());
+
         const invoiceData: InvoiceData = {
             id: ride.id,
-            date: ride.createdAt?.toDate() || new Date(),
+            date: rideDate,
             status: ride.status === 'completed' ? 'paid' : 'pending',
             type: 'Ride',
             customer: {

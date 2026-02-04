@@ -79,7 +79,7 @@ const getColumns = (
     cell: ({ row }) => {
         const { orderDate } = row.original;
         if (!orderDate) return 'N/A';
-        const date = orderDate.toDate ? orderDate.toDate() : new Date(orderDate);
+        const date = orderDate.toDate ? orderDate.toDate() : (orderDate.seconds ? new Date(orderDate.seconds * 1000) : new Date(orderDate));
         return format(date, 'MMM d, p');
     }
   },
@@ -173,9 +173,11 @@ export default function FoodOrdersManagementPage() {
         const userData = userSnap.exists() ? userSnap.data() : null;
         const vendorData = vendorSnap.exists() ? vendorSnap.data() : null;
 
+        const orderDate = order.orderDate?.toDate ? order.orderDate.toDate() : (order.orderDate?.seconds ? new Date(order.orderDate.seconds * 1000) : new Date());
+
         const invoiceData: InvoiceData = {
             id: order.id,
-            date: order.orderDate?.toDate() || new Date(),
+            date: orderDate,
             status: order.status === 'delivered' ? 'paid' : 'pending',
             type: 'Food Order',
             customer: {

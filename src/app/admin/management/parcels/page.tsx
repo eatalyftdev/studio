@@ -34,7 +34,7 @@ type Parcel = {
   userId: string;
   status: 'requested' | 'pickup' | 'in_transit' | 'delivered' | 'cancelled' | 'assigned';
   price: number;
-  createdAt: { toDate: () => Date };
+  createdAt: { toDate: () => Date, seconds?: number };
   agentId?: string;
   userName?: string; 
   userAvatar?: string;
@@ -109,6 +109,8 @@ function ParcelRouteMap({ parcel }: { parcel: Parcel }) {
 
 function ParcelDetailsDialog({ parcel, agentName }: { parcel: Parcel; agentName?: string }) {
     if (!parcel) return null;
+    const parcelDate = parcel.createdAt?.toDate ? parcel.createdAt.toDate() : (parcel.createdAt?.seconds ? new Date(parcel.createdAt.seconds * 1000) : new Date());
+
     return (
         <div className="space-y-4">
             <ParcelRouteMap parcel={parcel} />
@@ -146,7 +148,7 @@ function ParcelDetailsDialog({ parcel, agentName }: { parcel: Parcel; agentName?
                 </div>
                  <div className="space-y-1 text-right">
                     <p className="text-xs font-semibold text-muted-foreground">DATE</p>
-                    <p className="text-sm">{format(parcel.createdAt.toDate(), 'PPP p')}</p>
+                    <p className="text-sm">{format(parcelDate, 'PPP p')}</p>
                 </div>
              </div>
         </div>
@@ -288,7 +290,12 @@ const getColumns = (
   {
     accessorKey: 'createdAt',
     header: 'Date',
-    cell: ({ row }) => row.original.createdAt ? format(row.original.createdAt.toDate(), 'PPP') : 'N/A',
+    cell: ({ row }) => {
+        const { createdAt } = row.original;
+        if (!createdAt) return 'N/A';
+        const date = createdAt.toDate ? createdAt.toDate() : (createdAt.seconds ? new Date(createdAt.seconds * 1000) : new Date(createdAt));
+        return format(date, 'PPP');
+    }
   },
    {
     accessorKey: 'status',
@@ -388,9 +395,11 @@ export default function ParcelsPage() {
         const userData = userSnap.exists() ? userSnap.data() : null;
         const agentData = agentSnap?.exists() ? agentSnap.data() : null;
 
+        const parcelDate = parcel.createdAt?.toDate ? parcel.createdAt.toDate() : (parcel.createdAt?.seconds ? new Date(parcel.createdAt.seconds * 1000) : new Date());
+
         const invoiceData: InvoiceData = {
             id: parcel.id,
-            date: parcel.createdAt?.toDate() || new Date(),
+            date: parcelDate,
             status: parcel.status === 'delivered' ? 'paid' : 'pending',
             type: 'Parcel',
             customer: {
@@ -457,31 +466,35 @@ export default function ParcelsPage() {
             </CardContent>
         </Card>
         </div>
-        <Dialog open={!!assigningParcel} onOpenChange={(isOpen) => !isOpen && setAssigningParcel(null)}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Assign Parcel #{assigningParcel?.id.substring(0,6)}</DialogTitle>
-                </DialogHeader>
-                {assigningParcel && (
-                    <AssignAgentDialog 
-                        parcel={assigningParcel}
-                        onAssign={handleAssignSuccess}
-                        onOpenChange={(open) => !open && setAssigningParcel(null)}
-                    />
-                )}
-            </DialogContent>
-        </Dialog>
-        <Dialog open={!!detailsParcel} onOpenChange={(isOpen) => !isOpen && setDetailsParcel(null)}>
-            <DialogContent className="sm:max-w-[625px]">
-                <DialogHeader>
-                    <DialogTitle>Parcel Details</DialogTitle>
-                    <DialogDescription>
-                        Complete overview of the delivery.
-                    </DialogDescription>
-                </DialogHeader>
-                {detailsParcel && <ParcelDetailsDialog parcel={detailsParcel} />}
-            </DialogContent>
-        </Dialog>
+        <div className={cn("hidden", !!assigningParcel && "block")}>
+            <Dialog open={!!assigningParcel} onOpenChange={(isOpen) => !isOpen && setAssigningParcel(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Assign Parcel #{assigningParcel?.id.substring(0,6)}</DialogTitle>
+                    </DialogHeader>
+                    {assigningParcel && (
+                        <AssignAgentDialog 
+                            parcel={assigningParcel}
+                            onAssign={handleAssignSuccess}
+                            onOpenChange={(open) => !open && setAssigningParcel(null)}
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
+        </div>
+        <div className={cn("hidden", !!detailsParcel && "block")}>
+            <Dialog open={!!detailsParcel} onOpenChange={(isOpen) => !isOpen && setDetailsParcel(null)}>
+                <DialogContent className="sm:max-w-[625px]">
+                    <DialogHeader>
+                        <DialogTitle>Parcel Details</DialogTitle>
+                        <DialogDescription>
+                            Complete overview of the delivery.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {detailsParcel && <ParcelDetailsDialog parcel={detailsParcel} />}
+                </DialogContent>
+            </Dialog>
+        </div>
 
         <InvoiceDialog 
             isOpen={!!selectedInvoice} 
