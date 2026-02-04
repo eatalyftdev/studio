@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -153,6 +154,8 @@ export default function AdminLoginPage() {
       subtitle="Authorized personnel only."
       heroTitle="CONTROL CENTER"
       heroSubtitle="Ecosystem Intelligence"
+      loginUrl="/admin/login"
+      signupUrl=""
     />
   );
 }
