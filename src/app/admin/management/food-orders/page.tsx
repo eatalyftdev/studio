@@ -177,7 +177,7 @@ export default function FoodOrdersManagementPage() {
         const invoiceData: InvoiceData = {
             id: order.id,
             date: orderDate,
-            status: order.status === 'delivered' ? 'paid' : 'pending',
+            status: order.status,
             type: 'Food Order',
             customer: {
                 name: userData ? `${userData.firstName} ${userData.lastName}` : 'Guest Customer',
@@ -185,8 +185,8 @@ export default function FoodOrdersManagementPage() {
                 phone: userData?.phoneNumber,
             },
             provider: {
-                name: vendorData?.name || 'Restaurant Partner',
-                details: vendorData?.address || 'Verified Kitchen Partner',
+                name: 'Eatz',
+                details: vendorData?.name || 'Restaurant Partner',
             },
             items: order.items?.map(i => ({
                 description: i.name,
@@ -199,7 +199,7 @@ export default function FoodOrdersManagementPage() {
             tax: order.totalAmount * 0.05,
             fees: order.totalAmount * 0.05,
             total: order.totalAmount,
-            notes: "This itemized invoice confirms your order placement at our restaurant partner. Quality and safety are guaranteed.",
+            notes: `Official Eatz Receipt. Your meal was prepared by ${vendorData?.name || 'a verified partner'}. Quality ensured.`,
         };
 
         setSelectedInvoice(invoiceData);

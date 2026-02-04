@@ -401,7 +401,7 @@ export default function ParcelsPage() {
         const invoiceData: InvoiceData = {
             id: parcel.id,
             date: parcelDate,
-            status: parcel.status === 'delivered' ? 'paid' : 'pending',
+            status: parcel.status,
             type: 'Parcel',
             customer: {
                 name: userData ? `${userData.firstName} ${userData.lastName}` : 'Guest Customer',
@@ -410,8 +410,8 @@ export default function ParcelsPage() {
                 address: parcel.dropoffLocation,
             },
             provider: {
-                name: agentData ? `${agentData.firstName} ${agentData.lastName}` : 'Eatalyft Logistics',
-                details: 'Verified Delivery Fleet Partner',
+                name: 'E-send',
+                details: agentData ? `${agentData.firstName} ${agentData.lastName} (Fleet Agent)` : 'Eatalyft Logistics',
             },
             items: [
                 { description: `Parcel Delivery: ${parcel.itemName || 'Package'} (${parcel.packageWeight || 0}kg)`, quantity: 1, price: parcel.price * 0.85 },
@@ -422,7 +422,7 @@ export default function ParcelsPage() {
             tax: parcel.price * 0.05,
             fees: parcel.price * 0.10,
             total: parcel.price,
-            notes: `Official Tracking ID: ${parcel.trackingId}. This delivery is insured under our Partner Protection program.`,
+            notes: `Official E-send Logistics Receipt. Tracking ID: ${parcel.trackingId}. Insured via Partner Protection.`,
         };
 
         setSelectedInvoice(invoiceData);

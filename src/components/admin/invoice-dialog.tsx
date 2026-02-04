@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Printer, Download, Mail, Receipt, MapPin, Phone, Globe, ShieldCheck } from 'lucide-react';
+import { Printer, Download, Mail, Receipt, MapPin, Phone, Globe, ShieldCheck, Clock, CheckCircle, AlertTriangle, Info } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 
@@ -51,6 +51,19 @@ const PLATFORM_QUOTES = [
   "Smart services for a modern life. Quality is never an accident."
 ];
 
+const getStatusStyles = (status: string) => {
+  const s = status.toLowerCase();
+  if (['completed', 'delivered', 'used', 'paid'].includes(s)) 
+    return { color: "bg-green-50 text-green-600 border-green-100", icon: CheckCircle };
+  if (['cancelled', 'failed', 'expired'].includes(s)) 
+    return { color: "bg-red-50 text-red-600 border-red-100", icon: AlertTriangle };
+  if (['searching', 'requested', 'pending'].includes(s)) 
+    return { color: "bg-orange-50 text-orange-600 border-orange-100", icon: Clock };
+  if (['in_progress', 'in_transit', 'out_for_delivery', 'preparing', 'pickup', 'matched', 'booked', 'assigned'].includes(s))
+    return { color: "bg-blue-50 text-blue-600 border-blue-100", icon: Info };
+  return { color: "bg-slate-50 text-slate-600 border-slate-100", icon: Info };
+};
+
 interface InvoiceDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
@@ -62,9 +75,8 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
 
   const randomQuote = useMemo(() => {
     return PLATFORM_QUOTES[Math.floor(Math.random() * PLATFORM_QUOTES.length)];
-  }, [data?.id]); // Re-randomize only when invoice ID changes
+  }, [data?.id]);
 
-  // Generate a unique, official-looking reference
   const uniqueReference = useMemo(() => {
     if (!data) return '';
     const prefix = data.type.substring(0, 3).toUpperCase();
@@ -78,6 +90,9 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
   const handlePrint = () => {
     window.print();
   };
+
+  const statusStyle = getStatusStyles(data.status);
+  const StatusIcon = statusStyle.icon;
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -100,7 +115,6 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
         </DialogHeader>
 
         <div ref={printRef} className="p-8 md:p-12 bg-white text-slate-900 font-sans print:p-0">
-          {/* Invoice Header */}
           <div className="flex flex-col md:flex-row justify-between gap-8 mb-12">
             <div className="flex flex-col gap-4">
               <div className="size-16 bg-primary rounded-xl flex items-center justify-center shadow-lg">
@@ -147,15 +161,14 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
                 <p className="text-sm text-slate-500">{data.provider.details}</p>
                 <div className={cn(
                   "inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mt-4 border",
-                  data.status === 'paid' ? "bg-green-50 text-green-600 border-green-100" : "bg-orange-50 text-orange-600 border-orange-100"
+                  statusStyle.color
                 )}>
-                  <ShieldCheck size={10} /> {data.status}
+                  <StatusIcon size={10} /> {data.status.replace('_', ' ')}
                 </div>
               </div>
             )}
           </div>
 
-          {/* Table */}
           <div className="mb-12">
             <table className="w-full text-left">
               <thead>
@@ -182,7 +195,6 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
             </table>
           </div>
 
-          {/* Summary */}
           <div className="flex flex-col md:flex-row justify-between gap-12">
             <div className="flex-1">
               <div className="bg-slate-50 p-6 rounded-2xl border border-slate-100">

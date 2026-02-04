@@ -26,12 +26,13 @@ type Ride = {
   id: string;
   userId: string;
   driverId?: string;
-  status: 'searching' | 'matched' | 'in_progress' | 'completed' | 'cancelled';
+  status: 'searching' | 'matched' | 'driver_arriving' | 'in_progress' | 'completed' | 'cancelled';
   fare: number;
   pickupLocation: string;
   dropoffLocation: string;
   distanceKm?: number;
   createdAt: any;
+  rideClass?: string;
 };
 
 const UserDisplay = ({ userId, label }: { userId?: string, label: string }) => {
@@ -161,10 +162,12 @@ export default function RidesPage() {
 
         const rideDate = ride.createdAt?.toDate ? ride.createdAt.toDate() : (ride.createdAt?.seconds ? new Date(ride.createdAt.seconds * 1000) : new Date());
 
+        const brandName = ride.rideClass?.toLowerCase().includes('premium') ? 'Lyft Premium' : 'LyftGo';
+
         const invoiceData: InvoiceData = {
             id: ride.id,
             date: rideDate,
-            status: ride.status === 'completed' ? 'paid' : 'pending',
+            status: ride.status,
             type: 'Ride',
             customer: {
                 name: userData ? `${userData.firstName} ${userData.lastName}` : 'Guest Rider',
@@ -173,7 +176,7 @@ export default function RidesPage() {
                 address: ride.dropoffLocation,
             },
             provider: {
-                name: driverData ? `${driverData.firstName} ${driverData.lastName}` : 'Eatalyft Fleet',
+                name: brandName,
                 details: driverData?.vehicleDetails ? `${driverData.vehicleDetails.model} (${driverData.vehicleDetails.licensePlate})` : 'System Auto-Assigned',
             },
             items: [
@@ -185,7 +188,7 @@ export default function RidesPage() {
             tax: ride.fare * 0.05,
             fees: ride.fare * 0.10,
             total: ride.fare,
-            notes: "This unique invoice serves as official confirmation of transport services rendered. All rides are tracked via GPS for security.",
+            notes: `Official ${brandName} receipt. GPS Tracked Session. Verified by Eatalyft Platform.`,
         };
 
         setSelectedInvoice(invoiceData);
@@ -203,7 +206,7 @@ export default function RidesPage() {
                     <CardTitle>Ride History</CardTitle>
                     <CardDescription>View, search, and manage all rides across the platform.</CardDescription>
                 </div>
-            </CardHeader>
+            </header>
             <CardContent>
             {isLoading ? <LoadingSpinner /> : (
                 <DataTable columns={columns} data={filteredRides} filterColumn="id" />

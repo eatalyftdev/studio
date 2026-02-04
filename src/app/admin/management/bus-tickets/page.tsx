@@ -158,8 +158,8 @@ export default function BusTicketsPage() {
 
         const invoiceData: InvoiceData = {
             id: ticket.id,
-            date: new Date(), // Booking date
-            status: 'paid',
+            date: new Date(), 
+            status: ticket.status,
             type: 'Bus Ticket',
             customer: {
                 name: userData ? `${userData.firstName} ${userData.lastName}` : 'Passenger',
@@ -167,8 +167,8 @@ export default function BusTicketsPage() {
                 phone: userData?.phoneNumber,
             },
             provider: {
-                name: 'Inter-City Express',
-                details: `Bus ID: ${ticket.busId}`,
+                name: 'E-Travey',
+                details: `Inter-City Express (Bus ID: ${ticket.busId})`,
             },
             items: [
                 { description: `Travel from ${ticket.from} to ${ticket.to} (Seat: ${ticket.seatNumber})`, quantity: 1, price: ticket.price * 0.92 },
@@ -179,7 +179,7 @@ export default function BusTicketsPage() {
             tax: ticket.price * 0.05,
             fees: ticket.price * 0.03,
             total: ticket.price,
-            notes: "This ticket is non-transferable. Please present your digital or printed invoice at the terminal 30 minutes before departure.",
+            notes: `Official E-Travey Inter-city Ticket. Present this invoice 30 minutes before departure. Non-transferable.`,
         };
 
         setSelectedInvoice(invoiceData);
