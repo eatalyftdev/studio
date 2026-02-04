@@ -128,6 +128,8 @@ export default function AgencyLoginPage() {
       subtitle="Manage your transport fleet and ticketing."
       heroTitle="E-TRAVEY AGENCY"
       heroSubtitle="Integrated Fleet Management"
+      loginUrl="/signup/agency/login"
+      signupUrl="/signup/agency"
     />
   );
 }

@@ -24,6 +24,8 @@ interface AuthFormProps {
   subtitle: string;
   heroTitle?: string;
   heroSubtitle?: string;
+  loginUrl?: string;
+  signupUrl?: string;
 }
 
 export function AuthForm({
@@ -40,7 +42,9 @@ export function AuthForm({
   title,
   subtitle,
   heroTitle = "EATALYFT HORIZON",
-  heroSubtitle = "One App, Infinite Moves."
+  heroSubtitle = "One App, Infinite Moves.",
+  loginUrl = "/login",
+  signupUrl = "/signup"
 }: AuthFormProps) {
   return (
     <div className="flex min-h-dvh w-full bg-background font-display overflow-hidden">
@@ -64,7 +68,7 @@ export function AuthForm({
           <div className="mb-6 lg:mb-8">
             <div className="flex border-b border-border">
               <Link
-                href="/login"
+                href={loginUrl}
                 className={cn(
                   "pb-3 px-4 lg:px-6 text-xs lg:text-sm font-bold uppercase tracking-widest transition-all border-b-2",
                   activeTab === 'login' ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
@@ -72,15 +76,17 @@ export function AuthForm({
               >
                 Sign In
               </Link>
-              <Link
-                href="/signup"
-                className={cn(
-                  "pb-3 px-4 lg:px-6 text-xs lg:text-sm font-bold uppercase tracking-widest transition-all border-b-2",
-                  activeTab === 'signup' ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Sign Up
-              </Link>
+              {signupUrl && (
+                <Link
+                  href={signupUrl}
+                  className={cn(
+                    "pb-3 px-4 lg:px-6 text-xs lg:text-sm font-bold uppercase tracking-widest transition-all border-b-2",
+                    activeTab === 'signup' ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  Sign Up
+                </Link>
+              )}
             </div>
           </div>
 

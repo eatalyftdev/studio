@@ -138,6 +138,8 @@ export default function AgentLoginPage() {
       subtitle="Welcome back to the fleet network."
       heroTitle="E-SEND LOGISTICS"
       heroSubtitle="Smart Fleet Intelligence"
+      loginUrl="/agent/login"
+      signupUrl="/signup/delivery"
     />
   );
 }

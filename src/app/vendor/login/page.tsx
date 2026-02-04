@@ -141,6 +141,8 @@ export default function VendorLoginPage() {
       subtitle="Manage your business operations."
       heroTitle="EATZ PARTNER"
       heroSubtitle="Culinary Growth Engine"
+      loginUrl="/vendor/login"
+      signupUrl="/vendor/signup"
     />
   );
 }
