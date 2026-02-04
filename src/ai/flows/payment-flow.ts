@@ -1,10 +1,10 @@
-
 'use server';
 /**
  * Payment helpers:
- * - processPayment: securely initiates a MeSomb payment request.
- *
- * NOTE: This is a server-side flow.
+ * - processPayment: Initiates a transaction record.
+ * 
+ * NOTE: In production, this would call the MeSomb API.
+ * The automatic balance update happens via the webhook handler in /api/mesomb/callback.
  */
 
 import { getDb } from '@/ai/firebase';
@@ -23,42 +23,43 @@ export async function processPayment({
 }) {
   const db = getDb();
   
-  // In a real application, you would make an API call to MeSomb here.
-  // For now, we will simulate the creation of the transaction and the event.
-  
+  // Create a predictable ID for the MeSomb transaction to link with the callback
   const transactionRef = db.collection('transactions').doc();
-  const mesombEventRef = db.collection('mesomb_events').doc(transactionRef.id); // Use tx ID as a unique ref
+  const txId = transactionRef.id;
   
   const batch = db.batch();
 
-  // Create the initial transaction record
+  // 1. Create the pending transaction record
   batch.set(transactionRef, {
-      id: transactionRef.id,
+      id: txId,
       userId: userId,
       amount: amount,
-      type: 'TOPUP',
+      type: 'credit', // Credit to the user's wallet
       status: 'pending',
       method: 'mesomb',
       service: service,
+      serviceType: 'Wallet Top-Up',
+      details: `Wallet top-up via ${service} (${payer})`,
       transactionDate: Timestamp.now(),
       metadata: { payer }
   });
 
-  // Create the unverified MeSomb event
-  // In a real scenario, the 'serviceRef' would come from MeSomb's API response.
+  // 2. Log the event for the Admin Dashboard audit trail
+  const mesombEventRef = db.collection('mesomb_events').doc(txId);
   batch.set(mesombEventRef, {
-      id: mesombEventRef.id,
-      serviceRef: `SIM_${transactionRef.id}`, // Simulated Service Ref
+      id: txId,
+      serviceRef: `SIM_${txId}`, // In real life, this comes from the gateway
       amount: amount,
       uid: userId,
       status: 'unverified',
-      rawPayload: { simulated: true },
+      rawPayload: { simulated: true, initiator: payer },
       createdAt: Timestamp.now()
   });
 
   try {
     await batch.commit();
-    return { success: true, transactionId: transactionRef.id };
+    // Return the transactionId so the client can optionally poll or wait
+    return { success: true, transactionId: txId };
   } catch (error: any) {
     console.error("Failed to initiate payment:", error);
     return { success: false, error: error.message };
@@ -66,42 +67,32 @@ export async function processPayment({
 }
 
 /**
- * Example MeSomb webhook handler (Express style).
- * This would be a separate API route.
- * Replace verification logic with the provider's requirements.
+ * Simulated Webhook Trigger (For Development Only)
+ * Allows testing the automatic wallet crediting logic.
  */
-export async function meSombWebhookHandler(req: any, res: any) {
-  try {
-    // TODO: verify signature from headers per MeSomb docs
-    const body = req.body;
-    const { trxID, status, amount, service } = body;
-    
-    if (!trxID) {
-      res.status(400).send('missing trxID');
-      return;
-    }
+export async function simulateMeSombCallback(trxID: string, success: boolean = true) {
     const db = getDb();
-
-    // Instead of directly updating, we create an event for manual verification.
-    const eventRef = db.collection('mesomb_events').doc(trxID);
-    const eventSnap = await eventRef.get();
-
-    if (!eventSnap.exists) {
-         await eventRef.set({
-            serviceRef: trxID,
-            amount: amount,
-            uid: 'unknown', // We need to resolve this
-            status: 'unverified',
-            rawPayload: body,
-            createdAt: Timestamp.now()
-        });
-    }
-
-    res.status(200).send('ok');
-  } catch (err) {
-    console.error('MeSomb webhook handler error', err);
-    res.status(500).send('error');
-  }
-}
-
+    const txSnap = await db.collection('transactions').doc(trxID).get();
     
+    if (!txSnap.exists) throw new Error('Transaction not found');
+    const txData = txSnap.data();
+
+    // Trigger the same logic as the real webhook route
+    // Note: In production, this would be an external POST request to /api/mesomb/callback
+    const payload = {
+        status: success ? 'SUCCESS' : 'FAILED',
+        amount: txData?.amount,
+        trxID: trxID,
+        service: txData?.service
+    };
+
+    // We can simulate the fetch call
+    const baseUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:9002';
+    await fetch(`${baseUrl}/api/mesomb/callback`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        headers: { 'Content-Type': 'application/json' }
+    });
+
+    return { success: true };
+}

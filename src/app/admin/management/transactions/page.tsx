@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { format } from 'date-fns';
-import { Car, Package, DollarSign, Banknote, Receipt, Wallet, CreditCard, ChevronRight, User, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
+import { Car, Package, DollarSign, Banknote, Receipt, Wallet, CreditCard, ChevronRight, User, ArrowUpRight, ArrowDownLeft, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
@@ -31,6 +31,7 @@ type MesombEvent = {
     amount: number;
     uid: string;
     status: 'unverified' | 'verified' | 'rejected';
+    autoProcessed?: boolean;
     createdAt: any;
 };
 
@@ -56,7 +57,8 @@ function SettlementDashboard() {
 
     const mesombEventsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collection(firestore, 'mesomb_events'), where('status', '==', 'unverified'));
+        // Show unverified or auto-processed events for audit
+        return query(collection(firestore, 'mesomb_events'), orderBy('createdAt', 'desc'), limit(50));
     }, [firestore]);
     
     const transactionsQuery = useMemoFirebase(() => {
@@ -67,30 +69,21 @@ function SettlementDashboard() {
     const { data: mesombEvents, isLoading: areMesombLoading } = useCollection<MesombEvent>(mesombEventsQuery);
     const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
 
-    const handleClearTopUp = async (event: MesombEvent) => {
+    const handleManualClearance = async (event: MesombEvent) => {
         if (!firestore) return;
         setIsProcessing(event.id);
         const batch = writeBatch(firestore);
         try {
-            // 1. Credit global wallet
+            // Manual fallback if webhook failed
             const walletRef = doc(firestore, 'wallets', event.uid);
-            batch.update(walletRef, { 
-                balance: increment(event.amount),
-                updatedAt: serverTimestamp() 
-            });
-            
-            // 2. Mark event verified
-            const eventRef = doc(firestore, 'mesomb_events', event.id);
-            batch.update(eventRef, { status: 'verified' });
-
-            // 3. Update associated transaction
-            const transactionRef = doc(firestore, 'transactions', event.id);
-            batch.update(transactionRef, { status: 'completed' });
+            batch.update(walletRef, { balance: increment(event.amount), updatedAt: serverTimestamp() });
+            batch.update(doc(firestore, 'mesomb_events', event.id), { status: 'verified', autoProcessed: false });
+            batch.update(doc(firestore, 'transactions', event.id), { status: 'completed' });
 
             await batch.commit();
-            toast({ title: "Top-Up Cleared", description: `₣${event.amount} credited to user wallet.` });
+            toast({ title: "Manual Top-Up Cleared", description: `Wallet credited successfully.` });
         } catch (error: any) {
-             toast({ title: "Verification Failed", description: error.message, variant: "destructive" });
+             toast({ title: "Clearance Failed", description: error.message, variant: "destructive" });
         } finally {
             setIsProcessing(null);
         }
@@ -102,9 +95,7 @@ function SettlementDashboard() {
         return format(d, 'MMM d, p');
     };
 
-    if (areTransactionsLoading || areMesombLoading) {
-        return <LoadingSpinner />;
-    }
+    if (areTransactionsLoading || areMesombLoading) return <LoadingSpinner />;
 
     return (
         <div className="w-full animate-in fade-in duration-700">
@@ -120,7 +111,7 @@ function SettlementDashboard() {
                             <Receipt className="size-3 mr-2" /> Global Audit Log
                         </TabsTrigger>
                         <TabsTrigger value="clearance" className="rounded-lg font-black text-[10px] uppercase tracking-widest h-10 data-[state=active]:shadow-md">
-                            <CreditCard className="size-3 mr-2" /> Top-Up Clearance ({mesombEvents?.filter(e => e.id !== '_init').length || 0})
+                            <CreditCard className="size-3 mr-2" /> Influx Tracking
                         </TabsTrigger>
                     </TabsList>
                 </div>
@@ -129,7 +120,7 @@ function SettlementDashboard() {
                     <Card className="border-none shadow-sm bg-card overflow-hidden">
                         <CardHeader className="border-b border-border/10 pb-6">
                             <CardTitle className="text-lg font-black uppercase tracking-tight">Ecosystem Ledger</CardTitle>
-                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Complete chronological record of all wallet movements</CardDescription>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Complete record of wallet movements (Auto-synced)</CardDescription>
                         </CardHeader>
                         <CardContent className="p-0">
                             {transactions && transactions.filter(t => t.id !== '_init').length > 0 ? (
@@ -146,7 +137,7 @@ function SettlementDashboard() {
                                             <div className="flex flex-col min-w-0">
                                                 <div className="flex items-center gap-2">
                                                     <p className="font-black text-xs uppercase tracking-tight text-foreground">{tx.serviceType || tx.type} / <UserDisplay userId={tx.userId}/></p>
-                                                    <Badge variant="outline" className="h-4 text-[8px] font-black uppercase tracking-tighter px-1.5 border-border/50 opacity-60 group-hover:opacity-100">{tx.status}</Badge>
+                                                    <Badge variant="outline" className={cn("h-4 text-[8px] font-black uppercase tracking-tighter px-1.5 border-border/50", tx.status === 'completed' ? "text-green-500 border-green-500/20" : "")}>{tx.status}</Badge>
                                                 </div>
                                                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">{formatDate(tx.transactionDate)} • Ref: {tx.id.substring(0,8)}</p>
                                             </div>
@@ -171,8 +162,8 @@ function SettlementDashboard() {
                 <TabsContent value="clearance">
                     <Card className="border-none shadow-sm bg-card overflow-hidden">
                         <CardHeader className="border-b border-border/10 pb-6">
-                            <CardTitle className="text-lg font-black uppercase tracking-tight">Manual Verification Queue</CardTitle>
-                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Verify mobile money influx before wallet crediting</CardDescription>
+                            <CardTitle className="text-lg font-black uppercase tracking-tight">Influx Gateway Monitor</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Real-time mobile money tracking and manual clearance fallback</CardDescription>
                         </CardHeader>
                         <CardContent className="p-0">
                             {mesombEvents && mesombEvents.filter(e => e.id !== '_init').length > 0 ? (
@@ -180,12 +171,18 @@ function SettlementDashboard() {
                                 {mesombEvents.filter(e => e.id !== '_init').map(event => (
                                     <div key={event.id} className="flex items-center justify-between p-5 border-b border-border/50 hover:bg-secondary/20 transition-colors last:border-b-0">
                                         <div className="flex items-center gap-4">
-                                            <div className="size-10 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center border border-indigo-500/20">
-                                                <Wallet size={18} />
+                                            <div className={cn(
+                                                "size-10 rounded-lg flex items-center justify-center border",
+                                                event.status === 'verified' ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-orange-500/10 text-orange-500 border-orange-500/20"
+                                            )}>
+                                                {event.status === 'verified' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
                                             </div>
                                             <div className="flex flex-col">
-                                                <p className="font-mono text-[10px] font-black uppercase tracking-widest text-muted-foreground">User ID: {event.uid.substring(0,12)}...</p>
-                                                <p className="text-sm font-bold text-foreground mt-0.5">MeSomb Ref: {event.serviceRef}</p>
+                                                <div className="flex items-center gap-2">
+                                                    <p className="text-sm font-bold text-foreground">Ref: {event.serviceRef}</p>
+                                                    {event.autoProcessed && <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20 text-[8px] uppercase font-black px-1.5 h-4">Auto-Cleared</Badge>}
+                                                </div>
+                                                <p className="font-mono text-[9px] font-bold uppercase tracking-widest text-muted-foreground">User: {event.uid.substring(0,12)}...</p>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-6">
@@ -193,14 +190,20 @@ function SettlementDashboard() {
                                                 <p className="font-black text-primary text-xl leading-none">₣{event.amount.toLocaleString()}</p>
                                                 <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1">{formatDate(event.createdAt)}</p>
                                             </div>
-                                            <Button size="sm" onClick={() => handleClearTopUp(event)} disabled={isProcessing === event.id} className="h-9 px-6 font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20">
-                                                    {isProcessing === event.id ? 'Processing' : 'Approve Influx'}
-                                            </Button>
+                                            {event.status === 'unverified' ? (
+                                                <Button size="sm" onClick={() => handleManualClearance(event)} disabled={isProcessing === event.id} className="h-9 px-6 font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20">
+                                                    {isProcessing === event.id ? '...' : 'Manual Clear'}
+                                                </Button>
+                                            ) : (
+                                                <div className="w-[100px] text-right">
+                                                    <span className="text-[10px] font-black text-green-500 uppercase tracking-widest">Verified</span>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 ))}
                             </div>
-                            ) : <div className="p-16 text-center text-muted-foreground text-xs font-bold uppercase tracking-widest opacity-50">Clearance queue is empty</div>}
+                            ) : <div className="p-16 text-center text-muted-foreground text-xs font-bold uppercase tracking-widest opacity-50">Gateway logs are empty</div>}
                         </CardContent>
                     </Card>
                 </TabsContent>
