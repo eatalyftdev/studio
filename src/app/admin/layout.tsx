@@ -5,7 +5,7 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown, Ticket, ShoppingCart, Building } from 'lucide-react';
+import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown, Ticket, ShoppingCart, Building, Wallet, ReceiptText } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -23,7 +23,7 @@ const AdminSidebar = () => {
     const menuItems = useMemo(() => [
       { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
       {
-        group: 'Management',
+        group: 'Fleet & Commerce',
         items: [
           { href: '/admin/management/users', label: 'Users', icon: Users },
           { href: '/admin/management/drivers', label: 'Drivers', icon: Car },
@@ -37,9 +37,10 @@ const AdminSidebar = () => {
         ],
       },
       {
-        group: 'Platform',
+        group: 'Finance & Core',
         items: [
-          { href: '/admin/management/transactions', label: 'Settlements', icon: DollarSign },
+          { href: '/admin/management/transactions', label: 'Transactions', icon: ReceiptText },
+          { href: '/admin/settings/payments', label: 'Payment Config', icon: Wallet },
           { href: '/admin/settings/seo', label: 'SEO Config', icon: Shield },
           { href: '/admin/settings/system', label: 'System', icon: Settings },
         ],

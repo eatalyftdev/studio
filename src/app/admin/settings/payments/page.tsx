@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -8,15 +7,18 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
 import { useAdmin } from '@/hooks/use-admin';
-import { useDoc, useFirestore, setDocumentNonBlocking, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import LoadingSpinner from '@/components/loading-spinner';
+import { Wallet, ShieldCheck, Zap, AlertCircle } from 'lucide-react';
 
 const mesombSchema = z.object({
   applicationKey: z.string().min(1, 'Application Key is required'),
   accessKey: z.string().min(1, 'Access Key is required'),
   secretKey: z.string().min(1, 'Secret Key is required'),
+  mode: z.enum(['sandbox', 'live']).default('sandbox'),
 });
 
 type MesombFormValue = z.infer<typeof mesombSchema>;
@@ -39,68 +41,188 @@ export default function PaymentsPage() {
         applicationKey: mesombSettings?.applicationKey || '',
         accessKey: mesombSettings?.accessKey || '',
         secretKey: mesombSettings?.secretKey || '',
+        mode: mesombSettings?.mode || 'sandbox',
     },
   });
 
   const onSubmit = async (data: MesombFormValue) => {
-    if (!settingsRef) return;
+    if (!settingsRef || !isAdmin) return;
 
-    setDocumentNonBlocking(settingsRef, data, { merge: true });
-    toast({ title: "Settings Saved", description: "MeSomb API keys have been updated." });
+    try {
+        await setDoc(settingsRef, {
+            ...data,
+            updatedAt: serverTimestamp(),
+        }, { merge: true });
+
+        toast({ 
+            title: "Payment Gateway Updated", 
+            description: "MeSomb configuration has been successfully saved to the platform core." 
+        });
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: "Update Failed",
+            description: error.message
+        });
+    }
   };
 
+  if (isLoading) return <LoadingSpinner />;
+
   return (
-    <div className="flex-1 space-y-6 p-4 pt-6 md:p-8">
-      <h2 className="text-3xl font-bold tracking-tight">Payment Settings</h2>
+    <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 animate-in fade-in duration-700">
+      <div className="flex items-center justify-between">
+        <div>
+            <h2 className="text-3xl font-black tracking-tighter uppercase text-foreground">Payment Gateway</h2>
+            <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Configure mobile money and digital transactions</p>
+        </div>
+        <Button 
+            onClick={form.handleSubmit(onSubmit)} 
+            disabled={form.formState.isSubmitting || !isAdmin}
+            className="shadow-lg shadow-primary/20 h-12 px-8 font-black uppercase tracking-widest text-xs"
+        >
+            {form.formState.isSubmitting ? 'Syncing...' : 'Save Config'}
+        </Button>
+      </div>
       
-      <Card>
-        <CardHeader>
-          <CardTitle>MeSomb Mobile Money</CardTitle>
-          <CardDescription>Configure your API keys for MeSomb to enable MTN and Orange Money payments.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 max-w-2xl">
-              <FormField
-                control={form.control}
-                name="applicationKey"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Application Key</FormLabel>
-                    <FormControl><Input {...field} placeholder="Your MeSomb Application Key" disabled={!isAdmin || isLoading} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="accessKey"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Access Key</FormLabel>
-                    <FormControl><Input {...field} placeholder="Your MeSomb Access Key" disabled={!isAdmin || isLoading} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="secretKey"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Secret Key</FormLabel>
-                    <FormControl><Input type="password" {...field} placeholder="••••••••" disabled={!isAdmin || isLoading}/></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" disabled={form.formState.isSubmitting || !isAdmin}>
-                {form.formState.isSubmitting ? 'Saving...' : 'Save MeSomb Settings'}
-              </Button>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-6">
+            <Card className="border-none shadow-sm bg-card overflow-hidden">
+                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
+                    <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
+                            <Zap size={20} />
+                        </div>
+                        <div>
+                            <CardTitle className="text-lg font-black uppercase tracking-tight">MeSomb Integration</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">MTN MoMo & Orange Money credentials</CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="pt-6">
+                    <Form {...form}>
+                        <form className="space-y-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <FormField
+                                    control={form.control}
+                                    name="applicationKey"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Application Key</FormLabel>
+                                        <FormControl><Input {...field} className="h-12 bg-secondary/50 font-mono text-sm" placeholder="X-MeSomb-App-Key" disabled={!isAdmin} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="accessKey"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Access Key</FormLabel>
+                                        <FormControl><Input {...field} className="h-12 bg-secondary/50 font-mono text-sm" placeholder="X-MeSomb-Access-Key" disabled={!isAdmin} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                            <FormField
+                                control={form.control}
+                                name="secretKey"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Secret Key</FormLabel>
+                                    <FormControl><Input type="password" {...field} className="h-12 bg-secondary/50 font-mono text-sm" placeholder="••••••••••••••••" disabled={!isAdmin}/></FormControl>
+                                    <FormDescription className="text-[10px] font-bold uppercase tracking-widest mt-2">Required for webhook verification and secure callbacks.</FormDescription>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </form>
+                    </Form>
+                </CardContent>
+            </Card>
+
+            <Card className="border-none shadow-sm bg-card overflow-hidden">
+                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
+                    <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
+                            <ShieldCheck size={20} />
+                        </div>
+                        <div>
+                            <CardTitle className="text-lg font-black uppercase tracking-tight">Security & Mode</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Operational environment settings</CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="pt-6">
+                    <div className="flex items-center justify-between p-4 rounded-xl border border-dashed border-border/50">
+                        <div>
+                            <p className="font-bold text-sm">Operation Mode</p>
+                            <p className="text-xs text-muted-foreground">Select between test and production servers</p>
+                        </div>
+                        <div className="flex items-center gap-2 bg-secondary p-1 rounded-lg">
+                            <Button 
+                                size="sm" 
+                                variant={form.watch('mode') === 'sandbox' ? 'default' : 'ghost'} 
+                                onClick={() => form.setValue('mode', 'sandbox')}
+                                className="h-8 text-[10px] font-black uppercase"
+                            >
+                                Sandbox
+                            </Button>
+                            <Button 
+                                size="sm" 
+                                variant={form.watch('mode') === 'live' ? 'default' : 'ghost'} 
+                                onClick={() => form.setValue('mode', 'live')}
+                                className="h-8 text-[10px] font-black uppercase"
+                            >
+                                Production
+                            </Button>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+
+        <div className="space-y-6">
+            <Card className="border-none shadow-sm bg-primary text-white overflow-hidden">
+                <CardContent className="p-6">
+                    <div className="size-12 rounded-xl bg-white/20 flex items-center justify-center mb-6">
+                        <Wallet size={24} />
+                    </div>
+                    <h3 className="text-xl font-black uppercase tracking-tight">EataPay Core</h3>
+                    <p className="text-sm font-medium text-white/80 mt-2 leading-relaxed">
+                        MeSomb powers the instant mobile money integrations for the Eatalyft ecosystem in Cameroon.
+                    </p>
+                    <div className="mt-8 space-y-4">
+                        <div className="flex items-center gap-3">
+                            <div className="size-2 rounded-full bg-white animate-pulse"></div>
+                            <span className="text-[10px] font-black uppercase tracking-widest">MTN Mobile Money Ready</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <div className="size-2 rounded-full bg-white animate-pulse"></div>
+                            <span className="text-[10px] font-black uppercase tracking-widest">Orange Money Ready</span>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
+            <Card className="border-none shadow-sm bg-secondary/50 overflow-hidden">
+                <CardContent className="p-6">
+                    <div className="flex items-start gap-3">
+                        <AlertCircle className="text-primary size-5 shrink-0" />
+                        <div>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-primary mb-1">Developer Notice</p>
+                            <p className="text-xs font-medium text-muted-foreground leading-relaxed">
+                                webhook URLs must be configured in the MeSomb dashboard pointing to: 
+                                <span className="block font-mono text-[9px] bg-white p-2 rounded mt-2 border border-border">https://eatalyft.cm/api/mesomb/callback</span>
+                            </p>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+      </div>
     </div>
   );
 }
