@@ -38,74 +38,56 @@ export default function ActivityFeed() {
     const { data: orders, isLoading: ordersLoading } = useCollection(ordersQuery);
     const { data: transactions, isLoading: transactionsLoading } = useCollection(transactionsQuery);
 
-    // 2. Merge and sort all activities by timestamp
+    // 2. Merge and sort all activities by timestamp with validation
     const activities = useMemo(() => {
         const merged: ActivityItem[] = [];
 
-        const getSafeDate = (val: any) => {
-            if (!val) return new Date(0);
-            if (val.toDate) return val.toDate();
-            if (val.seconds) return new Date(val.seconds * 1000);
-            return new Date(val);
+        const getSafeDate = (val: any): Date | null => {
+            if (!val) return null;
+            let d: Date;
+            if (typeof val.toDate === 'function') {
+                d = val.toDate();
+            } else if (typeof val.seconds === 'number') {
+                d = new Date(val.seconds * 1000);
+            } else {
+                d = new Date(val);
+            }
+            return isNaN(d.getTime()) ? null : d;
+        };
+
+        const pushIfValid = (item: any, type: ActivityItem['type'], title: string, subtitle: string, status: string, dateField: any, amount?: number) => {
+            const date = getSafeDate(dateField);
+            if (date && date.getTime() > 0) {
+                merged.push({
+                    id: item.id,
+                    type,
+                    title,
+                    subtitle,
+                    status,
+                    timestamp: date,
+                    amount
+                });
+            }
         };
 
         users?.filter(u => u.id !== '_init').forEach(u => {
-            merged.push({
-                id: u.id,
-                type: 'signup',
-                title: 'New Account',
-                subtitle: `${u.firstName} ${u.lastName} joined`,
-                status: 'Verified',
-                timestamp: getSafeDate(u.createdAt)
-            });
+            pushIfValid(u, 'signup', 'New Account', `${u.firstName} ${u.lastName} joined`, 'Verified', u.createdAt);
         });
 
         rides?.filter(r => r.id !== '_init').forEach(r => {
-            merged.push({
-                id: r.id,
-                type: 'ride',
-                title: 'Ride Request',
-                subtitle: `To ${r.dropoffLocation || r.dropoffAddress || 'Destination'}`,
-                status: r.status,
-                amount: r.fare,
-                timestamp: getSafeDate(r.createdAt)
-            });
+            pushIfValid(r, 'ride', 'Ride Request', `To ${r.dropoffLocation || r.dropoffAddress || 'Destination'}`, r.status, r.createdAt, r.fare);
         });
 
         parcels?.filter(p => p.id !== '_init').forEach(p => {
-            merged.push({
-                id: p.id,
-                type: 'parcel',
-                title: 'Parcel Logic',
-                subtitle: `From ${p.pickupLocation?.split(',')[0]}`,
-                status: p.status,
-                amount: p.price,
-                timestamp: getSafeDate(p.createdAt)
-            });
+            pushIfValid(p, 'parcel', 'Parcel Logic', `From ${p.pickupLocation?.split(',')[0]}`, p.status, p.createdAt, p.price);
         });
 
         orders?.filter(o => o.id !== '_init').forEach(o => {
-            merged.push({
-                id: o.id,
-                type: 'food',
-                title: 'Eatz Order',
-                subtitle: `Order #${o.id.substring(0,6)}`,
-                status: o.status,
-                amount: o.totalAmount,
-                timestamp: getSafeDate(o.orderDate)
-            });
+            pushIfValid(o, 'food', 'Eatz Order', `Order #${o.id.substring(0,6)}`, o.status, o.orderDate, o.totalAmount);
         });
 
         transactions?.filter(t => t.id !== '_init' && (t.type === 'credit' || t.type === 'payment')).forEach(t => {
-            merged.push({
-                id: t.id,
-                type: 'transaction',
-                title: t.serviceType || 'Wallet TopUp',
-                subtitle: t.details || 'Financial Settlement',
-                status: t.status,
-                amount: t.amount,
-                timestamp: getSafeDate(t.transactionDate)
-            });
+            pushIfValid(t, 'transaction', t.serviceType || 'Wallet TopUp', t.details || 'Financial Settlement', t.status, t.transactionDate, t.amount);
         });
 
         return merged.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()).slice(0, 8);
@@ -142,6 +124,10 @@ export default function ActivityFeed() {
                 {activities.length > 0 ? (
                     activities.map((activity, index) => {
                         const { icon: Icon, color, bg } = getIconConfig(activity.type);
+                        const timeText = activity.timestamp && !isNaN(activity.timestamp.getTime()) 
+                            ? formatDistanceToNow(activity.timestamp, { addSuffix: false }).replace('about ', '')
+                            : 'just now';
+
                         return (
                             <div 
                                 key={`${activity.type}-${activity.id}`} 
@@ -157,7 +143,7 @@ export default function ActivityFeed() {
                                     <div className="flex justify-between items-baseline mb-0.5">
                                         <p className="text-sm font-bold truncate pr-2 uppercase tracking-tighter">{activity.title}</p>
                                         <span className="text-[9px] font-black text-muted-foreground whitespace-nowrap flex items-center gap-1 uppercase opacity-60">
-                                            {formatDistanceToNow(activity.timestamp, { addSuffix: false }).replace('about ', '')}
+                                            {timeText}
                                         </span>
                                     </div>
                                     <p className="text-[11px] text-muted-foreground truncate font-medium">{activity.subtitle}</p>
