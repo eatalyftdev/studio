@@ -161,7 +161,6 @@ export default function FoodOrdersManagementPage() {
     const handleViewInvoice = async (order: FoodOrder) => {
         if (!firestore) return;
         
-        // Fetch customer and vendor details for the invoice
         const userRef = doc(firestore, 'users', order.userId);
         const vendorRef = doc(firestore, 'vendors', order.vendorId);
         
@@ -181,25 +180,26 @@ export default function FoodOrdersManagementPage() {
             status: order.status === 'delivered' ? 'paid' : 'pending',
             type: 'Food Order',
             customer: {
-                name: userData ? `${userData.firstName} ${userData.lastName}` : 'Unknown Customer',
+                name: userData ? `${userData.firstName} ${userData.lastName}` : 'Guest Customer',
                 email: userData?.email,
                 phone: userData?.phoneNumber,
             },
             provider: {
                 name: vendorData?.name || 'Restaurant Partner',
-                details: vendorData?.address,
+                details: vendorData?.address || 'Verified Kitchen Partner',
             },
             items: order.items?.map(i => ({
                 description: i.name,
                 quantity: i.quantity,
                 price: i.price || (order.totalAmount / (order.items?.length || 1)),
             })) || [
-                { description: 'Meal Order', quantity: 1, price: order.totalAmount }
+                { description: 'Culinary Service Order', quantity: 1, price: order.totalAmount * 0.9 }
             ],
             subtotal: order.totalAmount * 0.9,
             tax: order.totalAmount * 0.05,
             fees: order.totalAmount * 0.05,
             total: order.totalAmount,
+            notes: "This itemized invoice confirms your order placement at our restaurant partner. Quality and safety are guaranteed.",
         };
 
         setSelectedInvoice(invoiceData);

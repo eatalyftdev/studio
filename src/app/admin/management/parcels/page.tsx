@@ -27,6 +27,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { GoogleMap, useLoadScript, DirectionsRenderer } from '@react-google-maps/api';
 import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
+import { cn } from '@/lib/utils';
 
 type Parcel = {
   id: string;
@@ -34,7 +35,7 @@ type Parcel = {
   userId: string;
   status: 'requested' | 'pickup' | 'in_transit' | 'delivered' | 'cancelled' | 'assigned';
   price: number;
-  createdAt: { toDate: () => Date, seconds?: number };
+  createdAt: any;
   agentId?: string;
   userName?: string; 
   userAvatar?: string;
@@ -311,7 +312,7 @@ const getColumns = (
             </Button>
         </div>
     ),
-    cell: ({ row }) => <div className="text-right font-bold">₣{row.original.price.toFixed(2)}</div>
+    cell: ({ row }) => <div className="text-right font-bold text-primary">₣{row.original.price.toFixed(2)}</div>
   },
   {
     id: 'actions',
@@ -409,19 +410,19 @@ export default function ParcelsPage() {
                 address: parcel.dropoffLocation,
             },
             provider: {
-                name: agentData ? `${agentData.firstName} ${agentData.lastName}` : 'Logistics Fleet',
-                details: 'Verified Eatalyft Delivery Agent',
+                name: agentData ? `${agentData.firstName} ${agentData.lastName}` : 'Eatalyft Logistics',
+                details: 'Verified Delivery Fleet Partner',
             },
             items: [
                 { description: `Parcel Delivery: ${parcel.itemName || 'Package'} (${parcel.packageWeight || 0}kg)`, quantity: 1, price: parcel.price * 0.85 },
-                { description: 'Insurance Coverage', quantity: 1, price: parcel.price * 0.05 },
-                { description: 'Admin & Processing', quantity: 1, price: parcel.price * 0.1 },
+                { description: 'Insurance Coverage & Logistics Tax', quantity: 1, price: parcel.price * 0.05 },
+                { description: 'Platform Handling & Processing', quantity: 1, price: parcel.price * 0.10 },
             ],
             subtotal: parcel.price * 0.85,
             tax: parcel.price * 0.05,
-            fees: parcel.price * 0.1,
+            fees: parcel.price * 0.10,
             total: parcel.price,
-            notes: `Tracking ID: ${parcel.trackingId}. This delivery is insured by Eatalyft Partner Protection.`,
+            notes: `Official Tracking ID: ${parcel.trackingId}. This delivery is insured under our Partner Protection program.`,
         };
 
         setSelectedInvoice(invoiceData);

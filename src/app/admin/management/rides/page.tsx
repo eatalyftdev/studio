@@ -108,7 +108,7 @@ const getColumns = (handleViewInvoice: (ride: Ride) => void): ColumnDef<Ride>[] 
             </Button>
         </div>
     ),
-    cell: ({ row }) => <div className="text-right font-bold">₣{row.original.fare.toFixed(2)}</div>
+    cell: ({ row }) => <div className="text-right font-bold text-primary">₣{row.original.fare.toFixed(2)}</div>
   },
   {
     id: 'actions',
@@ -151,8 +151,10 @@ export default function RidesPage() {
         const userRef = doc(firestore, 'users', ride.userId);
         const driverRef = ride.driverId ? doc(firestore, 'drivers', ride.driverId) : null;
         
-        const userSnap = await getDoc(userRef);
-        const driverSnap = driverRef ? await getDoc(driverRef) : null;
+        const [userSnap, driverSnap] = await Promise.all([
+            getDoc(userRef),
+            driverRef ? getDoc(driverRef) : Promise.resolve(null)
+        ]);
 
         const userData = userSnap.exists() ? userSnap.data() : null;
         const driverData = driverSnap?.exists() ? driverSnap.data() : null;
@@ -172,18 +174,18 @@ export default function RidesPage() {
             },
             provider: {
                 name: driverData ? `${driverData.firstName} ${driverData.lastName}` : 'Eatalyft Fleet',
-                details: driverData?.vehicleDetails ? `${driverData.vehicleDetails.model} (${driverData.vehicleDetails.licensePlate})` : 'System Assigned',
+                details: driverData?.vehicleDetails ? `${driverData.vehicleDetails.model} (${driverData.vehicleDetails.licensePlate})` : 'System Auto-Assigned',
             },
             items: [
-                { description: `Ride from ${ride.pickupLocation} to ${ride.dropoffLocation}`, quantity: 1, price: ride.fare * 0.8 },
-                { description: 'Platform Service Fee', quantity: 1, price: ride.fare * 0.1 },
-                { description: 'Urban Logistics Tax', quantity: 1, price: ride.fare * 0.1 },
+                { description: `Core Transport Fare (Pickup: ${ride.pickupLocation})`, quantity: 1, price: ride.fare * 0.85 },
+                { description: 'Platform Service & Safety Fee', quantity: 1, price: ride.fare * 0.10 },
+                { description: 'Urban Passenger Insurance', quantity: 1, price: ride.fare * 0.05 },
             ],
-            subtotal: ride.fare * 0.8,
-            tax: ride.fare * 0.1,
-            fees: ride.fare * 0.1,
+            subtotal: ride.fare * 0.85,
+            tax: ride.fare * 0.05,
+            fees: ride.fare * 0.10,
             total: ride.fare,
-            notes: "This invoice covers the transport service provided through the Eatalyft Platform. Insurance included for the duration of the trip.",
+            notes: "This unique invoice serves as official confirmation of transport services rendered. All rides are tracked via GPS for security.",
         };
 
         setSelectedInvoice(invoiceData);

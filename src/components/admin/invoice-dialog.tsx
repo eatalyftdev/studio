@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useMemo } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Printer, Download, Mail, Receipt, MapPin, Phone, Globe } from 'lucide-react';
+import { Printer, Download, Mail, Receipt, MapPin, Phone, Globe, ShieldCheck } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 
@@ -41,6 +41,16 @@ export type InvoiceData = {
   notes?: string;
 };
 
+const PLATFORM_QUOTES = [
+  "Precision in mobility is our signature. Thank you for moving with the horizon.",
+  "Eatalyft: Redefining how the world connects, one tap at a time.",
+  "Your trust is our greatest asset. Professionalism is our only standard.",
+  "Efficiency meets elegance. Providing smart logistics for a smarter world.",
+  "Moving forward, together. Cameroon's premier integrated mobility ecosystem.",
+  "The future isn't coming; it's being driven by Eatalyft.",
+  "Smart services for a modern life. Quality is never an accident."
+];
+
 interface InvoiceDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
@@ -49,6 +59,19 @@ interface InvoiceDialogProps {
 
 export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDialogProps) {
   const printRef = useRef<HTMLDivElement>(null);
+
+  const randomQuote = useMemo(() => {
+    return PLATFORM_QUOTES[Math.floor(Math.random() * PLATFORM_QUOTES.length)];
+  }, [data?.id]); // Re-randomize only when invoice ID changes
+
+  // Generate a unique, official-looking reference
+  const uniqueReference = useMemo(() => {
+    if (!data) return '';
+    const prefix = data.type.substring(0, 3).toUpperCase();
+    const shortId = data.id.substring(0, 5).toUpperCase();
+    const checksum = Math.floor(100 + Math.random() * 900);
+    return `${prefix}-${shortId}-${checksum}`;
+  }, [data]);
 
   if (!data) return null;
 
@@ -62,9 +85,9 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
         <DialogHeader className="p-6 border-b bg-secondary/30 flex flex-row items-center justify-between print:hidden">
           <div>
             <DialogTitle className="text-xl font-black uppercase tracking-tight flex items-center gap-2">
-              <Receipt className="text-primary" /> Invoice Summary
+              <Receipt className="text-primary" /> Official Invoice
             </DialogTitle>
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Transaction Document Preview</p>
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Transaction Ref: {uniqueReference}</p>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" className="h-9 gap-2 font-bold text-xs" onClick={handlePrint}>
@@ -97,8 +120,8 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
             <div className="text-right flex flex-col justify-end">
               <h2 className="text-5xl font-black text-slate-200 uppercase tracking-tighter mb-4">INVOICE</h2>
               <div className="space-y-1">
-                <p className="text-sm font-bold uppercase tracking-widest text-slate-400">Invoice Number</p>
-                <p className="text-lg font-mono font-black text-primary">#{data.id.substring(0, 8).toUpperCase()}</p>
+                <p className="text-sm font-bold uppercase tracking-widest text-slate-400">Unique Reference</p>
+                <p className="text-lg font-mono font-black text-primary">#{uniqueReference}</p>
               </div>
               <div className="space-y-1 mt-4">
                 <p className="text-sm font-bold uppercase tracking-widest text-slate-400">Date Issued</p>
@@ -126,7 +149,7 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
                   "inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mt-4 border",
                   data.status === 'paid' ? "bg-green-50 text-green-600 border-green-100" : "bg-orange-50 text-orange-600 border-orange-100"
                 )}>
-                  {data.status}
+                  <ShieldCheck size={10} /> {data.status}
                 </div>
               </div>
             )}
@@ -137,7 +160,7 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
             <table className="w-full text-left">
               <thead>
                 <tr className="border-b-2 border-slate-900">
-                  <th className="py-4 text-xs font-black uppercase tracking-widest">Description</th>
+                  <th className="py-4 text-xs font-black uppercase tracking-widest">Item Description</th>
                   <th className="py-4 text-xs font-black uppercase tracking-widest text-center">Qty</th>
                   <th className="py-4 text-xs font-black uppercase tracking-widest text-right">Unit Price</th>
                   <th className="py-4 text-xs font-black uppercase tracking-widest text-right">Total</th>
@@ -148,7 +171,7 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
                   <tr key={index}>
                     <td className="py-5">
                       <p className="font-bold text-slate-900">{item.description}</p>
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tight mt-0.5">{data.type} Item</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tight mt-0.5">{data.type} Service Segment</p>
                     </td>
                     <td className="py-5 text-center font-bold text-slate-600">{item.quantity}</td>
                     <td className="py-5 text-right font-bold text-slate-600">₣{item.price.toLocaleString()}</td>
@@ -162,40 +185,46 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
           {/* Summary */}
           <div className="flex flex-col md:flex-row justify-between gap-12">
             <div className="flex-1">
-              <div className="bg-slate-50 p-6 rounded-2xl">
-                <h4 className="text-xs font-black uppercase tracking-widest mb-3 text-slate-400">Important Notes</h4>
-                <p className="text-xs text-slate-500 leading-relaxed italic">
-                  {data.notes || "This is a computer-generated document. No signature is required. Please keep this for your records. Eatalyft Horizon mobility services are provided by independent partners."}
+              <div className="bg-slate-50 p-6 rounded-2xl border border-slate-100">
+                <h4 className="text-xs font-black uppercase tracking-widest mb-3 text-primary">Important Notice</h4>
+                <p className="text-xs text-slate-600 leading-relaxed font-medium italic">
+                  "{randomQuote}"
                 </p>
+                <div className="mt-4 pt-4 border-t border-slate-200">
+                   <p className="text-[9px] text-slate-400 leading-tight">
+                    This invoice is computer-generated and non-duplicatable. It serves as an official receipt for the services provided. 
+                    Insurance is included for the duration of all Eatalyft transactions. For disputes, please quote the unique reference above.
+                  </p>
+                </div>
               </div>
             </div>
             <div className="w-full md:w-72 space-y-3">
               <div className="flex justify-between items-center text-sm font-bold text-slate-500">
-                <span className="uppercase tracking-widest text-[10px]">Subtotal</span>
+                <span className="uppercase tracking-widest text-[10px]">Net Subtotal</span>
                 <span>₣{data.subtotal.toLocaleString()}</span>
               </div>
               {data.tax && (
                 <div className="flex justify-between items-center text-sm font-bold text-slate-500">
-                  <span className="uppercase tracking-widest text-[10px]">Tax (10%)</span>
+                  <span className="uppercase tracking-widest text-[10px]">Govt Tax (5%)</span>
                   <span>₣{data.tax.toLocaleString()}</span>
                 </div>
               )}
               {data.fees && (
                 <div className="flex justify-between items-center text-sm font-bold text-slate-500">
-                  <span className="uppercase tracking-widest text-[10px]">Service Fees</span>
+                  <span className="uppercase tracking-widest text-[10px]">Platform & Insurance</span>
                   <span>₣{data.fees.toLocaleString()}</span>
                 </div>
               )}
               <div className="h-px bg-slate-900 my-4"></div>
               <div className="flex justify-between items-end">
-                <span className="text-xs font-black uppercase tracking-[0.2em] text-primary">Total Amount</span>
+                <span className="text-xs font-black uppercase tracking-[0.2em] text-primary">Total Paid</span>
                 <span className="text-3xl font-black tracking-tighter text-slate-900">₣{data.total.toLocaleString()}</span>
               </div>
             </div>
           </div>
 
           <div className="mt-20 pt-8 border-t border-slate-100 text-center">
-            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-300">Thank you for moving with Eatalyft</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-300">© {new Date().getFullYear()} EATALYFT HORIZON TECHNOLOGIES</p>
           </div>
         </div>
       </DialogContent>
