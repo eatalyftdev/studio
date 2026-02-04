@@ -1,4 +1,3 @@
-
 'use client';
 
 import Image from "next/image";
@@ -6,16 +5,25 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Car, Store, Truck, Building } from "lucide-react";
 import { useUser, useFirestore } from "@/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel";
 
 export default function PartnerWithUsSection() {
     const driverImg = PlaceHolderImages.find(img => img.id === 'partner-driver');
     const vendorImg = PlaceHolderImages.find(img => img.id === 'partner-vendor');
     const deliveryImg = PlaceHolderImages.find(img => img.id === 'logistics-bike');
+    const busImg = PlaceHolderImages.find(img => img.id === 'partner-bus');
+    
     const { user } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
@@ -44,7 +52,6 @@ export default function PartnerWithUsSection() {
                 return;
             }
 
-            // Create a new vendor document for the existing user
             const vendorData = {
                 id: user.uid,
                 name: `${user.displayName || 'My'}'s Business`,
@@ -74,6 +81,44 @@ export default function PartnerWithUsSection() {
         }
     };
 
+    const partnerOptions = [
+        {
+            id: 'driver',
+            title: 'Become a Driver',
+            description: 'Earn on your own schedule. Be your own boss with the flexibility to drive when you want.',
+            image: driverImg,
+            href: '/signup/driver',
+            icon: <Car className="size-5 text-primary" />,
+            action: null
+        },
+        {
+            id: 'agent',
+            title: 'Join the Delivery Fleet',
+            description: 'Deliver packages and food orders. A great way to earn with a bike or scooter.',
+            image: deliveryImg,
+            href: '/signup/delivery',
+            icon: <Truck className="size-5 text-primary" />,
+            action: null
+        },
+        {
+            id: 'vendor',
+            title: 'Become a Vendor Partner',
+            description: 'Expand your reach and grow your business. Tap into our large user base.',
+            image: vendorImg,
+            href: '/vendor/signup',
+            icon: <Store className="size-5 text-primary" />,
+            action: user ? handleBecomePartner : null
+        },
+        {
+            id: 'agency',
+            title: 'Register Bus Agency',
+            description: 'Digitize your transport fleet and manage inter-city ticketing seamlessly.',
+            image: busImg,
+            href: '/signup/agency', // Flow to be created
+            icon: <Building className="size-5 text-primary" />,
+            action: null
+        }
+    ];
 
   return (
     <section id="partner" className="py-16 lg:py-24 bg-secondary">
@@ -86,87 +131,61 @@ export default function PartnerWithUsSection() {
             Join our thriving ecosystem of partners and unlock new opportunities for your business and career.
           </p>
         </div>
-        <div className="grid md:grid-cols-3 gap-8">
-            <Card className="overflow-hidden group bg-card">
-                {driverImg && (
-                    <Image 
-                        src={driverImg.imageUrl}
-                        alt={driverImg.description}
-                        width={800}
-                        height={400}
-                        className="w-full h-64 object-cover group-hover:scale-105 transition-transform duration-300"
-                        data-ai-hint={driverImg.imageHint}
-                    />
-                )}
-                <CardHeader>
-                    <CardTitle className="font-headline text-2xl">Become a Driver</CardTitle>
-                    <CardDescription>Earn on your own schedule. Be your own boss with the flexibility to drive when you want.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Button asChild className="group/btn">
-                        <Link href="/signup/driver">
-                            Sign Up to Drive <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover/btn:translate-x-1" />
-                        </Link>
-                    </Button>
-                </CardContent>
-            </Card>
-            <Card className="overflow-hidden group bg-card">
-                {deliveryImg && (
-                    <Image 
-                        src={deliveryImg.imageUrl}
-                        alt={deliveryImg.description}
-                        width={800}
-                        height={400}
-                        className="w-full h-64 object-cover group-hover:scale-105 transition-transform duration-300"
-                        data-ai-hint={deliveryImg.imageHint}
-                    />
-                )}
-                <CardHeader>
-                    <CardTitle className="font-headline text-2xl">Join the Delivery Fleet</CardTitle>
-                    <CardDescription>Deliver packages and food orders. A great way to earn with a bike or scooter.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Button asChild className="group/btn">
-                        <Link href="/signup/delivery">
-                            Join the Fleet <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover/btn:translate-x-1" />
-                        </Link>
-                    </Button>
-                </CardContent>
-            </Card>
-             <Card className="overflow-hidden group bg-card">
-                {vendorImg && (
-                    <Image 
-                        src={vendorImg.imageUrl}
-                        alt={vendorImg.description}
-                        width={800}
-                        height={400}
-                        className="w-full h-64 object-cover group-hover:scale-105 transition-transform duration-300"
-                        data-ai-hint={vendorImg.imageHint}
-                    />
-                )}
-                <CardHeader>
-                    <CardTitle className="font-headline text-2xl">Become a Vendor Partner</CardTitle>
-                    <CardDescription>Expand your reach and grow your business. Tap into our large user base and boost your sales and visibility.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {user ? (
-                         <Button onClick={handleBecomePartner} className="group/btn">
-                           Register Your Business <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover/btn:translate-x-1" />
-                        </Button>
-                    ) : (
-                        <Button asChild className="group/btn">
-                            <Link href="/vendor/signup">
-                                Register Your Business <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover/btn:translate-x-1" />
-                            </Link>
-                        </Button>
-                    )}
-                </CardContent>
-            </Card>
-        </div>
+
+        <Carousel
+          opts={{
+            align: "start",
+            loop: true,
+          }}
+          className="w-full max-w-6xl mx-auto"
+        >
+          <CarouselContent className="-ml-4">
+            {partnerOptions.map((option) => (
+              <CarouselItem key={option.id} className="pl-4 md:basis-1/2 lg:basis-1/3">
+                <Card className="overflow-hidden group bg-card h-full flex flex-col border-none shadow-md hover:shadow-xl transition-all duration-300">
+                    <div className="relative h-64 w-full overflow-hidden">
+                        {option.image && (
+                            <Image 
+                                src={option.image.imageUrl}
+                                alt={option.title}
+                                fill
+                                className="object-cover group-hover:scale-110 transition-transform duration-700"
+                                data-ai-hint={option.image.imageHint}
+                            />
+                        )}
+                        <div className="absolute top-4 left-4 bg-background/90 backdrop-blur-md p-2 rounded-lg shadow-lg">
+                            {option.icon}
+                        </div>
+                    </div>
+                    <CardHeader className="flex-1">
+                        <CardTitle className="font-headline text-2xl">{option.title}</CardTitle>
+                        <CardDescription className="text-muted-foreground leading-relaxed">
+                            {option.description}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="pt-0">
+                        {option.action ? (
+                            <Button onClick={option.action} className="w-full group/btn">
+                                Register Now <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover/btn:translate-x-1" />
+                            </Button>
+                        ) : (
+                            <Button asChild className="w-full group/btn">
+                                <Link href={option.href}>
+                                    Join the Network <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover/btn:translate-x-1" />
+                                </Link>
+                            </Button>
+                        )}
+                    </CardContent>
+                </Card>
+              </CarouselItem>
+            ))}
+          </CarouselContent>
+          <div className="flex justify-center gap-4 mt-8">
+            <CarouselPrevious className="relative inset-0 translate-y-0" />
+            <CarouselNext className="relative inset-0 translate-y-0" />
+          </div>
+        </Carousel>
       </div>
     </section>
   );
 }
-    
-
-    
