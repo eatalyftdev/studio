@@ -142,7 +142,7 @@ const AdminTopHeader = () => {
     };
 
     return (
-        <header className="sticky top-0 z-40 w-full bg-background border-b border-border/50 h-[80px] px-4 md:px-8 flex items-center justify-between shadow-sm">
+        <header className="sticky top-0 z-40 w-full bg-background/95 backdrop-blur-md border-b border-border/50 h-[80px] px-4 md:px-8 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-4 flex-1">
                 <SidebarTrigger className="md:hidden" />
                 <div className="hidden md:flex items-center gap-2 max-w-md w-full relative">
@@ -239,8 +239,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <SidebarInset className="bg-[#f1f5f9] dark:bg-[#1a222c]">
         <AdminAuthGuard>
             <AdminTopHeader />
-            <div className="p-4 md:p-8 lg:p-10 max-w-[1600px] mx-auto w-full">
-                {children}
+            <div className="w-full flex flex-col flex-1 p-4 md:p-6 lg:p-8 2xl:p-10 transition-all duration-300">
+                <div className="w-full max-w-[1920px] mx-auto space-y-6 lg:space-y-8">
+                    {children}
+                </div>
             </div>
         </AdminAuthGuard>
       </SidebarInset>

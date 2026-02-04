@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Area, AreaChart, CartesianGrid, XAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, XAxis, ResponsiveContainer } from 'recharts';
 import {
   Card,
   CardContent,
@@ -28,7 +28,7 @@ import {
 import DispatchPanel from '@/components/admin/dispatch-panel';
 import ActivityFeed from './activity-feed';
 import { Button } from '@/components/ui/button';
-import { format, subDays } from 'date-fns';
+import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, collectionGroup, query, where } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
@@ -56,10 +56,10 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: string, value: string, detail: string, trend: 'up' | 'down', icon: React.ElementType, color: string }) => (
-    <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300">
+    <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300 group">
         <CardContent className="p-6">
             <div className="flex justify-between items-start mb-4">
-                <div className={cn("size-12 rounded-full flex items-center justify-center text-white shadow-lg", color)}>
+                <div className={cn("size-12 rounded-full flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-110", color)}>
                     <Icon className="size-6" />
                 </div>
                 {trend === 'up' ? (
@@ -73,7 +73,7 @@ const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: s
                 )}
             </div>
             <div>
-                <h3 className="text-2xl font-black tracking-tight text-foreground">{value}</h3>
+                <h3 className="text-2xl 2xl:text-3xl font-black tracking-tight text-foreground">{value}</h3>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">{title}</p>
             </div>
             <p className="text-[10px] text-muted-foreground mt-4 flex items-center gap-1 uppercase tracking-tighter">
@@ -141,8 +141,9 @@ export default function DesktopAdminDashboard() {
   }
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-700">
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+    <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
+      {/* Stats Grid - Fluid 1 to 4 columns */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6">
         <StatCard 
             title="Total Revenue" 
             value={`₣${totalRevenue.toLocaleString()}`} 
@@ -177,14 +178,16 @@ export default function DesktopAdminDashboard() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-7">
-        <Card className="col-span-1 lg:col-span-4 border-none shadow-sm h-full">
-            <CardHeader className="flex flex-row items-center justify-between pb-8">
+      {/* Analytics and Activity Sections */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        {/* Main Chart Section - Takes 8/12 of the space on XL screens */}
+        <Card className="xl:col-span-8 border-none shadow-sm h-full flex flex-col">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8">
                 <div>
                     <CardTitle className="text-xl font-black">Transaction Analytics</CardTitle>
                     <CardDescription className="text-xs font-medium uppercase tracking-wider mt-1">Platform volume over time</CardDescription>
                 </div>
-                <div className="flex items-center gap-2 rounded-xl bg-secondary p-1">
+                <div className="flex items-center gap-2 rounded-xl bg-secondary p-1 shrink-0">
                     <Button 
                         size="sm" 
                         onClick={() => setAnalyticsTimespan('daily')} 
@@ -203,7 +206,7 @@ export default function DesktopAdminDashboard() {
                     </Button>
                 </div>
             </CardHeader>
-            <CardContent className="h-[380px] w-full p-2">
+            <CardContent className="flex-1 min-h-[350px] w-full p-2">
                 <ChartContainer config={chartConfig} className="w-full h-full">
                     <AreaChart
                         data={analyticsChartData}
@@ -259,12 +262,16 @@ export default function DesktopAdminDashboard() {
             </CardContent>
         </Card>
         
-        <ActivityFeed />
+        {/* Activity Feed Section - Takes 4/12 of the space on XL screens */}
+        <div className="xl:col-span-4 h-full">
+            <ActivityFeed />
+        </div>
       </div>
 
-       <Card className="border-none shadow-sm overflow-hidden">
+      {/* Full-width Live Dispatch Monitoring */}
+       <Card className="border-none shadow-sm overflow-hidden w-full">
         <CardHeader className="bg-secondary/30 border-b border-border/10">
-            <div className="flex justify-between items-center">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <CardTitle className="text-xl font-black">Live Dispatch Monitoring</CardTitle>
                     <CardDescription className="text-xs font-medium uppercase tracking-wider mt-1">Real-time status of all ongoing operations</CardDescription>
@@ -275,7 +282,7 @@ export default function DesktopAdminDashboard() {
                 </div>
             </div>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="p-0 overflow-hidden">
             <DispatchPanel />
         </CardContent>
       </Card>
