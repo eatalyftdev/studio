@@ -232,11 +232,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <SidebarProvider>
       <AdminSidebar />
-      <SidebarInset className="bg-[#f1f5f9] dark:bg-[#1a222c] w-full flex-1 min-w-0 overflow-hidden">
+      <SidebarInset className="bg-[#f1f5f9] dark:bg-[#1a222c] w-full flex-1 min-w-0">
         <AdminAuthGuard>
             <AdminTopHeader />
-            <div className="w-full flex flex-col flex-1 p-4 md:p-6 lg:p-8 transition-all duration-300 min-w-0 overflow-y-auto">
-                <div className="w-full mx-auto space-y-6 lg:space-y-8 flex-1 flex flex-col min-w-0">
+            <div className="w-full flex flex-col flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto transition-all duration-300">
+                <div className="w-full flex flex-col flex-1 min-w-0">
                     {children}
                 </div>
             </div>

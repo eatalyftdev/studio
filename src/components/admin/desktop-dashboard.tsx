@@ -28,7 +28,7 @@ import {
 import DispatchPanel from '@/components/admin/dispatch-panel';
 import ActivityFeed from './activity-feed';
 import { Button } from '@/components/ui/button';
-import { format, subDays } from 'date-fns';
+import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, collectionGroup, query, where } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
@@ -57,26 +57,26 @@ const chartConfig = {
 
 const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: string, value: string, detail: string, trend: 'up' | 'down', icon: React.ElementType, color: string }) => (
     <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300 group bg-card">
-        <CardContent className="p-6">
+        <CardContent className="p-5">
             <div className="flex justify-between items-start mb-4">
-                <div className={cn("size-12 rounded-full flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-110", color)}>
-                    <Icon className="size-6" />
+                <div className={cn("size-11 rounded-xl flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-110", color)}>
+                    <Icon className="size-5" />
                 </div>
                 {trend === 'up' ? (
-                    <span className="flex items-center text-xs font-bold text-green-500 bg-green-500/10 px-2 py-1 rounded-full">
-                        <ArrowUpRight className="size-3 mr-1" /> 12.5%
+                    <span className="flex items-center text-[10px] font-black text-green-500 bg-green-500/10 px-2 py-1 rounded-md uppercase tracking-tighter">
+                        <ArrowUpRight className="size-3 mr-0.5" /> 12.5%
                     </span>
                 ) : (
-                    <span className="flex items-center text-xs font-bold text-destructive bg-destructive/10 px-2 py-1 rounded-full">
-                        <ArrowDownRight className="size-3 mr-1" /> 2.1%
+                    <span className="flex items-center text-[10px] font-black text-destructive bg-destructive/10 px-2 py-1 rounded-md uppercase tracking-tighter">
+                        <ArrowDownRight className="size-3 mr-0.5" /> 2.1%
                     </span>
                 )}
             </div>
             <div>
-                <h3 className="text-2xl 2xl:text-3xl font-black tracking-tight text-foreground">{value}</h3>
-                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">{title}</p>
+                <h3 className="text-2xl font-black tracking-tight text-foreground">{value}</h3>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">{title}</p>
             </div>
-            <p className="text-[10px] text-muted-foreground mt-4 flex items-center gap-1 uppercase tracking-tighter">
+            <p className="text-[9px] text-muted-foreground mt-4 flex items-center gap-1 uppercase tracking-tighter opacity-60">
                 {detail}
             </p>
         </CardContent>
@@ -184,7 +184,7 @@ export default function DesktopAdminDashboard() {
       </div>
 
       {/* Analytics & Activity Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Analytics Section */}
         <Card className="lg:col-span-8 border-none shadow-sm flex flex-col bg-card">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8">
