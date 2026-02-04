@@ -5,7 +5,7 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown, Ticket, ShoppingCart, Building, Wallet, ReceiptText, Boxes } from 'lucide-react';
+import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown, Ticket, ShoppingCart, Building, Wallet, ReceiptText, Boxes, MessageSquare, LifeBuoy } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -34,6 +34,13 @@ const AdminSidebar = () => {
           { href: '/admin/management/delivery-agents', label: 'Agents', icon: Truck },
           { href: '/admin/management/parcels', label: 'Parcels', icon: Send },
           { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket },
+        ],
+      },
+      {
+        group: 'Support & Communication',
+        items: [
+          { href: '/admin/management/messages', label: 'In-App Messages', icon: MessageSquare },
+          { href: '/admin/management/tickets', label: 'Support Tickets', icon: LifeBuoy },
         ],
       },
       {
