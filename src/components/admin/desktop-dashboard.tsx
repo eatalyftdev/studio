@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Area, AreaChart, CartesianGrid, XAxis, ResponsiveContainer } from 'recharts';
+import { Area, AreaChart, CartesianGrid, XAxis } from 'recharts';
 import {
   Card,
   CardContent,
@@ -21,11 +21,9 @@ import {
   Package,
   ShoppingCart,
   Users,
-  TrendingUp,
   ArrowUpRight,
   ArrowDownRight,
   Truck,
-  Eye,
 } from 'lucide-react';
 import DispatchPanel from '@/components/admin/dispatch-panel';
 import ActivityFeed from './activity-feed';
@@ -34,6 +32,7 @@ import { format, subDays } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, collectionGroup, query, where } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
+import LoadingSpinner from '@/components/loading-spinner';
 
 type Ride = {
   id: string;
@@ -60,7 +59,7 @@ const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: s
     <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300">
         <CardContent className="p-6">
             <div className="flex justify-between items-start mb-4">
-                <div className={cn("size-12 rounded-full flex items-center justify-center text-white shadow-lg shadow-opacity-20", color)}>
+                <div className={cn("size-12 rounded-full flex items-center justify-center text-white shadow-lg", color)}>
                     <Icon className="size-6" />
                 </div>
                 {trend === 'up' ? (
@@ -77,7 +76,7 @@ const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: s
                 <h3 className="text-2xl font-black tracking-tight text-foreground">{value}</h3>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">{title}</p>
             </div>
-            <p className="text-[10px] text-muted-foreground mt-4 flex items-center gap-1">
+            <p className="text-[10px] text-muted-foreground mt-4 flex items-center gap-1 uppercase tracking-tighter">
                 {detail}
             </p>
         </CardContent>
@@ -94,46 +93,52 @@ export default function DesktopAdminDashboard() {
   const deliveredOrdersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders'), where('status', '==', 'delivered')) : null, [firestore]);
   const vendorsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'vendors')) : null, [firestore]);
   
-  const { data: users } = useCollection(usersQuery);
-  const { data: completedRides } = useCollection<Ride>(completedRidesQuery);
-  const { data: deliveredOrders } = useCollection<Order>(deliveredOrdersQuery);
-  const { data: vendors } = useCollection(vendorsQuery);
+  const { data: users, isLoading: usersLoading } = useCollection(usersQuery);
+  const { data: completedRides, isLoading: ridesLoading } = useCollection<Ride>(completedRidesQuery);
+  const { data: deliveredOrders, isLoading: ordersLoading } = useCollection<Order>(deliveredOrdersQuery);
+  const { data: vendors, isLoading: vendorsLoading } = useCollection(vendorsQuery);
 
-  const { totalRevenue, totalUsers, totalOrders, totalVendors } = useMemo(() => {
+  const { totalRevenue, totalUsers, totalMissions, totalVendors } = useMemo(() => {
       const rideRevenue = completedRides?.reduce((sum, ride) => sum + (ride.fare || 0), 0) || 0;
       const orderRevenue = deliveredOrders?.reduce((sum, order) => sum + (order.totalAmount || 0), 0) || 0;
       return { 
         totalRevenue: rideRevenue + orderRevenue, 
-        totalUsers: users?.length || 0, 
-        totalOrders: (completedRides?.length || 0) + (deliveredOrders?.length || 0),
+        totalUsers: users?.filter(u => u.id !== '_init').length || 0, 
+        totalMissions: (completedRides?.length || 0) + (deliveredOrders?.length || 0),
         totalVendors: vendors?.filter(v => v.id !== '_init').length || 0,
       };
   }, [completedRides, deliveredOrders, users, vendors]);
   
   const analyticsChartData = useMemo(() => {
      const combinedTransactions = [
-        ...(completedRides || []).map(r => ({ date: r.createdAt?.toDate(), amount: r.fare })),
-        ...(deliveredOrders || []).map(o => ({ date: o.orderDate?.toDate(), amount: o.totalAmount })),
-     ].filter(t => t.date && t.amount > 0);
+        ...(completedRides || []).map(r => ({ date: r.createdAt?.toDate ? r.createdAt.toDate() : new Date(r.createdAt as any), amount: r.fare })),
+        ...(deliveredOrders || []).map(o => ({ date: o.orderDate?.toDate ? o.orderDate.toDate() : new Date(o.orderDate as any), amount: o.totalAmount })),
+     ].filter(t => t.date && !isNaN(t.date.getTime()) && t.amount > 0);
 
      const salesByDay: { [key: string]: number } = {};
      const daysToShow = analyticsTimespan === 'daily' ? 7 : 28;
      
      combinedTransactions.forEach(tx => {
-         if (tx.date >= subDays(new Date(), daysToShow -1)) {
+         if (tx.date >= subDays(new Date(), daysToShow - 1)) {
              const dayKey = format(tx.date, 'eee');
              salesByDay[dayKey] = (salesByDay[dayKey] || 0) + tx.amount;
          }
      });
 
-    return Array.from({ length: daysToShow }, (_, i) => {
-        const date = subDays(new Date(), (daysToShow - 1) - i);
+    return Array.from({ length: 7 }, (_, i) => {
+        const date = subDays(new Date(), 6 - i);
         const day = format(date, 'eee');
         return { day, sales: salesByDay[day] || 0 };
     });
   }, [analyticsTimespan, completedRides, deliveredOrders]);
 
-  if (isAdminLoading) return <LoadingSpinner />;
+  if (isAdminLoading || usersLoading || ridesLoading || ordersLoading || vendorsLoading) {
+      return <LoadingSpinner />;
+  }
+
+  if (!isAdmin) {
+      return <div className="p-8 text-center">Unauthorized Access</div>;
+  }
 
   return (
     <div className="space-y-8 animate-in fade-in duration-700">
@@ -147,26 +152,26 @@ export default function DesktopAdminDashboard() {
             color="bg-primary shadow-primary/30"
         />
         <StatCard 
-            title="Registered Users" 
+            title="Active Users" 
             value={totalUsers.toString()} 
-            detail="Growth in unique signups" 
+            detail="Verified registered accounts" 
             trend="up" 
             icon={Users} 
             color="bg-blue-500 shadow-blue-500/30"
         />
         <StatCard 
             title="Total Missions" 
-            value={totalOrders.toString()} 
-            detail="Completed rides & deliveries" 
+            value={totalMissions.toString()} 
+            detail="Rides & Deliveries fulfilled" 
             trend="up" 
             icon={Truck} 
             color="bg-orange-500 shadow-orange-500/30"
         />
         <StatCard 
-            title="Active Vendors" 
+            title="Partner Vendors" 
             value={totalVendors.toString()} 
             detail="Verified business partners" 
-            trend="down" 
+            trend="up" 
             icon={Package} 
             color="bg-emerald-500 shadow-emerald-500/30"
         />
