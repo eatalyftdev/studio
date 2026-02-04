@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -7,7 +6,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, ChevronDown, Car, Utensils, Wallet, User } from 'lucide-react';
+import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, ChevronDown, Car, Utensils, Wallet, User, CheckCircle2, Clock, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import BottomNav from '@/components/bottom-nav';
@@ -21,7 +20,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { processPayment } from '@/ai/flows/payment-flow';
-
+import { cn } from '@/lib/utils';
 
 type UserProfile = {
   wallet: {
@@ -36,7 +35,7 @@ type Transaction = {
     id: string;
     amount: number;
     type: 'payment' | 'credit' | 'debit';
-    status: string;
+    status: 'pending' | 'completed' | 'failed';
     transactionDate: any;
     details?: string;
     serviceType?: string;
@@ -56,6 +55,48 @@ const topUpSchema = z.object({
 
 type TopUpFormValue = z.infer<typeof topUpSchema>;
 
+const TransactionRow = ({ tx }: { tx: Transaction }) => {
+    const getIcon = () => {
+        if (tx.serviceType === 'Ride') return <Car className="h-5 w-5" />;
+        if (tx.serviceType === 'Food') return <Utensils className="h-5 w-5"/>;
+        if (tx.type === 'credit') return <Wallet className="h-5 w-5"/>;
+        return <User className="h-5 w-5" />;
+    };
+
+    const statusConfig = {
+        completed: { color: "text-green-500", icon: CheckCircle2 },
+        pending: { color: "text-orange-500", icon: Clock },
+        failed: { color: "text-destructive", icon: XCircle },
+    };
+    const currentStatus = statusConfig[tx.status] || statusConfig.pending;
+    const StatusIcon = currentStatus.icon;
+
+    return (
+        <div className="flex items-center justify-between group p-1">
+            <div className="flex items-center gap-4">
+                <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-foreground group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                    {getIcon()}
+                </div>
+                <div>
+                    <h4 className="font-bold text-sm leading-tight">{tx.details || tx.type}</h4>
+                    <div className="flex items-center gap-2 mt-1">
+                        <p className="text-muted-foreground text-[10px] font-medium uppercase tracking-widest">
+                            {tx.transactionDate ? format(tx.transactionDate.toDate(), 'MMM d, p') : 'Just now'}
+                        </p>
+                        <div className={cn("flex items-center gap-1 text-[10px] font-black uppercase tracking-tighter", currentStatus.color)}>
+                            <StatusIcon size={10} />
+                            {tx.status}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <span className={cn("font-black text-sm", tx.type === 'credit' ? 'text-green-500' : 'text-foreground')}>
+                {tx.type === 'credit' ? '+' : '-'}₣{tx.amount.toFixed(2)}
+            </span>
+        </div>
+    );
+};
+
 export default function WalletPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
@@ -63,7 +104,6 @@ export default function WalletPage() {
   const { toast } = useToast();
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // Using the new /wallets/{uid} path
   const walletRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return doc(firestore, 'wallets', user.uid);
@@ -71,8 +111,7 @@ export default function WalletPage() {
 
   const transactionsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    // Query the global transactions collection for this user's transactions
-    return query(collection(firestore, 'transactions'), where('userId', '==', user.uid), orderBy('transactionDate', 'desc'), limit(4));
+    return query(collection(firestore, 'transactions'), where('userId', '==', user.uid), orderBy('transactionDate', 'desc'), limit(10));
   }, [firestore, user]);
 
   const { data: walletData, isLoading: isWalletLoading } = useDoc<UserProfile['wallet']>(walletRef);
@@ -101,13 +140,13 @@ export default function WalletPage() {
         if (result.success) {
             toast({
                 title: 'Top-Up Initiated',
-                description: `Please approve the payment of ₣${data.amount} on your phone.`,
+                description: `Check your phone to approve the ₣${data.amount} transaction.`,
             });
-            form.reset();
+            form.reset({ amount: 0, phoneNumber: user.phoneNumber || '', service: 'MTN' });
         } else {
              toast({
                 title: 'Top-Up Failed',
-                description: result.error || 'An unknown error occurred.',
+                description: result.error || 'Gateway error.',
                 variant: 'destructive',
             });
         }
@@ -115,7 +154,7 @@ export default function WalletPage() {
     } catch (error: any) {
         toast({
             title: 'Error',
-            description: error.message || 'Could not process payment.',
+            description: error.message || 'Payment processing failed.',
             variant: 'destructive',
         });
     } finally {
@@ -133,34 +172,26 @@ export default function WalletPage() {
     return <LoadingSpinner />;
   }
 
-  const getTransactionIcon = (tx: Transaction) => {
-    if (tx.serviceType === 'ride') return <Car className="h-5 w-5" />;
-    if (tx.serviceType === 'food') return <Utensils className="h-5 w-5"/>;
-    if (tx.type === 'credit') return <Wallet className="h-5 w-5"/>;
-    if (tx.type === 'debit') return <User className="h-5 w-5" />
-    return <Wallet className="h-5 w-5" />;
-  }
-
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-40 flex items-center justify-between p-4 pb-2 bg-background/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 flex items-center justify-between p-4 pb-2 bg-background/90 backdrop-blur-md border-b border-border/50">
           <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>
             <ArrowLeft />
           </Button>
-          <h2 className="text-lg font-bold leading-tight tracking-tight flex-1 text-center">EATALYFT Pay</h2>
+          <h2 className="text-lg font-black uppercase tracking-tighter flex-1 text-center">EATALYFT Pay</h2>
           <Button variant="ghost" size="icon" className="rounded-full">
             <Settings />
           </Button>
       </header>
 
       <main className="flex-1 overflow-y-auto no-scrollbar pb-24">
-        <div className="relative flex flex-col items-center pt-6 pb-8 px-4">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-64 bg-primary/20 rounded-full blur-[80px] -z-10 pointer-events-none"></div>
-            <span className="text-muted-foreground text-sm font-medium tracking-wide mb-1">Total Balance</span>
-            <h1 className="tracking-tighter text-[42px] font-extrabold leading-tight">₣{walletData?.balance?.toFixed(2) ?? '0.00'}</h1>
-            <div className="flex items-center gap-2 mt-2 bg-green-500/10 px-3 py-1 rounded-full">
-                <TrendingUp className="text-green-400 h-4 w-4" />
-                <span className="text-green-400 text-xs font-bold">+2.5% this week</span>
+        <div className="relative flex flex-col items-center pt-8 pb-10 px-4">
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-64 bg-primary/10 rounded-full blur-[80px] -z-10 pointer-events-none"></div>
+            <span className="text-muted-foreground text-[10px] font-black uppercase tracking-[0.3em] mb-2 opacity-60">Available Balance</span>
+            <h1 className="tracking-tighter text-5xl font-black leading-tight text-primary">₣{walletData?.balance?.toFixed(2) ?? '0.00'}</h1>
+            <div className="flex items-center gap-2 mt-4 bg-green-500/10 px-3 py-1 rounded-full border border-green-500/20">
+                <TrendingUp className="text-green-500 h-3.5 w-3.5" />
+                <span className="text-green-500 text-[10px] font-black uppercase tracking-widest">+2.5% this week</span>
             </div>
         </div>
 
@@ -168,95 +199,85 @@ export default function WalletPage() {
             <div className="grid grid-cols-3 gap-4">
                 {quickActions.map(action => (
                     <button key={action.label} className="group flex flex-col items-center gap-3">
-                        <div className="size-14 rounded-2xl bg-card flex items-center justify-center shadow-sm group-active:scale-95 transition-all border border-border">
-                            <action.icon className="text-primary h-7 w-7" />
+                        <div className="size-14 rounded-2xl bg-card flex items-center justify-center shadow-md group-active:scale-95 transition-all border border-border/50 hover:border-primary/30">
+                            <action.icon className="text-primary h-6 w-6 group-hover:scale-110 transition-transform" />
                         </div>
-                        <span className="text-muted-foreground text-sm font-medium">{action.label}</span>
+                        <span className="text-muted-foreground text-[10px] font-black uppercase tracking-widest">{action.label}</span>
                     </button>
                 ))}
             </div>
         </div>
         
-        <div className="h-px bg-border w-full mb-6"></div>
+        <div className="h-px bg-border/50 w-full mb-8"></div>
 
-        <section className="px-5 mb-8">
-            <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold">Top Up with MeSomb</h3>
+        <section className="px-5 mb-10">
+            <div className="flex items-center justify-between mb-4 px-1">
+                <h3 className="text-sm font-black uppercase tracking-[0.2em] text-muted-foreground">Express Top-Up</h3>
             </div>
             <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="bg-card rounded-2xl p-5 shadow-sm border border-border space-y-4">
+                <form onSubmit={form.handleSubmit(onSubmit)} className="bg-card rounded-3xl p-6 shadow-xl border border-border/50 space-y-5">
                     <FormField control={form.control} name="amount" render={({ field }) => (
                          <FormItem>
-                            <FormLabel className="text-xs uppercase font-bold text-muted-foreground">Amount</FormLabel>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Amount (₣)</FormLabel>
                             <FormControl>
-                                <Input className="w-full bg-secondary border-none rounded-xl py-3 pt-2 pb-2 px-3 font-bold text-lg focus:ring-1 focus:ring-primary h-auto" type="number" {...field}/>
+                                <Input className="w-full bg-secondary/50 border-none rounded-2xl py-4 h-14 font-black text-2xl focus:ring-1 focus:ring-primary shadow-inner" type="number" {...field}/>
                             </FormControl>
-                            <FormMessage />
+                            <FormMessage className="text-[10px] font-bold" />
                          </FormItem>
                     )} />
                     <FormField control={form.control} name="phoneNumber" render={({ field }) => (
                          <FormItem>
-                            <FormLabel className="text-xs uppercase font-bold text-muted-foreground">Phone Number</FormLabel>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">MoMo / Orange Number</FormLabel>
                             <FormControl>
-                                <Input className="w-full bg-secondary border-none rounded-xl py-3 px-3 font-medium text-base focus:ring-1 focus:ring-primary h-auto" type="tel" {...field} />
+                                <Input className="w-full bg-secondary/50 border-none rounded-2xl py-4 h-14 font-bold text-base focus:ring-1 focus:ring-primary shadow-inner" type="tel" {...field} />
                             </FormControl>
-                            <FormMessage />
+                            <FormMessage className="text-[10px] font-bold" />
                          </FormItem>
                     )} />
                      <FormField control={form.control} name="service" render={({ field }) => (
                          <FormItem>
-                            <FormLabel className="text-xs uppercase font-bold text-muted-foreground">Provider</FormLabel>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Provider</FormLabel>
                             <FormControl>
                                 <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="grid grid-cols-2 gap-3">
-                                    <Label className="flex items-center gap-3 p-3 rounded-xl border-2 bg-secondary has-[:checked]:border-primary cursor-pointer">
+                                    <Label className="flex items-center gap-3 p-4 rounded-2xl border-2 bg-secondary/30 has-[:checked]:border-primary has-[:checked]:bg-primary/5 cursor-pointer transition-all">
                                          <RadioGroupItem value="MTN" />
                                          <Image src="/logos/mtn.svg" alt="MTN" width={24} height={24} />
-                                         <span className="font-bold">MTN</span>
+                                         <span className="font-black text-xs uppercase tracking-widest">MTN</span>
                                     </Label>
-                                    <Label className="flex items-center gap-3 p-3 rounded-xl border-2 bg-secondary has-[:checked]:border-primary cursor-pointer">
+                                    <Label className="flex items-center gap-3 p-4 rounded-2xl border-2 bg-secondary/30 has-[:checked]:border-primary has-[:checked]:bg-primary/5 cursor-pointer transition-all">
                                          <RadioGroupItem value="ORANGE" />
                                          <Image src="/logos/orange.svg" alt="Orange" width={24} height={24} />
-                                          <span className="font-bold">Orange</span>
+                                          <span className="font-black text-xs uppercase tracking-widest">Orange</span>
                                     </Label>
                                 </RadioGroup>
                             </FormControl>
                             <FormMessage />
                          </FormItem>
                     )} />
-                    <Button type="submit" disabled={isProcessing} className="w-full mt-5 h-auto py-4 rounded-xl text-base font-bold gap-2 group shadow-lg shadow-primary/20">
-                        <PlusCircle className="h-5 w-5" />
-                        {isProcessing ? 'Processing...' : 'Confirm Top Up'}
+                    <Button type="submit" disabled={isProcessing} className="w-full mt-6 h-16 rounded-2xl text-base font-black uppercase tracking-[0.2em] gap-3 group shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+                        <PlusCircle className="h-6 w-6 group-hover:rotate-90 transition-transform" />
+                        {isProcessing ? 'AUTHORIZING...' : 'INITIATE TOP-UP'}
                     </Button>
                 </form>
             </Form>
         </section>
 
-        <section className="px-5">
-            <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold">Recent Activity</h3>
-                <Link href="/profile/history" className="text-primary text-sm font-semibold">See All</Link>
+        <section className="px-5 pb-10">
+            <div className="flex items-center justify-between mb-6 px-1">
+                <h3 className="text-sm font-black uppercase tracking-[0.2em] text-muted-foreground">Recent Activity</h3>
+                <Link href="/profile/history" className="text-[10px] font-black text-primary uppercase tracking-widest hover:underline">Full Audit</Link>
             </div>
-            <div className="space-y-4">
-                 {areTransactionsLoading && <p className="text-center text-muted-foreground py-4">Loading transactions...</p>}
-                 {transactions && transactions.map(tx => (
-                     <div key={tx.id} className="flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                            <div className="size-12 rounded-full bg-card flex items-center justify-center text-foreground">
-                                {getTransactionIcon(tx)}
-                            </div>
-                            <div>
-                                <h4 className="font-bold text-sm">{tx.details || tx.type}</h4>
-                                <p className="text-muted-foreground text-xs mt-0.5">
-                                    {tx.transactionDate ? format(tx.transactionDate.toDate(), 'PPP, p') : 'Just now'}
-                                </p>
-                            </div>
-                        </div>
-                         <span className={`font-bold text-sm ${tx.type === 'credit' ? 'text-green-400' : 'text-primary'}`}>
-                           {tx.type === 'credit' ? '+' : '-'}₣{tx.amount.toFixed(2)}
-                         </span>
-                    </div>
+            <div className="space-y-6">
+                 {areTransactionsLoading && <p className="text-center text-[10px] font-bold uppercase tracking-widest text-muted-foreground py-4 animate-pulse">Synchronizing Ledger...</p>}
+                 {transactions && transactions.filter(t => t.id !== '_init').map(tx => (
+                     <TransactionRow key={tx.id} tx={tx} />
                  ))}
-                 {!areTransactionsLoading && transactions?.length === 0 && <p className="text-center text-muted-foreground py-8">No recent transactions.</p>}
+                 {!areTransactionsLoading && transactions?.filter(t => t.id !== '_init').length === 0 && (
+                    <div className="text-center py-12 flex flex-col items-center gap-3 opacity-30">
+                        <Receipt size={32} />
+                        <p className="text-[10px] font-black uppercase tracking-[0.3em]">No activity recorded</p>
+                    </div>
+                 )}
             </div>
         </section>
       </main>
