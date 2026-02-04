@@ -6,30 +6,12 @@
       "description": "Represents a standard user of the application.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "The unique identifier for the user, matching their Firebase Auth UID."
-        },
-        "firstName": {
-          "type": "string",
-          "description": "The user's first name."
-        },
-        "lastName": {
-          "type": "string",
-          "description": "The user's last name."
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "description": "The user's email address."
-        }
+        "id": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "email": { "type": "string", "format": "email" }
       },
-      "required": [
-        "id",
-        "firstName",
-        "lastName",
-        "email"
-      ]
+      "required": ["id", "firstName", "lastName", "email"]
     },
     "SupportTicket": {
       "title": "Support Ticket",
@@ -42,248 +24,78 @@
         "message": { "type": "string" },
         "status": { "type": "string", "enum": ["open", "in_progress", "resolved", "closed"] },
         "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
-        "category": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "userId", "subject", "message", "status", "priority", "createdAt"]
     },
-    "SupportReply": {
-      "title": "Support Reply",
-      "description": "A reply within a support ticket thread.",
+    "FAQ": {
+      "title": "FAQ",
+      "description": "A frequently asked question and its answer.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
-        "ticketId": { "type": "string" },
-        "senderId": { "type": "string" },
-        "senderRole": { "type": "string", "enum": ["admin", "user"] },
-        "message": { "type": "string" },
+        "question": { "type": "string" },
+        "answer": { "type": "string" },
+        "category": { "type": "string" },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "question", "answer", "category"]
+    },
+    "BlogPost": {
+      "title": "Blog Post",
+      "description": "An article or news post for the community.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "excerpt": { "type": "string" },
+        "content": { "type": "string" },
+        "author": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "tags": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["id", "title", "content", "publishedAt"]
+    },
+    "SystemUpdate": {
+      "title": "System Update",
+      "description": "A changelog or update entry for the platform.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "version": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "type": { "type": "string", "enum": ["feature", "fix", "improvement", "security"] },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "ticketId", "senderId", "message", "createdAt"]
+      "required": ["id", "title", "description", "createdAt"]
     }
   },
   "auth": {
-    "providers": [
-      "password"
-    ]
+    "providers": ["password"]
   },
   "firestore": {
     "/users/{userId}": {
-      "schema": {
-        "$ref": "#/entities/User"
-      },
+      "schema": { "$ref": "#/entities/User" },
       "description": "Stores individual user profiles."
     },
     "/support_tickets/{ticketId}": {
-      "schema": {
-        "$ref": "#/entities/SupportTicket"
-      },
-      "description": "Global support ticket registry.",
-      "subcollections": {
-        "replies": {
-          "schema": {
-            "$ref": "#/entities/SupportReply"
-          },
-          "description": "Reply thread for a specific ticket."
-        }
-      }
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Global support ticket registry."
     },
-    "/agencies/{agencyId}": {
-      "schema": {
-        "$ref": "#/entities/Agency"
-      },
-      "description": "Stores bus transport agency profiles."
+    "/faqs/{faqId}": {
+      "schema": { "$ref": "#/entities/FAQ" },
+      "description": "Frequently asked questions storage."
     },
-    "/users/{userId}/transactions/{transactionId}": {
-      "schema": {
-        "$ref": "#/entities/Transaction"
-      },
-      "description": "Stores a user's transaction history."
+    "/blog_posts/{postId}": {
+      "schema": { "$ref": "#/entities/BlogPost" },
+      "description": "Platform blog content."
     },
-    "/users/{userId}/rides/{rideId}": {
-      "schema": {
-        "$ref": "#/entities/Ride"
-      },
-      "description": "Stores a user's ride history."
-    },
-    "/drivers/{driverId}": {
-      "schema": {
-        "$ref": "#/entities/Driver"
-      },
-      "description": "Stores driver partner profiles for ride-hailing.",
-      "subcollections": {
-        "reviews": {
-          "schema": {
-            "$ref": "#/entities/Review"
-          },
-          "description": "Reviews for this driver."
-        }
-      }
-    },
-    "/agents/{agentId}": {
-      "schema": {
-        "$ref": "#/entities/Agent"
-      },
-      "description": "Stores delivery agent partner profiles.",
-      "subcollections": {
-        "orders": {
-          "schema": {
-            "$ref": "#/entities/Order"
-          },
-          "description": "A unified log of all jobs (food, parcel, etc.) assigned to this agent."
-        },
-        "transactions": {
-          "schema": {
-            "$ref": "#/entities/Transaction"
-          },
-          "description": "Financial transactions for this agent."
-        },
-        "payouts": {
-          "schema": {
-            "$ref": "#/entities/Payout"
-          },
-          "description": "Payout records for this agent."
-        },
-        "reviews": {
-          "schema": {
-            "$ref": "#/entities/Review"
-          },
-          "description": "Reviews for this agent."
-        }
-      }
-    },
-    "/admins/{adminId}": {
-      "schema": {
-        "$ref": "#/entities/Admin"
-      },
-      "description": "Stores administrator accounts and their roles."
-    },
-    "/vendors/{vendorId}": {
-      "schema": {
-        "$ref": "#/entities/Vendor"
-      },
-      "description": "Stores vendor and restaurant profiles.",
-      "subcollections": {
-        "food_orders": {
-          "schema": {
-            "$ref": "#/entities/FoodOrder"
-          },
-          "description": "Stores all food orders for a specific vendor."
-        },
-        "transactions": {
-          "schema": {
-            "$ref": "#/entities/Transaction"
-          },
-          "description": "Stores all financial transactions for a specific vendor."
-        },
-        "payouts": {
-          "schema": {
-            "$ref": "#/entities/Payout"
-          },
-          "description": "Stores all payout records for a specific vendor."
-        },
-        "reviews": {
-          "schema": {
-            "$ref": "#/entities/Review"
-          },
-          "description": "Stores reviews specific to this vendor."
-        },
-        "menu": {
-          "schema": {
-            "$ref": "#/entities/MenuItem"
-          },
-          "description": "The vendor's menu items."
-        }
-      }
-    },
-    "/restaurants/{restaurantId}": {
-      "schema": {
-        "$ref": "#/entities/Restaurant"
-      },
-      "description": "Public-facing profiles of restaurants for easy querying."
-    },
-    "/offers/{offerId}": {
-      "schema": {
-        "$ref": "#/entities/Offer"
-      },
-      "description": "Stores special offers and discounts."
-    },
-    "/parcels/{parcelId}": {
-      "schema": {
-        "$ref": "#/entities/Parcel"
-      },
-      "description": "Stores all parcel delivery jobs."
-    },
-    "/handymen/{handymanId}": {
-      "schema": {
-        "$ref": "#/entities/Handyman"
-      },
-      "description": "Stores handyman professional profiles."
-    },
-    "/handyman_jobs/{jobId}": {
-      "schema": {
-        "$ref": "#/entities/HandymanJob"
-      },
-      "description": "Stores all handyman job requests."
-    },
-    "/nannies/{nannyId}": {
-      "schema": {
-        "$ref": "#/entities/Nanny"
-      },
-      "description": "Stores nanny and cleaning professional profiles."
-    },
-    "/nanny_jobs/{jobId}": {
-      "schema": {
-        "$ref": "#/entities/NannyJob"
-      },
-      "description": "Stores all nanny/cleaning job requests."
-    },
-    "/settings/global": {
-      "schema": {
-        "$ref": "#/entities/SystemSettings"
-      },
-      "description": "Stores global system settings like default fees."
-    },
-    "/system/settings/seo/config": {
-      "schema": {
-        "$ref": "#/entities/SeoSettings"
-      },
-      "description": "Global SEO configuration managed by admins."
-    },
-    "/settings/menu_categories": {
-      "schema": {
-        "type": "object",
-        "properties": {
-          "categories": {
-            "type": "array",
-            "items": {
-              "$ref": "#/entities/ItemCategory"
-            }
-          }
-        }
-      },
-      "description": "Global list of menu item categories managed by admins."
-    },
-    "/email_templates/{templateId}": {
-      "schema": {
-        "$ref": "#/entities/EmailTemplate"
-      },
-      "description": "Stores editable email templates for marketing and transactional emails."
-    },
-    "/chats/{chatId}": {
-      "schema": {
-        "$ref": "#/entities/Chat"
-      },
-      "description": "Stores chat sessions between users.",
-      "subcollections": {
-        "/messages/{messageId}": {
-          "schema": {
-            "$ref": "#/entities/ChatMessage"
-          },
-          "description": "Stores all messages within a chat session."
-        }
-      }
+    "/system_updates/{updateId}": {
+      "schema": { "$ref": "#/entities/SystemUpdate" },
+      "description": "System version logs and updates."
     }
   }
 }

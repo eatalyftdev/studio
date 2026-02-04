@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from "react";
@@ -8,7 +9,7 @@ import { PlaceHolderImages } from "@/lib/placeholder-images";
 import Link from "next/link";
 import { Badge } from "../ui/badge";
 import { Input } from "../ui/input";
-import { Search, ArrowRight, MessageSquare } from "lucide-react";
+import { Search, ArrowRight, MessageSquare, FileQuestion } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { findParcelByTrackingId } from "@/ai/flows/track-parcel-flow";
 import { useUser } from "@/firebase";
@@ -68,11 +69,18 @@ export default function HeroSection() {
       <div className="absolute inset-0 bg-black/60" />
       <div className="relative z-10 flex flex-col items-center justify-center h-full text-center px-4 py-16">
         
-        <Link href="#" className="mb-4">
-           <Badge className="text-sm py-1 px-4 bg-primary/20 text-primary border-primary/30 hover:bg-primary/30 transition-colors">
-            Eatalyft Ecosystem 2.0 is live
-           </Badge>
-        </Link>
+        <div className="flex items-center gap-3 mb-4">
+            <Link href="#">
+                <Badge className="text-[10px] py-1 px-4 bg-primary/20 text-primary border-primary/30 hover:bg-primary/30 transition-colors uppercase font-black tracking-widest">
+                    Build 2.0.4 Live
+                </Badge>
+            </Link>
+            <Link href="/faq">
+                <Badge variant="outline" className="text-[10px] py-1 px-4 border-white/20 text-white/80 hover:bg-white/10 transition-colors uppercase font-black tracking-widest flex items-center gap-1">
+                    <FileQuestion size={12} /> Help Center
+                </Badge>
+            </Link>
+        </div>
         
         <h1 className="text-5xl md:text-6xl lg:text-7xl xl:text-8xl font-extrabold tracking-tighter font-headline text-white animate-fade-in-down">
           One App, Infinite Moves

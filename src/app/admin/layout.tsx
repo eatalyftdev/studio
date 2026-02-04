@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -5,7 +6,7 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown, Ticket, ShoppingCart, Building, Wallet, ReceiptText, Boxes, MessageSquare, LifeBuoy } from 'lucide-react';
+import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown, Ticket, ShoppingCart, Building, Wallet, ReceiptText, Boxes, MessageSquare, LifeBuoy, FileQuestion, FileText, Sparkles } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -37,10 +38,13 @@ const AdminSidebar = () => {
         ],
       },
       {
-        group: 'Support & Communication',
+        group: 'Communication & Content',
         items: [
-          { href: '/admin/management/messages', label: 'In-App Messages', icon: MessageSquare },
+          { href: '/admin/management/messages', label: 'Messages', icon: MessageSquare },
           { href: '/admin/management/tickets', label: 'Support Tickets', icon: LifeBuoy },
+          { href: '/admin/management/faqs', label: 'FAQ Manager', icon: FileQuestion },
+          { href: '/admin/management/blog', label: 'Blog Posts', icon: FileText },
+          { href: '/admin/management/system-updates', label: 'System Updates', icon: Sparkles },
         ],
       },
       {
