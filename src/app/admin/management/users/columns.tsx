@@ -1,8 +1,7 @@
-
 'use client';
 
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -50,7 +49,7 @@ export const columns = (deleteUser: (userId: string) => void): ColumnDef<User>[]
       },
     cell: ({ row }) => {
       const user = row.original;
-      return <div>{`${user.firstName} ${user.lastName}`}</div>;
+      return <div className="font-medium">{`${user.firstName} ${user.lastName}`}</div>;
     }
   },
   {
@@ -68,12 +67,28 @@ export const columns = (deleteUser: (userId: string) => void): ColumnDef<User>[]
     },
   },
   {
-    accessorKey: 'phoneNumber',
-    header: 'Phone Number',
-    cell: ({ row }) => row.original.phoneNumber || 'N/A',
+    accessorKey: 'wallet.points',
+    header: ({ column }) => (
+        <Button
+            variant="ghost"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+        >
+            Stars
+            <ArrowUpDown className="ml-2 h-4 w-4" />
+        </Button>
+    ),
+    cell: ({ row }) => {
+        const points = row.original.wallet?.points || 0;
+        return (
+            <div className="flex items-center gap-1 font-bold text-amber-600">
+                <Star className="size-3 fill-current" />
+                {points.toLocaleString()}
+            </div>
+        )
+    }
   },
   {
-    accessorKey: 'walletBalance',
+    accessorKey: 'wallet.balance',
     header: ({ column }) => {
         return (
             <div className="text-right">
@@ -88,16 +103,14 @@ export const columns = (deleteUser: (userId: string) => void): ColumnDef<User>[]
         )
     },
     cell: ({ row }) => {
-      const amount = parseFloat(String(row.getValue('walletBalance') || 0))
-      // Use XAF (CFA Franc BEAC) which is a valid ISO currency code, then replace the symbol.
-      // The default symbol for XAF might be "FCFA", so we replace it with "₣".
+      const amount = parseFloat(String(row.original.wallet?.balance || 0))
       const formatted = new Intl.NumberFormat('en-US', {
         style: 'currency',
         currency: 'XAF', 
-        currencyDisplay: 'code' // Use code to ensure we have a consistent string to replace
+        currencyDisplay: 'code'
       }).format(amount).replace('XAF', '₣');
  
-      return <div className="text-right font-medium">{formatted}</div>
+      return <div className="text-right font-black text-primary">{formatted}</div>
     },
   },
   {

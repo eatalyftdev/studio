@@ -1,18 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
-import { doc, collection, query, orderBy, limit, where } from 'firebase/firestore';
+import { doc, collection, query, orderBy, limit, where, writeBatch, serverTimestamp, increment } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, ChevronDown, Car, Utensils, Wallet, User, CheckCircle2, Clock, XCircle } from 'lucide-react';
+import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, ChevronDown, Car, Utensils, Wallet, User, CheckCircle2, Clock, XCircle, Star, ArrowRightLeft, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
-import BottomNav from '@/components/bottom-nav';
 import { Input } from '@/components/ui/input';
 import Image from 'next/image';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -21,10 +20,12 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { processPayment } from '@/ai/flows/payment-flow';
 import { cn } from '@/lib/utils';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 
 type UserProfile = {
   wallet: {
     balance: number;
+    points: number;
   };
   displayName?: string;
   photoURL?: string;
@@ -34,18 +35,12 @@ type UserProfile = {
 type Transaction = {
     id: string;
     amount: number;
-    type: 'payment' | 'credit' | 'debit';
+    type: 'payment' | 'credit' | 'debit' | 'redemption';
     status: 'pending' | 'completed' | 'failed';
     transactionDate: any;
     details?: string;
     serviceType?: string;
 };
-
-const quickActions = [
-    { label: 'Send', icon: Send },
-    { label: 'Request', icon: ArrowDownToLine },
-    { label: 'Scan', icon: QrCode },
-];
 
 const topUpSchema = z.object({
     amount: z.coerce.number().min(100, "Minimum top-up is ₣100."),
@@ -60,6 +55,7 @@ const TransactionRow = ({ tx }: { tx: Transaction }) => {
         if (tx.serviceType === 'Ride') return <Car className="h-5 w-5" />;
         if (tx.serviceType === 'Food') return <Utensils className="h-5 w-5"/>;
         if (tx.type === 'credit') return <Wallet className="h-5 w-5"/>;
+        if (tx.type === 'redemption') return <Sparkles className="h-5 w-5 text-amber-500" />;
         return <User className="h-5 w-5" />;
     };
 
@@ -90,8 +86,8 @@ const TransactionRow = ({ tx }: { tx: Transaction }) => {
                     </div>
                 </div>
             </div>
-            <span className={cn("font-black text-sm", tx.type === 'credit' ? 'text-green-500' : 'text-foreground')}>
-                {tx.type === 'credit' ? '+' : '-'}₣{tx.amount.toFixed(2)}
+            <span className={cn("font-black text-sm", (tx.type === 'credit' || tx.type === 'redemption') ? 'text-green-500' : 'text-foreground')}>
+                {(tx.type === 'credit' || tx.type === 'redemption') ? '+' : '-'}₣{tx.amount.toFixed(2)}
             </span>
         </div>
     );
@@ -103,6 +99,7 @@ export default function WalletPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isRedeeming, setIsRedeeming] = useState(false);
 
   const walletRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -162,6 +159,60 @@ export default function WalletPage() {
     }
   };
 
+  const handleRedeemStars = async () => {
+    if (!user || !firestore || !walletData || walletData.points < 100) return;
+    
+    setIsRedeeming(true);
+    const starBalance = walletData.points;
+    const moneyValue = Math.floor(starBalance / 100); // 100 stars = 1F
+    const starsToDeduct = moneyValue * 100;
+
+    const batch = writeBatch(firestore);
+    const userRef = doc(firestore, 'users', user.uid);
+    const wRef = doc(firestore, 'wallets', user.uid);
+    const txRef = doc(collection(firestore, 'transactions'));
+
+    try {
+        // 1. Update Wallet
+        batch.update(wRef, {
+            balance: increment(moneyValue),
+            points: increment(-starsToDeduct),
+            updatedAt: serverTimestamp()
+        });
+
+        // 2. Update User Profile Cache
+        batch.update(userRef, {
+            'wallet.balance': increment(moneyValue),
+            'wallet.points': increment(-starsToDeduct)
+        });
+
+        // 3. Log Redemption Transaction
+        batch.set(txRef, {
+            id: txRef.id,
+            userId: user.uid,
+            amount: moneyValue,
+            type: 'redemption',
+            status: 'completed',
+            details: `Star Redemption (${starsToDeduct} Stars)`,
+            transactionDate: serverTimestamp(),
+        });
+
+        await batch.commit();
+        toast({
+            title: "Redemption Successful",
+            description: `Converted ${starsToDeduct} Stars to ₣${moneyValue}.`,
+        });
+    } catch (error: any) {
+        toast({
+            variant: "destructive",
+            title: "Redemption Failed",
+            description: error.message
+        });
+    } finally {
+        setIsRedeeming(false);
+    }
+  };
+
 
   if (isUserLoading || isWalletLoading) {
     return <LoadingSpinner />;
@@ -195,18 +246,64 @@ export default function WalletPage() {
             </div>
         </div>
 
-        <div className="px-6 mb-8">
-            <div className="grid grid-cols-3 gap-4">
-                {quickActions.map(action => (
-                    <button key={action.label} className="group flex flex-col items-center gap-3">
-                        <div className="size-14 rounded-2xl bg-card flex items-center justify-center shadow-md group-active:scale-95 transition-all border border-border/50 hover:border-primary/30">
-                            <action.icon className="text-primary h-6 w-6 group-hover:scale-110 transition-transform" />
+        {/* Loyalty Stars Section */}
+        <section className="px-5 mb-8">
+            <div className="bg-gradient-to-br from-amber-500 to-orange-600 rounded-3xl p-6 shadow-xl shadow-amber-500/20 relative overflow-hidden group">
+                <div className="absolute -right-4 -top-4 opacity-20 group-hover:scale-110 transition-transform duration-700">
+                    <Sparkles size={120} className="text-white" />
+                </div>
+                <div className="relative z-10">
+                    <div className="flex items-center gap-2 mb-4">
+                        <div className="p-2 rounded-xl bg-white/20 backdrop-blur-sm">
+                            <Star className="text-white fill-current size-5" />
                         </div>
-                        <span className="text-muted-foreground text-[10px] font-black uppercase tracking-widest">{action.label}</span>
-                    </button>
-                ))}
+                        <h3 className="text-white font-black uppercase tracking-widest text-xs">Loyalty Rewards</h3>
+                    </div>
+                    <div className="flex justify-between items-end">
+                        <div>
+                            <p className="text-white/80 text-[10px] font-bold uppercase tracking-[0.2em]">Star Balance</p>
+                            <h4 className="text-white text-4xl font-black tracking-tighter">{walletData?.points?.toLocaleString() || 0}</h4>
+                        </div>
+                        <Button 
+                            onClick={handleRedeemStars}
+                            disabled={isRedeeming || (walletData?.points || 0) < 100}
+                            className="bg-white text-orange-600 hover:bg-white/90 font-black uppercase tracking-widest text-[10px] h-10 px-6 rounded-xl shadow-lg"
+                        >
+                            {isRedeeming ? '...' : 'Redeem Now'}
+                        </Button>
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-white/10 flex justify-between items-center">
+                        <p className="text-white/60 text-[9px] font-bold uppercase tracking-widest">Exchange Rate: 100 Stars = ₣1</p>
+                        <p className="text-white font-black text-[10px] uppercase tracking-widest">
+                            Est. Value: ₣{Math.floor((walletData?.points || 0) / 100).toLocaleString()}
+                        </p>
+                    </div>
+                </div>
             </div>
-        </div>
+        </section>
+
+        <section className="px-5 mb-8">
+            <div className="grid grid-cols-3 gap-4">
+                <button className="group flex flex-col items-center gap-3">
+                    <div className="size-14 rounded-2xl bg-card flex items-center justify-center shadow-md group-active:scale-95 transition-all border border-border/50 hover:border-primary/30">
+                        <Send className="text-primary h-6 w-6 group-hover:scale-110 transition-transform" />
+                    </div>
+                    <span className="text-muted-foreground text-[10px] font-black uppercase tracking-widest">Send</span>
+                </button>
+                <button className="group flex flex-col items-center gap-3">
+                    <div className="size-14 rounded-2xl bg-card flex items-center justify-center shadow-md group-active:scale-95 transition-all border border-border/50 hover:border-primary/30">
+                        <ArrowDownToLine className="text-primary h-6 w-6 group-hover:scale-110 transition-transform" />
+                    </div>
+                    <span className="text-muted-foreground text-[10px] font-black uppercase tracking-widest">Request</span>
+                </button>
+                <button className="group flex flex-col items-center gap-3">
+                    <div className="size-14 rounded-2xl bg-card flex items-center justify-center shadow-md group-active:scale-95 transition-all border border-border/50 hover:border-primary/30">
+                        <QrCode className="text-primary h-6 w-6 group-hover:scale-110 transition-transform" />
+                    </div>
+                    <span className="text-muted-foreground text-[10px] font-black uppercase tracking-widest">Scan</span>
+                </button>
+            </div>
+        </section>
         
         <div className="h-px bg-border/50 w-full mb-8"></div>
 

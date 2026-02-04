@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -9,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { ArrowLeft, Wallet, Check, CreditCard, Lock, Plus, ArrowRight, Tag, X } from 'lucide-react';
+import { ArrowLeft, Wallet, Check, CreditCard, Lock, Plus, ArrowRight, Tag, X, Sparkles } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { doc, collection, writeBatch, serverTimestamp, updateDoc, addDoc, increment } from 'firebase/firestore';
@@ -28,6 +27,7 @@ type CartItem = {
 type UserProfile = {
   wallet: {
     balance: number;
+    points: number;
   }
 };
 
@@ -36,11 +36,6 @@ const paymentMethods = [
     { id: 'flutterwave', name: 'Flutterwave', image: '/logos/flutterwave.svg', description: 'Auto-Debit' },
     { id: 'momo', name: 'MoMo', image: '/logos/mtn.svg', description: '**** 8829' },
 ];
-
-const savedCards = [
-    { id: 'mastercard', name: 'Mastercard', image: '/logos/mastercard.svg', last4: '8888' },
-    { id: 'visa', name: 'Visa', image: '/logos/visa.svg', last4: '4242' },
-]
 
 function CheckoutFlow() {
   const router = useRouter();
@@ -89,7 +84,7 @@ function CheckoutFlow() {
   }, [searchParams, router, toast]);
 
   const subtotal = cart.reduce((total, item) => total + item.price * item.quantity, baseFare);
-  const deliveryFee = 500; // Static placeholder or from settings
+  const deliveryFee = 500;
   const serviceFee = subtotal * 0.05;
   
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
@@ -138,15 +133,24 @@ function CheckoutFlow() {
         const vendorId = searchParams.get('vendorId');
         const batch = writeBatch(firestore);
 
-        // 1. Deduct from user's wallet
+        // 1. Deduct from user's wallet AND grant Loyalty Stars
         const newBalance = userProfile.wallet.balance - totalAmount;
-        batch.update(userProfileRef, { 'wallet.balance': newBalance, 'wallet.updatedAt': serverTimestamp() });
+        const starPoints = Math.floor(totalAmount); // 1 Star per 1F spent
 
-        // 2. Global Wallet Balance (If you have a root wallet collection)
+        batch.update(userProfileRef, { 
+            'wallet.balance': newBalance, 
+            'wallet.points': increment(starPoints),
+            'wallet.updatedAt': serverTimestamp() 
+        });
+
         const globalWalletRef = doc(firestore, 'wallets', user.uid);
-        batch.update(globalWalletRef, { balance: newBalance, updatedAt: serverTimestamp() });
+        batch.update(globalWalletRef, { 
+            balance: newBalance, 
+            points: increment(starPoints),
+            updatedAt: serverTimestamp() 
+        });
 
-        // 3. Create a transaction record
+        // 2. Create a transaction record
         const transactionRef = doc(collection(firestore, 'transactions'));
         batch.set(transactionRef, {
             id: transactionRef.id,
@@ -158,10 +162,11 @@ function CheckoutFlow() {
             details: `Payment for ${serviceType || 'Order'}`,
             transactionDate: serverTimestamp(),
             promoApplied: appliedPromo ? appliedPromo.promo.code : null,
-            discount: discount
+            discount: discount,
+            loyaltyEarned: starPoints
         });
 
-        // 4. Update Promo Usage
+        // 3. Update Promo Usage
         if (appliedPromo) {
             const promoRef = doc(firestore, 'promo_codes', appliedPromo.promo.id);
             batch.update(promoRef, { usedCount: increment(1) });
@@ -176,7 +181,7 @@ function CheckoutFlow() {
             }, { merge: true });
         }
 
-        // 5. Service Specific Logic (e.g. Food Order)
+        // 4. Service Specific Logic (e.g. Food Order)
         if (serviceType === 'Food' && vendorId) {
             const orderRef = doc(collection(firestore, 'vendors', vendorId, 'food_orders'));
             const orderData = {
@@ -191,7 +196,6 @@ function CheckoutFlow() {
             };
             batch.set(orderRef, orderData);
 
-            // Mirror to RTDB
             const rtdb = getDatabase(firebaseApp);
             const pendingOrderRtdbRef = ref(rtdb, `pending_orders/${vendorId}/${orderRef.id}`);
             await set(pendingOrderRtdbRef, {
@@ -203,7 +207,7 @@ function CheckoutFlow() {
 
         await batch.commit();
 
-        toast({ title: "Payment Successful!", description: "Transaction completed securely." });
+        toast({ title: "Payment Successful!", description: `Transaction complete. Earned ${starPoints} Stars!` });
         router.push('/dashboard');
 
     } catch (error: any) {
@@ -237,6 +241,10 @@ function CheckoutFlow() {
         <section className="flex flex-col items-center justify-center pt-8 pb-10">
           <span className="text-xs font-bold text-muted-foreground mb-1 uppercase tracking-[0.2em]">Platform Settlement</span>
           <h1 className="text-5xl font-black tracking-tighter text-primary">₣{totalAmount.toLocaleString()}</h1>
+          <div className="mt-4 flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20">
+            <Sparkles className="size-3 text-amber-500" />
+            <span className="text-[10px] font-black text-amber-600 uppercase tracking-widest">Earn {Math.floor(totalAmount)} Stars</span>
+          </div>
         </section>
 
         <section className="px-5 mb-8">
