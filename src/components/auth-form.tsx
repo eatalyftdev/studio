@@ -50,31 +50,31 @@ export function AuthForm({
     <div className="flex min-h-dvh w-full bg-background font-display overflow-x-hidden">
       {/* Form Side - Center focus on mobile/tablet */}
       <div className="flex flex-1 flex-col justify-center px-6 py-12 md:px-12 lg:px-16 xl:px-24 bg-background z-10 overflow-y-auto">
-        <div className="w-full max-w-md mx-auto py-8">
+        <div className="w-full max-w-lg mx-auto py-8">
           {/* Mobile/Tablet Role Branding */}
-          <div className="mb-10 xl:hidden">
-             <div className="flex items-center gap-3">
-                <div className="size-12 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
-                    <Rocket className="text-white size-7" />
+          <div className="mb-12 xl:hidden">
+             <div className="flex items-center gap-4">
+                <div className="size-14 bg-primary rounded-2xl flex items-center justify-center shadow-xl shadow-primary/20">
+                    <Rocket className="text-white size-8" />
                 </div>
                 <div>
-                    <h1 className="text-xl font-black tracking-tighter uppercase leading-none">{heroTitle}</h1>
-                    <p className="text-[10px] font-bold text-primary tracking-[0.2em] uppercase mt-1">{heroSubtitle}</p>
+                    <h1 className="text-2xl font-black tracking-tighter uppercase leading-none">{heroTitle}</h1>
+                    <p className="text-[10px] font-bold text-primary tracking-[0.2em] uppercase mt-1.5">{heroSubtitle}</p>
                 </div>
              </div>
           </div>
 
-          <div className="mb-8">
-            <h2 className="text-3xl font-black tracking-tight text-foreground">{title}</h2>
-            <p className="text-muted-foreground mt-2 text-sm lg:text-base font-medium">{subtitle}</p>
+          <div className="mb-10">
+            <h2 className="text-4xl font-black tracking-tight text-foreground">{title}</h2>
+            <p className="text-muted-foreground mt-3 text-base lg:text-lg font-medium">{subtitle}</p>
           </div>
 
-          <div className="mb-8">
+          <div className="mb-10">
             <div className="flex border-b border-border">
               <Link
                 href={loginUrl}
                 className={cn(
-                  "pb-3 px-6 text-sm font-bold uppercase tracking-widest transition-all border-b-2",
+                  "pb-4 px-8 text-sm font-bold uppercase tracking-widest transition-all border-b-2",
                   activeTab === 'login' ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -84,7 +84,7 @@ export function AuthForm({
                 <Link
                   href={signupUrl}
                   className={cn(
-                    "pb-3 px-6 text-sm font-bold uppercase tracking-widest transition-all border-b-2",
+                    "pb-4 px-8 text-sm font-bold uppercase tracking-widest transition-all border-b-2",
                     activeTab === 'signup' ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -94,25 +94,25 @@ export function AuthForm({
             </div>
           </div>
 
-          <div className="space-y-6">
-            <div className="grid grid-cols-3 gap-3">
-              <Button variant="outline" onClick={handleGoogleSignIn} disabled={googleLoading} className="h-12 border-border/50 hover:bg-secondary">
-                <GoogleLogo className="size-5" />
+          <div className="space-y-8">
+            <div className="grid grid-cols-3 gap-4">
+              <Button variant="outline" onClick={handleGoogleSignIn} disabled={googleLoading} className="h-14 border-border/50 hover:bg-secondary rounded-xl transition-all active:scale-95">
+                <GoogleLogo className="size-6" />
               </Button>
-              <Button variant="outline" onClick={handleAppleSignIn} disabled={appleLoading} className="h-12 border-border/50 hover:bg-secondary">
-                <AppleLogo className="size-5" />
+              <Button variant="outline" onClick={handleAppleSignIn} disabled={appleLoading} className="h-14 border-border/50 hover:bg-secondary rounded-xl transition-all active:scale-95">
+                <AppleLogo className="size-6" />
               </Button>
-              <Button variant="outline" onClick={handleFacebookSignIn} disabled={facebookLoading} className="h-12 border-border/50 hover:bg-secondary">
-                <FacebookLogo className="size-5" />
+              <Button variant="outline" onClick={handleFacebookSignIn} disabled={facebookLoading} className="h-14 border-border/50 hover:bg-secondary rounded-xl transition-all active:scale-95">
+                <FacebookLogo className="size-6" />
               </Button>
             </div>
 
-            <div className="relative">
+            <div className="relative py-2">
               <div className="absolute inset-0 flex items-center">
                 <Separator className="w-full" />
               </div>
               <div className="relative flex justify-center text-[10px] uppercase">
-                <span className="bg-background px-4 text-muted-foreground font-bold tracking-widest">Or with email</span>
+                <span className="bg-background px-6 text-muted-foreground font-bold tracking-widest">Or continue with email</span>
               </div>
             </div>
 
@@ -123,13 +123,14 @@ export function AuthForm({
             </div>
           </div>
 
-          <div className="mt-12 text-center">
-            <p className="text-[10px] lg:text-xs text-muted-foreground">
-              By continuing, you agree to our{' '}
-              <Link href="/terms" className="text-primary hover:underline font-bold">Terms</Link>
-              {' '}and{' '}
-              <Link href="/privacy" className="text-primary hover:underline font-bold">Privacy Policy</Link>.
+          <div className="mt-16 text-center">
+            <p className="text-[10px] lg:text-xs text-muted-foreground uppercase font-bold tracking-widest opacity-60">
+              Protected by Eatalyft Security Core
             </p>
+            <div className="mt-4 flex justify-center gap-4">
+              <Link href="/terms" className="text-[10px] font-black hover:text-primary uppercase tracking-tighter">Terms</Link>
+              <Link href="/privacy" className="text-[10px] font-black hover:text-primary uppercase tracking-tighter">Privacy</Link>
+            </div>
           </div>
         </div>
       </div>
@@ -137,40 +138,40 @@ export function AuthForm({
       {/* Branding Side - Wide Desktop Only */}
       <div className="hidden xl:flex flex-1 relative bg-[#1c2434] overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-transparent z-0"></div>
-        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/2"></div>
-        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-primary/5 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/2"></div>
+        <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-primary/10 rounded-full blur-[140px] -translate-y-1/3 translate-x-1/3"></div>
+        <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[120px] translate-y-1/3 -translate-x-1/3"></div>
         
-        <div className="relative z-10 flex flex-col items-center justify-center w-full p-16 text-center">
-          <div className="mb-12">
-            <div className="size-24 bg-primary rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-2xl shadow-primary/40 rotate-3 transition-transform hover:rotate-0 duration-500">
-                <Rocket className="text-white size-12" />
+        <div className="relative z-10 flex flex-col items-center justify-center w-full p-20 text-center">
+          <div className="mb-16">
+            <div className="size-28 bg-primary rounded-[2rem] flex items-center justify-center mx-auto mb-10 shadow-2xl shadow-primary/40 rotate-3 transition-transform hover:rotate-0 duration-700 ease-in-out cursor-none">
+                <Rocket className="text-white size-14" />
             </div>
-            <h2 className="text-4xl lg:text-5xl font-black tracking-tighter text-white uppercase leading-none text-balance">{heroTitle}</h2>
-            <p className="text-primary font-bold tracking-[0.3em] uppercase mt-4 text-sm">{heroSubtitle}</p>
+            <h2 className="text-5xl lg:text-6xl font-black tracking-tighter text-white uppercase leading-none text-balance">{heroTitle}</h2>
+            <p className="text-primary font-bold tracking-[0.4em] uppercase mt-6 text-base">{heroSubtitle}</p>
           </div>
           
-          <div className="max-w-md">
-            <p className="text-slate-400 text-lg font-medium leading-relaxed">
+          <div className="max-w-lg">
+            <p className="text-slate-400 text-xl font-medium leading-relaxed">
               Experience the next generation of integrated smart mobility. One tap to unlock a world of convenience.
             </p>
           </div>
 
-          <div className="mt-16 grid grid-cols-2 gap-4 w-full max-w-sm">
-            <div className="bg-white/5 border border-white/10 backdrop-blur-md p-5 rounded-2xl">
-                <ShieldCheck className="text-primary size-6 mb-2" />
-                <p className="text-white font-bold text-sm uppercase tracking-wide">Secure</p>
-                <p className="text-slate-500 text-[10px] font-bold mt-1 uppercase tracking-tighter">End-to-End Encryption</p>
+          <div className="mt-20 grid grid-cols-2 gap-6 w-full max-w-md">
+            <div className="bg-white/5 border border-white/10 backdrop-blur-md p-6 rounded-[1.5rem] hover:bg-white/10 transition-colors">
+                <ShieldCheck className="text-primary size-8 mb-3" />
+                <p className="text-white font-bold text-base uppercase tracking-wide">Secure</p>
+                <p className="text-slate-500 text-xs font-bold mt-2 uppercase tracking-tighter">End-to-End Encryption</p>
             </div>
-            <div className="bg-white/5 border border-white/10 backdrop-blur-md p-5 rounded-2xl">
-                <Rocket className="text-primary size-6 mb-2" />
-                <p className="text-white font-bold text-sm uppercase tracking-wide">Fast</p>
-                <p className="text-slate-500 text-[10px] font-bold mt-1 uppercase tracking-tighter">Real-time Operations</p>
+            <div className="bg-white/5 border border-white/10 backdrop-blur-md p-6 rounded-[1.5rem] hover:bg-white/10 transition-colors">
+                <Rocket className="text-primary size-8 mb-3" />
+                <p className="text-white font-bold text-base uppercase tracking-wide">Fast</p>
+                <p className="text-slate-500 text-xs font-bold mt-2 uppercase tracking-tighter">Real-time Operations</p>
             </div>
           </div>
         </div>
         
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 text-slate-600 text-[10px] font-black uppercase tracking-[0.4em] opacity-50 whitespace-nowrap">
-            © {new Date().getFullYear()} EATALYFT TECHNOLOGIES
+        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 text-slate-600 text-[10px] font-black uppercase tracking-[0.5em] opacity-40 whitespace-nowrap">
+            © {new Date().getFullYear()} EATALYFT HORIZON TECHNOLOGIES
         </div>
       </div>
     </div>

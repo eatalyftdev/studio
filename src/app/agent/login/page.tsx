@@ -80,7 +80,7 @@ export default function AgentLoginPage() {
   };
 
   const loginFormFields = (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <FormField
           control={form.control}
           name="email"
@@ -135,7 +135,7 @@ export default function AgentLoginPage() {
       googleLoading={false}
       handleGoogleSignIn={() => {}}
       title="Agent Access"
-      subtitle="Welcome back to the fleet network."
+      subtitle="Welcome back to the smart fleet network."
       heroTitle="E-SEND LOGISTICS"
       heroSubtitle="Smart Fleet Intelligence"
       loginUrl="/agent/login"

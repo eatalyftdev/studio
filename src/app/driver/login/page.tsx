@@ -80,13 +80,13 @@ export default function DriverLoginPage() {
   };
 
   const loginFormFields = (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <FormField
           control={form.control}
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Driver ID / Email</FormLabel>
+              <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Pilot ID / Email</FormLabel>
               <FormControl>
                 <div className="relative group">
                     <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="pilot@eatalyft.cm" {...field} />
@@ -103,7 +103,7 @@ export default function DriverLoginPage() {
           render={({ field }) => (
             <FormItem>
               <div className="flex justify-between items-center ml-1">
-                <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Password</FormLabel>
+                <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Access Key</FormLabel>
                 <Link href="/forgot-password" title="Recover Password" className="text-xs text-primary font-bold hover:underline">Forgot?</Link>
               </div>
               <FormControl>
@@ -134,8 +134,8 @@ export default function DriverLoginPage() {
       loading={loading}
       googleLoading={false}
       handleGoogleSignIn={() => {}}
-      title="Driver Access"
-      subtitle="Welcome back to the pilot network."
+      title="Pilot Access"
+      subtitle="Welcome back to the elite fleet network."
       heroTitle="LYFT MOBILITY"
       heroSubtitle="Precision In Motion"
       loginUrl="/driver/login"
