@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -94,7 +93,7 @@ export default function VendorLoginPage() {
               <FormControl>
                 <div className="relative group">
                     <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="business@example.com" {...field} />
-                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary" />
+                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                 </div>
               </FormControl>
               <FormMessage />
@@ -113,8 +112,8 @@ export default function VendorLoginPage() {
               <FormControl>
                  <div className="relative group">
                     <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary" />
-                    <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary" onClick={() => setShowPassword(!showPassword)}>
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                    <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
                         <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
                     </button>
                 </div>

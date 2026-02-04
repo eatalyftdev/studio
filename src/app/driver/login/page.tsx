@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -135,10 +134,10 @@ export default function DriverLoginPage() {
       loading={loading}
       googleLoading={false}
       handleGoogleSignIn={() => {}}
-      title="Driver Portal"
-      subtitle="Sign in to pilot your next mission."
-      heroTitle="LYFT PILOT"
-      heroSubtitle="Urban Mobility Reimagined"
+      title="Driver Access"
+      subtitle="Welcome back to the pilot network."
+      heroTitle="LYFT MOBILITY"
+      heroSubtitle="Precision In Motion"
       loginUrl="/driver/login"
       signupUrl="/signup/driver"
     />

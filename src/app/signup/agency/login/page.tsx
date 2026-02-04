@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -44,7 +43,7 @@ export default function AgencyLoginPage() {
     const agencyRef = doc(firestore, 'agencies', user.uid);
     const agencySnap = await getDoc(agencyRef);
     if (agencySnap.exists()) {
-      router.replace('/admin/dashboard'); // Or dedicated agency dashboard
+      router.replace('/admin/dashboard');
       return;
     }
     
@@ -81,7 +80,7 @@ export default function AgencyLoginPage() {
               <FormControl>
                 <div className="relative group">
                     <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="fleet@agency.cm" {...field} />
-                    <Building className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary" />
+                    <Building className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                 </div>
               </FormControl>
               <FormMessage />
@@ -100,8 +99,8 @@ export default function AgencyLoginPage() {
               <FormControl>
                  <div className="relative group">
                     <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary" />
-                    <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary" onClick={() => setShowPassword(!showPassword)}>
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                    <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
                         <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
                     </button>
                 </div>
