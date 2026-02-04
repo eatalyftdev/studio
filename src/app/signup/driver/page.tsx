@@ -1,117 +1,256 @@
-
 'use client';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { useAuth, useFirestore } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
-import Image from 'next/image';
-import { ArrowLeft, ArrowRight, Car, Briefcase, GraduationCap, Gem, Check, User } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { AuthForm } from '@/components/auth-form';
+import { User, Car, Phone, Mail, Lock, ArrowRight, Pin } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import Link from 'next/link';
 
-const rideClasses = [
-  { id: 'lyftgo', name: 'LyftGo', icon: Car, imageId: 'vehicle-lyftgo', seats: '1-4' },
-  { id: 'business', name: 'Lyft Business', icon: Briefcase, imageId: 'vehicle-business', seats: '1-3' },
-  { id: 'student', name: 'Lyft Student', icon: GraduationCap, imageId: 'vehicle-student', seats: '1-2' },
-  { id: 'premium', name: 'Lyft Premium', icon: Gem, imageId: 'vehicle-premium', seats: '1-3' },
-];
+const formSchema = z.object({
+  fullName: z.string().min(3, 'Full name is required'),
+  email: z.string().email('Please enter a valid email.'),
+  phoneNumber: z.string().min(9, 'Valid phone number is required'),
+  password: z.string().min(8, 'Password must be at least 8 characters.'),
+  vehicleModel: z.string().min(1, 'Vehicle model is required'),
+  licensePlate: z.string().min(1, 'License plate is required'),
+});
 
-export default function DriverOnboardingPage() {
-    const router = useRouter();
-    const heroImage = PlaceHolderImages.find(img => img.id === 'driver-onboarding-hero');
+type DriverFormValue = z.infer<typeof formSchema>;
 
-    const handleNext = () => {
-        router.push(`/signup/driver/register`);
+export default function DriverSignupPage() {
+  const router = useRouter();
+  const auth = useAuth();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const form = useForm<DriverFormValue>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      fullName: '',
+      email: '',
+      phoneNumber: '',
+      password: '',
+      vehicleModel: '',
+      licensePlate: '',
+    },
+  });
+
+  const onSubmit = async (data: DriverFormValue) => {
+    setLoading(true);
+    if (!auth || !firestore) {
+      toast({ variant: 'destructive', title: 'Service Error', description: 'Firebase not initialized.' });
+      setLoading(false);
+      return;
     }
 
-    return (
-         <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden max-w-md mx-auto shadow-2xl bg-background">
-            {/* Top App Bar */}
-            <div className="flex items-center bg-background p-4 pb-2 justify-between sticky top-0 z-50">
-                <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>
-                    <ArrowLeft />
-                </Button>
-                <h2 className="text-lg font-bold leading-tight tracking-[-0.015em] flex-1 text-center pr-12">Driver Onboarding</h2>
-            </div>
-            
-            {/* Page Indicators */}
-            <div className="flex w-full flex-row items-center justify-center gap-3 py-4 bg-background">
-                <div className="h-2 w-8 rounded-full bg-primary transition-all duration-300"></div>
-                <div className="h-2 w-2 rounded-full bg-muted"></div>
-                <div className="h-2 w-2 rounded-full bg-muted"></div>
-            </div>
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+      const user = userCredential.user;
+      
+      const [firstName, ...lastNameParts] = data.fullName.split(' ');
+      const lastName = lastNameParts.join(' ');
+      await updateProfile(user, { displayName: data.fullName });
 
-            {/* Hero Image */}
-            <div className="w-full px-4 py-2">
-                <div className="w-full overflow-hidden rounded-xl aspect-[16/9] relative shadow-lg group">
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent z-10"></div>
-                     {heroImage && (
-                         <Image 
-                            src={heroImage.imageUrl} 
-                            alt={heroImage.description} 
-                            fill
-                            className="object-cover transition-transform duration-700 group-hover:scale-105"
-                            data-ai-hint={heroImage.imageHint}
-                         />
-                     )}
-                    <div className="absolute bottom-3 left-4 z-20 flex items-center gap-2">
-                        <Car className="text-primary h-5 w-5" />
-                        <span className="text-white text-sm font-medium tracking-wide">EATALYFT S-Class</span>
-                    </div>
-                </div>
-            </div>
-            
-             {/* Text Content */}
-            <div className="px-4 pt-4 pb-2">
-                <h1 className="tracking-tight text-3xl font-bold leading-[1.1]">
-                    Drive the Future <br/> <span className="text-primary">with EATALYFT</span>
-                </h1>
-                <p className="text-muted-foreground text-base font-normal leading-relaxed pt-3">
-                    Choose your ride category and start earning on your terms. Join the next generation of urban mobility today.
-                </p>
-            </div>
-            
-            {/* Vehicle Showcase */}
-            <div className="flex-1 px-4 py-6 flex flex-col gap-4">
-                <h3 className="font-bold text-lg">Our Ride Categories</h3>
-                <div className="grid grid-cols-2 gap-3">
-                     {rideClasses.map((ride) => {
-                         const rideImage = PlaceHolderImages.find(img => img.id === ride.imageId);
-                         return (
-                            <div key={ride.id} className="rounded-xl border-2 p-3 flex flex-col justify-between h-40 transition-all bg-secondary border-border">
-                                <div className="flex justify-between items-start">
-                                    <div className="flex flex-col">
-                                        <ride.icon className="h-6 w-6 mb-1 text-muted-foreground" />
-                                        <span className="font-bold text-foreground">{ride.name}</span>
-                                    </div>
-                                    <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                                       <User className="h-3 w-3" />
-                                       {ride.seats}
-                                    </div>
-                                </div>
-                                <div className="w-full h-16 bg-contain bg-center bg-no-repeat mt-2" 
-                                    style={{ backgroundImage: `url(${rideImage?.imageUrl})`, filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.5))' }}>
-                                </div>
+      const batch = writeBatch(firestore);
+      
+      const userRef = doc(firestore, 'users', user.uid);
+      batch.set(userRef, {
+          uid: user.uid,
+          role: "driver",
+          active: true,
+          firstName,
+          lastName,
+          email: data.email,
+          phoneNumber: data.phoneNumber,
+          createdAt: serverTimestamp(),
+      });
+      
+      const walletRef = doc(firestore, 'wallets', user.uid);
+      batch.set(walletRef, {
+          uid: user.uid,
+          role: "driver",
+          balance: 0,
+          currency: "XAF",
+          status: "active",
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+      });
+
+      const driverRef = doc(firestore, 'drivers', user.uid);
+      batch.set(driverRef, {
+        id: user.uid,
+        firstName,
+        lastName,
+        email: data.email,
+        phoneNumber: data.phoneNumber,
+        vehicleDetails: {
+            type: 'car',
+            model: data.vehicleModel,
+            licensePlate: data.licensePlate,
+        },
+        accountStatus: 'pending_approval',
+        isOnline: false,
+        availability: 'offline',
+        rating: 0,
+        totalTrips: 0,
+        isVerified: false,
+        createdAt: serverTimestamp(),
+      });
+
+      await batch.commit();
+      
+      toast({ title: 'Registration Successful!', description: "Welcome to the pilot network." });
+      router.push('/driver/dashboard');
+
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const signupFormFields = (
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormField
+                control={form.control}
+                name="fullName"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Full Name</FormLabel>
+                        <FormControl>
+                            <div className="relative group">
+                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="John Doe" {...field} />
+                                <User className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             </div>
-                         )
-                     })}
-                </div>
-            </div>
-            
-             {/* Footer / CTA */}
-            <div className="sticky bottom-0 bg-background/90 backdrop-blur-sm p-4 border-t border-border">
-                <Button className="w-full bg-primary hover:bg-primary/90 text-white font-bold text-lg py-4 h-auto rounded-full shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2" onClick={handleNext}>
-                    <span>Start Driving</span>
-                    <ArrowRight />
-                </Button>
-                <p className="text-center text-xs text-muted-foreground mt-3 font-medium">
-                    By joining, you agree to our Terms & Privacy Policy
-                </p>
-            </div>
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="phoneNumber"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Mobile Number</FormLabel>
+                        <FormControl>
+                            <div className="relative group">
+                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="+237..." type="tel" {...field} />
+                                <Phone className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                            </div>
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
         </div>
-    );
-}
 
-    
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormField
+                control={form.control}
+                name="vehicleModel"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Vehicle Model</FormLabel>
+                        <FormControl>
+                            <div className="relative group">
+                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="e.g. Toyota Yaris" {...field} />
+                                <Car className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                            </div>
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="licensePlate"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">License Plate</FormLabel>
+                        <FormControl>
+                            <div className="relative group">
+                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary uppercase font-mono" placeholder="ABC-123" {...field} />
+                                <Pin className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                            </div>
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}
+            />
+        </div>
+
+        <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+                <FormItem>
+                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Email Address</FormLabel>
+                    <FormControl>
+                        <div className="relative group">
+                            <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="pilot@eatalyft.cm" type="email" {...field} />
+                            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                        </div>
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
+
+        <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+                <FormItem>
+                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Create Password</FormLabel>
+                    <FormControl>
+                        <div className="relative group">
+                            <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
+                            <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                            <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
+                                <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
+                            </button>
+                        </div>
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
+
+        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
+             <span>{loading ? 'REGISTERING...' : 'SIGN UP AS PILOT'}</span>
+             <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
+        </Button>
+    </form>
+  );
+
+  return (
+    <AuthForm
+      form={form}
+      activeTab="signup"
+      formFields={signupFormFields}
+      loading={loading}
+      googleLoading={false}
+      handleGoogleSignIn={() => {}}
+      title="Pilot Registration"
+      subtitle="Join the next generation of mobility."
+      heroTitle="LYFT PILOT"
+      heroSubtitle="Precision In Motion"
+      loginUrl="/driver/login"
+      signupUrl="/signup/driver"
+    />
+  );
+}
