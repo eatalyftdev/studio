@@ -5,85 +5,129 @@ import Image from "next/image";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { useGeolocation } from "@/hooks/use-geolocation";
-import { haversineDistance } from "@/lib/utils";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
-import { collection, query } from "firebase/firestore";
+import { collection, query, where, orderBy, limit } from "firebase/firestore";
+import { Tag, Sparkles, Percent, Ticket } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
-type Offer = {
+type PromoCode = {
   id: string;
-  title: string;
-  description: string;
-  location?: {
-    latitude: number;
-    longitude: number;
-  };
+  code: string;
+  name: string;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  applicableServices: string[];
+  isActive: boolean;
+  validUntil?: any;
 };
 
 export default function OffersSection() {
-  const { location: userLocation } = useGeolocation();
   const firestore = useFirestore();
 
-  const offersQuery = useMemoFirebase(() => {
+  const promosQuery = useMemoFirebase(() => {
       if (!firestore) return null;
-      return query(collection(firestore, 'offers'));
+      // Fetch only active promos for the public gallery
+      return query(
+        collection(firestore, 'promo_codes'), 
+        where('isActive', '==', true),
+        orderBy('createdAt', 'desc'),
+        limit(6)
+      );
   }, [firestore]);
 
-  const { data: offers, isLoading } = useCollection<Offer>(offersQuery);
+  const { data: promos, isLoading } = useCollection<PromoCode>(promosQuery);
 
-  const nearbyOffers = React.useMemo(() => {
-    if (!offers) return [];
-    if (userLocation) {
-        return offers.filter(offer => {
-            if (!offer.location?.latitude || !offer.location?.longitude) return true; // Show offers without location
-            const distance = haversineDistance(userLocation, offer.location);
-            return distance <= 6; // 6km radius
-        });
-    }
-    return offers; // Show all if location is not available
-  }, [offers, userLocation]);
+  const filteredPromos = promos?.filter(p => p.id !== '_init') || [];
 
   return (
     <section id="offers" className="py-16 lg:py-24 bg-secondary">
       <div className="container mx-auto px-4 md:px-6">
         <div className="text-center mb-12">
-          <h2 className="text-4xl font-bold font-headline text-foreground">
-            Exclusive Offers & Discounts
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold uppercase tracking-widest mb-4">
+            <Sparkles size={14} /> Rewards Center
+          </div>
+          <h2 className="text-4xl md:text-5xl font-black font-headline text-foreground uppercase tracking-tight">
+            Ecosystem Discounts
           </h2>
-          <p className="text-lg text-muted-foreground mt-2 font-body max-w-2xl mx-auto">
-            {userLocation ? "Save big on services near you with our special deals." : "Allow location access to see deals near you."}
+          <p className="text-lg text-muted-foreground mt-4 font-body max-w-2xl mx-auto">
+            Unlock exclusive savings across all Eatalyft services with our active reward campaigns.
           </p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {isLoading && Array.from({length: 3}).map((_, i) => <Card key={i} className="h-96 animate-pulse bg-card" />)}
-          {nearbyOffers.map((offer) => {
-            const image = PlaceHolderImages.find((img) => img.id === offer.id);
-            return (
-              <Card key={offer.id} className="overflow-hidden group">
-                 {image && (
-                  <Image
-                    src={image.imageUrl}
-                    alt={offer.title}
-                    width={800}
-                    height={600}
-                    className="object-cover w-full h-56 transition-transform duration-300 group-hover:scale-105"
-                    data-ai-hint={image.imageHint}
-                  />
-                )}
-                <CardHeader>
-                  <CardTitle className="font-headline">{offer.title}</CardTitle>
-                  <CardDescription>{offer.description}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Button>Claim Offer</Button>
-                </CardContent>
-              </Card>
-            );
-          })}
-          {!isLoading && nearbyOffers.length === 0 && (
-            <p className="col-span-full text-center text-muted-foreground">No offers available at the moment.</p>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {isLoading ? (
+            Array.from({length: 3}).map((_, i) => (
+              <Card key={i} className="h-[400px] animate-pulse bg-card/50" />
+            ))
+          ) : (
+            filteredPromos.map((promo, index) => {
+              // Cycle through placeholder images for visual variety
+              const placeholderIds = ['card-background', 'hero-background', 'driver-onboarding-hero'];
+              const image = PlaceHolderImages.find((img) => img.id === placeholderIds[index % placeholderIds.length]);
+              
+              return (
+                <Card key={promo.id} className="overflow-hidden group border-none shadow-lg hover:shadow-2xl transition-all duration-500 bg-card">
+                  <div className="relative h-48 w-full overflow-hidden">
+                    {image && (
+                      <Image
+                        src={image.imageUrl}
+                        alt={promo.name}
+                        fill
+                        className="object-cover transition-transform duration-700 group-hover:scale-110 opacity-80"
+                        data-ai-hint={image.imageHint}
+                      />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-card to-transparent" />
+                    <div className="absolute top-4 left-4">
+                      <Badge className="bg-primary text-white font-black text-[10px] px-3 py-1 uppercase tracking-widest shadow-lg">
+                        {promo.discountType === 'percentage' ? `${promo.discountValue}% OFF` : `₣${promo.discountValue} OFF`}
+                      </Badge>
+                    </div>
+                    <div className="absolute bottom-4 left-4 right-4">
+                       <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em] mb-1">Active Campaign</p>
+                       <h3 className="text-xl font-black text-foreground uppercase tracking-tighter truncate">{promo.name}</h3>
+                    </div>
+                  </div>
+                  <CardHeader className="pt-4">
+                    <CardDescription className="text-sm font-medium leading-relaxed line-clamp-2">
+                      Get a {promo.discountType === 'percentage' ? `${promo.discountValue}%` : `₣${promo.discountValue}`} discount on your next transaction. Valid for {promo.applicableServices.join(', ')}.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-0 pb-6 space-y-4">
+                    <div className="flex flex-wrap gap-2">
+                      {promo.applicableServices.map(service => (
+                        <Badge key={service} variant="secondary" className="text-[9px] font-bold uppercase tracking-tighter px-2 h-5 bg-secondary/50">
+                          {service}
+                        </Badge>
+                      ))}
+                    </div>
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-secondary/30 border border-dashed border-border group-hover:border-primary/30 transition-colors">
+                      <div className="flex flex-col">
+                        <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">PROMO CODE</span>
+                        <span className="text-lg font-mono font-black text-foreground tracking-widest uppercase">{promo.code}</span>
+                      </div>
+                      <Button size="sm" className="h-9 px-4 font-black text-[10px] uppercase tracking-widest shadow-md shadow-primary/20" onClick={() => {
+                        navigator.clipboard.writeText(promo.code);
+                        // Optional: trigger a toast here
+                      }}>
+                        Copy Code
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })
           )}
         </div>
+
+        {!isLoading && filteredPromos.length === 0 && (
+          <div className="text-center py-20 bg-card/30 rounded-3xl border border-dashed border-border/50">
+            <Ticket className="mx-auto size-16 text-muted-foreground opacity-20 mb-4" />
+            <h3 className="text-xl font-black uppercase tracking-tighter">No Active Campaigns</h3>
+            <p className="text-muted-foreground mt-2 font-medium">Check back soon for new ecosystem rewards.</p>
+          </div>
+        )}
       </div>
     </section>
   );
