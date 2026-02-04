@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFirestore, useUser, useFirebaseApp } from '@/firebase';
-import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, writeBatch, increment } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
@@ -19,7 +18,9 @@ interface RideRequestData {
     distanceKm: number;
     etaMinutes: number;
     paymentMethod: string;
+    promoId?: string;
     promoCode?: string;
+    discount?: number;
 }
 
 interface ParcelRequestData {
@@ -32,6 +33,9 @@ interface ParcelRequestData {
     packageSize: string;
     packageWeight: number;
     price: number;
+    promoId?: string;
+    promoCode?: string;
+    discount?: number;
 }
 
 export function useBooking() {
@@ -72,6 +76,21 @@ export function useBooking() {
         };
         batch.set(newRideRef, fullRideData);
         
+        // Handle Promo Usage
+        if (rideData.promoId) {
+            const promoRef = doc(firestore, 'promo_codes', rideData.promoId);
+            batch.update(promoRef, { usedCount: increment(1) });
+
+            const usageId = `${rideData.promoId}_${user.uid}`;
+            const usageRef = doc(firestore, 'promo_usage', usageId);
+            batch.set(usageRef, {
+                promoId: rideData.promoId,
+                userId: user.uid,
+                usedCount: increment(1),
+                lastUsedAt: serverTimestamp()
+            }, { merge: true });
+        }
+
         // Also write to RTDB to trigger driver listeners
         const rtdb = getDatabase(firebaseApp);
         const pendingRideRtdbRef = ref(rtdb, `pending_rides/${newRideRef.id}`);
@@ -115,6 +134,21 @@ export function useBooking() {
       try {
         const batch = writeBatch(firestore);
         batch.set(newParcelRef, fullParcelData);
+
+        // Handle Promo Usage
+        if (parcelData.promoId) {
+            const promoRef = doc(firestore, 'promo_codes', parcelData.promoId);
+            batch.update(promoRef, { usedCount: increment(1) });
+
+            const usageId = `${parcelData.promoId}_${user.uid}`;
+            const usageRef = doc(firestore, 'promo_usage', usageId);
+            batch.set(usageRef, {
+                promoId: parcelData.promoId,
+                userId: user.uid,
+                usedCount: increment(1),
+                lastUsedAt: serverTimestamp()
+            }, { merge: true });
+        }
 
         // Write to RTDB to trigger agent listeners
         const rtdb = getDatabase(firebaseApp);

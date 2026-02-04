@@ -19,6 +19,8 @@ import {
   ArrowRight,
   LocateFixed,
   MapPin,
+  Tag,
+  X
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -30,6 +32,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { calculateRideFare } from '@/lib/fare';
 import { useBooking } from '@/hooks/useBooking';
 import { useGeolocation } from '@/hooks/use-geolocation';
+import { validatePromoCode } from '@/lib/promo-engine';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
@@ -38,9 +41,6 @@ const formSchema = z.object({
 });
 
 type RideFormValue = z.infer<typeof formSchema>;
-
-const VALID_PROMO_CODE = 'EATALYFT25';
-const PROMO_DISCOUNT_PERCENTAGE = 0.25;
 
 const paymentMethods = [
     { id: 'wallet', name: 'Wallet', icon: Wallet },
@@ -77,8 +77,8 @@ function RidePageContent() {
   const [duration, setDuration] = useState<string>('');
   
   const [promoCode, setPromoCode] = useState<string>('');
-  const [appliedPromo, setAppliedPromo] = useState<{ code: string; discount: number } | null>(null);
-  const [promoError, setPromoError] = useState<string>('');
+  const [appliedPromo, setAppliedPromo] = useState<any>(null);
+  const [isValidatingPromo, setIsValidatingPromo] = useState(false);
 
   const [pickupPosition, setPickupPosition] = useState<MarkerPosition>(null);
   const [dropoffPosition, setDropoffPosition] = useState<MarkerPosition>(null);
@@ -192,7 +192,8 @@ function RidePageContent() {
     });
   }, [distanceInKm, duration]);
 
-  const finalFare = appliedPromo ? baseFare * (1 - appliedPromo.discount) : baseFare;
+  const discount = appliedPromo ? appliedPromo.discountAmount : 0;
+  const finalFare = Math.max(0, baseFare - discount);
 
   const onSubmit = async () => {
     const data = form.getValues();
@@ -220,18 +221,37 @@ function RidePageContent() {
         distanceKm: distanceInKm,
         etaMinutes: duration ? parseInt(duration) : 0,
         paymentMethod: data.paymentMethod,
-        ...(appliedPromo && { promoCode: appliedPromo.code }),
+        ...(appliedPromo && { 
+            promoId: appliedPromo.promo.id,
+            promoCode: appliedPromo.promo.code,
+            discount: appliedPromo.discountAmount
+        }),
     });
   };
   
-  const handleApplyPromo = () => {
-    if(promoCode.toUpperCase() === VALID_PROMO_CODE) {
-        setAppliedPromo({ code: VALID_PROMO_CODE, discount: PROMO_DISCOUNT_PERCENTAGE });
-        setPromoError('');
-        toast({ title: "Promo Applied!", description: `You've received a ${PROMO_DISCOUNT_PERCENTAGE * 100}% discount.` });
-    } else {
-        setAppliedPromo(null);
-        setPromoError('Invalid or expired promo code.');
+  const handleApplyPromo = async () => {
+    if (!promoCode || !firestore || !user) return;
+    setIsValidatingPromo(true);
+    
+    try {
+        const result = await validatePromoCode(
+            firestore,
+            promoCode,
+            user.uid,
+            'Rides',
+            baseFare
+        );
+
+        if (result.isValid) {
+            setAppliedPromo(result);
+            toast({ title: "Promo Applied!", description: `You saved ₣${result.discountAmount?.toLocaleString()}` });
+        } else {
+            toast({ variant: 'destructive', title: "Promo Rejected", description: result.error });
+        }
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: "Validation Error", description: error.message });
+    } finally {
+        setIsValidatingPromo(false);
     }
   }
 
@@ -384,9 +404,11 @@ function RidePageContent() {
                     <span className="text-xs font-bold text-primary tracking-widest uppercase">LyftGo</span>
                     <span className="text-xs text-white/60">{greeting}, enjoy the ride! - {currentTime}</span>
                 </div>
-                <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white relative">
-                    <Bell />
-                    <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-primary rounded-full"></span>
+                <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white relative" asChild>
+                    <Link href="/notifications">
+                        <Bell />
+                        <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-primary rounded-full"></span>
+                    </Link>
                 </Button>
             </div>
         </header>
@@ -466,28 +488,43 @@ function RidePageContent() {
                             />
                             <Dialog>
                                 <DialogTrigger asChild>
-                                    <div className="flex items-center gap-2 text-primary cursor-pointer hover:underline">
+                                    <div className="flex items-center gap-2 text-primary cursor-pointer hover:underline group">
+                                        <Tag className="h-4 w-4 group-hover:scale-110 transition-transform" />
                                         <span className="text-xs font-bold uppercase tracking-wide">Promo Code</span>
                                     </div>
                                 </DialogTrigger>
-                                <DialogContent>
+                                <DialogContent className="max-w-[90vw] rounded-2xl">
                                     <DialogHeader>
-                                        <DialogTitle>Enter Promo Code</DialogTitle>
-                                        <DialogDescription>
-                                            Enter a valid promo code to get a discount on your ride.
+                                        <DialogTitle className="font-bold">Eatalyft Rewards</DialogTitle>
+                                        <DialogDescription className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+                                            Enter a valid campaign code to unlock mobility credits.
                                         </DialogDescription>
                                     </DialogHeader>
-                                    <div className="flex items-center space-x-2">
-                                        <Input
-                                            value={promoCode}
-                                            onChange={(e) => setPromoCode(e.target.value)}
-                                            placeholder="e.g. EATALYFT25"
-                                            className="uppercase"
-                                        />
-                                        <Button type="button" onClick={handleApplyPromo}>Apply</Button>
+                                    <div className="flex flex-col gap-4 py-2">
+                                        <div className="flex items-center space-x-2">
+                                            <Input
+                                                value={promoCode}
+                                                onChange={(e) => setPromoCode(e.target.value)}
+                                                placeholder="e.g. EATALYFT25"
+                                                className="uppercase font-black tracking-widest h-12 rounded-xl"
+                                                disabled={!!appliedPromo || isValidatingPromo}
+                                            />
+                                            {appliedPromo ? (
+                                                <Button variant="destructive" size="icon" className="h-12 w-12 rounded-xl" onClick={() => { setAppliedPromo(null); setPromoCode(''); }}>
+                                                    <X />
+                                                </Button>
+                                            ) : (
+                                                <Button type="button" onClick={handleApplyPromo} className="h-12 px-6 rounded-xl font-bold uppercase tracking-widest text-xs" disabled={!promoCode || isValidatingPromo}>
+                                                    {isValidatingPromo ? '...' : 'Apply'}
+                                                </Button>
+                                            )}
+                                        </div>
+                                        {appliedPromo && (
+                                            <p className="text-xs font-bold text-green-500 uppercase tracking-widest text-center animate-in fade-in slide-in-from-top-1">
+                                                Code applied: {appliedPromo.promo.name}
+                                            </p>
+                                        )}
                                     </div>
-                                    {promoError && <p className="text-sm text-destructive">{promoError}</p>}
-                                    {appliedPromo && <p className="text-sm text-green-500">Code applied! You get {appliedPromo.discount * 100}% off.</p>}
                                 </DialogContent>
                             </Dialog>
                         </div>
@@ -498,7 +535,7 @@ function RidePageContent() {
                             <span className="text-white text-lg font-bold tracking-wide">{isBooking ? 'Requesting...' : 'Confirm Ride'}</span>
                             <div className="flex items-center gap-2">
                             {appliedPromo && baseFare > 0 && <span className="text-white/70 text-lg font-bold line-through">₣{baseFare.toLocaleString()}</span>}
-                            <span className="text-white text-lg font-bold">
+                            <span className="text-white text-lg font-bold tracking-tighter">
                                 {finalFare > 0 ? `₣${finalFare.toLocaleString()}` : (distance ? 'Calculating...' : '...')}
                             </span>
                             </div>

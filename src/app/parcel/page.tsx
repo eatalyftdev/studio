@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
-import { ArrowLeft, History, Mail, Package, ShieldCheck, Search, MapPin, LocateFixed, Package2, Rocket, Bike,Zap, ArrowRight } from 'lucide-react';
+import { ArrowLeft, History, Mail, Package, ShieldCheck, Search, MapPin, LocateFixed, Package2, Rocket, Bike, Zap, ArrowRight, Tag, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -17,6 +17,7 @@ import { collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Textarea } from '@/components/ui/textarea';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
+import { validatePromoCode } from '@/lib/promo-engine';
 
 const packageSizes = [
     { id: 'small', label: 'Small', description: 'Docs', icon: Mail },
@@ -74,6 +75,10 @@ function ParcelPageContent() {
   const [weight, setWeight] = useState(2.5);
   const [selectedSize, setSelectedSize] = useState('medium');
   const [selectedSpeed, setSelectedSpeed] = useState('eco');
+
+  const [promoCode, setPromoCode] = useState<string>('');
+  const [appliedPromo, setAppliedPromo] = useState<any>(null);
+  const [isValidatingPromo, setIsValidatingPromo] = useState(false);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -158,7 +163,7 @@ function ParcelPageContent() {
 
   const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
 
-  const estimatedPrice = useMemo(() => {
+  const basePrice = useMemo(() => {
     if (distanceInKm <= 0) return 0;
 
     let baseFare = 0;
@@ -183,7 +188,36 @@ function ParcelPageContent() {
     return baseFare;
   }, [weight, distanceInKm]);
 
+  const discount = appliedPromo ? appliedPromo.discountAmount : 0;
+  const estimatedPrice = Math.max(0, basePrice - discount);
+
   const canConfirm = selectedSize && weight > 0 && distanceInKm > 0 && estimatedPrice > 0;
+
+  const handleApplyPromo = async () => {
+    if (!promoCode || !firestore || !user) return;
+    setIsValidatingPromo(true);
+    
+    try {
+        const result = await validatePromoCode(
+            firestore,
+            promoCode,
+            user.uid,
+            'Parcels',
+            basePrice
+        );
+
+        if (result.isValid) {
+            setAppliedPromo(result);
+            toast({ title: "Promo Applied!", description: `You saved ₣${result.discountAmount?.toLocaleString()}` });
+        } else {
+            toast({ variant: 'destructive', title: "Promo Rejected", description: result.error });
+        }
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: "Validation Error", description: error.message });
+    } finally {
+        setIsValidatingPromo(false);
+    }
+  }
 
   const handleConfirmRequest = async () => {
     if (!canConfirm || !firestore || !user) return;
@@ -210,6 +244,11 @@ function ParcelPageContent() {
         assignedBy: null,
         itemName,
         itemDescription,
+        promoApplied: appliedPromo ? {
+            promoId: appliedPromo.promo.id,
+            promoCode: appliedPromo.promo.code,
+            discount: appliedPromo.discountAmount
+        } : null,
         autoAssign: {
             attempted: false,
             attemptedAt: null,
@@ -218,7 +257,25 @@ function ParcelPageContent() {
     };
 
     try {
-        await setDocumentNonBlocking(newParcelRef, parcelData, {});
+        const batch = writeBatch(firestore);
+        batch.set(newParcelRef, parcelData);
+
+        // Record Promo Usage if applicable
+        if (appliedPromo) {
+            const promoRef = doc(firestore, 'promo_codes', appliedPromo.promo.id);
+            batch.update(promoRef, { usedCount: increment(1) });
+
+            const usageId = `${appliedPromo.promo.id}_${user.uid}`;
+            const usageRef = doc(firestore, 'promo_usage', usageId);
+            batch.set(usageRef, {
+                promoId: appliedPromo.promo.id,
+                userId: user.uid,
+                usedCount: increment(1),
+                lastUsedAt: serverTimestamp()
+            }, { merge: true });
+        }
+
+        await batch.commit();
         
         toast({
             title: "Request Sent!",
@@ -382,6 +439,38 @@ function ParcelPageContent() {
             </div>
           </div>
         </section>
+
+        <section>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1">Rewards & Discounts</h3>
+            <div className="bg-card rounded-xl p-5 border">
+                <div className="flex gap-2">
+                    <div className="relative flex-1">
+                        <Tag className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input 
+                            className="pl-10 h-12 rounded-xl bg-secondary border-none font-bold uppercase placeholder:normal-case" 
+                            placeholder="Enter code" 
+                            value={promoCode}
+                            onChange={(e) => setPromoCode(e.target.value)}
+                            disabled={!!appliedPromo || isValidatingPromo}
+                        />
+                    </div>
+                    {appliedPromo ? (
+                        <Button variant="destructive" size="icon" className="h-12 w-12 rounded-xl" onClick={() => { setAppliedPromo(null); setPromoCode(''); }}>
+                            <X />
+                        </Button>
+                    ) : (
+                        <Button className="h-12 px-6 rounded-xl font-bold uppercase tracking-widest text-xs" onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>
+                            {isValidatingPromo ? '...' : 'Apply'}
+                        </Button>
+                    )}
+                </div>
+                {appliedPromo && (
+                    <p className="mt-3 text-xs font-bold text-green-500 uppercase tracking-widest ml-1 animate-in fade-in slide-in-from-top-1">
+                        Campaign applied: {appliedPromo.promo.name}
+                    </p>
+                )}
+            </div>
+        </section>
         
         <section>
             <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1">Delivery Speed</h3>
@@ -413,7 +502,10 @@ function ParcelPageContent() {
             <div className="flex justify-between items-center mb-4 max-w-md mx-auto">
               <div>
                 <span className="text-xs text-muted-foreground uppercase tracking-wide font-medium">Total Estimate</span>
-                <span className="text-2xl font-bold font-mono block">₣{estimatedPrice.toFixed(2)}</span>
+                <div className="flex items-center gap-2">
+                    {appliedPromo && <span className="text-muted-foreground text-sm line-through">₣{basePrice.toLocaleString()}</span>}
+                    <span className="text-2xl font-bold font-mono block">₣{estimatedPrice.toFixed(2)}</span>
+                </div>
               </div>
               <div className="text-right">
                 <span className="text-xs text-muted-foreground block">Time / Distance</span>
