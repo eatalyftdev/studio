@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
+import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Receipt, UserPlus, AlertTriangle, Truck, Clock, Car, Utensils, Package, Wallet, ChevronRight } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
