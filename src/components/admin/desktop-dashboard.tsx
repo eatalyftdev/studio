@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -28,7 +29,7 @@ import {
 import DispatchPanel from '@/components/admin/dispatch-panel';
 import ActivityFeed from './activity-feed';
 import { Button } from '@/components/ui/button';
-import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
+import { format, subDays } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, collectionGroup, query, where } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
@@ -56,7 +57,7 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: string, value: string, detail: string, trend: 'up' | 'down', icon: React.ElementType, color: string }) => (
-    <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300 group flex-1">
+    <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300 group">
         <CardContent className="p-6">
             <div className="flex justify-between items-start mb-4">
                 <div className={cn("size-12 rounded-full flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-110", color)}>
@@ -137,13 +138,13 @@ export default function DesktopAdminDashboard() {
   }
 
   if (!isAdmin) {
-      return <div className="p-8 text-center">Unauthorized Access</div>;
+      return <div className="p-8 text-center text-foreground">Unauthorized Access</div>;
   }
 
   return (
-    <div className="w-full flex-1 space-y-6 lg:space-y-8 animate-in fade-in duration-700 min-w-0">
-      {/* Stats Grid - Fully Responsive stack to 4 cols */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 w-full">
+    <div className="w-full flex-1 space-y-6 lg:space-y-8 animate-in fade-in duration-700">
+      {/* Stats Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6">
         <StatCard 
             title="Total Revenue" 
             value={`₣${totalRevenue.toLocaleString()}`} 
@@ -178,10 +179,10 @@ export default function DesktopAdminDashboard() {
         />
       </div>
 
-      {/* Main Content Area */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 w-full min-w-0">
+      {/* Analytics & Activity Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Analytics Section */}
-        <Card className="xl:col-span-8 border-none shadow-sm flex flex-col min-w-0">
+        <Card className="lg:col-span-8 border-none shadow-sm flex flex-col">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8">
                 <div>
                     <CardTitle className="text-xl font-black">Transaction Analytics</CardTitle>
@@ -265,13 +266,13 @@ export default function DesktopAdminDashboard() {
         </Card>
         
         {/* Activity Feed Section */}
-        <div className="xl:col-span-4 h-full min-w-0">
+        <div className="lg:col-span-4 h-full">
             <ActivityFeed />
         </div>
       </div>
 
-      {/* Full-width Dispatch Monitoring */}
-       <Card className="border-none shadow-sm overflow-hidden w-full min-w-0">
+      {/* Dispatch Monitoring */}
+       <Card className="border-none shadow-sm overflow-hidden">
         <CardHeader className="bg-secondary/30 border-b border-border/10">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
@@ -284,7 +285,7 @@ export default function DesktopAdminDashboard() {
                 </div>
             </div>
         </CardHeader>
-        <CardContent className="p-0 overflow-hidden w-full">
+        <CardContent className="p-0">
             <DispatchPanel />
         </CardContent>
       </Card>
