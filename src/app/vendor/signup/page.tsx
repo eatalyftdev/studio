@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AuthForm } from '@/components/auth-form';
 import { User, Building, MapPin, Phone, Mail, Lock, ArrowRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 const formSchema = z.object({
   ownerName: z.string().min(3, 'Owner name is required'),
