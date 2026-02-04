@@ -6,7 +6,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit, where, writeBatch, serverTimestamp, increment } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, ChevronDown, Car, Utensils, Wallet, User, CheckCircle2, Clock, XCircle, Star, ArrowRightLeft, Sparkles } from 'lucide-react';
+import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, ChevronDown, Car, Utensils, Wallet, User, CheckCircle2, Clock, XCircle, Star, ArrowRightLeft, Sparkles, Receipt } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Input } from '@/components/ui/input';
@@ -40,6 +40,13 @@ type Transaction = {
     transactionDate: any;
     details?: string;
     serviceType?: string;
+};
+
+type LoyaltyConfig = {
+    accrualRate: number;
+    redemptionRate: number;
+    minRedemption: number;
+    pointsName: string;
 };
 
 const topUpSchema = z.object({
@@ -106,12 +113,18 @@ export default function WalletPage() {
     return doc(firestore, 'wallets', user.uid);
   }, [firestore, user]);
 
+  const loyaltyConfigRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/loyalty', 'config');
+  }, [firestore]);
+
   const transactionsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'transactions'), where('userId', '==', user.uid), orderBy('transactionDate', 'desc'), limit(10));
   }, [firestore, user]);
 
   const { data: walletData, isLoading: isWalletLoading } = useDoc<UserProfile['wallet']>(walletRef);
+  const { data: loyaltyConfig, isLoading: isLoyaltyLoading } = useDoc<LoyaltyConfig>(loyaltyConfigRef);
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
 
   const form = useForm<TopUpFormValue>({
@@ -160,12 +173,29 @@ export default function WalletPage() {
   };
 
   const handleRedeemStars = async () => {
-    if (!user || !firestore || !walletData || walletData.points < 100) return;
+    if (!user || !firestore || !walletData || !loyaltyConfig) return;
+    
+    const { redemptionRate, minRedemption, pointsName } = loyaltyConfig;
+    
+    if (walletData.points < minRedemption) {
+        toast({ 
+            variant: "destructive", 
+            title: "Threshold Not Met", 
+            description: `You need at least ${minRedemption} ${pointsName} to convert.` 
+        });
+        return;
+    }
     
     setIsRedeeming(true);
     const starBalance = walletData.points;
-    const moneyValue = Math.floor(starBalance / 100); // 100 stars = 1F
-    const starsToDeduct = moneyValue * 100;
+    const moneyValue = Math.floor(starBalance / redemptionRate); 
+    const starsToDeduct = moneyValue * redemptionRate;
+
+    if (moneyValue <= 0) {
+        toast({ variant: "destructive", title: "Conversion Too Small", description: `You need more ${pointsName} for at least 1₣.` });
+        setIsRedeeming(false);
+        return;
+    }
 
     const batch = writeBatch(firestore);
     const userRef = doc(firestore, 'users', user.uid);
@@ -173,34 +203,31 @@ export default function WalletPage() {
     const txRef = doc(collection(firestore, 'transactions'));
 
     try {
-        // 1. Update Wallet
         batch.update(wRef, {
             balance: increment(moneyValue),
             points: increment(-starsToDeduct),
             updatedAt: serverTimestamp()
         });
 
-        // 2. Update User Profile Cache
         batch.update(userRef, {
             'wallet.balance': increment(moneyValue),
             'wallet.points': increment(-starsToDeduct)
         });
 
-        // 3. Log Redemption Transaction
         batch.set(txRef, {
             id: txRef.id,
             userId: user.uid,
             amount: moneyValue,
             type: 'redemption',
             status: 'completed',
-            details: `Star Redemption (${starsToDeduct} Stars)`,
+            details: `${pointsName} Redemption (${starsToDeduct} ${pointsName})`,
             transactionDate: serverTimestamp(),
         });
 
         await batch.commit();
         toast({
             title: "Redemption Successful",
-            description: `Converted ${starsToDeduct} Stars to ₣${moneyValue}.`,
+            description: `Converted ${starsToDeduct} ${pointsName} to ₣${moneyValue}.`,
         });
     } catch (error: any) {
         toast({
@@ -214,7 +241,7 @@ export default function WalletPage() {
   };
 
 
-  if (isUserLoading || isWalletLoading) {
+  if (isUserLoading || isWalletLoading || isLoyaltyLoading) {
     return <LoadingSpinner />;
   }
 
@@ -222,6 +249,9 @@ export default function WalletPage() {
     router.push('/login');
     return <LoadingSpinner />;
   }
+
+  const redRate = loyaltyConfig?.redemptionRate || 100;
+  const pName = loyaltyConfig?.pointsName || 'Stars';
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -261,21 +291,21 @@ export default function WalletPage() {
                     </div>
                     <div className="flex justify-between items-end">
                         <div>
-                            <p className="text-white/80 text-[10px] font-bold uppercase tracking-[0.2em]">Star Balance</p>
+                            <p className="text-white/80 text-[10px] font-bold uppercase tracking-[0.2em]">{pName} Balance</p>
                             <h4 className="text-white text-4xl font-black tracking-tighter">{walletData?.points?.toLocaleString() || 0}</h4>
                         </div>
                         <Button 
                             onClick={handleRedeemStars}
-                            disabled={isRedeeming || (walletData?.points || 0) < 100}
+                            disabled={isRedeeming || (walletData?.points || 0) < (loyaltyConfig?.minRedemption || 100)}
                             className="bg-white text-orange-600 hover:bg-white/90 font-black uppercase tracking-widest text-[10px] h-10 px-6 rounded-xl shadow-lg"
                         >
                             {isRedeeming ? '...' : 'Redeem Now'}
                         </Button>
                     </div>
                     <div className="mt-4 pt-4 border-t border-white/10 flex justify-between items-center">
-                        <p className="text-white/60 text-[9px] font-bold uppercase tracking-widest">Exchange Rate: 100 Stars = ₣1</p>
+                        <p className="text-white/60 text-[9px] font-bold uppercase tracking-widest">Ratio: {redRate} {pName} = ₣1</p>
                         <p className="text-white font-black text-[10px] uppercase tracking-widest">
-                            Est. Value: ₣{Math.floor((walletData?.points || 0) / 100).toLocaleString()}
+                            Value: ₣{Math.floor((walletData?.points || 0) / redRate).toLocaleString()}
                         </p>
                     </div>
                 </div>

@@ -31,6 +31,12 @@ type UserProfile = {
   }
 };
 
+type LoyaltyConfig = {
+    accrualRate: number;
+    redemptionRate: number;
+    pointsName: string;
+};
+
 const paymentMethods = [
     { id: 'eatapay', name: 'EataPay', icon: Wallet },
     { id: 'flutterwave', name: 'Flutterwave', image: '/logos/flutterwave.svg', description: 'Auto-Debit' },
@@ -60,7 +66,13 @@ function CheckoutFlow() {
     return doc(firestore, 'users', user.uid);
   }, [firestore, user]);
 
+  const loyaltyConfigRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/loyalty', 'config');
+  }, [firestore]);
+
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+  const { data: loyaltyConfig, isLoading: isLoyaltyLoading } = useDoc<LoyaltyConfig>(loyaltyConfigRef);
 
   useEffect(() => {
     const cartData = searchParams.get('cart');
@@ -133,9 +145,10 @@ function CheckoutFlow() {
         const vendorId = searchParams.get('vendorId');
         const batch = writeBatch(firestore);
 
-        // 1. Deduct from user's wallet AND grant Loyalty Stars
+        // 1. Deduct from user's wallet AND grant Loyalty Points based on dynamic accrual rate
         const newBalance = userProfile.wallet.balance - totalAmount;
-        const starPoints = Math.floor(totalAmount); // 1 Star per 1F spent
+        const accrualRate = loyaltyConfig?.accrualRate || 1;
+        const starPoints = Math.floor(totalAmount * accrualRate); 
 
         batch.update(userProfileRef, { 
             'wallet.balance': newBalance, 
@@ -207,7 +220,7 @@ function CheckoutFlow() {
 
         await batch.commit();
 
-        toast({ title: "Payment Successful!", description: `Transaction complete. Earned ${starPoints} Stars!` });
+        toast({ title: "Payment Successful!", description: `Transaction complete. Earned ${starPoints} ${loyaltyConfig?.pointsName || 'Stars'}!` });
         router.push('/dashboard');
 
     } catch (error: any) {
@@ -218,7 +231,7 @@ function CheckoutFlow() {
     }
   };
 
-  if (isUserLoading || isProfileLoading) {
+  if (isUserLoading || isProfileLoading || isLoyaltyLoading) {
     return <LoadingSpinner />;
   }
 
@@ -226,6 +239,9 @@ function CheckoutFlow() {
     router.push('/login');
     return null;
   }
+
+  const pName = loyaltyConfig?.pointsName || 'Stars';
+  const aRate = loyaltyConfig?.accrualRate || 1;
 
   return (
      <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-background">
@@ -243,7 +259,7 @@ function CheckoutFlow() {
           <h1 className="text-5xl font-black tracking-tighter text-primary">₣{totalAmount.toLocaleString()}</h1>
           <div className="mt-4 flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20">
             <Sparkles className="size-3 text-amber-500" />
-            <span className="text-[10px] font-black text-amber-600 uppercase tracking-widest">Earn {Math.floor(totalAmount)} Stars</span>
+            <span className="text-[10px] font-black text-amber-600 uppercase tracking-widest">Earn {Math.floor(totalAmount * aRate)} {pName}</span>
           </div>
         </section>
 
@@ -288,7 +304,7 @@ function CheckoutFlow() {
              {paymentMethods.map(method => (
                 <div key={method.id}
                      onClick={() => setSelectedPaymentMethod(method.id)}
-                     className={cn("relative flex w-40 shrink-0 flex-col justify-between rounded-2xl p-4 snap-center transition-all cursor-pointer border-2",
+                     className={cn("relative flex w-40 shrink-0 flex-col justify-between rounded-2xl p-4 snap-center transition-all duration-200 cursor-pointer border-2",
                         selectedPaymentMethod === method.id 
                             ? "bg-primary border-primary shadow-lg shadow-primary/20"
                             : "bg-card border-border/50 opacity-70"
