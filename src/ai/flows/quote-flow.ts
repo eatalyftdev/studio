@@ -42,7 +42,16 @@ const welcomeQuoteFlow = ai.defineFlow(
     outputSchema: WelcomeQuoteOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
-    return output!;
+    try {
+      const {output} = await prompt(input);
+      if (output?.quote) return output;
+      throw new Error('Empty AI output');
+    } catch (error) {
+      console.error('Welcome quote AI generation failed, using fallback:', error);
+      // Fallback quote if AI is exhausted or fails
+      return {
+        quote: `Every journey begins with a single tap. Welcome to the horizon, ${input.name.split(' ')[0]}.`
+      };
+    }
   }
 );
