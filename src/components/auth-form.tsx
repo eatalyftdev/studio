@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -44,9 +43,9 @@ export function AuthForm({
   heroSubtitle = "One App, Infinite Moves."
 }: AuthFormProps) {
   return (
-    <div className="flex min-h-svh w-full bg-background font-display overflow-hidden">
+    <div className="flex min-h-dvh w-full bg-background font-display overflow-hidden">
       {/* Form Side */}
-      <div className="flex flex-1 flex-col justify-center px-6 py-8 lg:py-12 lg:px-12 xl:px-24 bg-background z-10 overflow-y-auto">
+      <div className="flex flex-1 flex-col justify-center px-6 py-10 md:px-12 lg:px-16 xl:px-24 bg-background z-10 overflow-y-auto">
         <div className="w-full max-w-md mx-auto">
           <div className="mb-8 lg:hidden">
              <div className="flex items-center gap-2">
@@ -86,18 +85,15 @@ export function AuthForm({
           </div>
 
           <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Button variant="outline" onClick={handleGoogleSignIn} disabled={googleLoading} className="h-11 lg:h-12 border-border/50 hover:bg-secondary">
+            <div className="grid grid-cols-3 gap-3">
+              <Button variant="outline" onClick={handleGoogleSignIn} disabled={googleLoading} className="h-12 border-border/50 hover:bg-secondary">
                 <GoogleLogo className="size-5" />
-                <span className="sm:hidden ml-2 font-bold text-xs">Google</span>
               </Button>
-              <Button variant="outline" onClick={handleAppleSignIn} disabled={appleLoading} className="h-11 lg:h-12 border-border/50 hover:bg-secondary">
+              <Button variant="outline" onClick={handleAppleSignIn} disabled={appleLoading} className="h-12 border-border/50 hover:bg-secondary">
                 <AppleLogo className="size-5" />
-                <span className="sm:hidden ml-2 font-bold text-xs">Apple</span>
               </Button>
-              <Button variant="outline" onClick={handleFacebookSignIn} disabled={facebookLoading} className="h-11 lg:h-12 border-border/50 hover:bg-secondary">
+              <Button variant="outline" onClick={handleFacebookSignIn} disabled={facebookLoading} className="h-12 border-border/50 hover:bg-secondary">
                 <FacebookLogo className="size-5" />
-                <span className="sm:hidden ml-2 font-bold text-xs">Facebook</span>
               </Button>
             </div>
 
@@ -117,7 +113,7 @@ export function AuthForm({
             </div>
           </div>
 
-          <div className="mt-8 text-center">
+          <div className="mt-10 text-center">
             <p className="text-[10px] lg:text-xs text-muted-foreground">
               By continuing, you agree to our{' '}
               <Link href="/terms" className="text-primary hover:underline font-bold">Terms</Link>

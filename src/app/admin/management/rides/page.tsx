@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Receipt } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Receipt, MapPin, User, Car } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { DataTable } from '../users/data-table';
@@ -35,60 +36,70 @@ type Ride = {
   rideClass?: string;
 };
 
-const UserDisplay = ({ userId, label }: { userId?: string, label: string }) => {
+const ProfileDisplay = ({ id, type }: { id?: string, type: 'user' | 'driver' }) => {
     const firestore = useFirestore();
-    const [name, setName] = React.useState('N/A');
-    const collectionName = label === 'Customer' ? 'users' : 'drivers';
+    const [profile, setProfile] = React.useState<{ name: string; avatar: string } | null>(null);
+    const collectionName = type === 'user' ? 'users' : 'drivers';
 
     React.useEffect(() => {
-        if (!firestore || !userId) {
-            setName('N/A');
+        if (!firestore || !id) {
+            setProfile(null);
             return;
         };
-        const fetchUser = async () => {
-            const userRef = doc(firestore, collectionName, userId);
-            const userSnap = await getDoc(userRef);
-            if (userSnap.exists()) {
-                const userData = userSnap.data();
-                setName(`${userData.firstName} ${userData.lastName?.[0] || ''}.`);
+        const fetchProfile = async () => {
+            const docRef = doc(firestore, collectionName, id);
+            const snap = await getDoc(docRef);
+            if (snap.exists()) {
+                const data = snap.data();
+                setProfile({
+                    name: `${data.firstName} ${data.lastName?.[0] || ''}.`,
+                    avatar: data.photoURL || data.photoUrl || ''
+                });
             } else {
-                 setName('Not Found');
+                 setProfile({ name: 'Unknown', avatar: '' });
             }
         };
-        fetchUser();
-    }, [firestore, userId, collectionName]);
+        fetchProfile();
+    }, [firestore, id, collectionName]);
 
-    return <span>{name}</span>;
+    if (!id) return <span className="text-[10px] font-bold text-muted-foreground uppercase opacity-50">Unassigned</span>;
+    if (!profile) return <div className="h-4 w-24 bg-muted animate-pulse rounded"></div>;
+
+    return (
+        <div className="flex items-center gap-2">
+            <Avatar className="h-6 w-6 border border-border/50">
+                <AvatarImage src={profile.avatar} />
+                <AvatarFallback className="text-[10px] font-black">{profile.name[0]}</AvatarFallback>
+            </Avatar>
+            <span className="text-xs font-bold text-foreground truncate max-w-[100px]">{profile.name}</span>
+        </div>
+    );
 }
 
 const getColumns = (handleViewInvoice: (ride: Ride) => void): ColumnDef<Ride>[] => [
   {
     accessorKey: 'id',
     header: 'Ride ID',
-    cell: ({ row }) => <span className="font-mono text-xs">{row.original.id}</span>
+    cell: ({ row }) => <span className="font-mono text-[10px] font-black uppercase text-muted-foreground">#{row.original.id.substring(0, 8)}</span>
   },
   {
     accessorKey: 'userId',
-    header: 'Customer',
-    cell: ({ row }) => <UserDisplay userId={row.original.userId} label="Customer" />
+    header: 'Passenger',
+    cell: ({ row }) => <ProfileDisplay id={row.original.userId} type="user" />
   },
   {
     accessorKey: 'driverId',
-    header: 'Driver',
-    cell: ({ row }) => <UserDisplay userId={row.original.driverId} label="Driver" />
+    header: 'Pilot',
+    cell: ({ row }) => <ProfileDisplay id={row.original.driverId} type="driver" />
   },
   {
     accessorKey: 'createdAt',
-    header: 'Date',
+    header: 'Time',
     cell: ({ row }) => {
         const { createdAt } = row.original;
         if (!createdAt) return 'N/A';
         const date = createdAt.toDate ? createdAt.toDate() : (createdAt.seconds ? new Date(createdAt.seconds * 1000) : new Date(createdAt));
-        try {
-            return format(date, 'PPP');
-        } catch {
-            return 'Invalid Date';
-        }
+        return <span className="text-[10px] font-bold text-muted-foreground whitespace-nowrap uppercase">{format(date, 'p')}</span>;
     }
   },
    {
@@ -97,39 +108,45 @@ const getColumns = (handleViewInvoice: (ride: Ride) => void): ColumnDef<Ride>[] 
     cell: ({ row }) => {
         const status = row.original.status;
         const variant = status === 'completed' ? 'default' : (status === 'cancelled' ? 'destructive' : 'secondary');
-        return <Badge variant={variant} className="capitalize">{status.replace('_', ' ')}</Badge>
+        return <Badge variant={variant} className="capitalize h-5 text-[9px] font-black px-2 tracking-tighter">{status.replace('_', ' ')}</Badge>
     },
   },
    {
     accessorKey: 'fare',
     header: ({ column }) => (
         <div className="text-right">
-             <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-                Fare <ArrowUpDown className="ml-2 h-4 w-4" />
+             <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} className="text-[10px] font-bold uppercase tracking-widest">
+                Fare <ArrowUpDown className="ml-2 h-3 w-3" />
             </Button>
         </div>
     ),
-    cell: ({ row }) => <div className="text-right font-bold text-primary">₣{row.original.fare.toFixed(2)}</div>
+    cell: ({ row }) => <div className="text-right font-black text-primary">₣{row.original.fare.toLocaleString()}</div>
   },
   {
     id: 'actions',
     cell: ({ row }) => {
       return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => handleViewInvoice(row.original)}>
-              <Receipt className="mr-2 h-4 w-4" /> View Invoice
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled>View Details</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex justify-end">
+            <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-secondary rounded-full">
+                <span className="sr-only">Open menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52 rounded-xl">
+                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Ride Context</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => handleViewInvoice(row.original)}>
+                <Receipt className="mr-2 h-4 w-4" /> View Invoice
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled>
+                    <MapPin className="mr-2 h-4 w-4" /> Live GPS Track
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="text-destructive font-bold">Terminate Session</DropdownMenuItem>
+            </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
       );
     },
   },
@@ -170,17 +187,17 @@ export default function RidesPage() {
             status: ride.status,
             type: 'Ride',
             customer: {
-                name: userData ? `${userData.firstName} ${userData.lastName}` : 'Guest Rider',
+                name: userData ? `${userData.firstName} ${userData.lastName}` : 'Passenger',
                 email: userData?.email,
                 phone: userData?.phoneNumber,
                 address: ride.dropoffLocation,
             },
             provider: {
                 name: brandName,
-                details: driverData?.vehicleDetails ? `${driverData.vehicleDetails.model} (${driverData.vehicleDetails.licensePlate})` : 'System Auto-Assigned',
+                details: driverData?.vehicleDetails ? `${driverData.vehicleDetails.model} (${driverData.vehicleDetails.licensePlate})` : 'Eatalyft Network',
             },
             items: [
-                { description: `Core Transport Fare (Pickup: ${ride.pickupLocation})`, quantity: 1, price: ride.fare * 0.85 },
+                { description: `Core Mobility Fare (ID: ${ride.id.substring(0,6)})`, quantity: 1, price: ride.fare * 0.85 },
                 { description: 'Platform Service & Safety Fee', quantity: 1, price: ride.fare * 0.10 },
                 { description: 'Urban Passenger Insurance', quantity: 1, price: ride.fare * 0.05 },
             ],
@@ -188,7 +205,7 @@ export default function RidesPage() {
             tax: ride.fare * 0.05,
             fees: ride.fare * 0.10,
             total: ride.fare,
-            notes: `Official ${brandName} receipt. GPS Tracked Session. Verified by Eatalyft Platform.`,
+            notes: `Official ${brandName} session receipt. This transaction was GPS-tracked and verified by the platform core.`,
         };
 
         setSelectedInvoice(invoiceData);
@@ -198,28 +215,33 @@ export default function RidesPage() {
     const filteredRides = rides?.filter(p => p.id !== '_init') || [];
 
   return (
-    <>
-        <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-        <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+    <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
+        <Card className="border-none shadow-sm bg-card overflow-hidden">
+            <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
-                    <CardTitle>Ride History</CardTitle>
-                    <CardDescription>View, search, and manage all rides across the platform.</CardDescription>
+                    <CardTitle className="text-xl font-black uppercase tracking-tight">Mobility Archive</CardTitle>
+                    <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Global ride history and session auditing</CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" className="h-9 rounded-lg font-bold text-xs uppercase tracking-widest shadow-sm">
+                        <Car className="size-3 mr-2" /> Live Fleet
+                    </Button>
                 </div>
             </CardHeader>
-            <CardContent>
-            {isLoading ? <LoadingSpinner /> : (
-                <DataTable columns={columns} data={filteredRides} filterColumn="id" />
-            )}
+            <CardContent className="p-0">
+                {isLoading ? <div className="p-12"><LoadingSpinner /></div> : (
+                    <div className="overflow-x-auto">
+                        <DataTable columns={columns} data={filteredRides} filterColumn="id" />
+                    </div>
+                )}
             </CardContent>
         </Card>
-        </div>
 
         <InvoiceDialog 
             isOpen={!!selectedInvoice} 
             onOpenChange={(open) => !open && setSelectedInvoice(null)} 
             data={selectedInvoice} 
         />
-    </>
+    </div>
   );
 }

@@ -92,8 +92,8 @@ function ParcelRouteMap({ parcel }: { parcel: Parcel }) {
         }
     }, [isLoaded, parcel]);
 
-    if (loadError) return <div>Map cannot be loaded right now, sorry.</div>;
-    if (!isLoaded) return <LoadingSpinner />;
+    if (loadError) return <div className="p-4 text-destructive">Map error</div>;
+    if (!isLoaded) return <div className="h-40 flex items-center justify-center bg-muted rounded-xl">Loading Map...</div>;
 
     return (
         <GoogleMap
@@ -113,43 +113,43 @@ function ParcelDetailsDialog({ parcel, agentName }: { parcel: Parcel; agentName?
     const parcelDate = parcel.createdAt?.toDate ? parcel.createdAt.toDate() : (parcel.createdAt?.seconds ? new Date(parcel.createdAt.seconds * 1000) : new Date());
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-4 max-h-[80vh] overflow-y-auto pr-2">
             <ParcelRouteMap parcel={parcel} />
              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                    <p className="text-xs font-semibold text-muted-foreground">TRACKING ID</p>
-                    <p className="font-mono text-sm">{parcel.trackingId}</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Tracking ID</p>
+                    <p className="font-mono text-xs font-black">{parcel.trackingId}</p>
                 </div>
                 <div className="space-y-1 text-right">
-                    <p className="text-xs font-semibold text-muted-foreground">STATUS</p>
-                    <Badge className="capitalize">{parcel.status}</Badge>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Status</p>
+                    <Badge variant="outline" className="capitalize text-[10px] h-5">{parcel.status}</Badge>
                 </div>
              </div>
-             <div className="space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground">ROUTE</p>
+             <div className="space-y-1 border-t border-border/50 pt-3">
+                <p className="text-[10px] font-bold text-muted-foreground uppercase">Route</p>
                 <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-primary" />
-                    <p className="text-sm">{parcel.pickupLocation} ➞ {parcel.dropoffLocation}</p>
+                    <MapPin className="h-3 w-3 text-primary" />
+                    <p className="text-xs font-medium truncate">{parcel.pickupLocation} ➞ {parcel.dropoffLocation}</p>
                 </div>
              </div>
-             <div className="grid grid-cols-2 gap-4">
+             <div className="grid grid-cols-2 gap-4 border-t border-border/50 pt-3">
                 <div className="space-y-1">
-                    <p className="text-xs font-semibold text-muted-foreground">CUSTOMER</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Customer</p>
                     <UserDisplay userId={parcel.userId} />
                 </div>
                  <div className="space-y-1 text-right">
-                    <p className="text-xs font-semibold text-muted-foreground">AGENT</p>
-                    <p className="text-sm font-medium">{agentName || (parcel.agentId ? 'Loading...' : 'Unassigned')}</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Agent</p>
+                    <p className="text-xs font-bold text-foreground">{agentName || (parcel.agentId ? 'Loading...' : 'Unassigned')}</p>
                 </div>
              </div>
-             <div className="grid grid-cols-2 gap-4">
+             <div className="grid grid-cols-2 gap-4 border-t border-border/50 pt-3">
                 <div className="space-y-1">
-                    <p className="text-xs font-semibold text-muted-foreground">FARE</p>
-                    <p className="font-bold">₣{parcel.price.toFixed(2)}</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Total Fare</p>
+                    <p className="font-black text-primary">₣{parcel.price.toLocaleString()}</p>
                 </div>
                  <div className="space-y-1 text-right">
-                    <p className="text-xs font-semibold text-muted-foreground">DATE</p>
-                    <p className="text-sm">{format(parcelDate, 'PPP p')}</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Request Date</p>
+                    <p className="text-xs font-medium">{format(parcelDate, 'MMM d, p')}</p>
                 </div>
              </div>
         </div>
@@ -178,15 +178,15 @@ const UserDisplay = ({ userId }: { userId: string }) => {
         fetchUser();
     }, [firestore, userId]);
 
-    if (!customer) return <span>Loading...</span>;
+    if (!customer) return <span className="text-xs opacity-50 animate-pulse">Loading...</span>;
 
     return (
          <div className="flex items-center gap-2">
-            <Avatar className="h-8 w-8">
+            <Avatar className="h-6 w-6 border border-border/50">
                 <AvatarImage src={customer.avatar} />
-                <AvatarFallback>{customer.name?.[0] || 'U'}</AvatarFallback>
+                <AvatarFallback className="text-[10px]">{customer.name?.[0] || 'U'}</AvatarFallback>
             </Avatar>
-            <span>{customer.name}</span>
+            <span className="text-xs font-bold text-foreground">{customer.name}</span>
         </div>
     )
 }
@@ -251,7 +251,7 @@ function AssignAgentDialog({ parcel, onAssign, onOpenChange }: { parcel: Parcel,
 
     return (
         <div className="space-y-4">
-            <p>Select an available agent to assign this delivery to.</p>
+            <p className="text-sm text-muted-foreground">Select an available agent to assign this delivery to.</p>
             <Select onValueChange={setSelectedAgent}>
                 <SelectTrigger>
                     <SelectValue placeholder="Choose an agent..." />
@@ -262,10 +262,10 @@ function AssignAgentDialog({ parcel, onAssign, onOpenChange }: { parcel: Parcel,
                             {agent.firstName} {agent.lastName}
                         </SelectItem>
                     ))}
-                    {availableAgents?.length === 0 && <p className="p-4 text-sm text-muted-foreground">No online agents.</p>}
+                    {availableAgents?.length === 0 && <p className="p-4 text-sm text-muted-foreground text-center">No online agents.</p>}
                 </SelectContent>
             </Select>
-            <Button onClick={handleAssign} disabled={!selectedAgent || isAssigning}>
+            <Button onClick={handleAssign} disabled={!selectedAgent || isAssigning} className="w-full h-12 font-black uppercase tracking-widest text-xs">
                 {isAssigning ? 'Assigning...' : 'Confirm Assignment'}
             </Button>
         </div>
@@ -281,7 +281,7 @@ const getColumns = (
   {
     accessorKey: 'trackingId',
     header: 'Tracking ID',
-    cell: ({ row }) => <Link href={`/track/${row.original.id}`} className="font-mono hover:underline">{row.original.trackingId}</Link>
+    cell: ({ row }) => <Link href={`/track/${row.original.id}`} className="font-mono text-xs font-black uppercase hover:text-primary transition-colors">#{row.original.trackingId}</Link>
   },
   {
     accessorKey: 'userId',
@@ -295,54 +295,55 @@ const getColumns = (
         const { createdAt } = row.original;
         if (!createdAt) return 'N/A';
         const date = createdAt.toDate ? createdAt.toDate() : (createdAt.seconds ? new Date(createdAt.seconds * 1000) : new Date(createdAt));
-        return format(date, 'PPP');
+        return <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">{format(date, 'MMM d, p')}</span>;
     }
   },
    {
     accessorKey: 'status',
     header: 'Status',
-    cell: ({ row }) => <Badge variant={row.original.status === 'requested' ? 'destructive' : 'secondary'} className="capitalize">{row.original.status.replace('_', ' ')}</Badge>,
+    cell: ({ row }) => <Badge variant={row.original.status === 'requested' ? 'destructive' : 'secondary'} className="capitalize h-5 text-[10px] px-2 font-black tracking-tighter">{row.original.status.replace('_', ' ')}</Badge>,
   },
    {
     accessorKey: 'price',
     header: ({ column }) => (
         <div className="text-right">
-             <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-                Fare <ArrowUpDown className="ml-2 h-4 w-4" />
+             <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} className="text-[10px] font-bold uppercase tracking-widest">
+                Fare <ArrowUpDown className="ml-2 h-3 w-3" />
             </Button>
         </div>
     ),
-    cell: ({ row }) => <div className="text-right font-bold text-primary">₣{row.original.price.toFixed(2)}</div>
+    cell: ({ row }) => <div className="text-right font-black text-primary">₣{row.original.price.toLocaleString()}</div>
   },
   {
     id: 'actions',
     cell: ({ row }) => {
       const parcel = row.original;
       return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => handleViewInvoice(parcel)}>
-              <Receipt className="mr-2 h-4 w-4" /> View Invoice
-            </DropdownMenuItem>
-             <DropdownMenuItem disabled={!!parcel.agentId} onClick={() => openAssignDialog(parcel)}>
-                Assign to Agent
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => openDetailsDialog(parcel)}>View Details</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>Manual Status Update</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'pickup')}>Mark as Picked Up</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'in_transit')}>Mark as In Transit</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'delivered')}>Mark as Delivered</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex justify-end">
+            <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-secondary rounded-full">
+                <span className="sr-only">Open menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 rounded-xl">
+                <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Management</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => handleViewInvoice(parcel)}>
+                <Receipt className="mr-2 h-4 w-4" /> View Invoice
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!!parcel.agentId} onClick={() => openAssignDialog(parcel)}>
+                    Assign to Agent
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => openDetailsDialog(parcel)}>View Details</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">System Actions</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'pickup')}>Mark Picked Up</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'in_transit')}>Mark In Transit</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'delivered')} className="text-green-500">Mark Delivered</DropdownMenuItem>
+            </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
       );
     },
   },
@@ -376,7 +377,7 @@ export default function ParcelsPage() {
         const parcelRef = doc(firestore, 'parcels', parcelId);
         try {
             await updateDoc(parcelRef, { status });
-            toast({ title: 'Status Updated', description: `Parcel ${parcelId.substring(0,6)} marked as ${status}.` });
+            toast({ title: 'Status Updated', description: `Parcel marked as ${status}.` });
         } catch (error: any) {
             toast({ title: 'Update Failed', description: error.message, variant: 'destructive' });
         }
@@ -410,11 +411,11 @@ export default function ParcelsPage() {
                 address: parcel.dropoffLocation,
             },
             provider: {
-                name: 'E-send',
-                details: agentData ? `${agentData.firstName} ${agentData.lastName} (Fleet Agent)` : 'Eatalyft Logistics',
+                name: 'E-send Logistics',
+                details: agentData ? `${agentData.firstName} ${agentData.lastName} (Fleet Agent)` : 'Automated Dispatch',
             },
             items: [
-                { description: `Parcel Delivery: ${parcel.itemName || 'Package'} (${parcel.packageWeight || 0}kg)`, quantity: 1, price: parcel.price * 0.85 },
+                { description: `E-send Delivery Service (${parcel.itemName || 'Standard Package'})`, quantity: 1, price: parcel.price * 0.85 },
                 { description: 'Insurance Coverage & Logistics Tax', quantity: 1, price: parcel.price * 0.05 },
                 { description: 'Platform Handling & Processing', quantity: 1, price: parcel.price * 0.10 },
             ],
@@ -422,7 +423,7 @@ export default function ParcelsPage() {
             tax: parcel.price * 0.05,
             fees: parcel.price * 0.10,
             total: parcel.price,
-            notes: `Official E-send Logistics Receipt. Tracking ID: ${parcel.trackingId}. Insured via Partner Protection.`,
+            notes: `Official E-send Logistics Receipt. Tracking ID: ${parcel.trackingId}. This transaction is verified by the Eatalyft network.`,
         };
 
         setSelectedInvoice(invoiceData);
@@ -434,74 +435,77 @@ export default function ParcelsPage() {
     const filteredParcels = parcels?.filter(p => p.id !== '_init') || [];
 
   return (
-    <>
-        <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-        <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+    <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
+        <Card className="border-none shadow-sm bg-card overflow-hidden">
+            <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-secondary/30 border-b border-border/10 pb-6">
                 <div>
-                    <CardTitle>Parcel Delivery Management</CardTitle>
-                    <CardDescription>View, manage, and assign all parcel deliveries.</CardDescription>
+                    <CardTitle className="text-xl font-black uppercase tracking-tight">Parcel Logistics</CardTitle>
+                    <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Manage and track delivery operations</CardDescription>
                 </div>
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="outline">
-                            Menu <ChevronDown className="ml-2 h-4 w-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                         <DropdownMenuItem onSelect={() => router.push('/admin/management/parcels')}>
-                           <List className="mr-2 h-4 w-4" />
-                           <span>All Orders</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => router.push('/admin/settings/parcels')}>
-                            <Settings className="mr-2 h-4 w-4" />
-                            <span>Fare Settings</span>
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={() => router.push('/admin/settings/parcels')} className="h-9 rounded-lg font-bold text-xs uppercase tracking-widest">
+                        <Settings className="size-3 mr-2" /> Fare Config
+                    </Button>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button size="sm" className="h-9 rounded-lg font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20">
+                                Menu <ChevronDown className="ml-2 h-3 w-3" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48 rounded-xl">
+                            <DropdownMenuItem onSelect={() => router.push('/admin/management/parcels')}>
+                                <List className="mr-2 h-4 w-4" /> All Orders
+                            </DropdownMenuItem>
+                            <DropdownMenuItem disabled>Report Archive</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
             </CardHeader>
-            <CardContent>
-            {isLoading ? <LoadingSpinner /> : (
-                <DataTable columns={columns} data={filteredParcels} filterColumn="trackingId" />
-            )}
+            <CardContent className="p-0">
+                {isLoading ? <div className="p-12"><LoadingSpinner /></div> : (
+                    <div className="overflow-x-auto">
+                        <DataTable columns={columns} data={filteredParcels} filterColumn="trackingId" />
+                    </div>
+                )}
             </CardContent>
         </Card>
-        </div>
-        <div className={cn("hidden", !!assigningParcel && "block")}>
-            <Dialog open={!!assigningParcel} onOpenChange={(isOpen) => !isOpen && setAssigningParcel(null)}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Assign Parcel #{assigningParcel?.id.substring(0,6)}</DialogTitle>
-                    </DialogHeader>
-                    {assigningParcel && (
-                        <AssignAgentDialog 
-                            parcel={assigningParcel}
-                            onAssign={handleAssignSuccess}
-                            onOpenChange={(open) => !open && setAssigningParcel(null)}
-                        />
-                    )}
-                </DialogContent>
-            </Dialog>
-        </div>
-        <div className={cn("hidden", !!detailsParcel && "block")}>
-            <Dialog open={!!detailsParcel} onOpenChange={(isOpen) => !isOpen && setDetailsParcel(null)}>
-                <DialogContent className="sm:max-w-[625px]">
-                    <DialogHeader>
-                        <DialogTitle>Parcel Details</DialogTitle>
-                        <DialogDescription>
-                            Complete overview of the delivery.
-                        </DialogDescription>
-                    </DialogHeader>
+
+        <Dialog open={!!assigningParcel} onOpenChange={(isOpen) => !isOpen && setAssigningParcel(null)}>
+            <DialogContent className="max-w-md rounded-2xl p-6">
+                <DialogHeader className="mb-4">
+                    <DialogTitle className="font-black text-xl uppercase tracking-tighter">Assign Courier</DialogTitle>
+                    <DialogDescription className="font-mono text-[10px] text-muted-foreground uppercase tracking-widest">Ref: #{assigningParcel?.id.substring(0,8)}</DialogDescription>
+                </DialogHeader>
+                {assigningParcel && (
+                    <AssignAgentDialog 
+                        parcel={assigningParcel}
+                        onAssign={handleAssignSuccess}
+                        onOpenChange={(open) => !open && setAssigningParcel(null)}
+                    />
+                )}
+            </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!detailsParcel} onOpenChange={(isOpen) => !isOpen && setDetailsParcel(null)}>
+            <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden border-none shadow-2xl">
+                <DialogHeader className="p-6 bg-secondary/30 border-b">
+                    <DialogTitle className="font-black text-xl uppercase tracking-tighter">Parcel Intelligence</DialogTitle>
+                    <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Global delivery overview</DialogDescription>
+                </DialogHeader>
+                <div className="p-6 pt-4">
                     {detailsParcel && <ParcelDetailsDialog parcel={detailsParcel} />}
-                </DialogContent>
-            </Dialog>
-        </div>
+                </div>
+                <div className="p-4 bg-secondary/10 flex justify-end border-t">
+                    <Button variant="ghost" onClick={() => setDetailsParcel(null)} className="font-bold text-xs uppercase tracking-widest">Close Record</Button>
+                </div>
+            </DialogContent>
+        </Dialog>
 
         <InvoiceDialog 
             isOpen={!!selectedInvoice} 
             onOpenChange={(open) => !open && setSelectedInvoice(null)} 
             data={selectedInvoice} 
         />
-    </>
+    </div>
   );
 }

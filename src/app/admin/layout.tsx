@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -152,7 +151,7 @@ const AdminTopHeader = () => {
     ];
 
     return (
-        <header className="sticky top-0 z-40 w-full bg-background/95 backdrop-blur-md border-b border-border/50 h-[80px] px-4 md:px-6 flex items-center justify-between shadow-sm">
+        <header className="sticky top-0 z-40 w-full bg-background/95 backdrop-blur-md border-b border-border/50 h-16 md:h-20 px-4 md:px-6 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-4 flex-1">
                 <SidebarTrigger className="md:hidden" />
                 <div className="hidden md:flex items-center gap-2 max-w-md w-full relative">
@@ -163,15 +162,15 @@ const AdminTopHeader = () => {
 
             <div className="flex items-center gap-3 md:gap-6">
                 <div className="flex items-center gap-2 border-r border-border pr-4">
-                    <Button variant="ghost" size="icon" onClick={toggleTheme} className="rounded-full bg-secondary/50 text-muted-foreground hover:text-primary">
-                        {theme === 'dark' ? <Sun className="size-5" /> : <Moon className="size-5" />}
+                    <Button variant="ghost" size="icon" onClick={toggleTheme} className="rounded-full bg-secondary/50 text-muted-foreground hover:text-primary h-9 w-9">
+                        {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
                     </Button>
                     
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="relative rounded-full bg-secondary/50 text-muted-foreground hover:text-primary transition-all">
-                                <Bell className="size-5" />
-                                <span className="absolute top-2 right-2 size-2 bg-primary rounded-full animate-pulse"></span>
+                            <Button variant="ghost" size="icon" className="relative rounded-full bg-secondary/50 text-muted-foreground hover:text-primary transition-all h-9 w-9">
+                                <Bell className="size-4" />
+                                <span className="absolute top-2 right-2 size-1.5 bg-primary rounded-full animate-pulse"></span>
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-[320px] p-0 mt-2 rounded-2xl overflow-hidden shadow-2xl border-border/50">
@@ -216,11 +215,11 @@ const AdminTopHeader = () => {
                                 <span className="text-sm font-bold leading-none">{user?.displayName || 'Admin'}</span>
                                 <span className="text-[10px] font-medium text-muted-foreground uppercase mt-1">Super Admin</span>
                             </div>
-                            <Avatar className="size-11 border-2 border-primary/20 group-hover:border-primary transition-all">
+                            <Avatar className="size-9 md:size-11 border-2 border-primary/20 group-hover:border-primary transition-all">
                                 <AvatarImage src={user?.photoURL || ''} />
                                 <AvatarFallback className="bg-primary text-white font-bold">{user?.displayName?.[0] || 'A'}</AvatarFallback>
                             </Avatar>
-                            <ChevronDown className="size-4 text-muted-foreground group-hover:text-primary transition-all" />
+                            <ChevronDown className="size-4 text-muted-foreground group-hover:text-primary transition-all hidden md:block" />
                         </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-56 mt-2 rounded-xl">
@@ -282,11 +281,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <SidebarProvider>
       <AdminSidebar />
-      <SidebarInset className="bg-[#f1f5f9] dark:bg-[#1a222c] w-full flex-1 min-w-0">
+      <SidebarInset className="bg-[#f1f5f9] dark:bg-[#1a222c] w-full flex-1 min-w-0 min-h-dvh flex flex-col">
         <AdminAuthGuard>
             <AdminTopHeader />
-            <div className="w-full flex flex-col flex-1 p-4 md:p-6 overflow-y-auto transition-all duration-300">
-                <div className="w-full flex flex-col flex-1 min-w-0">
+            <div className="w-full flex-1 flex flex-col p-4 md:p-6 lg:p-8 overflow-y-auto transition-all duration-300">
+                <div className="w-full flex-1 flex flex-col min-w-0 max-w-7xl mx-auto">
                     {children}
                 </div>
             </div>

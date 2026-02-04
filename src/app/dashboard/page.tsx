@@ -95,12 +95,12 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background font-display pb-24">
+    <div className="flex min-h-dvh flex-col bg-background font-display pb-24 max-w-md mx-auto w-full shadow-2xl overflow-x-hidden border-x border-border/50">
         <DashboardHeader user={user} />
-        <main className="flex flex-col gap-6 px-4 pt-2">
+        <main className="flex flex-col gap-6 px-4 pt-2 flex-1">
             {welcomeQuote && (
-                <div className="text-center py-4">
-                    <p className="text-lg text-muted-foreground italic">"{welcomeQuote}"</p>
+                <div className="text-center py-4 animate-in fade-in slide-in-from-top-2 duration-700">
+                    <p className="text-lg text-muted-foreground italic font-medium">"{welcomeQuote}"</p>
                 </div>
             )}
             <WalletCard walletBalance={wallet?.balance} points={wallet?.points} />

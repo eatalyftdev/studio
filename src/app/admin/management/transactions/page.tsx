@@ -1,4 +1,3 @@
-
 'use client';
 import React, { useState } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
@@ -9,9 +8,10 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { format } from 'date-fns';
-import { Car, Package, DollarSign, Banknote, AlertCircle, CheckCircle } from 'lucide-react';
+import { Car, Package, DollarSign, Banknote, AlertCircle, CheckCircle, Wallet, Receipt, CreditCard } from 'lucide-react';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 type Ride = {
     id: string;
@@ -19,7 +19,7 @@ type Ride = {
     driverId?: string;
     fare: number;
     paymentStatus: 'pending' | 'paid' | 'failed' | 'locked';
-    createdAt: { toDate: () => Date };
+    createdAt: any;
 };
 
 type Payout = {
@@ -28,7 +28,7 @@ type Payout = {
     rideId: string;
     amount: number;
     status: 'pending' | 'completed' | 'failed' | 'processing';
-    createdAt: { toDate: () => Date };
+    createdAt: any;
 };
 
 type Transaction = {
@@ -37,7 +37,7 @@ type Transaction = {
     amount: number;
     type: string;
     status: string;
-    transactionDate: { toDate: () => Date };
+    transactionDate: any;
 };
 
 type MesombEvent = {
@@ -46,7 +46,7 @@ type MesombEvent = {
     amount: number;
     uid: string;
     status: 'unverified' | 'verified' | 'rejected';
-    createdAt: { toDate: () => Date };
+    createdAt: any;
 };
 
 function SettlementDashboard() {
@@ -88,7 +88,6 @@ function SettlementDashboard() {
         const batch = writeBatch(firestore);
 
         try {
-            // 1. Create a system action to signify approval
             const actionRef = doc(collection(firestore, 'system_actions'));
             batch.set(actionRef, {
                 id: actionRef.id,
@@ -96,14 +95,13 @@ function SettlementDashboard() {
                 refId: ride.id,
                 targetUid: ride.userId,
                 amount: ride.fare,
-                signerUid: 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2', // Super Admin UID
+                signerUid: 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2', 
                 signedAt: serverTimestamp(),
                 status: 'approved'
             });
 
-            // 2. Create payout record for driver
             const payoutRef = doc(collection(firestore, 'payouts'));
-            const commission = ride.fare * 0.2; // Example 20% commission
+            const commission = ride.fare * 0.2; 
             const netAmount = ride.fare - commission;
 
             batch.set(payoutRef, {
@@ -117,7 +115,6 @@ function SettlementDashboard() {
                 createdAt: serverTimestamp()
             });
             
-            // 3. Create commission record
             const commissionRef = doc(collection(firestore, 'commissions'));
              batch.set(commissionRef, {
                 id: commissionRef.id,
@@ -128,12 +125,11 @@ function SettlementDashboard() {
                 createdAt: serverTimestamp()
             });
 
-            // 4. Update ride payment status
             const rideRef = doc(firestore, 'rides', ride.id);
             batch.update(rideRef, { paymentStatus: 'locked' });
 
             await batch.commit();
-            toast({ title: "Settlement Approved", description: `Ride ${ride.id.substring(0,6)} funds locked and payout queued.` });
+            toast({ title: "Settlement Approved", description: `Ride funds locked and payout queued.` });
 
         } catch (error: any) {
             toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -147,7 +143,6 @@ function SettlementDashboard() {
         setIsProcessing(event.id);
         const batch = writeBatch(firestore);
         try {
-            // 1. Create a system action to credit the wallet
             const actionRef = doc(collection(firestore, 'system_actions'));
             batch.set(actionRef, {
                 id: actionRef.id,
@@ -155,21 +150,19 @@ function SettlementDashboard() {
                 refId: event.serviceRef,
                 targetUid: event.uid,
                 amount: event.amount,
-                signerUid: 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2', // Super Admin UID
+                signerUid: 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2',
                 signedAt: serverTimestamp(),
                 status: 'approved'
             });
 
-            // 2. Update the wallet balance
             const walletRef = doc(firestore, 'wallets', event.uid);
-            batch.update(walletRef, { balance: serverTimestamp() }); // Placeholder, a function would do increment
+            batch.update(walletRef, { updatedAt: serverTimestamp() });
             
-            // 3. Update the MeSomb event status
             const eventRef = doc(firestore, 'mesomb_events', event.id);
             batch.update(eventRef, { status: 'verified' });
 
             await batch.commit();
-            toast({ title: "Top-Up Verified", description: `User ${event.uid.substring(0,6)} wallet will be credited.` });
+            toast({ title: "Top-Up Verified", description: `User wallet will be credited.` });
         } catch (error: any) {
              toast({ title: "Verification Failed", description: error.message, variant: "destructive" });
         } finally {
@@ -177,121 +170,193 @@ function SettlementDashboard() {
         }
     }
     
+    const formatDate = (date: any) => {
+        if (!date) return 'N/A';
+        const d = date.toDate ? date.toDate() : (date.seconds ? new Date(date.seconds * 1000) : new Date(date));
+        return format(d, 'MMM d, p');
+    }
+
     if (areRidesLoading || arePayoutsLoading || areTransactionsLoading || areMesombLoading) {
         return <LoadingSpinner />;
     }
 
     return (
-        <Tabs defaultValue="settlements">
-            <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="topups">Top-Ups ({mesombEvents?.length || 0})</TabsTrigger>
-                <TabsTrigger value="settlements">Ride Settlements ({pendingRides?.length || 0})</TabsTrigger>
-                <TabsTrigger value="payouts">Payout Queue ({pendingPayouts?.length || 0})</TabsTrigger>
-                <TabsTrigger value="history">Transaction History</TabsTrigger>
-            </TabsList>
+        <div className="w-full max-w-7xl mx-auto animate-in fade-in duration-700">
+            <div className="mb-8">
+                <h2 className="text-3xl font-black tracking-tighter uppercase text-foreground">Financial Settlements</h2>
+                <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Global transaction clearance and payout audit</p>
+            </div>
 
-            <TabsContent value="topups">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Pending Top-Up Verifications</CardTitle>
-                        <CardDescription>Manually verify MeSomb transactions before crediting user wallets.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        {mesombEvents && mesombEvents.length > 0 ? (
-                           mesombEvents.map(event => (
-                               <div key={event.id} className="flex items-center justify-between p-3 border-b">
-                                   <div>
-                                       <p className="font-mono text-sm">User: {event.uid.substring(0,6)}</p>
-                                       <p className="text-xs text-muted-foreground">Ref: {event.serviceRef}</p>
-                                   </div>
-                                   <p className="font-bold">₣{event.amount.toFixed(2)}</p>
-                                   <Button size="sm" onClick={() => handleVerifyMesomb(event)} disabled={isProcessing === event.id}>
-                                        {isProcessing === event.id ? 'Verifying...' : 'Verify'}
-                                   </Button>
-                               </div>
-                           ))
-                        ) : <p className="text-center text-muted-foreground p-8">No pending top-ups.</p>}
-                    </CardContent>
-                </Card>
-            </TabsContent>
+            <Tabs defaultValue="settlements" className="w-full">
+                <div className="overflow-x-auto no-scrollbar mb-6 bg-secondary/30 p-1 rounded-xl border border-border/10">
+                    <TabsList className="bg-transparent h-12 w-full justify-start md:justify-center flex gap-1">
+                        <TabsTrigger value="topups" className="rounded-lg font-black text-[10px] uppercase tracking-widest h-10 data-[state=active]:shadow-md">
+                            <CreditCard className="size-3 mr-2" /> Top-Ups ({mesombEvents?.filter(e => e.id !== '_init').length || 0})
+                        </TabsTrigger>
+                        <TabsTrigger value="settlements" className="rounded-lg font-black text-[10px] uppercase tracking-widest h-10 data-[state=active]:shadow-md">
+                            <Car className="size-3 mr-2" /> Ride Clearance ({pendingRides?.filter(r => r.id !== '_init').length || 0})
+                        </TabsTrigger>
+                        <TabsTrigger value="payouts" className="rounded-lg font-black text-[10px] uppercase tracking-widest h-10 data-[state=active]:shadow-md">
+                            <Banknote className="size-3 mr-2" /> Payout Queue ({pendingPayouts?.filter(p => p.id !== '_init').length || 0})
+                        </TabsTrigger>
+                        <TabsTrigger value="history" className="rounded-lg font-black text-[10px] uppercase tracking-widest h-10 data-[state=active]:shadow-md">
+                            <Receipt className="size-3 mr-2" /> Audit Log
+                        </TabsTrigger>
+                    </TabsList>
+                </div>
 
-            <TabsContent value="settlements">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Pending Ride Settlements</CardTitle>
-                        <CardDescription>Approve wallet debits for completed rides.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        {pendingRides && pendingRides.length > 0 ? (
-                           pendingRides.map(ride => (
-                               <div key={ride.id} className="flex items-center justify-between p-3 border-b">
-                                   <div>
-                                       <p className="font-mono text-sm">Ride #{ride.id.substring(0,6)}</p>
-                                       <p className="text-xs text-muted-foreground">{format(ride.createdAt.toDate(), 'PPP p')}</p>
-                                   </div>
-                                   <p className="font-bold">₣{ride.fare.toFixed(2)}</p>
-                                   <Button size="sm" onClick={() => handleApproveSettlement(ride)} disabled={isProcessing === ride.id}>
-                                        {isProcessing === ride.id ? 'Processing...' : 'Approve'}
-                                   </Button>
-                               </div>
-                           ))
-                        ) : <p className="text-center text-muted-foreground p-8">No pending settlements.</p>}
-                    </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="payouts">
-                 <Card>
-                    <CardHeader>
-                        <CardTitle>Pending Driver Payouts</CardTitle>
-                        <CardDescription>Review and dispatch payouts to drivers.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                         {pendingPayouts && pendingPayouts.length > 0 ? (
-                           pendingPayouts.map(payout => (
-                               <div key={payout.id} className="flex items-center justify-between p-3 border-b">
-                                   <div>
-                                       <p className="font-mono text-sm">Driver: {payout.driverId.substring(0,6)}</p>
-                                       <p className="text-xs text-muted-foreground">From Ride #{payout.rideId.substring(0,6)}</p>
-                                   </div>
-                                   <p className="font-bold">₣{payout.amount.toFixed(2)}</p>
-                                   <Button size="sm" disabled>Pay via MeSomb</Button>
-                               </div>
-                           ))
-                        ) : <p className="text-center text-muted-foreground p-8">No pending payouts.</p>}
-                    </CardContent>
-                </Card>
-            </TabsContent>
-            <TabsContent value="history">
-                 <Card>
-                    <CardHeader>
-                        <CardTitle>All Transactions</CardTitle>
-                        <CardDescription>A log of all financial movements in the system.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                          {transactions && transactions.length > 0 ? (
-                           transactions.map(tx => (
-                               <div key={tx.id} className="flex items-center justify-between p-3 border-b">
-                                   <div>
-                                       <p className="font-mono text-sm capitalize">{tx.type} / User: {tx.userId.substring(0,6)}</p>
-                                       <p className="text-xs text-muted-foreground">{format(tx.transactionDate.toDate(), 'PPP p')}</p>
-                                   </div>
-                                   <p className={`font-bold ${tx.type === 'debit' ? 'text-destructive' : 'text-green-500'}`}>
-                                     {tx.type === 'debit' ? '-' : '+'}₣{tx.amount.toFixed(2)}
-                                   </p>
-                                   <Badge>{tx.status}</Badge>
-                               </div>
-                           ))
-                        ) : <p className="text-center text-muted-foreground p-8">No transactions found.</p>}
-                    </CardContent>
-                </Card>
-            </TabsContent>
-        </Tabs>
+                <TabsContent value="topups">
+                    <Card className="border-none shadow-sm bg-card overflow-hidden">
+                        <CardHeader className="border-b border-border/10 pb-6">
+                            <CardTitle className="text-lg font-black uppercase tracking-tight">Pending Wallet Influx</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Manual verification required for mobile money top-ups</CardDescription>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            {mesombEvents && mesombEvents.filter(e => e.id !== '_init').length > 0 ? (
+                            <div className="flex flex-col">
+                                {mesombEvents.filter(e => e.id !== '_init').map(event => (
+                                    <div key={event.id} className="flex items-center justify-between p-5 border-b border-border/50 hover:bg-secondary/20 transition-colors last:border-b-0">
+                                        <div className="flex items-center gap-4">
+                                            <div className="size-10 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center border border-indigo-500/20">
+                                                <Wallet size={18} />
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <p className="font-mono text-[10px] font-black uppercase tracking-widest text-muted-foreground">User: #{event.uid.substring(0,8)}</p>
+                                                <p className="text-sm font-bold text-foreground mt-0.5">Ref: {event.serviceRef}</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-6">
+                                            <div className="text-right">
+                                                <p className="font-black text-primary text-lg leading-none">₣{event.amount.toLocaleString()}</p>
+                                                <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1">{formatDate(event.createdAt)}</p>
+                                            </div>
+                                            <Button size="sm" onClick={() => handleVerifyMesomb(event)} disabled={isProcessing === event.id} className="h-9 px-4 font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20">
+                                                    {isProcessing === event.id ? '...' : 'Clear'}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                            ) : <div className="p-16 text-center text-muted-foreground text-xs font-bold uppercase tracking-widest opacity-50">No pending top-ups</div>}
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                <TabsContent value="settlements">
+                    <Card className="border-none shadow-sm bg-card overflow-hidden">
+                        <CardHeader className="border-b border-border/10 pb-6">
+                            <CardTitle className="text-lg font-black uppercase tracking-tight">Pending Mobility Settlements</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Approve wallet debits for completed LyftGo sessions</CardDescription>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            {pendingRides && pendingRides.filter(r => r.id !== '_init').length > 0 ? (
+                            <div className="flex flex-col">
+                                {pendingRides.filter(r => r.id !== '_init').map(ride => (
+                                    <div key={ride.id} className="flex items-center justify-between p-5 border-b border-border/50 hover:bg-secondary/20 transition-colors last:border-b-0">
+                                        <div className="flex items-center gap-4">
+                                            <div className="size-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center border border-primary/20">
+                                                <Car size={18} />
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <p className="font-mono text-[10px] font-black uppercase tracking-widest text-muted-foreground">Session: #{ride.id.substring(0,8)}</p>
+                                                <p className="text-sm font-bold text-foreground mt-0.5">{formatDate(ride.createdAt)}</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-6">
+                                            <div className="text-right">
+                                                <p className="font-black text-primary text-lg leading-none">₣{ride.fare.toLocaleString()}</p>
+                                                <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Gross Fare</p>
+                                            </div>
+                                            <Button size="sm" onClick={() => handleApproveSettlement(ride)} disabled={isProcessing === ride.id} className="h-9 px-4 font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20">
+                                                    {isProcessing === ride.id ? '...' : 'Approve'}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                            ) : <div className="p-16 text-center text-muted-foreground text-xs font-bold uppercase tracking-widest opacity-50">All ride funds settled</div>}
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                <TabsContent value="payouts">
+                    <Card className="border-none shadow-sm bg-card overflow-hidden">
+                        <CardHeader className="border-b border-border/10 pb-6">
+                            <CardTitle className="text-lg font-black uppercase tracking-tight">Fleet Payout Disbursement</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Review and dispatch electronic payments to partners</CardDescription>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            {pendingPayouts && pendingPayouts.filter(p => p.id !== '_init').length > 0 ? (
+                            <div className="flex flex-col">
+                                {pendingPayouts.filter(p => p.id !== '_init').map(payout => (
+                                    <div key={payout.id} className="flex items-center justify-between p-5 border-b border-border/50 hover:bg-secondary/20 transition-colors last:border-b-0">
+                                        <div className="flex items-center gap-4">
+                                            <div className="size-10 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center border border-emerald-500/20">
+                                                <Banknote size={18} />
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <p className="font-mono text-[10px] font-black uppercase tracking-widest text-muted-foreground">Partner: #{payout.driverId.substring(0,8)}</p>
+                                                <p className="text-xs font-bold text-muted-foreground">Ref: Ride #{payout.rideId.substring(0,6)}</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-6">
+                                            <div className="text-right">
+                                                <p className="font-black text-green-500 text-lg leading-none">₣{payout.amount.toLocaleString()}</p>
+                                                <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Net Earnings</p>
+                                            </div>
+                                            <Button size="sm" variant="outline" className="h-9 px-4 font-black uppercase tracking-widest text-[10px] border-primary/20 text-primary hover:bg-primary/5">
+                                                Dispatch
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                            ) : <div className="p-16 text-center text-muted-foreground text-xs font-bold uppercase tracking-widest opacity-50">Payout queue is empty</div>}
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                <TabsContent value="history">
+                    <Card className="border-none shadow-sm bg-card overflow-hidden">
+                        <CardHeader className="border-b border-border/10 pb-6">
+                            <CardTitle className="text-lg font-black uppercase tracking-tight">Platform Audit Log</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Chronological history of all financial movements</CardDescription>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            {transactions && transactions.filter(t => t.id !== '_init').length > 0 ? (
+                            <div className="flex flex-col">
+                                {transactions.filter(t => t.id !== '_init').map(tx => (
+                                    <div key={tx.id} className="flex items-center justify-between p-5 border-b border-border/50 hover:bg-secondary/20 transition-colors last:border-b-0">
+                                        <div className="flex items-center gap-4">
+                                            <div className={cn("size-10 rounded-lg flex items-center justify-center border", tx.type === 'debit' ? "bg-red-500/10 text-red-500 border-red-500/20" : "bg-green-500/10 text-green-500 border-green-500/20")}>
+                                                <Receipt size={18} />
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <p className="font-black text-xs uppercase tracking-tight text-foreground">{tx.type} / User #{tx.userId.substring(0,8)}</p>
+                                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">{formatDate(tx.transactionDate)}</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-4">
+                                            <p className={`font-black text-lg ${tx.type === 'debit' ? 'text-foreground' : 'text-green-500'}`}>
+                                                {tx.type === 'debit' ? '-' : '+'}₣{tx.amount.toLocaleString()}
+                                            </p>
+                                            <Badge variant="outline" className="h-5 text-[8px] font-black uppercase tracking-tighter px-1.5 border-border/50">{tx.status}</Badge>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                            ) : <div className="p-16 text-center text-muted-foreground text-xs font-bold uppercase tracking-widest opacity-50">No historical transactions</div>}
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+            </Tabs>
+        </div>
     );
 }
 
 export default function TransactionsPage() {
     return (
-        <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
+        <div className="w-full flex flex-col">
             <SettlementDashboard />
         </div>
     );

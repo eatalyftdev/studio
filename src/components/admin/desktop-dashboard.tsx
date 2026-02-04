@@ -56,8 +56,8 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: string, value: string, detail: string, trend: 'up' | 'down', icon: React.ElementType, color: string }) => (
-    <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300 group bg-card">
-        <CardContent className="p-5">
+    <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300 group bg-card h-full">
+        <CardContent className="p-5 flex flex-col h-full justify-between">
             <div className="flex justify-between items-start mb-4">
                 <div className={cn("size-11 rounded-xl flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-110", color)}>
                     <Icon className="size-5" />
@@ -73,7 +73,7 @@ const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: s
                 )}
             </div>
             <div>
-                <h3 className="text-2xl font-black tracking-tight text-foreground">{value}</h3>
+                <h3 className="text-2xl md:text-3xl font-black tracking-tight text-foreground truncate">{value}</h3>
                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">{title}</p>
             </div>
             <p className="text-[9px] text-muted-foreground mt-4 flex items-center gap-1 uppercase tracking-tighter opacity-60">
@@ -146,9 +146,9 @@ export default function DesktopAdminDashboard() {
   }
 
   return (
-    <div className="w-full flex-1 space-y-6 lg:space-y-8 animate-in fade-in duration-700">
+    <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         <StatCard 
             title="Total Revenue" 
             value={`₣${totalRevenue.toLocaleString()}`} 
@@ -186,7 +186,7 @@ export default function DesktopAdminDashboard() {
       {/* Analytics & Activity Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Analytics Section */}
-        <Card className="lg:col-span-8 border-none shadow-sm flex flex-col bg-card">
+        <Card className="lg:col-span-8 border-none shadow-sm flex flex-col bg-card overflow-hidden">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8">
                 <div>
                     <CardTitle className="text-xl font-black">Transaction Analytics</CardTitle>
@@ -211,7 +211,7 @@ export default function DesktopAdminDashboard() {
                     </Button>
                 </div>
             </CardHeader>
-            <CardContent className="flex-1 w-full p-2 min-h-[350px]">
+            <CardContent className="flex-1 w-full p-2 min-h-[300px] lg:min-h-[350px]">
                 <ChartContainer config={chartConfig} className="w-full h-full">
                     <ResponsiveContainer width="100%" height="100%">
                         <AreaChart
@@ -270,7 +270,7 @@ export default function DesktopAdminDashboard() {
         </Card>
         
         {/* Activity Feed Section */}
-        <div className="lg:col-span-4 h-full">
+        <div className="lg:col-span-4 flex flex-col h-full">
             <ActivityFeed />
         </div>
       </div>
@@ -289,7 +289,7 @@ export default function DesktopAdminDashboard() {
                 </div>
             </div>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="p-0 overflow-x-auto">
             <DispatchPanel />
         </CardContent>
       </Card>

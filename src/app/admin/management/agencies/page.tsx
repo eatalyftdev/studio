@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -22,6 +21,7 @@ import { collection, doc, query, updateDoc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 type Agency = {
   id: string;
@@ -43,11 +43,11 @@ type UserProfile = {
 
 const ManagerDisplay = ({ managerId }: { managerId?: string }) => {
     const firestore = useFirestore();
-    const [name, setName] = React.useState('Unassigned');
+    const [manager, setManager] = React.useState<{ name: string; avatar: string } | null>(null);
 
     React.useEffect(() => {
         if (!firestore || !managerId) {
-            setName('Unassigned');
+            setManager(null);
             return;
         }
         const fetchManager = async () => {
@@ -55,18 +55,27 @@ const ManagerDisplay = ({ managerId }: { managerId?: string }) => {
             const userSnap = await getDoc(userRef);
             if (userSnap.exists()) {
                 const data = userSnap.data();
-                setName(`${data.firstName} ${data.lastName?.[0] || ''}.`);
+                setManager({
+                    name: `${data.firstName} ${data.lastName?.[0] || ''}.`,
+                    avatar: data.photoURL || ''
+                });
             } else {
-                setName('Unknown');
+                setManager({ name: 'Unknown', avatar: '' });
             }
         };
         fetchManager();
     }, [firestore, managerId]);
 
+    if (!managerId) return <span className="text-[10px] font-bold text-muted-foreground uppercase opacity-50">Unassigned</span>;
+    if (!manager) return <div className="h-4 w-20 bg-muted animate-pulse rounded"></div>;
+
     return (
         <div className="flex items-center gap-2">
-            <UserCheck size={14} className={managerId ? "text-primary" : "text-muted-foreground"} />
-            <span className="text-xs font-medium">{name}</span>
+            <Avatar className="h-6 w-6 border border-border/50">
+                <AvatarImage src={manager.avatar} />
+                <AvatarFallback className="text-[10px] font-black">{manager.name[0]}</AvatarFallback>
+            </Avatar>
+            <span className="text-xs font-bold text-foreground truncate max-w-[100px]">{manager.name}</span>
         </div>
     );
 };
@@ -94,7 +103,7 @@ const AssignManagerDialog = ({
             <p className="text-sm text-muted-foreground">Select a user to become the Sub-Agent (Manager) for <strong>{agency.name}</strong>.</p>
             {isLoading ? <LoadingSpinner /> : (
                 <Select onValueChange={setSelectedUser}>
-                    <SelectTrigger>
+                    <SelectTrigger className="h-12 rounded-xl">
                         <SelectValue placeholder="Choose a manager..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -106,9 +115,9 @@ const AssignManagerDialog = ({
                     </SelectContent>
                 </Select>
             )}
-            <DialogFooter>
-                <Button variant="outline" onClick={onClose}>Cancel</Button>
-                <Button onClick={handleConfirm} disabled={!selectedUser}>Assign Manager</Button>
+            <DialogFooter className="gap-2">
+                <Button variant="outline" onClick={onClose} className="rounded-xl h-12 font-bold uppercase tracking-widest text-xs">Cancel</Button>
+                <Button onClick={handleConfirm} disabled={!selectedUser} className="rounded-xl h-12 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">Assign Manager</Button>
             </DialogFooter>
         </div>
     );
@@ -143,7 +152,6 @@ export default function AgenciesManagementPage() {
             const agencyRef = doc(firestore, 'agencies', assigningAgency.id);
             const userRef = doc(firestore, 'users', userId);
             
-            // In a real app, you might also update user role to 'agency_manager'
             await updateDoc(agencyRef, { managerId: userId });
             await updateDoc(userRef, { role: 'agency_manager', managedAgencyId: assigningAgency.id });
             
@@ -157,28 +165,28 @@ export default function AgenciesManagementPage() {
     const getColumns = (): ColumnDef<Agency>[] => [
         {
             accessorKey: 'name',
-            header: 'Agency Name',
+            header: 'Agency Partner',
             cell: ({ row }) => (
                 <div className="flex items-center gap-3">
-                    <div className="size-8 rounded bg-primary/10 flex items-center justify-center text-primary">
+                    <div className="size-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary shadow-sm border border-primary/5">
                         <Building size={16} />
                     </div>
                     <div className="flex flex-col">
-                        <span className="font-bold text-sm">{row.original.name}</span>
-                        <span className="text-[10px] text-muted-foreground uppercase">{row.original.fleetSize} Buses</span>
+                        <span className="font-bold text-sm text-foreground">{row.original.name}</span>
+                        <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">{row.original.fleetSize} Verified Buses</span>
                     </div>
                 </div>
             )
         },
         {
             accessorKey: 'isVerified',
-            header: 'Trust',
+            header: 'Trust Score',
             cell: ({ row }) => row.original.isVerified ? (
-                <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20 gap-1">
+                <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20 gap-1 h-5 text-[9px] font-black uppercase px-2">
                     <ShieldCheck size={10} /> Verified
                 </Badge>
             ) : (
-                <Badge variant="outline" className="opacity-50">Unverified</Badge>
+                <Badge variant="outline" className="opacity-50 h-5 text-[9px] font-black uppercase px-2">Unverified</Badge>
             )
         },
         {
@@ -192,7 +200,7 @@ export default function AgenciesManagementPage() {
             cell: ({ row }) => {
                 const status = row.original.status || 'pending';
                 const variant = status === 'active' ? 'default' : (status === 'suspended' ? 'destructive' : 'secondary');
-                return <Badge variant={variant} className="capitalize">{status}</Badge>;
+                return <Badge variant={variant} className="capitalize h-5 text-[9px] font-black px-2 tracking-tighter">{status}</Badge>;
             },
         },
         {
@@ -200,24 +208,26 @@ export default function AgenciesManagementPage() {
             cell: ({ row }) => {
                 const agency = row.original;
                 return (
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem onSelect={() => toggleVerification(agency)}>
-                                {agency.isVerified ? 'Revoke Verification' : 'Verify Agency'}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setAssigningAgency(agency)}>
-                                Assign Sub-Agent
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-destructive">Suspend Agency</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    <div className="flex justify-end">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-secondary rounded-full">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-52 rounded-xl">
+                                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Partner Actions</DropdownMenuLabel>
+                                <DropdownMenuItem onSelect={() => toggleVerification(agency)}>
+                                    {agency.isVerified ? 'Revoke Verification' : 'Verify Agency'}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setAssigningAgency(agency)}>
+                                    Assign Sub-Agent
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem className="text-destructive font-bold">Suspend Operations</DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 );
             },
         },
@@ -227,33 +237,38 @@ export default function AgenciesManagementPage() {
     const filteredAgencies = agencies?.filter(a => a.id !== '_init') || [];
 
     return (
-        <div className="flex-1 space-y-4">
-            <Card className="border-none shadow-sm bg-card">
-                <CardHeader className="pb-4">
-                    <div className="flex items-center gap-3 mb-2">
+        <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
+            <Card className="border-none shadow-sm bg-card overflow-hidden">
+                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
                         <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
                             <Building size={20} />
                         </div>
                         <div>
-                            <CardTitle className="text-2xl font-black uppercase tracking-tight">Agency Fleet</CardTitle>
-                            <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Bus Transport Partners & Hub Managers</CardDescription>
+                            <CardTitle className="text-xl font-black uppercase tracking-tight">Agency Network</CardTitle>
+                            <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Bus Transport Partners & Fleet Managers</CardDescription>
                         </div>
                     </div>
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm" className="h-9 rounded-lg font-bold text-xs uppercase tracking-widest shadow-sm">
+                            <Users className="size-3 mr-2" /> Global Roster
+                        </Button>
+                    </div>
                 </CardHeader>
-                <CardContent>
-                    {isLoading ? <LoadingSpinner /> : (
-                        <DataTable columns={columns} data={filteredAgencies} filterColumn="name" />
+                <CardContent className="p-0">
+                    {isLoading ? <div className="p-12"><LoadingSpinner /></div> : (
+                        <div className="overflow-x-auto">
+                            <DataTable columns={columns} data={filteredAgencies} filterColumn="name" />
+                        </div>
                     )}
                 </CardContent>
             </Card>
 
             <Dialog open={!!assigningAgency} onOpenChange={(open) => !open && setAssigningAgency(null)}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Assign Panel Manager</DialogTitle>
-                        <DialogDescription>
-                            Assign a user to manage the operations for {assigningAgency?.name}.
-                        </DialogDescription>
+                <DialogContent className="max-w-md rounded-2xl p-6">
+                    <DialogHeader className="mb-4">
+                        <DialogTitle className="font-black text-xl uppercase tracking-tighter text-foreground">Assign Fleet Manager</DialogTitle>
+                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Delegating operational control</DialogDescription>
                     </DialogHeader>
                     {assigningAgency && (
                         <AssignManagerDialog 

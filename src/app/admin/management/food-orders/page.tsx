@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Clock, ShoppingBag, ShoppingCart, Receipt } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Clock, ShoppingBag, ShoppingCart, Receipt, Utensils, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -21,6 +21,7 @@ import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, collectionGroup, query, orderBy, doc, getDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 type FoodOrder = {
   id: string;
@@ -32,26 +33,39 @@ type FoodOrder = {
   items?: { name: string; quantity: number; price: number }[];
 };
 
-const NameDisplay = ({ id, collectionName }: { id: string, collectionName: string }) => {
+const ProfileDisplay = ({ id, collectionName }: { id: string, collectionName: string }) => {
     const firestore = useFirestore();
-    const [name, setName] = React.useState('Loading...');
+    const [profile, setProfile] = React.useState<{ name: string; avatar: string } | null>(null);
 
     React.useEffect(() => {
         if (!firestore || !id) return;
-        const fetchName = async () => {
+        const fetchProfile = async () => {
             const ref = doc(firestore, collectionName, id);
             const snap = await getDoc(ref);
             if (snap.exists()) {
                 const data = snap.data();
-                setName(data.firstName ? `${data.firstName} ${data.lastName?.[0] || ''}.` : (data.name || 'Unknown'));
+                setProfile({
+                    name: data.firstName ? `${data.firstName} ${data.lastName?.[0] || ''}.` : (data.name || 'Vendor'),
+                    avatar: data.photoURL || data.photoUrl || ''
+                });
             } else {
-                setName('Not Found');
+                setProfile({ name: 'N/A', avatar: '' });
             }
         };
-        fetchName();
+        fetchProfile();
     }, [firestore, id, collectionName]);
 
-    return <span>{name}</span>;
+    if (!profile) return <div className="h-4 w-24 bg-muted animate-pulse rounded"></div>;
+
+    return (
+        <div className="flex items-center gap-2">
+            <Avatar className="h-6 w-6 border border-border/50">
+                <AvatarImage src={profile.avatar} />
+                <AvatarFallback className="text-[10px] font-black">{profile.name[0]}</AvatarFallback>
+            </Avatar>
+            <span className="text-xs font-bold text-foreground truncate max-w-[100px]">{profile.name}</span>
+        </div>
+    );
 }
 
 const getColumns = (
@@ -61,17 +75,17 @@ const getColumns = (
   {
     accessorKey: 'id',
     header: 'Order ID',
-    cell: ({ row }) => <span className="font-mono text-xs uppercase">#{row.original.id.substring(0, 8)}</span>
+    cell: ({ row }) => <span className="font-mono text-[10px] font-black uppercase text-muted-foreground">#{row.original.id.substring(0, 8)}</span>
   },
   {
     accessorKey: 'userId',
     header: 'Customer',
-    cell: ({ row }) => <NameDisplay id={row.original.userId} collectionName="users" />
+    cell: ({ row }) => <ProfileDisplay id={row.original.userId} collectionName="users" />
   },
   {
     accessorKey: 'vendorId',
-    header: 'Vendor',
-    cell: ({ row }) => <NameDisplay id={row.original.vendorId} collectionName="vendors" />
+    header: 'Restaurant',
+    cell: ({ row }) => <ProfileDisplay id={row.original.vendorId} collectionName="vendors" />
   },
   {
     accessorKey: 'orderDate',
@@ -80,7 +94,7 @@ const getColumns = (
         const { orderDate } = row.original;
         if (!orderDate) return 'N/A';
         const date = orderDate.toDate ? orderDate.toDate() : (orderDate.seconds ? new Date(orderDate.seconds * 1000) : new Date(orderDate));
-        return format(date, 'MMM d, p');
+        return <span className="text-[10px] font-bold text-muted-foreground uppercase whitespace-nowrap">{format(date, 'MMM d, p')}</span>;
     }
   },
    {
@@ -89,44 +103,46 @@ const getColumns = (
     cell: ({ row }) => {
         const status = row.original.status;
         const variant = status === 'delivered' ? 'default' : (status === 'cancelled' ? 'destructive' : 'secondary');
-        return <Badge variant={variant} className="capitalize">{status.replace('_', ' ')}</Badge>
+        return <Badge variant={variant} className="capitalize h-5 text-[9px] font-black px-2 tracking-tighter">{status.replace('_', ' ')}</Badge>
     },
   },
    {
     accessorKey: 'totalAmount',
     header: ({ column }) => (
         <div className="text-right">
-             <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-                Amount <ArrowUpDown className="ml-2 h-4 w-4" />
+             <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} className="text-[10px] font-bold uppercase tracking-widest">
+                Amount <ArrowUpDown className="ml-2 h-3 w-3" />
             </Button>
         </div>
     ),
-    cell: ({ row }) => <div className="text-right font-bold text-primary">₣{row.original.totalAmount.toFixed(2)}</div>
+    cell: ({ row }) => <div className="text-right font-black text-primary">₣{row.original.totalAmount.toLocaleString()}</div>
   },
   {
     id: 'actions',
     cell: ({ row }) => {
       const order = row.original;
       return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => handleViewInvoice(order)}>
-              <Receipt className="mr-2 h-4 w-4" /> View Invoice
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground">Update Status</DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'preparing')}>Mark Preparing</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'delivered')}>Mark Delivered</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'cancelled')} className="text-destructive">Cancel Order</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex justify-end">
+            <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-secondary rounded-full">
+                <span className="sr-only">Open menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52 rounded-xl">
+                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Kitchen Context</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => handleViewInvoice(order)}>
+                <Receipt className="mr-2 h-4 w-4" /> View Invoice
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-[9px] uppercase font-bold text-muted-foreground">Manual Override</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'preparing')}>Set Preparing</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'delivered')} className="text-green-500">Force Delivered</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'cancelled')} className="text-destructive">Void Order</DropdownMenuItem>
+            </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
       );
     },
   },
@@ -152,7 +168,7 @@ export default function FoodOrdersManagementPage() {
         const orderRef = doc(firestore, 'vendors', order.vendorId, 'food_orders', orderId);
         try {
             await updateDoc(orderRef, { status });
-            toast({ title: "Order Updated", description: `Status changed to ${status}.` });
+            toast({ title: "Kitchen Updated", description: `Order status changed to ${status}.` });
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Update Failed", description: error.message });
         }
@@ -185,7 +201,7 @@ export default function FoodOrdersManagementPage() {
                 phone: userData?.phoneNumber,
             },
             provider: {
-                name: 'Eatz',
+                name: 'Eatz Culinary Partner',
                 details: vendorData?.name || 'Restaurant Partner',
             },
             items: order.items?.map(i => ({
@@ -193,13 +209,13 @@ export default function FoodOrdersManagementPage() {
                 quantity: i.quantity,
                 price: i.price || (order.totalAmount / (order.items?.length || 1)),
             })) || [
-                { description: 'Culinary Service Order', quantity: 1, price: order.totalAmount * 0.9 }
+                { description: 'Integrated Culinary Service', quantity: 1, price: order.totalAmount * 0.9 }
             ],
             subtotal: order.totalAmount * 0.9,
             tax: order.totalAmount * 0.05,
             fees: order.totalAmount * 0.05,
             total: order.totalAmount,
-            notes: `Official Eatz Receipt. Your meal was prepared by ${vendorData?.name || 'a verified partner'}. Quality ensured.`,
+            notes: `Official Eatz culinary receipt. Prepared with care by ${vendorData?.name || 'a verified partner'}. This order is subject to Eatalyft food quality standards.`,
         };
 
         setSelectedInvoice(invoiceData);
@@ -209,23 +225,30 @@ export default function FoodOrdersManagementPage() {
     const filteredOrders = orders?.filter(p => p.id !== '_init') || [];
 
   return (
-    <div className="flex-1 space-y-4">
-        <Card className="border-none shadow-sm bg-card">
-            <CardHeader className="pb-4">
-                <div className="flex items-center gap-3 mb-2">
+    <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
+        <Card className="border-none shadow-sm bg-card overflow-hidden">
+            <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
                     <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
                         <ShoppingCart size={20} />
                     </div>
                     <div>
-                        <CardTitle className="text-2xl font-black uppercase tracking-tight">Food Orders</CardTitle>
-                        <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Cross-vendor kitchen monitoring</CardDescription>
+                        <CardTitle className="text-xl font-black uppercase tracking-tight">Culinary Audit</CardTitle>
+                        <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Real-time monitoring of all Eatz orders</CardDescription>
                     </div>
                 </div>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" className="h-9 rounded-lg font-bold text-xs uppercase tracking-widest">
+                        <Utensils className="size-3 mr-2" /> Live Kitchens
+                    </Button>
+                </div>
             </CardHeader>
-            <CardContent>
-            {isLoading ? <LoadingSpinner /> : (
-                <DataTable columns={columns} data={filteredOrders} filterColumn="id" />
-            )}
+            <CardContent className="p-0">
+                {isLoading ? <div className="p-12"><LoadingSpinner /></div> : (
+                    <div className="overflow-x-auto">
+                        <DataTable columns={columns} data={filteredOrders} filterColumn="id" />
+                    </div>
+                )}
             </CardContent>
         </Card>
 
