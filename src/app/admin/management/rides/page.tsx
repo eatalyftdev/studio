@@ -206,7 +206,7 @@ export default function RidesPage() {
                     <CardTitle>Ride History</CardTitle>
                     <CardDescription>View, search, and manage all rides across the platform.</CardDescription>
                 </div>
-            </header>
+            </CardHeader>
             <CardContent>
             {isLoading ? <LoadingSpinner /> : (
                 <DataTable columns={columns} data={filteredRides} filterColumn="id" />
