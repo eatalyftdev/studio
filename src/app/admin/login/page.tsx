@@ -17,6 +17,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { AuthForm } from '@/components/auth-form';
 import { Mail, Lock, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import Link from 'next/link';
 
 const formSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email.' }),
@@ -120,6 +121,7 @@ export default function AdminLoginPage() {
             <FormItem>
               <div className="flex justify-between items-center ml-1">
                 <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Master Key</FormLabel>
+                <Link href="/forgot-password" title="Recover Access" className="text-xs text-primary font-bold hover:underline">Forgot?</Link>
               </div>
               <FormControl>
                  <div className="relative group">

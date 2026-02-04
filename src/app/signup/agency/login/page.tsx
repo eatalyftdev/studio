@@ -94,7 +94,7 @@ export default function AgencyLoginPage() {
             <FormItem>
               <div className="flex justify-between items-center ml-1">
                 <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Password</FormLabel>
-                <Link href="#" className="text-xs text-primary font-bold hover:underline">Forgot?</Link>
+                <Link href="/forgot-password" title="Recover Password" className="text-xs text-primary font-bold hover:underline">Forgot?</Link>
               </div>
               <FormControl>
                  <div className="relative group">
