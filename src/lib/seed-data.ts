@@ -106,6 +106,7 @@ export const usersData = [{ id: "_init" }];
 export const driversData = [{ id: "_init" }];
 export const agentsData = [{ id: "_init" }];
 export const vendorsData = [{ id: "_init" }];
+export const agenciesData = [{ id: "_init" }];
 export const handymenData = [{ id: "_init" }];
 export const busBookingsData = [{ id: "_init" }];
 export const hotelsData = [{ id: "_init" }];

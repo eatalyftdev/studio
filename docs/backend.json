@@ -31,6 +31,24 @@
         "email"
       ]
     },
+    "Agency": {
+      "title": "Agency",
+      "description": "Represents a bus transport agency partner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phoneNumber": { "type": "string" },
+        "address": { "type": "string" },
+        "isVerified": { "type": "boolean" },
+        "managerId": { "type": "string", "description": "UID of the sub-agent managing this agency." },
+        "status": { "type": "string", "enum": ["active", "pending", "suspended"] },
+        "fleetSize": { "type": "number" },
+        "logoUrl": { "type": "string", "format": "uri" }
+      },
+      "required": ["id", "name", "email", "status"]
+    },
     "Driver": {
       "title": "Driver",
       "description": "Represents a driver for ride-hailing services.",
@@ -1238,6 +1256,12 @@
         "$ref": "#/entities/User"
       },
       "description": "Stores individual user profiles."
+    },
+    "/agencies/{agencyId}": {
+      "schema": {
+        "$ref": "#/entities/Agency"
+      },
+      "description": "Stores bus transport agency profiles."
     },
     "/users/{userId}/transactions/{transactionId}": {
       "schema": {

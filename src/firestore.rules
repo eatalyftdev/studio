@@ -58,6 +58,11 @@ service cloud.firestore {
       allow delete: if isOwner(userId) || isAdmin();
     }
     
+    match /agencies/{agencyId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
     match /drivers/{driverId} {
       allow read: if true; // Publicly readable for matching
       allow update: if isOwner(driverId) || isAdmin();
@@ -171,5 +176,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
