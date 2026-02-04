@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -6,7 +5,7 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Wrench, Sparkles, Ticket, Building, BedDouble, Mail, UserCog, Search, Bell, Moon, Sun, ChevronDown } from 'lucide-react';
+import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -29,17 +28,15 @@ const AdminSidebar = () => {
           { href: '/admin/management/drivers', label: 'Drivers', icon: Car },
           { href: '/admin/management/rides', label: 'Rides', icon: Car },
           { href: '/admin/management/vendors', label: 'Vendors', icon: Utensils },
-          { href: '/admin/management/delivery-agents', label: 'Delivery Agents', icon: Truck },
-          { href: '/admin/management/orders', label: 'Orders', icon: Package },
+          { href: '/admin/management/delivery-agents', label: 'Agents', icon: Truck },
           { href: '/admin/management/parcels', label: 'Parcels', icon: Send },
         ],
       },
       {
         group: 'Platform',
         items: [
-          { href: '/admin/management/admins', label: 'Admins', icon: UserCog },
           { href: '/admin/management/transactions', label: 'Settlements', icon: DollarSign },
-          { href: '/admin/settings/seo', label: 'SEO Settings', icon: Shield },
+          { href: '/admin/settings/seo', label: 'SEO Config', icon: Shield },
           { href: '/admin/settings/system', label: 'System', icon: Settings },
         ],
       },
@@ -52,7 +49,7 @@ const AdminSidebar = () => {
             <div className="size-10 bg-primary rounded-lg flex items-center justify-center shadow-lg shadow-primary/20">
                 <span className="text-2xl font-black italic text-white">E</span>
             </div>
-            <span className="text-xl font-black tracking-tighter group-data-[collapsible=icon]:hidden text-white">EATALYFT</span>
+            <span className="text-xl font-black tracking-tighter group-data-[collapsible=icon]:hidden text-white uppercase">EATALYFT</span>
           </Link>
         </SidebarHeader>
         <SidebarContent className="px-4">
@@ -66,7 +63,7 @@ const AdminSidebar = () => {
                         isActive={pathname === menu.href} 
                         tooltip={menu.label}
                         className={cn(
-                            "h-11 rounded-lg px-4 font-medium transition-all",
+                            "h-11 rounded-lg px-4 font-medium transition-all mb-1",
                             pathname === menu.href ? "bg-[#333a48] text-white" : "text-[#8a99af] hover:bg-[#333a48] hover:text-white"
                         )}
                       >
@@ -103,9 +100,9 @@ const AdminSidebar = () => {
         </SidebarContent>
         <SidebarFooter className="p-4">
              <div className="rounded-xl bg-[#333a48] p-4 group-data-[collapsible=icon]:hidden">
-                <p className="text-xs font-bold text-white mb-1">Eatalyft Pro</p>
+                <p className="text-xs font-bold text-white mb-1">Eatalyft Horizon</p>
                 <p className="text-[10px] text-[#8a99af] mb-3">One App, Infinite Moves.</p>
-                <Button size="sm" variant="secondary" className="w-full text-[10px] font-bold h-8">UPGRADE</Button>
+                <Button size="sm" variant="secondary" className="w-full text-[10px] font-bold h-8 bg-primary hover:bg-primary/90 text-white border-none">SUPPORT</Button>
              </div>
         </SidebarFooter>
       </Sidebar>
@@ -147,7 +144,7 @@ const AdminTopHeader = () => {
                 <SidebarTrigger className="md:hidden" />
                 <div className="hidden md:flex items-center gap-2 max-w-md w-full relative">
                     <Search className="absolute left-3 size-4 text-muted-foreground" />
-                    <Input className="w-full bg-secondary/50 border-none pl-10 rounded-full h-10 text-sm focus-visible:ring-primary/20" placeholder="Search for everything..." />
+                    <Input className="w-full bg-secondary/50 border-none pl-10 rounded-full h-10 text-sm focus-visible:ring-primary/20" placeholder="Type to search..." />
                 </div>
             </div>
 
@@ -164,7 +161,7 @@ const AdminTopHeader = () => {
 
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <button className="flex items-center gap-3 group">
+                        <button className="flex items-center gap-3 group outline-none">
                             <div className="flex flex-col items-end hidden md:flex">
                                 <span className="text-sm font-bold leading-none">{user?.displayName || 'Admin'}</span>
                                 <span className="text-[10px] font-medium text-muted-foreground uppercase mt-1">Super Admin</span>

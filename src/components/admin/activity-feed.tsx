@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { User as UserIcon, Car, Utensils, Receipt, UserPlus, AlertTriangle, Truck, Clock } from 'lucide-react';
+import { Receipt, UserPlus, AlertTriangle, Truck, Clock } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { Badge } from '../ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,6 @@ type Activity = {
     user: string;
     description: string;
     timestamp: Date;
-    amount?: number;
     icon: React.ElementType;
     status: string;
     statusColor: string;
@@ -23,14 +22,14 @@ type Activity = {
 
 export default function ActivityFeed() {
     const activities: Activity[] = [
-        { id: '1', type: 'Ride #4092', user: 'Alex M.', description: 'Completed a cross-city trip.', timestamp: new Date(Date.now() - 1000 * 60 * 15), amount: 4500, icon: Receipt, status: 'Success', statusColor: 'text-green-500', bgColor: 'bg-green-500/10' },
+        { id: '1', type: 'Ride #4092', user: 'Alex M.', description: 'Completed a cross-city trip.', timestamp: new Date(Date.now() - 1000 * 60 * 15), icon: Receipt, status: 'Success', statusColor: 'text-green-500', bgColor: 'bg-green-500/10' },
         { id: '2', type: 'Account', user: 'Sarah J.', description: 'New verified agent joined.', timestamp: new Date(Date.now() - 1000 * 60 * 45), icon: UserPlus, status: 'Verified', statusColor: 'text-blue-500', bgColor: 'bg-blue-500/10' },
         { id: '3', type: 'System', user: 'Order #8821', description: 'Payment gateway timeout.', timestamp: new Date(Date.now() - 1000 * 60 * 120), icon: AlertTriangle, status: 'Warning', statusColor: 'text-primary', bgColor: 'bg-primary/10' },
         { id: '4', type: 'Fleet', user: 'Logistics', description: 'Peak demand in Douala.', timestamp: new Date(Date.now() - 1000 * 60 * 300), icon: Truck, status: 'Alert', statusColor: 'text-orange-500', bgColor: 'bg-orange-500/10' },
     ];
 
     return (
-        <Card className="col-span-1 lg:col-span-3 border-none shadow-sm h-full overflow-hidden">
+        <Card className="col-span-1 lg:col-span-3 border-none shadow-sm h-full overflow-hidden bg-card">
           <CardHeader className="pb-4">
             <CardTitle className="text-xl font-black">Real-time Activity</CardTitle>
             <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">

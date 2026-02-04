@@ -1,4 +1,3 @@
-
 'use client';
 
 import React from 'react';
@@ -15,8 +14,14 @@ export default function AdminDashboardPage() {
 
   if (!isAdmin) {
     return (
-        <div className="flex h-screen items-center justify-center">
-            <p>You do not have permission to view this page.</p>
+        <div className="flex h-[calc(100vh-80px)] items-center justify-center p-4">
+            <div className="text-center space-y-4">
+                <div className="size-16 bg-destructive/10 rounded-full flex items-center justify-center mx-auto text-destructive">
+                    <span className="material-symbols-outlined text-3xl">shield_person</span>
+                </div>
+                <h2 className="text-2xl font-bold">Unauthorized Access</h2>
+                <p className="text-muted-foreground max-w-xs">You do not have permission to view the Eatalyft administration deck.</p>
+            </div>
         </div>
     );
   }

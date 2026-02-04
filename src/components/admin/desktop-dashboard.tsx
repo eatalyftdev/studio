@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -39,14 +38,14 @@ type Ride = {
   id: string;
   fare: number;
   status: string;
-  createdAt: { toDate: () => Date };
+  createdAt: any;
 };
 
 type Order = {
   id: string;
   totalAmount: number;
   status: string;
-  orderDate: { toDate: () => Date };
+  orderDate: any;
 };
 
 const chartConfig = {
@@ -57,7 +56,7 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: string, value: string, detail: string, trend: 'up' | 'down', icon: React.ElementType, color: string }) => (
-    <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300 group">
+    <Card className="border-none shadow-sm hover:shadow-md transition-all duration-300 group bg-card">
         <CardContent className="p-6">
             <div className="flex justify-between items-start mb-4">
                 <div className={cn("size-12 rounded-full flex items-center justify-center text-white shadow-lg transition-transform group-hover:scale-110", color)}>
@@ -112,15 +111,20 @@ export default function DesktopAdminDashboard() {
   
   const analyticsChartData = useMemo(() => {
      const combinedTransactions = [
-        ...(completedRides || []).map(r => ({ date: r.createdAt?.toDate ? r.createdAt.toDate() : new Date(r.createdAt as any), amount: r.fare })),
-        ...(deliveredOrders || []).map(o => ({ date: o.orderDate?.toDate ? o.orderDate.toDate() : new Date(o.orderDate as any), amount: o.totalAmount })),
+        ...(completedRides || []).map(r => ({ 
+            date: r.createdAt?.toDate ? r.createdAt.toDate() : (r.createdAt?.seconds ? new Date(r.createdAt.seconds * 1000) : new Date()), 
+            amount: r.fare 
+        })),
+        ...(deliveredOrders || []).map(o => ({ 
+            date: o.orderDate?.toDate ? o.orderDate.toDate() : (o.orderDate?.seconds ? new Date(o.orderDate.seconds * 1000) : new Date()), 
+            amount: o.totalAmount 
+        })),
      ].filter(t => t.date && !isNaN(t.date.getTime()) && t.amount > 0);
 
      const salesByDay: { [key: string]: number } = {};
-     const daysToShow = analyticsTimespan === 'daily' ? 7 : 28;
      
      combinedTransactions.forEach(tx => {
-         if (tx.date >= subDays(new Date(), daysToShow - 1)) {
+         if (tx.date >= subDays(new Date(), 7)) {
              const dayKey = format(tx.date, 'eee');
              salesByDay[dayKey] = (salesByDay[dayKey] || 0) + tx.amount;
          }
@@ -131,7 +135,7 @@ export default function DesktopAdminDashboard() {
         const day = format(date, 'eee');
         return { day, sales: salesByDay[day] || 0 };
     });
-  }, [analyticsTimespan, completedRides, deliveredOrders]);
+  }, [completedRides, deliveredOrders]);
 
   if (isAdminLoading || usersLoading || ridesLoading || ordersLoading || vendorsLoading) {
       return <LoadingSpinner />;
@@ -182,7 +186,7 @@ export default function DesktopAdminDashboard() {
       {/* Analytics & Activity Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Analytics Section */}
-        <Card className="lg:col-span-8 border-none shadow-sm flex flex-col">
+        <Card className="lg:col-span-8 border-none shadow-sm flex flex-col bg-card">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8">
                 <div>
                     <CardTitle className="text-xl font-black">Transaction Analytics</CardTitle>
@@ -272,7 +276,7 @@ export default function DesktopAdminDashboard() {
       </div>
 
       {/* Dispatch Monitoring */}
-       <Card className="border-none shadow-sm overflow-hidden">
+       <Card className="border-none shadow-sm overflow-hidden bg-card">
         <CardHeader className="bg-secondary/30 border-b border-border/10">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
