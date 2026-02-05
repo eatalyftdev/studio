@@ -227,30 +227,30 @@ export default function DispatchPanel() {
   return (
     <>
     <div className="grid grid-cols-1 lg:grid-cols-3">
-        <div className="lg:col-span-1 border-r border-border/50 bg-secondary/5 h-full min-h-[600px] flex flex-col">
+        <div className="lg:col-span-1 border-r border-border/50 bg-secondary/5 h-full min-h-[500px] flex flex-col">
              <Tabs defaultValue="activity" className="w-full flex-1 flex flex-col">
-                <TabsList className="grid w-full grid-cols-2 rounded-none bg-secondary/20 h-14 border-b border-border/50 shrink-0">
+                <TabsList className="grid w-full grid-cols-2 rounded-none bg-secondary/20 h-12 border-b border-border/50 shrink-0">
                     <TabsTrigger value="activity" className="font-bold text-[10px] uppercase tracking-[0.2em] data-[state=active]:bg-background">Live Activity</TabsTrigger>
                     <TabsTrigger value="tracking" className="font-bold text-[10px] uppercase tracking-[0.2em] data-[state=active]:bg-background">Fleet Tracking</TabsTrigger>
                 </TabsList>
                 
                 <TabsContent value="activity" className="m-0 flex-1 flex flex-col overflow-hidden">
                      <Tabs defaultValue="parcels" className="w-full flex-1 flex flex-col">
-                        <TabsList className="grid w-full grid-cols-4 rounded-none bg-background h-12 border-b border-border/50 shrink-0">
-                            <TabsTrigger value="rides" className="hover:text-primary transition-colors"><Car size={16}/></TabsTrigger>
-                            <TabsTrigger value="orders" className="hover:text-primary transition-colors"><Utensils size={16}/></TabsTrigger>
+                        <TabsList className="grid w-full grid-cols-4 rounded-none bg-background h-10 border-b border-border/50 shrink-0">
+                            <TabsTrigger value="rides" className="hover:text-primary transition-colors"><Car size={14}/></TabsTrigger>
+                            <TabsTrigger value="orders" className="hover:text-primary transition-colors"><Utensils size={14}/></TabsTrigger>
                             <TabsTrigger value="parcels" className="relative hover:text-primary transition-colors">
-                                <Package size={16}/>
-                                {activeParcels && activeParcels.filter(p => p.status === 'requested').length > 0 && <span className="absolute top-2 right-2 flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span></span>}
+                                <Package size={14}/>
+                                {activeParcels && activeParcels.filter(p => p.status === 'requested').length > 0 && <span className="absolute top-1.5 right-1.5 flex h-1.5 w-1.5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span><span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-primary"></span></span>}
                             </TabsTrigger>
-                            <TabsTrigger value="jobs" className="hover:text-primary transition-colors"><Wrench size={16}/></TabsTrigger>
+                            <TabsTrigger value="jobs" className="hover:text-primary transition-colors"><Wrench size={14}/></TabsTrigger>
                         </TabsList>
                         <div className="flex-1 overflow-y-auto no-scrollbar">
                             <TabsContent value="rides" className="m-0">
-                                <p className="text-center text-muted-foreground text-[10px] py-20 font-black uppercase tracking-[0.3em] opacity-30">No active mobility</p>
+                                <p className="text-center text-muted-foreground text-[9px] py-16 font-black uppercase tracking-[0.3em] opacity-30">No active mobility</p>
                             </TabsContent>
                             <TabsContent value="orders" className="m-0">
-                                <p className="text-center text-muted-foreground text-[10px] py-20 font-black uppercase tracking-[0.3em] opacity-30">No active culinary</p>
+                                <p className="text-center text-muted-foreground text-[9px] py-16 font-black uppercase tracking-[0.3em] opacity-30">No active culinary</p>
                             </TabsContent>
                             <TabsContent value="parcels" className="m-0">
                                 {activeParcels && activeParcels.length > 0 ? (
@@ -258,11 +258,11 @@ export default function DispatchPanel() {
                                         <ParcelActivityItem key={parcel.id} parcel={parcel} onAssignClick={handleAssignClick} />
                                     ))
                                 ) : (
-                                    <p className="text-center text-muted-foreground text-[10px] py-20 font-black uppercase tracking-[0.3em] opacity-30">No active logistics</p>
+                                    <p className="text-center text-muted-foreground text-[9px] py-16 font-black uppercase tracking-[0.3em] opacity-30">No active logistics</p>
                                 )}
                             </TabsContent>
                             <TabsContent value="jobs" className="m-0">
-                                <p className="text-center text-muted-foreground text-[10px] py-20 font-black uppercase tracking-[0.3em] opacity-30">No active services</p>
+                                <p className="text-center text-muted-foreground text-[9px] py-16 font-black uppercase tracking-[0.3em] opacity-30">No active services</p>
                             </TabsContent>
                         </div>
                     </Tabs>
@@ -270,13 +270,13 @@ export default function DispatchPanel() {
 
                 <TabsContent value="tracking" className="m-0 flex-1 flex flex-col overflow-hidden">
                     <Tabs defaultValue="online" className="w-full flex-1 flex flex-col">
-                        <TabsList className="grid w-full grid-cols-2 rounded-none bg-background h-12 border-b border-border/50 shrink-0">
-                            <TabsTrigger value="online" className="font-bold text-[9px] uppercase tracking-widest gap-2">
-                                <span className="size-1.5 rounded-full bg-green-500 animate-pulse"></span>
+                        <TabsList className="grid w-full grid-cols-2 rounded-none bg-background h-10 border-b border-border/50 shrink-0">
+                            <TabsTrigger value="online" className="font-bold text-[8px] uppercase tracking-widest gap-2">
+                                <span className="size-1 rounded-full bg-green-500 animate-pulse"></span>
                                 Online ({onlinePartners.length})
                             </TabsTrigger>
-                            <TabsTrigger value="offline" className="font-bold text-[9px] uppercase tracking-widest gap-2">
-                                <span className="size-1.5 rounded-full bg-slate-400"></span>
+                            <TabsTrigger value="offline" className="font-bold text-[8px] uppercase tracking-widest gap-2">
+                                <span className="size-1 rounded-full bg-slate-400"></span>
                                 Offline ({offlinePartners.length})
                             </TabsTrigger>
                         </TabsList>
@@ -286,8 +286,8 @@ export default function DispatchPanel() {
                                     onlinePartners.map(partner => <PartnerTrackItem key={partner.id} partner={partner} />)
                                 ) : (
                                     <div className="p-12 text-center flex flex-col items-center gap-4 opacity-30 grayscale">
-                                        <WifiOff size={32} />
-                                        <p className="text-[10px] font-black uppercase tracking-[0.3em]">No Pilots Online</p>
+                                        <WifiOff size={24} />
+                                        <p className="text-[9px] font-black uppercase tracking-[0.3em]">No Pilots Online</p>
                                     </div>
                                 )}
                             </TabsContent>
@@ -295,7 +295,7 @@ export default function DispatchPanel() {
                                  {offlinePartners.length > 0 ? (
                                     offlinePartners.map(partner => <PartnerTrackItem key={partner.id} partner={partner} />)
                                 ) : (
-                                    <p className="text-center text-muted-foreground text-[10px] py-20 font-black uppercase tracking-[0.3em] opacity-30">All roster online</p>
+                                    <p className="text-center text-muted-foreground text-[9px] py-16 font-black uppercase tracking-[0.3em] opacity-30">All roster online</p>
                                 )}
                             </TabsContent>
                         </div>
