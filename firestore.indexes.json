@@ -16,7 +16,7 @@
     },
     {
       "collectionGroup": "rides",
-      "queryScope": "COLLECTION_GROUP",
+      "queryScope": "COLLECTION",
       "fields": [
         {
           "fieldPath": "userId",
@@ -58,7 +58,7 @@
     },
     {
       "collectionGroup": "support_tickets",
-      "queryScope": "COLLECTION_GROUP",
+      "queryScope": "COLLECTION",
       "fields": [
         {
           "fieldPath": "userId",

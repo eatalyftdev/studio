@@ -54,8 +54,8 @@ export default function SupportHubPage() {
                     <ArrowLeft className="size-5" />
                 </Button>
                 <div className="flex flex-col items-center">
-                    <h1 className="text-sm font-black uppercase tracking-[0.2em]">Support Nexus</h1>
-                    <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Inquiry Ledger</p>
+                    <h1 className="text-sm font-black uppercase tracking-[0.2em]">Inquiry Hub</h1>
+                    <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Mission Assurance</p>
                 </div>
                 <Button variant="ghost" size="icon" className="rounded-full bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all" asChild>
                     <Link href="/profile/support/new">
@@ -66,8 +66,8 @@ export default function SupportHubPage() {
 
             <main className="flex-1 overflow-y-auto no-scrollbar p-6 space-y-8 pb-32">
                 <div className="flex flex-col gap-2">
-                    <h2 className="text-3xl font-black tracking-tighter uppercase leading-none">Global <br/> <span className="text-primary">Inquiries</span></h2>
-                    <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Track your communication with administration.</p>
+                    <h2 className="text-3xl font-black tracking-tighter uppercase leading-none">Ecosystem <br/> <span className="text-primary">Support</span></h2>
+                    <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Global administrative assistance ledger.</p>
                 </div>
 
                 <div className="flex flex-col gap-4">
@@ -106,9 +106,9 @@ export default function SupportHubPage() {
                             <div className="size-20 rounded-[2rem] bg-secondary flex items-center justify-center mb-6">
                                 <MessageSquare size={40} />
                             </div>
-                            <p className="text-xs font-black uppercase tracking-[0.3em]">No Active Inquiries</p>
+                            <p className="text-xs font-black uppercase tracking-[0.3em]">No Support History</p>
                             <Button variant="link" className="text-primary mt-2 font-black uppercase text-[10px]" asChild>
-                                <Link href="/profile/support/new">Open New Ticket</Link>
+                                <Link href="/profile/support/new">Initialize Inquiry</Link>
                             </Button>
                         </div>
                     )}
@@ -120,11 +120,11 @@ export default function SupportHubPage() {
                             <LifeBuoy className="size-6 text-muted-foreground" />
                         </div>
                         <div className="space-y-1">
-                            <h4 className="text-sm font-black uppercase tracking-widest">Need Instant Help?</h4>
-                            <p className="text-[10px] text-muted-foreground font-medium px-4">Our support pilots are standing by via WhatsApp for urgent mission assistance.</p>
+                            <h4 className="text-sm font-black uppercase tracking-widest">Need Direct Sync?</h4>
+                            <p className="text-[10px] text-muted-foreground font-medium px-4">Our support pilots are standing by via encrypted WhatsApp channels.</p>
                         </div>
                         <Button className="w-full h-14 rounded-xl bg-white text-slate-900 font-black uppercase tracking-widest text-[10px] shadow-sm hover:scale-[0.98] transition-transform" asChild>
-                            <a href="https://wa.me/237676998732" target="_blank">Connect to Live Pilot</a>
+                            <a href="https://wa.me/237676998732" target="_blank">Connect to Live Proxy</a>
                         </Button>
                     </div>
                 </div>

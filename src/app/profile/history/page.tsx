@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
@@ -6,14 +5,13 @@ import { useRouter } from 'next/navigation';
 import { collection, query, where, collectionGroup, orderBy } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Car, Utensils, Bus, ArrowLeft, Package, Search, X, MapPin, Receipt, Clock, ArrowRightLeft, ChevronRight } from 'lucide-react';
+import { Car, Utensils, Bus, ArrowLeft, Package, Search, X, MapPin, Receipt, Clock, ArrowRightLeft, ChevronRight, LifeBuoy, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
-import { FoodOrderCard } from '@/components/food-order-card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
@@ -57,6 +55,14 @@ type Parcel = {
     createdAt: any;
 };
 
+type SupportTicket = {
+    id: string;
+    subject: string;
+    status: string;
+    createdAt: any;
+    priority: string;
+};
+
 const safeGetDate = (date: any): Date | null => {
     if (!date) return null;
     if (typeof date.toDate === 'function') return date.toDate();
@@ -97,10 +103,16 @@ export default function UnifiedHistoryPage() {
     return query(collection(firestore, 'bus'), where('userId', '==', user.uid), orderBy('departureDate', 'desc'));
   }, [firestore, user]);
 
+  const ticketsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, 'support_tickets'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
+  }, [firestore, user]);
+
   const { data: rides, isLoading: ridesLoading } = useCollection<Ride>(ridesQuery);
   const { data: foodOrders, isLoading: ordersLoading } = useCollection<FoodOrder>(foodOrdersQuery);
   const { data: parcels, isLoading: parcelsLoading } = useCollection<Parcel>(parcelsQuery);
   const { data: busBookings, isLoading: bookingsLoading } = useCollection<BusBooking>(busBookingsQuery);
+  const { data: tickets, isLoading: ticketsLoading } = useCollection<SupportTicket>(ticketsQuery);
 
   const filteredRides = useMemo(() => {
     if (!rides) return [];
@@ -136,6 +148,14 @@ export default function UnifiedHistoryPage() {
         b.status?.toLowerCase().includes(searchQuery.toLowerCase())
     ));
   }, [busBookings, searchQuery]);
+
+  const filteredTickets = useMemo(() => {
+    if (!tickets) return [];
+    return tickets.filter(t => t.id !== '_init' && (
+        t.subject?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        t.status?.toLowerCase().includes(searchQuery.toLowerCase())
+    ));
+  }, [tickets, searchQuery]);
 
   if (isUserLoading || !user) return <LoadingSpinner />;
 
@@ -180,11 +200,12 @@ export default function UnifiedHistoryPage() {
 
       <main className="flex-1 overflow-y-auto no-scrollbar pb-32">
         <Tabs defaultValue="rides" className="w-full">
-          <TabsList className="grid w-full grid-cols-4 bg-background border-b border-border/50 h-14 rounded-none p-0">
-            <TabsTrigger value="rides" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all">RIDES</TabsTrigger>
-            <TabsTrigger value="orders" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all">EATZ</TabsTrigger>
-            <TabsTrigger value="parcels" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all">PARCELS</TabsTrigger>
-            <TabsTrigger value="bookings" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all">TRAVEL</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-5 bg-background border-b border-border/50 h-14 rounded-none p-0">
+            <TabsTrigger value="rides" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">RIDES</TabsTrigger>
+            <TabsTrigger value="orders" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">EATZ</TabsTrigger>
+            <TabsTrigger value="parcels" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">SEND</TabsTrigger>
+            <TabsTrigger value="bookings" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">TRAVEL</TabsTrigger>
+            <TabsTrigger value="support" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">HELP</TabsTrigger>
           </TabsList>
           
           <div className="p-4">
@@ -293,6 +314,36 @@ export default function UnifiedHistoryPage() {
                         </div>
                     ))
                 ) : <EmptyState icon={Bus} message={searchQuery ? "No matching tickets" : "No travel history"} />}
+            </TabsContent>
+
+            <TabsContent value="support" className="m-0 space-y-4">
+                {ticketsLoading ? <div className="py-20 flex justify-center"><LoadingSpinner /></div> : filteredTickets.length > 0 ? (
+                    filteredTickets.map(ticket => (
+                        <div key={ticket.id} onClick={() => router.push(`/profile/support/${ticket.id}`)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all active:scale-[0.98] shadow-sm">
+                            <div className="flex justify-between items-start">
+                                <div className="space-y-1">
+                                    <div className="flex items-center gap-2">
+                                        <Badge variant="outline" className="text-[8px] font-black uppercase h-4 px-1.5 border-primary/20 text-primary">#{ticket.id.substring(0,6).toUpperCase()}</Badge>
+                                        <span className="text-[10px] font-bold text-muted-foreground uppercase">{safeGetDate(ticket.createdAt) ? format(safeGetDate(ticket.createdAt)!, 'MMM d') : ''}</span>
+                                    </div>
+                                    <h3 className="text-sm font-black uppercase tracking-tight pt-1 leading-none truncate max-w-[200px]">{ticket.subject}</h3>
+                                </div>
+                                <Badge variant={ticket.priority === 'urgent' ? 'destructive' : 'secondary'} className="text-[8px] font-black uppercase px-1.5 h-4">{ticket.priority}</Badge>
+                            </div>
+                            <div className="flex items-center justify-between pt-2 border-t border-border/10">
+                                <div className={cn(
+                                    "flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest",
+                                    ticket.status === 'resolved' ? "text-green-500" : (ticket.status === 'open' ? "text-orange-500" : "text-blue-500")
+                                )}>
+                                    {ticket.status === 'open' && <span className="size-1.5 rounded-full bg-orange-500 animate-pulse mr-0.5"></span>}
+                                    {ticket.status === 'resolved' ? <CheckCircle2 size={10} /> : <AlertCircle size={10} />}
+                                    {ticket.status.replace('_', ' ')}
+                                </div>
+                                <ChevronRight className="size-4 text-muted-foreground opacity-30" />
+                            </div>
+                        </div>
+                    ))
+                ) : <EmptyState icon={LifeBuoy} message={searchQuery ? "No matching inquiries" : "No support history"} />}
             </TabsContent>
           </div>
         </Tabs>

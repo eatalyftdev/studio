@@ -103,8 +103,8 @@ export default function ProfilePage() {
   ];
   
   const supportItems = [
-    { label: 'Inquiry Nexus', href: '/profile/support', icon: LifeBuoy, detail: 'Support History' },
-    { label: 'Documentation', href: '/faq', icon: BookOpen, detail: 'FAQ' },
+    { label: 'Inquiry Nexus', href: '/profile/support', icon: LifeBuoy, detail: 'Live Assistance' },
+    { label: 'Documentation', href: '/faq', icon: BookOpen, detail: 'Help Center' },
   ];
 
   return (
