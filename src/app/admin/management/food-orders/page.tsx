@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -91,7 +92,7 @@ function AssignAgentDialog({ order, onAssign, onOpenChange }: { order: FoodOrder
     const { data: availableAgents } = useCollection<Agent>(agentsQuery);
 
     const handleAssign = async () => {
-        if (!selectedAgent || !firestore) {
+        if (!selectedPartner || !firestore) {
             toast({ title: "Please select an agent.", variant: "destructive" });
             return;
         }
@@ -185,6 +186,11 @@ const getColumns = (
         const { orderDate } = row.original;
         if (!orderDate) return 'N/A';
         const date = orderDate.toDate ? orderDate.toDate() : (orderDate.seconds ? new Date(orderDate.seconds * 1000) : new Date(orderDate));
+        
+        if (isNaN(date.getTime())) {
+            return <span className="text-[10px] font-bold text-muted-foreground uppercase">Invalid</span>;
+        }
+        
         return <span className="text-[10px] font-bold text-muted-foreground uppercase whitespace-nowrap">{format(date, 'MMM d, p')}</span>;
     }
   },

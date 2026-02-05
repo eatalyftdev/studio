@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -149,7 +150,7 @@ function ParcelDetailsDialog({ parcel, agentName }: { parcel: Parcel; agentName?
                 </div>
                  <div className="space-y-1 text-right">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase">Request Date</p>
-                    <p className="text-xs font-medium">{format(parcelDate, 'MMM d, p')}</p>
+                    <p className="text-xs font-medium">{!isNaN(parcelDate.getTime()) ? format(parcelDate, 'MMM d, p') : 'Pending'}</p>
                 </div>
              </div>
         </div>
@@ -295,6 +296,11 @@ const getColumns = (
         const { createdAt } = row.original;
         if (!createdAt) return 'N/A';
         const date = createdAt.toDate ? createdAt.toDate() : (createdAt.seconds ? new Date(createdAt.seconds * 1000) : new Date(createdAt));
+        
+        if (isNaN(date.getTime())) {
+            return <span className="text-xs font-medium text-muted-foreground whitespace-nowrap uppercase">Invalid</span>;
+        }
+        
         return <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">{format(date, 'MMM d, p')}</span>;
     }
   },
@@ -470,7 +476,7 @@ export default function ParcelsPage() {
             </CardContent>
         </Card>
 
-        <Dialog open={!!assigningParcel} onOpenChange={(isOpen) => !isOpen && setAssigningParcel(null)}>
+        <Dialog open={!!assigningParcel} onOpenChange={(isOpen) => !open && setAssigningParcel(null)}>
             <DialogContent className="max-w-md rounded-2xl p-6">
                 <DialogHeader className="mb-4">
                     <DialogTitle className="font-black text-xl uppercase tracking-tighter">Assign Courier</DialogTitle>

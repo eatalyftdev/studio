@@ -1,3 +1,4 @@
+
 'use client';
 
 import * as React from 'react';
@@ -202,7 +203,7 @@ function AssignDriverDialog({ ride, onAssign, onOpenChange }: { ride: Ride, onAs
     return (
         <div className="space-y-4">
             <p className="text-sm text-muted-foreground">Select an available pilot to assign this ride request.</p>
-            <Select onValueChange={setSelectedDriver}>
+            <Select onValueChange={setSelectedPartner}>
                 <SelectTrigger>
                     <SelectValue placeholder="Choose a pilot..." />
                 </SelectTrigger>
@@ -250,6 +251,11 @@ const getColumns = (
         const { createdAt } = row.original;
         if (!createdAt) return 'N/A';
         const date = createdAt.toDate ? createdAt.toDate() : (createdAt.seconds ? new Date(createdAt.seconds * 1000) : new Date(createdAt));
+        
+        if (isNaN(date.getTime())) {
+            return <span className="text-[10px] font-bold text-muted-foreground uppercase">Invalid</span>;
+        }
+        
         return <span className="text-[10px] font-bold text-muted-foreground whitespace-nowrap uppercase">{format(date, 'p')}</span>;
     }
   },
