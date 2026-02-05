@@ -2,11 +2,12 @@
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { User } from "firebase/auth";
-import { Bell, MapPin } from "lucide-react";
+import { Bell, MapPin, Search } from "lucide-react";
 import { useGeolocation } from "@/hooks/use-geolocation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "../ui/button";
+import { cn } from "@/lib/utils";
 
 type DashboardHeaderProps = {
   user: User;
@@ -15,10 +16,10 @@ type DashboardHeaderProps = {
 export function DashboardHeader({ user }: DashboardHeaderProps) {
   const { location } = useGeolocation();
   const [cityName, setCityName] = useState<string | null>(null);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
-    if (location) {
-      // Basic reverse geocoding
+    if (location && process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
       fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${location.latitude},${location.longitude}&key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}`)
         .then(response => response.json())
         .then(data => {
@@ -26,10 +27,14 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
             const city = data.results[0].address_components.find(
               (c: any) => c.types.includes("locality")
             );
-            setCityName(city?.long_name || 'Current Location');
+            setCityName(city?.long_name || 'Cameroon Hub');
           }
         }).catch(console.error);
     }
+
+    const handleScroll = () => setIsScrolled(window.scrollY > 10);
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
   }, [location]);
 
 
@@ -41,38 +46,46 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
     return `${first}${last}`.toUpperCase();
   };
 
-  const getFirstName = () => {
-    if (!user.displayName) return "User";
-    return user.displayName.split(' ')[0];
-  }
-
   return (
-    <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-md transition-colors duration-300">
-      <div className="flex items-center p-4 pb-2 justify-between">
-        <div className="flex items-center gap-3">
-          <div className="relative group cursor-pointer">
-            <Avatar className="size-10 ring-2 ring-primary/50">
-              <AvatarImage src={user.photoURL || ''} alt={user.displayName || 'User'} />
-              <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
-            </Avatar>
-            <div className="absolute bottom-0 right-0 size-3 bg-green-500 rounded-full border-2 border-background"></div>
-          </div>
+    <header className={cn(
+        "sticky top-0 z-50 transition-all duration-500 px-6 py-4",
+        isScrolled ? "bg-background/80 backdrop-blur-xl border-b border-border/50" : "bg-transparent"
+    )}>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link href="/profile" className="relative group active:scale-95 transition-transform">
+            <div className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 group-hover:border-primary transition-all overflow-hidden">
+                <Avatar className="size-full rounded-xl">
+                    <AvatarImage src={user.photoURL || ''} alt={user.displayName || 'User'} />
+                    <AvatarFallback className="font-black bg-secondary text-primary">{getInitials(user.displayName)}</AvatarFallback>
+                </Avatar>
+            </div>
+            <div className="absolute -bottom-1 -right-1 size-4 bg-green-500 rounded-full border-4 border-background"></div>
+          </Link>
           <div className="flex flex-col">
-            <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Welcome Back, {getFirstName()}</span>
-            {cityName && (
-              <div className="flex items-center gap-1 text-primary">
-                <MapPin className="h-4 w-4" />
-                <h2 className="text-sm font-bold leading-none tracking-tight">{cityName}</h2>
-              </div>
-            )}
+            <span className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.2em] mb-0.5">Welcome Hub</span>
+            <div className="flex items-center gap-1.5 text-foreground">
+                <h2 className="text-lg font-black tracking-tighter uppercase leading-none">
+                    {user.displayName?.split(' ')[0] || 'User'}
+                </h2>
+                {cityName && (
+                    <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary border border-border/50 scale-90 origin-left">
+                        <MapPin className="size-2.5 text-primary" />
+                        <span className="text-[8px] font-black uppercase tracking-widest">{cityName}</span>
+                    </div>
+                )}
+            </div>
           </div>
         </div>
-        <Button asChild variant="ghost" className="relative flex items-center justify-center rounded-full size-10 bg-secondary text-foreground hover:bg-muted transition-colors">
-          <Link href="/notifications">
-            <Bell className="h-6 w-6" />
-            <span className="absolute top-2 right-2.5 size-2 bg-primary rounded-full animate-pulse"></span>
-          </Link>
-        </Button>
+        
+        <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" size="icon" className="size-11 rounded-2xl bg-secondary/50 hover:bg-secondary text-foreground transition-all">
+                <Link href="/notifications">
+                    <Bell className="size-5" />
+                    <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-background"></span>
+                </Link>
+            </Button>
+        </div>
       </div>
     </header>
   );

@@ -27,7 +27,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const firestore = useFirestore();
   const [welcomeQuote, setWelcomeQuote] = useState('');
-  const { fcmToken, notificationPermission, error: fcmError } = useFCM();
+  const { fcmToken } = useFCM();
   const [isCheckingRole, setIsCheckingRole] = useState(true);
   
   const walletRef = useMemoFirebase(() => {
@@ -38,9 +38,7 @@ export default function DashboardPage() {
   const { data: wallet, isLoading: isWalletLoading } = useDoc<Wallet>(walletRef);
 
   useEffect(() => {
-    if (isUserLoading) {
-      return; 
-    }
+    if (isUserLoading) return;
 
     if (userError || !user) {
       router.replace('/login');
@@ -90,24 +88,28 @@ export default function DashboardPage() {
     return <LoadingSpinner />;
   }
 
-  if (!user) {
-      return <LoadingSpinner />;
-  }
+  if (!user) return null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background font-display pb-24 max-w-md mx-auto w-full shadow-2xl overflow-x-hidden border-x border-border/50">
+    <div className="flex min-h-dvh flex-col bg-background font-display pb-32 max-w-md mx-auto w-full shadow-2xl border-x border-border/50 animate-in fade-in duration-700">
         <DashboardHeader user={user} />
-        <main className="flex flex-col gap-6 px-4 pt-2 flex-1">
+        
+        <main className="flex flex-col gap-8 px-6 pt-4 flex-1">
             {welcomeQuote && (
-                <div className="text-center py-4 animate-in fade-in slide-in-from-top-2 duration-700">
-                    <p className="text-lg text-muted-foreground italic font-medium">"{welcomeQuote}"</p>
+                <div className="relative py-4 group animate-in fade-in slide-in-from-top-4 duration-1000">
+                    <div className="absolute inset-0 bg-primary/5 rounded-2xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    <p className="text-xl font-black tracking-tight text-foreground leading-tight italic relative z-10">
+                        "{welcomeQuote}"
+                    </p>
                 </div>
             )}
+
             <WalletCard walletBalance={wallet?.balance} points={wallet?.points} />
             <QuickAccess />
             <PromoBanner />
             <RecentActivity />
         </main>
+        
         <BottomNav />
     </div>
   );
