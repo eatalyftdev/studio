@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -22,6 +21,7 @@ import { useToast } from '@/hooks/use-toast';
 import { processPayment } from '@/ai/flows/payment-flow';
 import { cn } from '@/lib/utils';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
+import BottomNav from '@/components/bottom-nav';
 
 type UserProfile = {
   wallet: {
@@ -132,7 +132,6 @@ export default function WalletPage() {
 
   const transactionsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    // Optimized: Use the direct collection path for the user instead of collectionGroup
     return query(collection(firestore, 'users', user.uid, 'transactions'), orderBy('transactionDate', 'desc'), limit(10));
   }, [firestore, user]);
 
@@ -288,7 +287,7 @@ export default function WalletPage() {
           </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto no-scrollbar pb-24">
+      <main className="flex-1 overflow-y-auto no-scrollbar pb-32">
         <div className="relative flex flex-col items-center pt-8 pb-10 px-4">
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-64 bg-primary/10 rounded-full blur-[80px] -z-10 pointer-events-none"></div>
             <span className="text-muted-foreground text-[10px] font-black uppercase tracking-[0.3em] mb-2 opacity-60">Available Balance</span>

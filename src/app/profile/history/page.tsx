@@ -15,6 +15,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { FoodOrderCard } from '@/components/food-order-card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import BottomNav from '@/components/bottom-nav';
 
 type Ride = { 
     id: string;
@@ -77,7 +78,7 @@ export default function UnifiedHistoryPage() {
   // Real-time Queries
   const ridesQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, 'rides'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
+    return query(collection(firestore, 'users', user.uid, 'rides'), orderBy('createdAt', 'desc'));
   }, [firestore, user]);
 
   const foodOrdersQuery = useMemoFirebase(() => {
@@ -179,7 +180,7 @@ export default function UnifiedHistoryPage() {
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto no-scrollbar pb-24">
+      <main className="flex-1 overflow-y-auto no-scrollbar pb-32">
         <Tabs defaultValue="rides" className="w-full">
           <TabsList className="grid w-full grid-cols-4 bg-background border-b border-border/50 h-14 rounded-none p-0">
             <TabsTrigger value="rides" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent"><Car size={18} /></TabsTrigger>
@@ -288,6 +289,7 @@ export default function UnifiedHistoryPage() {
           </div>
         </Tabs>
       </main>
+      <BottomNav />
     </div>
   );
 }
