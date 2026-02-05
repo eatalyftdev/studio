@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, User, ShieldCheck, Mail, Phone, Save, Lock, Key, AlertTriangle, Car, Truck, Store } from 'lucide-react';
+import { ArrowLeft, User, ShieldCheck, Mail, Phone, Save, Lock, Key, AlertTriangle, Car, Truck, Store, Activity } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -26,8 +26,30 @@ export default function EditUserPage() {
     const userRef = useMemoFirebase(() => firestore ? doc(firestore, 'users', userId) : null, [firestore, userId]);
     const { data: userProfile, isLoading } = useDoc(userRef);
 
+    const [roleProfile, setRoleProfile] = useState<any>(null);
+    const [isRoleLoading, setIsRoleLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isResetting, setIsResetting] = useState(false);
+
+    useEffect(() => {
+        if (!firestore || !userProfile?.role || userProfile.role === 'user' || userProfile.role === 'admin') {
+            setRoleProfile(null);
+            return;
+        }
+
+        const fetchRoleData = async () => {
+            setIsRoleLoading(true);
+            const coll = userProfile.role === 'driver' ? 'drivers' : (userProfile.role === 'agent' ? 'agents' : 'vendors');
+            const ref = doc(firestore, coll, userId);
+            const snap = await getDoc(ref);
+            if (snap.exists()) {
+                setRoleProfile(snap.data());
+            }
+            setIsRoleLoading(false);
+        };
+
+        fetchRoleData();
+    }, [firestore, userProfile, userId]);
 
     const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -40,6 +62,7 @@ export default function EditUserPage() {
         const lastName = formData.get('lastName') as string;
         const phoneNumber = formData.get('phoneNumber') as string;
         const role = formData.get('role') as string;
+        const systemStatus = formData.get('systemStatus') as string;
 
         try {
             const batch = writeBatch(firestore);
@@ -53,7 +76,7 @@ export default function EditUserPage() {
                 updatedAt: serverTimestamp(),
             });
 
-            // 2. Sync to Role-Specific Collections if necessary
+            // 2. Sync to Role-Specific Collections
             const roleCollections = ['drivers', 'agents', 'vendors'];
             for (const coll of roleCollections) {
                 const roleRef = doc(firestore, coll, userId);
@@ -63,17 +86,23 @@ export default function EditUserPage() {
                         firstName,
                         lastName,
                         phoneNumber,
-                        email: userProfile?.email // Ensure email matches
+                        email: userProfile?.email
                     };
+                    
+                    // Handle Status Fields (Drivers/Agents use accountStatus, Vendors use status)
                     if (coll === 'vendors') {
-                        updates.name = `${firstName} ${lastName}`; // Vendor name often follows owner
+                        updates.status = systemStatus;
+                        updates.name = `${firstName} ${lastName}`;
+                    } else {
+                        updates.accountStatus = systemStatus;
                     }
+
                     batch.update(roleRef, updates);
                 }
             }
 
             await batch.commit();
-            toast({ title: "Intelligence Synchronized", description: "Profile and role metadata have been updated across the ecosystem." });
+            toast({ title: "Intelligence Synchronized", description: "Profile and ecosystem status have been updated." });
             router.back();
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Update Failed", description: error.message });
@@ -86,8 +115,6 @@ export default function EditUserPage() {
         if (!userProfile?.email) return;
         setIsResetting(true);
         try {
-            // Note: In client-side SDK, we can't change another user's password directly.
-            // We trigger a reset email which is the secure administrative standard.
             const auth = (await import('@/firebase')).getSdks(require('firebase/app').getApp()).auth;
             await sendPasswordResetEmail(auth, userProfile.email);
             toast({ 
@@ -101,7 +128,7 @@ export default function EditUserPage() {
         }
     };
 
-    if (isLoading) return <LoadingSpinner />;
+    if (isLoading || isRoleLoading) return <LoadingSpinner />;
     if (!userProfile) return <div className="p-8 text-center uppercase font-black text-muted-foreground">Identity Link Severed</div>;
 
     const getRoleIcon = () => {
@@ -112,6 +139,8 @@ export default function EditUserPage() {
             default: return <User className="size-4" />;
         }
     };
+
+    const currentStatus = roleProfile ? (roleProfile.accountStatus || roleProfile.status || 'active') : 'active';
 
     return (
         <div className="w-full max-w-2xl mx-auto space-y-6 lg:space-y-8 animate-in fade-in duration-700">
@@ -161,14 +190,6 @@ export default function EditUserPage() {
                                 </div>
                             </div>
 
-                            <div className="space-y-2">
-                                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Registered Email (Immutable)</Label>
-                                <div className="relative">
-                                    <Input value={userProfile.email} disabled className="h-12 bg-secondary/30 border-none rounded-xl font-bold pl-10 opacity-60" />
-                                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                                </div>
-                            </div>
-
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div className="space-y-2">
                                     <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Contact Mobile</Label>
@@ -193,6 +214,26 @@ export default function EditUserPage() {
                                     </Select>
                                 </div>
                             </div>
+
+                            {/* Partner Status Control */}
+                            {(userProfile.role !== 'user' && userProfile.role !== 'admin') && (
+                                <div className="space-y-2 p-4 rounded-xl bg-primary/5 border border-primary/10">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2 mb-2">
+                                        <Activity size={12} /> Partner Lifecycle Status
+                                    </Label>
+                                    <Select name="systemStatus" defaultValue={currentStatus}>
+                                        <SelectTrigger className="h-12 bg-background border-border rounded-xl font-bold">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="active">Active / Approved</SelectItem>
+                                            <SelectItem value="pending_approval">Pending Approval</SelectItem>
+                                            <SelectItem value="suspended">Suspended / Blocked</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <p className="text-[9px] font-bold text-muted-foreground uppercase mt-2 px-1">Adjusting this will immediately enable/disable partner features.</p>
+                                </div>
+                            )}
 
                             <Button type="submit" disabled={isSaving} className="w-full h-14 mt-4 font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 gap-3 group">
                                 <Save className="size-5 group-hover:scale-110 transition-transform" />
@@ -230,7 +271,7 @@ export default function EditUserPage() {
                             <div className="space-y-1">
                                 <p className="text-xs font-black uppercase tracking-widest text-destructive">Administrative Protocol</p>
                                 <p className="text-[10px] font-medium text-muted-foreground leading-relaxed">
-                                    Identity updates trigger system-wide webhooks. Passwords cannot be viewed directly; only reset via encrypted verification tunnels.
+                                    Identity updates trigger system-wide webhooks. Status changes are audited in the system ledger.
                                 </p>
                             </div>
                         </div>

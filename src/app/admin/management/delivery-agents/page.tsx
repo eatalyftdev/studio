@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Truck, ShieldCheck, Wallet, Edit, Trash, User, BadgeCheck } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Truck, ShieldCheck, Wallet, Edit, Trash, User, BadgeCheck, UserCheck, UserX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -24,6 +24,7 @@ import { collection, query, doc, writeBatch, updateDoc } from 'firebase/firestor
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { cn } from '@/lib/utils';
 
 type Agent = {
   id: string;
@@ -35,6 +36,7 @@ type Agent = {
   isVerified: boolean;
   photoUrl?: string;
   availability: string;
+  accountStatus: 'active' | 'pending_approval' | 'suspended';
 };
 
 const WalletCell = ({ userId }: { userId: string }) => {
@@ -48,7 +50,8 @@ const WalletCell = ({ userId }: { userId: string }) => {
 
 const getColumns = (
   openDeleteDialog: (id: string, name: string) => void,
-  toggleVerification: (agent: Agent) => void
+  toggleVerification: (agent: Agent) => void,
+  updateStatus: (agentId: string, status: Agent['accountStatus']) => void
 ): ColumnDef<Agent>[] => [
   {
     accessorKey: 'name',
@@ -74,15 +77,21 @@ const getColumns = (
     }
   },
   {
-    accessorKey: 'isVerified',
-    header: 'Trust Status',
-    cell: ({ row }) => row.original.isVerified ? (
-        <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20 gap-1 h-5 text-[9px] font-black uppercase px-2">
-            <BadgeCheck size={10} /> Verified
-        </Badge>
-    ) : (
-        <Badge variant="outline" className="opacity-50 h-5 text-[9px] font-black uppercase px-2">Unverified</Badge>
-    )
+    accessorKey: 'accountStatus',
+    header: 'Approval',
+    cell: ({ row }) => {
+        const status = row.original.accountStatus || 'pending_approval';
+        const colors = {
+            active: 'bg-green-500/10 text-green-500 border-green-500/20',
+            pending_approval: 'bg-orange-500/10 text-orange-500 border-orange-500/20',
+            suspended: 'bg-destructive/10 text-destructive border-destructive/20'
+        };
+        return (
+            <Badge variant="outline" className={cn("capitalize h-5 text-[9px] font-black px-2 tracking-widest", colors[status])}>
+                {status.replace('_', ' ')}
+            </Badge>
+        );
+    },
   },
   {
     accessorKey: 'email',
@@ -101,7 +110,7 @@ const getColumns = (
   },
   {
     accessorKey: 'availability',
-    header: 'Status',
+    header: 'Presence',
     cell: ({ row }) => {
         const availability = row.original.availability || 'offline';
         return <Badge variant={availability === 'available' ? 'default' : 'secondary'} className="capitalize h-5 text-[9px] font-black px-2">{availability}</Badge>;
@@ -120,10 +129,22 @@ const getColumns = (
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 rounded-xl">
-                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Logistics Context</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Governance</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => toggleVerification(agent)}>
                     {agent.isVerified ? 'Revoke Verification' : 'Verify Agent'}
                 </DropdownMenuItem>
+
+                {agent.accountStatus !== 'active' && (
+                    <DropdownMenuItem onSelect={() => updateStatus(agent.id, 'active')} className="text-green-500 font-bold">
+                        <UserCheck className="size-4 mr-2" /> Approve Agent
+                    </DropdownMenuItem>
+                )}
+                {agent.accountStatus !== 'suspended' && (
+                    <DropdownMenuItem onSelect={() => updateStatus(agent.id, 'suspended')} className="text-destructive font-bold">
+                        <UserX className="size-4 mr-2" /> Suspend Agent
+                    </DropdownMenuItem>
+                )}
+
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
                     <Link href={`/admin/management/users/${agent.id}/edit`} className="flex items-center gap-2 cursor-pointer">
@@ -174,6 +195,17 @@ export default function DeliveryAgentsPage() {
     }
   };
 
+  const handleUpdateStatus = async (agentId: string, accountStatus: Agent['accountStatus']) => {
+    if (!firestore) return;
+    try {
+        const agentRef = doc(firestore, 'agents', agentId);
+        await updateDoc(agentRef, { accountStatus });
+        toast({ title: 'Account Synchronized', description: `Agent status updated to ${accountStatus.replace('_', ' ')}.` });
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
+    }
+  }
+
   const handleDeleteAgent = async () => {
     if (!agentToDelete || !firestore) return;
     const batch = writeBatch(firestore);
@@ -192,7 +224,7 @@ export default function DeliveryAgentsPage() {
     }
   };
   
-  const columns = React.useMemo(() => getColumns((id, name) => setAgentToDelete({id, name}), toggleVerification), []);
+  const columns = React.useMemo(() => getColumns((id, name) => setAgentToDelete({id, name}), toggleVerification, handleUpdateStatus), [toggleVerification]);
   const filteredAgents = agents?.filter(a => a.id !== '_init') || [];
 
   return (

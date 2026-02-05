@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Utensils, ShieldCheck, Wallet, Edit, Trash, Store, User, BadgeCheck } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Utensils, ShieldCheck, Wallet, Edit, Trash, Store, User, BadgeCheck, UserCheck, UserX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -24,6 +24,7 @@ import { collection, query, doc, writeBatch, updateDoc } from 'firebase/firestor
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { cn } from '@/lib/utils';
 
 type Vendor = {
   id: string;
@@ -47,7 +48,8 @@ const WalletCell = ({ userId }: { userId: string }) => {
 
 const getColumns = (
   openDeleteDialog: (id: string, name: string) => void,
-  toggleVerification: (vendor: Vendor) => void
+  toggleVerification: (vendor: Vendor) => void,
+  updateStatus: (vendorId: string, status: Vendor['status']) => void
 ): ColumnDef<Vendor>[] => [
   {
     accessorKey: 'name',
@@ -73,15 +75,21 @@ const getColumns = (
     }
   },
   {
-    accessorKey: 'isVerified',
-    header: 'Trust Status',
-    cell: ({ row }) => row.original.isVerified ? (
-        <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20 gap-1 h-5 text-[9px] font-black uppercase px-2">
-            <BadgeCheck size={10} /> Verified
-        </Badge>
-    ) : (
-        <Badge variant="outline" className="opacity-50 h-5 text-[9px] font-black uppercase px-2">Unverified</Badge>
-    )
+    accessorKey: 'status',
+    header: 'Approval',
+    cell: ({ row }) => {
+        const status = row.original.status || 'pending_approval';
+        const colors = {
+            active: 'bg-green-500/10 text-green-500 border-green-500/20',
+            pending_approval: 'bg-orange-500/10 text-orange-500 border-orange-500/20',
+            suspended: 'bg-destructive/10 text-destructive border-destructive/20'
+        };
+        return (
+            <Badge variant="outline" className={cn("capitalize h-5 text-[9px] font-black px-2 tracking-widest", colors[status])}>
+                {status.replace('_', ' ')}
+            </Badge>
+        );
+    },
   },
   {
     accessorKey: 'email',
@@ -99,15 +107,6 @@ const getColumns = (
     cell: ({ row }) => <div className="text-right"><WalletCell userId={row.original.id} /></div>
   },
   {
-    accessorKey: 'status',
-    header: 'Status',
-    cell: ({ row }) => {
-        const status = row.original.status || 'pending_approval';
-        const variant = status === 'active' ? 'default' : 'secondary';
-        return <Badge variant={variant} className="capitalize h-5 text-[9px] font-black px-2 tracking-tighter">{status.replace('_', ' ')}</Badge>;
-    },
-  },
-  {
     id: 'actions',
     cell: ({ row }) => {
       const vendor = row.original;
@@ -120,10 +119,22 @@ const getColumns = (
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 rounded-xl">
-                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Culinary Context</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Governance</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => toggleVerification(vendor)}>
                     {vendor.isVerified ? 'Revoke Verification' : 'Verify Vendor'}
                 </DropdownMenuItem>
+
+                {vendor.status !== 'active' && (
+                    <DropdownMenuItem onSelect={() => updateStatus(vendor.id, 'active')} className="text-green-500 font-bold">
+                        <UserCheck className="size-4 mr-2" /> Approve Business
+                    </DropdownMenuItem>
+                )}
+                {vendor.status !== 'suspended' && (
+                    <DropdownMenuItem onSelect={() => updateStatus(vendor.id, 'suspended')} className="text-destructive font-bold">
+                        <UserX className="size-4 mr-2" /> Suspend Business
+                    </DropdownMenuItem>
+                )}
+
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
                     <Link href={`/admin/management/users/${vendor.id}/edit`} className="flex items-center gap-2 cursor-pointer">
@@ -174,6 +185,17 @@ export default function VendorsPage() {
     }
   };
 
+  const handleUpdateStatus = async (vendorId: string, status: Vendor['status']) => {
+    if (!firestore) return;
+    try {
+        const vendorRef = doc(firestore, 'vendors', vendorId);
+        await updateDoc(vendorRef, { status });
+        toast({ title: 'Account Synchronized', description: `Business status updated to ${status.replace('_', ' ')}.` });
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
+    }
+  }
+
   const handleDeleteVendor = async () => {
     if (!vendorToDelete || !firestore) return;
     const batch = writeBatch(firestore);
@@ -192,7 +214,7 @@ export default function VendorsPage() {
     }
   };
   
-  const columns = React.useMemo(() => getColumns((id, name) => setVendorToDelete({id, name}), toggleVerification), []);
+  const columns = React.useMemo(() => getColumns((id, name) => setVendorToDelete({id, name}), toggleVerification, handleUpdateStatus), [toggleVerification]);
   const filteredVendors = vendors?.filter(v => v.id !== '_init') || [];
 
   return (
