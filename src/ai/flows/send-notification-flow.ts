@@ -7,7 +7,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'kit';
+import { z } from 'genkit';
 import { getMessaging } from '@/ai/firebase';
 
 const NotificationInputSchema = z.object({
