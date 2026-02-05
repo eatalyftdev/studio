@@ -23,7 +23,8 @@ import {
     Languages, 
     BookOpen, 
     Crown,
-    CheckCircle2
+    CheckCircle2,
+    MessageCircleQuestion
 } from 'lucide-react';
 import Link from 'next/link';
 import { doc, collection, query, where } from 'firebase/firestore';
@@ -102,8 +103,8 @@ export default function ProfilePage() {
   ];
   
   const supportItems = [
-    { label: 'Inquiry Nexus', href: '/profile/support', icon: LifeBuoy },
-    { label: 'Documentation', href: '/faq', icon: BookOpen },
+    { label: 'Inquiry Nexus', href: '/profile/support', icon: LifeBuoy, detail: 'Support History' },
+    { label: 'Documentation', href: '/faq', icon: BookOpen, detail: 'FAQ' },
   ];
 
   return (
@@ -223,7 +224,10 @@ export default function ProfilePage() {
                                 <div className="size-10 rounded-xl bg-background flex items-center justify-center text-foreground group-hover:text-primary transition-colors border border-border/50"><item.icon className="size-5" /></div>
                                 <span className="font-bold text-sm uppercase tracking-tighter">{item.label}</span>
                             </div>
-                            <ChevronRight className="text-muted-foreground size-4" />
+                            <div className="flex items-center gap-3">
+                                {item.detail && <span className="text-[9px] text-primary font-black uppercase tracking-widest">{item.detail}</span>}
+                                <ChevronRight className="text-muted-foreground size-4" />
+                            </div>
                         </Link>
                     ))}
                 </div>

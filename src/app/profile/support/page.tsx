@@ -48,13 +48,16 @@ export default function SupportHubPage() {
     if (isUserLoading || areTicketsLoading) return <LoadingSpinner />;
 
     return (
-        <div className="relative flex flex-col h-full min-h-screen w-full max-w-md mx-auto overflow-hidden bg-background animate-in fade-in duration-700">
+        <div className="relative flex flex-col h-full min-h-screen w-full max-w-md mx-auto overflow-hidden bg-background animate-in fade-in duration-700 shadow-2xl border-x border-border/50">
             <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-md px-4 py-4 flex items-center justify-between border-b border-border/50">
-                <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>
+                <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.back()}>
                     <ArrowLeft className="size-5" />
                 </Button>
-                <h1 className="text-base font-black uppercase tracking-[0.2em]">Support Nexus</h1>
-                <Button variant="ghost" size="icon" className="rounded-full bg-primary/10 text-primary" asChild>
+                <div className="flex flex-col items-center">
+                    <h1 className="text-sm font-black uppercase tracking-[0.2em]">Support Nexus</h1>
+                    <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Inquiry Ledger</p>
+                </div>
+                <Button variant="ghost" size="icon" className="rounded-full bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all" asChild>
                     <Link href="/profile/support/new">
                         <Plus className="size-5" />
                     </Link>
@@ -63,8 +66,8 @@ export default function SupportHubPage() {
 
             <main className="flex-1 overflow-y-auto no-scrollbar p-6 space-y-8 pb-32">
                 <div className="flex flex-col gap-2">
-                    <h2 className="text-2xl font-black tracking-tighter uppercase">Support History</h2>
-                    <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Global inquiry ledger for {user?.displayName?.split(' ')[0]}</p>
+                    <h2 className="text-3xl font-black tracking-tighter uppercase leading-none">Global <br/> <span className="text-primary">Inquiries</span></h2>
+                    <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Track your communication with administration.</p>
                 </div>
 
                 <div className="flex flex-col gap-4">
@@ -79,14 +82,14 @@ export default function SupportHubPage() {
                                     <div className="flex justify-between items-start mb-3">
                                         <div className="space-y-1">
                                             <div className="flex items-center gap-2">
-                                                <Badge variant="outline" className="text-[8px] font-black uppercase h-4 px-1.5 border-primary/20 text-primary">#{ticket.id.substring(0,6)}</Badge>
+                                                <Badge variant="outline" className="text-[8px] font-black uppercase h-4 px-1.5 border-primary/20 text-primary">#{ticket.id.substring(0,6).toUpperCase()}</Badge>
                                                 <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">{format(date, 'MMM d, yyyy')}</span>
                                             </div>
                                             <h3 className="text-sm font-black uppercase tracking-tight truncate max-w-[200px] pt-1">{ticket.subject}</h3>
                                         </div>
                                         <Badge variant={ticket.priority === 'urgent' ? 'destructive' : 'secondary'} className="text-[8px] font-black uppercase px-1.5 h-4">{ticket.priority}</Badge>
                                     </div>
-                                    <p className="text-xs text-muted-foreground line-clamp-1 mb-4">{ticket.message}</p>
+                                    <p className="text-xs text-muted-foreground line-clamp-1 mb-4 font-medium opacity-80">{ticket.message}</p>
                                     <div className="flex items-center justify-between pt-2 border-t border-border/10">
                                         <div className={cn("flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest", config.color)}>
                                             {config.pulse && <span className="size-1.5 rounded-full bg-orange-500 animate-pulse mr-0.5"></span>}
@@ -120,7 +123,7 @@ export default function SupportHubPage() {
                             <h4 className="text-sm font-black uppercase tracking-widest">Need Instant Help?</h4>
                             <p className="text-[10px] text-muted-foreground font-medium px-4">Our support pilots are standing by via WhatsApp for urgent mission assistance.</p>
                         </div>
-                        <Button className="w-full h-12 rounded-xl bg-white text-slate-900 font-black uppercase tracking-widest text-[10px] shadow-sm" asChild>
+                        <Button className="w-full h-14 rounded-xl bg-white text-slate-900 font-black uppercase tracking-widest text-[10px] shadow-sm hover:scale-[0.98] transition-transform" asChild>
                             <a href="https://wa.me/237676998732" target="_blank">Connect to Live Pilot</a>
                         </Button>
                     </div>
