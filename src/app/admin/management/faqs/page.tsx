@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -9,7 +10,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { FileQuestion, Plus, Pencil, Trash } from 'lucide-react';
@@ -71,21 +72,29 @@ export default function AdminFAQManager() {
         if (!firestore) return;
         const faqRef = doc(firestore, 'faqs', id);
         deleteDocumentNonBlocking(faqRef);
-        toast({ title: 'FAQ Removed', description: 'Item has been deleted from the registry.' });
+        toast({ title: 'FAQ Removed', description: 'Item deleted from the registry.' });
     };
 
     const columns: ColumnDef<FAQ>[] = [
         { accessorKey: 'order', header: '#' },
-        { accessorKey: 'category', header: 'Category', cell: ({ row }) => <Badge variant="outline" className="uppercase text-[10px] font-black">{row.original.category}</Badge> },
-        { accessorKey: 'question', header: 'Question', cell: ({ row }) => <span className="font-bold text-sm">{row.original.question}</span> },
+        { 
+            accessorKey: 'category', 
+            header: 'Category', 
+            cell: ({ row }) => <Badge variant="outline" className="uppercase text-[9px] font-black px-2 h-5 bg-secondary/50">{row.original.category}</Badge> 
+        },
+        { 
+            accessorKey: 'question', 
+            header: 'Question', 
+            cell: ({ row }) => <span className="font-bold text-sm text-foreground">{row.original.question}</span> 
+        },
         {
             id: 'actions',
             cell: ({ row }) => (
                 <div className="flex justify-end gap-2">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingFaq(row.original); setIsAddOpen(true); }}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-primary/10 hover:text-primary" onClick={() => { setEditingFaq(row.original); setIsAddOpen(true); }}>
                         <Pencil size={14} />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDelete(row.original.id)}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10" onClick={() => handleDelete(row.original.id)}>
                         <Trash size={14} />
                     </Button>
                 </div>
@@ -100,10 +109,10 @@ export default function AdminFAQManager() {
             <div className="flex items-center justify-between">
                 <div>
                     <h2 className="text-3xl font-black uppercase tracking-tight">Help Architecture</h2>
-                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em] mt-1">Manage ecosystem FAQs and documentation</p>
+                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em] mt-1">Manage ecosystem FAQs and self-service content</p>
                 </div>
                 <Button onClick={() => { setEditingFaq(null); setIsAddOpen(true); }} className="h-11 px-6 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
-                    <Plus className="mr-2 h-4 w-4" /> Add Help Article
+                    <Plus className="mr-2" size={16} /> New Help Entry
                 </Button>
             </div>
 
@@ -116,7 +125,7 @@ export default function AdminFAQManager() {
             <Dialog open={isAddOpen} onOpenChange={(open) => { setIsAddOpen(open); if(!open) setEditingFaq(null); }}>
                 <DialogContent className="max-w-md rounded-2xl">
                     <DialogHeader>
-                        <DialogTitle className="font-black uppercase tracking-tighter text-xl">{editingFaq ? 'Edit Article' : 'New Help Article'}</DialogTitle>
+                        <DialogTitle className="font-black uppercase tracking-tighter text-xl text-primary">{editingFaq ? 'Refine Help Entry' : 'Create Help Entry'}</DialogTitle>
                     </DialogHeader>
                     <form onSubmit={handleSaveFaq} className="space-y-5 pt-4">
                         <div className="space-y-2">
@@ -135,22 +144,22 @@ export default function AdminFAQManager() {
                                         <SelectItem value="payments">Payments</SelectItem>
                                         <SelectItem value="rides">Rides</SelectItem>
                                         <SelectItem value="vendors">Vendors</SelectItem>
-                                        <SelectItem value="delivery">Delivery</SelectItem>
+                                        <SelectItem value="account">Account</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
                             <div className="space-y-2">
-                                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Sort Priority</Label>
+                                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Display Rank</Label>
                                 <Input name="order" type="number" defaultValue={editingFaq?.order || 0} className="h-12 bg-secondary/50 border-none rounded-xl font-bold" />
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Official Answer</Label>
-                            <Textarea name="answer" defaultValue={editingFaq?.answer} rows={6} required className="bg-secondary/50 border-none rounded-xl font-medium resize-none" />
+                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Knowledge Base Content</Label>
+                            <Textarea name="answer" defaultValue={editingFaq?.answer} rows={6} required className="bg-secondary/50 border-none rounded-xl font-medium resize-none leading-relaxed" placeholder="Enter the official platform answer..." />
                         </div>
                         <DialogFooter className="pt-2">
                             <Button type="submit" className="w-full h-12 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
-                                {editingFaq ? 'Synchronize Changes' : 'Publish Article'}
+                                {editingFaq ? 'Synchronize Publication' : 'Publish to Ecosystem'}
                             </Button>
                         </DialogFooter>
                     </form>

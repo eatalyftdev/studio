@@ -56,96 +56,27 @@ service cloud.firestore {
       allow delete: if isOwner(userId) || isAdmin();
     }
     
-    match /promo_codes/{promoId} {
-      // Users can read active codes
-      allow get: if isSignedIn();
-      allow list: if isSignedIn();
+    match /support_tickets/{ticketId} {
+      allow create: if isSignedIn();
+      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
+      
+      match /replies/{replyId} {
+        allow read, write: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == uid() || isAdmin());
+      }
     }
 
-    match /promo_usage/{usageId} {
-      // composite ID: promoId_userId
-      allow get: if isSignedIn() && usageId.split('_')[1] == uid();
-      allow create, update: if isSignedIn() && request.resource.data.userId == uid();
-    }
-
-    match /broadcast_notifications/{notifId} {
-      allow read: if isSignedIn();
-    }
-    
     match /faqs/{faqId} {
       allow read: if true;
     }
 
-    match /blog_posts/{postId} {
-      allow read: if true;
-    }
-
-    match /system_updates/{updateId} {
-      allow read: if true;
-    }
-    
-    match /agencies/{agencyId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    
-    match /drivers/{driverId} {
-      allow read: if true;
-      allow update: if isOwner(driverId) || isAdmin();
-      allow create: if (isSignedIn() && request.auth.uid == driverId) || isAdmin();
-    }
-    
-    match /agents/{agentId} {
-      allow read: if true;
-      allow update: if isOwner(agentId) || isAdmin();
-      allow create: if (isSignedIn() && request.auth.uid == agentId) || isAdmin();
-    }
-    
-    match /vendors/{vendorId} {
-       allow get: if true;
-       allow create, update: if (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin();
-       
-       match /{subcollection}/{docId=**} {
-         allow read, write: if (isSignedIn() && get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId == request.auth.uid) || isAdmin();
-       }
-    }
-    
-    match /restaurants/{restaurantId} {
-      allow get: if true;
-    }
-    
-    match /parcels/{parcelId} {
-      allow get: if true;
-      allow list: if isSignedIn() && isAgent() && resource.data.publicToAgents == true;
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isAdmin() 
-        || (isAgent() && resource.data.status == 'requested' && resource.data.agentId == null && request.resource.data.agentId == request.auth.uid && request.resource.data.publicToAgents == false)
-        || (isOwner(resource.data.userId) && request.resource.data.status == 'cancelled');
-    }
-    
-    match /rides/{rideId} {
-      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.driverId));
-      allow list: if isSignedIn() && isDriver() && resource.data.publicToDrivers == true;
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if (isAdmin() || (isDriver() && resource.data.status == 'searching' && resource.data.driverId == null && request.resource.data.driverId == request.auth.uid && request.resource.data.publicToDrivers == false && request.resource.data.status == 'matched') || (isOwner(resource.data.userId) && resource.data.status in ['searching', 'matched'] && request.resource.data.status == 'cancelled'));
-    }
-
-    match /wallets/{walletId} {
-      allow read, write: if isOwner(walletId) || isAdmin();
-    }
-    
-    match /transactions/{transactionId} {
-        allow read: if isAdmin() || isOwner(resource.data.userId);
-        allow create: if isSignedIn(); 
-    }
-
     match /chats/{chatId} {
-      allow read, write: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow read, write: if isSignedIn() && (uid() in resource.data.participants || isAdmin());
+      
+      match /messages/{messageId} {
+        allow read, write: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
+      }
     }
-    
-     match /chats/{chatId}/messages/{messageId} {
-       allow read, write: if isSignedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.participants[request.auth.uid] != null;
-     }
 
     match /system/settings/maintenance/main {
       allow get: if true;
