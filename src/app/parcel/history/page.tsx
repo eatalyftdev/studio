@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
@@ -6,13 +5,15 @@ import { useRouter } from 'next/navigation';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, PackageCheck, PackageSearch, PackageX } from 'lucide-react';
+import { ArrowLeft, PackageCheck, PackageSearch, PackageX, ChevronRight, Clock, MapPin, Receipt } from 'lucide-react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useEffect, useMemo } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Badge } from '@/components/ui/badge';
+import BottomNav from '@/components/bottom-nav';
+import { cn } from '@/lib/utils';
 
 type Parcel = { 
     id: string;
@@ -21,23 +22,78 @@ type Parcel = {
     dropoffLocation: string;
     price: number;
     createdAt: any; 
-    status: 'requested' | 'pickup' | 'in_transit' | 'delivered' | 'cancelled';
+    status: 'requested' | 'pickup' | 'in_transit' | 'delivered' | 'cancelled' | 'assigned';
 };
 
-const statusIcons = {
-    requested: <PackageSearch className="mr-2 h-4 w-4" />,
-    in_transit: <PackageSearch className="mr-2 h-4 w-4" />,
-    pickup: <PackageSearch className="mr-2 h-4 w-4" />,
-    delivered: <PackageCheck className="mr-2 h-4 w-4 text-green-500" />,
-    cancelled: <PackageX className="mr-2 h-4 w-4 text-destructive" />,
+const getStatusConfig = (status: string) => {
+    const s = status.toLowerCase();
+    switch (s) {
+        case 'delivered': return { color: "text-green-500 border-green-500/20 bg-green-500/5", icon: PackageCheck };
+        case 'cancelled': return { color: "text-destructive border-destructive/20 bg-destructive/5", icon: PackageX };
+        case 'requested': return { color: "text-primary border-primary/20 bg-primary/5", icon: PackageSearch, pulse: true };
+        default: return { color: "text-blue-500 border-blue-500/20 bg-blue-500/5", icon: Clock };
+    }
 };
 
-const statusColors = {
-    requested: 'bg-yellow-500/10 text-yellow-500',
-    in_transit: 'bg-blue-500/10 text-blue-500',
-    pickup: 'bg-blue-500/10 text-blue-500',
-    delivered: 'bg-green-500/10 text-green-500',
-    cancelled: 'bg-destructive/10 text-destructive',
+const ParcelCard = ({ parcel }: { parcel: Parcel }) => {
+    const router = useRouter();
+    const config = getStatusConfig(parcel.status);
+    const StatusIcon = config.icon;
+    
+    const safeDate = parcel.createdAt?.toDate ? parcel.createdAt.toDate() : (parcel.createdAt?.seconds ? new Date(parcel.createdAt.seconds * 1000) : new Date());
+
+    return (
+        <div 
+            onClick={() => router.push(`/parcel/${parcel.id}`)}
+            className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 active:scale-[0.98] shadow-sm hover:shadow-xl overflow-hidden"
+        >
+            <div className="flex justify-between items-start">
+                <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="font-mono text-[9px] font-black h-5 border-primary/20 text-primary uppercase tracking-widest px-2">
+                            #{parcel.trackingId}
+                        </Badge>
+                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">
+                            {format(safeDate, 'MMM d, yyyy')}
+                        </span>
+                    </div>
+                    <h3 className="text-sm font-black uppercase tracking-tight pt-1 leading-none">
+                        Delivery to {parcel.dropoffLocation.split(',')[0]}
+                    </h3>
+                </div>
+                <div className="text-right">
+                    <p className="text-lg font-black text-foreground leading-none">₣{parcel.price.toLocaleString()}</p>
+                    <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-[0.2em] mt-1">Settlement</p>
+                </div>
+            </div>
+
+            <div className="relative pl-4 space-y-3">
+                <div className="absolute left-[5px] top-1.5 bottom-1.5 w-0.5 border-l border-dashed border-border/50"></div>
+                <div className="flex items-center gap-3 relative">
+                    <div className="size-2 rounded-full bg-border absolute -left-[14.5px]"></div>
+                    <p className="text-xs font-bold truncate text-muted-foreground">{parcel.pickupLocation.split(',')[0]}</p>
+                </div>
+                <div className="flex items-center gap-3 relative">
+                    <div className="size-2 rounded-full bg-primary absolute -left-[14.5px] shadow-[0_0_8px_rgba(242,13,13,0.4)]"></div>
+                    <p className="text-xs font-black truncate">{parcel.dropoffLocation.split(',')[0]}</p>
+                </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2 mt-1 border-t border-border/10">
+                <div className={cn(
+                    "flex items-center gap-1.5 px-3 py-1 rounded-full border text-[9px] font-black uppercase tracking-widest",
+                    config.color
+                )}>
+                    {config.pulse && <span className="size-1.5 rounded-full bg-primary animate-pulse mr-0.5"></span>}
+                    <StatusIcon size={10} />
+                    {parcel.status.replace('_', ' ')}
+                </div>
+                <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:text-primary transition-all" />
+            </div>
+            
+            <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+        </div>
+    );
 };
 
 export default function ParcelHistoryPage() {
@@ -53,18 +109,21 @@ export default function ParcelHistoryPage() {
   
   const parcelsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    // Temporarily removing orderBy to prevent index error. Create the index in Firebase console.
-    return query(collection(firestore, 'parcels'), where('userId', '==', user.uid));
+    return query(
+        collection(firestore, 'parcels'), 
+        where('userId', '==', user.uid),
+        orderBy('createdAt', 'desc')
+    );
   }, [firestore, user]);
 
-  const { data: parcels, isLoading: parcelsLoading, error: parcelsError } = useCollection<Parcel>(parcelsQuery);
+  const { data: parcels, isLoading: parcelsLoading } = useCollection<Parcel>(parcelsQuery);
 
-  const { activeParcels, completedParcels } = useMemo(() => {
-    if (!parcels) return { activeParcels: [], completedParcels: [] };
-    const activeStatuses = ['requested', 'pickup', 'in_transit'];
+  const { activeParcels, archivedParcels } = useMemo(() => {
+    if (!parcels) return { activeParcels: [], archivedParcels: [] };
+    const active = ['requested', 'pickup', 'in_transit', 'assigned'];
     return {
-      activeParcels: parcels.filter(p => activeStatuses.includes(p.status)),
-      completedParcels: parcels.filter(p => !activeStatuses.includes(p.status)),
+      activeParcels: parcels.filter(p => p.id !== '_init' && active.includes(p.status)),
+      archivedParcels: parcels.filter(p => p.id !== '_init' && !active.includes(p.status)),
     };
   }, [parcels]);
 
@@ -72,78 +131,65 @@ export default function ParcelHistoryPage() {
     return <LoadingSpinner />;
   }
 
-  const renderContent = (
-    isLoading: boolean,
-    error: Error | null,
-    data: Parcel[],
-    emptyMessage: string,
-  ) => {
-    if (isLoading) {
-      return <p className="text-center text-muted-foreground mt-8">Loading history...</p>;
-    }
-    if (error) {
-      return <p className="text-center text-destructive mt-8">Could not fetch history.</p>;
-    }
-    if (data.length === 0) {
-      return <p className="text-center text-muted-foreground mt-8">{emptyMessage}</p>;
-    }
-    return (
-        <div className="space-y-4 mt-6">
-            {data.map(parcel => (
-                 <Link href={`/parcel/${parcel.id}`} key={parcel.id}>
-                    <Card className="hover:bg-secondary/50 transition-colors">
-                        <CardHeader>
-                        <CardTitle className="text-base flex justify-between">
-                            <span>Parcel to {parcel.dropoffLocation.split(',')[0]}</span>
-                             <Badge variant="outline" className="font-mono">{parcel.trackingId}</Badge>
-                        </CardTitle>
-                        <CardDescription>
-                            Requested on {parcel.createdAt ? format(parcel.createdAt.toDate(), 'PPP') : 'N/A'}
-                        </CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex justify-between items-center">
-                            <Badge className={statusColors[parcel.status]}>{statusIcons[parcel.status]} {parcel.status.replace('_', ' ')}</Badge>
-                            <span className="text-lg font-bold">₣{parcel.price.toFixed(2)}</span>
-                        </CardContent>
-                    </Card>
-                </Link>
-            ))}
-        </div>
-    );
-  };
-
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-sm border-b">
-        <div className="container mx-auto flex h-16 items-center">
-          <Button variant="ghost" size="icon" asChild>
-            <Link href="/parcel">
-              <ArrowLeft />
-              <span className="sr-only">Back to Parcel</span>
-            </Link>
+    <div className="flex min-h-screen flex-col bg-background font-display max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-700">
+      <header className="sticky top-0 z-40 bg-background/90 backdrop-blur-md border-b border-border/50">
+        <div className="flex items-center p-4">
+          <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.back()}>
+            <ArrowLeft className="size-5" />
           </Button>
-          <h1 className="text-lg font-bold ml-4">Parcel History</h1>
+          <div className="flex flex-col ml-3">
+            <h1 className="text-base font-black uppercase tracking-[0.2em]">Logistics Ledger</h1>
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">E-send Transaction Node</p>
+          </div>
         </div>
       </header>
-      <main className="flex-1 p-4 md:p-6">
-        <div className="container mx-auto max-w-4xl">
-          <Tabs defaultValue="active">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="active">Active</TabsTrigger>
-              <TabsTrigger value="completed">Completed</TabsTrigger>
-            </TabsList>
-            
-            <TabsContent value="active">
-                 {renderContent(parcelsLoading, parcelsError, activeParcels, "No active deliveries.")}
+
+      <main className="flex-1 overflow-y-auto no-scrollbar pb-32">
+        <Tabs defaultValue="active" className="w-full">
+          <TabsList className="grid w-full grid-cols-2 bg-background border-b border-border/50 h-14 rounded-none p-0">
+            <TabsTrigger value="active" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase tracking-[0.2em]">Active Missions ({activeParcels.length})</TabsTrigger>
+            <TabsTrigger value="archived" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase tracking-[0.2em]">Archived ({archivedParcels.length})</TabsTrigger>
+          </TabsList>
+          
+          <div className="p-6">
+            <TabsContent value="active" className="m-0 space-y-4">
+                {parcelsLoading ? (
+                    <div className="py-20 flex justify-center"><LoadingSpinner /></div>
+                ) : activeParcels.length > 0 ? (
+                    activeParcels.map(parcel => (
+                        <ParcelCard key={parcel.id} parcel={parcel} />
+                    ))
+                ) : (
+                    <div className="flex flex-col items-center justify-center py-24 text-center opacity-30 grayscale">
+                        <div className="size-20 rounded-[2rem] bg-secondary flex items-center justify-center mb-6">
+                            <PackageSearch size={40} />
+                        </div>
+                        <p className="text-xs font-black uppercase tracking-[0.3em]">No Active Missions</p>
+                    </div>
+                )}
             </TabsContent>
 
-            <TabsContent value="completed">
-                {renderContent(parcelsLoading, parcelsError, completedParcels, "No completed deliveries found.")}
+            <TabsContent value="archived" className="m-0 space-y-4">
+                {parcelsLoading ? (
+                    <div className="py-20 flex justify-center"><LoadingSpinner /></div>
+                ) : archivedParcels.length > 0 ? (
+                    archivedParcels.map(parcel => (
+                        <ParcelCard key={parcel.id} parcel={parcel} />
+                    ))
+                ) : (
+                    <div className="flex flex-col items-center justify-center py-24 text-center opacity-30 grayscale">
+                        <div className="size-20 rounded-[2rem] bg-secondary flex items-center justify-center mb-6">
+                            <Receipt size={40} />
+                        </div>
+                        <p className="text-xs font-black uppercase tracking-[0.3em]">Log is Empty</p>
+                    </div>
+                )}
             </TabsContent>
-
-          </Tabs>
-        </div>
+          </div>
+        </Tabs>
       </main>
+      <BottomNav />
     </div>
   );
 }
