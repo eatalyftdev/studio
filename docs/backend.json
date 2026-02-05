@@ -10,9 +10,43 @@
         "firstName": { "type": "string" },
         "lastName": { "type": "string" },
         "email": { "type": "string", "format": "email" },
+        "phoneNumber": { "type": "string" },
         "fcmToken": { "type": "string" }
       },
       "required": ["id", "firstName", "lastName", "email"]
+    },
+    "Ride": {
+      "title": "Ride",
+      "description": "Represents a mobility mission.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "driverId": { "type": "string" },
+        "pickupAddress": { "type": "string" },
+        "dropoffAddress": { "type": "string" },
+        "fare": { "type": "number" },
+        "status": { "type": "string", "enum": ["searching", "matched", "driver_arriving", "in_progress", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "pickupAddress", "dropoffAddress", "fare", "status", "createdAt"]
+    },
+    "Parcel": {
+      "title": "Parcel",
+      "description": "Represents a logistics mission.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "agentId": { "type": "string" },
+        "trackingId": { "type": "string" },
+        "pickupLocation": { "type": "string" },
+        "dropoffLocation": { "type": "string" },
+        "price": { "type": "number" },
+        "status": { "type": "string", "enum": ["requested", "assigned", "pickup", "in_transit", "delivered", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "trackingId", "price", "status", "createdAt"]
     },
     "SupportTicket": {
       "title": "Support Ticket",
@@ -26,37 +60,9 @@
         "status": { "type": "string", "enum": ["open", "in_progress", "resolved", "closed"] },
         "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
         "category": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["id", "userId", "subject", "message", "status", "priority", "createdAt"]
-    },
-    "FAQ": {
-      "title": "FAQ",
-      "description": "A frequently asked question and its answer.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "question": { "type": "string" },
-        "answer": { "type": "string" },
-        "category": { "type": "string" },
-        "order": { "type": "number" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["id", "question", "answer", "category"]
-    },
-    "Chat": {
-      "title": "Chat",
-      "description": "Represents a chat session between two users.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "rideId": { "type": "string" },
-        "participants": { "type": "object" },
-        "lastMessage": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "participants"]
+      "required": ["id", "userId", "subject", "message", "status", "priority", "createdAt"]
     }
   },
   "auth": {
@@ -67,17 +73,17 @@
       "schema": { "$ref": "#/entities/User" },
       "description": "Stores individual user profiles."
     },
+    "/rides/{rideId}": {
+      "schema": { "$ref": "#/entities/Ride" },
+      "description": "Global mobility mission registry."
+    },
+    "/parcels/{parcelId}": {
+      "schema": { "$ref": "#/entities/Parcel" },
+      "description": "Global logistics mission registry."
+    },
     "/support_tickets/{ticketId}": {
       "schema": { "$ref": "#/entities/SupportTicket" },
-      "description": "Global support ticket registry."
-    },
-    "/faqs/{faqId}": {
-      "schema": { "$ref": "#/entities/FAQ" },
-      "description": "Frequently asked questions storage."
-    },
-    "/chats/{chatId}": {
-      "schema": { "$ref": "#/entities/Chat" },
-      "description": "Real-time communication sessions."
+      "description": "Global support ticket hub."
     }
   }
 }
