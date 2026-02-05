@@ -7,13 +7,14 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'kit';
 import { getMessaging } from '@/ai/firebase';
 
 const NotificationInputSchema = z.object({
   fcmToken: z.string().describe('The Firebase Cloud Messaging token of the device to notify.'),
   title: z.string().describe('The title of the notification.'),
   body: z.string().describe('The body content of the notification.'),
+  data: z.record(z.string()).optional().describe('Optional metadata for deep linking.'),
 });
 export type NotificationInput = z.infer<typeof NotificationInputSchema>;
 
@@ -27,13 +28,25 @@ const sendNotificationFlow = ai.defineFlow(
     inputSchema: NotificationInputSchema,
     outputSchema: z.object({ success: z.boolean(), error: z.string().optional() }),
   },
-  async ({ fcmToken, title, body }) => {
+  async ({ fcmToken, title, body, data }) => {
     const messaging = getMessaging();
     const message = {
       token: fcmToken,
       notification: {
         title,
         body,
+      },
+      data: data || {},
+      android: {
+        priority: 'high' as const,
+      },
+      apns: {
+        payload: {
+          aps: {
+            sound: 'default',
+            'content-available': 1,
+          },
+        },
       },
     };
 

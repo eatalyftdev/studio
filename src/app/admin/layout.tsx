@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -44,7 +43,7 @@ const AdminSidebar = () => {
         items: [
           { href: '/admin/management/promotions', label: 'Promo Codes', icon: Tag },
           { href: '/admin/settings/loyalty', label: 'Loyalty Config', icon: Coins },
-          { href: '/admin/management/broadcasts', label: 'Push Notifications', icon: Megaphone },
+          { href: '/admin/management/broadcasts', label: 'Push Hub', icon: Megaphone },
         ],
       },
       {
@@ -54,7 +53,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/tickets', label: 'Support Tickets', icon: LifeBuoy },
           { href: '/admin/management/faqs', label: 'FAQ Manager', icon: FileQuestion },
           { href: '/admin/management/blog', label: 'Blog Posts', icon: FileText },
-          { href: '/admin/management/system-updates', label: 'System Updates', icon: Sparkles },
+          { href: '/admin/management/system-updates', label: 'System Ledger', icon: Sparkles },
         ],
       },
       {
@@ -223,7 +222,7 @@ const AdminTopHeader = () => {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-[320px] p-0 mt-2 rounded-2xl overflow-hidden shadow-2xl border-border/50">
                             <div className="flex items-center justify-between p-4 border-b bg-background">
-                                <h3 className="text-lg font-bold">System Alerts</h3>
+                                <h3 className="text-lg font-bold text-foreground">System Alerts</h3>
                                 {unreadCount > 0 && <Badge className="bg-primary hover:bg-primary text-white font-bold border-none rounded-lg px-2">{unreadCount} new</Badge>}
                             </div>
                             <div className="max-h-[400px] overflow-y-auto bg-background">
@@ -270,7 +269,7 @@ const AdminTopHeader = () => {
                     <DropdownMenuTrigger asChild>
                         <button className="flex items-center gap-3 group outline-none">
                             <div className="flex flex-col items-end hidden md:flex">
-                                <span className="text-sm font-bold leading-none">{user?.displayName || 'Admin'}</span>
+                                <span className="text-sm font-bold leading-none text-foreground">{user?.displayName || 'Admin'}</span>
                                 <span className="text-[10px] font-medium text-muted-foreground uppercase mt-1">Super Admin</span>
                             </div>
                             <Avatar className="size-9 md:size-11 border-2 border-primary/20 group-hover:border-primary transition-all">
@@ -283,12 +282,12 @@ const AdminTopHeader = () => {
                     <DropdownMenuContent align="end" className="w-56 mt-2 rounded-xl">
                         <DropdownMenuLabel>My Account</DropdownMenuLabel>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem asChild className="cursor-pointer py-3">
+                        <DropdownMenuItem asChild className="cursor-pointer py-3 text-foreground">
                             <Link href="/admin/profile" className="flex items-center gap-2">
                                 <UserIcon size={16}/> Profile Settings
                             </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem className="cursor-pointer py-3" asChild>
+                        <DropdownMenuItem className="cursor-pointer py-3 text-foreground" asChild>
                             <Link href="/admin/settings/system" className="flex items-center gap-2">
                                 <Settings size={16}/> System Config
                             </Link>

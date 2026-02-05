@@ -49,7 +49,6 @@ export default function AdminBroadcastCenter() {
             body: formData.get('body') as string,
             targetAudience: formData.get('audience') as string,
             deepLink: formData.get('deepLink') as string || null,
-            imageUrl: formData.get('imageUrl') as string || null,
             createdAt: serverTimestamp(),
             sentBy: 'System Admin',
         };
@@ -102,7 +101,7 @@ export default function AdminBroadcastCenter() {
         <div className="space-y-6 animate-in fade-in duration-700">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
-                    <h2 className="text-3xl font-black uppercase tracking-tight">Broadcast Center</h2>
+                    <h2 className="text-3xl font-black uppercase tracking-tight text-foreground">Broadcast Center</h2>
                     <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em] mt-1">Global ecosystem push notification management</p>
                 </div>
                 <Button onClick={() => setIsAddOpen(true)} className="h-11 px-6 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">

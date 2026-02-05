@@ -58,7 +58,7 @@ export default function AdminSystemUpdates() {
             if (docRef) setDocumentNonBlocking(docRef, { id: docRef.id }, { merge: true });
         });
         
-        toast({ title: 'Update Published' });
+        toast({ title: 'Update Published', description: 'Technical log has been synchronized.' });
         setIsAddOpen(false);
     };
 
@@ -116,7 +116,7 @@ export default function AdminSystemUpdates() {
         <div className="space-y-6 animate-in fade-in duration-700">
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-3xl font-black uppercase tracking-tight">Ecosystem Ledger</h2>
+                    <h2 className="text-3xl font-black uppercase tracking-tight text-foreground">Ecosystem Ledger</h2>
                     <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em] mt-1">Broadcast system changelogs and platform evolution</p>
                 </div>
                 <Button onClick={() => setIsAddOpen(true)} className="h-11 px-6 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">

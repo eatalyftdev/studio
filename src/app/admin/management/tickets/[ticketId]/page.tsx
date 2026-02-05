@@ -1,7 +1,6 @@
-
 'use client';
 
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc, collection, query, orderBy, serverTimestamp, getDoc } from 'firebase/firestore';
@@ -17,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { sendNotification } from '@/ai/flows/send-notification-flow';
 
 type SupportTicket = {
   id: string;
@@ -62,7 +62,7 @@ export default function SupportTicketReplyPage() {
 
     const { data: replies, isLoading: areRepliesLoading } = useCollection<SupportReply>(repliesQuery);
 
-    const [customer, setCustomer] = useState<{ firstName: string; lastName: string; email: string; avatar: string } | null>(null);
+    const [customer, setCustomer] = useState<{ firstName: string; lastName: string; email: string; avatar: string; fcmToken?: string } | null>(null);
 
     useEffect(() => {
         if (!firestore || !ticket?.userId) return;
@@ -74,6 +74,7 @@ export default function SupportTicketReplyPage() {
                     lastName: data.lastName || '',
                     email: data.email || '',
                     avatar: data.photoURL || '',
+                    fcmToken: data.fcmToken,
                 });
             }
         });
@@ -96,13 +97,27 @@ export default function SupportTicketReplyPage() {
                 createdAt: serverTimestamp(),
             });
 
-            // Update ticket status to in_progress if it was open
+            // Update ticket status
             if (ticket?.status === 'open') {
                 setDocumentNonBlocking(ticketRef, { status: 'in_progress', updatedAt: serverTimestamp() }, { merge: true });
             }
 
+            // Trigger Push Notification to Customer
+            if (customer?.fcmToken) {
+                sendNotification({
+                    fcmToken: customer.fcmToken,
+                    title: 'Support Update',
+                    body: 'A support agent has replied to your inquiry.',
+                    data: {
+                        type: 'ticket_reply',
+                        ticketId: ticketId,
+                        route: `/profile/support/tickets/${ticketId}`
+                    }
+                }).catch(console.error);
+            }
+
             setReplyText('');
-            toast({ title: 'Reply Dispatched', description: 'Communication has been added to the thread.' });
+            toast({ title: 'Reply Dispatched', description: 'User has been notified via push alert.' });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Dispatch Failed', description: error.message });
         } finally {
@@ -117,7 +132,7 @@ export default function SupportTicketReplyPage() {
     };
 
     if (isTicketLoading) return <LoadingSpinner />;
-    if (!ticket) return <div className="p-8 text-center">Ticket not found.</div>;
+    if (!ticket) return <div className="p-8 text-center text-foreground">Ticket not found.</div>;
 
     return (
         <div className="flex-1 flex flex-col h-[calc(100vh-160px)] animate-in fade-in duration-700">
@@ -228,18 +243,23 @@ export default function SupportTicketReplyPage() {
                 <div className="lg:col-span-4 space-y-6">
                     <Card className="border-none shadow-sm bg-card overflow-hidden">
                         <CardHeader className="bg-secondary/30 border-b border-border/10 pb-4">
-                            <CardTitle className="text-sm font-black uppercase tracking-widest">Customer Insight</CardTitle>
+                            <CardTitle className="text-sm font-black uppercase tracking-widest text-foreground">Customer Insight</CardTitle>
                         </CardHeader>
                         <CardContent className="pt-6 space-y-6">
                             <div className="flex items-center gap-4">
-                                <Avatar className="size-16 border-2 border-primary/20 p-0.5">
-                                    <AvatarImage src={customer?.avatar} />
-                                    <AvatarFallback>{customer?.firstName[0]}</AvatarFallback>
-                                </Avatar>
+                                <div className="relative">
+                                    <Avatar className="size-16 border-2 border-primary/20 p-0.5">
+                                        <AvatarImage src={customer?.avatar} />
+                                        <AvatarFallback>{customer?.firstName[0]}</AvatarFallback>
+                                    </Avatar>
+                                    <div className={cn("absolute -bottom-1 -right-1 size-5 rounded-full border-2 border-background flex items-center justify-center", customer?.fcmToken ? "bg-green-500" : "bg-slate-400")}>
+                                        <ShieldCheck size={12} className="text-white"/>
+                                    </div>
+                                </div>
                                 <div className="min-w-0">
                                     <h3 className="text-lg font-black text-foreground truncate">{customer?.firstName} {customer?.lastName}</h3>
-                                    <div className="flex items-center gap-1 text-xs font-bold text-primary mt-1">
-                                        <ShieldCheck size={14}/> Verified User
+                                    <div className="flex items-center gap-1 text-[10px] font-black text-primary uppercase tracking-widest mt-1">
+                                        {customer?.fcmToken ? 'Push Enabled' : 'Offline Mode'}
                                     </div>
                                 </div>
                             </div>
@@ -255,7 +275,7 @@ export default function SupportTicketReplyPage() {
                                 </div>
                                 <div className="flex items-center gap-3 text-sm font-medium text-muted-foreground">
                                     <Calendar className="size-4 shrink-0" />
-                                    <span>Joined Oct 2023</span>
+                                    <span>Joined 2023</span>
                                 </div>
                             </div>
 
@@ -265,10 +285,6 @@ export default function SupportTicketReplyPage() {
                                     <div className="flex justify-between items-center">
                                         <span className="text-xs font-bold text-muted-foreground uppercase">Priority</span>
                                         <Badge variant={ticket.priority === 'urgent' ? 'destructive' : 'default'} className="uppercase text-[9px] font-black h-5 px-2">{ticket.priority}</Badge>
-                                    </div>
-                                    <div className="flex justify-between items-center">
-                                        <span className="text-xs font-bold text-muted-foreground uppercase">Category</span>
-                                        <span className="text-xs font-bold text-foreground uppercase tracking-tighter">Account Access</span>
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-xs font-bold text-muted-foreground uppercase">State</span>
@@ -284,9 +300,9 @@ export default function SupportTicketReplyPage() {
                             <div className="size-10 rounded-lg bg-white/20 flex items-center justify-center mb-4">
                                 <CheckCircle size={20} />
                             </div>
-                            <h4 className="font-black text-sm uppercase tracking-wider">God Mode Enabled</h4>
+                            <h4 className="font-black text-sm uppercase tracking-wider">Operational Protocol</h4>
                             <p className="text-xs font-medium text-white/80 mt-2 leading-relaxed">
-                                You are monitoring this ticket thread with administrative override. All replies are logged for quality assurance.
+                                Replies are dispatched via encrypted FCM tunnels. All administrative communication is logged for ecosystem transparency.
                             </p>
                         </CardContent>
                     </Card>
@@ -294,4 +310,8 @@ export default function SupportTicketReplyPage() {
             </div>
         </div>
     );
+}
+
+function Label({ children, className }: { children: React.ReactNode, className?: string }) {
+    return <p className={cn("text-xs font-bold uppercase tracking-widest text-muted-foreground", className)}>{children}</p>;
 }
