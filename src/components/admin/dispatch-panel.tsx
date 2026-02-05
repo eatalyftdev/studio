@@ -7,7 +7,7 @@ import DriverMap from './driver-map';
 import { Badge } from '../ui/badge';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where, doc, getDoc, orderBy, runTransaction, collectionGroup } from 'firebase/firestore';
-import { formatDistanceToNow } from 'date-fns';
+import { format, formatDistanceToNow } from 'date-fns';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -171,7 +171,7 @@ const ActivityItem = ({ item, type, onAssignClick }: { item: any, type: 'ride' |
                     <Badge variant={isPending ? 'destructive' : 'secondary'} className="text-[10px] uppercase px-1.5 h-5">{item.status}</Badge>
                     <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-bold">
                         <Clock size={10}/>
-                        {safeDate ? formatDistanceToNow(safeDate, { addSuffix: true }) : 'Recently'}
+                        {safeDate ? `${format(safeDate, 'p')} (${formatDistanceToNow(safeDate, { addSuffix: true })})` : 'Recently'}
                     </span>
                 </div>
             </div>
