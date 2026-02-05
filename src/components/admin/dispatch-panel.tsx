@@ -151,7 +151,16 @@ const ActivityItem = ({ item, type, onAssignClick }: { item: any, type: 'ride' |
         });
     }, [firestore, item.userId]);
 
-    const date = item.createdAt || item.orderDate;
+    const getSafeDate = (val: any): Date | null => {
+        if (!val) return null;
+        if (typeof val.toDate === 'function') return val.toDate();
+        if (typeof val.seconds === 'number') return new Date(val.seconds * 1000);
+        const d = new Date(val);
+        return isNaN(d.getTime()) ? null : d;
+    };
+
+    const dateVal = item.createdAt || item.orderDate;
+    const safeDate = getSafeDate(dateVal);
     const isPending = item.status === 'requested' || item.status === 'searching' || item.status === 'pending';
 
     return (
@@ -162,7 +171,7 @@ const ActivityItem = ({ item, type, onAssignClick }: { item: any, type: 'ride' |
                     <Badge variant={isPending ? 'destructive' : 'secondary'} className="text-[10px] uppercase px-1.5 h-5">{item.status}</Badge>
                     <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-bold">
                         <Clock size={10}/>
-                        {date ? formatDistanceToNow(date.toDate(), { addSuffix: true }) : 'Recently'}
+                        {safeDate ? formatDistanceToNow(safeDate, { addSuffix: true }) : 'Recently'}
                     </span>
                 </div>
             </div>
