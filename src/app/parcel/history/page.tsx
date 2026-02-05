@@ -118,12 +118,12 @@ export default function ParcelHistoryPage() {
 
   const { data: parcels, isLoading: parcelsLoading } = useCollection<Parcel>(parcelsQuery);
 
-  const { activeParcels, archivedParcels } = useMemo(() => {
-    if (!parcels) return { activeParcels: [], archivedParcels: [] };
+  const { activeParcels, completedParcels } = useMemo(() => {
+    if (!parcels) return { activeParcels: [], completedParcels: [] };
     const active = ['requested', 'pickup', 'in_transit', 'assigned'];
     return {
       activeParcels: parcels.filter(p => p.id !== '_init' && active.includes(p.status)),
-      archivedParcels: parcels.filter(p => p.id !== '_init' && !active.includes(p.status)),
+      completedParcels: parcels.filter(p => p.id !== '_init' && !active.includes(p.status)),
     };
   }, [parcels]);
 
@@ -149,7 +149,7 @@ export default function ParcelHistoryPage() {
         <Tabs defaultValue="active" className="w-full">
           <TabsList className="grid w-full grid-cols-2 bg-background border-b border-border/50 h-14 rounded-none p-0">
             <TabsTrigger value="active" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase tracking-[0.2em]">Active Missions ({activeParcels.length})</TabsTrigger>
-            <TabsTrigger value="archived" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase tracking-[0.2em]">Archived ({archivedParcels.length})</TabsTrigger>
+            <TabsTrigger value="completed" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase tracking-[0.2em]">Completed Orders ({completedParcels.length})</TabsTrigger>
           </TabsList>
           
           <div className="p-6">
@@ -170,11 +170,11 @@ export default function ParcelHistoryPage() {
                 )}
             </TabsContent>
 
-            <TabsContent value="archived" className="m-0 space-y-4">
+            <TabsContent value="completed" className="m-0 space-y-4">
                 {parcelsLoading ? (
                     <div className="py-20 flex justify-center"><LoadingSpinner /></div>
-                ) : archivedParcels.length > 0 ? (
-                    archivedParcels.map(parcel => (
+                ) : completedParcels.length > 0 ? (
+                    completedParcels.map(parcel => (
                         <ParcelCard key={parcel.id} parcel={parcel} />
                     ))
                 ) : (
