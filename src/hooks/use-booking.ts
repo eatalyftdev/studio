@@ -33,6 +33,7 @@ interface ParcelRequestData {
     itemDescription?: string;
     packageSize: string;
     packageWeight: number;
+    deliverySpeed: string;
     price: number;
     promoId?: string;
     promoCode?: string;
@@ -153,12 +154,19 @@ export function useBooking() {
             transactionDate: serverTimestamp(),
         });
 
-        // 3. Handle Promo
+        // 3. Handle Promo Usage
         if (parcelData.promoId) {
             const promoRef = doc(firestore, 'promo_codes', parcelData.promoId);
             batch.update(promoRef, { usedCount: increment(1) });
-            const usageRef = doc(firestore, 'promo_usage', `${parcelData.promoId}_${user.uid}`);
-            batch.set(usageRef, { promoId: parcelData.promoId, userId: user.uid, usedCount: increment(1), lastUsedAt: serverTimestamp() }, { merge: true });
+
+            const usageId = `${parcelData.promoId}_${user.uid}`;
+            const usageRef = doc(firestore, 'promo_usage', usageId);
+            batch.set(usageRef, {
+                promoId: parcelData.promoId,
+                userId: user.uid,
+                usedCount: increment(1),
+                lastUsedAt: serverTimestamp()
+            }, { merge: true });
         }
 
         // 4. Save Parcel

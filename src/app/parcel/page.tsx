@@ -25,9 +25,9 @@ const packageSizes = [
 ];
 
 const deliverySpeeds = [
-    { id: 'eco', label: 'Bike Courier', time: '45-60 mins', icon: Bike, tag: 'Eco', enabled: true, price: 1000 },
-    { id: 'express', label: 'Turbo Express', time: '20-30 mins', icon: Zap, tag: 'Popular', enabled: true, price: 2500 },
-    { id: 'drone', label: 'Hyper Drone', time: '10-15 mins', icon: Rocket, tag: 'Fast', enabled: false, price: 5000 },
+    { id: 'eco', label: 'Bike Courier', time: '45-60 mins', icon: Bike, tag: 'Eco', enabled: true, priceMultiplier: 1.0 },
+    { id: 'express', label: 'Turbo Express', time: '20-30 mins', icon: Zap, tag: 'Popular', enabled: true, priceMultiplier: 1.5 },
+    { id: 'drone', label: 'Hyper Drone', time: '10-15 mins', icon: Rocket, tag: 'Fast', enabled: false, priceMultiplier: 3.0 },
 ];
 
 const libraries: ('places')[] = ['places'];
@@ -47,6 +47,11 @@ const mapOptions = {
     ],
 };
 type MarkerPosition = { lat: number; lng: number } | null;
+
+type ParcelConfig = {
+    perKmCost: number;
+    weightTiers: { minWeight: number; maxWeight: number; baseFare: number; baseKm: number; }[];
+};
 
 function ParcelPageContent() {
   const { user, isUserLoading } = useUser();
@@ -79,7 +84,10 @@ function ParcelPageContent() {
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
 
   const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
-  const { data: wallet } = useDoc(walletRef);
+  const { data: wallet } = useDoc<any>(walletRef);
+
+  const configRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/parcels', 'config') : null, [firestore]);
+  const { data: config, isLoading: isConfigLoading } = useDoc<ParcelConfig>(configRef);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -151,17 +159,25 @@ function ParcelPageContent() {
   const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
 
   const basePrice = useMemo(() => {
-    if (distanceInKm <= 0) return 0;
-    let baseFare = 1000;
-    let baseKm = 10;
-    const extraKmCost = 500;
+    if (distanceInKm <= 0 || !config) return 0;
+    
+    // Find the matching weight tier from Admin config
+    const tier = config.weightTiers.find(t => weight >= t.minWeight && weight <= t.maxWeight) || config.weightTiers[0];
+    if (!tier) return 0;
 
-    if (weight > 5 && weight <= 12) { baseFare = 1600; baseKm = 9; }
-    else if (weight > 12) { baseFare = 2000; baseKm = 10; }
+    let fare = tier.baseFare;
+    if (distanceInKm > tier.baseKm) {
+        fare += (distanceInKm - tier.baseKm) * (config.perKmCost || 500);
+    }
 
-    if (distanceInKm > baseKm) return baseFare + (distanceInKm - baseKm) * extraKmCost;
-    return baseFare;
-  }, [weight, distanceInKm]);
+    // Apply speed multiplier
+    const speed = deliverySpeeds.find(s => s.id === selectedSpeed);
+    if (speed) {
+        fare *= speed.priceMultiplier;
+    }
+
+    return Math.round(fare);
+  }, [weight, distanceInKm, config, selectedSpeed]);
 
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   const estimatedPrice = Math.max(0, basePrice - discount);
@@ -196,6 +212,7 @@ function ParcelPageContent() {
         dropoffCoords: dropoffPosition,
         packageSize: selectedSize,
         packageWeight: weight,
+        deliverySpeed: selectedSpeed,
         itemName,
         itemDescription,
         price: estimatedPrice,
@@ -207,7 +224,7 @@ function ParcelPageContent() {
     });
   }
 
-  if (isUserLoading || !user) return <LoadingSpinner />;
+  if (isUserLoading || isConfigLoading || !user) return <LoadingSpinner />;
 
   return (
      <div className="flex min-h-screen flex-col bg-background font-display max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-700">
@@ -288,7 +305,7 @@ function ParcelPageContent() {
                         <div className={cn("size-10 rounded-xl flex items-center justify-center mb-4", selectedSpeed === speed.id ? "bg-primary text-white" : "bg-secondary")}><speed.icon size={20} /></div>
                         <h4 className="font-black text-sm uppercase tracking-tighter mb-1">{speed.label}</h4>
                         <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-4">± {speed.time}</p>
-                        <p className="text-lg font-black text-foreground">₣{speed.price.toLocaleString()}</p>
+                        <p className="text-lg font-black text-foreground">₣{(basePrice * speed.priceMultiplier / (deliverySpeeds.find(s => s.id === selectedSpeed)?.priceMultiplier || 1)).toLocaleString()}</p>
                         {speed.tag === 'Popular' && <div className="absolute top-4 right-[-20px] bg-primary text-white text-[8px] font-black px-6 py-1 rotate-45 uppercase tracking-widest shadow-lg">Hero</div>}
                      </div>
                 ))}
@@ -318,7 +335,7 @@ function ParcelPageContent() {
                     <div>
                         <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] block mb-1">Total Settlement</span>
                         <div className="flex items-center gap-2">
-                            {appliedPromo && <span className="text-muted-foreground text-sm font-bold line-through">₣{basePrice.toLocaleString()}</span>}
+                            {appliedPromo && basePrice > 0 && <span className="text-muted-foreground text-sm font-bold line-through">₣{basePrice.toLocaleString()}</span>}
                             <h2 className="text-3xl font-black tracking-tighter text-primary">₣{estimatedPrice.toLocaleString()}</h2>
                         </div>
                     </div>
