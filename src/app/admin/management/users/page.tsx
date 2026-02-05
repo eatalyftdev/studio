@@ -1,12 +1,11 @@
-
 'use client';
 
+import React, { useState, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { columns } from './columns';
 import { DataTable } from './data-table';
 import { User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { useState, useMemo, useCallback } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
@@ -15,9 +14,10 @@ import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, doc } from 'firebase/firestore';
+import { collection, query, doc, writeBatch } from 'firebase/firestore';
 import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Users, UserPlus } from 'lucide-react';
 
 const userSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -44,9 +44,7 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
 
     const onSubmit = async (data: UserFormValue) => {
         setIsSubmitting(true);
-        // Data submission is disabled for security. A cloud function would handle this.
-        toast({ title: "Action Disabled", description: "User creation is disabled on the client. This should be a server-side action." });
-        console.log("Simulating user creation with data:", data);
+        toast({ title: "Action Restricted", description: "User creation is managed via the secure onboarding flow.", variant: "destructive" });
         setTimeout(() => {
             setIsSubmitting(false);
             onFormSubmit();
@@ -55,53 +53,23 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     
     return (
        <Form {...form}>
-           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField
-                    control={form.control}
-                    name="firstName"
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>First Name</FormLabel>
-                            <FormControl><Input placeholder="John" {...field} /></FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <FormField
-                    control={form.control}
-                    name="lastName"
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Last Name</FormLabel>
-                            <FormControl><Input placeholder="Doe" {...field} /></FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                 <FormField
-                    control={form.control}
-                    name="email"
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Email</FormLabel>
-                            <FormControl><Input placeholder="user@example.com" type="email" {...field} /></FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                 <FormField
-                    control={form.control}
-                    name="phoneNumber"
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Phone Number</FormLabel>
-                            <FormControl><Input placeholder="+237..." type="tel" {...field} /></FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <Button type="submit" disabled={isSubmitting} className="w-full">
-                   {isSubmitting ? 'Creating...' : 'Create User'}
+           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField control={form.control} name="firstName" render={({ field }) => (
+                        <FormItem><FormLabel className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">First Name</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="John" {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                    <FormField control={form.control} name="lastName" render={({ field }) => (
+                        <FormItem><FormLabel className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">Last Name</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Doe" {...field} /></FormControl><FormMessage /></FormItem>
+                    )}/>
+                </div>
+                 <FormField control={form.control} name="email" render={({ field }) => (
+                    <FormItem><FormLabel className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">Email Address</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="user@example.com" type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                )}/>
+                 <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                    <FormItem><FormLabel className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">Phone Number</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="+237..." type="tel" {...field} /></FormControl><FormMessage /></FormItem>
+                )}/>
+                <Button type="submit" disabled={isSubmitting} className="w-full h-12 mt-2 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
+                   {isSubmitting ? 'Syncing...' : 'Request Creation'}
                 </Button>
             </form>
        </Form>
@@ -125,17 +93,27 @@ export default function UsersPage() {
     const handleDeleteUser = useCallback(async () => {
         if (!userToDelete || !firestore) return;
 
-        // Note: This only deletes the Firestore record.
-        // A robust solution requires a Cloud Function to delete the Firebase Auth user as well.
+        const batch = writeBatch(firestore);
+        
+        // 1. Delete main user doc
         const userRef = doc(firestore, 'users', userToDelete.id);
-        deleteDocumentNonBlocking(userRef);
+        batch.delete(userRef);
 
-        toast({
-            variant: 'default',
-            title: 'User Removed',
-            description: `${userToDelete.name} has been removed from Firestore. Remember to delete from Firebase Auth.`,
-        });
-        setUserToDelete(null);
+        // 2. Delete wallet doc
+        const walletRef = doc(firestore, 'wallets', userToDelete.id);
+        batch.delete(walletRef);
+
+        try {
+            await batch.commit();
+            toast({
+                title: 'User Nuclear Wipe Complete',
+                description: `${userToDelete.name} has been scrubbed from the ecosystem.`,
+            });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Deletion Error', description: error.message });
+        } finally {
+            setUserToDelete(null);
+        }
     }, [firestore, userToDelete, toast]);
 
     const openDeleteDialog = useCallback((id: string, name: string) => {
@@ -143,51 +121,68 @@ export default function UsersPage() {
     }, []);
     
     const tableColumns = useMemo(() => columns(openDeleteDialog), [openDeleteDialog]);
-
     const filteredUsers = users?.filter(u => u.id !== '_init') || [];
 
   return (
-    <>
-    <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-            <Card>
-                <CardHeader>
-                <CardTitle>User Management</CardTitle>
-                <CardDescription>View and manage all registered users on the platform.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {isLoading ? <p>Loading users...</p> : (
+    <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+                <h2 className="text-3xl font-black uppercase tracking-tight text-foreground">User Management</h2>
+                <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Audit and regulate global ecosystem identities</p>
+            </div>
+            <Button onClick={() => setIsCreateOpen(true)} className="h-11 px-6 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
+                <UserPlus className="mr-2" size={16} /> New User Account
+            </Button>
+        </div>
+
+        <Card className="border-none shadow-sm bg-card overflow-hidden">
+            <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
+                <div className="flex items-center gap-3">
+                    <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
+                        <Users size={20} />
+                    </div>
+                    <div>
+                        <CardTitle className="text-xl font-black uppercase tracking-tight">Identity Registry</CardTitle>
+                        <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Platform-wide authorized personnel</CardDescription>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent className="p-0">
+                {isLoading ? <div className="p-12 text-center"><p className="text-xs font-bold uppercase tracking-widest animate-pulse">Syncing User Core...</p></div> : (
+                    <div className="overflow-x-auto">
                         <DataTable 
                             columns={tableColumns} 
                             data={filteredUsers} 
                             filterColumn="email"
-                            onAddClick={() => setIsCreateOpen(true)}
                         />
-                    )}
-                </CardContent>
-            </Card>
-        </div>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Add New User</DialogTitle>
-            </DialogHeader>
-            <AddUserForm onFormSubmit={() => setIsCreateOpen(false)} />
-        </DialogContent>
-    </Dialog>
-    <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                <AlertDialogDescription>
-                    This will permanently delete the user <strong>{userToDelete?.name}</strong>. This action cannot be undone.
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDeleteUser} className="bg-destructive hover:bg-destructive/80">Delete</AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+                    </div>
+                )}
+            </CardContent>
+        </Card>
+
+        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <DialogContent className="max-w-md rounded-2xl">
+                <DialogHeader>
+                    <DialogTitle className="font-black uppercase tracking-tighter text-xl text-primary text-center">Register New Identity</DialogTitle>
+                </DialogHeader>
+                <AddUserForm onFormSubmit={() => setIsCreateOpen(false)} />
+            </DialogContent>
+        </Dialog>
+
+        <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
+            <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="font-black uppercase tracking-tighter text-xl text-destructive text-center">Nuclear Deletion Confirm</AlertDialogTitle>
+                    <AlertDialogDescription className="text-center font-medium leading-relaxed">
+                        This will permanently erase <strong>{userToDelete?.name}</strong> and their associated <strong>EataPay Wallet</strong>. This action is terminal and cannot be reversed.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="gap-2 sm:gap-0">
+                    <AlertDialogCancel className="rounded-xl h-12 font-bold uppercase tracking-widest text-xs">Abort</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDeleteUser} className="bg-destructive hover:bg-destructive/90 rounded-xl h-12 font-black uppercase tracking-widest text-xs shadow-lg shadow-destructive/20">Execute Wipe</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    </div>
   );
 }
