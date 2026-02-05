@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -131,7 +132,8 @@ export default function WalletPage() {
 
   const transactionsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, 'transactions'), where('userId', '==', user.uid), orderBy('transactionDate', 'desc'), limit(10));
+    // Optimized: Use the direct collection path for the user instead of collectionGroup
+    return query(collection(firestore, 'users', user.uid, 'transactions'), orderBy('transactionDate', 'desc'), limit(10));
   }, [firestore, user]);
 
   const { data: walletData, isLoading: isWalletLoading } = useDoc<UserProfile['wallet']>(walletRef);
@@ -211,7 +213,7 @@ export default function WalletPage() {
     const batch = writeBatch(firestore);
     const userRef = doc(firestore, 'users', user.uid);
     const wRef = doc(firestore, 'wallets', user.uid);
-    const txRef = doc(collection(firestore, 'transactions'));
+    const txRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
 
     try {
         batch.update(wRef, {

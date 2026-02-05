@@ -19,10 +19,10 @@ export function useAdminActivities(limitCount: number = 20) {
     const firestore = useFirestore();
 
     const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users'), orderBy('createdAt', 'desc'), limit(limitCount)) : null, [firestore, limitCount]);
-    const ridesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rides'), orderBy('createdAt', 'desc'), limit(limitCount)) : null, [firestore, limitCount]);
+    const ridesQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'rides'), orderBy('createdAt', 'desc'), limit(limitCount)) : null, [firestore, limitCount]);
     const parcelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'parcels'), orderBy('createdAt', 'desc'), limit(limitCount)) : null, [firestore, limitCount]);
     const ordersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders'), orderBy('orderDate', 'desc'), limit(limitCount)) : null, [firestore, limitCount]);
-    const transactionsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'transactions'), orderBy('transactionDate', 'desc'), limit(limitCount)) : null, [firestore, limitCount]);
+    const transactionsQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'transactions'), orderBy('transactionDate', 'desc'), limit(limitCount)) : null, [firestore, limitCount]);
 
     const { data: users, isLoading: usersLoading } = useCollection(usersQuery);
     const { data: rides, isLoading: ridesLoading } = useCollection(ridesQuery);

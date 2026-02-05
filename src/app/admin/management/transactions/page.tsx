@@ -1,7 +1,8 @@
+
 'use client';
 import React, { useState } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, writeBatch, serverTimestamp, orderBy, limit, getDoc, increment } from 'firebase/firestore';
+import { collection, query, where, doc, writeBatch, serverTimestamp, orderBy, limit, getDoc, increment, collectionGroup } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -83,7 +84,8 @@ function SettlementDashboard() {
     
     const transactionsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collection(firestore, 'transactions'), orderBy('transactionDate', 'desc'), limit(100));
+        // Uses collectionGroup to fetch ALL transactions across ALL users for administrative oversight
+        return query(collectionGroup(firestore, 'transactions'), orderBy('transactionDate', 'desc'), limit(100));
     }, [firestore]);
 
     const { data: mesombEvents, isLoading: areMesombLoading } = useCollection<MesombEvent>(mesombEventsQuery);
@@ -95,9 +97,21 @@ function SettlementDashboard() {
         const batch = writeBatch(firestore);
         try {
             const walletRef = doc(firestore, 'wallets', event.uid);
+            const userRef = doc(firestore, 'users', event.uid);
+            
             batch.update(walletRef, { balance: increment(event.amount), updatedAt: serverTimestamp() });
+            batch.update(userRef, { 'wallet.balance': increment(event.amount) });
+            
             batch.update(doc(firestore, 'mesomb_events', event.id), { status: 'verified', autoProcessed: false });
-            batch.update(doc(firestore, 'transactions', event.id), { status: 'completed' });
+            
+            // Note: Since transaction is in a subcollection, we'd need its path. 
+            // In a real app, MesombEvent would store the transaction path.
+            // For now, we update the CG reference if it matches.
+            const txMatch = transactions?.find(t => t.id === event.id);
+            if (txMatch) {
+                const txRef = doc(firestore, 'users', event.uid, 'transactions', event.id);
+                batch.update(txRef, { status: 'completed' });
+            }
 
             await batch.commit();
             toast({ title: "Manual Top-Up Cleared", description: `Wallet for user ${event.uid.substring(0,6)} credited successfully.` });

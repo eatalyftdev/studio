@@ -16,11 +16,21 @@
       ]
     },
     {
-      "collectionGroup": "parcels",
+      "collectionGroup": "transactions",
       "queryScope": "COLLECTION_GROUP",
       "fields": [
         {
-          "fieldPath": "status",
+          "fieldPath": "transactionDate",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rides",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        {
+          "fieldPath": "userId",
           "order": "ASCENDING"
         },
         {
@@ -48,6 +58,20 @@
       "queryScope": "COLLECTION_GROUP",
       "fields": [
         {
+          "fieldPath": "userId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "orderDate",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "food_orders",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        {
           "fieldPath": "status",
           "order": "ASCENDING"
         },
@@ -58,11 +82,11 @@
       ]
     },
     {
-      "collectionGroup": "rides",
+      "collectionGroup": "parcels",
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "publicToDrivers",
+          "fieldPath": "userId",
           "order": "ASCENDING"
         },
         {
@@ -104,20 +128,6 @@
     {
       "collectionGroup": "food_orders",
       "fieldPath": "status",
-      "indexes": [
-        {
-          "queryScope": "COLLECTION_GROUP",
-          "order": "ASCENDING"
-        },
-        {
-          "queryScope": "COLLECTION_GROUP",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "food_orders",
-      "fieldPath": "orderDate",
       "indexes": [
         {
           "queryScope": "COLLECTION_GROUP",
