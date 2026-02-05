@@ -1,0 +1,160 @@
+
+'use client';
+
+import React, { useState, useMemo, useEffect } from 'react';
+import { useAdminActivities, type ActivityItem } from '@/hooks/use-admin-activities';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import LoadingSpinner from '@/components/loading-spinner';
+import { format } from 'date-fns';
+import { 
+    Bell, 
+    Search, 
+    CheckCheck, 
+    Car, 
+    Utensils, 
+    Package, 
+    UserPlus, 
+    Wallet, 
+    ChevronRight,
+    Filter,
+    ArrowLeft
+} from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { cn } from '@/lib/utils';
+
+export default function AdminNotificationsPage() {
+    const { activities, isLoading } = useAdminActivities(50);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
+    const router = useRouter();
+
+    useEffect(() => {
+        const stored = localStorage.getItem('admin_last_read_activity') || '0';
+        setLastReadTimestamp(parseInt(stored));
+    }, []);
+
+    const handleMarkAllRead = () => {
+        if (activities.length > 0) {
+            const now = Date.now();
+            localStorage.setItem('admin_last_read_activity', now.toString());
+            setLastReadTimestamp(now);
+        }
+    };
+
+    const filteredActivities = useMemo(() => {
+        return activities.filter(a => 
+            a.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            a.subtitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            a.status.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+    }, [activities, searchQuery]);
+
+    const getIcon = (type: string) => {
+        switch (type) {
+            case 'signup': return { icon: UserPlus, color: 'text-blue-500', bg: 'bg-blue-500/10' };
+            case 'ride': return { icon: Car, color: 'text-primary', bg: 'bg-primary/10' };
+            case 'parcel': return { icon: Package, color: 'text-orange-500', bg: 'bg-orange-500/10' };
+            case 'food': return { icon: Utensils, color: 'text-emerald-500', bg: 'bg-emerald-500/10' };
+            case 'transaction': return { icon: Wallet, color: 'text-green-500', bg: 'bg-green-500/10' };
+            default: return { icon: Bell, color: 'text-gray-500', bg: 'bg-gray-500/10' };
+        }
+    };
+
+    if (isLoading) return <LoadingSpinner />;
+
+    return (
+        <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div className="flex items-center gap-4">
+                    <Button variant="outline" size="icon" className="rounded-full h-10 w-10" onClick={() => router.back()}>
+                        <ArrowLeft size={18} />
+                    </Button>
+                    <div>
+                        <h2 className="text-3xl font-black uppercase tracking-tighter text-foreground">Alert Hub</h2>
+                        <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Ecosystem Operational Ledger</p>
+                    </div>
+                </div>
+                <Button 
+                    variant="outline" 
+                    onClick={handleMarkAllRead}
+                    className="h-11 px-6 rounded-xl font-black uppercase tracking-widest text-[10px] gap-2 border-primary/10 hover:bg-primary hover:text-white transition-all shadow-sm"
+                >
+                    <CheckCheck size={14} />
+                    Mark All Read
+                </Button>
+            </div>
+
+            <Card className="border-none shadow-sm overflow-hidden bg-card">
+                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
+                    <div className="relative group max-w-md">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                        <Input 
+                            className="bg-background border-border/50 pl-10 rounded-xl h-11 text-sm font-bold focus-visible:ring-primary/20" 
+                            placeholder="Search events, IDs, or status..." 
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                        />
+                    </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                    <div className="flex flex-col">
+                        {filteredActivities.length > 0 ? (
+                            filteredActivities.map((activity, index) => {
+                                const { icon: Icon, color, bg } = getIcon(activity.type);
+                                const isUnread = activity.timestamp.getTime() > lastReadTimestamp;
+
+                                return (
+                                    <div 
+                                        key={`${activity.type}-${activity.id}`}
+                                        className={cn(
+                                            "flex items-center gap-6 px-6 py-5 transition-all hover:bg-secondary/20 cursor-pointer group",
+                                            index !== filteredActivities.length - 1 && "border-b border-border/50",
+                                            isUnread && "bg-primary/5"
+                                        )}
+                                    >
+                                        <div className={cn("size-14 rounded-2xl flex items-center justify-center shrink-0 shadow-md transition-transform group-hover:scale-110 border border-white/5", bg, color)}>
+                                            <Icon className="size-7" />
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex justify-between items-baseline mb-1">
+                                                <div className="flex items-center gap-3">
+                                                    <h4 className="text-base font-black uppercase tracking-tighter text-foreground">{activity.title}</h4>
+                                                    {isUnread && <div className="size-2 rounded-full bg-primary animate-pulse shadow-[0_0_8px_rgba(242,13,13,0.6)]"></div>}
+                                                </div>
+                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest opacity-60">
+                                                    {format(activity.timestamp, 'MMM d, yyyy • p')}
+                                                </span>
+                                            </div>
+                                            <p className="text-sm text-muted-foreground font-medium leading-relaxed">{activity.subtitle}</p>
+                                            <div className="mt-3 flex items-center gap-4">
+                                                <Badge variant="outline" className={cn("text-[9px] h-5 font-black uppercase tracking-widest px-2 rounded-md border", color, color.replace('text-', 'border-'))}>
+                                                    {activity.status.replace('_', ' ')}
+                                                </Badge>
+                                                {activity.amount && (
+                                                    <span className="text-xs font-black text-primary uppercase tracking-widest">
+                                                        Value: ₣{activity.amount.toLocaleString()}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <ChevronRight className="size-5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-all group-hover:translate-x-1" />
+                                    </div>
+                                )
+                            })
+                        ) : (
+                            <div className="p-32 text-center flex flex-col items-center gap-4 opacity-30 grayscale">
+                                <Bell size={64} />
+                                <p className="text-xl font-black uppercase tracking-[0.3em]">No alerts recorded</p>
+                                <p className="text-sm font-medium">Try broadening your search parameters.</p>
+                            </div>
+                        )}
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
+}

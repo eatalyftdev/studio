@@ -1,11 +1,12 @@
+
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarGroup, SidebarGroupLabel, SidebarFooter } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown, Ticket, ShoppingCart, Building, Wallet, ReceiptText, Boxes, MessageSquare, LifeBuoy, FileQuestion, FileText, Sparkles, Megaphone, Tag, Coins } from 'lucide-react';
+import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown, Ticket, ShoppingCart, Building, Wallet, ReceiptText, Boxes, MessageSquare, LifeBuoy, FileQuestion, FileText, Sparkles, Megaphone, Tag, Coins, Clock, UserPlus, Receipt } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -15,6 +16,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { useAdminActivities } from '@/hooks/use-admin-activities';
+import { formatDistanceToNow } from 'date-fns';
 
 const AdminSidebar = () => {
     const pathname = usePathname();
@@ -138,11 +141,33 @@ const AdminTopHeader = () => {
     const auth = useAuth();
     const router = useRouter();
     const [theme, setTheme] = useState('light');
+    const { activities, isLoading } = useAdminActivities(10);
+    const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
+    const audioRef = useRef<HTMLAudioElement | null>(null);
 
     useEffect(() => {
         const storedTheme = localStorage.getItem('theme') || 'light';
         setTheme(storedTheme);
+        const storedLastRead = localStorage.getItem('admin_last_read_activity') || '0';
+        setLastReadTimestamp(parseInt(storedLastRead));
     }, []);
+
+    // Loud Audio Alert Effect
+    useEffect(() => {
+        if (!isLoading && activities.length > 0) {
+            const latestTimestamp = activities[0].timestamp.getTime();
+            if (latestTimestamp > lastReadTimestamp) {
+                if (!audioRef.current) {
+                    audioRef.current = new Audio('/notification.mp3');
+                }
+                audioRef.current.play().catch(e => console.warn("Audio play blocked", e));
+            }
+        }
+    }, [activities, isLoading, lastReadTimestamp]);
+
+    const unreadCount = useMemo(() => {
+        return activities.filter(a => a.timestamp.getTime() > lastReadTimestamp).length;
+    }, [activities, lastReadTimestamp]);
 
     const toggleTheme = () => {
         const newTheme = theme === 'light' ? 'dark' : 'light';
@@ -162,13 +187,16 @@ const AdminTopHeader = () => {
         }
     };
 
-    const notifications = [
-        { id: 1, title: 'Piter Joined the Team!', desc: 'Congratulate him', avatar: 'https://picsum.photos/seed/10/100/100', time: '2m ago' },
-        { id: 2, title: 'New message', desc: 'Devid sent a new message', avatar: 'https://picsum.photos/seed/11/100/100', time: '15m ago' },
-        { id: 3, title: 'New Payment received', desc: 'Check your earnings', avatar: 'https://picsum.photos/seed/12/100/100', time: '1h ago', highlight: true },
-        { id: 4, title: 'Jolly completed tasks', desc: 'Assign new task', avatar: 'https://picsum.photos/seed/13/100/100', time: '3h ago' },
-        { id: 5, title: 'Roman Joined the Team!', desc: 'Congratulate him', avatar: 'https://picsum.photos/seed/14/100/100', time: '5h ago' },
-    ];
+    const getIcon = (type: string) => {
+        switch (type) {
+            case 'signup': return { icon: UserPlus, color: 'text-blue-500', bg: 'bg-blue-500/10' };
+            case 'ride': return { icon: Car, color: 'text-primary', bg: 'bg-primary/10' };
+            case 'parcel': return { icon: Package, color: 'text-orange-500', bg: 'bg-orange-500/10' };
+            case 'food': return { icon: Utensils, color: 'text-emerald-500', bg: 'bg-emerald-500/10' };
+            case 'transaction': return { icon: Wallet, color: 'text-green-500', bg: 'bg-green-500/10' };
+            default: return { icon: Receipt, color: 'text-gray-500', bg: 'bg-gray-500/10' };
+        }
+    };
 
     return (
         <header className="sticky top-0 z-40 w-full bg-background/95 backdrop-blur-md border-b border-border/50 h-16 md:h-20 px-4 md:px-6 flex items-center justify-between shadow-sm">
@@ -190,38 +218,48 @@ const AdminTopHeader = () => {
                         <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon" className="relative rounded-full bg-secondary/50 text-muted-foreground hover:text-primary transition-all h-9 w-9">
                                 <Bell className="size-4" />
-                                <span className="absolute top-2 right-2 size-1.5 bg-primary rounded-full animate-pulse"></span>
+                                {unreadCount > 0 && <span className="absolute top-2 right-2 size-2 bg-primary rounded-full animate-pulse ring-2 ring-background"></span>}
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-[320px] p-0 mt-2 rounded-2xl overflow-hidden shadow-2xl border-border/50">
                             <div className="flex items-center justify-between p-4 border-b bg-background">
-                                <h3 className="text-lg font-bold">Notifications</h3>
-                                <Badge className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold border-none rounded-lg px-2">5 new</Badge>
+                                <h3 className="text-lg font-bold">System Alerts</h3>
+                                {unreadCount > 0 && <Badge className="bg-primary hover:bg-primary text-white font-bold border-none rounded-lg px-2">{unreadCount} new</Badge>}
                             </div>
                             <div className="max-h-[400px] overflow-y-auto bg-background">
-                                {notifications.map((notif) => (
-                                    <DropdownMenuItem key={notif.id} className={cn(
-                                        "flex items-start gap-4 p-4 border-b border-border/10 cursor-pointer transition-colors focus:bg-muted/50",
-                                        notif.highlight && "bg-muted/30"
-                                    )}>
-                                        <Avatar className="size-12 shrink-0 border border-border/10">
-                                            <AvatarImage src={notif.avatar} />
-                                            <AvatarFallback>U</AvatarFallback>
-                                        </Avatar>
-                                        <div className="flex flex-col gap-0.5 min-w-0">
-                                            <p className="font-bold text-sm text-foreground truncate">{notif.title}</p>
-                                            <p className="text-xs text-muted-foreground font-medium">{notif.desc}</p>
-                                        </div>
-                                    </DropdownMenuItem>
-                                ))}
+                                {activities.slice(0, 5).map((activity) => {
+                                    const { icon: Icon, color, bg } = getIcon(activity.type);
+                                    const isUnread = activity.timestamp.getTime() > lastReadTimestamp;
+                                    return (
+                                        <DropdownMenuItem key={activity.id} className={cn(
+                                            "flex items-start gap-4 p-4 border-b border-border/10 cursor-pointer transition-colors focus:bg-muted/50",
+                                            isUnread && "bg-primary/5"
+                                        )}>
+                                            <div className={cn("size-10 rounded-lg flex items-center justify-center shrink-0 shadow-sm", bg, color)}>
+                                                <Icon className="size-5" />
+                                            </div>
+                                            <div className="flex flex-col gap-0.5 min-w-0">
+                                                <p className="font-bold text-sm text-foreground truncate uppercase tracking-tighter">{activity.title}</p>
+                                                <p className="text-[11px] text-muted-foreground font-medium line-clamp-1">{activity.subtitle}</p>
+                                                <p className="text-[9px] font-black text-muted-foreground uppercase opacity-60 mt-1">{formatDistanceToNow(activity.timestamp, { addSuffix: true })}</p>
+                                            </div>
+                                        </DropdownMenuItem>
+                                    );
+                                })}
+                                {activities.length === 0 && !isLoading && (
+                                    <div className="p-12 text-center text-muted-foreground">
+                                        <Bell className="size-8 mx-auto opacity-20 mb-2" />
+                                        <p className="text-xs font-bold uppercase tracking-widest">No alerts logged</p>
+                                    </div>
+                                )}
                             </div>
                             <div className="p-4 bg-background">
                                 <Button 
                                     variant="outline" 
-                                    className="w-full rounded-xl h-12 text-indigo-600 font-bold border-indigo-100 hover:bg-indigo-50 hover:text-indigo-700 transition-all"
+                                    className="w-full rounded-xl h-12 text-primary font-bold border-primary/10 hover:bg-primary hover:text-white transition-all"
                                     asChild
                                 >
-                                    <Link href="/notifications">See all notifications</Link>
+                                    <Link href="/admin/notifications">View All Logs</Link>
                                 </Button>
                             </div>
                         </DropdownMenuContent>
