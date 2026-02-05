@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Camera, MapPin, Bell } from 'lucide-react';
 import { hasRequestedPermissions, setPermissionsRequested } from '@/lib/permissions-store';
-import { useFCM } from '@/hooks/useFCM';
+import { useFCM } from '@/hooks/use-fcm';
 
 export default function PermissionGate({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();

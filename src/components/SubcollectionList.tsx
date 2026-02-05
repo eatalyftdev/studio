@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useSubcollection } from '../hooks/useSubcollection';
+import { useSubcollection } from '../hooks/use-subcollection';
 import LoadingSpinner from './loading-spinner';
 
 interface SubcollectionListProps {

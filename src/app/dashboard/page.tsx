@@ -14,7 +14,7 @@ import { PromoBanner } from '@/components/dashboard/promo-banner';
 import BottomNav from '@/components/bottom-nav';
 import { RecentActivity } from '@/components/dashboard/recent-activity';
 import { generateWelcomeQuote } from '@/ai/flows/quote-flow';
-import { useFCM } from '@/hooks/useFCM';
+import { useFCM } from '@/hooks/use-fcm';
 import { useDoc } from '@/firebase';
 
 type Wallet = {
