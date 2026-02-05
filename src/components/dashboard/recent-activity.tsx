@@ -1,53 +1,40 @@
 'use client';
-import { useUser, useCollection } from '@/firebase';
-import { useFirestore, useMemoFirebase } from '@/firebase/provider';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
-import { Pizza, Car, Truck, Sparkles, Receipt, ArrowRight } from 'lucide-react';
+import { useUser } from '@/firebase';
+import { useUserNotifications, type UserNotificationItem } from '@/hooks/use-user-notifications';
+import { Pizza, Car, Truck, Sparkles, Receipt, ArrowRight, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
-
-type Transaction = {
-  id: string;
-  type: 'payment' | 'credit' | 'debit' | 'redemption';
-  details: string;
-  transactionDate?: any;
-  amount: number;
-  serviceType?: string;
-};
+import { formatDistanceToNow } from 'date-fns';
 
 export function RecentActivity() {
   const { user } = useUser();
-  const firestore = useFirestore();
-  
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return query(collection(firestore, `users/${user.uid}/transactions`), orderBy('transactionDate', 'desc'), limit(4));
-  }, [firestore, user]);
-
-  const { data: transactions, isLoading } = useCollection<Transaction>(transactionsQuery);
+  const { activities, isLoading } = useUserNotifications(user?.uid, 4);
 
   if (isLoading) {
     return (
         <div className="flex flex-col gap-4 px-1">
             <div className="h-4 w-32 bg-secondary rounded-full animate-pulse"></div>
             <div className="flex flex-col gap-3">
-                {[1, 2].map(i => <div key={i} className="h-20 w-full animate-pulse rounded-2xl bg-secondary"></div>)}
+                {[1, 2, 3].map(i => <div key={i} className="h-20 w-full animate-pulse rounded-2xl bg-secondary"></div>)}
             </div>
         </div>
     )
   }
 
-  if (!transactions || transactions.length === 0 || transactions[0].id === '_init') {
+  const filteredActivities = activities?.filter(a => a.id !== '_init') || [];
+
+  if (filteredActivities.length === 0) {
     return null;
   }
 
-  const getIconConfig = (type: string, service?: string) => {
-    if (service === 'Ride') return { icon: Car, color: 'text-primary', bg: 'bg-primary/10' };
-    if (service === 'Food') return { icon: Pizza, color: 'text-emerald-500', bg: 'bg-emerald-500/10' };
-    if (service === 'Parcel') return { icon: Truck, color: 'text-orange-500', bg: 'bg-orange-500/10' };
-    if (type === 'redemption') return { icon: Sparkles, color: 'text-amber-500', bg: 'bg-amber-500/10' };
-    return { icon: Receipt, color: 'text-blue-500', bg: 'bg-blue-500/10' };
+  const getIconConfig = (type: UserNotificationItem['type']) => {
+    switch (type) {
+        case 'ride': return { icon: Car, color: 'text-primary', bg: 'bg-primary/10' };
+        case 'food': return { icon: Pizza, color: 'text-emerald-500', bg: 'bg-emerald-500/10' };
+        case 'parcel': return { icon: Truck, color: 'text-orange-500', bg: 'bg-orange-500/10' };
+        case 'transaction': return { icon: Receipt, color: 'text-blue-500', bg: 'bg-blue-500/10' };
+        default: return { icon: Clock, color: 'text-gray-500', bg: 'bg-gray-500/10' };
+    }
   }
   
   return (
@@ -59,29 +46,37 @@ export function RecentActivity() {
         </Link>
       </div>
       <div className="flex flex-col gap-3">
-        {transactions.filter(tx => tx.id !== '_init').map(tx => {
-            const config = getIconConfig(tx.type, tx.serviceType);
+        {filteredActivities.map(activity => {
+            const config = getIconConfig(activity.type);
             const Icon = config.icon;
             return (
-                <div key={tx.id} className="flex items-center justify-between p-4 rounded-[1.5rem] bg-card hover:bg-secondary/50 transition-all border border-border/50 group active:scale-[0.99]">
+                <Link 
+                    key={activity.id} 
+                    href={activity.type === 'food' ? '/profile/history' : `/${activity.type}/${activity.relatedId || ''}`}
+                    className="flex items-center justify-between p-4 rounded-[1.5rem] bg-card hover:bg-secondary/50 transition-all border border-border/50 group active:scale-[0.99]"
+                >
                     <div className="flex items-center gap-4">
                         <div className={cn("size-12 rounded-2xl flex items-center justify-center shadow-sm group-hover:scale-110 transition-transform", config.bg, config.color)}>
                             <Icon className="size-6" />
                         </div>
                         <div className="flex flex-col">
-                            <span className="text-foreground font-black text-sm uppercase tracking-tighter">{tx.details || tx.serviceType || 'Transaction'}</span>
+                            <span className="text-foreground font-black text-sm uppercase tracking-tighter truncate max-w-[150px]">
+                                {activity.title}
+                            </span>
                             <span className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest opacity-60 mt-0.5">
-                                {tx.transactionDate ? format(tx.transactionDate.toDate(), 'MMM d, p') : 'Processing'}
+                                {formatDistanceToNow(activity.timestamp, { addSuffix: true })}
                             </span>
                         </div>
                     </div>
                     <div className="text-right">
-                        <p className={cn("font-black text-sm tracking-tight", tx.type === 'credit' || tx.type === 'redemption' ? 'text-green-500' : 'text-foreground')}>
-                            {tx.type === 'credit' || tx.type === 'redemption' ? '+' : '-'}₣{tx.amount.toLocaleString()}
+                        <p className={cn("font-black text-sm tracking-tight", (activity.type === 'transaction' && activity.amount && activity.amount > 0) ? 'text-green-500' : 'text-foreground')}>
+                            {activity.amount ? `₣${activity.amount.toLocaleString()}` : 'Update'}
                         </p>
-                        <p className="text-[8px] font-black text-muted-foreground uppercase tracking-widest opacity-40 mt-1">Confirmed</p>
+                        <Badge variant="outline" className={cn("text-[8px] h-4 font-black uppercase tracking-widest px-1.5 border mt-1", config.color, config.color.replace('text-', 'border-'))}>
+                            {activity.status.replace('_', ' ')}
+                        </Badge>
                     </div>
-                </div>
+                </Link>
             )
         })}
       </div>

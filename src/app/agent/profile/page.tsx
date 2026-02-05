@@ -1,10 +1,9 @@
-
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, collection, query, orderBy, limit, serverTimestamp, where } from 'firebase/firestore';
+import { doc, collection, query, orderBy, serverTimestamp, where } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -12,11 +11,12 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { Bell, Settings, Star, Wallet, Package2, CheckCircle, BellRing, User, MessageSquare, Power, Receipt, Banknote, Bike, Ship, Truck, ChevronRight } from 'lucide-react';
+import { Bell, Settings, Star, Wallet, Package2, CheckCircle, Power, Receipt, Bike, Ship, Truck, ChevronRight } from 'lucide-react';
 import { format } from 'date-fns';
 import { Order } from '@/lib/types';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import Link from 'next/link';
+import { useUserNotifications } from '@/hooks/use-user-notifications';
 
 
 const TransactionRow = ({ tx }: { tx: Order }) => {
@@ -47,7 +47,7 @@ const VehicleIcon = ({ type }: { type: string }) => {
     switch (type) {
         case 'bike': return <Bike className="text-sm"/>;
         case 'truck': return <Truck className="text-sm"/>;
-        case 'van': return <Ship className="text-sm"/>; // Using Ship for Van
+        case 'van': return <Ship className="text-sm"/>; 
         default: return <Bike className="text-sm"/>;
     }
 }
@@ -76,6 +76,17 @@ export default function AgentProfilePage() {
     const router = useRouter();
     const auth = useAuth();
     const { toast } = useToast();
+    const { activities } = useUserNotifications(user?.uid);
+    const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
+
+    useEffect(() => {
+        const stored = localStorage.getItem('user_last_read_notif') || '0';
+        setLastReadTimestamp(parseInt(stored));
+    }, []);
+
+    const hasUnread = useMemo(() => {
+        return activities.some(a => a.timestamp.getTime() > lastReadTimestamp);
+    }, [activities, lastReadTimestamp]);
 
     const agentRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -113,7 +124,7 @@ export default function AgentProfilePage() {
         return {
             totalEarnings: foodEarnings + parcelEarnings,
             totalTrips: allCompletedJobs.length,
-            acceptanceRate: 98, // Placeholder
+            acceptanceRate: 98, 
             missionLog: sortedMissions.slice(0, 3)
         };
     }, [foodOrders, parcelOrders]);
@@ -145,9 +156,14 @@ export default function AgentProfilePage() {
             <header className="sticky top-0 z-50 flex items-center bg-background-dark/90 backdrop-blur-md p-4 pb-2 justify-between border-b border-white/5">
                 <h2 className="text-xl font-bold leading-tight flex-1 uppercase">Profile</h2>
                 <div className="flex items-center justify-end gap-3">
-                    <button className="flex items-center justify-center rounded-full size-10 hover:bg-white/10 text-white transition-colors">
-                        <Bell />
-                    </button>
+                    <Button asChild variant="ghost" size="icon" className="flex items-center justify-center rounded-full size-10 hover:bg-white/10 text-white transition-colors relative">
+                        <Link href="/notifications">
+                            <Bell />
+                            {hasUnread && (
+                                <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full border border-background-dark animate-pulse"></span>
+                            )}
+                        </Link>
+                    </Button>
                     <button className="flex items-center justify-center rounded-full size-10 hover:bg-white/10 text-white transition-colors">
                         <Settings />
                     </button>

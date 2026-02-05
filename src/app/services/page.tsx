@@ -1,16 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useUser } from '@/firebase';
+import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import {
   Car,
   Utensils,
   Package,
-  Menu,
   Bell,
-  Bolt,
-  Star,
   Bus,
   Wrench,
   Ticket,
@@ -18,16 +15,18 @@ import {
   Sparkles,
   ArrowLeft,
   ChevronRight,
-  ShieldCheck
+  ShieldCheck,
+  Compass as CompassIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import BottomNav from '@/components/bottom-nav';
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { useUserNotifications } from '@/hooks/use-user-notifications';
 
 const services = [
   { icon: Car, title: 'LyftGo', href: '/ride', sub: 'Mobility Pilot', desc: 'Secure urban rides', color: 'text-primary', bg: 'bg-primary/10' },
@@ -43,12 +42,20 @@ const services = [
 export default function ServicesPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
+  const { activities } = useUserNotifications(user?.uid);
+  const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
       router.push('/login');
     }
+    const stored = localStorage.getItem('user_last_read_notif') || '0';
+    setLastReadTimestamp(parseInt(stored));
   }, [isUserLoading, user, router]);
+
+  const hasUnread = useMemo(() => {
+    return activities.some(a => a.timestamp.getTime() > lastReadTimestamp);
+  }, [activities, lastReadTimestamp]);
 
   if (isUserLoading || !user) {
     return <LoadingSpinner />;
@@ -63,9 +70,13 @@ export default function ServicesPage() {
                 <ArrowLeft className="size-5" />
             </Button>
             <h2 className="text-sm font-black uppercase tracking-[0.3em]">Ecosystem Catalog</h2>
-            <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50 relative">
-                <Bell className="size-5" />
-                <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full border-2 border-background"></span>
+            <Button asChild variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50 relative">
+                <Link href="/notifications">
+                    <Bell className="size-5" />
+                    {hasUnread && (
+                        <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full border-2 border-background animate-pulse"></span>
+                    )}
+                </Link>
             </Button>
         </header>
 

@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -13,9 +12,11 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Bell, Star, Car, CheckCircle, Clock, TrendingUp, Receipt, UserPlus, AlertTriangle, Truck, ChevronRight } from 'lucide-react';
+import { Bell, Star, Car, CheckCircle, Clock, ChevronRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
+import Link from 'next/link';
+import { useUserNotifications } from '@/hooks/use-user-notifications';
 
 type DriverProfile = {
   id: string;
@@ -51,9 +52,20 @@ export default function DriverDashboardPage() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const router = useRouter();
+  const { activities } = useUserNotifications(user?.uid);
+  const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
 
   const [availableRequests, setAvailableRequests] = useState<Ride[]>([]);
   const [presenceStopper, setPresenceStopper] = useState<(() => void) | null>(null);
+
+  useEffect(() => {
+    const stored = localStorage.getItem('user_last_read_notif') || '0';
+    setLastReadTimestamp(parseInt(stored));
+  }, []);
+
+  const hasUnread = useMemo(() => {
+    return activities.some(a => a.timestamp.getTime() > lastReadTimestamp);
+  }, [activities, lastReadTimestamp]);
 
   const driverProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -199,10 +211,14 @@ export default function DriverDashboardPage() {
                 </div>
             </div>
             <div className="flex items-center justify-end">
-                <button className="flex items-center justify-center rounded-full size-10 bg-surface-highlight hover:bg-surface-highlight/80 transition-colors text-white relative">
-                    <Bell className="size-5" />
-                    <span className="absolute top-2 right-2.5 size-2 bg-primary rounded-full ring-2 ring-background-dark"></span>
-                </button>
+                <Button asChild variant="ghost" size="icon" className="relative flex items-center justify-center rounded-full size-10 bg-surface-highlight hover:bg-surface-highlight/80 transition-colors text-white">
+                    <Link href="/notifications">
+                        <Bell className="size-5" />
+                        {hasUnread && (
+                            <span className="absolute top-2 right-2.5 size-2 bg-primary rounded-full ring-2 ring-background-dark animate-pulse"></span>
+                        )}
+                    </Link>
+                </Button>
             </div>
         </div>
 
@@ -278,7 +294,7 @@ export default function DriverDashboardPage() {
             </div>
         )}
 
-        {/* Stats Grid */}
+        {/* Performance Grid */}
         <div className="px-4 py-4">
             <h3 className="text-white/80 text-xs font-bold uppercase tracking-widest mb-4 ml-1">Performance</h3>
             <div className="grid grid-cols-2 gap-3">

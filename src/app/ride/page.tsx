@@ -31,9 +31,10 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { calculateRideFare } from '@/lib/fare';
-import { useBooking } from '@/hooks/useBooking';
+import { useBooking } from '@/hooks/use-booking';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { validatePromoCode } from '@/lib/promo-engine';
+import { useUserNotifications } from '@/hooks/use-user-notifications';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup location is required.'),
@@ -69,6 +70,8 @@ function RidePageContent() {
   const [currentTime, setCurrentTime] = useState('');
   const [greeting, setGreeting] = useState('Good evening');
   const { location } = useGeolocation();
+  const { activities } = useUserNotifications(user?.uid);
+  const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
   
   const [pickupAutocomplete, setPickupAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
   const [dropoffAutocomplete, setDropoffAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
@@ -113,6 +116,9 @@ function RidePageContent() {
   }, []);
 
   useEffect(() => {
+    const stored = localStorage.getItem('user_last_read_notif') || '0';
+    setLastReadTimestamp(parseInt(stored));
+
     const updateTimeAndGreeting = () => {
         const now = new Date();
         const hour = now.getHours();
@@ -130,6 +136,10 @@ function RidePageContent() {
     const timer = setInterval(updateTimeAndGreeting, 60000);
     return () => clearInterval(timer);
   }, []);
+
+  const hasUnread = useMemo(() => {
+    return activities.some(a => a.timestamp.getTime() > lastReadTimestamp);
+  }, [activities, lastReadTimestamp]);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -408,7 +418,9 @@ function RidePageContent() {
                 <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white relative" asChild>
                     <Link href="/notifications">
                         <Bell />
-                        <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-primary rounded-full"></span>
+                        {hasUnread && (
+                            <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-primary rounded-full animate-pulse border border-background"></span>
+                        )}
                     </Link>
                 </Button>
             </div>

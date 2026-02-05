@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit, where, writeBatch, serverTimestamp, increment } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, ChevronDown, Car, Utensils, Wallet, User, CheckCircle2, Clock, XCircle, Star, ArrowRightLeft, Sparkles, Receipt } from 'lucide-react';
+import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, Car, Utensils, Wallet, User, CheckCircle2, Clock, XCircle, Star, Sparkles, Receipt, Bell } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Input } from '@/components/ui/input';
@@ -20,8 +20,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { processPayment } from '@/ai/flows/payment-flow';
 import { cn } from '@/lib/utils';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import BottomNav from '@/components/bottom-nav';
+import { useUserNotifications } from '@/hooks/use-user-notifications';
 
 type UserProfile = {
   wallet: {
@@ -108,6 +107,17 @@ export default function WalletPage() {
   const { toast } = useToast();
   const [isProcessing, setIsProcessing] = useState(false);
   const [isRedeeming, setIsRedeeming] = useState(false);
+  const { activities } = useUserNotifications(user?.uid);
+  const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
+
+  useEffect(() => {
+    const stored = localStorage.getItem('user_last_read_notif') || '0';
+    setLastReadTimestamp(parseInt(stored));
+  }, []);
+
+  const hasUnread = useMemo(() => {
+    return activities.some(a => a.timestamp.getTime() > lastReadTimestamp);
+  }, [activities, lastReadTimestamp]);
 
   const walletRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -261,9 +271,19 @@ export default function WalletPage() {
             <ArrowLeft />
           </Button>
           <h2 className="text-lg font-black uppercase tracking-tighter flex-1 text-center">EATALYFT Pay</h2>
-          <Button variant="ghost" size="icon" className="rounded-full">
-            <Settings />
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button asChild variant="ghost" size="icon" className="rounded-full relative">
+                <Link href="/notifications">
+                    <Bell className="size-5" />
+                    {hasUnread && (
+                        <span className="absolute top-2 right-2 size-2 bg-primary rounded-full border-2 border-background animate-pulse"></span>
+                    )}
+                </Link>
+            </Button>
+            <Button variant="ghost" size="icon" className="rounded-full">
+                <Settings className="size-5" />
+            </Button>
+          </div>
       </header>
 
       <main className="flex-1 overflow-y-auto no-scrollbar pb-24">
