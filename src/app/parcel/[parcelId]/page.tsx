@@ -1,17 +1,19 @@
-
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc, useFirestore, useUser } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Share, Link as LinkIcon, HelpCircle } from 'lucide-react';
+import { ArrowLeft, Share, Link as LinkIcon, HelpCircle, Star, Phone, MessageSquare, Package, CheckCircle2, Clock, MapPin, Map } from 'lucide-react';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
+import BottomNav from '@/components/bottom-nav';
 
 type Parcel = {
   id: string;
@@ -19,7 +21,7 @@ type Parcel = {
   pickupLocation: string;
   dropoffLocation: string;
   price: number;
-  status: 'requested' | 'pickup' | 'in_transit' | 'delivered' | 'cancelled';
+  status: 'requested' | 'pickup' | 'in_transit' | 'delivered' | 'cancelled' | 'assigned';
   createdAt: any;
   agentId?: string;
   itemName?: string;
@@ -36,6 +38,7 @@ type Agent = {
     lastName: string;
     rating: number;
     photoUrl?: string;
+    isVerified?: boolean;
     currentLocation?: { latitude: number; longitude: number };
 };
 
@@ -85,7 +88,7 @@ function ParcelTrackingMap({ parcel, agent }: { parcel: Parcel, agent: Agent | n
             const bounds = new window.google.maps.LatLngBounds();
             bounds.extend(new window.google.maps.LatLng(agent.currentLocation.latitude, agent.currentLocation.longitude));
             bounds.extend(new window.google.maps.LatLng(parcel.dropoffCoords.lat, parcel.dropoffCoords.lng));
-            mapRef.current.fitBounds(bounds, 100); // 100px padding
+            mapRef.current.fitBounds(bounds, 100);
         }
     }, [agent?.currentLocation, parcel.dropoffCoords]);
     
@@ -123,14 +126,14 @@ function ParcelTrackingMap({ parcel, agent }: { parcel: Parcel, agent: Agent | n
                         scaledSize: new window.google.maps.Size(40, 40),
                         anchor: new window.google.maps.Point(20, 40),
                     }}
-                    title="Your Location"
+                    title="Destination"
                 />
             )}
         </GoogleMap>
     );
 }
 
-function ParcelTrackingPageContent() {
+export default function ParcelTrackingPage() {
   const router = useRouter();
   const params = useParams();
   const parcelId = params.parcelId as string;
@@ -142,6 +145,11 @@ function ParcelTrackingPageContent() {
   const [agent, setAgent] = useState<Agent | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  const { isLoaded, loadError } = useLoadScript({
+    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+    libraries,
+  });
+
   useEffect(() => {
     if (!firestore || !parcelId) return;
 
@@ -152,6 +160,10 @@ function ParcelTrackingPageContent() {
             const parcelData = { id: docSnap.id, ...docSnap.data() } as Parcel;
             setParcel(parcelData);
 
+            if (parcelData.status === 'delivered') {
+                router.push(`/parcel/${parcelId}/complete`);
+            }
+
             if (parcelData.agentId && (!agent || agent.id !== parcelData.agentId)) {
                 const agentRef = doc(firestore, 'agents', parcelData.agentId);
                 const unsubscribeAgent = onSnapshot(agentRef, (agentSnap) => {
@@ -159,7 +171,7 @@ function ParcelTrackingPageContent() {
                         setAgent({ id: agentSnap.id, ...agentSnap.data() } as Agent);
                     }
                     setIsLoading(false);
-                });
+                }, () => setIsLoading(false));
                 return () => unsubscribeAgent();
             } else {
                 setIsLoading(false);
@@ -173,208 +185,187 @@ function ParcelTrackingPageContent() {
     });
 
     return () => unsubscribeParcel();
-  }, [firestore, parcelId, agent]);
+  }, [firestore, parcelId, agent, router]);
   
   const handleShare = async () => {
-    const shareUrl = `${window.location.origin}/track/${parcelId}`;
+    const shareUrl = window.location.href;
     try {
       if (navigator.share) {
         await navigator.share({
-          title: 'Track Your Eatalyft Parcel',
-          text: `Track your package with ID #${parcel?.trackingId} here:`,
+          title: 'Track Eatalyft Delivery',
+          text: `Real-time tracking for ID #${parcel?.trackingId}`,
           url: shareUrl,
         });
       } else {
         await navigator.clipboard.writeText(shareUrl);
-        toast({
-          title: 'Link Copied!',
-          description: 'The tracking link has been copied to your clipboard.',
-        });
+        toast({ title: 'Link Copied', description: 'Tracking URL secured to clipboard.' });
       }
     } catch (error) {
-      console.error('Error sharing:', error);
        await navigator.clipboard.writeText(shareUrl);
-       toast({
-          title: 'Link Copied!',
-          description: 'The tracking link has been copied to your clipboard.',
-        });
+       toast({ title: 'Link Copied' });
     }
   };
 
-  if (isLoading || isUserLoading) {
-    return <LoadingSpinner />;
-  }
+  if (isLoading || isUserLoading) return <LoadingSpinner />;
   
   if (!user || (parcel && parcel.userId !== user.uid)) {
-     return (
-        <div className="flex h-screen flex-col items-center justify-center p-4 text-center">
-            <h2 className="text-xl font-bold">Access Denied</h2>
-            <p className="text-muted-foreground">You do not have permission to view this page.</p>
-            <Button onClick={() => router.push('/')} className="mt-4">Go Home</Button>
-        </div>
-     );
+     return <div className="flex h-screen items-center justify-center p-8 uppercase font-black text-muted-foreground">Access Restricted</div>;
   }
 
   if (!parcel) {
-    return (
-      <div className="flex h-screen flex-col items-center justify-center p-4 text-center">
-        <h2 className="text-xl font-bold">Parcel Not Found</h2>
-        <p className="text-muted-foreground">The delivery you're looking for doesn't exist or has been removed.</p>
-        <Button onClick={() => router.back()} className="mt-4">Go Back</Button>
-      </div>
-    );
+    return <div className="flex h-screen items-center justify-center p-8 uppercase font-black text-muted-foreground">Delivery Not Found</div>;
   }
 
-  const agentImage = agent?.photoUrl || 'https://via.placeholder.com/150';
-  const itemImage = 'https://via.placeholder.com/150';
-
-  const currentStatusIndex = ['requested', 'pickup', 'in_transit', 'delivered'].findIndex(status => status === parcel.status);
-  
   const timelineSteps = [
-    { status: 'requested', label: 'Order Placed', icon: 'check_circle' },
-    { status: 'pickup', label: 'Package Picked Up', icon: 'check_circle' },
-    { status: 'in_transit', label: 'Out for Delivery', icon: 'local_shipping' },
-    { status: 'delivered', label: 'Arriving Soon', icon: 'location_on' },
+    { status: 'requested', label: 'Order Placed', icon: CheckCircle2 },
+    { status: 'pickup', label: 'Package Picked Up', icon: Clock },
+    { status: 'in_transit', label: 'Out for Delivery', icon: Map },
+    { status: 'delivered', label: 'Arriving Soon', icon: MapPin },
   ];
 
+  const currentStatusIndex = ['requested', 'pickup', 'in_transit', 'delivered'].findIndex(status => status === parcel.status);
+
   return (
-    <div className="bg-background-dark font-display text-white overflow-x-hidden min-h-screen flex flex-col relative">
+    <div className="bg-background-dark font-display text-white overflow-x-hidden min-h-screen flex flex-col relative max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-700">
         <header className="fixed top-0 left-0 right-0 z-50 bg-background-dark/80 backdrop-blur-md border-b border-white/5">
             <div className="flex items-center px-4 py-3 justify-between">
-                <button className="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 transition-colors" onClick={() => router.back()}>
-                    <ArrowLeft />
-                </button>
-                <h2 className="text-lg font-bold leading-tight tracking-[-0.015em] flex-1 text-center">Track Order</h2>
-                <button onClick={handleShare} className="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-white/10 transition-colors">
-                    <Share />
-                </button>
+                <Button variant="ghost" size="icon" className="rounded-full size-10 bg-white/5" onClick={() => router.back()}>
+                    <ArrowLeft className="size-5" />
+                </Button>
+                <h2 className="text-sm font-black uppercase tracking-[0.2em] flex-1 text-center">Track Mission</h2>
+                <Button variant="ghost" size="icon" className="rounded-full size-10 bg-white/5" onClick={handleShare}>
+                    <Share className="size-5" />
+                </Button>
             </div>
         </header>
 
-        <div className="relative w-full h-[45vh] mt-0">
-            <ParcelTrackingMap parcel={parcel} agent={agent} />
+        <div className="relative w-full h-[45vh] mt-0 overflow-hidden">
+             {isLoaded ? (
+                <ParcelTrackingMap parcel={parcel} agent={agent} />
+             ) : <div className="bg-[#121212] w-full h-full flex items-center justify-center">Initializing Map...</div> }
             <div className="absolute bottom-0 left-0 w-full h-24 bg-gradient-to-t from-background-dark to-transparent z-10"></div>
         </div>
 
-        <main className="relative z-20 -mt-16 px-4 pb-32 flex flex-col gap-5">
-            <div className="rounded-xl bg-surface-dark p-1 shadow-xl border border-white/5 backdrop-blur-xl">
-                <div className="p-4 rounded-lg bg-gradient-to-br from-[#2a1212] to-[#1a0a0a]">
-                    <div className="flex items-end justify-between mb-4">
+        <main className="relative z-20 -mt-16 px-6 pb-32 flex flex-col gap-6">
+            <div className="rounded-[2rem] bg-card p-1 shadow-2xl border border-white/5 backdrop-blur-xl">
+                <div className="p-6 rounded-[1.8rem] bg-gradient-to-br from-[#2a1313] to-[#1a0c0c]">
+                    <div className="flex items-end justify-between mb-6">
                         <div>
-                            <div className="flex items-center gap-2 mb-1">
+                            <div className="flex items-center gap-2 mb-2">
                                 <span className="relative flex h-2.5 w-2.5">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
                                 </span>
-                                <p className="text-primary font-bold text-xs uppercase tracking-wider">{parcel.status.replace('_', ' ')}</p>
+                                <p className="text-primary font-black text-[10px] uppercase tracking-[0.2em]">{parcel.status.replace('_', ' ')}</p>
                             </div>
                             <div className="flex items-baseline gap-2">
-                                <h1 className="text-3xl font-bold leading-none tracking-tight text-white">12 mins</h1>
-                                <span className="text-sm text-gray-400 font-medium">to arrival</span>
+                                <h1 className="text-4xl font-black tracking-tighter text-white">12 mins</h1>
+                                <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">To Node</span>
                             </div>
                         </div>
                         <div className="text-right">
-                            <p className="text-white font-bold leading-tight">11:00 AM</p>
-                            <p className="text-xs text-gray-400 uppercase tracking-wide">Estimated</p>
+                            <p className="text-white font-black text-lg leading-none">11:42 AM</p>
+                            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mt-1">Est. Arrival</p>
                         </div>
                     </div>
-                    <div className="h-px w-full bg-white/10 mb-4"></div>
-                     <div className="flex items-center justify-between gap-2">
+                    
+                    <div className="h-px w-full bg-white/5 mb-6"></div>
+                    
+                    <div className="flex items-center justify-between gap-4">
                         {agent ? (
                             <>
-                                <div className="flex items-center gap-3 overflow-hidden">
-                                     <div className="size-11 shrink-0 rounded-full bg-white/10 bg-cover bg-center border border-white/10 relative" style={{backgroundImage: `url("${agentImage}")`}}>
-                                        <div className="absolute -bottom-1 -right-1 bg-surface-dark rounded-full p-[2px] border border-white/10">
-                                            <span className="material-symbols-outlined text-[14px] text-primary block">local_shipping</span>
-                                        </div>
+                                <div className="flex items-center gap-4 min-w-0">
+                                     <div className="relative shrink-0">
+                                        <Avatar className="size-14 border-2 border-primary p-0.5">
+                                            <AvatarImage src={agent.photoUrl} className="object-cover" />
+                                            <AvatarFallback className="font-black bg-secondary text-primary">{agent.firstName[0]}</AvatarFallback>
+                                        </Avatar>
+                                        {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 size-5 border-4 border-background-dark" />}
                                     </div>
                                     <div className="flex flex-col min-w-0">
-                                        <p className="text-white font-bold text-sm truncate">{agent.firstName} {agent.lastName.charAt(0)}.</p>
-                                        <div className="flex items-center gap-1 text-gray-400 truncate">
-                                            <span className="material-symbols-outlined text-[12px] text-amber-500 fill-current">star</span>
-                                            <span className="text-xs font-medium">{agent.rating} Agent</span>
+                                        <p className="text-white font-black text-sm uppercase tracking-tighter truncate">{agent.firstName} {agent.lastName[0]}.</p>
+                                        <div className="flex items-center gap-1.5 text-muted-foreground mt-1">
+                                            <div className="flex items-center gap-0.5 bg-amber-500/10 text-amber-500 px-1.5 py-0.5 rounded-md text-[10px] font-black">
+                                                <Star className="size-2.5 fill-current" />
+                                                <span>{agent.rating}</span>
+                                            </div>
+                                            <span className="text-[10px] font-bold uppercase tracking-widest opacity-60">Fleet Agent</span>
                                         </div>
                                     </div>
                                 </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                    <button className="size-10 flex items-center justify-center rounded-full bg-white/10 text-gray-300 hover:bg-white/20 transition-colors">
-                                        <span className="material-symbols-outlined text-[20px]">chat</span>
-                                    </button>
-                                    <button className="h-10 pl-3 pr-4 rounded-full bg-primary hover:bg-red-600 text-white flex items-center gap-2 shadow-lg shadow-primary/20 transition-all active:scale-95">
-                                        <span className="material-symbols-outlined text-[20px]">call</span>
-                                        <span className="text-sm font-bold">Call Agent</span>
-                                    </button>
+                                <div className="flex items-center gap-2">
+                                    <Button size="icon" variant="outline" className="size-11 rounded-2xl bg-white/5 border-white/10 hover:bg-primary hover:border-primary transition-all">
+                                        <MessageSquare className="size-5" />
+                                    </Button>
+                                    <Button size="icon" className="size-11 rounded-2xl shadow-lg shadow-primary/20">
+                                        <Phone className="size-5" />
+                                    </Button>
                                 </div>
                             </>
                         ) : (
-                           <p className="text-sm text-gray-400">Waiting for agent assignment...</p>
+                           <div className="flex items-center gap-3 animate-pulse">
+                               <div className="size-12 rounded-2xl bg-secondary/50"></div>
+                               <p className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground opacity-40">Connecting to Pilot...</p>
+                           </div>
                         )}
                     </div>
                 </div>
             </div>
             
-            <div className="flex items-center justify-between pt-2">
-                <h3 className="text-xl font-bold text-white">Tracking Timeline</h3>
-                <span className="text-xs font-mono text-gray-400 bg-white/5 px-2 py-1 rounded">ID: #{parcel.trackingId}</span>
-            </div>
-            
-             <div className="bg-surface-dark rounded-xl p-5 border border-white/5">
-                <div className="grid grid-cols-[32px_1fr] gap-x-4">
-                    {timelineSteps.map((step, index) => (
-                        <React.Fragment key={step.status}>
-                            <div className="flex flex-col items-center gap-1 relative">
-                                <div className={cn("z-10 bg-surface-dark rounded-full", index <= currentStatusIndex ? 'text-primary' : 'text-gray-600')}>
-                                    <span className="material-symbols-outlined text-[24px]">{step.icon}</span>
-                                </div>
+            <section className="space-y-4">
+                <div className="flex items-center justify-between px-1">
+                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Mission Logs</h3>
+                    <span className="text-[9px] font-black text-primary bg-primary/10 px-2 py-0.5 rounded-full uppercase tracking-widest">#{parcel.trackingId}</span>
+                </div>
+                
+                <div className="bg-card rounded-[1.5rem] p-6 border border-border/50 shadow-sm space-y-8">
+                    {timelineSteps.map((step, index) => {
+                        const isActive = index <= currentStatusIndex;
+                        const StepIcon = step.icon;
+                        return (
+                            <div key={step.status} className={cn("flex gap-5 relative", !isActive && "opacity-30")}>
                                 {index < timelineSteps.length - 1 && (
-                                    <div className={cn("w-[2px] h-full absolute top-3 left-1/2 -translate-x-1/2 -z-0", index < currentStatusIndex ? 'bg-primary' : 'bg-white/10')}></div>
+                                    <div className={cn("absolute left-5 top-8 bottom-[-20px] w-0.5 border-l-2 border-dashed z-0", isActive ? "border-primary" : "border-border/50")}></div>
                                 )}
+                                <div className={cn("relative z-10 size-10 rounded-xl flex items-center justify-center shrink-0 border-2 transition-all duration-500", isActive ? "bg-primary/10 border-primary text-primary shadow-[0_0_15px_rgba(242,13,13,0.3)]" : "bg-secondary border-border/50 text-muted-foreground")}>
+                                    <StepIcon size={18} />
+                                </div>
+                                <div className="flex-1 min-w-0 pt-1">
+                                    <p className={cn("text-sm font-black uppercase tracking-tighter", isActive ? "text-white" : "text-muted-foreground")}>{step.label}</p>
+                                    <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mt-1">{isActive ? 'Synchronized' : 'Pending'}</p>
+                                </div>
                             </div>
-                            <div className={cn("flex flex-col pb-6", index > currentStatusIndex && 'opacity-50')}>
-                                <p className={cn("text-base font-medium leading-none", index === currentStatusIndex ? 'text-primary font-bold' : 'text-white')}>{step.label}</p>
-                                <p className="text-gray-400 text-sm mt-1">{index === currentStatusIndex ? 'In Progress' : (index < currentStatusIndex ? 'Completed' : 'Pending')}</p>
-                            </div>
-                        </React.Fragment>
-                    ))}
+                        )
+                    })}
                 </div>
-            </div>
+            </section>
 
-            <div className="bg-surface-dark rounded-xl p-4 border border-white/5 flex items-center gap-4">
-                <div className="size-16 rounded-lg bg-white/5 bg-cover bg-center shrink-0 border border-white/10" style={{backgroundImage: `url("${itemImage}")`}}></div>
-                <div className="flex-1">
-                    <h4 className="text-white font-bold text-lg">{parcel.itemName || 'Parcel'}</h4>
-                    <p className="text-gray-400 text-sm">{parcel.itemDescription || `Weight: ${parcel.packageWeight}kg`}</p>
+            <section className="bg-card rounded-[1.5rem] p-5 border border-border/50 shadow-sm flex items-center gap-5 group hover:border-primary/30 transition-all cursor-pointer">
+                <div className="size-16 rounded-2xl bg-secondary flex items-center justify-center shrink-0 border border-border/50 group-hover:bg-primary/10 transition-colors">
+                    <Package className="size-8 text-muted-foreground group-hover:text-primary transition-colors" />
                 </div>
-                <button className="text-primary text-sm font-bold px-3 py-2 hover:bg-primary/10 rounded-lg transition-colors">
-                 Details
-                </button>
-            </div>
+                <div className="flex-1 min-w-0">
+                    <h4 className="text-white font-black text-base uppercase tracking-tighter truncate">{parcel.itemName || 'Standard Asset'}</h4>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Weight: {parcel.packageWeight || 'N/A'} KG</p>
+                </div>
+                <ChevronRight className="size-5 text-muted-foreground opacity-30 group-hover:opacity-100 transition-all" />
+            </section>
         </main>
         
-        <div className="fixed bottom-0 left-0 w-full bg-background-dark border-t border-white/5 p-4 z-40 pb-8">
-            <div className="flex gap-3 max-w-lg mx-auto">
-                <Button asChild variant="outline" className="flex-1 h-12 rounded-xl border-white/10 bg-transparent text-white font-medium hover:bg-white/5 transition-colors flex items-center justify-center gap-2">
+        <footer className="fixed bottom-0 left-0 right-0 w-full max-w-md mx-auto bg-background-dark/90 backdrop-blur-xl border-t border-white/5 p-6 z-40">
+            <div className="flex gap-4">
+                <Button variant="outline" className="flex-1 h-14 rounded-2xl border-white/10 bg-white/5 text-white font-black uppercase tracking-widest text-xs hover:bg-white/10 transition-all" asChild>
                     <Link href="/contact">
-                      <HelpCircle className="h-5 w-5"/>
-                      Support
+                      Assistance Hub
                     </Link>
                 </Button>
+                <Button className="flex-1 h-14 rounded-2xl font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20" asChild>
+                    <Link href="/dashboard">Return to Hub</Link>
+                </Button>
             </div>
-        </div>
+        </footer>
+        
+        <BottomNav />
     </div>
   );
-}
-
-export default function ParcelTrackingPage() {
-    const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-
-    const { isLoaded, loadError } = useLoadScript({
-        googleMapsApiKey: googleMapsApiKey || '',
-        libraries,
-    });
-
-    if (loadError) return <div className="text-center p-4">Error loading map</div>;
-    if (!isLoaded) return <LoadingSpinner />;
-
-    return <ParcelTrackingPageContent />;
 }

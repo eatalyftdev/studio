@@ -7,27 +7,28 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
-import { ArrowLeft, History, Mail, Package, ShieldCheck, Search, MapPin, LocateFixed, Package2, Rocket, Bike, Zap, ArrowRight, Tag, X } from 'lucide-react';
+import { ArrowLeft, History, Mail, Package, ShieldCheck, Search, MapPin, LocateFixed, Package2, Rocket, Bike, Zap, ArrowRight, Tag, X, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer } from '@react-google-maps/api';
 import { useToast } from '@/hooks/use-toast';
-import { collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, updateDoc, writeBatch, increment } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Textarea } from '@/components/ui/textarea';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 import { validatePromoCode } from '@/lib/promo-engine';
+import BottomNav from '@/components/bottom-nav';
 
 const packageSizes = [
-    { id: 'small', label: 'Small', description: 'Docs', icon: Mail },
-    { id: 'medium', label: 'Medium', description: 'Box', icon: Package },
-    { id: 'large', label: 'Large', description: 'Cargo', icon: Package2 },
+    { id: 'small', label: 'Small', description: 'Documents', icon: Mail },
+    { id: 'medium', label: 'Medium', description: 'Parcel Box', icon: Package },
+    { id: 'large', label: 'Large', description: 'Heavy Cargo', icon: Package2 },
 ];
 
 const deliverySpeeds = [
     { id: 'eco', label: 'Bike Courier', time: '45-60 mins', icon: Bike, tag: 'Eco', enabled: true, price: 1000 },
-    { id: 'express', label: 'Turbo Express', time: '20-30 mins', icon: Zap, tag: 'Popular', enabled: false, price: 2500 },
+    { id: 'express', label: 'Turbo Express', time: '20-30 mins', icon: Zap, tag: 'Popular', enabled: true, price: 2500 },
     { id: 'drone', label: 'Hyper Drone', time: '10-15 mins', icon: Rocket, tag: 'Fast', enabled: false, price: 5000 },
 ];
 
@@ -260,7 +261,6 @@ function ParcelPageContent() {
         const batch = writeBatch(firestore);
         batch.set(newParcelRef, parcelData);
 
-        // Record Promo Usage if applicable
         if (appliedPromo) {
             const promoRef = doc(firestore, 'promo_codes', appliedPromo.promo.id);
             batch.update(promoRef, { usedCount: increment(1) });
@@ -278,8 +278,8 @@ function ParcelPageContent() {
         await batch.commit();
         
         toast({
-            title: "Request Sent!",
-            description: `Your parcel delivery has been requested. We are finding a courier now.`,
+            title: "Request Dispatched!",
+            description: `Global logistics chain is processing your request.`,
         });
         
         await updateDoc(newParcelRef, {
@@ -297,8 +297,8 @@ function ParcelPageContent() {
         console.error("Error creating parcel request:", error);
         toast({
             variant: "destructive",
-            title: "Request Failed",
-            description: "Could not create your parcel request. Please try again."
+            title: "System Fault",
+            description: "Could not synchronize with the logistics hub."
         });
     } finally {
         setIsSubmitting(false);
@@ -310,219 +310,164 @@ function ParcelPageContent() {
   }
 
   return (
-     <div className="flex min-h-screen flex-col bg-background">
-      <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-4 pb-4">
-        <div className="flex items-center justify-between p-2 rounded-full bg-[#231010]/90 backdrop-blur-md shadow-lg border border-[#683131]/30">
-          <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white" onClick={() => router.back()}>
-            <ArrowLeft />
-          </Button>
-          <h1 className="text-white text-lg font-bold tracking-[-0.015em] uppercase">E-send</h1>
-          <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white relative" onClick={() => router.push('/parcel/history')}>
-            <History />
-          </Button>
-        </div>
+     <div className="flex min-h-screen flex-col bg-background font-display max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-700">
+      <header className="sticky top-0 z-50 flex items-center justify-between p-4 bg-background/90 backdrop-blur-md border-b border-border/50">
+        <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.back()}>
+          <ArrowLeft className="size-5" />
+        </Button>
+        <h1 className="text-base font-black uppercase tracking-[0.2em]">Logistics Hub</h1>
+        <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.push('/parcel/history')}>
+          <History className="size-5" />
+        </Button>
       </header>
 
-      <main className="flex-1 overflow-y-auto p-4 space-y-6 pb-40">
-        <div className="bg-card rounded-xl p-4 border mt-28">
-          <div className="flex items-center gap-3 mb-3">
-            <ShieldCheck className="text-primary h-5 w-5" />
-            <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Quick Track</h3>
-          </div>
-          <div className="flex w-full items-center rounded-lg bg-secondary border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
-            <Input className="w-full bg-transparent border-none text-sm p-3 focus:ring-0 placeholder:text-muted-foreground/60 font-mono" placeholder="Enter Tracking ID" type="text"/>
-            <Button variant="ghost" size="icon" className="p-2 text-primary hover:text-primary/80 transition-colors mr-1">
-              <Search />
-            </Button>
-          </div>
-        </div>
-
-        <section>
-          <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1">Route Details</h3>
-          <div className="bg-card rounded-xl p-5 border relative overflow-hidden">
-             <div className="h-40 w-full rounded-md overflow-hidden mb-4 border">
-                <GoogleMap mapContainerStyle={mapContainerStyle} center={pickupPosition || {lat: 4.04, lng: 9.7}} zoom={12} options={mapOptions}>
-                    {directionsResponse && <DirectionsRenderer directions={directionsResponse} options={{ suppressMarkers: true, polylineOptions: { strokeColor: '#f20d0d', strokeWeight: 4 } }} />}
-                </GoogleMap>
-             </div>
-            <div className="absolute left-[27px] top-[200px] bottom-[88px] w-0.5 border-l-2 border-dashed border-border z-0"></div>
-            <div className="flex items-center gap-4 mb-6 relative z-10">
-              <div className="size-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary border border-primary/20 shadow-md shadow-primary/10">
-                <LocateFixed className="h-5 w-5"/>
-              </div>
-              <div className="flex-1">
-                <Label className="block text-xs text-muted-foreground mb-1 font-medium">Pick-up Location</Label>
-                <Autocomplete
-                    onLoad={(autocomplete) => setPickupAutocomplete(autocomplete)}
-                    onPlaceChanged={handlePickupPlaceChanged}
-                    fields={['formatted_address', 'geometry']}
-                >
-                    <Input className="w-full bg-transparent border-0 border-b rounded-none text-sm p-0 focus:ring-0 focus:border-primary font-medium placeholder:text-muted-foreground/80 h-auto pb-1" type="text" value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)}/>
-                </Autocomplete>
-              </div>
-            </div>
-            <div className="flex items-center gap-4 relative z-10">
-              <div className="size-10 rounded-full bg-secondary flex items-center justify-center shrink-0 text-muted-foreground border">
-                <MapPin className="h-5 w-5" />
-              </div>
-              <div className="flex-1">
-                <Label className="block text-xs text-muted-foreground mb-1 font-medium">Drop-off Location</Label>
-                 <Autocomplete
-                    onLoad={(autocomplete) => setDropoffAutocomplete(autocomplete)}
-                    onPlaceChanged={handleDropoffPlaceChanged}
-                    fields={['formatted_address', 'geometry']}
-                 >
-                    <Input className="w-full bg-transparent border-0 border-b rounded-none text-sm p-0 focus:ring-0 focus:border-primary font-medium placeholder:text-muted-foreground/80 h-auto pb-1" placeholder="Enter destination" type="text" value={dropoffLocation} onChange={(e) => setDropoffLocation(e.target.value)}/>
-                </Autocomplete>
-              </div>
-            </div>
-          </div>
-        </section>
-        
-        <section>
-          <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1">Item Details</h3>
-          <div className="bg-card rounded-xl p-5 border space-y-4">
-              <div>
-                  <Label className="block text-xs text-muted-foreground mb-1 font-medium">Item Name</Label>
-                  <Input 
-                      className="w-full bg-secondary border-border rounded-lg text-sm p-3 h-auto focus:ring-1 focus:ring-primary"
-                      placeholder="e.g., Birthday Gift, Important Documents"
-                      value={itemName}
-                      onChange={(e) => setItemName(e.target.value)}
-                  />
-              </div>
-              <div>
-                  <Label className="block text-xs text-muted-foreground mb-1 font-medium">Item Description (Optional)</Label>
-                  <Textarea
-                      className="w-full bg-secondary border-border rounded-lg text-sm p-3 h-auto resize-none focus:ring-1 focus:ring-primary"
-                      placeholder="Add any special instructions or details about the item."
-                      value={itemDescription}
-                      onChange={(e) => setItemDescription(e.target.value)}
-                      rows={3}
-                  />
-              </div>
-          </div>
-        </section>
-
-        <section>
-          <div className="flex justify-between items-end mb-3 px-1">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Package Specs</h3>
-          </div>
-          <div className="bg-card rounded-xl p-5 border">
-            <div className="grid grid-cols-3 gap-3 mb-6">
-                {packageSizes.map(size => (
-                    <label key={size.id} className="cursor-pointer group" onClick={() => setSelectedSize(size.id)}>
-                        <div className={cn("flex flex-col items-center justify-center p-3 rounded-lg border bg-secondary/50 peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:text-primary transition-all h-full", selectedSize === size.id ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground')}>
-                            <size.icon className="text-2xl mb-2 group-hover:text-primary" />
-                            <span className="text-xs font-bold">{size.label}</span>
-                            <span className="text-[10px] text-muted-foreground">{size.description}</span>
-                        </div>
-                    </label>
-                ))}
-            </div>
-            <div>
-              <div className="flex justify-between mb-2">
-                <Label className="text-xs font-medium text-muted-foreground">Weight Estimate</Label>
-                <span className="text-sm font-bold text-primary font-mono">{weight.toFixed(1)} kg</span>
-              </div>
-              <Slider
-                defaultValue={[weight]}
-                max={20}
-                min={0.5}
-                step={0.5}
-                onValueChange={(value) => setWeight(value[0])}
-              />
-              <div className="flex justify-between mt-1 text-[10px] text-muted-foreground">
-                <span>0.5kg</span>
-                <span>20kg</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1">Rewards & Discounts</h3>
-            <div className="bg-card rounded-xl p-5 border">
-                <div className="flex gap-2">
-                    <div className="relative flex-1">
-                        <Tag className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input 
-                            className="pl-10 h-12 rounded-xl bg-secondary border-none font-bold uppercase placeholder:normal-case" 
-                            placeholder="Enter code" 
-                            value={promoCode}
-                            onChange={(e) => setPromoCode(e.target.value)}
-                            disabled={!!appliedPromo || isValidatingPromo}
-                        />
-                    </div>
-                    {appliedPromo ? (
-                        <Button variant="destructive" size="icon" className="h-12 w-12 rounded-xl" onClick={() => { setAppliedPromo(null); setPromoCode(''); }}>
-                            <X />
-                        </Button>
-                    ) : (
-                        <Button className="h-12 px-6 rounded-xl font-bold uppercase tracking-widest text-xs" onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>
-                            {isValidatingPromo ? '...' : 'Apply'}
-                        </Button>
-                    )}
+      <main className="flex-1 overflow-y-auto no-scrollbar p-6 space-y-8 pb-40">
+        <section className="space-y-4">
+            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Route Intelligence</h3>
+            <div className="bg-card rounded-[1.5rem] p-5 border border-border/50 shadow-sm relative overflow-hidden">
+                <div className="h-40 w-full rounded-2xl overflow-hidden mb-6 border border-border/50 shadow-inner">
+                    <GoogleMap mapContainerStyle={mapContainerStyle} center={pickupPosition || {lat: 4.04, lng: 9.7}} zoom={12} options={mapOptions}>
+                        {directionsResponse && <DirectionsRenderer directions={directionsResponse} options={{ suppressMarkers: true, polylineOptions: { strokeColor: '#f20d0d', strokeWeight: 5, strokeOpacity: 0.8 } }} />}
+                    </GoogleMap>
                 </div>
-                {appliedPromo && (
-                    <p className="mt-3 text-xs font-bold text-green-500 uppercase tracking-widest ml-1 animate-in fade-in slide-in-from-top-1">
-                        Campaign applied: {appliedPromo.promo.name}
-                    </p>
-                )}
+                
+                <div className="space-y-6 relative pl-2">
+                    <div className="absolute left-[15px] top-3 bottom-3 w-0.5 border-l-2 border-dashed border-border/50 z-0"></div>
+                    
+                    <div className="flex items-center gap-4 relative z-10">
+                        <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 text-primary border border-primary/20 shadow-sm">
+                            <LocateFixed className="size-4"/>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                            <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground mb-1">Pick-up Node</Label>
+                            <Autocomplete onLoad={setPickupAutocomplete} onPlaceChanged={handlePickupPlaceChanged} fields={['formatted_address', 'geometry']}>
+                                <Input className="w-full bg-transparent border-none p-0 text-sm font-bold placeholder:text-muted-foreground/50 h-auto focus-visible:ring-0" value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)}/>
+                            </Autocomplete>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-4 relative z-10">
+                        <div className="size-8 rounded-xl bg-secondary flex items-center justify-center shrink-0 text-foreground border border-border/50 shadow-sm">
+                            <MapPin className="size-4" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                            <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground mb-1">Destination Node</Label>
+                            <Autocomplete onLoad={setDropoffAutocomplete} onPlaceChanged={handleDropoffPlaceChanged} fields={['formatted_address', 'geometry']}>
+                                <Input className="w-full bg-transparent border-none p-0 text-sm font-bold placeholder:text-muted-foreground/50 h-auto focus-visible:ring-0" placeholder="Set drop-off location" value={dropoffLocation} onChange={(e) => setDropoffLocation(e.target.value)}/>
+                            </Autocomplete>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
         
-        <section>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-3 px-1">Delivery Speed</h3>
-            <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 snap-x">
-                {deliverySpeeds.map(speed => (
-                     <label key={speed.id} className={cn("relative min-w-[160px] snap-start", speed.enabled ? "cursor-pointer" : "cursor-not-allowed opacity-50")} onClick={() => speed.enabled && setSelectedSpeed(speed.id)}>
-                        <div className={cn("h-full p-4 rounded-xl border bg-card peer-checked:border-primary peer-checked:shadow-primary/20 peer-checked:shadow-lg transition-all", selectedSpeed === speed.id && "border-primary shadow-lg shadow-primary/20 ring-1 ring-primary/20")}>
-                           {!speed.enabled && <div className="absolute inset-0 bg-background/50 z-10 rounded-xl flex items-center justify-center text-xs font-bold text-white uppercase tracking-wider">Soon</div>}
-                           {speed.tag === 'Popular' && <div className="absolute -top-2 right-2 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg">POPULAR</div>}
-                            <div className="flex justify-between items-start mb-3">
-                                <div className={cn("p-2 rounded-lg", selectedSpeed === speed.id ? 'bg-primary/10 text-primary': 'bg-secondary' )}>
-                                    <speed.icon className="text-xl h-5 w-5" />
-                                </div>
-                                {speed.tag !== 'Popular' && <span className="text-xs font-bold bg-green-500/10 text-green-400 px-2 py-0.5 rounded-full">{speed.tag}</span>}
-                            </div>
-                            <h4 className="font-bold text-sm mb-1">{speed.label}</h4>
-                            <p className="text-xs text-muted-foreground mb-3">Est. {speed.time}</p>
-                            <p className={cn("text-lg font-bold font-mono", selectedSpeed === speed.id && "text-primary")}>from ₣{speed.price.toFixed(2)}</p>
+        <section className="space-y-4">
+            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Asset Specification</h3>
+            <div className="bg-card rounded-[1.5rem] p-6 border border-border/50 shadow-sm space-y-6">
+                <div>
+                    <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1 mb-2 block">Item Category</Label>
+                    <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold placeholder:font-medium" placeholder="e.g. Corporate Documents, Fragile Gift" value={itemName} onChange={(e) => setItemName(e.target.value)}/>
+                </div>
+                
+                <div className="grid grid-cols-3 gap-3">
+                    {packageSizes.map(size => (
+                        <div key={size.id} onClick={() => setSelectedSize(size.id)} className={cn(
+                            "flex flex-col items-center justify-center p-4 rounded-2xl border transition-all cursor-pointer",
+                            selectedSize === size.id ? "bg-primary/5 border-primary text-primary" : "bg-secondary/30 border-border/50 text-muted-foreground"
+                        )}>
+                            <size.icon className="size-6 mb-2" />
+                            <span className="text-[10px] font-black uppercase tracking-tighter">{size.label}</span>
                         </div>
-                    </label>
+                    ))}
+                </div>
+
+                <div className="pt-2">
+                    <div className="flex justify-between items-center mb-4 px-1">
+                        <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Estimated Weight</Label>
+                        <span className="text-sm font-black text-primary">{weight.toFixed(1)} <span className="text-[10px] uppercase font-bold text-muted-foreground">KG</span></span>
+                    </div>
+                    <Slider defaultValue={[weight]} max={20} min={0.5} step={0.5} onValueChange={(v) => setWeight(v[0])} />
+                </div>
+            </div>
+        </section>
+
+        <section className="space-y-4">
+            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Priority Selection</h3>
+            <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
+                {deliverySpeeds.map(speed => (
+                     <div key={speed.id} onClick={() => speed.enabled && setSelectedSpeed(speed.id)} className={cn(
+                        "min-w-[160px] p-5 rounded-[1.5rem] border bg-card transition-all cursor-pointer relative overflow-hidden group",
+                        selectedSpeed === speed.id ? "border-primary shadow-xl shadow-primary/10" : "border-border/50 opacity-60",
+                        !speed.enabled && "opacity-30 grayscale cursor-not-allowed"
+                     )}>
+                        <div className={cn("size-10 rounded-xl flex items-center justify-center mb-4", selectedSpeed === speed.id ? "bg-primary text-white" : "bg-secondary")}>
+                            <speed.icon size={20} />
+                        </div>
+                        <h4 className="font-black text-sm uppercase tracking-tighter mb-1">{speed.label}</h4>
+                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-4">± {speed.time}</p>
+                        <p className="text-lg font-black text-foreground">₣{speed.price.toLocaleString()}</p>
+                        
+                        {speed.tag === 'Popular' && <div className="absolute top-4 right-[-20px] bg-primary text-white text-[8px] font-black px-6 py-1 rotate-45 uppercase tracking-widest shadow-lg">Hero</div>}
+                     </div>
                 ))}
+            </div>
+        </section>
+
+        <section className="space-y-4">
+            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Promotional Vault</h3>
+            <div className="bg-card rounded-[1.5rem] p-5 border border-border/50 shadow-sm flex gap-3">
+                <div className="relative flex-1 group">
+                    <Tag className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                    <Input 
+                        className="pl-10 h-12 bg-secondary/50 border-none rounded-xl font-black uppercase tracking-widest" 
+                        placeholder="VOUCHER CODE" 
+                        value={promoCode}
+                        onChange={(e) => setPromoCode(e.target.value)}
+                        disabled={!!appliedPromo || isValidatingPromo}
+                    />
+                </div>
+                {appliedPromo ? (
+                    <Button variant="destructive" size="icon" className="h-12 w-12 rounded-xl" onClick={() => { setAppliedPromo(null); setPromoCode(''); }}>
+                        <X />
+                    </Button>
+                ) : (
+                    <Button className="h-12 px-6 rounded-xl font-black uppercase tracking-widest text-[10px]" onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>
+                        {isValidatingPromo ? '...' : 'Verify'}
+                    </Button>
+                )}
             </div>
         </section>
       </main>
 
-      <footer className="sticky bottom-0 left-0 right-0 w-full bg-card/90 backdrop-blur-lg border-t p-4 z-40">
-        {canConfirm ? (
-            <>
-            <div className="flex justify-between items-center mb-4 max-w-md mx-auto">
-              <div>
-                <span className="text-xs text-muted-foreground uppercase tracking-wide font-medium">Total Estimate</span>
-                <div className="flex items-center gap-2">
-                    {appliedPromo && <span className="text-muted-foreground text-sm line-through">₣{basePrice.toLocaleString()}</span>}
-                    <span className="text-2xl font-bold font-mono block">₣{estimatedPrice.toFixed(2)}</span>
+      <footer className="fixed bottom-0 left-0 right-0 w-full max-w-md mx-auto bg-background/90 backdrop-blur-xl border-t border-border/50 p-6 z-40">
+        <div className="flex flex-col gap-4">
+            <div className="flex justify-between items-end px-1">
+                <div>
+                    <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] block mb-1">Total Settlement</span>
+                    <div className="flex items-center gap-2">
+                        {appliedPromo && <span className="text-muted-foreground text-sm font-bold line-through">₣{basePrice.toLocaleString()}</span>}
+                        <h2 className="text-3xl font-black tracking-tighter text-primary">₣{estimatedPrice.toLocaleString()}</h2>
+                    </div>
                 </div>
-              </div>
-              <div className="text-right">
-                <span className="text-xs text-muted-foreground block">Time / Distance</span>
-                <span className="text-sm font-bold font-mono">{duration} / {distance}</span>
-              </div>
+                <div className="text-right">
+                    <span className="text-[9px] font-black text-green-500 uppercase tracking-[0.2em] block mb-1">Earn Stars</span>
+                    <div className="flex items-center gap-1.5 justify-end text-foreground font-black">
+                        <Star size={12} className="text-amber-500 fill-current" />
+                        <span className="text-sm">+{Math.floor(estimatedPrice * 0.1)} Pts</span>
+                    </div>
+                </div>
             </div>
-            <Button onClick={handleConfirmRequest} disabled={isSubmitting} className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/30 flex items-center justify-between group transition-all transform active:scale-[0.98] max-w-md mx-auto">
-              <span className="text-base tracking-wide">{isSubmitting ? 'Requesting...' : 'CONFIRM REQUEST'}</span>
-              <div className="bg-white/20 p-1.5 rounded-full group-hover:bg-white/30 transition-colors">
-                <ArrowRight className="h-5 w-5" />
-              </div>
+            
+            <Button onClick={handleConfirmRequest} disabled={!canConfirm || isSubmitting} className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl flex items-center justify-between px-6 shadow-xl shadow-primary/20 active:scale-[0.98] transition-all group">
+                <span className="text-sm tracking-widest uppercase">{isSubmitting ? 'Synchronizing...' : 'Initialize Dispatch'}</span>
+                <div className="bg-white/20 p-2 rounded-xl group-hover:translate-x-1 transition-transform">
+                    <ArrowRight className="size-5" />
+                </div>
             </Button>
-            </>
-        ) : (
-             <p className="text-center text-muted-foreground text-sm max-w-md mx-auto">Please fill in all details to get a price estimate.</p>
-        )}
+        </div>
       </footer>
+      
+      <BottomNav />
     </div>
   );
 }
@@ -534,25 +479,8 @@ export default function ParcelPage() {
         libraries
     });
   
-    if (loadError) {
-        return (
-            <div className="flex min-h-screen items-center justify-center">
-                <p>Error loading maps. Please check your API key.</p>
-            </div>
-        );
-    }
-    
-    if (!apiKey) {
-      return (
-        <div className="flex min-h-screen items-center justify-center bg-background p-4 text-center">
-          <p>Google Maps API key is missing. Please add it to your environment variables to enable location services.</p>
-        </div>
-      );
-    }
-  
-    if (!isLoaded) {
-      return <LoadingSpinner />;
-    }
+    if (loadError) return <div className="flex h-screen items-center justify-center p-8 text-center text-destructive font-bold uppercase">Critical Map Protocol Failure</div>;
+    if (!isLoaded) return <LoadingSpinner />;
   
     return <ParcelPageContent />;
 }
