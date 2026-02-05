@@ -1,10 +1,9 @@
-
 'use client';
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Utensils, ShieldCheck, Wallet, Edit, Trash, Store, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -14,14 +13,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Badge } from '@/components/ui/badge';
 import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, query, doc, writeBatch } from 'firebase/firestore';
+import LoadingSpinner from '@/components/loading-spinner';
+import Link from 'next/link';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 type Vendor = {
   id: string;
@@ -31,31 +33,39 @@ type Vendor = {
   isVerified: boolean;
   status: 'active' | 'pending_approval' | 'suspended';
   photoUrl?: string;
+  phoneNumber?: string;
+};
+
+const WalletCell = ({ userId }: { userId: string }) => {
+    const firestore = useFirestore();
+    const walletRef = useMemoFirebase(() => firestore ? doc(firestore, 'wallets', userId) : null, [firestore, userId]);
+    const { data: wallet, isLoading } = useDoc(walletRef);
+
+    if (isLoading) return <div className="h-4 w-12 bg-muted animate-pulse rounded ml-auto"></div>;
+    return <span className="font-black text-primary ml-auto">₣{(wallet?.balance || 0).toLocaleString()}</span>;
 };
 
 const getColumns = (
-  toggleVerification: (vendor: Vendor) => void,
-  deleteVendor: (vendorId: string) => void
+  openDeleteDialog: (id: string, name: string) => void
 ): ColumnDef<Vendor>[] => [
   {
     accessorKey: 'name',
-    header: ({ column }) => (
-      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
-        Name <ArrowUpDown className="ml-2 h-4 w-4" />
-      </Button>
-    ),
+    header: 'Culinary Partner',
     cell: ({ row }) => {
         const vendor = row.original;
         const fallbackImage = PlaceHolderImages.find(p => p.id === 'restaurant-1');
         return (
             <div className="flex items-center gap-3">
-                 <Avatar className="h-9 w-9">
-                    <AvatarImage src={vendor.photoUrl || fallbackImage?.imageUrl} alt={vendor.name} />
-                    <AvatarFallback>{vendor.name?.[0]}</AvatarFallback>
-                </Avatar>
-                <div className="flex items-center gap-2">
-                    <span>{vendor.name}</span>
-                    {vendor.isVerified && <VerifiedBadge />}
+                 <div className="relative">
+                    <Avatar className="h-9 w-9 border border-border/50">
+                        <AvatarImage src={vendor.photoUrl || fallbackImage?.imageUrl} alt={vendor.name} />
+                        <AvatarFallback>{vendor.name?.[0]}</AvatarFallback>
+                    </Avatar>
+                    {vendor.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 h-4 w-4"/>}
+                </div>
+                <div className="flex flex-col">
+                    <span className="font-bold text-sm text-foreground">{vendor.name}</span>
+                    <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">{vendor.address?.split(',')[0] || 'Cameroon'}</span>
                 </div>
             </div>
         )
@@ -63,46 +73,63 @@ const getColumns = (
   },
   {
     accessorKey: 'email',
-    header: ({ column }) => (
-      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
-        Email <ArrowUpDown className="ml-2 h-4 w-4" />
-      </Button>
-    ),
-     cell: ({ row }) => row.original.email || 'N/A',
+    header: 'Identity',
+    cell: ({ row }) => (
+        <div className="flex flex-col">
+            <span className="text-xs font-medium text-foreground">{row.original.email || 'N/A'}</span>
+            <span className="text-[10px] text-muted-foreground font-bold">{row.original.phoneNumber || 'N/A'}</span>
+        </div>
+    )
   },
   {
-    accessorKey: 'address',
-    header: 'Address',
+    id: 'wallet',
+    header: () => <div className="text-right">Settlement</div>,
+    cell: ({ row }) => <div className="text-right"><WalletCell userId={row.original.id} /></div>
   },
   {
     accessorKey: 'status',
     header: 'Status',
-    cell: ({ row }) => <Badge variant={row.original.status === 'active' ? 'default' : 'secondary'} className="capitalize">{row.original.status?.replace('_', ' ')}</Badge>,
+    cell: ({ row }) => {
+        const status = row.original.status || 'pending_approval';
+        const variant = status === 'active' ? 'default' : 'secondary';
+        return <Badge variant={variant} className="capitalize h-5 text-[9px] font-black px-2 tracking-tighter">{status.replace('_', ' ')}</Badge>;
+    },
   },
   {
     id: 'actions',
     cell: ({ row }) => {
       const vendor = row.original;
       return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => toggleVerification(vendor)}>
-              {vendor.isVerified ? 'Un-verify Vendor' : 'Verify Vendor'}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled>View Details</DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive" onClick={() => deleteVendor(vendor.id)}>
-              Delete Vendor
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex justify-end">
+            <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-secondary rounded-full">
+                <MoreHorizontal className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 rounded-xl">
+                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Culinary Context</DropdownMenuLabel>
+                <DropdownMenuItem asChild>
+                    <Link href={`/admin/management/users/${vendor.id}/edit`} className="flex items-center gap-2 cursor-pointer">
+                        <Edit className="size-4" /> Edit Profile
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href={`/admin/management/users/${vendor.id}/wallet`} className="flex items-center gap-2 cursor-pointer">
+                        <Wallet className="size-4" /> Management Wallet
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => navigator.clipboard.writeText(vendor.id)} className="gap-2">
+                    <User className="size-4" /> Copy Owner ID
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="text-destructive font-bold gap-2" onSelect={() => openDeleteDialog(vendor.id, vendor.name)}>
+                    <Trash className="size-4" /> Nuclear Wipe
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
       );
     },
   },
@@ -111,6 +138,7 @@ const getColumns = (
 export default function VendorsPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
+  const [vendorToDelete, setVendorToDelete] = React.useState<{id: string, name: string} | null>(null);
 
   const vendorsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -119,37 +147,69 @@ export default function VendorsPage() {
 
   const { data: vendors, isLoading } = useCollection<Vendor>(vendorsQuery);
 
-  const toggleVerification = React.useCallback((vendor: Vendor) => {
-    toast({
-      title: 'Action Disabled',
-      description: 'Vendor verification is currently disabled.',
-    });
-  }, [toast]);
+  const handleDeleteVendor = async () => {
+    if (!vendorToDelete || !firestore) return;
+    const batch = writeBatch(firestore);
+    
+    batch.delete(doc(firestore, 'vendors', vendorToDelete.id));
+    batch.delete(doc(firestore, 'users', vendorToDelete.id));
+    batch.delete(doc(firestore, 'wallets', vendorToDelete.id));
 
-  const deleteVendor = React.useCallback((vendorId: string) => {
-    toast({
-      title: 'Action not implemented',
-      description: 'Vendor deletion has not been implemented yet.',
-      variant: 'destructive',
-    });
-  }, [toast]);
+    try {
+        await batch.commit();
+        toast({ title: 'Vendor Nuclear Wipe Complete', description: `${vendorToDelete.name} has been scrubbed from the partner core.` });
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Deletion Error', description: error.message });
+    } finally {
+        setVendorToDelete(null);
+    }
+  };
   
-  const columns = React.useMemo(() => getColumns(toggleVerification, deleteVendor), [toggleVerification, deleteVendor]);
+  const columns = React.useMemo(() => getColumns((id, name) => setVendorToDelete({id, name})), []);
   const filteredVendors = vendors?.filter(v => v.id !== '_init') || [];
 
   return (
-    <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-      <Card>
-        <CardHeader>
-          <CardTitle>Vendor Management</CardTitle>
-          <CardDescription>View, verify, and manage all vendor partners on the platform.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? <p>Loading vendors...</p> : (
-            <DataTable columns={columns} data={filteredVendors} filterColumn="name" />
-          )}
-        </CardContent>
-      </Card>
+    <div className="w-full space-y-6 animate-in fade-in duration-700">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+                <h2 className="text-3xl font-black uppercase tracking-tight text-foreground">Partner Network</h2>
+                <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Manage and audit global restaurant partners</p>
+            </div>
+        </div>
+
+        <Card className="border-none shadow-sm bg-card overflow-hidden">
+            <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
+                <div className="flex items-center gap-3">
+                    <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
+                        <Utensils size={20} />
+                    </div>
+                    <div>
+                        <CardTitle className="text-xl font-black uppercase tracking-tight">Vendor Registry</CardTitle>
+                        <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Verified culinary businesses</CardDescription>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent className="p-0">
+                {isLoading ? <div className="p-12 text-center"><LoadingSpinner /></div> : (
+                    <DataTable columns={columns} data={filteredVendors} filterColumn="name" />
+                )}
+            </CardContent>
+        </Card>
+
+        <AlertDialog open={!!vendorToDelete} onOpenChange={(open) => !open && setVendorToDelete(null)}>
+            <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="font-black uppercase tracking-tighter text-xl text-destructive text-center">Execute Nuclear Wipe</AlertDialogTitle>
+                    <AlertDialogDescription className="text-center font-medium leading-relaxed">
+                        This will permanently erase <strong>{vendorToDelete?.name}</strong> and all associated partner records. This action is terminal.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="gap-2 sm:gap-0">
+                    <AlertDialogCancel className="rounded-xl h-12 font-bold uppercase tracking-widest text-xs">Abort</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDeleteVendor} className="bg-destructive hover:bg-destructive/90 rounded-xl h-12 font-black uppercase tracking-widest text-xs shadow-lg shadow-destructive/20">Execute Wipe</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </div>
   );
 }

@@ -1,10 +1,9 @@
-
 'use client';
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Truck, ShieldCheck, Wallet, Edit, Trash, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -20,8 +19,11 @@ import { useToast } from '@/hooks/use-toast';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, query, doc, writeBatch } from 'firebase/firestore';
+import LoadingSpinner from '@/components/loading-spinner';
+import Link from 'next/link';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 type Agent = {
   id: string;
@@ -32,77 +34,102 @@ type Agent = {
   isOnline: boolean;
   isVerified: boolean;
   photoUrl?: string;
+  availability: string;
+};
+
+const WalletCell = ({ userId }: { userId: string }) => {
+    const firestore = useFirestore();
+    const walletRef = useMemoFirebase(() => firestore ? doc(firestore, 'wallets', userId) : null, [firestore, userId]);
+    const { data: wallet, isLoading } = useDoc(walletRef);
+
+    if (isLoading) return <div className="h-4 w-12 bg-muted animate-pulse rounded ml-auto"></div>;
+    return <span className="font-black text-primary ml-auto">₣{(wallet?.balance || 0).toLocaleString()}</span>;
 };
 
 const getColumns = (
-  toggleVerification: (agent: Agent) => void,
-  deleteAgent: (agentId: string) => void
+  openDeleteDialog: (id: string, name: string) => void
 ): ColumnDef<Agent>[] => [
   {
     accessorKey: 'name',
-    header: ({ column }) => (
-      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
-        Name <ArrowUpDown className="ml-2 h-4 w-4" />
-      </Button>
-    ),
+    header: 'Fleet Agent',
     cell: ({ row }) => {
         const agent = row.original;
         const fallbackImage = PlaceHolderImages.find(p => p.id === 'driver-portrait');
         return (
             <div className="flex items-center gap-3">
                  <div className="relative">
-                    <Avatar className="h-9 w-9">
+                    <Avatar className="h-9 w-9 border border-border/50">
                         <AvatarImage src={agent.photoUrl || fallbackImage?.imageUrl} alt={agent.firstName} />
                         <AvatarFallback>{agent.firstName?.[0]}{agent.lastName?.[0]}</AvatarFallback>
                     </Avatar>
                     {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 h-4 w-4"/>}
                 </div>
-                <span>{`${agent.firstName} ${agent.lastName}`}</span>
+                <div className="flex flex-col">
+                    <span className="font-bold text-sm text-foreground">{`${agent.firstName} ${agent.lastName}`}</span>
+                    <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">{agent.isOnline ? 'Active Session' : 'Offline'}</span>
+                </div>
             </div>
         )
     }
   },
   {
     accessorKey: 'email',
-    header: ({ column }) => (
-      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
-        Email <ArrowUpDown className="ml-2 h-4 w-4" />
-      </Button>
-    ),
+    header: 'Identity',
+    cell: ({ row }) => (
+        <div className="flex flex-col">
+            <span className="text-xs font-medium text-foreground">{row.original.email}</span>
+            <span className="text-[10px] text-muted-foreground font-bold">{row.original.phoneNumber}</span>
+        </div>
+    )
   },
   {
-    accessorKey: 'phoneNumber',
-    header: 'Phone Number',
+    id: 'wallet',
+    header: () => <div className="text-right">Settlement</div>,
+    cell: ({ row }) => <div className="text-right"><WalletCell userId={row.original.id} /></div>
   },
   {
-    accessorKey: 'isOnline',
+    accessorKey: 'availability',
     header: 'Status',
-    cell: ({ row }) => <Badge variant={row.original.isOnline ? 'default' : 'secondary'} className="capitalize">{row.original.isOnline ? 'Online' : 'Offline'}</Badge>,
+    cell: ({ row }) => {
+        const availability = row.original.availability || 'offline';
+        return <Badge variant={availability === 'available' ? 'default' : 'secondary'} className="capitalize h-5 text-[9px] font-black px-2">{availability}</Badge>;
+    },
   },
   {
     id: 'actions',
     cell: ({ row }) => {
       const agent = row.original;
       return (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="h-8 w-8 p-0">
-              <span className="sr-only">Open menu</span>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => toggleVerification(agent)}>
-              {agent.isVerified ? 'Un-verify Agent' : 'Verify Agent'}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled>View Details</DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive" onClick={() => deleteAgent(agent.id)}>
-              Delete Agent
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex justify-end">
+            <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-secondary rounded-full">
+                <MoreHorizontal className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 rounded-xl">
+                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Logistics Context</DropdownMenuLabel>
+                <DropdownMenuItem asChild>
+                    <Link href={`/admin/management/users/${agent.id}/edit`} className="flex items-center gap-2 cursor-pointer">
+                        <Edit className="size-4" /> Edit Profile
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link href={`/admin/management/users/${agent.id}/wallet`} className="flex items-center gap-2 cursor-pointer">
+                        <Wallet className="size-4" /> Management Wallet
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => navigator.clipboard.writeText(agent.id)} className="gap-2">
+                    <User className="size-4" /> Copy Agent ID
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="text-destructive font-bold gap-2" onSelect={() => openDeleteDialog(agent.id, `${agent.firstName} ${agent.lastName}`)}>
+                    <Trash className="size-4" /> Nuclear Wipe
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
       );
     },
   },
@@ -111,6 +138,7 @@ const getColumns = (
 export default function DeliveryAgentsPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
+  const [agentToDelete, setAgentToDelete] = React.useState<{id: string, name: string} | null>(null);
 
   const agentsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -119,39 +147,69 @@ export default function DeliveryAgentsPage() {
 
   const { data: agents, isLoading } = useCollection<Agent>(agentsQuery);
 
-  const toggleVerification = (agent: Agent) => {
-    toast({
-      title: 'Action Disabled',
-      description: 'Agent verification is currently disabled.',
-    });
-  };
+  const handleDeleteAgent = async () => {
+    if (!agentToDelete || !firestore) return;
+    const batch = writeBatch(firestore);
+    
+    batch.delete(doc(firestore, 'agents', agentToDelete.id));
+    batch.delete(doc(firestore, 'users', agentToDelete.id));
+    batch.delete(doc(firestore, 'wallets', agentToDelete.id));
 
-  const deleteAgent = (agentId: string) => {
-    toast({
-      title: 'Action not implemented',
-      description: 'Agent deletion has not been implemented yet.',
-      variant: 'destructive',
-    });
+    try {
+        await batch.commit();
+        toast({ title: 'Agent Nuclear Wipe Complete', description: `${agentToDelete.name} has been scrubbed from the fleet.` });
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Deletion Error', description: error.message });
+    } finally {
+        setAgentToDelete(null);
+    }
   };
   
-  const columns = React.useMemo(() => getColumns(toggleVerification, deleteAgent), []);
+  const columns = React.useMemo(() => getColumns((id, name) => setAgentToDelete({id, name})), []);
   const filteredAgents = agents?.filter(a => a.id !== '_init') || [];
 
   return (
-    <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-      <Card>
-        <CardHeader>
-          <CardTitle>Delivery Agent Management</CardTitle>
-          <CardDescription>View, verify, and manage all delivery agent partners on the platform.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? <p>Loading agents...</p> : (
-            <DataTable columns={columns} data={filteredAgents} filterColumn="email" />
-          )}
-        </CardContent>
-      </Card>
+    <div className="w-full space-y-6 animate-in fade-in duration-700">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+                <h2 className="text-3xl font-black uppercase tracking-tight text-foreground">Logistics Fleet</h2>
+                <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Manage and audit global delivery agents</p>
+            </div>
+        </div>
+
+        <Card className="border-none shadow-sm bg-card overflow-hidden">
+            <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
+                <div className="flex items-center gap-3">
+                    <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
+                        <Truck size={20} />
+                    </div>
+                    <div>
+                        <CardTitle className="text-xl font-black uppercase tracking-tight">Agent Roster</CardTitle>
+                        <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Authorized courier personnel</CardDescription>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent className="p-0">
+                {isLoading ? <div className="p-12 text-center"><LoadingSpinner /></div> : (
+                    <DataTable columns={columns} data={filteredAgents} filterColumn="email" />
+                )}
+            </CardContent>
+        </Card>
+
+        <AlertDialog open={!!agentToDelete} onOpenChange={(open) => !open && setAgentToDelete(null)}>
+            <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="font-black uppercase tracking-tighter text-xl text-destructive text-center">Execute Nuclear Wipe</AlertDialogTitle>
+                    <AlertDialogDescription className="text-center font-medium leading-relaxed">
+                        This will permanently erase <strong>{agentToDelete?.name}</strong> and all associated fleet records. This action is terminal.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="gap-2 sm:gap-0">
+                    <AlertDialogCancel className="rounded-xl h-12 font-bold uppercase tracking-widest text-xs">Abort</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDeleteAgent} className="bg-destructive hover:bg-destructive/90 rounded-xl h-12 font-black uppercase tracking-widest text-xs shadow-lg shadow-destructive/20">Execute Wipe</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </div>
   );
 }
-
-    
