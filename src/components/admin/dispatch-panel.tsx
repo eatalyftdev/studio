@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { cn } from '@/lib/utils';
+import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
 
 type Parcel = {
   id: string;
@@ -184,21 +185,21 @@ const ActivityItem = ({ item, type, onAssignClick }: { item: any, type: 'ride' |
     );
 };
 
-const PartnerTrackItem = ({ partner }: { partner: Partner }) => {
-    const isOnline = partner.isOnline;
+const PartnerTrackItem = ({ partner, presenceState }: { partner: Partner, presenceState?: string }) => {
+    const isTrulyOnline = partner.isOnline && presenceState === 'online';
     const Icon = partner.role === 'driver' ? Car : Truck;
     
     return (
         <div className={cn(
             "flex items-center gap-4 py-4 border-b border-border/50 last:border-b-0 px-4 group hover:bg-secondary/30 transition-all",
-            !isOnline && "opacity-60 grayscale-[0.5]"
+            !isTrulyOnline && "opacity-60 grayscale-[0.5]"
         )}>
             <div className="relative shrink-0">
                 <Avatar className="size-11 border-2 border-border/50 group-hover:border-primary/30 transition-all">
                     <AvatarImage src={partner.photoUrl} />
                     <AvatarFallback className="font-bold text-xs">{partner.firstName[0]}{partner.lastName[0]}</AvatarFallback>
                 </Avatar>
-                {isOnline && <span className="absolute bottom-0 right-0 size-3 bg-green-500 rounded-full border-2 border-background shadow-sm animate-pulse"></span>}
+                {isTrulyOnline && <span className="absolute bottom-0 right-0 size-3 bg-green-500 rounded-full border-2 border-background shadow-sm animate-pulse"></span>}
             </div>
             <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
@@ -216,10 +217,10 @@ const PartnerTrackItem = ({ partner }: { partner: Partner }) => {
                 <div className="mt-2 flex items-center gap-2">
                     <div className={cn(
                         "size-1.5 rounded-full",
-                        partner.availability === 'available' ? "bg-green-500" : (partner.availability === 'busy' ? "bg-orange-500" : "bg-slate-400")
+                        isTrulyOnline && partner.availability === 'available' ? "bg-green-500" : (isTrulyOnline ? "bg-orange-500" : "bg-slate-400")
                     )} />
                     <span className="text-[9px] font-black uppercase tracking-widest opacity-70">
-                        {partner.availability === 'available' ? 'Ready for order' : (partner.availability === 'busy' ? 'On Mission' : 'Offline')}
+                        {isTrulyOnline && partner.availability === 'available' ? 'Ready for order' : (isTrulyOnline ? 'On Mission' : 'Offline')}
                     </span>
                 </div>
             </div>
@@ -230,6 +231,7 @@ const PartnerTrackItem = ({ partner }: { partner: Partner }) => {
 
 export default function DispatchPanel() {
     const firestore = useFirestore();
+    const presence = useRtdbPresence();
     const [assigningItem, setAssigningItem] = useState<{item: any, type: 'ride' | 'parcel' | 'food'} | null>(null);
 
     // Queries for all pending requests across the board
@@ -252,10 +254,16 @@ export default function DispatchPanel() {
             ...(agents?.filter(a => a.id !== '_init').map(a => ({ ...a, role: 'agent' as const })) || [])
         ];
         return {
-            onlinePartners: all.filter(p => p.isOnline),
-            offlinePartners: all.filter(p => !p.isOnline),
+            onlinePartners: all.filter(p => {
+                const rtdbState = presence[p.role]?.[p.id]?.state;
+                return p.isOnline === true && rtdbState === 'online';
+            }),
+            offlinePartners: all.filter(p => {
+                const rtdbState = presence[p.role]?.[p.id]?.state;
+                return p.isOnline !== true || rtdbState !== 'online';
+            }),
         };
-    }, [drivers, agents]);
+    }, [drivers, agents, presence]);
     
     const handleAssignTrigger = (item: any, type: 'ride' | 'parcel' | 'food') => {
         setAssigningItem({ item, type });
@@ -328,7 +336,7 @@ export default function DispatchPanel() {
                         <div className="flex-1 overflow-y-auto no-scrollbar">
                             <TabsContent value="online" className="m-0">
                                 {onlinePartners.length > 0 ? (
-                                    onlinePartners.map(partner => <PartnerTrackItem key={partner.id} partner={partner} />)
+                                    onlinePartners.map(partner => <PartnerTrackItem key={partner.id} partner={partner} presenceState={presence[partner.role]?.[partner.id]?.state} />)
                                 ) : (
                                     <div className="p-12 text-center flex flex-col items-center gap-4 opacity-30 grayscale">
                                         <WifiOff size={24} />
@@ -338,7 +346,7 @@ export default function DispatchPanel() {
                             </TabsContent>
                             <TabsContent value="offline" className="m-0">
                                  {offlinePartners.length > 0 ? (
-                                    offlinePartners.map(partner => <PartnerTrackItem key={partner.id} partner={partner} />)
+                                    offlinePartners.map(partner => <PartnerTrackItem key={partner.id} partner={partner} presenceState={presence[partner.role]?.[partner.id]?.state} />)
                                 ) : (
                                     <p className="text-center text-muted-foreground text-[9px] py-16 font-black uppercase tracking-[0.3em] opacity-30">All roster online</p>
                                 )}

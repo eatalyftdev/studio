@@ -9,6 +9,9 @@ import { collection, query, where } from 'firebase/firestore';
 import { formatDistanceToNow } from 'date-fns';
 import { Car, Bike, ShieldCheck, Activity } from 'lucide-react';
 import LoadingSpinner from '../loading-spinner';
+import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
+import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
+import { Badge } from '../ui/badge';
 
 const mapContainerStyle = {
   width: '100%',
@@ -60,6 +63,7 @@ type Partner = {
 
 export default function DriverMap() {
   const firestore = useFirestore();
+  const presence = useRtdbPresence();
   const [selectedPartner, setSelectedPartner] = React.useState<Partner | null>(null);
   const { location: adminLocation } = useGeolocation();
 
@@ -71,7 +75,7 @@ export default function DriverMap() {
     mapIds: ['eatalyft_admin_map']
   });
 
-  // Real-time queries for both drivers and agents who are currently online
+  // Real-time queries for both drivers and agents who are currently marked as online in Firestore
   const driversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers'), where('isOnline', '==', true)) : null, [firestore]);
   const agentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents'), where('isOnline', '==', true)) : null, [firestore]);
 
@@ -83,8 +87,15 @@ export default function DriverMap() {
           ...(drivers?.filter(d => d.id !== '_init').map(d => ({ ...d, role: 'driver' as const })) || []),
           ...(agents?.filter(a => a.id !== '_init').map(a => ({ ...a, role: 'agent' as const })) || [])
       ];
-      return all.filter(p => p.currentLocation?.latitude && p.currentLocation?.longitude);
-  }, [drivers, agents]);
+      return all.filter(p => {
+          // A partner is only visible on the map if:
+          // 1. Their Firestore 'isOnline' toggle is true
+          // 2. Their RTDB presence state is 'online' (actually connected)
+          // 3. They have valid GPS coordinates
+          const rtdbState = presence[p.role]?.[p.id]?.state;
+          return p.isOnline === true && rtdbState === 'online' && p.currentLocation?.latitude;
+      });
+  }, [drivers, agents, presence]);
 
   const mapCenter = adminLocation ? { lat: adminLocation.latitude, lng: adminLocation.longitude } : defaultCenter;
 
@@ -99,10 +110,6 @@ export default function DriverMap() {
   if (!googleMapsApiKey) {
     return <div className="flex items-center justify-center h-full text-muted-foreground bg-card p-4 text-center">Google Maps API key missing.</div>;
   }
-
-  // Icons for markers
-  const carIcon = "https://maps.google.com/mapfiles/ms/icons/red-dot.png";
-  const bikeIcon = "https://maps.google.com/mapfiles/ms/icons/blue-dot.png";
 
   return (
       <GoogleMap
@@ -148,7 +155,7 @@ export default function DriverMap() {
             <div className="p-3 min-w-[200px] bg-background text-foreground">
               <div className="flex items-center gap-3 mb-2">
                  <Avatar className="size-10 border-2 border-primary/20">
-                    <AvatarImage src={selectedPartner.photoUrl} />
+                    <AvatarImage src={partner.photoUrl} />
                     <AvatarFallback className="font-black text-xs">{selectedPartner.firstName[0]}</AvatarFallback>
                  </Avatar>
                  <div>

@@ -1,4 +1,3 @@
-
 'use client';
 /**
  * Agent dashboard: uses canonical fields and RTDB presence.
@@ -57,6 +56,7 @@ export default function AgentDashboardPage() {
   const router = useRouter();
 
   const [availableRequests, setAvailableRequests] = useState<DeliveryRequest[]>([]);
+  const [presenceStopper, setPresenceStopper] = useState<(() => void) | null>(null);
 
   const agentProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -68,33 +68,37 @@ export default function AgentDashboardPage() {
   useEffect(() => {
     if (!rtdb || !firestore || !user || !agent) return;
 
-    const isOnline = agent.isOnline && agent.availability === 'available';
-
-    // Start RTDB presence
-    const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'agent' });
-
-    // Listen for new parcels in RTDB if agent is online
-    const pendingParcelsRef = ref(rtdb, 'pending_parcels');
-    if (isOnline) {
-      const listener = onChildAdded(pendingParcelsRef, (snapshot) => {
-        const newParcel = { id: snapshot.key, ...snapshot.val() } as DeliveryRequest;
-        setAvailableRequests(prev => [newParcel, ...prev]);
-        
-        // Play notification sound
-        new Audio('/notification.mp3').play().catch(e => console.error("Audio play failed", e));
-      });
-
-      // Cleanup RTDB listener and presence on unmount
-      return () => {
-        off(pendingParcelsRef, 'child_added', listener);
-        stop();
-      };
+    if (agent.isOnline && !presenceStopper) {
+      const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'agent' });
+      setPresenceStopper(() => stop);
+    } else if (!agent.isOnline && presenceStopper) {
+      presenceStopper();
+      setPresenceStopper(null);
     }
     
-    // Just cleanup presence if offline
-    return () => stop();
-    
-  }, [rtdb, firestore, user, agent]);
+    return () => {
+      if (presenceStopper) presenceStopper();
+    };
+  }, [agent?.isOnline, rtdb, firestore, user]);
+
+  useEffect(() => {
+    if (!rtdb || !agent?.isOnline) {
+      setAvailableRequests([]);
+      return;
+    }
+
+    const pendingParcelsRef = ref(rtdb, 'pending_parcels');
+    const listener = onChildAdded(pendingParcelsRef, (snapshot) => {
+      const newParcel = { id: snapshot.key, ...snapshot.val() } as DeliveryRequest;
+      setAvailableRequests(prev => [newParcel, ...prev.filter(r => r.id !== newParcel.id)]);
+      
+      new Audio('/notification.mp3').play().catch(e => console.error("Audio play failed", e));
+    });
+
+    return () => {
+      off(pendingParcelsRef, 'child_added', listener);
+    };
+  }, [rtdb, agent?.isOnline]);
 
   async function acceptParcel(request: DeliveryRequest) {
     if (!firestore || !user || !agentProfileRef || !rtdb) return;
@@ -104,7 +108,6 @@ export default function AgentDashboardPage() {
     const activeParcelRtdbRef = ref(rtdb, `active_parcels/${user.uid}/${request.id}`);
 
     try {
-      // First, optimistically move the ride in RTDB to make it unavailable to others
       await set(activeParcelRtdbRef, request);
       await remove(pendingParcelRtdbRef);
 
@@ -118,9 +121,6 @@ export default function AgentDashboardPage() {
 
         const agentData = agentSnap.data();
         if (!agentData || agentData.availability !== 'available') {
-            // Rollback RTDB change if agent is not available
-            await set(pendingParcelRtdbRef, request);
-            await remove(activeParcelRtdbRef);
             throw new Error('Agent no longer available');
         }
 
@@ -144,7 +144,6 @@ export default function AgentDashboardPage() {
       router.push(`/agent/delivery/${request.id}`);
 
     } catch (err: any) {
-      // If Firestore transaction fails, roll back RTDB
       await set(pendingParcelRtdbRef, request);
       await remove(activeParcelRtdbRef);
       console.error("Failed to accept parcel:", err);
