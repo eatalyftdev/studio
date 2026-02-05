@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -19,9 +18,9 @@ export type UserNotificationItem = {
 export function useUserNotifications(userId: string | undefined, limitCount: number = 50) {
     const firestore = useFirestore();
 
-    // Use direct collection paths when userId is known - more efficient and bypasses many CG index requirements
+    // Direct queries to top-level collections
     const ridesQuery = useMemoFirebase(() => 
-        (firestore && userId) ? query(collection(firestore, 'users', userId, 'rides'), orderBy('createdAt', 'desc'), limit(limitCount)) : null, 
+        (firestore && userId) ? query(collection(firestore, 'rides'), where('userId', '==', userId), orderBy('createdAt', 'desc'), limit(limitCount)) : null, 
     [firestore, userId, limitCount]);
 
     const parcelsQuery = useMemoFirebase(() => 

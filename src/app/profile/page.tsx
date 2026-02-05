@@ -16,23 +16,17 @@ import {
     Star, 
     CreditCard, 
     Map, 
-    Badge, 
     Bell, 
-    Moon, 
     ArrowLeft, 
-    Sun, 
-    Car, 
     Edit, 
     Shield, 
     Languages, 
     BookOpen, 
-    HelpCircle, 
-    Tag,
     Crown,
     CheckCircle2
 } from 'lucide-react';
 import Link from 'next/link';
-import { doc, collection, query } from 'firebase/firestore';
+import { doc, collection, query, where } from 'firebase/firestore';
 import { useState, useEffect } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Ride } from '@/lib/types';
@@ -61,7 +55,7 @@ export default function ProfilePage() {
 
   const ridesQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, `users/${user.uid}/rides`));
+    return query(collection(firestore, 'rides'), where('userId', '==', user.uid));
   }, [firestore, user]);
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
@@ -108,13 +102,12 @@ export default function ProfilePage() {
   ];
   
   const supportItems = [
-    { label: 'Inquiry Nexus', href: '/contact', icon: LifeBuoy },
+    { label: 'Inquiry Nexus', href: '/profile/support', icon: LifeBuoy },
     { label: 'Documentation', href: '/faq', icon: BookOpen },
   ];
 
   return (
     <div className="relative flex flex-col h-full min-h-screen w-full max-w-md mx-auto overflow-hidden bg-background animate-in fade-in duration-700">
-      {/* Dynamic Header */}
       <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-md px-4 py-4 flex items-center justify-between border-b border-border/50">
         <Button variant="ghost" size="icon" className="w-10 h-10 rounded-full" onClick={() => router.back()}>
           <ArrowLeft className="size-5" />
@@ -128,7 +121,6 @@ export default function ProfilePage() {
       </header>
 
       <main className="flex-1 overflow-y-auto pb-32 no-scrollbar">
-        {/* Profile Identity Section */}
         <div className="px-6 pt-10 pb-6 relative overflow-hidden">
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-64 bg-primary/5 rounded-full blur-[80px] -z-10"></div>
             
@@ -163,7 +155,6 @@ export default function ProfilePage() {
             </div>
         </div>
 
-        {/* Intelligence Matrix */}
         <div className="px-6 py-4">
             <div className="grid grid-cols-3 gap-4">
                 <div className="flex flex-col items-center justify-center py-4 rounded-2xl bg-secondary/30 border border-border/50 shadow-sm">
@@ -184,7 +175,6 @@ export default function ProfilePage() {
             </div>
         </div>
         
-        {/* Quick Actions Sector */}
         <div className="px-6 py-6">
              <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mb-5 ml-1">Asset Control</h3>
              <div className="grid grid-cols-2 gap-4">
@@ -205,7 +195,6 @@ export default function ProfilePage() {
              </div>
         </div>
 
-         {/* Preferences & Support Sector */}
          <div className="px-6 space-y-8 pb-10">
             <div>
                 <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mb-4 ml-1">System Config</h3>

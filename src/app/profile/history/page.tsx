@@ -75,10 +75,10 @@ export default function UnifiedHistoryPage() {
     }
   }, [isUserLoading, user, router]);
   
-  // Real-time Queries
+  // Real-time Queries point to top-level collections where possible
   const ridesQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, 'users', user.uid, 'rides'), orderBy('createdAt', 'desc'));
+    return query(collection(firestore, 'rides'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
   }, [firestore, user]);
 
   const foodOrdersQuery = useMemoFirebase(() => {
@@ -218,7 +218,7 @@ export default function UnifiedHistoryPage() {
                                     </div>
                                 </div>
                                 <div className="mt-4 pt-3 border-t border-border/50 flex justify-between items-center">
-                                    <Badge className="bg-secondary text-foreground text-[9px] font-black uppercase px-2 h-5">{ride.status}</Badge>
+                                    <Badge className="bg-secondary text-foreground text-[9px] font-black uppercase px-2 h-5">{ride.status.replace('_', ' ')}</Badge>
                                     <ArrowRightLeft className="size-3 text-muted-foreground opacity-30" />
                                 </div>
                             </CardContent>
