@@ -2,12 +2,13 @@
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { User } from "firebase/auth";
-import { Bell, MapPin, Search } from "lucide-react";
+import { Bell, MapPin } from "lucide-react";
 import { useGeolocation } from "@/hooks/use-geolocation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { Button } from "../ui/button";
 import { cn } from "@/lib/utils";
+import { useUserNotifications } from "@/hooks/use-user-notifications";
 
 type DashboardHeaderProps = {
   user: User;
@@ -17,8 +18,13 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
   const { location } = useGeolocation();
   const [cityName, setCityName] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
+  const { activities } = useUserNotifications(user.uid);
+  const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
 
   useEffect(() => {
+    const stored = localStorage.getItem('user_last_read_notif') || '0';
+    setLastReadTimestamp(parseInt(stored));
+
     if (location && process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
       fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${location.latitude},${location.longitude}&key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}`)
         .then(response => response.json())
@@ -37,6 +43,9 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [location]);
 
+  const hasUnread = useMemo(() => {
+    return activities.some(a => a.timestamp.getTime() > lastReadTimestamp);
+  }, [activities, lastReadTimestamp]);
 
   const getInitials = (displayName: string | null) => {
     if (!displayName) return 'U';
@@ -79,10 +88,12 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
         </div>
         
         <div className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="icon" className="size-11 rounded-2xl bg-secondary/50 hover:bg-secondary text-foreground transition-all">
+            <Button asChild variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary text-foreground transition-all">
                 <Link href="/notifications">
                     <Bell className="size-5" />
-                    <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-background"></span>
+                    {hasUnread && (
+                        <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-background shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>
+                    )}
                 </Link>
             </Button>
         </div>
