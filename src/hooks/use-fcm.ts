@@ -18,85 +18,76 @@ export const useFCM = () => {
   const { isAdmin } = useAdmin();
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/firebase-messaging-sw.js')
-        .then(registration => {
-          console.log('Service Worker registered with scope:', registration.scope);
-        }).catch(err => {
-          console.error('Service Worker registration failed:', err);
-        });
-    }
-  }, []);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      setNotificationPermission(Notification.permission);
-    }
-  }, []);
-
-  useEffect(() => {
     const retrieveToken = async () => {
+      // 1. Check for VAPID Key
       const VAPID_KEY = process.env.NEXT_PUBLIC_FCM_VAPID_KEY;
 
       if (!VAPID_KEY) {
-          console.warn("VAPID key is missing from environment variables (NEXT_PUBLIC_FCM_VAPID_KEY). Push notifications will be disabled.");
-          setError("VAPID key is missing.");
+          console.warn("FCM: NEXT_PUBLIC_FCM_VAPID_KEY is not defined. Device registration skipped.");
           return;
       }
       
-      if (typeof window !== 'undefined' && 
-          firebaseApp && 
-          firestore && 
-          user &&
-          (await isSupported()) &&
-          'serviceWorker' in navigator)
-      {
-        try {
-          const currentPermission = Notification.permission;
-          setNotificationPermission(currentPermission);
+      // 2. Browser Environment Check
+      if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
-          if (currentPermission === 'granted') {
-            const messaging = getMessaging(firebaseApp);
-            
-            // Get the service worker registration explicitly to avoid default lookup issues
-            const registration = await navigator.serviceWorker.ready;
-            
-            const currentToken = await getToken(messaging, { 
-              vapidKey: VAPID_KEY,
-              serviceWorkerRegistration: registration
-            });
-            
-            if (currentToken) {
-              setFcmToken(currentToken);
+      try {
+        const supported = await isSupported();
+        if (!supported) return;
 
-              let userDocRef;
-              if (isAdmin) {
-                userDocRef = doc(firestore, 'users', user.uid);
-              } else {
-                // Check if user is an agent
-                const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
-                if (agentDoc.exists()) {
-                    userDocRef = doc(firestore, 'agents', user.uid);
-                } else {
-                    userDocRef = doc(firestore, 'users', user.uid);
+        const currentPermission = Notification.permission;
+        setNotificationPermission(currentPermission);
+
+        if (currentPermission === 'granted' && user && firestore) {
+          const messaging = getMessaging(firebaseApp);
+          
+          // 3. Explicitly register and wait for service worker
+          const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
+            scope: '/firebase-cloud-messaging-push-scope'
+          });
+          
+          // Wait for service worker to be ready
+          const readyReg = await navigator.serviceWorker.ready;
+          
+          // 4. Request Token
+          const currentToken = await getToken(messaging, { 
+            vapidKey: VAPID_KEY,
+            serviceWorkerRegistration: readyReg
+          });
+          
+          if (currentToken) {
+            setFcmToken(currentToken);
+
+            // 5. Intelligent Role-Based Registration
+            // We check multiple collections to find where to store this device token
+            const roles = ['admins', 'agents', 'drivers', 'users'];
+            let registrationCollection = 'users'; // Default
+
+            for (const role of roles) {
+                const docSnap = await getDoc(doc(firestore, role, user.uid));
+                if (docSnap.exists()) {
+                    registrationCollection = role;
+                    break;
                 }
-              }
-
-              if (userDocRef) {
-                setDocumentNonBlocking(userDocRef, { fcmToken: currentToken }, { merge: true });
-              }
-            } else {
-              setError('No registration token available. Request permission to generate one.');
             }
+
+            const userDocRef = doc(firestore, registrationCollection, user.uid);
+            setDocumentNonBlocking(userDocRef, { 
+                fcmToken: currentToken,
+                lastDeviceSync: new Date().toISOString()
+            }, { merge: true });
+            
+            console.log(`FCM: Registered device token for ${user.uid} in ${registrationCollection}`);
           }
-        } catch (err) {
-          console.error('An error occurred while retrieving FCM token.', err);
-          setError(err);
         }
+      } catch (err) {
+        console.error('FCM: Token retrieval failed:', err);
+        setError(err);
       }
     };
 
-    retrieveToken();
+    if (user && firestore) {
+        retrieveToken();
+    }
 
   }, [firebaseApp, firestore, user, isAdmin]);
 

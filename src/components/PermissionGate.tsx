@@ -19,7 +19,8 @@ export default function PermissionGate({ children }: { children: React.ReactNode
   const { toast } = useToast();
   const [showPermissionDialog, setShowPermissionDialog] = useState(false);
   
-  useFCM();
+  // Initialize the FCM hook. It will attempt registration once permissions are granted.
+  const { fcmToken, error: fcmError } = useFCM();
 
   useEffect(() => {
     // Only show the dialog if permissions have never been requested before in this browser/WebView
@@ -64,6 +65,7 @@ export default function PermissionGate({ children }: { children: React.ReactNode
               title: 'Notifications Active',
               description: 'You will receive real-time updates on your trips and orders.',
             });
+           // Token retrieval in useFCM will trigger automatically on the next render
         }
       }
     } catch (error) {
