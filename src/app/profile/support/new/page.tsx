@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -28,7 +29,7 @@ export default function NewSupportTicketPage() {
 
         const formData = new FormData(e.currentTarget);
         const data = {
-            userId: user.uid,
+            userId: user.uid, // Explicitly using auth uid for security rules
             subject: formData.get('subject') as string,
             message: formData.get('message') as string,
             category: formData.get('category') as string,
@@ -41,11 +42,16 @@ export default function NewSupportTicketPage() {
         try {
             const ticketCol = collection(firestore, 'support_tickets');
             const docRef = await addDocumentNonBlocking(ticketCol, data);
+            
             if (docRef) {
+                // Perform the ID sync in a non-blocking way
                 setDocumentNonBlocking(docRef, { id: docRef.id }, { merge: true });
             }
             
-            toast({ title: "Inquiry Dispatched", description: "Our administrative team has been notified." });
+            toast({ 
+                title: "Inquiry Dispatched", 
+                description: "Your ticket has been synchronized with the administration terminal." 
+            });
             router.push('/profile/support');
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Dispatch Failure", description: error.message });

@@ -41,6 +41,7 @@ service cloud.firestore {
     /* =====================================================
        UNIVERSAL GOD MODE RULE
     ===================================================== */
+    // If the user is an Admin, allow all reads and writes everywhere.
     match /{path=**} {
       allow read, write: if isAdmin();
     }
@@ -57,12 +58,16 @@ service cloud.firestore {
     }
     
     match /support_tickets/{ticketId} {
-      allow create: if isSignedIn();
-      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
+      // Allow creation if the user is signed in and setting themselves as the owner
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      // Allow reading and updating if they own the ticket or are an admin
+      allow get, update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Allow listing for the owner or admin
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       
       match /replies/{replyId} {
-        allow read, write: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == uid() || isAdmin());
+        // Replies are accessible to the ticket owner and admins
+        allow read, write: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin());
       }
     }
 
@@ -71,13 +76,33 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow read, write: if isSignedIn() && (uid() in resource.data.participants || isAdmin());
+      allow read, write: if isSignedIn() && (request.auth.uid in resource.data.participants || isAdmin());
       
       match /messages/{messageId} {
-        allow read, write: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
+        allow read, write: if isSignedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
       }
     }
 
+    /* =====================================================
+       ECOSYSTEM RULES
+    ===================================================== */
+    
+    match /rides/{rideId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid || isAdmin());
+    }
+
+    match /parcels/{parcelId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
+    }
+
+    /* =====================================================
+       SYSTEM & ADMIN RULES
+    ===================================================== */
+    
     match /system/settings/maintenance/main {
       allow get: if true;
     }
@@ -94,6 +119,9 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    /* =====================================================
+       DENY ALL ELSE (Fallback)
+    ===================================================== */
     match /{document=**} {
       allow read, write: if false;
     }
