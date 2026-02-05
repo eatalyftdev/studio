@@ -58,6 +58,19 @@ service cloud.firestore {
       allow delete: if isOwner(userId) || isAdmin();
     }
     
+    match /support_tickets/{ticketId} {
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow get, update, list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      
+      match /replies/{replyId} {
+        allow read, create: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /faqs/{faqId} {
+      allow read: if true;
+    }
+    
     match /agencies/{agencyId} {
       allow read: if true;
       allow write: if isAdmin();
@@ -70,7 +83,7 @@ service cloud.firestore {
     }
     
     match /agents/{agentId} {
-      allow read: if true;
+      allow read: if true; // Publicly readable for matching
       allow update: if isOwner(agentId) || isAdmin();
       allow create: if (isSignedIn() && request.auth.uid == agentId) || isAdmin();
     }
@@ -96,8 +109,7 @@ service cloud.firestore {
       allow get: if true;
 
       allow list: if isSignedIn()
-        && isAgent()
-        && resource.data.publicToAgents == true;
+        && (isAgent() || isOwner(resource.data.userId) || isAdmin());
 
       allow create: if isSignedIn()
         && request.resource.data.userId == request.auth.uid;
@@ -108,17 +120,15 @@ service cloud.firestore {
           && resource.data.status == 'requested'
           && resource.data.agentId == null
           && request.resource.data.agentId == request.auth.uid
-          && request.resource.data.publicToAgents == false
         )
-        || (isOwner(resource.data.userId) && request.resource.data.status == 'cancelled');
+        || (isOwner(resource.data.userId) || isOwner(resource.data.agentId));
     }
     
     match /rides/{rideId} {
-      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.driverId));
+      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.driverId) || isAdmin());
 
       allow list: if isSignedIn()
-        && isDriver()
-        && resource.data.publicToDrivers == true;
+        && (isDriver() || isOwner(resource.data.userId) || isAdmin());
 
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
 
@@ -129,13 +139,9 @@ service cloud.firestore {
           && resource.data.status == 'searching'
           && resource.data.driverId == null
           && request.resource.data.driverId == request.auth.uid
-          && request.resource.data.publicToDrivers == false
-          && request.resource.data.status == 'matched'
         ) ||
         (
-          isOwner(resource.data.userId) &&
-          resource.data.status in ['searching', 'matched'] &&
-          request.resource.data.status == 'cancelled'
+          isOwner(resource.data.userId) || isOwner(resource.data.driverId)
         )
       );
     }
@@ -150,11 +156,11 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow read, write: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow read, write: if isSignedIn() && (request.auth.uid in resource.data.participants || isAdmin());
     }
     
      match /chats/{chatId}/messages/{messageId} {
-       allow read, write: if isSignedIn() && get(/databases/$(database)/documents/chats/$(chatId)).data.participants[request.auth.uid] != null;
+       allow read, write: if isSignedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
      }
 
     /* =====================================================

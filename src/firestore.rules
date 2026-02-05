@@ -53,56 +53,121 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
+      // Allow updates if the user is the owner and they aren't changing their role
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
       allow delete: if isOwner(userId) || isAdmin();
     }
     
     match /support_tickets/{ticketId} {
-      // Allow creation if the user is signed in and setting themselves as the owner
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      // Allow reading and updating if they own the ticket or are an admin
-      allow get, update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      // Allow listing for the owner or admin
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get, update, list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       
       match /replies/{replyId} {
-        // Replies are accessible to the ticket owner and admins
-        allow read, write: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin());
+        allow read, create: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin());
       }
     }
 
     match /faqs/{faqId} {
       allow read: if true;
     }
+    
+    match /agencies/{agencyId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    
+    match /drivers/{driverId} {
+      allow read: if true; // Publicly readable for matching
+      allow update: if isOwner(driverId) || isAdmin();
+      allow create: if (isSignedIn() && request.auth.uid == driverId) || isAdmin();
+    }
+    
+    match /agents/{agentId} {
+      allow read: if true; // Publicly readable for matching
+      allow update: if isOwner(agentId) || isAdmin();
+      allow create: if (isSignedIn() && request.auth.uid == agentId) || isAdmin();
+    }
+    
+    match /vendors/{vendorId} {
+       allow get: if true;
+       allow create, update: if (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin();
+       
+       match /{subcollection}/{docId=**} {
+         allow read, write: if (isSignedIn() && get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId == request.auth.uid) || isAdmin();
+       }
+    }
+    
+    match /restaurants/{restaurantId} {
+      allow get: if true;
+    }
+    
+    match /offers/{offerId} {
+      allow read: if true;
+    }
+    
+    match /parcels/{parcelId} {
+      allow get: if true;
+
+      allow list: if isSignedIn()
+        && (isAgent() || isOwner(resource.data.userId) || isAdmin());
+
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid;
+
+      allow update: if isAdmin() 
+        || (
+          isAgent()
+          && resource.data.status == 'requested'
+          && resource.data.agentId == null
+          && request.resource.data.agentId == request.auth.uid
+        )
+        || (isOwner(resource.data.userId) || isOwner(resource.data.agentId));
+    }
+    
+    match /rides/{rideId} {
+      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.driverId) || isAdmin());
+
+      allow list: if isSignedIn()
+        && (isDriver() || isOwner(resource.data.userId) || isAdmin());
+
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+
+      allow update: if (
+        isAdmin() ||
+        (
+          isDriver()
+          && resource.data.status == 'searching'
+          && resource.data.driverId == null
+          && request.resource.data.driverId == request.auth.uid
+        ) ||
+        (
+          isOwner(resource.data.userId) || isOwner(resource.data.driverId)
+        )
+      );
+    }
+
+    match /wallets/{walletId} {
+      allow read, write: if isOwner(walletId) || isAdmin();
+    }
+    
+    match /transactions/{transactionId} {
+        allow read: if isAdmin() || isOwner(resource.data.userId);
+        allow create: if isSignedIn(); 
+    }
 
     match /chats/{chatId} {
       allow read, write: if isSignedIn() && (request.auth.uid in resource.data.participants || isAdmin());
-      
-      match /messages/{messageId} {
-        allow read, write: if isSignedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
-      }
     }
-
-    /* =====================================================
-       ECOSYSTEM RULES
-    ===================================================== */
     
-    match /rides/{rideId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid || isAdmin());
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid || isAdmin());
-    }
-
-    match /parcels/{parcelId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
-    }
+     match /chats/{chatId}/messages/{messageId} {
+       allow read, write: if isSignedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
+     }
 
     /* =====================================================
        SYSTEM & ADMIN RULES
     ===================================================== */
     
+    // Allow public read for maintenance and seo settings so app can initialize
     match /system/settings/maintenance/main {
       allow get: if true;
     }
@@ -111,13 +176,16 @@ service cloud.firestore {
       allow get: if true;
     }
 
+    // Admins can read/write their own document in the /admins collection
     match /admins/{adminId} {
       allow read, write: if isOwner(adminId) || isAdmin();
     }
 
+    // Admins have full access to system-level settings and data
     match /system/{path=**} {
       allow read, write: if isAdmin();
     }
+
 
     /* =====================================================
        DENY ALL ELSE (Fallback)
