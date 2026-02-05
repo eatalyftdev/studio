@@ -27,6 +27,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 const services = [
   { icon: Car, title: 'LyftGo', href: '/ride', sub: 'Mobility Pilot', desc: 'Secure urban rides', color: 'text-primary', bg: 'bg-primary/10' },
