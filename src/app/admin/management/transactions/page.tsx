@@ -1,7 +1,6 @@
-
 'use client';
 import React, { useState } from 'react';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where, doc, writeBatch, serverTimestamp, orderBy, limit, getDoc, increment, collectionGroup } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -9,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { format } from 'date-fns';
-import { Car, Package, DollarSign, Banknote, Receipt, Wallet, CreditCard, ChevronRight, User, ArrowUpRight, ArrowDownLeft, CheckCircle2, AlertCircle, Clock, XCircle } from 'lucide-react';
+import { Car, Package, DollarSign, Banknote, Receipt, Wallet, CreditCard, ChevronRight, User, ArrowUpRight, ArrowDownLeft, CheckCircle2, AlertCircle, Clock, XCircle, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
@@ -17,7 +16,7 @@ type Transaction = {
     id: string;
     userId: string;
     amount: number;
-    type: 'payment' | 'credit' | 'debit';
+    type: 'payment' | 'credit' | 'debit' | 'redemption';
     status: 'pending' | 'completed' | 'failed';
     transactionDate: any;
     details?: string;
@@ -104,13 +103,24 @@ function SettlementDashboard() {
             
             batch.update(doc(firestore, 'mesomb_events', event.id), { status: 'verified', autoProcessed: false });
             
-            // Note: Since transaction is in a subcollection, we'd need its path. 
-            // In a real app, MesombEvent would store the transaction path.
-            // For now, we update the CG reference if it matches.
-            const txMatch = transactions?.find(t => t.id === event.id);
-            if (txMatch) {
-                const txRef = doc(firestore, 'users', event.uid, 'transactions', event.id);
+            // Note: Update transaction in user's subcollection
+            const txRef = doc(firestore, 'users', event.uid, 'transactions', event.id);
+            const txSnap = await getDoc(txRef);
+            if (txSnap.exists()) {
                 batch.update(txRef, { status: 'completed' });
+            } else {
+                // If it doesn't exist, create it as an admin credit
+                batch.set(txRef, {
+                    id: event.id,
+                    userId: event.uid,
+                    amount: event.amount,
+                    type: 'credit',
+                    status: 'completed',
+                    details: 'Manual Gateway Clearance',
+                    serviceType: 'Wallet Top-Up',
+                    method: 'mesomb_manual',
+                    transactionDate: serverTimestamp()
+                });
             }
 
             await batch.commit();
@@ -126,6 +136,12 @@ function SettlementDashboard() {
         if (!date) return 'N/A';
         const d = date.toDate ? date.toDate() : (date.seconds ? new Date(date.seconds * 1000) : new Date(date));
         return isNaN(d.getTime()) ? 'N/A' : format(d, 'MMM d, p');
+    };
+
+    const getIcon = (tx: Transaction) => {
+        if (tx.method === 'admin') return <ShieldCheck className="size-5" />;
+        if (tx.type === 'debit') return <ArrowUpRight className="size-5" />;
+        return <ArrowDownLeft className="size-5" />;
     };
 
     if (areTransactionsLoading || areMesombLoading) return <LoadingSpinner />;
@@ -163,9 +179,10 @@ function SettlementDashboard() {
                                         <div className="flex items-center gap-4">
                                             <div className={cn(
                                                 "size-10 rounded-lg flex items-center justify-center border",
+                                                tx.method === 'admin' ? "bg-amber-500/10 text-amber-500 border-amber-500/20" :
                                                 tx.type === 'debit' ? "bg-red-500/10 text-red-500 border-red-500/20" : "bg-green-500/10 text-green-500 border-green-500/20"
                                             )}>
-                                                {tx.type === 'debit' ? <ArrowUpRight size={18} /> : <ArrowDownLeft size={18} />}
+                                                {getIcon(tx)}
                                             </div>
                                             <div className="flex flex-col min-w-0">
                                                 <div className="flex items-center gap-3">
@@ -175,14 +192,17 @@ function SettlementDashboard() {
                                                     <StatusBadge status={tx.status} />
                                                 </div>
                                                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
+                                                    {tx.details || (tx.type === 'debit' ? 'Payment Settlement' : 'Wallet Credit')}
+                                                </p>
+                                                <p className="text-[9px] font-medium text-muted-foreground uppercase tracking-tighter mt-0.5">
                                                     {formatDate(tx.transactionDate)} • Ref: {tx.id.substring(0,8)}
                                                 </p>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-6">
                                             <div className="text-right">
-                                                <p className={cn("font-black text-lg leading-none", tx.type === 'debit' ? 'text-foreground' : 'text-green-500')}>
-                                                    {tx.type === 'debit' ? '-' : '+'}₣{tx.amount.toLocaleString()}
+                                                <p className={cn("font-black text-lg leading-none", (tx.type === 'credit' || tx.type === 'redemption') ? 'text-green-500' : 'text-foreground')}>
+                                                    {(tx.type === 'credit' || tx.type === 'redemption') ? '+' : '-'}₣{tx.amount.toLocaleString()}
                                                 </p>
                                                 <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1.5 opacity-50">{tx.method || 'Platform'}</p>
                                             </div>

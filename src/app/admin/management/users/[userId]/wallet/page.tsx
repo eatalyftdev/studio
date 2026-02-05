@@ -3,13 +3,13 @@
 import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, serverTimestamp, increment } from 'firebase/firestore';
-import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { doc, serverTimestamp, increment, collection } from 'firebase/firestore';
+import { updateDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Wallet, Star, ShieldAlert, ArrowUpCircle, ArrowDownCircle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Wallet, Star, ShieldAlert, ArrowUpCircle, ArrowDownCircle, RefreshCw, FileText } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
@@ -31,30 +31,49 @@ export default function UserWalletEditPage() {
 
     const handleAdjustBalance = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (!walletRef || !userRef) return;
+        if (!walletRef || !userRef || !firestore || !walletData) return;
         
         setIsSaving(true);
         const formData = new FormData(e.currentTarget);
         
-        const balance = Number(formData.get('balance'));
-        const points = Number(formData.get('points'));
+        const newBalance = Number(formData.get('balance'));
+        const newPoints = Number(formData.get('points'));
+        const reason = formData.get('reason') as string || 'Manual Correction';
+
+        const balanceDelta = newBalance - (walletData.balance || 0);
+        const pointsDelta = newPoints - (walletData.points || 0);
 
         try {
-            // Update the separate wallet doc
+            // 1. Update the separate wallet doc
             updateDocumentNonBlocking(walletRef, {
-                balance,
-                points,
+                balance: newBalance,
+                points: newPoints,
                 updatedAt: serverTimestamp(),
             });
 
-            // Sync back to the user summary if it exists there
+            // 2. Sync back to the user summary if it exists there
             updateDocumentNonBlocking(userRef, {
-                'wallet.balance': balance,
-                'wallet.points': points,
+                'wallet.balance': newBalance,
+                'wallet.points': newPoints,
                 'wallet.updatedAt': serverTimestamp()
             });
 
-            toast({ title: "Financial Ledger Updated", description: `Assets for ${userProfile?.firstName} have been synchronized.` });
+            // 3. LOG TO LEDGER (Transaction History)
+            if (balanceDelta !== 0) {
+                const txColRef = collection(firestore, 'users', userId, 'transactions');
+                addDocumentNonBlocking(txColRef, {
+                    userId,
+                    amount: Math.abs(balanceDelta),
+                    type: balanceDelta > 0 ? 'credit' : 'debit',
+                    status: 'completed',
+                    details: `Admin Adjustment: ${reason}`,
+                    serviceType: 'System Adjustment',
+                    method: 'admin',
+                    transactionDate: serverTimestamp(),
+                });
+            }
+
+            toast({ title: "Financial Ledger Updated", description: `Assets for ${userProfile?.firstName} synchronized and logged.` });
             router.back();
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Adjustment Failed", description: error.message });
@@ -130,6 +149,15 @@ export default function UserWalletEditPage() {
                                 </div>
                                 <p className="text-[9px] font-bold text-muted-foreground uppercase leading-relaxed">Adjust loyalty points used for redemption and platform ranking.</p>
                             </div>
+                        </div>
+
+                        <div className="space-y-3">
+                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Adjustment Reason (Audit Log)</Label>
+                            <div className="relative group">
+                                <Input name="reason" required placeholder="e.g. Compensation for failed ride #4092" className="h-12 bg-secondary/50 border-none rounded-xl font-bold pl-10" />
+                                <FileText className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                            </div>
+                            <p className="text-[9px] font-bold text-muted-foreground uppercase leading-relaxed px-1">This text will be visible to the user in their transaction history.</p>
                         </div>
 
                         <div className="p-4 rounded-xl bg-destructive/5 border border-destructive/10 flex items-start gap-4">
