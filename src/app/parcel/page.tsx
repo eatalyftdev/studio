@@ -192,7 +192,7 @@ function ParcelPageContent() {
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   const estimatedPrice = Math.max(0, basePrice - discount);
 
-  const canConfirm = selectedSize && weight > 0 && distanceInKm > 0 && estimatedPrice > 0;
+  const canConfirm = !!(selectedSize && weight > 0 && distanceInKm > 0 && estimatedPrice > 0 && itemName.trim().length > 0);
 
   const handleApplyPromo = async () => {
     if (!promoCode || !firestore || !user) return;
@@ -321,7 +321,7 @@ function ParcelPageContent() {
         </Button>
       </header>
 
-      <main className="flex-1 overflow-y-auto no-scrollbar p-6 space-y-8 pb-40">
+      <main className="flex-1 overflow-y-auto no-scrollbar p-6 space-y-8 pb-80 transition-all duration-500">
         <section className="space-y-4">
             <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Route Intelligence</h3>
             <div className="bg-card rounded-[1.5rem] p-5 border border-border/50 shadow-sm relative overflow-hidden">
@@ -439,31 +439,37 @@ function ParcelPageContent() {
         </section>
       </main>
 
-      <footer className="fixed bottom-0 left-0 right-0 w-full max-w-md mx-auto bg-background/90 backdrop-blur-xl border-t border-border/50 p-6 z-40">
-        <div className="flex flex-col gap-4">
-            <div className="flex justify-between items-end px-1">
-                <div>
-                    <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] block mb-1">Total Settlement</span>
-                    <div className="flex items-center gap-2">
-                        {appliedPromo && <span className="text-muted-foreground text-sm font-bold line-through">₣{basePrice.toLocaleString()}</span>}
-                        <h2 className="text-3xl font-black tracking-tighter text-primary">₣{estimatedPrice.toLocaleString()}</h2>
+      {/* Floating Settlement Bar */}
+      <footer className={cn(
+          "fixed bottom-32 left-6 right-6 z-40 transition-all duration-500 ease-in-out",
+          canConfirm ? "translate-y-0 opacity-100" : "translate-y-20 opacity-0 pointer-events-none"
+      )}>
+        <div className="bg-background/95 backdrop-blur-xl border border-border/50 rounded-[2rem] p-6 shadow-2xl shadow-black/50">
+            <div className="flex flex-col gap-4">
+                <div className="flex justify-between items-end px-1">
+                    <div>
+                        <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] block mb-1">Total Settlement</span>
+                        <div className="flex items-center gap-2">
+                            {appliedPromo && <span className="text-muted-foreground text-sm font-bold line-through">₣{basePrice.toLocaleString()}</span>}
+                            <h2 className="text-3xl font-black tracking-tighter text-primary">₣{estimatedPrice.toLocaleString()}</h2>
+                        </div>
+                    </div>
+                    <div className="text-right">
+                        <span className="text-[9px] font-black text-green-500 uppercase tracking-[0.2em] block mb-1">Earn Stars</span>
+                        <div className="flex items-center gap-1.5 justify-end text-foreground font-black">
+                            <Star size={12} className="text-amber-500 fill-current" />
+                            <span className="text-sm">+{Math.floor(estimatedPrice * 0.1)} Pts</span>
+                        </div>
                     </div>
                 </div>
-                <div className="text-right">
-                    <span className="text-[9px] font-black text-green-500 uppercase tracking-[0.2em] block mb-1">Earn Stars</span>
-                    <div className="flex items-center gap-1.5 justify-end text-foreground font-black">
-                        <Star size={12} className="text-amber-500 fill-current" />
-                        <span className="text-sm">+{Math.floor(estimatedPrice * 0.1)} Pts</span>
+                
+                <Button onClick={handleConfirmRequest} disabled={!canConfirm || isSubmitting} className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl flex items-center justify-between px-6 shadow-xl shadow-primary/20 active:scale-[0.98] transition-all group">
+                    <span className="text-sm tracking-widest uppercase">{isSubmitting ? 'Synchronizing...' : 'Initialize Dispatch'}</span>
+                    <div className="bg-white/20 p-2 rounded-xl group-hover:translate-x-1 transition-transform">
+                        <ArrowRight className="size-5" />
                     </div>
-                </div>
+                </Button>
             </div>
-            
-            <Button onClick={handleConfirmRequest} disabled={!canConfirm || isSubmitting} className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl flex items-center justify-between px-6 shadow-xl shadow-primary/20 active:scale-[0.98] transition-all group">
-                <span className="text-sm tracking-widest uppercase">{isSubmitting ? 'Synchronizing...' : 'Initialize Dispatch'}</span>
-                <div className="bg-white/20 p-2 rounded-xl group-hover:translate-x-1 transition-transform">
-                    <ArrowRight className="size-5" />
-                </div>
-            </Button>
         </div>
       </footer>
       
