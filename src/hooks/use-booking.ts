@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFirestore, useUser, useFirebaseApp } from '@/firebase';
-import { collection, doc, serverTimestamp, writeBatch, increment } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, writeBatch, increment, getDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
+import { sendNewDeliveryNotification } from '@/ai/flows/new-delivery-flow';
 import { getDatabase, ref, set } from 'firebase/database';
 
 interface RideRequestData {
@@ -24,10 +25,10 @@ interface RideRequestData {
 }
 
 interface ParcelRequestData {
-    pickupCoords: { latitude: number; longitude: number };
-    dropoffCoords: { latitude: number; longitude: number };
-    pickupAddress: string;
-    dropoffAddress: string;
+    pickupCoords: { lat: number; lng: number };
+    dropoffCoords: { lat: number; lng: number };
+    pickupLocation: string;
+    dropoffLocation: string;
     itemName: string;
     itemDescription?: string;
     packageSize: string;
@@ -48,7 +49,7 @@ export function useBooking() {
 
   const requestRide = async (rideData: RideRequestData) => {
     if (!user || !firestore) {
-      toast({ title: 'You must be logged in to book a ride.', variant: 'destructive' });
+      toast({ title: 'Auth Error', description: 'You must be logged in to book a ride.', variant: 'destructive' });
       return;
     }
     setIsBooking(true);
@@ -76,31 +77,19 @@ export function useBooking() {
         };
         batch.set(newRideRef, fullRideData);
         
-        // Handle Promo Usage
         if (rideData.promoId) {
             const promoRef = doc(firestore, 'promo_codes', rideData.promoId);
             batch.update(promoRef, { usedCount: increment(1) });
-
-            const usageId = `${rideData.promoId}_${user.uid}`;
-            const usageRef = doc(firestore, 'promo_usage', usageId);
-            batch.set(usageRef, {
-                promoId: rideData.promoId,
-                userId: user.uid,
-                usedCount: increment(1),
-                lastUsedAt: serverTimestamp()
-            }, { merge: true });
+            const usageRef = doc(firestore, 'promo_usage', `${rideData.promoId}_${user.uid}`);
+            batch.set(usageRef, { promoId: rideData.promoId, userId: user.uid, usedCount: increment(1), lastUsedAt: serverTimestamp() }, { merge: true });
         }
 
-        // Also write to RTDB to trigger driver listeners
         const rtdb = getDatabase(firebaseApp);
         const pendingRideRtdbRef = ref(rtdb, `pending_rides/${newRideRef.id}`);
         await set(pendingRideRtdbRef, fullRideData);
 
         await batch.commit();
-        
-        // This can be triggered in the background
         assignRideToNearestDriver({ rideId: newRideRef.id }).catch(console.error);
-
         router.push(`/ride/${newRideRef.id}`);
 
     } catch (error: any) {
@@ -112,61 +101,91 @@ export function useBooking() {
   };
 
   const requestParcel = async (parcelData: ParcelRequestData) => {
-      if (!user || !firestore) {
-        toast({ title: 'You must be logged in to send a parcel.', variant: 'destructive' });
+      if (!user || !firestore || !firebaseApp) {
+        toast({ title: 'System Error', description: 'Firebase services unavailable.', variant: 'destructive' });
         return;
       }
+      
       setIsBooking(true);
 
-      const trackingId = `EATALYFT${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-      const newParcelRef = doc(collection(firestore, 'parcels'));
-
-      const fullParcelData = {
-        ...parcelData,
-        id: newParcelRef.id,
-        trackingId,
-        userId: user.uid,
-        status: 'requested',
-        publicToAgents: true,
-        createdAt: serverTimestamp(),
-      };
-
       try {
-        const batch = writeBatch(firestore);
-        batch.set(newParcelRef, fullParcelData);
+        // 1. Validate Wallet Balance
+        const walletRef = doc(firestore, 'wallets', user.uid);
+        const walletSnap = await getDoc(walletRef);
+        const balance = walletSnap.exists() ? walletSnap.data().balance : 0;
 
-        // Handle Promo Usage
+        if (balance < parcelData.price) {
+            toast({ variant: 'destructive', title: 'Insufficient Balance', description: 'Please top up your wallet to dispatch this parcel.' });
+            setIsBooking(false);
+            return;
+        }
+
+        const batch = writeBatch(firestore);
+        const trackingId = `EAT${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+        const newParcelRef = doc(collection(firestore, 'parcels'));
+
+        const fullParcelData = {
+            ...parcelData,
+            id: newParcelRef.id,
+            trackingId,
+            userId: user.uid,
+            status: 'requested',
+            publicToAgents: true,
+            createdAt: serverTimestamp(),
+            orderType: 'parcel',
+        };
+
+        // 2. Debit Wallet & Create Transaction
+        batch.update(walletRef, { 
+            balance: increment(-parcelData.price),
+            updatedAt: serverTimestamp()
+        });
+
+        const txRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
+        batch.set(txRef, {
+            id: txRef.id,
+            userId: user.uid,
+            amount: parcelData.price,
+            type: 'debit',
+            status: 'completed',
+            serviceType: 'Logistics',
+            details: `Dispatch Parcel #${trackingId}`,
+            transactionDate: serverTimestamp(),
+        });
+
+        // 3. Handle Promo
         if (parcelData.promoId) {
             const promoRef = doc(firestore, 'promo_codes', parcelData.promoId);
             batch.update(promoRef, { usedCount: increment(1) });
-
-            const usageId = `${parcelData.promoId}_${user.uid}`;
-            const usageRef = doc(firestore, 'promo_usage', usageId);
-            batch.set(usageRef, {
-                promoId: parcelData.promoId,
-                userId: user.uid,
-                usedCount: increment(1),
-                lastUsedAt: serverTimestamp()
-            }, { merge: true });
+            const usageRef = doc(firestore, 'promo_usage', `${parcelData.promoId}_${user.uid}`);
+            batch.set(usageRef, { promoId: parcelData.promoId, userId: user.uid, usedCount: increment(1), lastUsedAt: serverTimestamp() }, { merge: true });
         }
 
-        // Write to RTDB to trigger agent listeners
+        // 4. Save Parcel
+        batch.set(newParcelRef, fullParcelData);
+
+        // 5. Write to RTDB for immediate agent visibility
         const rtdb = getDatabase(firebaseApp);
         const pendingParcelRtdbRef = ref(rtdb, `pending_parcels/${newParcelRef.id}`);
-        await set(pendingParcelRtdbRef, fullParcelData);
-        
+        await set(pendingParcelRtdbRef, {
+            ...fullParcelData,
+            userName: user.displayName || 'Customer',
+            createdAt: Date.now()
+        });
+
         await batch.commit();
         
-        toast({ title: "Request Sent!", description: "We are finding a courier for your parcel." });
-        
-        // This can be triggered in the background
+        toast({ title: "Mission Dispatched", description: "Finding your courier now." });
+
+        // 6. Broadcast via FCM & Auto-Assign
+        sendNewDeliveryNotification({ orderId: newParcelRef.id, orderType: 'Parcel' }).catch(console.error);
         autoAssignParcel({ parcelId: newParcelRef.id }).catch(console.error);
 
         router.push(`/parcel/${newParcelRef.id}`);
 
       } catch (error: any) {
         console.error("Error creating parcel request:", error);
-        toast({ title: "Request Failed", description: error.message, variant: "destructive" });
+        toast({ title: "Dispatch Failed", description: error.message, variant: "destructive" });
       } finally {
           setIsBooking(false);
       }
