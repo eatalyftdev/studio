@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Receipt, MapPin, User, Car } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Receipt, MapPin, User, Car, Clock, ShieldCheck, Activity } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -19,9 +19,13 @@ import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { format } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, getDoc, query, orderBy } from 'firebase/firestore';
+import { collection, doc, getDoc, query, orderBy, where, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { GoogleMap, useLoadScript, DirectionsRenderer } from '@react-google-maps/api';
+import { cn } from '@/lib/utils';
 
 type Ride = {
   id: string;
@@ -29,12 +33,74 @@ type Ride = {
   driverId?: string;
   status: 'searching' | 'matched' | 'driver_arriving' | 'in_progress' | 'completed' | 'cancelled';
   fare: number;
-  pickupLocation: string;
-  dropoffLocation: string;
+  pickupAddress: string;
+  dropoffAddress: string;
+  pickupCoords?: { latitude: number; longitude: number };
+  dropoffCoords?: { latitude: number; longitude: number };
   distanceKm?: number;
   createdAt: any;
   rideClass?: string;
 };
+
+type Driver = {
+    id: string;
+    firstName: string;
+    lastName: string;
+};
+
+const mapContainerStyle = {
+  width: '100%',
+  height: '250px',
+  borderRadius: '0.5rem',
+};
+
+const mapOptions = {
+  disableDefaultUI: true,
+  zoomControl: false,
+  styles: [
+    { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+    { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+    { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+    { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
+  ],
+};
+
+function RideRouteMap({ ride }: { ride: Ride }) {
+    const { isLoaded, loadError } = useLoadScript({
+        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+        libraries: ['places'],
+    });
+    const [directionsResponse, setDirectionsResponse] = React.useState<google.maps.DirectionsResult | null>(null);
+
+    React.useEffect(() => {
+        if (isLoaded && ride.pickupCoords && ride.dropoffCoords) {
+            const directionsService = new window.google.maps.DirectionsService();
+            directionsService.route({
+                origin: { lat: ride.pickupCoords.latitude, lng: ride.pickupCoords.longitude },
+                destination: { lat: ride.dropoffCoords.latitude, lng: ride.dropoffCoords.longitude },
+                travelMode: window.google.maps.TravelMode.DRIVING,
+            }, (result, status) => {
+                if (status === 'OK' && result) {
+                    setDirectionsResponse(result);
+                }
+            });
+        }
+    }, [isLoaded, ride]);
+
+    if (loadError) return <div className="p-4 text-destructive">Map error</div>;
+    if (!isLoaded) return <div className="h-40 flex items-center justify-center bg-muted rounded-xl">Loading Map...</div>;
+
+    return (
+        <GoogleMap
+            mapContainerStyle={mapContainerStyle}
+            center={ride.pickupCoords ? { lat: ride.pickupCoords.latitude, lng: ride.pickupCoords.longitude } : { lat: 0, lng: 0 }}
+            zoom={10}
+            options={mapOptions}
+        >
+            {directionsResponse && <DirectionsRenderer directions={directionsResponse} options={{ suppressMarkers: true }} />}
+        </GoogleMap>
+    );
+}
 
 const ProfileDisplay = ({ id, type }: { id?: string, type: 'user' | 'driver' }) => {
     const firestore = useFirestore();
@@ -76,7 +142,92 @@ const ProfileDisplay = ({ id, type }: { id?: string, type: 'user' | 'driver' }) 
     );
 }
 
-const getColumns = (handleViewInvoice: (ride: Ride) => void): ColumnDef<Ride>[] => [
+function AssignDriverDialog({ ride, onAssign, onOpenChange }: { ride: Ride, onAssign: () => void, onOpenChange: (open: boolean) => void }) {
+    const { toast } = useToast();
+    const [selectedDriver, setSelectedDriver] = React.useState<string | null>(null);
+    const firestore = useFirestore();
+    const [isAssigning, setIsAssigning] = React.useState(false);
+
+    const driversQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'drivers'), where('availability', '==', 'available'));
+    }, [firestore]);
+    const { data: availableDrivers } = useCollection<Driver>(driversQuery);
+
+    const handleAssign = async () => {
+        if (!selectedDriver || !firestore) {
+            toast({ title: "Please select a driver.", variant: "destructive" });
+            return;
+        }
+
+        setIsAssigning(true);
+        const rideRef = doc(firestore, 'rides', ride.id);
+        const driverRef = doc(firestore, 'drivers', selectedDriver);
+
+        try {
+            await runTransaction(firestore, async (tx) => {
+                const rideSnap = await tx.get(rideRef);
+                const driverSnap = await tx.get(driverRef);
+
+                if (!rideSnap.exists() || rideSnap.data()?.status !== 'searching') {
+                    throw new Error("Ride is no longer available for assignment.");
+                }
+                if (!driverSnap.exists() || driverSnap.data()?.availability !== 'available') {
+                    throw new Error("Selected driver is no longer available.");
+                }
+
+                tx.update(rideRef, { 
+                    driverId: selectedDriver, 
+                    status: 'matched',
+                    assignedBy: 'dispatch',
+                    publicToDrivers: false,
+                });
+                tx.update(driverRef, { 
+                    availability: 'busy', 
+                    currentJobId: ride.id 
+                });
+            });
+
+            toast({ title: "Success", description: `Ride assigned to pilot.` });
+            onAssign();
+
+        } catch (error: any) {
+            toast({ title: "Assignment Failed", description: error.message, variant: "destructive" });
+        } finally {
+            setIsAssigning(false);
+            onOpenChange(false);
+        }
+    };
+
+    return (
+        <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">Select an available pilot to assign this ride request.</p>
+            <Select onValueChange={setSelectedDriver}>
+                <SelectTrigger>
+                    <SelectValue placeholder="Choose a pilot..." />
+                </SelectTrigger>
+                <SelectContent>
+                    {availableDrivers?.filter(d => d.id !== '_init').map(driver => (
+                        <SelectItem key={driver.id} value={driver.id}>
+                            {driver.firstName} {driver.lastName}
+                        </SelectItem>
+                    ))}
+                    {availableDrivers?.filter(d => d.id !== '_init').length === 0 && <p className="p-4 text-sm text-muted-foreground text-center">No online pilots.</p>}
+                </SelectContent>
+            </Select>
+            <Button onClick={handleAssign} disabled={!selectedDriver || isAssigning} className="w-full h-12 font-black uppercase tracking-widest text-xs">
+                {isAssigning ? 'Assigning...' : 'Confirm Assignment'}
+            </Button>
+        </div>
+    );
+}
+
+const getColumns = (
+    openAssignDialog: (ride: Ride) => void,
+    handleStatusUpdate: (rideId: string, status: Ride['status']) => void,
+    handleViewInvoice: (ride: Ride) => void,
+    openDetailsDialog: (ride: Ride) => void
+): ColumnDef<Ride>[] => [
   {
     accessorKey: 'id',
     header: 'Ride ID',
@@ -125,6 +276,7 @@ const getColumns = (handleViewInvoice: (ride: Ride) => void): ColumnDef<Ride>[] 
   {
     id: 'actions',
     cell: ({ row }) => {
+      const ride = row.original;
       return (
         <div className="flex justify-end">
             <DropdownMenu>
@@ -134,16 +286,21 @@ const getColumns = (handleViewInvoice: (ride: Ride) => void): ColumnDef<Ride>[] 
                 <MoreHorizontal className="h-4 w-4" />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52 rounded-xl">
-                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Ride Context</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={() => handleViewInvoice(row.original)}>
+            <DropdownMenuContent align="end" className="w-56 rounded-xl">
+                <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Management</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => handleViewInvoice(ride)}>
                 <Receipt className="mr-2 h-4 w-4" /> View Invoice
                 </DropdownMenuItem>
-                <DropdownMenuItem disabled>
-                    <MapPin className="mr-2 h-4 w-4" /> Live GPS Track
+                <DropdownMenuItem disabled={!!ride.driverId} onClick={() => openAssignDialog(ride)}>
+                    Assign to Pilot
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => openDetailsDialog(ride)}>View Details</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive font-bold">Terminate Session</DropdownMenuItem>
+                <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">System Actions</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'driver_arriving')}>Mark Driver Arriving</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'in_progress')}>Mark In Progress</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'completed')} className="text-green-500">Mark Completed</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'cancelled')} className="text-destructive font-bold">Terminate Session</DropdownMenuItem>
             </DropdownMenuContent>
             </DropdownMenu>
         </div>
@@ -154,7 +311,10 @@ const getColumns = (handleViewInvoice: (ride: Ride) => void): ColumnDef<Ride>[] 
 
 export default function RidesPage() {
     const firestore = useFirestore();
+    const { toast } = useToast();
     const [selectedInvoice, setSelectedInvoice] = React.useState<InvoiceData | null>(null);
+    const [assigningRide, setAssigningRide] = React.useState<Ride | null>(null);
+    const [detailsRide, setDetailsRide] = React.useState<Ride | null>(null);
 
     const ridesQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -162,6 +322,17 @@ export default function RidesPage() {
     }, [firestore]);
 
     const { data: rides, isLoading } = useCollection<Ride>(ridesQuery);
+
+    const handleStatusUpdate = async (rideId: string, status: Ride['status']) => {
+        if (!firestore) return;
+        const rideRef = doc(firestore, 'rides', rideId);
+        try {
+            await updateDoc(rideRef, { status });
+            toast({ title: 'Status Updated', description: `Ride marked as ${status.replace('_', ' ')}.` });
+        } catch (error: any) {
+            toast({ title: 'Update Failed', description: error.message, variant: 'destructive' });
+        }
+    };
 
     const handleViewInvoice = async (ride: Ride) => {
         if (!firestore) return;
@@ -190,7 +361,7 @@ export default function RidesPage() {
                 name: userData ? `${userData.firstName} ${userData.lastName}` : 'Passenger',
                 email: userData?.email,
                 phone: userData?.phoneNumber,
-                address: ride.dropoffLocation,
+                address: ride.dropoffAddress,
             },
             provider: {
                 name: brandName,
@@ -211,7 +382,7 @@ export default function RidesPage() {
         setSelectedInvoice(invoiceData);
     };
     
-    const columns = React.useMemo(() => getColumns(handleViewInvoice), []);
+    const columns = React.useMemo(() => getColumns(setAssigningRide, handleStatusUpdate, handleViewInvoice, setDetailsRide), []);
     const filteredRides = rides?.filter(p => p.id !== '_init') || [];
 
   return (
@@ -236,6 +407,63 @@ export default function RidesPage() {
                 )}
             </CardContent>
         </Card>
+
+        <Dialog open={!!assigningRide} onOpenChange={(open) => !open && setAssigningRide(null)}>
+            <DialogContent className="max-w-md rounded-2xl p-6">
+                <DialogHeader className="mb-4">
+                    <DialogTitle className="font-black text-xl uppercase tracking-tighter flex items-center gap-2">
+                        <Activity className="text-primary size-5" /> Pilot Dispatch
+                    </DialogTitle>
+                    <DialogDescription className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">RIDE AUDIT #{assigningRide?.id.substring(0,8).toUpperCase()}</DialogDescription>
+                </DialogHeader>
+                {assigningRide && (
+                    <AssignDriverDialog 
+                        ride={assigningRide} 
+                        onAssign={() => setAssigningRide(null)}
+                        onOpenChange={(open) => !open && setAssigningRide(null)}
+                    />
+                )}
+            </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!detailsRide} onOpenChange={(open) => !open && setDetailsRide(null)}>
+            <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden border-none shadow-2xl">
+                <DialogHeader className="p-6 bg-secondary/30 border-b">
+                    <DialogTitle className="font-black text-xl uppercase tracking-tighter">Ride Intelligence</DialogTitle>
+                    <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Mobility segment overview</DialogDescription>
+                </DialogHeader>
+                <div className="p-6 pt-4 space-y-4">
+                    {detailsRide && (
+                        <>
+                            <RideRouteMap ride={detailsRide} />
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-1">
+                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Pickup Address</p>
+                                    <p className="text-sm font-medium">{detailsRide.pickupAddress}</p>
+                                </div>
+                                <div className="space-y-1 text-right">
+                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Dropoff Address</p>
+                                    <p className="text-sm font-medium">{detailsRide.dropoffAddress}</p>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-4 border-t border-border/50 pt-3">
+                                <div className="space-y-1">
+                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Service Class</p>
+                                    <Badge variant="outline" className="uppercase text-[10px]">{detailsRide.rideClass || 'Standard'}</Badge>
+                                </div>
+                                <div className="space-y-1 text-right">
+                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Distance Estimate</p>
+                                    <p className="text-sm font-black">{detailsRide.distanceKm?.toFixed(1) || 'N/A'} KM</p>
+                                </div>
+                            </div>
+                        </>
+                    )}
+                </div>
+                <div className="p-4 bg-secondary/10 flex justify-end border-t">
+                    <Button variant="ghost" onClick={() => setDetailsRide(null)} className="font-bold text-xs uppercase tracking-widest">Close Record</Button>
+                </div>
+            </DialogContent>
+        </Dialog>
 
         <InvoiceDialog 
             isOpen={!!selectedInvoice} 

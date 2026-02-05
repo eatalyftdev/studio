@@ -6,7 +6,7 @@ import { Car, Package, Utensils, Wrench, Clock, Wifi, WifiOff, ShieldCheck, User
 import DriverMap from './driver-map';
 import { Badge } from '../ui/badge';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, getDoc, orderBy, runTransaction } from 'firebase/firestore';
+import { collection, query, where, doc, getDoc, orderBy, runTransaction, collectionGroup } from 'firebase/firestore';
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
@@ -19,7 +19,23 @@ type Parcel = {
   id: string;
   userId: string;
   status: 'requested' | 'pickup' | 'in_transit' | 'delivered' | 'cancelled';
-  createdAt: { toDate: () => Date };
+  createdAt: any;
+};
+
+type Ride = {
+    id: string;
+    userId: string;
+    status: 'searching' | 'matched' | 'driver_arriving' | 'in_progress' | 'completed' | 'cancelled';
+    pickupAddress: string;
+    createdAt: any;
+};
+
+type FoodOrder = {
+    id: string;
+    userId: string;
+    vendorId: string;
+    status: string;
+    orderDate: any;
 };
 
 type Partner = {
@@ -37,103 +53,124 @@ type Partner = {
     };
 };
 
-const AssignAgentDialog = ({ parcel, onAssign, onOpenChange }: { parcel: Parcel, onAssign: () => void, onOpenChange: (open: boolean) => void }) => {
+const AssignPartnerDialog = ({ item, type, onAssign, onOpenChange }: { item: any, type: 'ride' | 'parcel' | 'food', onAssign: () => void, onOpenChange: (open: boolean) => void }) => {
     const { toast } = useToast();
-    const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
+    const [selectedPartner, setSelectedPartner] = useState<string | null>(null);
     const firestore = useFirestore();
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const agentsQuery = useMemoFirebase(() => {
+    const partnerRole = type === 'ride' ? 'drivers' : 'agents';
+    const partnersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collection(firestore, 'agents'), where('availability', '==', 'available'));
-    }, [firestore]);
-    const { data: availableAgents } = useCollection<Partner>(agentsQuery);
+        return query(collection(firestore, partnerRole), where('availability', '==', 'available'));
+    }, [firestore, partnerRole]);
+    
+    const { data: availablePartners } = useCollection<Partner>(partnersQuery);
 
     const handleAssign = async () => {
-        if (!selectedAgent || !firestore) {
-            toast({ title: "Please select an agent.", variant: "destructive" });
-            return;
-        }
-
-        const parcelRef = doc(firestore, 'parcels', parcel.id);
-        const agentRef = doc(firestore, 'agents', selectedAgent);
+        if (!selectedPartner || !firestore) return;
+        setIsSubmitting(true);
 
         try {
             await runTransaction(firestore, async (tx) => {
-                const parcelSnap = await tx.get(parcelRef);
-                const agentSnap = await tx.get(agentRef);
-
-                if (!parcelSnap.exists() || parcelSnap.data()?.status !== 'requested') {
-                    throw new Error("Parcel is no longer available for assignment.");
+                let itemRef;
+                if (type === 'ride') {
+                    itemRef = doc(firestore, 'rides', item.id);
+                } else if (type === 'parcel') {
+                    itemRef = doc(firestore, 'parcels', item.id);
+                } else {
+                    itemRef = doc(firestore, 'vendors', item.vendorId, 'food_orders', item.id);
                 }
-                if (!agentSnap.exists() || agentSnap.data()?.availability !== 'available') {
-                    throw new Error("Selected agent is no longer available.");
+
+                const partnerRef = doc(firestore, partnerRole, selectedPartner);
+                
+                const itemSnap = await tx.get(itemRef);
+                const partnerSnap = await tx.get(partnerRef);
+
+                if (!itemSnap.exists()) throw new Error("Request not found.");
+                if (!partnerSnap.exists() || partnerSnap.data()?.availability !== 'available') {
+                    throw new Error("Partner is no longer available.");
                 }
 
-                tx.update(parcelRef, { agentId: selectedAgent, status: 'assigned' });
-                tx.update(agentRef, { availability: 'busy', currentJobId: parcel.id });
+                tx.update(itemRef, { 
+                    [type === 'ride' ? 'driverId' : 'agentId']: selectedPartner, 
+                    status: type === 'ride' ? 'matched' : (type === 'parcel' ? 'assigned' : 'out_for_delivery'),
+                    assignedBy: 'dispatch'
+                });
+                
+                tx.update(partnerRef, { 
+                    availability: 'busy', 
+                    currentJobId: item.id 
+                });
             });
 
-            toast({ title: "Success", description: `Parcel assigned to agent.` });
+            toast({ title: "Assignment Successful", description: `Partner linked to ${type} request.` });
             onAssign();
-
         } catch (error: any) {
-            toast({ title: "Assignment Failed", description: error.message, variant: "destructive" });
+            toast({ title: "Dispatch Failed", description: error.message, variant: "destructive" });
         } finally {
+            setIsSubmitting(false);
             onOpenChange(false);
         }
     };
 
     return (
         <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">Select an available agent to assign this delivery.</p>
-            <Select onValueChange={setSelectedAgent}>
-                <SelectTrigger>
-                    <SelectValue placeholder="Choose an agent..." />
+            <p className="text-sm text-muted-foreground">Select an available {type === 'ride' ? 'pilot' : 'courier'} for this manual dispatch.</p>
+            <Select onValueChange={setSelectedPartner}>
+                <SelectTrigger className="h-12 rounded-xl">
+                    <SelectValue placeholder={`Select a ${type === 'ride' ? 'pilot' : 'courier'}...`} />
                 </SelectTrigger>
                 <SelectContent>
-                    {availableAgents?.filter(a => a.id !== '_init').map(agent => (
-                        <SelectItem key={agent.id} value={agent.id}>
-                            {agent.firstName} {agent.lastName}
-                        </SelectItem>
+                    {availablePartners?.filter(p => p.id !== '_init').map(p => (
+                        <SelectItem key={p.id} value={p.id}>{p.firstName} {p.lastName}</SelectItem>
                     ))}
-                    {availableAgents?.filter(a => a.id !== '_init').length === 0 && <p className="p-4 text-sm text-muted-foreground">No online agents.</p>}
+                    {availablePartners?.filter(p => p.id !== '_init').length === 0 && <p className="p-4 text-center text-xs font-bold text-muted-foreground uppercase tracking-widest">No online partners</p>}
                 </SelectContent>
             </Select>
-            <Button onClick={handleAssign} disabled={!selectedAgent} className="w-full h-12 font-black uppercase tracking-widest text-xs">Confirm Assignment</Button>
+            <Button onClick={handleAssign} disabled={!selectedPartner || isSubmitting} className="w-full h-12 font-black uppercase tracking-widest text-xs">
+                {isSubmitting ? 'Syncing...' : 'Deploy Partner'}
+            </Button>
         </div>
     );
 };
 
-
-const ParcelActivityItem = ({ parcel, onAssignClick }: { parcel: Parcel, onAssignClick: (parcel: Parcel) => void }) => {
+const ActivityItem = ({ item, type, onAssignClick }: { item: any, type: 'ride' | 'parcel' | 'food', onAssignClick: (item: any, type: 'ride' | 'parcel' | 'food') => void }) => {
     const firestore = useFirestore();
     const [customerName, setCustomerName] = useState('Loading...');
 
     useEffect(() => {
-        if (!firestore || !parcel.userId) return;
-        const userRef = doc(firestore, 'users', parcel.userId);
+        if (!firestore || !item.userId) return;
+        const userRef = doc(firestore, 'users', item.userId);
         getDoc(userRef).then(docSnap => {
             if (docSnap.exists()) {
                 setCustomerName(docSnap.data().firstName || 'Customer');
             } else {
-                setCustomerName('Unknown User');
+                setCustomerName('Unknown');
             }
         });
-    }, [firestore, parcel.userId]);
+    }, [firestore, item.userId]);
+
+    const date = item.createdAt || item.orderDate;
+    const isPending = item.status === 'requested' || item.status === 'searching' || item.status === 'pending';
 
     return (
         <div className="flex items-center gap-3 py-3 border-b border-border/50 last:border-b-0 px-4 group hover:bg-secondary/20 transition-colors">
             <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold truncate">Delivery for {customerName}</p>
+                <p className="text-sm font-bold truncate capitalize">{type} for {customerName}</p>
                 <div className="flex items-center gap-2 mt-1">
-                    <Badge variant={parcel.status === 'requested' ? 'destructive' : 'secondary'} className="text-[10px] uppercase px-1.5 h-5">{parcel.status}</Badge>
+                    <Badge variant={isPending ? 'destructive' : 'secondary'} className="text-[10px] uppercase px-1.5 h-5">{item.status}</Badge>
                     <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-bold">
                         <Clock size={10}/>
-                        {parcel.createdAt ? formatDistanceToNow(parcel.createdAt.toDate(), { addSuffix: true }) : 'Just now'}
+                        {date ? formatDistanceToNow(date.toDate(), { addSuffix: true }) : 'Recently'}
                     </span>
                 </div>
             </div>
-            {parcel.status === 'requested' && <Button size="sm" variant="outline" className="h-8 text-[10px] font-black uppercase tracking-widest shadow-sm border-primary/20 text-primary hover:bg-primary hover:text-white" onClick={() => onAssignClick(parcel)}>Assign</Button>}
+            {isPending && (
+                <Button size="sm" variant="outline" className="h-8 text-[10px] font-black uppercase tracking-widest shadow-sm border-primary/20 text-primary hover:bg-primary hover:text-white" onClick={() => onAssignClick(item, type)}>
+                    Assign
+                </Button>
+            )}
         </div>
     );
 };
@@ -184,28 +221,19 @@ const PartnerTrackItem = ({ partner }: { partner: Partner }) => {
 
 export default function DispatchPanel() {
     const firestore = useFirestore();
-    const [assigningParcel, setAssigningParcel] = useState<Parcel | null>(null);
+    const [assigningItem, setAssigningItem] = useState<{item: any, type: 'ride' | 'parcel' | 'food'} | null>(null);
 
-    const activeParcelsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(
-            collection(firestore, 'parcels'),
-            where('status', 'in', ['requested', 'pickup', 'in_transit']),
-            orderBy('createdAt', 'desc')
-        );
-    }, [firestore]);
+    // Queries for all pending requests across the board
+    const activeParcelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'parcels'), where('status', 'in', ['requested', 'pickup', 'in_transit']), orderBy('createdAt', 'desc')) : null, [firestore]);
+    const activeRidesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rides'), where('status', 'in', ['searching', 'matched', 'driver_arriving', 'in_progress']), orderBy('createdAt', 'desc')) : null, [firestore]);
+    const activeOrdersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders'), where('status', 'in', ['pending', 'preparing', 'ready', 'out_for_delivery']), orderBy('orderDate', 'desc')) : null, [firestore]);
 
-    const driversQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'drivers'));
-    }, [firestore]);
-
-    const agentsQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'agents'));
-    }, [firestore]);
+    const driversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers')) : null, [firestore]);
+    const agentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents')) : null, [firestore]);
 
     const { data: activeParcels } = useCollection<Parcel>(activeParcelsQuery);
+    const { data: activeRides } = useCollection<Ride>(activeRidesQuery);
+    const { data: activeOrders } = useCollection<FoodOrder>(activeOrdersQuery);
     const { data: drivers } = useCollection<Partner>(driversQuery);
     const { data: agents } = useCollection<Partner>(agentsQuery);
 
@@ -220,8 +248,8 @@ export default function DispatchPanel() {
         };
     }, [drivers, agents]);
     
-    const handleAssignClick = (parcel: Parcel) => {
-        setAssigningParcel(parcel);
+    const handleAssignTrigger = (item: any, type: 'ride' | 'parcel' | 'food') => {
+        setAssigningItem({ item, type });
     };
 
   return (
@@ -237,29 +265,37 @@ export default function DispatchPanel() {
                 <TabsContent value="activity" className="m-0 flex-1 flex flex-col overflow-hidden">
                      <Tabs defaultValue="parcels" className="w-full flex-1 flex flex-col">
                         <TabsList className="grid w-full grid-cols-4 rounded-none bg-background h-10 border-b border-border/50 shrink-0">
-                            <TabsTrigger value="rides" className="hover:text-primary transition-colors"><Car size={14}/></TabsTrigger>
-                            <TabsTrigger value="orders" className="hover:text-primary transition-colors"><Utensils size={14}/></TabsTrigger>
+                            <TabsTrigger value="rides" className="relative hover:text-primary transition-colors">
+                                <Car size={14}/>
+                                {activeRides?.filter(r => r.status === 'searching').length ? <span className="absolute top-1.5 right-1.5 size-1.5 bg-primary rounded-full animate-pulse"></span> : null}
+                            </TabsTrigger>
+                            <TabsTrigger value="orders" className="relative hover:text-primary transition-colors">
+                                <Utensils size={14}/>
+                                {activeOrders?.filter(o => o.status === 'pending').length ? <span className="absolute top-1.5 right-1.5 size-1.5 bg-primary rounded-full animate-pulse"></span> : null}
+                            </TabsTrigger>
                             <TabsTrigger value="parcels" className="relative hover:text-primary transition-colors">
                                 <Package size={14}/>
-                                {activeParcels && activeParcels.filter(p => p.status === 'requested').length > 0 && <span className="absolute top-1.5 right-1.5 flex h-1.5 w-1.5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span><span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-primary"></span></span>}
+                                {activeParcels?.filter(p => p.status === 'requested').length ? <span className="absolute top-1.5 right-1.5 size-1.5 bg-primary rounded-full animate-pulse"></span> : null}
                             </TabsTrigger>
                             <TabsTrigger value="jobs" className="hover:text-primary transition-colors"><Wrench size={14}/></TabsTrigger>
                         </TabsList>
                         <div className="flex-1 overflow-y-auto no-scrollbar">
                             <TabsContent value="rides" className="m-0">
-                                <p className="text-center text-muted-foreground text-[9px] py-16 font-black uppercase tracking-[0.3em] opacity-30">No active mobility</p>
+                                {activeRides && activeRides.length > 0 ? (
+                                    activeRides.map(ride => <ActivityItem key={ride.id} item={ride} type="ride" onAssignClick={handleAssignTrigger} />)
+                                ) : <p className="text-center text-muted-foreground text-[9px] py-16 font-black uppercase tracking-[0.3em] opacity-30">No active mobility</p>}
                             </TabsContent>
                             <TabsContent value="orders" className="m-0">
-                                <p className="text-center text-muted-foreground text-[9px] py-16 font-black uppercase tracking-[0.3em] opacity-30">No active culinary</p>
+                                 {activeOrders && activeOrders.length > 0 ? (
+                                    activeOrders.map(order => <ActivityItem key={order.id} item={order} type="food" onAssignClick={handleAssignTrigger} />)
+                                ) : <p className="text-center text-muted-foreground text-[9px] py-16 font-black uppercase tracking-[0.3em] opacity-30">No active culinary</p>}
                             </TabsContent>
                             <TabsContent value="parcels" className="m-0">
                                 {activeParcels && activeParcels.length > 0 ? (
                                     activeParcels.map(parcel => (
-                                        <ParcelActivityItem key={parcel.id} parcel={parcel} onAssignClick={handleAssignClick} />
+                                        <ActivityItem key={parcel.id} item={parcel} type="parcel" onAssignClick={handleAssignTrigger} />
                                     ))
-                                ) : (
-                                    <p className="text-center text-muted-foreground text-[9px] py-16 font-black uppercase tracking-[0.3em] opacity-30">No active logistics</p>
-                                )}
+                                ) : <p className="text-center text-muted-foreground text-[9px] py-16 font-black uppercase tracking-[0.3em] opacity-30">No active logistics</p>}
                             </TabsContent>
                             <TabsContent value="jobs" className="m-0">
                                 <p className="text-center text-muted-foreground text-[9px] py-16 font-black uppercase tracking-[0.3em] opacity-30">No active services</p>
@@ -301,26 +337,27 @@ export default function DispatchPanel() {
                         </div>
                     </Tabs>
                 </TabsContent>
-            </Tabs>
+             </Tabs>
         </div>
         <div className="lg:col-span-2 min-h-[500px]">
             <DriverMap />
         </div>
     </div>
     
-    <Dialog open={!!assigningParcel} onOpenChange={(open) => !open && setAssigningParcel(null)}>
+    <Dialog open={!!assigningItem} onOpenChange={(open) => !open && setAssigningItem(null)}>
         <DialogContent className="max-w-md rounded-2xl p-6 border-none shadow-2xl">
             <DialogHeader className="mb-4">
                 <DialogTitle className="font-black text-xl uppercase tracking-tighter flex items-center gap-2">
                     <Activity className="text-primary size-5" /> Manual Dispatch
                 </DialogTitle>
-                <DialogDescription className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">PARCEL AUDIT #{assigningParcel?.id.substring(0,8).toUpperCase()}</DialogDescription>
+                <DialogDescription className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{assigningItem?.type.toUpperCase()} AUDIT #{assigningItem?.item.id.substring(0,8).toUpperCase()}</DialogDescription>
             </DialogHeader>
-            {assigningParcel && (
-                <AssignAgentDialog 
-                    parcel={assigningParcel} 
-                    onAssign={() => setAssigningParcel(null)}
-                    onOpenChange={(open) => !open && setAssigningParcel(null)}
+            {assigningItem && (
+                <AssignPartnerDialog 
+                    item={assigningItem.item} 
+                    type={assigningItem.type}
+                    onAssign={() => setAssigningItem(null)}
+                    onOpenChange={(open) => !open && setAssigningItem(null)}
                 />
             )}
         </DialogContent>

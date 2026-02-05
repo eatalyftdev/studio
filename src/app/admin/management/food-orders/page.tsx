@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Clock, ShoppingBag, ShoppingCart, Receipt, Utensils, User } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Clock, ShoppingBag, ShoppingCart, Receipt, Utensils, User, Activity } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -18,19 +18,29 @@ import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, collectionGroup, query, orderBy, doc, getDoc, updateDoc } from 'firebase/firestore';
+import { collection, collectionGroup, query, orderBy, doc, getDoc, updateDoc, where, runTransaction } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type FoodOrder = {
   id: string;
   userId: string;
   vendorId: string;
+  agentId?: string;
   totalAmount: number;
   status: 'pending' | 'preparing' | 'ready' | 'out_for_delivery' | 'delivered' | 'cancelled';
   orderDate: any;
   items?: { name: string; quantity: number; price: number }[];
+  deliveryAddress?: string;
+};
+
+type Agent = {
+    id: string;
+    firstName: string;
+    lastName: string;
 };
 
 const ProfileDisplay = ({ id, collectionName }: { id: string, collectionName: string }) => {
@@ -68,9 +78,90 @@ const ProfileDisplay = ({ id, collectionName }: { id: string, collectionName: st
     );
 }
 
+function AssignAgentDialog({ order, onAssign, onOpenChange }: { order: FoodOrder, onAssign: () => void, onOpenChange: (open: boolean) => void }) {
+    const { toast } = useToast();
+    const [selectedAgent, setSelectedAgent] = React.useState<string | null>(null);
+    const firestore = useFirestore();
+    const [isAssigning, setIsAssigning] = React.useState(false);
+
+    const agentsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'agents'), where('availability', '==', 'available'));
+    }, [firestore]);
+    const { data: availableAgents } = useCollection<Agent>(agentsQuery);
+
+    const handleAssign = async () => {
+        if (!selectedAgent || !firestore) {
+            toast({ title: "Please select an agent.", variant: "destructive" });
+            return;
+        }
+
+        setIsAssigning(true);
+        const orderRef = doc(firestore, 'vendors', order.vendorId, 'food_orders', order.id);
+        const agentRef = doc(firestore, 'agents', selectedAgent);
+
+        try {
+            await runTransaction(firestore, async (tx) => {
+                const orderSnap = await tx.get(orderRef);
+                const agentSnap = await tx.get(agentRef);
+
+                if (!orderSnap.exists()) {
+                    throw new Error("Order not found.");
+                }
+                if (!agentSnap.exists() || agentSnap.data()?.availability !== 'available') {
+                    throw new Error("Selected agent is no longer available.");
+                }
+
+                tx.update(orderRef, { 
+                    agentId: selectedAgent, 
+                    status: 'out_for_delivery',
+                    assignedBy: 'dispatch'
+                });
+                tx.update(agentRef, { 
+                    availability: 'busy', 
+                    currentJobId: order.id 
+                });
+            });
+
+            toast({ title: "Success", description: `Courier assigned to culinary delivery.` });
+            onAssign();
+
+        } catch (error: any) {
+            toast({ title: "Assignment Failed", description: error.message, variant: "destructive" });
+        } finally {
+            setIsAssigning(false);
+            onOpenChange(false);
+        }
+    };
+
+    return (
+        <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">Select an available agent to deliver this order from the restaurant.</p>
+            <Select onValueChange={setSelectedAgent}>
+                <SelectTrigger>
+                    <SelectValue placeholder="Choose an agent..." />
+                </SelectTrigger>
+                <SelectContent>
+                    {availableAgents?.filter(a => a.id !== '_init').map(agent => (
+                        <SelectItem key={agent.id} value={agent.id}>
+                            {agent.firstName} {agent.lastName}
+                        </SelectItem>
+                    ))}
+                    {availableAgents?.filter(a => a.id !== '_init').length === 0 && <p className="p-4 text-sm text-muted-foreground text-center">No online couriers.</p>}
+                </SelectContent>
+            </Select>
+            <Button onClick={handleAssign} disabled={!selectedAgent || isAssigning} className="w-full h-12 font-black uppercase tracking-widest text-xs">
+                {isAssigning ? 'Assigning...' : 'Confirm Assignment'}
+            </Button>
+        </div>
+    );
+}
+
 const getColumns = (
-  handleStatusUpdate: (id: string, status: FoodOrder['status']) => void,
-  handleViewInvoice: (order: FoodOrder) => void
+  handleStatusUpdate: (id: string, vendorId: string, status: FoodOrder['status']) => void,
+  handleViewInvoice: (order: FoodOrder) => void,
+  openAssignDialog: (order: FoodOrder) => void,
+  openDetailsDialog: (order: FoodOrder) => void
 ): ColumnDef<FoodOrder>[] => [
   {
     accessorKey: 'id',
@@ -130,16 +221,21 @@ const getColumns = (
                 <MoreHorizontal className="h-4 w-4" />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52 rounded-xl">
+            <DropdownMenuContent align="end" className="w-56 rounded-xl">
                 <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Kitchen Context</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => handleViewInvoice(order)}>
                 <Receipt className="mr-2 h-4 w-4" /> View Invoice
                 </DropdownMenuItem>
+                <DropdownMenuItem disabled={!!order.agentId} onClick={() => openAssignDialog(order)}>
+                    Assign to Courier
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => openDetailsDialog(order)}>View Details</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-[9px] uppercase font-bold text-muted-foreground">Manual Override</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'preparing')}>Set Preparing</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'delivered')} className="text-green-500">Force Delivered</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'cancelled')} className="text-destructive">Void Order</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, order.vendorId, 'preparing')}>Set Preparing</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, order.vendorId, 'ready')}>Set Ready</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, order.vendorId, 'delivered')} className="text-green-500">Force Delivered</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, order.vendorId, 'cancelled')} className="text-destructive">Void Order</DropdownMenuItem>
             </DropdownMenuContent>
             </DropdownMenu>
         </div>
@@ -152,6 +248,8 @@ export default function FoodOrdersManagementPage() {
     const firestore = useFirestore();
     const { toast } = useToast();
     const [selectedInvoice, setSelectedInvoice] = React.useState<InvoiceData | null>(null);
+    const [assigningOrder, setAssigningOrder] = React.useState<FoodOrder | null>(null);
+    const [detailsOrder, setDetailsOrder] = React.useState<FoodOrder | null>(null);
 
     const ordersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -160,15 +258,12 @@ export default function FoodOrdersManagementPage() {
 
     const { data: orders, isLoading } = useCollection<FoodOrder>(ordersQuery);
 
-    const handleStatusUpdate = async (orderId: string, status: FoodOrder['status']) => {
+    const handleStatusUpdate = async (orderId: string, vendorId: string, status: FoodOrder['status']) => {
         if (!firestore) return;
-        const order = orders?.find(o => o.id === orderId);
-        if (!order) return;
-
-        const orderRef = doc(firestore, 'vendors', order.vendorId, 'food_orders', orderId);
+        const orderRef = doc(firestore, 'vendors', vendorId, 'food_orders', orderId);
         try {
             await updateDoc(orderRef, { status });
-            toast({ title: "Kitchen Updated", description: `Order status changed to ${status}.` });
+            toast({ title: "Kitchen Updated", description: `Order status changed to ${status.replace('_', ' ')}.` });
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Update Failed", description: error.message });
         }
@@ -199,6 +294,7 @@ export default function FoodOrdersManagementPage() {
                 name: userData ? `${userData.firstName} ${userData.lastName}` : 'Guest Customer',
                 email: userData?.email,
                 phone: userData?.phoneNumber,
+                address: order.deliveryAddress,
             },
             provider: {
                 name: 'Eatz Culinary Partner',
@@ -221,7 +317,7 @@ export default function FoodOrdersManagementPage() {
         setSelectedInvoice(invoiceData);
     };
     
-    const columns = React.useMemo(() => getColumns(handleStatusUpdate, handleViewInvoice), [orders]);
+    const columns = React.useMemo(() => getColumns(handleStatusUpdate, handleViewInvoice, setAssigningOrder, setDetailsOrder), []);
     const filteredOrders = orders?.filter(p => p.id !== '_init') || [];
 
   return (
@@ -251,6 +347,63 @@ export default function FoodOrdersManagementPage() {
                 )}
             </CardContent>
         </Card>
+
+        <Dialog open={!!assigningOrder} onOpenChange={(open) => !open && setAssigningOrder(null)}>
+            <DialogContent className="max-w-md rounded-2xl p-6">
+                <DialogHeader className="mb-4">
+                    <DialogTitle className="font-black text-xl uppercase tracking-tighter flex items-center gap-2">
+                        <Activity className="text-primary size-5" /> Culinary Dispatch
+                    </DialogTitle>
+                    <DialogDescription className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">ORDER AUDIT #{assigningOrder?.id.substring(0,8).toUpperCase()}</DialogDescription>
+                </DialogHeader>
+                {assigningOrder && (
+                    <AssignAgentDialog 
+                        order={assigningOrder} 
+                        onAssign={() => setAssigningOrder(null)}
+                        onOpenChange={(open) => !open && setAssigningOrder(null)}
+                    />
+                )}
+            </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!detailsOrder} onOpenChange={(open) => !open && setDetailsOrder(null)}>
+            <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden border-none shadow-2xl">
+                <DialogHeader className="p-6 bg-secondary/30 border-b">
+                    <DialogTitle className="font-black text-xl uppercase tracking-tighter">Order Intelligence</DialogTitle>
+                    <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Culinary segment overview</DialogDescription>
+                </DialogHeader>
+                <div className="p-6 pt-4 space-y-6">
+                    {detailsOrder && (
+                        <>
+                            <div className="space-y-3">
+                                <p className="text-[10px] font-black uppercase tracking-widest text-primary">Basket Contents</p>
+                                <div className="bg-secondary/30 rounded-xl p-4 border border-border/50">
+                                    {detailsOrder.items?.map((item, i) => (
+                                        <div key={i} className="flex justify-between items-center py-2 border-b last:border-b-0 border-border/20">
+                                            <span className="text-sm font-bold">{item.quantity}x {item.name}</span>
+                                            <span className="text-sm font-black text-primary">₣{item.price?.toLocaleString()}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-4 border-t border-border/50 pt-4">
+                                <div className="space-y-1">
+                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Delivery Terminal</p>
+                                    <p className="text-sm font-medium">{detailsOrder.deliveryAddress || 'Default Location'}</p>
+                                </div>
+                                <div className="space-y-1 text-right">
+                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Agent Assignment</p>
+                                    <p className="text-sm font-black">{detailsOrder.agentId ? 'Active Courier' : 'Searching...'}</p>
+                                </div>
+                            </div>
+                        </>
+                    )}
+                </div>
+                <div className="p-4 bg-secondary/10 flex justify-end border-t">
+                    <Button variant="ghost" onClick={() => setDetailsOrder(null)} className="font-bold text-xs uppercase tracking-widest">Close Record</Button>
+                </div>
+            </DialogContent>
+        </Dialog>
 
         <InvoiceDialog 
             isOpen={!!selectedInvoice} 
