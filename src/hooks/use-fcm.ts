@@ -58,7 +58,13 @@ export const useFCM = () => {
           if (currentPermission === 'granted') {
             const messaging = getMessaging(firebaseApp);
             
-            const currentToken = await getToken(messaging, { vapidKey: VAPID_KEY });
+            // Get the service worker registration explicitly to avoid default lookup issues
+            const registration = await navigator.serviceWorker.ready;
+            
+            const currentToken = await getToken(messaging, { 
+              vapidKey: VAPID_KEY,
+              serviceWorkerRegistration: registration
+            });
             
             if (currentToken) {
               setFcmToken(currentToken);

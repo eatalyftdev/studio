@@ -1,21 +1,26 @@
-// Give the service worker access to Firebase Messaging.
+// Scripts for firebase and firebase messaging
 importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js');
 
-// Initialize the Firebase app in the service worker.
-// This needs to match your project's messagingSenderId.
+// Initialize the Firebase app in the service worker by passing in the messagingSenderId.
 firebase.initializeApp({
+  projectId: "studio-5970129460-290fb",
+  appId: "1:36525718166:web:62e3ed6d5ebc82e98760b7",
+  apiKey: "AIzaSyCTtGU9d_MXrPz0WjmpT1dPPjQe0N4ZKJY",
   messagingSenderId: "36525718166"
 });
 
+// Retrieve an instance of Firebase Messaging so that it can handle background messages.
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
   console.log('[firebase-messaging-sw.js] Received background message ', payload);
-  const notificationTitle = payload.notification.title || 'Eatalyft Update';
+  
+  // Customize notification here
+  const notificationTitle = payload.notification.title;
   const notificationOptions = {
-    body: payload.notification.body || 'You have a new update.',
-    icon: 'https://picsum.photos/seed/eatalyft-192/192/192',
+    body: payload.notification.body,
+    icon: '/icons/icon-192x192.png',
     data: payload.data
   };
 
