@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Truck, ShieldCheck, Wallet, Edit, Trash, User } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Truck, ShieldCheck, Wallet, Edit, Trash, User, BadgeCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -20,7 +20,7 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, query, doc, writeBatch } from 'firebase/firestore';
+import { collection, query, doc, writeBatch, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -47,7 +47,8 @@ const WalletCell = ({ userId }: { userId: string }) => {
 };
 
 const getColumns = (
-  openDeleteDialog: (id: string, name: string) => void
+  openDeleteDialog: (id: string, name: string) => void,
+  toggleVerification: (agent: Agent) => void
 ): ColumnDef<Agent>[] => [
   {
     accessorKey: 'name',
@@ -71,6 +72,17 @@ const getColumns = (
             </div>
         )
     }
+  },
+  {
+    accessorKey: 'isVerified',
+    header: 'Trust Status',
+    cell: ({ row }) => row.original.isVerified ? (
+        <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20 gap-1 h-5 text-[9px] font-black uppercase px-2">
+            <BadgeCheck size={10} /> Verified
+        </Badge>
+    ) : (
+        <Badge variant="outline" className="opacity-50 h-5 text-[9px] font-black uppercase px-2">Unverified</Badge>
+    )
   },
   {
     accessorKey: 'email',
@@ -109,6 +121,10 @@ const getColumns = (
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 rounded-xl">
                 <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Logistics Context</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => toggleVerification(agent)}>
+                    {agent.isVerified ? 'Revoke Verification' : 'Verify Agent'}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
                     <Link href={`/admin/management/users/${agent.id}/edit`} className="flex items-center gap-2 cursor-pointer">
                         <Edit className="size-4" /> Edit Profile
@@ -147,6 +163,17 @@ export default function DeliveryAgentsPage() {
 
   const { data: agents, isLoading } = useCollection<Agent>(agentsQuery);
 
+  const toggleVerification = async (agent: Agent) => {
+    if (!firestore) return;
+    try {
+        const agentRef = doc(firestore, 'agents', agent.id);
+        await updateDoc(agentRef, { isVerified: !agent.isVerified });
+        toast({ title: 'Agent Synchronized', description: `${agent.firstName} verification status updated.` });
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
+    }
+  };
+
   const handleDeleteAgent = async () => {
     if (!agentToDelete || !firestore) return;
     const batch = writeBatch(firestore);
@@ -165,7 +192,7 @@ export default function DeliveryAgentsPage() {
     }
   };
   
-  const columns = React.useMemo(() => getColumns((id, name) => setAgentToDelete({id, name})), []);
+  const columns = React.useMemo(() => getColumns((id, name) => setAgentToDelete({id, name}), toggleVerification), []);
   const filteredAgents = agents?.filter(a => a.id !== '_init') || [];
 
   return (
