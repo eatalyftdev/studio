@@ -27,6 +27,7 @@ import {
   Map as MapIcon,
   ShieldCheck,
   Sparkles,
+  ChevronRight,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
@@ -428,7 +429,11 @@ function TravelPageContent() {
       <main className="flex-1 overflow-y-auto no-scrollbar">
         <div className="px-6 py-8">
           <h2 className="text-4xl font-black uppercase tracking-tighter leading-none">
-            {activeTab === 'Flights' ? 'Fly the <br/> Horizon' : 'Elite <br/> Stays'}
+            {activeTab === 'Flights' ? (
+                <>Fly the <br/> Horizon</>
+            ) : (
+                <>Elite <br/> Stays</>
+            )}
           </h2>
           <p className="text-xs font-bold text-[#cb9090] uppercase tracking-widest mt-3 opacity-60">Integrated Travel Protocols</p>
         </div>
