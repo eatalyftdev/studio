@@ -62,6 +62,8 @@ type WalletData = {
   balance: number;
 };
 
+const libraries: ('places')[] = ['places'];
+
 function RidePageContent() {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
@@ -563,7 +565,6 @@ function RidePageContent() {
   );
 }
 
-const libraries: ('places')[] = ['places'];
 export default function RidePage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const { isLoaded, loadError } = useLoadScript({

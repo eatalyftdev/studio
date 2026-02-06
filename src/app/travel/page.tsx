@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -482,7 +481,6 @@ function TravelPageContent() {
   );
 }
 
-const libraries: ('places')[] = ['places'];
 export default function TravelPage() {
   const { isLoaded, loadError } = useLoadScript({
     googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',

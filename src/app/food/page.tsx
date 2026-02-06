@@ -217,14 +217,14 @@ function FoodPageContent() {
                 <CarouselItem key={restaurant?.id || i} className="basis-[85%] md:basis-1/2">
                   {restaurant ? (
                     <Link href={`/food/${restaurant.id}`} className="p-2 block group">
-                      <Card className="overflow-hidden border-none bg-card relative h-60 rounded-[2.5rem] group shadow-xl hover:shadow-2xl transition-all duration-500">
+                      <Card className="overflow-hidden border-none bg-card relative h-60 rounded-[2.5rem] group shadow-xl hover:shadow-2xl transition-all duration-[length:700ms]">
                         <div className="absolute inset-0 bg-gradient-to-br from-[#1c2434] to-black opacity-40 z-10"></div>
                         {PlaceHolderImages.find((img) => img.id === restaurant.id) && (
                             <Image
                                 src={PlaceHolderImages.find((img) => img.id === restaurant.id)!.imageUrl}
                                 alt={restaurant.name}
                                 fill
-                                className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110"
+                                className="object-cover transition-transform duration-[length:700ms] group-hover:scale-110"
                                 data-ai-hint="gourmet food"
                             />
                         )}

@@ -246,7 +246,7 @@ function NannyPageContent() {
                 <h3 className="px-4 text-lg font-bold leading-tight pb-3">Available Near You</h3>
                 <div className="flex flex-col gap-4 px-4">
                    {mockProviders.map(provider => (
-                        <div key={provider.id} onClick={() => setSelectedProvider(provider)} className={cn("flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-sm border transition-all cursor-pointer", selectedProvider?.id === provider.id ? "border-primary" : "border-border")}>
+                        <div key={provider.id} onClick={() => setSelectedProvider(provider)} className={cn("flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-sm border transition-all duration-[length:700ms] cursor-pointer", selectedProvider?.id === provider.id ? "border-primary" : "border-border")}>
                             <div className="flex items-start gap-3">
                                 <div className="relative size-14 shrink-0 overflow-hidden rounded-full">
                                     <Avatar className="h-full w-full">

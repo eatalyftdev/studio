@@ -214,7 +214,7 @@ function HandymanPageContent() {
               <div
                 key={pro.id}
                 onClick={() => setSelectedHandyman(pro)}
-                className={cn('relative flex items-center p-3 rounded-2xl bg-surface-dark border border-white/5 hover:bg-white/5 transition-all cursor-pointer', selectedHandyman?.id === pro.id && 'border-primary/50 shadow-[0_0_15px_rgba(242,13,13,0.1)]')}
+                className={cn('relative flex items-center p-3 rounded-2xl bg-surface-dark border border-white/5 hover:bg-white/5 transition-all duration-[length:700ms] cursor-pointer', selectedHandyman?.id === pro.id && 'border-primary/50 shadow-[0_0_15px_rgba(242,13,13,0.1)]')}
               >
                 <Avatar className="h-16 w-16 rounded-xl mr-4">
                   <AvatarImage src={pro.profileImageUrl} />

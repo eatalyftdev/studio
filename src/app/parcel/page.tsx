@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -362,7 +361,7 @@ function ParcelPageContent() {
 
 export default function ParcelPage() {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-    const { isLoaded, loadError } = useLoadScript({ googleMapsApiKey: apiKey ?? '', libraries });
+    const { isLoaded, loadError } = useLoadScript({ googleMapsApiKey: apiKey ?? '', libraries: ['places'] });
     if (loadError) return <div className="flex h-screen items-center justify-center p-8 text-center text-destructive font-bold uppercase">Critical Map Protocol Failure</div>;
     if (!isLoaded) return <LoadingSpinner />;
     return <ParcelPageContent />;
