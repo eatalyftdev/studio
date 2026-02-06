@@ -486,7 +486,7 @@ function TravelPageContent() {
             </div>
             <div className="flex flex-col gap-3">
                 <div className="flex items-center bg-secondary/20 p-4 rounded-[1.5rem] border border-border/50 hover:border-primary/30 cursor-pointer group active:scale-[0.98] transition-all">
-                    <div className="size-12 rounded-2xl bg-secondary/50 flex items-center justify-center shrink-0 border border-border/50 group-hover:bg-primary transition-colors duration-500">
+                    <div className="size-12 rounded-2xl bg-secondary/50 flex items-center justify-center shrink-0 border border-border/50 group-hover:bg-primary transition-colors duration-700">
                         <History className="text-muted-foreground group-hover:text-white size-5" />
                     </div>
                     <div className="ml-4 flex-1 min-w-0">
@@ -500,7 +500,7 @@ function TravelPageContent() {
                     <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:text-primary transition-all" />
                 </div>
                  <div className="flex items-center bg-secondary/20 p-4 rounded-[1.5rem] border border-white/5 hover:border-primary/30 cursor-pointer group active:scale-[0.98] transition-all">
-                    <div className="size-12 rounded-2xl bg-background-dark flex items-center justify-center shrink-0 border border-white/10 group-hover:bg-primary transition-colors duration-500">
+                    <div className="size-12 rounded-2xl bg-background-dark flex items-center justify-center shrink-0 border border-white/10 group-hover:bg-primary transition-colors duration-700">
                         <BedDouble className="text-muted-foreground group-hover:text-white size-5" />
                     </div>
                     <div className="ml-4 flex-1 min-w-0">

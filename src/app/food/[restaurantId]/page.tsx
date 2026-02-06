@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useUser, useDoc } from '@/firebase';
@@ -14,6 +15,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useCart } from '@/context/cart-context';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 
 type MenuItem = {
   id: string;
@@ -94,7 +96,7 @@ export default function RestaurantMenuPage() {
   }
 
   return (
-    <div className="bg-background text-foreground font-display min-h-screen flex flex-col antialiased selection:bg-primary selection:text-white max-w-md mx-auto w-full border-x border-border/50 shadow-2xl pb-32 animate-in fade-in duration-1000">
+    <div className="bg-background text-foreground font-display min-h-screen flex flex-col antialiased selection:bg-primary selection:text-white max-w-md mx-auto w-full border-x border-border/50 shadow-2xl pb-32 animate-in fade-in duration-700">
       {/* Hero Section */}
       <div className="relative w-full h-[320px] shrink-0 group">
         <div className="absolute inset-0 bg-cover bg-center overflow-hidden">
@@ -103,7 +105,7 @@ export default function RestaurantMenuPage() {
                 src={restaurantImage.imageUrl} 
                 alt={restaurant.name} 
                 fill 
-                className="object-cover transition-transform duration-[length:3000ms] scale-110 group-hover:scale-100" 
+                className="object-cover transition-transform duration-[3000ms] scale-110 group-hover:scale-100" 
                 priority
             />
           }
@@ -207,7 +209,7 @@ export default function RestaurantMenuPage() {
                     const itemImage = PlaceHolderImages.find(img => img.id === item.id);
                     const quantity = getCartItemQuantity(item.id);
                     return (
-                        <Card key={item.id} className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] active:scale-[0.99] shadow-sm overflow-hidden">
+                        <Card key={item.id} className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[2rem] active:scale-[0.99] shadow-sm overflow-hidden">
                             <div className="flex-1 min-w-0 flex flex-col justify-between py-1">
                                 <div>
                                     <h4 className="text-base font-black text-foreground uppercase tracking-tighter leading-tight mb-1 group-hover:text-primary transition-colors">{item.name}</h4>
@@ -240,7 +242,7 @@ export default function RestaurantMenuPage() {
                             
                             {itemImage && (
                                 <div className="size-28 shrink-0 rounded-2xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
-                                    <Image src={itemImage.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110" />
+                                    <Image src={itemImage.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-[3000ms] group-hover:scale-110" />
                                     <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
                                 </div>
                             )}
