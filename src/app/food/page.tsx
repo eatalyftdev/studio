@@ -127,19 +127,19 @@ function FoodPageContent() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background-dark text-white font-display max-w-md mx-auto w-full border-x border-white/5 shadow-2xl animate-in fade-in duration-1000 pb-32">
-      <header className="sticky top-0 z-50 bg-background-dark/90 backdrop-blur-xl border-b border-white/5 px-6 py-4">
+    <div className="flex min-h-screen flex-col bg-background text-foreground font-display max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 pb-32">
+      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4">
         <div className="flex items-center justify-between gap-4 mb-4">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-sm">
               <MapPin size={18} />
             </div>
             <div className="flex min-w-0 flex-col">
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#cb9090] opacity-60">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground opacity-60">
                 Culinary Delivery
               </span>
               <div className="group flex cursor-pointer items-center gap-1.5 overflow-hidden">
-                <h2 className="truncate text-sm font-bold leading-tight">
+                <h2 className="truncate text-sm font-bold leading-tight text-foreground">
                   {address}
                 </h2>
                 <ChevronDown className="h-3 w-3 text-primary shrink-0 transition-transform group-hover:translate-y-0.5" />
@@ -149,13 +149,13 @@ function FoodPageContent() {
           <Button
             variant="ghost"
             size="icon"
-            className="relative size-11 rounded-2xl bg-white/5 hover:bg-white/10 text-white border border-white/10 shadow-sm"
+            className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary text-foreground border border-border/50 shadow-sm"
             asChild
           >
             <Link href="/cart">
                 <ShoppingBag size={20} />
                 {cartCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-background-dark bg-primary text-[10px] font-black text-white animate-in zoom-in duration-300">
+                    <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-background bg-primary text-[10px] font-black text-white animate-in zoom-in duration-300">
                         {cartCount}
                     </span>
                 )}
@@ -166,11 +166,11 @@ function FoodPageContent() {
         <div className="group relative">
             <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary" />
             <Input
-                className="h-12 w-full rounded-2xl border-none bg-white/5 pl-11 pr-12 text-sm font-medium focus-visible:ring-primary/20 shadow-inner"
+                className="h-12 w-full rounded-2xl border-none bg-secondary/50 pl-11 pr-12 text-sm font-medium focus-visible:ring-primary/20 shadow-inner"
                 placeholder="Search cravings, dishes..."
             />
             <div className="absolute inset-y-0 right-0 flex items-center pr-2">
-                <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl hover:bg-white/5 text-muted-foreground hover:text-primary">
+                <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl hover:bg-secondary text-muted-foreground hover:text-primary">
                     <SlidersHorizontal size={16} />
                 </Button>
             </div>
@@ -185,7 +185,7 @@ function FoodPageContent() {
               variant={i === 0 ? 'default' : 'secondary'}
               className={cn(
                 "shrink-0 snap-start h-10 px-5 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all active:scale-95",
-                i === 0 ? "shadow-lg shadow-primary/20" : "bg-white/5 border border-white/5 text-muted-foreground hover:bg-white/10"
+                i === 0 ? "shadow-lg shadow-primary/20" : "bg-secondary/50 border border-border/50 text-muted-foreground hover:bg-secondary"
               )}
             >
               <cat.icon className={cn("mr-2 h-4 w-4", i !== 0 && cat.color)} />
@@ -199,11 +199,11 @@ function FoodPageContent() {
         <section>
           <div className="mb-6 flex items-center justify-between">
             <div className="flex flex-col">
-                <h3 className="text-xl font-black uppercase tracking-tighter">Kitchens Trending</h3>
-                <p className="text-[10px] font-bold text-[#cb9090] uppercase tracking-widest opacity-60">High-demand culinary hotspots</p>
+                <h3 className="text-xl font-black uppercase tracking-tighter text-foreground">Kitchens Trending</h3>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">High-demand culinary hotspots</p>
             </div>
             <Link href="#" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline">
-              Explre All
+              Explore All
             </Link>
           </div>
           <Carousel opts={{ align: 'start', dragFree: true }} className="-mx-2">
@@ -214,26 +214,26 @@ function FoodPageContent() {
                     <Link href={`/food/${restaurant.id}`} className="p-2 block group">
                       <Card className="overflow-hidden border-none bg-transparent relative h-52 group">
                         <Image
-                            src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || ''}
+                            src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-4')!.imageUrl}
                             alt={restaurant.name}
                             fill
                             className="object-cover rounded-3xl transition-transform duration-[3000ms] group-hover:scale-110"
                             data-ai-hint="gourmet dish"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent rounded-3xl"></div>
-                        <Badge className="absolute left-4 top-4 bg-black/60 backdrop-blur-md border-white/10 text-white font-black text-[10px] uppercase tracking-widest gap-1 h-6 px-2">
+                        <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent rounded-3xl"></div>
+                        <Badge className="absolute left-4 top-4 bg-background/60 backdrop-blur-md border-border/10 text-foreground font-black text-[10px] uppercase tracking-widest gap-1 h-6 px-2">
                             <Star size={10} className="text-yellow-400 fill-current" />
                             {restaurant.rating.toFixed(1)}
                         </Badge>
                         <div className="absolute bottom-4 left-4 right-4">
-                            <h4 className="font-black text-lg text-white uppercase tracking-tighter truncate">{restaurant.name}</h4>
-                            <p className="text-[10px] text-white/70 font-bold uppercase tracking-widest truncate mt-0.5">{restaurant.slogan || restaurant.address.split(',')[0]}</p>
+                            <h4 className="font-black text-lg text-white dark:text-foreground uppercase tracking-tighter truncate">{restaurant.name}</h4>
+                            <p className="text-[10px] text-white/70 dark:text-muted-foreground font-bold uppercase tracking-widest truncate mt-0.5">{restaurant.slogan || restaurant.address.split(',')[0]}</p>
                         </div>
                       </Card>
                     </Link>
                   ) : (
                     <div className="p-2">
-                       <Card className="h-52 w-full animate-pulse bg-white/5 rounded-3xl"></Card>
+                       <Card className="h-52 w-full animate-pulse bg-secondary rounded-3xl"></Card>
                     </div>
                   )}
                 </CarouselItem>
@@ -244,8 +244,8 @@ function FoodPageContent() {
 
         <section>
           <div className="mb-6 flex flex-col">
-            <h3 className="text-xl font-black uppercase tracking-tighter">Global Roster</h3>
-            <p className="text-[10px] font-bold text-[#cb9090] uppercase tracking-widest opacity-60">Verified culinary partners nearby</p>
+            <h3 className="text-xl font-black uppercase tracking-tighter text-foreground">Global Roster</h3>
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Verified culinary partners nearby</p>
           </div>
           <div className="flex flex-col gap-4">
             {(areRestaurantsLoading ? Array.from({ length: 4 }) : sortedRestaurants)?.map((restaurant, i) => (
@@ -253,9 +253,9 @@ function FoodPageContent() {
                 <Card className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] active:scale-[0.98] shadow-sm overflow-hidden">
                  { restaurant ? (
                   <>
-                  <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-white/5">
+                  <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-border/10">
                     <Image
-                      src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || ''}
+                      src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-4')!.imageUrl}
                       alt={restaurant.name}
                       fill
                       className="object-cover transition-transform duration-700 group-hover:scale-110"
@@ -273,12 +273,12 @@ function FoodPageContent() {
                       {restaurant.slogan || restaurant.address.split(',')[0]}
                     </p>
                     <div className="mt-4 flex items-center gap-4">
-                      <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-white/60">
+                      <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
                         <Clock className="h-3 w-3 text-primary" />
                         15-25 min
                       </div>
                        {restaurant.distance && restaurant.distance !== Infinity ? (
-                          <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-white/60">
+                          <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
                                <MapPin className="h-3 w-3 text-primary" />
                                {restaurant.distance.toFixed(1)} km
                           </div>
@@ -294,11 +294,11 @@ function FoodPageContent() {
                   </>
                   ) : (
                     <div className="flex gap-5 w-full">
-                       <div className="h-24 w-24 shrink-0 rounded-2xl bg-white/5 animate-pulse"></div>
+                       <div className="h-24 w-24 shrink-0 rounded-2xl bg-secondary animate-pulse"></div>
                        <div className="flex-1 space-y-3 py-2">
-                          <div className="h-5 w-3/4 rounded-full bg-white/5 animate-pulse"></div>
-                          <div className="h-3 w-1/2 rounded-full bg-white/5 animate-pulse"></div>
-                           <div className="h-3 w-1/4 rounded-full bg-white/5 animate-pulse"></div>
+                          <div className="h-5 w-3/4 rounded-full bg-secondary animate-pulse"></div>
+                          <div className="h-3 w-1/2 rounded-full bg-secondary animate-pulse"></div>
+                           <div className="h-3 w-1/4 rounded-full bg-secondary animate-pulse"></div>
                        </div>
                     </div>
                   )

@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useCart } from '@/context/cart-context';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 type MenuItem = {
   id: string;
@@ -84,7 +85,7 @@ export default function RestaurantMenuPage() {
 
   if (!restaurant) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center p-8 bg-background-dark uppercase font-black text-muted-foreground text-center">
+      <div className="flex h-screen flex-col items-center justify-center p-8 bg-background uppercase font-black text-muted-foreground text-center">
         <p>Kitchen Protocol Not Found</p>
         <Button onClick={() => router.back()} className="mt-6 rounded-xl">Initialize Recall</Button>
       </div>
@@ -92,7 +93,7 @@ export default function RestaurantMenuPage() {
   }
 
   return (
-    <div className="bg-background-dark text-white font-display min-h-screen flex flex-col antialiased selection:bg-primary selection:text-white max-w-md mx-auto w-full border-x border-white/5 shadow-2xl pb-32 animate-in fade-in duration-1000">
+    <div className="bg-background text-foreground font-display min-h-screen flex flex-col antialiased selection:bg-primary selection:text-white max-w-md mx-auto w-full border-x border-border/50 shadow-2xl pb-32 animate-in fade-in duration-1000">
       {/* Hero Section */}
       <div className="relative w-full h-[320px] shrink-0">
         <div className="absolute inset-0 bg-cover bg-center overflow-hidden">
@@ -105,20 +106,20 @@ export default function RestaurantMenuPage() {
                 priority
             />
           }
-          <div className="absolute inset-0 bg-gradient-to-t from-background-dark via-background-dark/40 to-transparent"></div>
+          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
           <div className="absolute inset-0 bg-black/20 mix-blend-overlay"></div>
         </div>
 
         {/* Header Overlays */}
         <div className="absolute top-0 left-0 right-0 p-6 pt-12 flex items-center justify-between z-20">
-          <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-black/40 backdrop-blur-xl border border-white/10 text-white hover:bg-primary transition-all active:scale-95" onClick={() => router.back()}>
+          <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-background/40 backdrop-blur-xl border border-border/10 text-foreground hover:bg-primary hover:text-white transition-all active:scale-95" onClick={() => router.back()}>
             <ArrowLeft size={20} />
           </Button>
           <div className="flex gap-2">
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-black/40 backdrop-blur-xl border border-white/10 text-white hover:bg-primary transition-all active:scale-95">
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-background/40 backdrop-blur-xl border border-border/10 text-foreground hover:bg-primary hover:text-white transition-all active:scale-95">
               <Share size={18} />
             </Button>
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-black/40 backdrop-blur-xl border border-white/10 text-white hover:bg-primary transition-all active:scale-95">
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-background/40 backdrop-blur-xl border border-border/10 text-foreground hover:bg-primary hover:text-white transition-all active:scale-95">
               <Search size={18} />
             </Button>
           </div>
@@ -131,11 +132,11 @@ export default function RestaurantMenuPage() {
                     Culinary Partner
                 </Badge>
                 {restaurant.cuisine && (
-                    <span className="text-white/60 text-[9px] font-black uppercase tracking-widest">• {restaurant.cuisine[0]}</span>
+                    <span className="text-foreground/60 text-[9px] font-black uppercase tracking-widest">• {restaurant.cuisine[0]}</span>
                 )}
             </div>
-            <h1 className="text-4xl font-black text-white tracking-tighter leading-none uppercase drop-shadow-2xl">{restaurant.name}</h1>
-            <p className="text-[#cb9090] text-xs font-bold uppercase tracking-widest opacity-80 flex items-center gap-2">
+            <h1 className="text-4xl font-black text-foreground tracking-tighter leading-none uppercase drop-shadow-sm">{restaurant.name}</h1>
+            <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest opacity-80 flex items-center gap-2">
                 <MapPin size={12} className="text-primary" />
                 {restaurant.location || 'Douala Hub'}
             </p>
@@ -145,25 +146,25 @@ export default function RestaurantMenuPage() {
       
       {/* Dynamic Performance Bar */}
       <div className="px-6 py-6 -mt-4 relative z-20">
-        <div className="bg-card/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] p-5 shadow-2xl flex items-center justify-around">
+        <div className="bg-card/80 backdrop-blur-2xl border border-border/50 rounded-[2rem] p-5 shadow-2xl flex items-center justify-around">
           <div className="flex flex-col items-center gap-1.5">
             <div className="flex items-center gap-1.5 text-primary">
               <Star size={16} className="fill-current" />
-              <span className="text-white font-black text-xl tracking-tighter">{restaurant.rating.toFixed(1)}</span>
+              <span className="text-foreground font-black text-xl tracking-tighter">{restaurant.rating.toFixed(1)}</span>
             </div>
             <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Global Rating</p>
           </div>
-          <div className="w-px h-10 bg-white/5"></div>
+          <div className="w-px h-10 bg-border/20"></div>
           <div className="flex flex-col items-center gap-1.5">
-            <div className="flex items-center gap-1.5 text-white">
+            <div className="flex items-center gap-1.5 text-foreground">
               <Clock size={16} className="text-primary" />
-              <span className="text-white font-black text-xl tracking-tighter">25m</span>
+              <span className="text-foreground font-black text-xl tracking-tighter">25m</span>
             </div>
             <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Est. Preparation</p>
           </div>
-          <div className="w-px h-10 bg-white/5"></div>
+          <div className="w-px h-10 bg-border/20"></div>
           <div className="flex flex-col items-center gap-1.5">
-            <div className="flex items-center gap-1.5 text-white">
+            <div className="flex items-center gap-1.5 text-foreground">
               <Ship size={16} className="text-emerald-500" />
               <span className="text-emerald-500 font-black text-xl tracking-tighter">FREE</span>
             </div>
@@ -173,7 +174,7 @@ export default function RestaurantMenuPage() {
       </div>
 
       {/* Category Intelligence Strip */}
-      <div className="sticky top-0 z-30 bg-background-dark/90 backdrop-blur-xl border-b border-white/5 py-4 pl-6">
+      <div className="sticky top-0 z-30 bg-background/90 backdrop-blur-xl border-b border-border/50 py-4 pl-6">
         <div className="flex gap-3 overflow-x-auto no-scrollbar pr-6">
           {categories.map(category => (
             <Button
@@ -182,7 +183,7 @@ export default function RestaurantMenuPage() {
               onClick={() => setActiveCategory(category)}
               className={cn(
                 "h-10 shrink-0 rounded-xl px-6 text-[10px] font-black uppercase tracking-widest transition-all active:scale-95",
-                activeCategory === category ? "shadow-lg shadow-primary/20" : "bg-white/5 border border-white/5 text-muted-foreground hover:bg-white/10"
+                activeCategory === category ? "shadow-lg shadow-primary/20" : "bg-secondary/50 border border-border/50 text-muted-foreground hover:bg-secondary"
               )}
             >
               {category}
@@ -196,8 +197,8 @@ export default function RestaurantMenuPage() {
         {categories.map(category => (
             <div key={category} id={category} className="flex flex-col space-y-6">
                 <div className="flex items-center gap-3">
-                    <h3 className="text-xl font-black text-white uppercase tracking-tighter">{category}</h3>
-                    <div className="h-px flex-1 bg-white/5"></div>
+                    <h3 className="text-xl font-black text-foreground uppercase tracking-tighter">{category}</h3>
+                    <div className="h-px flex-1 bg-border/50"></div>
                 </div>
                 
                 <div className="grid grid-cols-1 gap-4">
@@ -208,7 +209,7 @@ export default function RestaurantMenuPage() {
                         <Card key={item.id} className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] active:scale-[0.99] shadow-sm overflow-hidden">
                             <div className="flex-1 min-w-0 flex flex-col justify-between py-1">
                                 <div>
-                                    <h4 className="text-base font-black text-white uppercase tracking-tighter leading-tight mb-1 group-hover:text-primary transition-colors">{item.name}</h4>
+                                    <h4 className="text-base font-black text-foreground uppercase tracking-tighter leading-tight mb-1 group-hover:text-primary transition-colors">{item.name}</h4>
                                     <p className="text-xs text-muted-foreground font-medium line-clamp-2 leading-relaxed opacity-80">{item.description}</p>
                                 </div>
                                 <div className="mt-4 flex items-center justify-between">
@@ -217,17 +218,17 @@ export default function RestaurantMenuPage() {
                                     {quantity === 0 ? (
                                         <Button 
                                             size="icon" 
-                                            className="size-10 rounded-2xl bg-white/5 hover:bg-primary border border-white/10 text-white shadow-sm transition-all active:scale-90" 
+                                            className="size-10 rounded-2xl bg-secondary/50 hover:bg-primary border border-border/50 text-foreground hover:text-white shadow-sm transition-all active:scale-90" 
                                             onClick={() => addToCart(item)}
                                         >
                                             <Plus size={18} />
                                         </Button>
                                     ) : (
-                                        <div className="flex items-center gap-1.5 bg-[#3d1c1c] rounded-2xl p-1 border border-primary/20 shadow-lg animate-in zoom-in-95 duration-300">
-                                            <button onClick={() => removeFromCart(item.id)} className="flex size-8 items-center justify-center rounded-xl bg-[#522525] hover:bg-primary text-white transition-colors cursor-pointer shadow-sm">
+                                        <div className="flex items-center gap-1.5 bg-secondary/80 rounded-2xl p-1 border border-primary/20 shadow-lg animate-in zoom-in-95 duration-300">
+                                            <button onClick={() => removeFromCart(item.id)} className="flex size-8 items-center justify-center rounded-xl bg-muted hover:bg-primary text-foreground hover:text-white transition-colors cursor-pointer shadow-sm">
                                                 <Minus size={14} />
                                             </button>
-                                            <span className="w-6 text-center font-black text-sm text-white">{quantity}</span>
+                                            <span className="w-6 text-center font-black text-sm text-foreground">{quantity}</span>
                                             <button onClick={() => addToCart(item)} className="flex size-8 items-center justify-center rounded-xl bg-primary text-white hover:bg-red-600 transition-colors cursor-pointer shadow-sm shadow-primary/30">
                                                 <Plus size={14} />
                                             </button>
@@ -237,7 +238,7 @@ export default function RestaurantMenuPage() {
                             </div>
                             
                             {itemImage && (
-                                <div className="size-28 shrink-0 rounded-2xl bg-secondary/50 border border-white/5 overflow-hidden relative shadow-inner">
+                                <div className="size-28 shrink-0 rounded-2xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
                                     <Image src={itemImage.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-700 group-hover:scale-110" />
                                     <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
                                 </div>
