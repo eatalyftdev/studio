@@ -4,7 +4,7 @@
 import React from "react";
 import Image from "next/image";
 import { Star, MapPin, ArrowRight, Utensils, Clock } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   Carousel,
   CarouselContent,

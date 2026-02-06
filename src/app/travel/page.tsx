@@ -1,6 +1,7 @@
+
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
 import Image from 'next/image';
@@ -233,7 +234,7 @@ function TravelPageContent() {
                   src={deal.image.imageUrl}
                   alt={deal.city}
                   fill
-                  className="object-cover transition-transform duration-700 group-hover:scale-110"
+                  className="object-cover transition-transform duration-[length:700ms] group-hover:scale-110"
                 />
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-background via-black/20 to-transparent"></div>
@@ -339,7 +340,7 @@ function TravelPageContent() {
              <div className="flex overflow-x-auto no-scrollbar px-4 gap-4 pb-4 snap-x">
                 {hotels.map(hotel => (
                      <div key={hotel.id} className="relative shrink-0 w-64 h-80 rounded-2xl overflow-hidden snap-center group cursor-pointer shadow-xl">
-                        {hotel.image && <Image src={hotel.image.imageUrl} alt={hotel.name} fill className="object-cover transition-transform duration-700 group-hover:scale-110" />}
+                        {hotel.image && <Image src={hotel.image.imageUrl} alt={hotel.name} fill className="object-cover transition-transform duration-[length:700ms] group-hover:scale-110" />}
                         <div className="absolute inset-0 bg-gradient-to-t from-background via-black/20 to-transparent"></div>
                         
                         <div className="absolute top-3 left-3 bg-primary/90 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/10 shadow-lg flex items-center gap-1">
@@ -481,6 +482,7 @@ function TravelPageContent() {
   );
 }
 
+const libraries: ('places')[] = ['places'];
 export default function TravelPage() {
   const { isLoaded, loadError } = useLoadScript({
     googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',

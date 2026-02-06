@@ -17,7 +17,7 @@ export function RecentActivity() {
         <div className="flex flex-col gap-4 px-1">
             <div className="h-4 w-32 bg-secondary rounded-full animate-pulse"></div>
             <div className="flex flex-col gap-3">
-                {[1, 2, 3].map(i => <div key={i} className="h-20 w-full animate-pulse rounded-2xl bg-secondary"></div>)}
+                {[1, 2, 3].map(i => <div key={i} className="h-20 w-full animate-pulse rounded-[1.5rem] bg-secondary"></div>)}
             </div>
         </div>
     )
