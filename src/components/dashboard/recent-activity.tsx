@@ -5,6 +5,7 @@ import { Pizza, Car, Truck, Sparkles, Receipt, ArrowRight, Clock } from 'lucide-
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
+import { Badge } from '../ui/badge';
 
 export function RecentActivity() {
   const { user } = useUser();

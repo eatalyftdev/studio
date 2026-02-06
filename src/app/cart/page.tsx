@@ -1,4 +1,3 @@
-
 'use client';
 
 import React from 'react';
@@ -7,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/cart-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, MoreVertical, Minus, Plus, Tag, ShoppingBag, Receipt, ArrowRight, Trash2 } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { ArrowLeft, Minus, Plus, Tag, ShoppingBag, Receipt, ArrowRight, Trash2 } from 'lucide-react';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
