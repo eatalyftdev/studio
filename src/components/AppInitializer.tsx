@@ -28,12 +28,23 @@ function PwaRedirect() {
                 return;
             }
             
-            const roles = ['agents', 'drivers', 'vendors'];
+            const roles = ['agents', 'drivers', 'vendors', 'agencies'];
             for (const role of roles) {
                 const docSnap = await getDoc(doc(firestore, role, user.uid));
                 if (docSnap.exists()) {
-                    const dashboardPath = `/${role.slice(0, -1)}/dashboard`;
+                    const prefix = role.replace('agencies', 'agency').replace('s', '');
+                    const dashboardPath = `/${prefix}/dashboard`;
                     router.replace(dashboardPath);
+                    return;
+                }
+            }
+
+            // Check users collection for role backup
+            const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
+            if (userDocSnap.exists()) {
+                const role = userDocSnap.data().role;
+                if (role === 'agency_manager') {
+                    router.replace('/agency/dashboard');
                     return;
                 }
             }

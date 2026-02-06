@@ -40,11 +40,20 @@ export default function AgencyLoginPage() {
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
     
+    // Check agencies collection for existing node
     const agencyRef = doc(firestore, 'agencies', user.uid);
     const agencySnap = await getDoc(agencyRef);
     if (agencySnap.exists()) {
-      router.replace('/admin/dashboard');
+      router.replace('/agency/dashboard');
       return;
+    }
+    
+    // Check users collection for role backup
+    const userRef = doc(firestore, 'users', user.uid);
+    const userSnap = await getDoc(userRef);
+    if (userSnap.exists() && userSnap.data().role === 'agency_manager') {
+        router.replace('/agency/dashboard');
+        return;
     }
     
     toast({ variant: 'destructive', title: 'Access Denied', description: 'Not a registered agency.' });

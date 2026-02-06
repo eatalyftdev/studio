@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -75,6 +74,23 @@ export default function LoginPage() {
     if (vendorDoc.exists()) {
         router.replace('/vendor/dashboard');
         return;
+    }
+
+    // Check for agency role
+    const agencyDoc = await getDoc(doc(firestore, 'agencies', user.uid));
+    if (agencyDoc.exists()) {
+        router.replace('/agency/dashboard');
+        return;
+    }
+    
+    // Fallback to role in users collection
+    const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
+    if (userDocSnap.exists()) {
+        const role = userDocSnap.data().role;
+        if (role === 'agency_manager') {
+            router.replace('/agency/dashboard');
+            return;
+        }
     }
     
     // Fallback to email verification check for standard users
