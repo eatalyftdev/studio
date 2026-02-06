@@ -1,54 +1,92 @@
 'use client';
 
+import React from 'react';
 import Header from '@/components/header';
 import Footer from '@/components/footer';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { Cookie, Info, Settings, MousePointer2 } from 'lucide-react';
 
 export default function CookiePolicyPage() {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-background">
       <Header />
-      <main className="flex-1 py-16 lg:py-24 bg-secondary">
-        <div className="container mx-auto max-w-4xl">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-4xl font-bold font-headline">Cookie Policy</CardTitle>
-               <p className="text-muted-foreground pt-2">Last Updated: {new Date().toLocaleDateString()}</p>
-            </CardHeader>
-            <CardContent className="space-y-6 prose prose-invert prose-p:text-muted-foreground prose-headings:text-foreground prose-strong:text-foreground">
-              <section>
-                <h2>1. What Are Cookies?</h2>
-                <p>
-                  Cookies are small text files stored on your device (computer, tablet, mobile phone) when you visit a website. They are widely used to make websites work, or work more efficiently, as well as to provide information to the owners of the site.
-                </p>
-              </section>
+      <main className="flex-1 py-32 bg-secondary/30">
+        <div className="container mx-auto max-w-4xl px-4">
+          <div className="text-center mb-12">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-black uppercase tracking-widest mb-4">
+              <Cookie size={14} /> Data Nodes
+            </div>
+            <h1 className="text-4xl md:text-6xl font-black font-headline text-foreground uppercase tracking-tighter">
+              Cookie Policy
+            </h1>
+            <p className="text-muted-foreground mt-4 font-bold uppercase text-[10px] tracking-[0.3em]">
+              Precision Personalization • Transparency Guaranteed
+            </p>
+          </div>
 
-              <section>
-                <h2>2. How We Use Cookies</h2>
-                <p>
-                  We use cookies for a variety of reasons detailed below. Unfortunately, in most cases, there are no industry-standard options for disabling cookies without completely disabling the functionality and features they add to this site.
-                  <ul>
-                    <li><strong>Account-related cookies:</strong> If you create an account with us, we will use cookies for the management of the signup process and general administration. These cookies will usually be deleted when you log out; however, in some cases, they may remain afterward to remember your site preferences.</li>
-                    <li><strong>Login-related cookies:</strong> We use cookies when you are logged in so that we can remember this fact. This prevents you from having to log in every single time you visit a new page.</li>
-                    <li><strong>Service-related cookies:</strong> This site offers ride-hailing, food delivery, and other e-commerce services, and some cookies are essential to ensure that your order is remembered between pages so that we can process it properly.</li>
-                     <li><strong>Analytics cookies:</strong> We use third-party analytics (like Google Analytics) to track and measure usage of this site so that we can continue to produce engaging content. These cookies may track things such as how long you spend on the site or pages you visit which helps us to understand how we can improve the site for you.</li>
-                  </ul>
-                </p>
-              </section>
-
-              <section>
-                <h2>3. Disabling Cookies</h2>
-                <p>
-                  You can prevent the setting of cookies by adjusting the settings on your browser (see your browser's Help for how to do this). Be aware that disabling cookies will affect the functionality of this and many other websites that you visit. Disabling cookies will usually result in also disabling certain functionality and features of this site. Therefore, it is recommended that you do not disable cookies.
-                </p>
-              </section>
+          <Card className="border-none shadow-xl rounded-[2.5rem] overflow-hidden bg-card">
+            <CardContent className="p-8 md:p-16 space-y-12 prose prose-slate max-w-none prose-headings:font-black prose-headings:uppercase prose-headings:tracking-tighter prose-p:font-medium prose-p:text-muted-foreground">
               
-               <section>
-                <h2>4. More Information</h2>
+              <section>
+                <h2 className="text-2xl text-foreground flex items-center gap-3">
+                  <span className="text-primary">01.</span> What Are Cookies?
+                </h2>
                 <p>
-                  Hopefully, that has clarified things for you. If you are still looking for more information, then you can contact us through one of our preferred contact methods mentioned on our Contact page.
+                  Cookies are small data packets stored on your device to remember login states, track session status, analyze ecosystem usage, and support personalized marketing within the Eatalyft Horizon platforms.
                 </p>
               </section>
+
+              <section>
+                <h2 className="text-2xl text-foreground flex items-center gap-3">
+                  <span className="text-primary">02.</span> Types of Nodes We Deploy
+                </h2>
+                <div className="space-y-6 mt-8">
+                    <div className="p-6 rounded-2xl bg-secondary/50 border border-border/50 flex gap-4">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><Settings size={20}/></div>
+                        <div>
+                            <h4 className="font-black text-sm uppercase m-0">Strictly Necessary</h4>
+                            <p className="text-xs mt-1 mb-0">Required for the core system to function (e.g., maintaining your EataPay wallet session or ride-matching state).</p>
+                        </div>
+                    </div>
+                    <div className="p-6 rounded-2xl bg-secondary/50 border border-border/50 flex gap-4">
+                        <div className="size-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-500 shrink-0"><Info size={20}/></div>
+                        <div>
+                            <h4 className="font-black text-sm uppercase m-0">Performance & Analytics</h4>
+                            <p className="text-xs mt-1 mb-0">Helps us monitor mission success rates and identify logistical bottlenecks in real-time.</p>
+                        </div>
+                    </div>
+                    <div className="p-6 rounded-2xl bg-secondary/50 border border-border/50 flex gap-4">
+                        <div className="size-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500 shrink-0"><MousePointer2 size={20}/></div>
+                        <div>
+                            <h4 className="font-black text-sm uppercase m-0">Advertising & Targeting</h4>
+                            <p className="text-xs mt-1 mb-0">Synchronizes with the Rewards Center to deliver relevant promo codes and ecosystem offers.</p>
+                        </div>
+                    </div>
+                </div>
+              </section>
+
+              <section>
+                <h2 className="text-2xl text-foreground flex items-center gap-3">
+                  <span className="text-primary">03.</span> Third-Party Nodes
+                </h2>
+                <p>
+                  We utilize specialized tracking from partners such as Google Analytics and advertising networks to measure product performance and user behavioral trends. You can manage or opt-out via your browser settings or our in-app privacy dashboard.
+                </p>
+              </section>
+
+              <section>
+                <h2 className="text-2xl text-foreground flex items-center gap-3">
+                  <span className="text-primary">04.</span> Your Choices
+                </h2>
+                <p>
+                  You hold full control over your digital footprint. Disabling cookies via browser settings is possible, though some high-precision services (like map routing or wallet synchronization) may degrade.
+                </p>
+              </section>
+
+              <div className="pt-12 border-t border-border/50 text-center">
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em]">Node Intelligence Support</p>
+                <p className="text-sm font-black text-primary mt-2">privacy@eatalyft.cm</p>
+              </div>
             </CardContent>
           </Card>
         </div>

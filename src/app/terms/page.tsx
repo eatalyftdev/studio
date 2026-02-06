@@ -1,77 +1,118 @@
 'use client';
 
+import React from 'react';
 import Header from '@/components/header';
 import Footer from '@/components/footer';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { ShieldAlert, Scale, Gavel } from 'lucide-react';
 
 export default function TermsOfServicePage() {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-background">
       <Header />
-      <main className="flex-1 py-16 lg:py-24 bg-secondary">
-        <div className="container mx-auto max-w-4xl">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-4xl font-bold font-headline">Terms of Service</CardTitle>
-              <p className="text-muted-foreground pt-2">Last Updated: {new Date().toLocaleDateString()}</p>
-            </CardHeader>
-            <CardContent className="space-y-6 prose prose-invert prose-p:text-muted-foreground prose-headings:text-foreground prose-strong:text-foreground">
+      <main className="flex-1 py-32 bg-secondary/30">
+        <div className="container mx-auto max-w-4xl px-4">
+          <div className="text-center mb-12">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-black uppercase tracking-widest mb-4">
+              <Scale size={14} /> Legal Framework
+            </div>
+            <h1 className="text-4xl md:text-6xl font-black font-headline text-foreground uppercase tracking-tighter">
+              Terms of Service
+            </h1>
+            <p className="text-muted-foreground mt-4 font-bold uppercase text-[10px] tracking-[0.3em]">
+              Last Updated: {new Date().toLocaleDateString()} • Version 2.0
+            </p>
+          </div>
+
+          <Card className="border-none shadow-xl rounded-[2.5rem] overflow-hidden bg-card">
+            <CardContent className="p-8 md:p-16 space-y-12 prose prose-slate max-w-none prose-headings:font-black prose-headings:uppercase prose-headings:tracking-tighter prose-p:font-medium prose-p:text-muted-foreground prose-strong:text-foreground">
+              
               <section>
-                <h2>1. Introduction</h2>
+                <h2 className="text-2xl text-foreground flex items-center gap-3">
+                  <span className="text-primary">01.</span> Acceptance of Terms
+                </h2>
                 <p>
-                  Welcome to Eatalyft Horizon ("Eatalyft", "we", "us", or "our"). These Terms of Service ("Terms") govern your use of our mobile applications, websites, and technology platform (collectively, the "Eatalyft Platform"). By using the Eatalyft Platform, you agree to these Terms.
+                  By accessing or using any EATALYFT platform, application, website, API, or service (collectively, the “Services”), you agree to be bound by these Terms of Service (“Terms”). If you do not agree, you must immediately discontinue use of the ecosystem.
                 </p>
               </section>
 
               <section>
-                <h2>2. The Eatalyft Platform</h2>
+                <h2 className="text-2xl text-foreground flex items-center gap-3">
+                  <span className="text-primary">02.</span> Services Covered
+                </h2>
                 <p>
-                  The Eatalyft Platform provides a marketplace where persons who seek transportation, food delivery, parcel delivery, and other on-demand services ("Users") can be matched with third-party providers, including drivers, restaurant partners, and handymen ("Service Providers"). You acknowledge that Eatalyft does not provide transportation, food, or other professional services directly and that all such services are provided by independent third-party contractors who are not employed by Eatalyft.
+                  These Terms apply to every vertical under the EATALYFT Horizon ecosystem, including:
+                </p>
+                <ul>
+                  <li>Ride-hailing & Premium Mobility (LyftGo, LyftGo Premium)</li>
+                  <li>Logistics, Parcel & Mail Delivery (E-send)</li>
+                  <li>Culinary & Grocery Delivery (Eatz)</li>
+                  <li>Digital Wallet & Financial Services (EataPay)</li>
+                  <li>Inter-City Travel & Bus Ticketing (Travey)</li>
+                  <li>Real Estate & Professional Services (LyftCare)</li>
+                </ul>
+              </section>
+
+              <section>
+                <h2 className="text-2xl text-foreground flex items-center gap-3">
+                  <span className="text-primary">03.</span> User Eligibility & Obligations
+                </h2>
+                <p>
+                  You must be at least 18 years old to maintain an account. You agree to provide accurate data and maintain the confidentiality of your credentials. You strictly agree NOT to:
+                </p>
+                <ul>
+                  <li>Engage in fraud, abuse, or harvest data without explicit authorization.</li>
+                  <li>Interfere with the encrypted nodes or system security.</li>
+                  <li>Circumvent platform pricing or promotional safeguards.</li>
+                </ul>
+              </section>
+
+              <section className="p-8 rounded-[2rem] bg-primary/5 border border-primary/20">
+                <h2 className="text-2xl text-primary flex items-center gap-3 mb-4">
+                  <ShieldAlert className="size-6" /> 04. Penalties, Fines & Damages
+                </h2>
+                <p className="text-foreground font-bold">
+                  In accordance with the laws applicable to EATALYFT, any user, partner, or third party found guilty of data misuse, privacy breach, platform abuse, or unauthorized access shall be liable to:
+                </p>
+                <div className="text-3xl font-black text-primary tracking-tighter my-6">
+                  ₣500,000 CFA (Minimum Fine)
+                </div>
+                <p className="text-sm">
+                  This fine is inclusive of additional compensation based on the severity of the breach, financial loss incurred by Eatalyft or its users, and all associated legal/investigative costs. Eatalyft reserves the right to pursue full criminal and civil remedies under Cameroonian and international law.
                 </p>
               </section>
 
               <section>
-                <h2>3. User Accounts</h2>
+                <h2 className="text-2xl text-foreground flex items-center gap-3">
+                  <span className="text-primary">05.</span> Payments & Settlement
+                </h2>
                 <p>
-                  You must register for and maintain an active personal user account to use most aspects of the Eatalyft Platform. You must be at least 18 years of age to obtain an account. You are responsible for all activity that occurs under your account, and you agree to maintain the security and secrecy of your account username and password at all times.
+                  Prices are displayed before confirmation. Payments include service fees, taxes, and platform commissions. EataPay wallet balances are non-transferable and subject to our internal audit protocols.
                 </p>
               </section>
 
               <section>
-                <h2>4. Payments & Wallet</h2>
+                <h2 className="text-2xl text-foreground flex items-center gap-3">
+                  <span className="text-primary">06.</span> Limitation of Liability
+                </h2>
                 <p>
-                  You understand that use of the Services may result in charges to you for the services or goods you receive ("Charges"). Eatalyft will facilitate your payment of the applicable Charges on behalf of the Service Provider as such Service Provider's limited payment collection agent. Payment of the Charges in such manner shall be considered the same as payment made directly by you to the Service Provider.
-                </p>
-                 <p>
-                  The Eatalyft Wallet allows you to store value that you can use to pay for services. All funds in your Wallet are non-refundable and cannot be exchanged for cash.
-                </p>
-              </section>
-                
-               <section>
-                <h2>5. Service-Specific Terms</h2>
-                <p>
-                  <strong>LyftGo (Ridesharing):</strong> You agree to treat drivers with respect and not to cause damage to their vehicles.
-                </p>
-                <p>
-                  <strong>Eatz (Food Delivery):</strong> Restaurant availability varies by location. Eatalyft is not responsible for food preparation or quality.
-                </p>
-                 <p>
-                  <strong>Parcel Delivery:</strong> You may not send illegal or hazardous materials. Weight and size limitations apply.
-                </p>
-              </section>
-
-
-              <section>
-                <h2>6. Limitation of Liability</h2>
-                <p>
-                  THE EATALYFT PLATFORM IS PROVIDED "AS IS" AND "AS AVAILABLE." EATALYFT DISCLAIMS ALL REPRESENTATIONS AND WARRANTIES, EXPRESS, IMPLIED, OR STATUTORY, NOT EXPRESSLY SET OUT IN THESE TERMS. IN NO EVENT SHALL EATALYFT'S TOTAL LIABILITY TO YOU IN CONNECTION WITH THE SERVICES FOR ALL DAMAGES, LOSSES, AND CAUSES OF ACTION EXCEED FIVE HUNDRED CAMEROONIAN FRANCS (₣500).
+                  To the maximum extent permitted by law, EATALYFT shall not be liable for indirect or consequential damages, loss of profits, or third-party actions beyond our reasonable control. Services are provided “as is” and “as available.”
                 </p>
               </section>
 
               <section>
-                <h2>7. Contact Us</h2>
-                <p>If you have any questions about these Terms, please contact us at support@eatalyft.cm.</p>
+                <h2 className="text-2xl text-foreground flex items-center gap-3">
+                  <span className="text-primary">07.</span> Governing Law
+                </h2>
+                <p>
+                  These Terms are governed by the laws of the Republic of Cameroon, without prejudice to mandatory international consumer protections in jurisdictions where we operate.
+                </p>
               </section>
+
+              <div className="pt-12 border-t border-border/50 text-center">
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em]">Contact Legal Node</p>
+                <p className="text-sm font-black text-primary mt-2">legal@eatalyft.cm • support@eatalyft.cm</p>
+              </div>
             </CardContent>
           </Card>
         </div>
