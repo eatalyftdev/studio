@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -6,7 +5,44 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown, Ticket, ShoppingCart, Building, Wallet, ReceiptText, Boxes, MessageSquare, LifeBuoy, FileQuestion, FileText, Sparkles, Megaphone, Tag, Coins, Plane, Handshake, Quote } from 'lucide-react';
+import { 
+    LayoutDashboard, 
+    Users, 
+    Car, 
+    Utensils, 
+    Package, 
+    Truck, 
+    DollarSign, 
+    Settings, 
+    Shield, 
+    Power, 
+    User as UserIcon, 
+    Send, 
+    Search, 
+    Bell, 
+    Moon, 
+    Sun, 
+    ChevronDown, 
+    Ticket, 
+    ShoppingCart, 
+    Building, 
+    Wallet, 
+    ReceiptText, 
+    Boxes, 
+    MessageSquare, 
+    LifeBuoy, 
+    FileQuestion, 
+    FileText, 
+    Sparkles, 
+    Megaphone, 
+    Tag, 
+    Coins, 
+    Plane, 
+    Handshake, 
+    Quote,
+    UserPlus,
+    Receipt
+} from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
