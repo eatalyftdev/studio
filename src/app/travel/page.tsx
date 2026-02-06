@@ -30,6 +30,7 @@ import {
   ChevronRight,
   ArrowLeft,
   Share,
+  Car,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';

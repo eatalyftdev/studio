@@ -39,7 +39,7 @@ export function RecentActivity() {
   }
   
   return (
-    <section className="animate-in fade-in slide-in-from-bottom-2 duration-[length:700ms]">
+    <section className="animate-in fade-in slide-in-from-bottom-2 duration-700">
       <div className="flex items-center justify-between mb-6 px-1">
         <h3 className="text-foreground text-xl font-black uppercase tracking-tighter">Audit Trail</h3>
         <Link href="/profile/history" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] flex items-center gap-1.5 group">

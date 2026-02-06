@@ -92,7 +92,7 @@ export default function RestaurantsSection() {
               return (
                 <CarouselItem key={restaurant.id} className="pl-4 md:basis-1/2 lg:basis-1/3">
                   <Link href={`/food/${restaurant.id}`} className="block h-full">
-                    <Card className="h-full overflow-hidden group/card bg-card border-border/50 hover:border-primary/30 rounded-[2.5rem] transition-all duration-[length:700ms] shadow-sm hover:shadow-2xl active:scale-[0.98]">
+                    <Card className="h-full overflow-hidden group/card bg-card border-border/50 hover:border-primary/30 rounded-[2.5rem] transition-all duration-700 shadow-sm hover:shadow-2xl active:scale-[0.98]">
                       <div className="p-3 pb-0">
                         <div className="relative h-64 w-full overflow-hidden rounded-[2rem]">
                           {image && (
@@ -100,7 +100,7 @@ export default function RestaurantsSection() {
                               src={image.imageUrl}
                               alt={restaurant.name}
                               fill
-                              className="object-cover transition-transform duration-[length:700ms] group-hover/card:scale-110"
+                              className="object-cover transition-transform duration-700 group-hover/card:scale-110"
                               data-ai-hint={image.imageHint}
                             />
                           )}
@@ -151,7 +151,7 @@ export default function RestaurantsSection() {
             })}
           </CarouselContent>
           
-          <div className="absolute top-1/2 -left-4 -right-4 flex justify-between pointer-events-none opacity-0 group-hover/carousel:opacity-100 transition-opacity duration-[length:700ms]">
+          <div className="absolute top-1/2 -left-4 -right-4 flex justify-between pointer-events-none opacity-0 group-hover/carousel:opacity-100 transition-opacity duration-700">
             <CarouselPrevious className="pointer-events-auto h-12 w-12 bg-white/90 dark:bg-black/60 backdrop-blur-md shadow-xl border-none left-0" />
             <CarouselNext className="pointer-events-auto h-12 w-12 bg-white/90 dark:bg-black/60 backdrop-blur-md shadow-xl border-none right-0" />
           </div>
