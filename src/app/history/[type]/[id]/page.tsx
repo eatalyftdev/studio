@@ -7,12 +7,14 @@ import { doc, getDoc, collectionGroup, query, where, getDocs } from 'firebase/fi
 import LoadingSpinner from '@/components/loading-spinner';
 import InvoiceView, { type InvoiceData, type InvoiceItem } from '@/components/invoice-view';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, History } from 'lucide-react';
+import { History } from 'lucide-react';
+import { useAdmin } from '@/hooks/use-admin';
 
 export default function MissionDetailPage() {
     const params = useParams();
     const router = useRouter();
     const { user, isUserLoading } = useUser();
+    const { isAdmin, isLoading: isAdminLoading } = useAdmin();
     const firestore = useFirestore();
     
     const [invoiceData, setInvoiceData] = useState<InvoiceData | null>(null);
@@ -23,7 +25,7 @@ export default function MissionDetailPage() {
     const id = params.id as string;
 
     useEffect(() => {
-        if (!user || !firestore || !id || !type) return;
+        if (!user || !firestore || !id || !type || isAdminLoading) return;
 
         const fetchData = async () => {
             setIsLoading(true);
@@ -31,6 +33,7 @@ export default function MissionDetailPage() {
                 let data: any = null;
                 let normalizedType: InvoiceData['type'] = 'Ride';
 
+                // Fetching logic based on type
                 if (type === 'ride') {
                     const rideSnap = await getDoc(doc(firestore, 'rides', id));
                     if (rideSnap.exists()) data = rideSnap.data();
@@ -54,11 +57,32 @@ export default function MissionDetailPage() {
                     normalizedType = 'Support';
                 } else if (type === 'transaction') {
                     const txSnap = await getDoc(doc(firestore, 'users', user.uid, 'transactions', id));
-                    if (txSnap.exists()) data = txSnap.data();
+                    if (txSnap.exists()) {
+                        data = txSnap.data();
+                    } else if (isAdmin) {
+                        const q = query(collectionGroup(firestore, 'transactions'), where('id', '==', id));
+                        const groupSnap = await getDocs(q);
+                        if (!groupSnap.empty) data = groupSnap.docs[0].data();
+                    }
                     normalizedType = 'Transaction';
                 }
 
                 if (!data) throw new Error("Mission record not found in the cluster.");
+
+                // Security check
+                if (!isAdmin && data.userId && data.userId !== user.uid) {
+                    throw new Error("Access denied to this mission ledger.");
+                }
+
+                // Enrichment: Fetch customer profile if not provided in the data
+                if (data.userId && (!data.customerName || !data.userEmail)) {
+                    const userSnap = await getDoc(doc(firestore, 'users', data.userId));
+                    if (userSnap.exists()) {
+                        const u = userSnap.data();
+                        data.customerName = `${u.firstName} ${u.lastName}`;
+                        data.userEmail = u.email;
+                    }
+                }
 
                 const items: InvoiceItem[] = [];
                 if (data.items && Array.isArray(data.items)) {
@@ -92,8 +116,8 @@ export default function MissionDetailPage() {
                     status: data.status || 'Verified',
                     type: normalizedType,
                     customer: {
-                        name: user.displayName || 'Eatalyft User',
-                        email: user.email || '',
+                        name: data.customerName || 'Eatalyft User',
+                        email: data.userEmail || '',
                         address: data.pickupLocation || data.pickupAddress || data.deliveryAddress || 'Verified Node'
                     },
                     provider: {
@@ -117,9 +141,9 @@ export default function MissionDetailPage() {
         };
 
         fetchData();
-    }, [user, firestore, id, type, router]);
+    }, [user, firestore, id, type, isAdmin, isAdminLoading]);
 
-    if (isUserLoading || isLoading) return <LoadingSpinner />;
+    if (isUserLoading || isLoading || isAdminLoading) return <LoadingSpinner />;
     
     if (error || !invoiceData) {
         return (
