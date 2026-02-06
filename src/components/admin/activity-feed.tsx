@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo } from 'react';
@@ -12,7 +13,7 @@ import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, collectionGroup, query, orderBy, limit } from 'firebase/firestore';
 import LoadingSpinner from '../loading-spinner';
 
-type ActivityItem = {
+export type ActivityItem = {
     id: string;
     type: 'ride' | 'parcel' | 'food' | 'signup' | 'transaction';
     title: string;

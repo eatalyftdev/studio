@@ -18,6 +18,14 @@
       ]
     },
     {
+      "collectionGroup": "travel_deals",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "isActive", "order": "ASCENDING" },
+        { "fieldPath": "order", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "rides",
       "queryScope": "COLLECTION_GROUP",
       "fields": [

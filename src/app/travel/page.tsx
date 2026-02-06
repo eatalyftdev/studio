@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -503,7 +504,7 @@ function TravelPageContent() {
                         <BedDouble className="text-muted-foreground group-hover:text-white size-5" />
                     </div>
                     <div className="ml-4 flex-1 min-w-0">
-                        <h4 className="text-sm font-black uppercase tracking-tight truncate">{hotels[0]?.title || 'Burj Al Arab'}</h4>
+                        <h4 className="text-sm font-black uppercase tracking-tight truncate">Emirates Hub</h4>
                         <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Dubai • Nov 12 - Nov 15</p>
                     </div>
                     <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:text-primary transition-all" />
