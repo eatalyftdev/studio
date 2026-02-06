@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -6,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import BottomNav from '@/components/bottom-nav';
 import { useFirestore } from '@/firebase/provider';
 import { useMemoFirebase } from '@/firebase/provider';
-import { collection, query, limit } from 'firebase/firestore';
+import { collection, query, limit, where } from 'firebase/firestore';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import {
@@ -54,6 +53,8 @@ type Restaurant = {
     longitude: number;
   };
   distance?: number;
+  photoUrl?: string;
+  status?: string;
 };
 
 const categories = [
@@ -96,25 +97,25 @@ function FoodPageContent() {
     }
   }, [location]);
 
-  const restaurantsQuery = useMemoFirebase(() => {
+  const vendorsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'restaurants'));
+    return query(collection(firestore, 'vendors'));
   }, [firestore]);
 
   const trendingQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'restaurants'), limit(5));
+    return query(collection(firestore, 'vendors'), limit(5));
   }, [firestore]);
 
-  const { data: restaurants, isLoading: areRestaurantsLoading } =
-    useCollection<Restaurant>(restaurantsQuery);
-  const { data: trendingRestaurants, isLoading: areTrendingLoading } =
+  const { data: vendors, isLoading: areVendorsLoading } =
+    useCollection<Restaurant>(vendorsQuery);
+  const { data: trendingVendors, isLoading: areTrendingLoading } =
     useCollection<Restaurant>(trendingQuery);
     
   const sortedRestaurants = useMemo(() => {
-    if (!restaurants || !location) return (restaurants || []).filter(r => r.id !== '_init');
+    if (!vendors || !location) return (vendors || []).filter(r => r.id !== '_init');
     
-    const restaurantsWithDistance = restaurants.filter(r => r.id !== '_init').map(r => {
+    const restaurantsWithDistance = vendors.filter(r => r.id !== '_init').map(r => {
         if (r.location?.latitude && r.location?.longitude) {
             const distance = haversineDistance(location, r.location);
             return { ...r, distance };
@@ -122,9 +123,9 @@ function FoodPageContent() {
         return { ...r, distance: Infinity };
     });
 
-    return restaurantsWithDistance.sort((a, b) => a.distance - b.distance);
+    return restaurantsWithDistance.sort((a, b) => (a.distance || Infinity) - (b.distance || Infinity));
 
-  }, [restaurants, location]);
+  }, [vendors, location]);
 
   if (isUserLoading || !user) {
     return <LoadingSpinner />;
@@ -212,21 +213,19 @@ function FoodPageContent() {
           </div>
           <Carousel opts={{ align: 'start', dragFree: true }} className="-mx-2">
             <CarouselContent>
-              {(areTrendingLoading ? Array.from({ length: 3 }) : trendingRestaurants?.filter(r => r.id !== '_init'))?.map((restaurant, i) => (
+              {(areTrendingLoading ? Array.from({ length: 3 }) : trendingVendors?.filter(r => r.id !== '_init'))?.map((restaurant, i) => (
                 <CarouselItem key={restaurant?.id || i} className="basis-[85%] md:basis-1/2">
                   {restaurant ? (
                     <Link href={`/food/${restaurant.id}`} className="p-2 block group">
                       <Card className="overflow-hidden border-none bg-card relative h-60 rounded-[2.5rem] group shadow-xl hover:shadow-2xl transition-all duration-700">
                         <div className="absolute inset-0 bg-gradient-to-br from-[#1c2434] to-black opacity-40 z-10"></div>
-                        {PlaceHolderImages.find((img) => img.id === restaurant.id) && (
-                            <Image
-                                src={PlaceHolderImages.find((img) => img.id === restaurant.id)!.imageUrl}
-                                alt={restaurant.name}
-                                fill
-                                className="object-cover transition-transform duration-700 group-hover:scale-110"
-                                data-ai-hint="gourmet food"
-                            />
-                        )}
+                        <Image
+                            src={restaurant.photoUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl}
+                            alt={restaurant.name}
+                            fill
+                            className="object-cover transition-transform duration-700 group-hover:scale-110"
+                            data-ai-hint="gourmet food"
+                        />
                         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent z-20"></div>
                         
                         <div className="absolute top-5 left-5 z-30">
@@ -238,7 +237,7 @@ function FoodPageContent() {
                         <div className="absolute top-5 right-5 z-30">
                             <div className="bg-black/60 backdrop-blur-md border border-white/10 px-2.5 py-1 rounded-xl shadow-lg flex items-center gap-1.5">
                                 <Star className="size-3 text-yellow-400 fill-current" />
-                                <span className="font-black text-white text-[10px] uppercase tracking-tighter">{restaurant.rating.toFixed(1)}</span>
+                                <span className="font-black text-white text-[10px] uppercase tracking-tighter">{restaurant.rating?.toFixed(1) || '4.8'}</span>
                             </div>
                         </div>
 
@@ -246,7 +245,7 @@ function FoodPageContent() {
                             <h4 className="font-black text-xl text-white uppercase tracking-tighter leading-none mb-2">
                               {restaurant.name}
                             </h4>
-                            <p className="text-[10px] text-white/70 font-bold uppercase tracking-widest truncate opacity-80">{restaurant.slogan || restaurant.address.split(',')[0]}</p>
+                            <p className="text-[10px] text-white/70 font-bold uppercase tracking-widest truncate opacity-80">{restaurant.slogan || restaurant.address?.split(',')[0]}</p>
                             <div className="flex items-center gap-4 mt-4">
                                 <div className="flex items-center gap-1.5 text-white/90 text-[9px] font-black uppercase tracking-widest">
                                     <Clock className="size-3 text-primary" />
@@ -277,14 +276,14 @@ function FoodPageContent() {
             <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified culinary partners nearby</p>
           </div>
           <div className="flex flex-col gap-4">
-            {(areRestaurantsLoading ? Array.from({ length: 4 }) : sortedRestaurants)?.map((restaurant, i) => (
+            {(areVendorsLoading ? Array.from({ length: 4 }) : sortedRestaurants)?.map((restaurant, i) => (
                <Link key={restaurant?.id || i} href={restaurant ? `/food/${restaurant.id}` : '#'}>
                 <Card className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[2rem] active:scale-[0.98] shadow-sm overflow-hidden">
                  { restaurant ? (
                   <>
                   <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-border/10 shadow-inner">
                     <Image
-                      src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-4')!.imageUrl}
+                      src={restaurant.photoUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl}
                       alt={restaurant.name}
                       fill
                       className="object-cover transition-transform duration-700 group-hover:scale-110"
@@ -296,11 +295,11 @@ function FoodPageContent() {
                       <h4 className="font-black text-sm uppercase tracking-tighter truncate pr-2 group-hover:text-primary transition-colors">{restaurant.name}</h4>
                       <div className="flex items-center gap-1 bg-secondary/50 px-2 py-0.5 rounded-lg border border-border/50">
                         <Star size={10} className="text-yellow-400 fill-current" />
-                        <span className="font-black text-[9px]">{restaurant.rating.toFixed(1)}</span>
+                        <span className="font-black text-[9px]">{restaurant.rating?.toFixed(1) || '4.8'}</span>
                       </div>
                     </div>
                     <p className="mt-1 text-[10px] text-muted-foreground font-bold uppercase tracking-widest truncate opacity-60">
-                      {restaurant.slogan || restaurant.address.split(',')[0]}
+                      {restaurant.slogan || restaurant.address?.split(',')[0]}
                     </p>
                     <div className="mt-4 flex items-center gap-4">
                       <div className="flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-muted-foreground">

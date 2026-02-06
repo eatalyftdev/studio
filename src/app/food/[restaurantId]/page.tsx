@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useDoc } from '@/firebase';
@@ -29,11 +28,12 @@ type MenuItem = {
 type Restaurant = {
   id: string;
   name: string;
-  location: string;
+  address: string;
   rating: number;
   menuItems: MenuItem[];
   cuisine: string[];
   slogan?: string;
+  photoUrl?: string;
 };
 
 export default function RestaurantMenuPage() {
@@ -46,13 +46,12 @@ export default function RestaurantMenuPage() {
   const { cart, addToCart, removeFromCart, getCartItemQuantity, cartCount, cartTotal } = useCart();
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
-  const restaurantRef = useMemoFirebase(() => {
+  const vendorRef = useMemoFirebase(() => {
     if (!firestore || !restaurantId) return null;
-    return doc(firestore, 'restaurants', restaurantId);
+    return doc(firestore, 'vendors', restaurantId);
   }, [firestore, restaurantId]);
 
-  const { data: restaurant, isLoading: isRestaurantLoading } = useDoc<Restaurant>(restaurantRef);
-  const restaurantImage = PlaceHolderImages.find((img) => img.id === restaurantId) || PlaceHolderImages.find(img => img.id === 'restaurant-4');
+  const { data: restaurant, isLoading: isRestaurantLoading } = useDoc<Restaurant>(vendorRef);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -100,15 +99,13 @@ export default function RestaurantMenuPage() {
       {/* Hero Section */}
       <div className="relative w-full h-[320px] shrink-0 group">
         <div className="absolute inset-0 bg-cover bg-center overflow-hidden">
-          {restaurantImage &&
-            <Image 
-                src={restaurantImage.imageUrl} 
-                alt={restaurant.name} 
-                fill 
-                className="object-cover transition-transform duration-[3000ms] scale-110 group-hover:scale-100" 
-                priority
-            />
-          }
+          <Image 
+              src={restaurant.photoUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl} 
+              alt={restaurant.name} 
+              fill 
+              className="object-cover transition-transform duration-[3000ms] scale-110 group-hover:scale-100" 
+              priority
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
           <div className="absolute inset-0 bg-black/20 mix-blend-overlay"></div>
         </div>
@@ -134,14 +131,14 @@ export default function RestaurantMenuPage() {
                 <Badge className="bg-primary text-white font-black text-[9px] px-2 py-0.5 uppercase tracking-widest border-none shadow-lg">
                     Culinary Partner
                 </Badge>
-                {restaurant.cuisine && (
+                {restaurant.cuisine && restaurant.cuisine.length > 0 && (
                     <span className="text-foreground/60 text-[9px] font-black uppercase tracking-widest">• {restaurant.cuisine[0]}</span>
                 )}
             </div>
             <h1 className="text-4xl font-black text-foreground tracking-tighter leading-none uppercase drop-shadow-sm">{restaurant.name}</h1>
             <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest opacity-80 flex items-center gap-2">
                 <MapPin size={12} className="text-primary" />
-                {restaurant.location || 'Douala Hub'}
+                {restaurant.address || 'Douala Hub'}
             </p>
           </div>
         </div>
@@ -153,7 +150,7 @@ export default function RestaurantMenuPage() {
           <div className="flex flex-col items-center gap-1.5">
             <div className="flex items-center gap-1.5 text-primary">
               <Star size={16} className="fill-current" />
-              <span className="text-foreground font-black text-xl tracking-tighter">{restaurant.rating.toFixed(1)}</span>
+              <span className="text-foreground font-black text-xl tracking-tighter">{restaurant.rating?.toFixed(1) || '4.8'}</span>
             </div>
             <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Global Rating</p>
           </div>
@@ -240,12 +237,10 @@ export default function RestaurantMenuPage() {
                                 </div>
                             </div>
                             
-                            {itemImage && (
-                                <div className="size-28 shrink-0 rounded-2xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
-                                    <Image src={itemImage.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-[3000ms] group-hover:scale-110" />
-                                    <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
-                                </div>
-                            )}
+                            <div className="size-28 shrink-0 rounded-2xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
+                                <Image src={item.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-[3000ms] group-hover:scale-110" />
+                                <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
+                            </div>
                             
                             <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                         </Card>

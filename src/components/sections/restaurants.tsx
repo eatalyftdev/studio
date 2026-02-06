@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
-import { collection, query } from "firebase/firestore";
+import { collection, query, where } from "firebase/firestore";
 import { useGeolocation } from "@/hooks/use-geolocation";
 import { haversineDistance } from "@/lib/utils";
 import Link from "next/link";
@@ -32,31 +32,33 @@ type Restaurant = {
     latitude: number;
     longitude: number;
   };
+  photoUrl?: string;
+  status?: string;
 };
 
 export default function RestaurantsSection() {
     const { location: userLocation } = useGeolocation();
     const firestore = useFirestore();
 
-    const restaurantsQuery = useMemoFirebase(() => {
+    const vendorsQuery = useMemoFirebase(() => {
       if (!firestore) return null;
-      return query(collection(firestore, 'restaurants'));
+      return query(collection(firestore, 'vendors'));
     }, [firestore]);
 
-    const { data: restaurants, isLoading } = useCollection<Restaurant>(restaurantsQuery);
+    const { data: vendors, isLoading } = useCollection<Restaurant>(vendorsQuery);
 
     const nearbyRestaurants = React.useMemo(() => {
-        if (!restaurants) return [];
-        const valid = restaurants.filter(r => r.id !== '_init');
+        if (!vendors) return [];
+        const valid = vendors.filter(r => r.id !== '_init');
         if (userLocation) {
             return valid.filter(restaurant => {
                 if (!restaurant.location?.latitude || !restaurant.location?.longitude) return true;
                 const distance = haversineDistance(userLocation, restaurant.location);
-                return distance <= 25; 
+                return distance <= 50; 
             });
         }
         return valid;
-    }, [restaurants, userLocation]);
+    }, [vendors, userLocation]);
 
   return (
     <section id="restaurants" className="py-24 bg-background overflow-hidden">
@@ -88,27 +90,24 @@ export default function RestaurantsSection() {
                     <Card className="h-96 animate-pulse bg-secondary/50 rounded-[2.5rem] border-none"/>
                 </CarouselItem>
              )) : nearbyRestaurants.map((restaurant) => {
-              const image = PlaceHolderImages.find((img) => img.id === restaurant.id) || PlaceHolderImages.find(img => img.id === 'restaurant-4');
+              const image = restaurant.photoUrl || PlaceHolderImages.find((img) => img.id === 'restaurant-1')!.imageUrl;
               return (
                 <CarouselItem key={restaurant.id} className="pl-4 md:basis-1/2 lg:basis-1/3">
                   <Link href={`/food/${restaurant.id}`} className="block h-full">
                     <Card className="h-full overflow-hidden group/card bg-card border-border/50 hover:border-primary/30 rounded-[2.5rem] transition-all duration-700 shadow-sm hover:shadow-2xl active:scale-[0.98]">
                       <div className="p-3 pb-0">
                         <div className="relative h-64 w-full overflow-hidden rounded-[2rem]">
-                          {image && (
-                            <Image
-                              src={image.imageUrl}
-                              alt={restaurant.name}
-                              fill
-                              className="object-cover transition-transform duration-700 group-hover/card:scale-110"
-                              data-ai-hint={image.imageHint}
-                            />
-                          )}
+                          <Image
+                            src={image}
+                            alt={restaurant.name}
+                            fill
+                            className="object-cover transition-transform duration-700 group-hover/card:scale-110"
+                          />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
                           
                           <div className="absolute top-4 left-4 flex items-center gap-1.5 bg-black/60 backdrop-blur-md border border-white/10 px-2.5 py-1 rounded-xl shadow-lg">
                             <Star className="size-3 text-yellow-400 fill-current" />
-                            <span className="font-black text-white text-[10px] uppercase tracking-tighter">{restaurant.rating.toFixed(1)}</span>
+                            <span className="font-black text-white text-[10px] uppercase tracking-tighter">{restaurant.rating?.toFixed(1) || '4.8'}</span>
                           </div>
 
                            {restaurant.discount && (
@@ -137,7 +136,7 @@ export default function RestaurantsSection() {
                         <div className="mt-6 pt-6 border-t border-border/50 flex items-center justify-between">
                             <div className="flex items-center gap-2 text-muted-foreground">
                                 <MapPin size={14} className="text-primary" />
-                                <span className="text-[10px] font-bold uppercase tracking-widest truncate max-w-[120px]">{restaurant.address.split(',')[0]}</span>
+                                <span className="text-[10px] font-bold uppercase tracking-widest truncate max-w-[120px]">{restaurant.address?.split(',')[0]}</span>
                             </div>
                             <Button size="icon" variant="secondary" className="size-10 rounded-xl group-hover/card:bg-primary group-hover/card:text-white transition-all">
                                 <ArrowRight size={18} />

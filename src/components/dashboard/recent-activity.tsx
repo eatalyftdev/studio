@@ -2,7 +2,7 @@
 import { useUser } from '@/firebase';
 import { useUserNotifications, type UserNotificationItem } from '@/hooks/use-user-notifications';
 import { Pizza, Car, Truck, Sparkles, Receipt, ArrowRight, Clock } from 'lucide-react';
-import Link from 'next/link';
+import Link from 'link';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
