@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -55,11 +56,20 @@ service cloud.firestore {
       // Allow updates if the user is the owner and they aren't changing their role
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
       allow delete: if isOwner(userId) || isAdmin();
+      
+      match /transactions/{transactionId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId);
+      }
     }
     
     match /support_tickets/{ticketId} {
+      // Allow creation if the userId field matches the auth uid
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow get, update, list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Allow listing and getting if the user is the owner or an admin
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       
       match /replies/{replyId} {
         allow read, create: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin());
@@ -89,11 +99,22 @@ service cloud.firestore {
     
     match /vendors/{vendorId} {
        allow get: if true;
-       allow create, update: if (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin();
+       allow create, update: if (isSignedIn() && request.resource.data.ownerId == request.auth.uid) || isAdmin();
        
+       match /food_orders/{orderId} {
+         allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+         allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwner(vendorId) || isAgent() || isAdmin());
+         allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwner(vendorId) || isAgent() || isAdmin());
+       }
+
        match /{subcollection}/{docId=**} {
          allow read, write: if (isSignedIn() && get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId == request.auth.uid) || isAdmin();
        }
+    }
+    
+    // Collection group rule for food orders to support unified history
+    match /{path=**}/food_orders/{orderId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
     }
     
     match /restaurants/{restaurantId} {
@@ -105,43 +126,22 @@ service cloud.firestore {
     }
     
     match /parcels/{parcelId} {
-      allow get: if true;
-
-      allow list: if isSignedIn()
-        && (isAgent() || isOwner(resource.data.userId) || isAdmin());
-
-      allow create: if isSignedIn()
-        && request.resource.data.userId == request.auth.uid;
-
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAgent() || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAgent() || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update: if isAdmin() 
-        || (
-          isAgent()
-          && resource.data.status == 'requested'
-          && resource.data.agentId == null
-          && request.resource.data.agentId == request.auth.uid
-        )
+        || (isAgent() && resource.data.status == 'requested' && request.resource.data.agentId == request.auth.uid)
         || (isOwner(resource.data.userId) || isOwner(resource.data.agentId));
     }
     
     match /rides/{rideId} {
       allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.driverId) || isAdmin());
-
-      allow list: if isSignedIn()
-        && (isDriver() || isOwner(resource.data.userId) || isAdmin());
-
+      allow list: if isSignedIn() && (isOwner(resource.data.userId) || isDriver() || isAdmin());
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-
       allow update: if (
         isAdmin() ||
-        (
-          isDriver()
-          && resource.data.status == 'searching'
-          && resource.data.driverId == null
-          && request.resource.data.driverId == request.auth.uid
-        ) ||
-        (
-          isOwner(resource.data.userId) || isOwner(resource.data.driverId)
-        )
+        (isDriver() && resource.data.status == 'searching' && request.resource.data.driverId == request.auth.uid) ||
+        (isOwner(resource.data.userId) || isOwner(resource.data.driverId))
       );
     }
 
@@ -166,7 +166,6 @@ service cloud.firestore {
        SYSTEM & ADMIN RULES
     ===================================================== */
     
-    // Allow public read for maintenance and seo settings so app can initialize
     match /system/settings/maintenance/main {
       allow get: if true;
     }
@@ -175,16 +174,21 @@ service cloud.firestore {
       allow get: if true;
     }
 
-    // Admins can read/write their own document in the /admins collection
     match /admins/{adminId} {
       allow read, write: if isOwner(adminId) || isAdmin();
     }
 
-    // Admins have full access to system-level settings and data
     match /system/{path=**} {
       allow read, write: if isAdmin();
     }
 
+    match /promo_codes/{promoId} {
+      allow read: if true;
+    }
+
+    match /promo_usage/{usageId} {
+      allow read, write: if isSignedIn();
+    }
 
     /* =====================================================
        DENY ALL ELSE (Fallback)

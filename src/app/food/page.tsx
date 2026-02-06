@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -82,9 +83,14 @@ function FoodPageContent() {
   useEffect(() => {
     if (location && window.google) {
       const geocoder = new window.google.maps.Geocoder();
-      geocoder.geocode({ location }, (results, status) => {
+      geocoder.geocode({ location: { lat: location.latitude, lng: location.longitude } }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
-          setAddress(results[0].formatted_address.split(',')[0]);
+          const cityComponent = results[0].address_components.find(c => 
+            c.types.includes('locality') || 
+            c.types.includes('sublocality') || 
+            c.types.includes('neighborhood')
+          );
+          setAddress(cityComponent?.long_name || results[0].formatted_address.split(',')[0]);
         } else {
           setAddress('Cameroon Hub');
         }
@@ -170,7 +176,7 @@ function FoodPageContent() {
                 placeholder="Search cravings, dishes..."
             />
             <div className="absolute inset-y-0 right-0 flex items-center pr-2">
-                <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl hover:bg-secondary text-muted-foreground hover:text-primary">
+                <Button variant="ghost" size="icon" className="h-9 rounded-xl hover:bg-secondary text-muted-foreground hover:text-primary">
                     <SlidersHorizontal size={16} />
                 </Button>
             </div>
