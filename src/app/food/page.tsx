@@ -43,6 +43,8 @@ import { haversineDistance } from '@/lib/utils';
 import { useCart } from '@/context/cart-context';
 import { cn } from '@/lib/utils';
 
+const libraries: ('places')[] = ['places'];
+
 type Restaurant = {
   id: string;
   name: string;
@@ -67,8 +69,6 @@ type MenuItem = {
     category: string;
     vendorId: string;
 };
-
-const libraries: ('places')[] = ['places'];
 
 const categories = [
   { label: 'Trending', icon: Flame, color: 'text-orange-500', bg: 'bg-orange-500/10' },
@@ -110,13 +110,11 @@ function FoodPageContent() {
     }
   }, [location]);
 
-  // Fetch Vendors
   const vendorsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'vendors'));
   }, [firestore]);
 
-  // Fetch Global Trending Items from root collection
   const trendingItemsQuery = useMemoFirebase(() => {
       if (!firestore) return null;
       return query(collection(firestore, 'menu'), limit(8));

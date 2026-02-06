@@ -43,7 +43,9 @@ import {
     UserPlus,
     Receipt,
     ChefHat,
-    History
+    History,
+    Activity,
+    Navigation
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
@@ -103,6 +105,8 @@ const AdminSidebar = () => {
         group: 'Finance & Core',
         items: [
           { href: '/admin/management/transactions', label: 'Transactions', icon: ReceiptText },
+          { href: '/admin/settings/rides', label: 'Ride Config', icon: Navigation },
+          { href: '/admin/settings/parcels', label: 'Logistics Config', icon: Package },
           { href: '/admin/settings/payments', label: 'Payment Config', icon: Wallet },
           { href: '/admin/settings/third-party', label: 'Third Party', icon: Boxes },
           { href: '/admin/settings/seo', label: 'SEO Config', icon: Shield },

@@ -25,38 +25,45 @@ export function getHaversineDistanceMeters(
   return R * c;
 }
 
+export interface RideTierConfig {
+    id: string;
+    name: string;
+    baseFare: number;
+    baseKm: number;
+    perKmCost: number;
+    perMinCost: number;
+    minFare: number;
+}
+
 export function calculateRideFare({
   distanceMeters,
   durationMinutes,
+  config,
   options,
 }: {
   distanceMeters: number;
   durationMinutes: number;
+  config?: RideTierConfig;
   options?: {
-    baseFare?: number;
-    baseKm?: number;
-    perKm?: number;
-    perMin?: number;
-    minFare?: number;
     surge?: number;
   };
 }): number {
-  const cfg = {
+  const cfg = config || {
     baseFare: 1000, 
     baseKm: 3,
-    perKm: 200, 
-    perMin: 15,
+    perKmCost: 200, 
+    perMinCost: 15,
     minFare: 600,
-    surge: 1.0,
-    ...options,
   };
+
+  const surge = options?.surge || 1.0;
 
   const distanceKm = Math.max(0, distanceMeters / 1000);
   const extraKm = Math.max(0, distanceKm - cfg.baseKm);
-  const distanceCost = extraKm * cfg.perKm;
-  const timeCost = durationMinutes * cfg.perMin;
+  const distanceCost = extraKm * cfg.perKmCost;
+  const timeCost = durationMinutes * cfg.perMinCost;
   let fare = cfg.baseFare + distanceCost + timeCost;
   fare = Math.max(fare, cfg.minFare);
-  fare = Math.round(fare * cfg.surge);
+  fare = Math.round(fare * surge);
   return Math.max(0, Math.round(fare));
 }
