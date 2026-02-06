@@ -42,7 +42,8 @@ import {
     Handshake, 
     Quote,
     UserPlus,
-    Receipt
+    Receipt,
+    ChefHat
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
@@ -66,10 +67,11 @@ const AdminSidebar = () => {
         group: 'Fleet & Commerce',
         items: [
           { href: '/admin/management/users', label: 'Users', icon: Users },
-          { href: '/admin/management/drivers', label: 'Drivers', icon: Car },
-          { href: '/admin/management/rides', label: 'Rides', icon: Car },
-          { href: '/admin/management/food-orders', label: 'Food Orders', icon: ShoppingCart },
+          { href: '/admin/management/drivers', label: 'Pilots', icon: Car },
+          { href: '/admin/management/rides', label: 'Mobility Log', icon: History },
           { href: '/admin/management/vendors', label: 'Vendors', icon: Utensils },
+          { href: '/admin/management/menu', label: 'Menu Assets', icon: ChefHat },
+          { href: '/admin/management/food-orders', label: 'Food Orders', icon: ShoppingCart },
           { href: '/admin/management/agencies', label: 'Agencies', icon: Building },
           { href: '/admin/management/delivery-agents', label: 'Agents', icon: Truck },
           { href: '/admin/management/parcels', label: 'Parcels', icon: Send },
