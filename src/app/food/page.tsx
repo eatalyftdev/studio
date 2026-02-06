@@ -247,7 +247,10 @@ function FoodPageContent() {
                 <h3 className="text-xl font-black uppercase tracking-tighter text-foreground">Trending Kitchens</h3>
                 <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Elite culinary hotspots</p>
             </div>
-            <Link href="#" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline flex items-center gap-1 group">
+            <Link
+              href="#"
+              className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline flex items-center gap-1 group"
+            >
               Explore All <ArrowRight className="size-3 group-hover:translate-x-1 transition-transform" />
             </Link>
           </div>

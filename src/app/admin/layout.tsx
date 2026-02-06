@@ -43,7 +43,7 @@ import {
     UserPlus,
     Receipt,
     ChefHat,
-    History,
+    History as HistoryIcon,
     Activity,
     Navigation
 } from 'lucide-react';
@@ -70,7 +70,7 @@ const AdminSidebar = () => {
         items: [
           { href: '/admin/management/users', label: 'Users', icon: Users },
           { href: '/admin/management/drivers', label: 'Pilots', icon: Car },
-          { href: '/admin/management/rides', label: 'Mobility Log', icon: History },
+          { href: '/admin/management/rides', label: 'Mobility Log', icon: HistoryIcon },
           { href: '/admin/management/vendors', label: 'Vendors', icon: Utensils },
           { href: '/admin/management/menu', label: 'Menu Assets', icon: ChefHat },
           { href: '/admin/management/food-orders', label: 'Food Orders', icon: ShoppingCart },
