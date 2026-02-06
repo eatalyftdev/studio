@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -113,6 +114,9 @@ export default function Header() {
                         break;
                     case 'driver':
                         setDashboardUrl('/driver/dashboard');
+                        break;
+                    case 'agency_manager':
+                        setDashboardUrl('/agency/dashboard');
                         break;
                     default:
                         setDashboardUrl('/dashboard');

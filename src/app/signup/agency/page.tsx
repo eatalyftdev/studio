@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -140,7 +141,7 @@ export default function AgencySignupPage() {
   };
 
   const signupFormFields = (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+    <div className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <FormField
                 control={form.control}
@@ -310,7 +311,7 @@ export default function AgencySignupPage() {
              <span>{loading ? 'SYNCHRONIZING...' : 'INITIALIZE AGENCY'}</span>
              <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
         </Button>
-    </form>
+    </div>
   );
 
   return (

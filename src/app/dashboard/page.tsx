@@ -52,15 +52,21 @@ export default function DashboardPage() {
           return;
         };
 
-        const roles = ['admins', 'agents', 'drivers', 'vendors'];
+        const roleConfig = [
+            { collection: 'admins', path: '/admin/dashboard' },
+            { collection: 'agents', path: '/agent/dashboard' },
+            { collection: 'drivers', path: '/driver/dashboard' },
+            { collection: 'vendors', path: '/vendor/dashboard' },
+            { collection: 'agencies', path: '/agency/dashboard' }
+        ];
+        
         let redirected = false;
 
-        for (const role of roles) {
-            const docRef = doc(firestore, role, user.uid);
+        for (const config of roleConfig) {
+            const docRef = doc(firestore, config.collection, user.uid);
             const docSnap = await getDoc(docRef);
             if (docSnap.exists()) {
-                const userRole = role === 'admins' ? 'admin' : role.slice(0, -1);
-                router.replace(`/${userRole}/dashboard`);
+                router.replace(config.path);
                 redirected = true;
                 break;
             }

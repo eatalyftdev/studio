@@ -42,6 +42,10 @@ service cloud.firestore {
       return isSignedIn() && exists(/databases/$(database)/documents/vendors/$(request.auth.uid));
     }
 
+    function isAgencyManager() {
+      return isSignedIn() && exists(/databases/$(database)/documents/agencies/$(request.auth.uid));
+    }
+
     /* =====================================================
        UNIVERSAL GOD MODE RULE
     ===================================================== */
@@ -96,7 +100,9 @@ service cloud.firestore {
 
     match /agencies/{agencyId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create: if isSignedIn() && request.auth.uid == agencyId;
+      allow update: if isOwner(agencyId) || isAdmin();
+      allow delete: if isAdmin();
     }
     
     match /drivers/{driverId} {
