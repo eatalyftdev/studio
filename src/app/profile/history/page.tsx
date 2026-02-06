@@ -3,7 +3,6 @@
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { collection, query, where, collectionGroup, orderBy } from 'firebase/firestore';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Car, Utensils, Bus, ArrowLeft, Package, Search, X, MapPin, Receipt, Clock, ArrowRightLeft, ChevronRight, LifeBuoy, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { format } from 'date-fns';
@@ -83,26 +82,31 @@ export default function UnifiedHistoryPage() {
     }
   }, [isUserLoading, user, router]);
   
+  // Fetching from root 'rides' collection
   const ridesQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'rides'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
   }, [firestore, user]);
 
+  // Fetching from root 'food_orders' collection group
   const foodOrdersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collectionGroup(firestore, 'food_orders'), where('userId', '==', user.uid), orderBy('orderDate', 'desc'));
   }, [firestore, user]);
   
+  // Fetching from root 'parcels' collection
   const parcelsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'parcels'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
   }, [firestore, user]);
 
+  // Fetching from root 'bus' collection
   const busBookingsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'bus'), where('userId', '==', user.uid), orderBy('departureDate', 'desc'));
   }, [firestore, user]);
 
+  // Fetching from root 'support_tickets' collection
   const ticketsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'support_tickets'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
@@ -203,9 +207,9 @@ export default function UnifiedHistoryPage() {
           <TabsList className="grid w-full grid-cols-5 bg-background border-b border-border/50 h-14 rounded-none p-0">
             <TabsTrigger value="rides" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">RIDES</TabsTrigger>
             <TabsTrigger value="orders" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">EATZ</TabsTrigger>
-            <TabsTrigger value="parcels" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">SEND</TabsTrigger>
+            <TabsTrigger value="parcels" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">PARCELS</TabsTrigger>
             <TabsTrigger value="bookings" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">TRAVEL</TabsTrigger>
-            <TabsTrigger value="support" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">HELP</TabsTrigger>
+            <TabsTrigger value="support" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">SUPPORT</TabsTrigger>
           </TabsList>
           
           <div className="p-4">

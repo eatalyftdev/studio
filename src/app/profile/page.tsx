@@ -92,7 +92,7 @@ export default function ProfilePage() {
   const quickActions = [
     { label: 'Settlement', href: '/profile/wallet', icon: CreditCard, detail: '₣' + (userProfile?.wallet?.balance?.toLocaleString() || '0') },
     { label: 'Star Rewards', href: '/profile/wallet', icon: Star, detail: (userProfile?.wallet?.points?.toLocaleString() || '0') + ' Pts' },
-    { label: 'Ecosystem Log', href: '/profile/history', icon: History, detail: 'Audit history' },
+    { label: 'Mission Ledger', href: '/profile/history', icon: History, detail: 'Unified Audit' },
     { label: 'Saved Pins', href: '#', icon: Map, detail: 'Home & Work', disabled: true },
   ];
 
@@ -103,12 +103,12 @@ export default function ProfilePage() {
   ];
   
   const supportItems = [
-    { label: 'Inquiry Nexus', href: '/profile/support', icon: LifeBuoy, detail: 'Live Assistance' },
+    { label: 'Support History', href: '/profile/support', icon: LifeBuoy, detail: 'Inquiry Nexus' },
     { label: 'Documentation', href: '/faq', icon: BookOpen, detail: 'Help Center' },
   ];
 
   return (
-    <div className="relative flex flex-col h-full min-h-screen w-full max-w-md mx-auto overflow-hidden bg-background animate-in fade-in duration-700">
+    <div className="relative flex flex-col h-full min-h-screen w-full max-w-md mx-auto overflow-hidden bg-background animate-in fade-in duration-700 shadow-2xl border-x border-border/50">
       <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-md px-4 py-4 flex items-center justify-between border-b border-border/50">
         <Button variant="ghost" size="icon" className="w-10 h-10 rounded-full" onClick={() => router.back()}>
           <ArrowLeft className="size-5" />
