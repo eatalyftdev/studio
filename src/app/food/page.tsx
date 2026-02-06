@@ -139,10 +139,6 @@ function FoodPageContent() {
     return restaurantsWithDistance.sort((a, b) => (a.distance || Infinity) - (b.distance || Infinity));
   }, [vendors, location]);
 
-  if (isUserLoading || !user) {
-    return <LoadingSpinner />;
-  }
-
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground font-display max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-700 pb-32">
       <header className="sticky top-0 z-40 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4">

@@ -272,7 +272,7 @@ export default function VendorProfilePage() {
                 <AlertDialogAction className="w-full h-14 rounded-2xl bg-destructive hover:bg-red-700 font-black uppercase tracking-widest text-xs shadow-xl shadow-destructive/20" onClick={() => { setIsDeleteDialogOpen(false); setIsReauthDialogOpen(true); }}>
                     Proceed to Authorization
                 </AlertDialogAction>
-                <AlertDialogCancel className="w-full h-14 rounded-2xl font-bold uppercase tracking-widest text-xs">Abort Operation</AlertDialogCancel>
+                <AlertDialogAction className="w-full h-14 rounded-2xl font-bold uppercase tracking-widest text-xs bg-secondary text-foreground hover:bg-secondary/80">Abort Operation</AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
