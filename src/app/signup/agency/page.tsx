@@ -13,9 +13,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AuthForm } from '@/components/auth-form';
-import { Building, Phone, Mail, Lock, ArrowRight, Users, ShieldCheck, MapPin, Globe, CheckCircle2 } from 'lucide-react';
+import { Building, Phone, Mail, Lock, ArrowRight, Users, ShieldCheck, MapPin, Globe, CheckCircle2, Car } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 
 const countries = [
     { name: 'Cameroon', cities: ['Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Kribi', 'Limbe'] },
@@ -221,7 +222,7 @@ export default function AgencySignupPage() {
                     <FormItem>
                         <FormControl>
                             <select 
-                                className="w-full h-12 rounded-xl bg-card border border-border/50 px-4 font-bold text-sm focus:ring-1 focus:ring-primary outline-none"
+                                className="w-full h-12 rounded-xl bg-card border border-border/50 px-4 font-bold text-sm focus:ring-1 focus:ring-primary outline-none text-foreground"
                                 value={field.value}
                                 onChange={(e) => { field.onChange(e.target.value); form.setValue('cities', []); }}
                             >
