@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -205,41 +204,64 @@ function FoodPageContent() {
         <section>
           <div className="mb-6 flex items-center justify-between px-1">
             <div className="flex flex-col">
-                <h3 className="text-xl font-black uppercase tracking-tighter text-foreground">Kitchens Trending</h3>
-                <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">High-demand culinary hubs</p>
+                <h3 className="text-xl font-black uppercase tracking-tighter text-foreground">Most Trending Kitchens</h3>
+                <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Elite culinary hotspots</p>
             </div>
-            <Link href="#" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline">
-              Explore All
+            <Link href="#" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline flex items-center gap-1 group">
+              Explore All <ArrowRight className="size-3 group-hover:translate-x-1 transition-transform" />
             </Link>
           </div>
           <Carousel opts={{ align: 'start', dragFree: true }} className="-mx-2">
             <CarouselContent>
               {(areTrendingLoading ? Array.from({ length: 3 }) : trendingRestaurants?.filter(r => r.id !== '_init'))?.map((restaurant, i) => (
-                <CarouselItem key={restaurant?.id || i} className="basis-[85%] md:basis-1/3">
+                <CarouselItem key={restaurant?.id || i} className="basis-[85%] md:basis-1/2">
                   {restaurant ? (
                     <Link href={`/food/${restaurant.id}`} className="p-2 block group">
-                      <Card className="overflow-hidden border-none bg-transparent relative h-56 rounded-[2rem] group">
-                        <Image
-                            src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-4')!.imageUrl}
-                            alt={restaurant.name}
-                            fill
-                            className="object-cover transition-transform duration-[length:700ms] group-hover:scale-110"
-                            data-ai-hint="gourmet dish"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-transparent to-transparent"></div>
-                        <Badge className="absolute left-4 top-4 bg-background/60 backdrop-blur-md border-border/10 text-foreground font-black text-[9px] uppercase tracking-widest gap-1 h-6 px-2.5">
-                            <Star size={10} className="text-yellow-400 fill-current" />
-                            {restaurant.rating.toFixed(1)}
-                        </Badge>
-                        <div className="absolute bottom-5 left-5 right-5">
-                            <h4 className="font-black text-lg text-white uppercase tracking-tighter truncate">{restaurant.name}</h4>
-                            <p className="text-[9px] text-white/70 font-black uppercase tracking-widest truncate mt-1">{restaurant.slogan || restaurant.address.split(',')[0]}</p>
+                      <Card className="overflow-hidden border-none bg-card relative h-60 rounded-[2.5rem] group shadow-xl hover:shadow-2xl transition-all duration-500">
+                        <div className="absolute inset-0 bg-gradient-to-br from-[#1c2434] to-black opacity-40 z-10"></div>
+                        {PlaceHolderImages.find((img) => img.id === restaurant.id) && (
+                            <Image
+                                src={PlaceHolderImages.find((img) => img.id === restaurant.id)!.imageUrl}
+                                alt={restaurant.name}
+                                fill
+                                className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110"
+                                data-ai-hint="gourmet food"
+                            />
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent z-20"></div>
+                        
+                        <div className="absolute top-5 left-5 z-30">
+                            <Badge className="bg-primary/90 text-white font-black text-[9px] uppercase tracking-widest px-3 py-1 shadow-lg border-none">
+                                <Flame className="size-2.5 mr-1" /> Hot Pick
+                            </Badge>
+                        </div>
+
+                        <div className="absolute top-5 right-5 z-30">
+                            <div className="bg-black/60 backdrop-blur-md border border-white/10 px-2.5 py-1 rounded-xl shadow-lg flex items-center gap-1.5">
+                                <Star className="size-3 text-yellow-400 fill-current" />
+                                <span className="font-black text-white text-[10px] uppercase tracking-tighter">{restaurant.rating.toFixed(1)}</span>
+                            </div>
+                        </div>
+
+                        <div className="absolute bottom-6 left-6 right-6 z-30">
+                            <h4 className="font-black text-xl text-white uppercase tracking-tighter truncate leading-none">{restaurant.name}</h4>
+                            <p className="text-[10px] text-white/70 font-bold uppercase tracking-widest truncate mt-2 opacity-80">{restaurant.slogan || restaurant.address.split(',')[0]}</p>
+                            <div className="flex items-center gap-4 mt-4">
+                                <div className="flex items-center gap-1.5 text-white/90 text-[9px] font-black uppercase tracking-widest">
+                                    <Clock className="size-3 text-primary" />
+                                    25m
+                                </div>
+                                <div className="flex items-center gap-1.5 text-emerald-400 text-[9px] font-black uppercase tracking-widest">
+                                    <TrendingUp size={12} />
+                                    ELITE
+                                </div>
+                            </div>
                         </div>
                       </Card>
                     </Link>
                   ) : (
                     <div className="p-2">
-                       <Card className="h-56 w-full animate-pulse bg-secondary rounded-[2rem] border-none"></Card>
+                       <Card className="h-60 w-full animate-pulse bg-secondary/50 rounded-[2.5rem] border-none"></Card>
                     </div>
                   )}
                 </CarouselItem>

@@ -1,11 +1,10 @@
-
 'use client';
 import React from 'react';
-import { Percent, ArrowRight, Ticket, Sparkles, Copy, Check } from 'lucide-react';
+import { Percent, Copy, Check, Sparkles } from 'lucide-react';
 import { useCollection } from '@/firebase';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
-import { Badge } from '../ui/badge';
+import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import {
@@ -59,7 +58,7 @@ export function PromoBanner() {
   }
 
   return (
-    <section className="mt-2 animate-in fade-in slide-in-from-bottom-2 duration-700">
+    <section className="mt-2 animate-in fade-in slide-in-from-bottom-2 duration-[length:700ms]">
       <Carousel 
         opts={{ align: "start", loop: true }}
         plugins={[Autoplay({ delay: 5000 })]}
@@ -69,7 +68,7 @@ export function PromoBanner() {
           {filteredPromos.map((promo) => (
             <CarouselItem key={promo.id} className="pl-0">
               <div className="relative overflow-hidden rounded-[2rem] bg-card border border-primary/20 shadow-xl group">
-                <div className="absolute -right-10 -top-10 size-48 bg-primary/10 rounded-full blur-[60px] group-hover:bg-primary/20 transition-colors duration-500"></div>
+                <div className="absolute -right-10 -top-10 size-48 bg-primary/10 rounded-full blur-[60px] group-hover:bg-primary/20 transition-colors duration-[length:700ms]"></div>
                 <div className="absolute -left-10 -bottom-10 size-32 bg-primary/5 rounded-full blur-[40px]"></div>
                 
                 <div className="flex items-center justify-between relative z-10 p-6 gap-4">
@@ -102,7 +101,7 @@ export function PromoBanner() {
                   </div>
                   
                   <div className="flex flex-col items-center justify-center shrink-0">
-                    <div className="size-20 bg-gradient-to-br from-primary to-black rounded-[1.5rem] flex items-center justify-center shadow-2xl shadow-primary/30 group-hover:rotate-6 transition-transform duration-500">
+                    <div className="size-20 bg-gradient-to-br from-primary to-black rounded-[1.5rem] flex items-center justify-center shadow-2xl shadow-primary/30 group-hover:rotate-6 transition-transform duration-[length:700ms]">
                         <Percent className="text-white h-10 w-10" strokeWidth={3} />
                     </div>
                     <p className="text-[11px] font-black text-primary uppercase mt-3 tracking-[0.2em] animate-pulse">
