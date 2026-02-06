@@ -132,7 +132,7 @@ function FoodPageContent() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground font-display max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-[length:700ms] pb-32">
+    <div className="flex min-h-screen flex-col bg-background text-foreground font-display max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-700 pb-32">
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4">
         <div className="flex items-center justify-between gap-4 mb-4">
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -160,7 +160,7 @@ function FoodPageContent() {
             <Link href="/cart">
                 <ShoppingBag size={20} />
                 {cartCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-background bg-primary text-[10px] font-black text-white animate-in zoom-in duration-[length:700ms] shadow-lg shadow-primary/20">
+                    <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-background bg-primary text-[10px] font-black text-white animate-in zoom-in duration-700 shadow-lg shadow-primary/20">
                         {cartCount}
                     </span>
                 )}
@@ -217,14 +217,14 @@ function FoodPageContent() {
                 <CarouselItem key={restaurant?.id || i} className="basis-[85%] md:basis-1/2">
                   {restaurant ? (
                     <Link href={`/food/${restaurant.id}`} className="p-2 block group">
-                      <Card className="overflow-hidden border-none bg-card relative h-60 rounded-[2.5rem] group shadow-xl hover:shadow-2xl transition-all duration-[length:700ms]">
+                      <Card className="overflow-hidden border-none bg-card relative h-60 rounded-[2.5rem] group shadow-xl hover:shadow-2xl transition-all duration-700">
                         <div className="absolute inset-0 bg-gradient-to-br from-[#1c2434] to-black opacity-40 z-10"></div>
                         {PlaceHolderImages.find((img) => img.id === restaurant.id) && (
                             <Image
                                 src={PlaceHolderImages.find((img) => img.id === restaurant.id)!.imageUrl}
                                 alt={restaurant.name}
                                 fill
-                                className="object-cover transition-transform duration-[length:700ms] group-hover:scale-110"
+                                className="object-cover transition-transform duration-700 group-hover:scale-110"
                                 data-ai-hint="gourmet food"
                             />
                         )}
@@ -244,7 +244,7 @@ function FoodPageContent() {
                         </div>
 
                         <div className="absolute bottom-6 left-6 right-6 z-30">
-                            <h4 className="font-black text-xl text-white uppercase tracking-tighter truncate leading-none">{restaurant.name}</h4>
+                            <h4 className="font-black text-xl text-white uppercase tracking-tighter leading-none">{restaurant.name}</h4>
                             <p className="text-[10px] text-white/70 font-bold uppercase tracking-widest truncate mt-2 opacity-80">{restaurant.slogan || restaurant.address.split(',')[0]}</p>
                             <div className="flex items-center gap-4 mt-4">
                                 <div className="flex items-center gap-1.5 text-white/90 text-[9px] font-black uppercase tracking-widest">
@@ -278,7 +278,7 @@ function FoodPageContent() {
           <div className="flex flex-col gap-4">
             {(areRestaurantsLoading ? Array.from({ length: 4 }) : sortedRestaurants)?.map((restaurant, i) => (
                <Link key={restaurant?.id || i} href={restaurant ? `/food/${restaurant.id}` : '#'}>
-                <Card className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-[length:700ms] rounded-[2rem] active:scale-[0.98] shadow-sm overflow-hidden">
+                <Card className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[2rem] active:scale-[0.98] shadow-sm overflow-hidden">
                  { restaurant ? (
                   <>
                   <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-border/10 shadow-inner">
@@ -286,7 +286,7 @@ function FoodPageContent() {
                       src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-4')!.imageUrl}
                       alt={restaurant.name}
                       fill
-                      className="object-cover transition-transform duration-[length:700ms] group-hover:scale-110"
+                      className="object-cover transition-transform duration-700 group-hover:scale-110"
                     />
                     <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
                   </div>

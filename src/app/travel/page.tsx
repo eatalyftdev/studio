@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useUser } from '@/firebase';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,6 +28,8 @@ import {
   ShieldCheck,
   Sparkles,
   ChevronRight,
+  ArrowLeft,
+  Share,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
@@ -113,7 +115,7 @@ function TravelPageContent() {
 
   const renderFlightsTab = () => (
     <>
-      <div className="px-6 space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-[length:700ms]">
+      <div className="px-6 space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-700">
         <RadioGroup
           value={tripType}
           onValueChange={setTripType}
@@ -149,7 +151,7 @@ function TravelPageContent() {
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
             <Button
               size="icon"
-              className="rounded-xl h-10 w-10 border-4 border-background-dark bg-primary text-white shadow-xl hover:rotate-180 transition-transform duration-500"
+              className="rounded-xl h-10 w-10 border-4 border-background bg-primary text-white shadow-xl hover:rotate-180 transition-transform duration-500"
             >
               <ArrowUpDown className="h-4 w-4" />
             </Button>
@@ -241,7 +243,7 @@ function TravelPageContent() {
                   src={deal.image.imageUrl}
                   alt={deal.city}
                   fill
-                  className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110 opacity-80"
+                  className="object-cover transition-transform duration-700 group-hover:scale-110 opacity-80"
                   data-ai-hint={deal.image.imageHint}
                 />
               )}
@@ -288,7 +290,7 @@ function TravelPageContent() {
 
   const renderHotelsTab = () => (
     <>
-        <div className="px-6 space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-[length:700ms]">
+        <div className="px-6 space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-700">
             <RadioGroup value={stayType} onValueChange={setStayType} className="flex flex-wrap gap-2">
                 {['All Stays', 'Hotels', 'Resorts', 'Villas'].map(type => (
                     <Label key={type} className={cn("relative h-9 cursor-pointer items-center justify-center rounded-full border border-border/50 px-5 text-[10px] font-black uppercase tracking-widest text-muted-foreground transition-all flex", stayType === type && "border-primary bg-primary/10 text-primary shadow-sm")}>
@@ -363,7 +365,7 @@ function TravelPageContent() {
              <div className="flex overflow-x-auto no-scrollbar px-6 gap-5 pb-8 snap-x">
                 {hotels.map(hotel => (
                      <div key={hotel.id} className="relative shrink-0 w-72 h-[400px] rounded-[2.5rem] overflow-hidden snap-center group cursor-pointer shadow-2xl border border-white/5 bg-card">
-                        {hotel.image && <Image src={hotel.image.imageUrl} alt={hotel.name} fill className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110 opacity-80" data-ai-hint="luxury hotel" />}
+                        {hotel.image && <Image src={hotel.image.imageUrl} alt={hotel.name} fill className="object-cover transition-transform duration-700 group-hover:scale-110 opacity-80" data-ai-hint="luxury hotel" />}
                         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
                         
                         <div className="absolute top-5 left-5 bg-black/60 backdrop-blur-md px-3 py-1 rounded-xl border border-white/10 shadow-lg flex items-center gap-1.5">
@@ -393,7 +395,7 @@ function TravelPageContent() {
   )
 
   return (
-    <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-32 bg-background-dark text-white font-display max-w-md mx-auto border-x border-border/50 shadow-2xl animate-in fade-in duration-1000">
+    <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-32 bg-background-dark text-white font-display max-w-md mx-auto border-x border-border/50 shadow-2xl animate-in fade-in duration-700">
       <header className="sticky top-0 z-50 flex items-center justify-between bg-background-dark/90 backdrop-blur-md p-6 pb-4 border-b border-white/5">
         <div className="flex items-center gap-4">
           <Avatar className="h-12 w-12 border-2 border-primary/20 shadow-lg">
