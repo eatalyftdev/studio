@@ -1,27 +1,9 @@
 
-
 import { NextRequest, NextResponse } from 'next/server';
-import * as admin from 'firebase-admin';
-import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import serviceAccount from '@/locales/studio-5970129460-290fb-firebase-adminsdk-fbsvc-39faa7e215.json';
+import { FieldValue } from 'firebase-admin/firestore';
+import { getDb } from '@/ai/firebase';
 
-// This line is crucial for Next.js build
 export const dynamic = 'force-dynamic';
-
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount as admin.ServiceAccount)
-  });
-}
-
-const db = getFirestore();
-
-// In a real app, you would add authentication to ensure only admins can call this.
-// For example, checking a custom claim on the authenticated user.
-// const auth = getAuth();
-// const idToken = request.headers.get('Authorization')?.split('Bearer ')[1];
-// const decodedToken = await auth.verifyIdToken(idToken);
-// if (!decodedToken.admin) { ... }
 
 export async function POST(request: NextRequest) {
   try {
@@ -35,6 +17,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'Invalid type. Must be "ride" or "parcel".' }, { status: 400 });
     }
 
+    const db = getDb();
     const collectionName = type === 'ride' ? 'rides' : 'parcels';
     const docRef = db.collection(collectionName).doc(id);
 
@@ -80,8 +63,8 @@ export async function POST(request: NextRequest) {
 
             t.set(payoutRef, {
                 id: payoutRef.id,
-                driverId: partnerId,
-                rideId: id,
+                partnerId: partnerId,
+                [`${type}Id`]: id,
                 grossAmount: grossAmount,
                 commission: commission,
                 netAmount: netAmount,
@@ -100,5 +83,3 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, message: error.message }, { status: 500 });
   }
 }
-
-    

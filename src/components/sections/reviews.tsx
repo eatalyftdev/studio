@@ -21,7 +21,7 @@ type Testimonial = {
 
 function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
   return (
-    <Card className="flex flex-col h-full bg-card border-border/50 hover:border-primary/30 transition-all duration-500 group rounded-[2rem] shadow-sm relative overflow-hidden">
+    <Card className="flex flex-col h-full bg-card border-border/50 hover:border-primary/30 transition-all duration-[length:700ms] group rounded-[2rem] shadow-sm relative overflow-hidden">
       <div className="absolute top-6 right-6 opacity-5 group-hover:opacity-10 transition-opacity">
         <QuoteIcon size={40} className="text-primary rotate-180" />
       </div>
@@ -49,7 +49,7 @@ function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
                     <Star
                     key={i}
                     className={cn(
-                        "size-3 transition-transform duration-500 group-hover:scale-110",
+                        "size-3 transition-transform duration-[length:700ms] group-hover:scale-110",
                         i < testimonial.rating ? "text-amber-500 fill-amber-500" : "text-border fill-border"
                     )}
                     />
@@ -64,7 +64,7 @@ function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
             <div className="size-1.5 rounded-full bg-primary/20"></div>
         </div>
       </CardContent>
-      <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
+      <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-[length:700ms]"></div>
     </Card>
   );
 }

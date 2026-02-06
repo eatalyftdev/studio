@@ -1,19 +1,10 @@
 
-import { NextRequest, NextResponse } from 'next/server';
-import * as admin from 'firebase-admin';
-import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import serviceAccount from '@/locales/studio-5970129460-290fb-firebase-adminsdk-fbsvc-39faa7e215.json';
+import { NextRequest } from 'next/server';
+import { FieldValue } from 'firebase-admin/firestore';
+import { getDb } from '@/ai/firebase';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
 
 export const dynamic = 'force-dynamic';
-
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount as admin.ServiceAccount)
-  });
-}
-
-const db = getFirestore();
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,9 +13,10 @@ export async function POST(request: NextRequest) {
 
     if (!trxID || !status) return new Response(null, { status: 200 });
 
+    const db = getDb();
     const lockRef = db.collection('system_locks').doc(`mesomb_${trxID}`);
     const lockSnap = await lockRef.get();
-    if (lockSnap.exists()) return new Response(null, { status: 200 });
+    if (lockSnap.exists) return new Response(null, { status: 200 });
 
     const transactionQuery = await db.collectionGroup('transactions').where('id', '==', trxID).limit(1).get();
     
@@ -69,6 +61,7 @@ export async function POST(request: NextRequest) {
 
     return new Response(null, { status: 200 });
   } catch (error) {
+    console.error("MeSomb Callback Error:", error);
     return new Response(null, { status: 200 });
   }
 }
