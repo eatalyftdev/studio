@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -110,7 +111,6 @@ export function useBooking() {
       setIsBooking(true);
 
       try {
-        // 1. Validate Wallet Balance
         const walletRef = doc(firestore, 'wallets', user.uid);
         const walletSnap = await getDoc(walletRef);
         const balance = walletSnap.exists() ? walletSnap.data().balance : 0;
@@ -136,7 +136,6 @@ export function useBooking() {
             orderType: 'parcel',
         };
 
-        // 2. Debit Wallet & Create Transaction
         batch.update(walletRef, { 
             balance: increment(-parcelData.price),
             updatedAt: serverTimestamp()
@@ -154,7 +153,6 @@ export function useBooking() {
             transactionDate: serverTimestamp(),
         });
 
-        // 3. Handle Promo Usage
         if (parcelData.promoId) {
             const promoRef = doc(firestore, 'promo_codes', parcelData.promoId);
             batch.update(promoRef, { usedCount: increment(1) });
@@ -169,10 +167,8 @@ export function useBooking() {
             }, { merge: true });
         }
 
-        // 4. Save Parcel
         batch.set(newParcelRef, fullParcelData);
 
-        // 5. Write to RTDB for immediate agent visibility
         const rtdb = getDatabase(firebaseApp);
         const pendingParcelRtdbRef = ref(rtdb, `pending_parcels/${newParcelRef.id}`);
         await set(pendingParcelRtdbRef, {
@@ -185,7 +181,6 @@ export function useBooking() {
         
         toast({ title: "Mission Dispatched", description: "Finding your courier now." });
 
-        // 6. Broadcast via FCM & Auto-Assign
         sendNewDeliveryNotification({ orderId: newParcelRef.id, orderType: 'Parcel' }).catch(console.error);
         autoAssignParcel({ parcelId: newParcelRef.id }).catch(console.error);
 

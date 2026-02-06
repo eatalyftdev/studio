@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -33,7 +34,7 @@ export default function MissionDetailPage() {
                 let data: any = null;
                 let normalizedType: InvoiceData['type'] = 'Ride';
 
-                // Unified Fetching Logic
+                // 1. Fetch Raw Data based on Type
                 if (type === 'ride') {
                     const rideSnap = await getDoc(doc(firestore, 'rides', id));
                     if (rideSnap.exists()) data = rideSnap.data();
@@ -51,40 +52,36 @@ export default function MissionDetailPage() {
                     const foodSnap = await getDocs(q);
                     if (!foodSnap.empty) data = foodSnap.docs[0].data();
                     normalizedType = 'Food';
-                } else if (type === 'support') {
-                    const supportSnap = await getDoc(doc(firestore, 'support_tickets', id));
-                    if (supportSnap.exists()) data = supportSnap.data();
-                    normalizedType = 'Support';
                 } else if (type === 'transaction') {
-                    const txSnap = await getDoc(doc(firestore, 'users', user.uid, 'transactions', id));
-                    if (txSnap.exists()) {
-                        data = txSnap.data();
-                    } else if (isAdmin) {
-                        const q = query(collectionGroup(firestore, 'transactions'), where('id', '==', id));
-                        const groupSnap = await getDocs(q);
-                        if (!groupSnap.empty) data = groupSnap.docs[0].data();
-                    }
+                    const q = query(collectionGroup(firestore, 'transactions'), where('id', '==', id));
+                    const txSnap = await getDocs(q);
+                    if (!txSnap.empty) data = txSnap.docs[0].data();
                     normalizedType = 'Transaction';
                 }
 
-                if (!data) throw new Error("Mission record not found in the cluster.");
+                if (!data) throw new Error("Mission record not found.");
 
-                // Security Check: Only owners or admins can view
+                // 2. Intelligent Routing: If mission is ACTIVE, redirect to live tracking
+                const status = data.status?.toLowerCase();
+                const activeStates = ['searching', 'matched', 'driver_arriving', 'in_progress', 'requested', 'assigned', 'pickup', 'in_transit', 'pending', 'preparing', 'ready', 'out_for_delivery'];
+                
+                if (activeStates.includes(status) && !isAdmin) {
+                    if (type === 'parcel') {
+                        router.replace(`/parcel/${id}`);
+                        return;
+                    }
+                    if (type === 'ride') {
+                        router.replace(`/ride/${id}`);
+                        return;
+                    }
+                }
+
+                // 3. Security Check
                 if (!isAdmin && data.userId && data.userId !== user.uid) {
                     throw new Error("Access denied to this mission ledger.");
                 }
 
-                // Enrichment: Fetch profile if missing
-                if (data.userId && (!data.customerName || !data.userEmail)) {
-                    const userSnap = await getDoc(doc(firestore, 'users', data.userId));
-                    if (userSnap.exists()) {
-                        const u = userSnap.data();
-                        data.customerName = `${u.firstName} ${u.lastName}`;
-                        data.userEmail = u.email;
-                    }
-                }
-
-                // Normalize Items
+                // 4. Normalize Items for Invoice
                 const items: InvoiceItem[] = [];
                 if (data.items && Array.isArray(data.items)) {
                     data.items.forEach((i: any) => items.push({ 
@@ -102,7 +99,7 @@ export default function MissionDetailPage() {
 
                 const total = data.fare || data.price || data.amount || data.totalAmount || 0;
                 
-                // Robust Date Parsing
+                // Defensive Date Parsing
                 const safeDate = (val: any): Date => {
                     if (!val) return new Date();
                     let d: Date;
@@ -143,7 +140,7 @@ export default function MissionDetailPage() {
         };
 
         fetchData();
-    }, [user, firestore, id, type, isAdmin, isAdminLoading]);
+    }, [user, firestore, id, type, isAdmin, isAdminLoading, router]);
 
     if (isUserLoading || isLoading || isAdminLoading) return <LoadingSpinner />;
     
@@ -154,7 +151,7 @@ export default function MissionDetailPage() {
                     <History className="text-muted-foreground size-10" />
                 </div>
                 <h2 className="text-2xl font-black uppercase tracking-tighter text-foreground">Record Not Found</h2>
-                <p className="text-muted-foreground mt-2 max-w-xs font-medium">The requested mission intelligence could not be retrieved from the ledger.</p>
+                <p className="text-muted-foreground mt-2 max-w-xs font-medium">The requested mission intelligence could not be retrieved.</p>
                 <Button onClick={() => router.back()} className="mt-8 rounded-xl h-12 px-8 font-black uppercase tracking-widest text-[10px] shadow-lg">
                     Return to Hub
                 </Button>
