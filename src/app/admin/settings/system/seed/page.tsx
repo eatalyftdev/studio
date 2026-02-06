@@ -13,6 +13,7 @@ import {
   adminsData,
   partnersData,
   testimonialsData,
+  travelDealsData,
   usersData,
   driversData,
   agentsData,
@@ -97,13 +98,17 @@ export default function SeedPage() {
         totalDocs++;
       });
 
-      // --- PARTNERS & TESTIMONIALS ---
+      // --- MARKETING & ENGAGEMENT ---
       partnersData.forEach(partner => {
           batch.set(doc(firestore, 'partners', partner.id), partner);
           totalDocs++;
       });
       testimonialsData.forEach(test => {
           batch.set(doc(firestore, 'testimonials', test.id), test);
+          totalDocs++;
+      });
+      travelDealsData.forEach(deal => {
+          batch.set(doc(firestore, 'travel_deals', deal.id), deal);
           totalDocs++;
       });
 
@@ -134,6 +139,7 @@ export default function SeedPage() {
         items: itemsData,
         chats: chatsData,
         promo_codes: promoCodesData,
+        travel_deals: [{id: '_init'}]
       };
 
       for (const [collectionName, dataArray] of Object.entries(collectionsToInit)) {

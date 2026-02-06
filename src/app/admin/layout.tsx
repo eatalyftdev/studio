@@ -6,7 +6,7 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown, Ticket, ShoppingCart, Building, Wallet, ReceiptText, Boxes, MessageSquare, LifeBuoy, FileQuestion, FileText, Sparkles, Megaphone, Tag, Coins, Clock, UserPlus, Receipt, Handshake, Quote } from 'lucide-react';
+import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Search, Bell, Moon, Sun, ChevronDown, Ticket, ShoppingCart, Building, Wallet, ReceiptText, Boxes, MessageSquare, LifeBuoy, FileQuestion, FileText, Sparkles, Megaphone, Tag, Coins, Plane, Handshake, Quote } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -43,6 +43,7 @@ const AdminSidebar = () => {
         group: 'Marketing & Engagement',
         items: [
           { href: '/admin/management/promotions', label: 'Promo Codes', icon: Tag },
+          { href: '/admin/management/travel-deals', label: 'Travel Ads', icon: Plane },
           { href: '/admin/management/partners', label: 'Partners', icon: Handshake },
           { href: '/admin/management/testimonials', label: 'Testimonials', icon: Quote },
           { href: '/admin/settings/loyalty', label: 'Loyalty Config', icon: Coins },

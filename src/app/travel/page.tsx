@@ -1,8 +1,9 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -41,64 +42,55 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
 import { PromoBanner } from '@/components/dashboard/promo-banner';
 import { Badge } from '@/components/ui/badge';
-
-const deals = [
-  {
-    id: 'deal-1',
-    city: 'Tokyo, Japan',
-    description: 'Neon lights and futuristic vibes await.',
-    originalPrice: 1060,
-    discountedPrice: 850,
-    discount: '20% OFF',
-    image: PlaceHolderImages.find((p) => p.id === 'restaurant-4'),
-  },
-  {
-    id: 'deal-2',
-    city: 'Santorini, Greece',
-    description: 'Perfect getaway for couples.',
-    originalPrice: null,
-    discountedPrice: 420,
-    discount: null,
-    image: PlaceHolderImages.find((p) => p.id === 'restaurant-2'),
-  },
-];
-
-const hotels = [
-    {
-        id: 'hotel-1',
-        name: 'Grand Hyatt Tokyo',
-        rating: 4.9,
-        price: 450,
-        description: 'Luxury stay in the heart of Roppongi.',
-        image: PlaceHolderImages.find(p => p.id === 'restaurant-4'),
-    },
-    {
-        id: 'hotel-2',
-        name: 'Mystique Santorini',
-        rating: 4.8,
-        price: 680,
-        description: 'Exclusive cliffside suites.',
-        image: PlaceHolderImages.find(p => p.id === 'restaurant-2'),
-    }
-];
+import { collection, query, where, orderBy } from 'firebase/firestore';
 
 const TRAVEL_LIBRARIES: ('places')[] = ['places'];
+
+type TravelDeal = {
+  id: string;
+  type: 'flight' | 'hotel';
+  title: string;
+  description: string;
+  city: string;
+  originalPrice?: number;
+  discountedPrice: number;
+  discountTag?: string;
+  imageUrl: string;
+  isActive: boolean;
+  order: number;
+};
 
 function TravelPageContent() {
   const router = useRouter();
   const { user } = useUser();
+  const firestore = useFirestore();
   const [activeTab, setActiveTab] = useState('Flights');
   const [tripType, setTripType] = useState('Round Trip');
   const [stayType, setStayType] = useState('All Stays');
   const { location } = useGeolocation();
   const [address, setAddress] = useState('Locating...');
 
+  const dealsQuery = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return query(collection(firestore, 'travel_deals'), where('isActive', '==', true), orderBy('order', 'asc'));
+  }, [firestore]);
+
+  const { data: allDeals, isLoading: areDealsLoading } = useCollection<TravelDeal>(dealsQuery);
+
+  const { deals, hotels } = useMemo(() => {
+      const filtered = allDeals?.filter(d => d.id !== '_init') || [];
+      return {
+          deals: filtered.filter(d => d.type === 'flight'),
+          hotels: filtered.filter(d => d.type === 'hotel')
+      };
+  }, [allDeals]);
+
   useEffect(() => {
     if (location && window.google) {
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location: { lat: location.latitude, lng: location.longitude } }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
-          setAddress(results[0].formatted_address.split(',').slice(0, 2).join(', '));
+          setAddress(results[0].address_components.find(c => c.types.includes('locality'))?.long_name || 'Cameroon Hub');
         } else {
           setAddress('Cameroon Hub');
         }
@@ -239,20 +231,17 @@ function TravelPageContent() {
               key={deal.id}
               className="relative shrink-0 w-72 h-[400px] rounded-[2.5rem] overflow-hidden snap-center group cursor-pointer shadow-2xl border border-border/50 bg-card"
             >
-              {deal.image && (
-                <Image
-                  src={deal.image.imageUrl}
-                  alt={deal.city}
-                  fill
-                  className="object-cover transition-transform duration-700 group-hover:scale-110 opacity-80"
-                  data-ai-hint={deal.image.imageHint}
-                />
-              )}
+              <Image
+                src={deal.imageUrl}
+                alt={deal.city}
+                fill
+                className="object-cover transition-transform duration-700 group-hover:scale-110 opacity-80"
+              />
               <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
-              {deal.discount && (
+              {deal.discountTag && (
                 <div className="absolute top-5 left-5 bg-primary/90 backdrop-blur-md px-3 py-1 rounded-xl border border-white/10 shadow-lg">
                   <span className="text-[10px] font-black text-white uppercase tracking-widest">
-                    {deal.discount}
+                    {deal.discountTag}
                   </span>
                 </div>
               )}
@@ -284,6 +273,12 @@ function TravelPageContent() {
               </div>
             </div>
           ))}
+          {deals.length === 0 && !areDealsLoading && (
+              <div className="shrink-0 w-72 h-[400px] rounded-[2.5rem] bg-secondary/30 border border-dashed border-border/50 flex flex-col items-center justify-center p-8 text-center gap-4">
+                  <PlaneTakeoff className="size-12 text-muted-foreground opacity-20" />
+                  <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Searching for corridors...</p>
+              </div>
+          )}
         </div>
       </div>
     </>
@@ -366,21 +361,21 @@ function TravelPageContent() {
              <div className="flex overflow-x-auto no-scrollbar px-6 gap-5 pb-8 snap-x">
                 {hotels.map(hotel => (
                      <div key={hotel.id} className="relative shrink-0 w-72 h-[400px] rounded-[2.5rem] overflow-hidden snap-center group cursor-pointer shadow-2xl border border-border/50 bg-card">
-                        {hotel.image && <Image src={hotel.image.imageUrl} alt={hotel.name} fill className="object-cover transition-transform duration-700 group-hover:scale-110 opacity-80" data-ai-hint="luxury hotel" />}
+                        <Image src={hotel.imageUrl} alt={hotel.title} fill className="object-cover transition-transform duration-700 group-hover:scale-110 opacity-80" />
                         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
                         
                         <div className="absolute top-5 left-5 bg-black/60 backdrop-blur-md px-3 py-1 rounded-xl border border-white/10 shadow-lg flex items-center gap-1.5">
                            <Star className="text-yellow-400 fill-current h-3.5 w-3.5" />
-                           <span className="text-[10px] font-black text-white uppercase tracking-tighter">{hotel.rating}</span>
+                           <span className="text-[10px] font-black text-white uppercase tracking-tighter">4.9</span>
                         </div>
                         
                         <div className="absolute bottom-6 left-6 right-6">
-                             <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-2">{hotel.name}</h4>
+                             <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-2">{hotel.title}</h4>
                              <p className="text-xs text-white/60 mb-6 line-clamp-2 font-medium leading-relaxed">{hotel.description}</p>
                              <div className="flex items-end justify-between border-t border-white/10 pt-4">
                                  <div className="flex flex-col">
                                     <span className="text-[9px] font-black text-white/40 uppercase tracking-widest mb-1">Per Night Hub</span>
-                                    <span className="text-3xl font-black text-white tracking-tighter">₣{hotel.price.toLocaleString()}</span>
+                                    <span className="text-3xl font-black text-white tracking-tighter">₣{hotel.discountedPrice.toLocaleString()}</span>
                                  </div>
                                  <Button size="icon" className="rounded-2xl h-12 w-12 bg-white text-primary hover:bg-primary hover:text-white shadow-xl transition-all">
                                     <ArrowRight className="h-6 w-6"/>
@@ -389,6 +384,12 @@ function TravelPageContent() {
                         </div>
                     </div>
                 ))}
+                {hotels.length === 0 && !areDealsLoading && (
+                    <div className="shrink-0 w-72 h-[400px] rounded-[2.5rem] bg-secondary/30 border border-dashed border-border/50 flex flex-col items-center justify-center p-8 text-center gap-4">
+                        <BedDouble className="size-12 text-muted-foreground opacity-20" />
+                        <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Scouting stays...</p>
+                    </div>
+                )}
              </div>
         </div>
 

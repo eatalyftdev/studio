@@ -5,9 +5,6 @@
 
 import { Timestamp } from "firebase/firestore";
 
-// Helper for server timestamps. In a real `setDoc` call, you'd use serverTimestamp().
-// For the data file, we use a placeholder that the seeding script can interpret if needed,
-// but for simplicity, we'll often just use a new Date() for the seed file itself.
 const SERVER_TIMESTAMP = Timestamp.now();
 
 export const systemSettingsData = {
@@ -153,6 +150,37 @@ export const testimonialsData = [
         content: "Finally, a reliable ride-hailing service in Cameroon. The pilots are professional and the cars are top-notch.",
         rating: 4,
         isActive: true,
+        createdAt: SERVER_TIMESTAMP
+    }
+];
+
+export const travelDealsData = [
+    {
+        id: "deal-tokyo",
+        type: "flight",
+        title: "Neon Tokyo Escape",
+        description: "Direct corridors to the heart of Japan. futuristic vibes await.",
+        city: "Tokyo, Japan",
+        originalPrice: 1060,
+        discountedPrice: 850,
+        discountTag: "20% OFF",
+        imageUrl: "https://images.unsplash.com/photo-1540959733332-e94e270b4183?q=80&w=1080&auto=format&fit=crop",
+        isActive: true,
+        order: 1,
+        createdAt: SERVER_TIMESTAMP
+    },
+    {
+        id: "deal-santorini",
+        type: "hotel",
+        title: "Mystique Cliffside Stay",
+        description: "Perfect getaway for elite relaxation. Unmatched views.",
+        city: "Santorini, Greece",
+        originalPrice: 680,
+        discountedPrice: 420,
+        discountTag: "SUMMER SALE",
+        imageUrl: "https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?q=80&w=1080&auto=format&fit=crop",
+        isActive: true,
+        order: 2,
         createdAt: SERVER_TIMESTAMP
     }
 ];
