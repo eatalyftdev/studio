@@ -61,11 +61,11 @@ export default function MissionDetailPage() {
                 if (!data) throw new Error("Mission record not found in the cluster.");
 
                 const items: InvoiceItem[] = [];
-                if (data.items) {
+                if (data.items && Array.isArray(data.items)) {
                     data.items.forEach((i: any) => items.push({ 
-                        description: i.name, 
-                        quantity: i.quantity, 
-                        price: i.price || (data.totalAmount / data.items.length) 
+                        description: i.name || 'Service Item', 
+                        quantity: i.quantity || 1, 
+                        price: i.price || (data.totalAmount / (data.items.length || 1)) 
                     }));
                 } else {
                     items.push({ 
