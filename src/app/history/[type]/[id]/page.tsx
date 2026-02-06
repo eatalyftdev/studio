@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -44,7 +45,6 @@ export default function MissionDetailPage() {
                     if (busSnap.exists()) data = busSnap.data();
                     normalizedType = 'Bus';
                 } else if (type === 'food') {
-                    // Food orders are usually in vendors/{vId}/food_orders/{oId}
                     const q = query(collectionGroup(firestore, 'food_orders'), where('id', '==', id));
                     const foodSnap = await getDocs(q);
                     if (!foodSnap.empty) data = foodSnap.docs[0].data();
@@ -61,7 +61,6 @@ export default function MissionDetailPage() {
 
                 if (!data) throw new Error("Mission record not found in the cluster.");
 
-                // Map raw Firestore data to Unified Invoice Schema
                 const items: InvoiceItem[] = [];
                 if (data.items) {
                     data.items.forEach((i: any) => items.push({ description: i.name, quantity: i.quantity, price: i.price || (data.totalAmount / data.items.length) }));
@@ -90,7 +89,7 @@ export default function MissionDetailPage() {
                     customer: {
                         name: user.displayName || 'Eatalyft User',
                         email: user.email || '',
-                        address: data.pickupLocation || data.pickupAddress || data.deliveryAddress || 'Verified Pickup Node'
+                        address: data.pickupLocation || data.pickupAddress || data.deliveryAddress || 'Verified Node'
                     },
                     provider: {
                         name: data.vendorId ? 'Eatz Partner' : (data.driverId ? 'Mobility Pilot' : 'Eatalyft Ecosystem'),
@@ -101,7 +100,7 @@ export default function MissionDetailPage() {
                     tax: total * 0.05,
                     fees: total * 0.05,
                     total: total,
-                    notes: data.message || `Securely processed via Node-AM-04. GPS Tracking enabled: ${!!(data.pickupCoords || data.location)}`
+                    notes: data.message || `Securely processed via Node-AM-04. GPS Tracking enabled.`
                 });
 
             } catch (err: any) {
@@ -124,7 +123,7 @@ export default function MissionDetailPage() {
                     <ArrowLeft className="text-primary size-10" />
                 </div>
                 <h2 className="text-2xl font-black uppercase tracking-tighter text-foreground">Record Not Found</h2>
-                <p className="text-muted-foreground mt-2 max-w-xs font-medium">The requested mission intelligence could not be retrieved from the ledger.</p>
+                <p className="text-muted-foreground mt-2 max-w-xs font-medium">The requested mission intelligence could not be retrieved.</p>
                 <Button onClick={() => router.back()} className="mt-8 rounded-xl h-12 px-8 font-black uppercase tracking-widest text-xs">
                     Return to Hub
                 </Button>

@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -19,14 +20,8 @@ service cloud.firestore {
       return isSignedIn() && uid() == id;
     }
 
-    // Explicitly grant God Mode to the Super Admin UID
-    function isSuperAdmin() {
-      return request.auth.uid == 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
-    }
-
-    // Check if the user is listed in the /admins collection OR is the Super Admin
     function isAdmin() {
-      return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+      return isSignedIn() && (request.auth.uid == 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2' || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
     
     function isDriver() {
@@ -40,7 +35,6 @@ service cloud.firestore {
     /* =====================================================
        UNIVERSAL GOD MODE RULE
     ===================================================== */
-    // If the user is an Admin, allow all reads and writes everywhere.
     match /{path=**} {
       allow read, write: if isAdmin();
     }
@@ -52,7 +46,6 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
-      // Allow updates if the user is the owner and they aren't changing their role
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
       allow delete: if isOwner(userId) || isAdmin();
       
@@ -63,9 +56,7 @@ service cloud.firestore {
     }
     
     match /support_tickets/{ticketId} {
-      // Allow creation if the userId field matches the auth uid
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      // Allow listing and getting if the user is the owner or an admin
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
@@ -79,19 +70,14 @@ service cloud.firestore {
       allow read: if true;
     }
     
-    match /agencies/{agencyId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    
     match /drivers/{driverId} {
-      allow read: if true; // Publicly readable for matching
+      allow read: if true;
       allow update: if isOwner(driverId) || isAdmin();
       allow create: if (isSignedIn() && request.auth.uid == driverId) || isAdmin();
     }
     
     match /agents/{agentId} {
-      allow read: if true; // Publicly readable for matching
+      allow read: if true;
       allow update: if isOwner(agentId) || isAdmin();
       allow create: if (isSignedIn() && request.auth.uid == agentId) || isAdmin();
     }
@@ -105,13 +91,8 @@ service cloud.firestore {
          allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwner(vendorId) || isAgent() || isAdmin());
          allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwner(vendorId) || isAgent() || isAdmin());
        }
-
-       match /{subcollection}/{docId=**} {
-         allow read, write: if (isSignedIn() && get(/databases/$(database)/documents/vendors/$(vendorId)).data.ownerId == request.auth.uid) || isAdmin();
-       }
     }
     
-    // Collection group rule for food orders to support unified history
     match /{path=**}/food_orders/{orderId} {
       allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
     }
@@ -161,37 +142,6 @@ service cloud.firestore {
        allow read, write: if isSignedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
      }
 
-    /* =====================================================
-       SYSTEM & ADMIN RULES
-    ===================================================== */
-    
-    match /system/settings/maintenance/main {
-      allow get: if true;
-    }
-
-    match /system/settings/seo/config {
-      allow get: if true;
-    }
-
-    match /admins/{adminId} {
-      allow read, write: if isOwner(adminId) || isAdmin();
-    }
-
-    match /system/{path=**} {
-      allow read, write: if isAdmin();
-    }
-
-    match /promo_codes/{promoId} {
-      allow read: if true;
-    }
-
-    match /promo_usage/{usageId} {
-      allow read, write: if isSignedIn();
-    }
-
-    /* =====================================================
-       DENY ALL ELSE (Fallback)
-    ===================================================== */
     match /{document=**} {
       allow read, write: if false;
     }

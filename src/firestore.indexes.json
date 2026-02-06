@@ -1,3 +1,4 @@
+
 {
   "indexes": [
     {
@@ -16,7 +17,7 @@
     },
     {
       "collectionGroup": "support_tickets",
-      "queryScope": "COLLECTION",
+      "queryScope": "COLLECTION_GROUP",
       "fields": [
         {
           "fieldPath": "userId",
@@ -30,7 +31,7 @@
     },
     {
       "collectionGroup": "rides",
-      "queryScope": "COLLECTION",
+      "queryScope": "COLLECTION_GROUP",
       "fields": [
         {
           "fieldPath": "userId",
@@ -58,7 +59,7 @@
     },
     {
       "collectionGroup": "parcels",
-      "queryScope": "COLLECTION",
+      "queryScope": "COLLECTION_GROUP",
       "fields": [
         {
           "fieldPath": "userId",
@@ -72,7 +73,7 @@
     },
     {
       "collectionGroup": "bus",
-      "queryScope": "COLLECTION",
+      "queryScope": "COLLECTION_GROUP",
       "fields": [
         {
           "fieldPath": "userId",

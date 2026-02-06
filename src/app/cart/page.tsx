@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from 'react';
@@ -63,7 +64,6 @@ export default function CartPage() {
         </header>
 
         <main className="flex-1 overflow-y-auto no-scrollbar space-y-10 py-8 px-6">
-            {/* Items Section */}
             <div className="space-y-4">
                 <div className="flex items-center justify-between px-1 mb-2">
                     <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Selected Assets</h3>
@@ -97,28 +97,22 @@ export default function CartPage() {
                                     </button>
                                 </div>
                             </div>
-                            
-                            <div className="absolute -right-4 -bottom-4 size-12 bg-primary/5 rounded-full blur-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                         </Card>
                      )
                 })}
             </div>
 
-            {/* Promo Section */}
             <section className="space-y-4">
                 <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Voucher Vault</h3>
                 <div className="bg-card rounded-[1.5rem] p-5 border border-border/50 shadow-sm flex gap-3 group focus-within:border-primary/30 transition-all">
                     <div className="relative flex-1">
                         <Tag className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                        <Input className="pl-10 h-12 bg-secondary/50 border-none rounded-xl font-black uppercase tracking-widest text-xs placeholder:normal-case placeholder:font-medium shadow-inner" placeholder="Enter campaign code" type="text" />
+                        <Input className="pl-10 h-12 bg-secondary/50 border-none rounded-xl font-black uppercase tracking-widest text-xs" placeholder="Enter campaign code" type="text" />
                     </div>
-                    <Button className="h-12 px-6 rounded-xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20 active:scale-95">
-                        Verify
-                    </Button>
+                    <Button className="h-12 px-6 rounded-xl font-black uppercase tracking-widest text-[10px]">Verify</Button>
                 </div>
             </section>
 
-            {/* Summary Section */}
             <section className="space-y-4">
                 <div className="flex items-center gap-2 px-1">
                     <Receipt size={14} className="text-primary" />
@@ -147,15 +141,12 @@ export default function CartPage() {
             </section>
         </main>
         
-        {/* Floating Action Bar */}
         <footer className="fixed bottom-10 left-6 right-6 z-50">
             <div className="max-w-lg mx-auto w-full group">
                 <Button 
                   onClick={() => router.push(`/checkout?cart=${encodeURIComponent(JSON.stringify(cart))}`)} 
                   className="w-full bg-primary hover:bg-red-600 active:scale-[0.98] transition-all duration-500 text-white rounded-[2rem] h-20 px-8 flex items-center justify-between shadow-2xl shadow-primary/40 overflow-hidden relative"
                 >
-                    <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
-                    
                     <div className="flex flex-col items-start relative z-10">
                         <span className="text-[10px] font-black text-white/60 uppercase tracking-widest mb-1">Process Total</span>
                         <div className="flex items-baseline gap-1">
@@ -163,7 +154,6 @@ export default function CartPage() {
                             <span className="text-2xl font-black tracking-tighter">{totalAmount.toLocaleString()}</span>
                         </div>
                     </div>
-                    
                     <div className="flex items-center gap-3 font-black text-xs uppercase tracking-[0.2em] relative z-10">
                         Initialise Dispatch
                         <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10">

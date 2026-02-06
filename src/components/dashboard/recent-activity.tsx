@@ -1,3 +1,4 @@
+
 'use client';
 import { useUser } from '@/firebase';
 import { useUserNotifications, type UserNotificationItem } from '@/hooks/use-user-notifications';
@@ -50,7 +51,6 @@ export function RecentActivity() {
         {filteredActivities.map(activity => {
             const config = getIconConfig(activity.type);
             const Icon = config.icon;
-            // Use the unified history detail path
             const detailPath = `/history/${activity.type}/${activity.relatedId || activity.id}`;
             
             return (
