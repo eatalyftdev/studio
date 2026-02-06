@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -17,14 +16,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Camera, LogOut, Verified, Mail, Phone, MapPin, LocateFixed, ChevronRight, X, Receipt, Wallet, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Camera, LogOut, Verified, Mail, Phone, MapPin, LocateFixed, ChevronRight, X, Receipt, Wallet, AlertTriangle, ShieldCheck, Store, Activity, Sparkles } from 'lucide-react';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import Image from 'next/image';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import { EmailAuthProvider } from 'firebase/auth';
 
 type VendorProfile = {
     id: string;
@@ -39,19 +37,8 @@ type VendorProfile = {
     isOpen: boolean;
     slogan?: string;
     walletBalance?: number;
-    createdAt?: {
-        toDate: () => Date;
-    };
+    createdAt?: any;
 };
-
-type Transaction = {
-    id: string;
-    amount: number;
-    type: 'payment' | 'credit' | 'debit' | 'payout';
-    status: 'pending' | 'completed' | 'failed';
-    transactionDate: { toDate: () => Date };
-    serviceType: string;
-}
 
 const profileSchema = z.object({
   name: z.string().min(1, "Restaurant name is required."),
@@ -61,10 +48,6 @@ const profileSchema = z.object({
   address: z.string().min(1, "Address is required."),
   isOpen: z.boolean(),
   slogan: z.string().optional(),
-});
-
-const passwordSchema = z.object({
-  password: z.string().min(1, "Password is required."),
 });
 
 export default function VendorProfilePage() {
@@ -79,19 +62,12 @@ export default function VendorProfilePage() {
   const [reauthPassword, setReauthPassword] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
 
-
   const vendorRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return doc(firestore, `vendors/${user.uid}`);
   }, [firestore, user]);
 
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return query(collection(firestore, `vendors/${user.uid}/transactions`), orderBy('transactionDate', 'desc'), limit(5));
-  }, [firestore, user]);
-
   const { data: vendorProfile, isLoading: isProfileLoading } = useDoc<VendorProfile>(vendorRef);
-  const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
 
   const form = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
@@ -106,18 +82,6 @@ export default function VendorProfilePage() {
     },
   });
 
-  useEffect(() => {
-    // Lazy migration for existing vendors without a walletBalance
-    if (vendorProfile && typeof vendorProfile.walletBalance === 'undefined' && vendorRef) {
-        setDocumentNonBlocking(vendorRef, { walletBalance: 0 }, { merge: true });
-        toast({
-            title: "Wallet Activated",
-            description: "Your vendor wallet has been initialized.",
-        });
-    }
-  }, [vendorProfile, vendorRef, toast]);
-
-
   const handleLogout = async () => {
     if (auth) {
       await signOut(auth);
@@ -128,293 +92,208 @@ export default function VendorProfilePage() {
   const onSubmit = async (data: z.infer<typeof profileSchema>) => {
     if (!vendorRef) return;
     setLoading(true);
-
     try {
-        const dataToUpdate = {
+        setDocumentNonBlocking(vendorRef, {
             name: data.name,
             description: data.description,
             phoneNumber: data.phoneNumber,
             address: data.address,
             isOpen: data.isOpen,
             slogan: data.slogan,
-        };
-
-        setDocumentNonBlocking(vendorRef, dataToUpdate, { merge: true });
-
-        toast({
-            title: 'Profile Saved',
-            description: 'Your restaurant profile has been successfully updated.',
-        });
+            updatedAt: new Date(),
+        }, { merge: true });
+        toast({ title: 'Intelligence Updated', description: 'Business profile successfully synchronized.' });
     } catch (error: any) {
-         toast({
-            title: 'Error',
-            description: `Could not save profile: ${error.message}`,
-            variant: 'destructive',
-        });
+        toast({ variant: 'destructive', title: 'Update Failure', description: error.message });
     } finally {
         setLoading(false);
     }
   };
   
-   const handleDeleteAccount = async () => {
+  const handleDeleteAccount = async () => {
     setIsDeleting(true);
-
     try {
         await reauthenticate(reauthPassword);
-
-        // Delete Firestore document
-        if (vendorRef) {
-            await deleteDoc(vendorRef);
-        }
-
-        // Delete Firebase Auth user
-        if (user) {
-            await deleteUser(user);
-        }
-
-        toast({
-            title: "Account Deleted",
-            description: "Your account has been permanently deleted.",
-        });
-
-        setIsReauthDialogOpen(false);
-        setIsDeleteDialogOpen(false);
+        if (vendorRef) await deleteDoc(vendorRef);
+        if (user) await deleteUser(user);
+        toast({ title: "Identity Scrubbed", description: "All business records have been erased." });
         router.push('/');
-
     } catch (error: any) {
-         toast({
-            variant: "destructive",
-            title: "Deletion Failed",
-            description: error.message === 'auth/wrong-password' ? 'Incorrect password. Please try again.' : `Could not delete your account: ${error.message}`,
-        });
+         toast({ variant: "destructive", title: "Deletion Failed", description: error.message });
     } finally {
         setIsDeleting(false);
         setReauthPassword('');
     }
   };
 
-  if (isUserLoading || isProfileLoading) {
-    return <LoadingSpinner />;
-  }
-  
-  if (!vendorProfile) {
-      return (
-          <div className="flex h-screen items-center justify-center">
-              <p>Could not load vendor profile. You may not have the required permissions.</p>
-          </div>
-      )
-  }
-
-  const registrationYear = vendorProfile.createdAt ? vendorProfile.createdAt.toDate().getFullYear() : new Date().getFullYear();
+  if (isUserLoading || isProfileLoading) return <LoadingSpinner />;
+  if (!vendorProfile) return <div className="p-20 text-center font-black uppercase tracking-widest opacity-20">Identity Severed</div>;
 
   return (
-    <>
-    <div className="relative flex h-auto min-h-screen w-full flex-col bg-background-dark font-display overflow-x-hidden text-white">
-      <header className="sticky top-0 z-40 flex items-center bg-background-dark/95 backdrop-blur-md p-4 pb-4 justify-between border-b border-white/5">
-        <Button variant="ghost" size="icon" className="text-white shrink-0" onClick={() => router.back()}>
-          <ArrowLeft />
-        </Button>
-        <h2 className="text-white text-lg font-bold leading-tight flex-1 text-center">Profile Settings</h2>
-        <Button variant="link" onClick={form.handleSubmit(onSubmit)} className="text-primary font-bold text-sm uppercase tracking-wider hover:text-white transition-colors" disabled={loading}>
-          {loading ? 'Saving...' : 'Save'}
+    <div className="flex min-h-screen flex-col bg-background font-display animate-in fade-in duration-700">
+      <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-md px-6 py-4 flex items-center justify-between border-b border-border/50">
+        <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.back()}>
+                <ArrowLeft className="size-5" />
+            </Button>
+            <div>
+                <h1 className="text-sm font-black uppercase tracking-[0.2em]">Business Identity</h1>
+                <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Verified Hub Partner</p>
+            </div>
+        </div>
+        <Button variant="link" onClick={form.handleSubmit(onSubmit)} className="text-primary font-black uppercase tracking-widest text-[10px] hover:no-underline" disabled={loading}>
+          {loading ? 'Syncing...' : 'Synchronize'}
         </Button>
       </header>
 
-      <main className="flex-1 flex flex-col gap-6 p-4 pb-24 max-w-lg mx-auto w-full">
-        <section className="flex flex-col items-center justify-center mt-2">
-            <div className="relative group cursor-pointer" onClick={() => toast({title: "Feature coming soon!", description: "Image uploads will be enabled in a future update."})}>
-                <div className="w-24 h-24 rounded-full border-2 border-primary overflow-hidden">
-                    <Image alt={vendorProfile.name} className="w-full h-full object-cover" width={96} height={96} src={vendorProfile.photoUrl || 'https://lh3.googleusercontent.com/aida-public/AB6AXuBZCSsx2GYAqXCDDw0pUZZHhLp_9gF-KZ_CQzkS76gGjTcN4_nSwbD5XoBPr9SvEu30M4K2k3MdpeG57q9RGfV--WdTR99DxZBZD8_INNex61WIEFVB5bbSqtDzU3XIJx2_V1LLHQerBCK1Vm6eAixBlqD53F4bUIaoZTzG6eUXPA73jbeIcbrv7vOfWqCOfWvk06RTHNoZx2GRUoqDz38vQWquP5KIEshb0LkyKF8J3hGB0nWP3Nl90fonrP_iTZNSv61FKdsf5g'}/>
-                </div>
-                <div className="absolute bottom-0 right-0 bg-primary w-8 h-8 rounded-full flex items-center justify-center border-2 border-background-dark text-white shadow-lg">
-                    <Camera className="h-4 w-4"/>
-                </div>
-            </div>
-             <div className="flex items-center gap-2 mt-3">
-                <h1 className="text-white text-xl font-bold">{vendorProfile.name}</h1>
-                {vendorProfile.isVerified && <VerifiedBadge />}
-            </div>
-            {vendorProfile.slogan && <p className="text-white/70 text-sm italic">"{vendorProfile.slogan}"</p>}
-            <p className="text-white/50 text-xs mt-1">Since {registrationYear}</p>
-        </section>
-
-        <form className="space-y-6">
-            <section>
-                 <div className="bg-surface-dark rounded-xl border border-white/5 overflow-hidden">
-                     <Link href="/vendor/wallet" className="p-4 flex items-center gap-3 border-b border-white/5 cursor-pointer hover:bg-white/5 transition-colors">
-                        <Wallet className="text-white/40"/>
-                        <div className="flex-1">
-                            <p className="font-bold text-sm text-white">Wallet & Payouts</p>
-                            <p className="text-xs text-white/60">View balance and manage payouts</p>
-                        </div>
-                        <ChevronRight className="text-white/40"/>
-                    </Link>
-                 </div>
-            </section>
+      <main className="flex-1 overflow-y-auto no-scrollbar pb-32">
+        <div className="px-6 pt-10 pb-8 text-center relative overflow-hidden">
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-64 bg-primary/5 rounded-full blur-[80px] -z-10"></div>
             
-            <section className="flex flex-col gap-4">
-                 <h3 className="text-[#cb9090] text-xs font-bold uppercase tracking-wider ml-1">Restaurant Details</h3>
-                 <div className="bg-surface-dark rounded-xl border border-white/5 overflow-hidden">
-                    <div className="p-4 border-b border-white/5">
-                        <Label className="block text-xs font-medium text-white/60 mb-1">Restaurant Name</Label>
-                        <Controller name="name" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} />} />
-                        {form.formState.errors.name && <p className="text-destructive text-xs mt-1">{form.formState.errors.name.message}</p>}
-                    </div>
-                     <div className="p-4 border-b border-white/5">
-                        <Label className="block text-xs font-medium text-white/60 mb-1">Description</Label>
-                         <Controller name="description" control={form.control} render={({ field }) => <Textarea className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm resize-none h-auto" rows={2} {...field} />} />
-                         {form.formState.errors.description && <p className="text-destructive text-xs mt-1">{form.formState.errors.description.message}</p>}
-                    </div>
-                     <div className="p-4 border-b border-white/5">
-                        <Label className="block text-xs font-medium text-white/60 mb-1">Slogan</Label>
-                         <Controller name="slogan" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} />} />
-                         {form.formState.errors.slogan && <p className="text-destructive text-xs mt-1">{form.formState.errors.slogan.message}</p>}
-                    </div>
-                    <div className="p-4">
-                        <Label className="block text-xs font-medium text-white/60 mb-1">Cuisine Type</Label>
-                        <div className="flex flex-wrap gap-2 mt-2">
-                            <span className="px-3 py-1 rounded-full bg-surface-highlight text-white text-xs border border-white/10 flex items-center gap-1">Italian <X className="h-3 w-3 cursor-pointer"/></span>
-                            <span className="px-3 py-1 rounded-full bg-surface-highlight text-white text-xs border border-white/10 flex items-center gap-1">Pizza <X className="h-3 w-3 cursor-pointer"/></span>
-                            <Button type="button" variant="outline" size="sm" className="h-auto text-xs px-3 py-1 rounded-full border-primary text-primary hover:bg-primary hover:text-white transition-colors">+ Add</Button>
-                        </div>
-                    </div>
-                 </div>
-            </section>
-            
-            <section className="flex flex-col gap-4">
-                 <h3 className="text-[#cb9090] text-xs font-bold uppercase tracking-wider ml-1">Contact & Location</h3>
-                  <div className="bg-surface-dark rounded-xl border border-white/5 overflow-hidden">
-                    <div className="p-4 flex items-center gap-3 border-b border-white/5">
-                        <Phone className="text-white/40"/>
-                        <div className="flex-1">
-                            <Label className="block text-xs font-medium text-white/60">Phone Number</Label>
-                            <Controller name="phoneNumber" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" type="tel" {...field} />} />
-                            {form.formState.errors.phoneNumber && <p className="text-destructive text-xs mt-1">{form.formState.errors.phoneNumber.message}</p>}
-                        </div>
-                    </div>
-                    <div className="p-4 flex items-center gap-3 border-b border-white/5">
-                        <Mail className="text-white/40"/>
-                        <div className="flex-1">
-                            <Label className="block text-xs font-medium text-white/60">Email Address</Label>
-                            <Controller name="email" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" type="email" {...field} disabled />} />
-                        </div>
-                    </div>
-                    <div className="p-4 flex items-center gap-3">
-                         <MapPin className="text-white/40"/>
-                         <div className="flex-1">
-                            <Label className="block text-xs font-medium text-white/60">Address</Label>
-                            <Controller name="address" control={form.control} render={({ field }) => <Input className="w-full bg-transparent border-none p-0 text-white font-medium focus:ring-0 placeholder-white/20 text-sm h-auto" {...field} />} />
-                             {form.formState.errors.address && <p className="text-destructive text-xs mt-1">{form.formState.errors.address.message}</p>}
-                        </div>
-                        <LocateFixed className="text-primary cursor-pointer text-lg"/>
-                    </div>
-                 </div>
-            </section>
-            
-             <section className="flex flex-col gap-4">
-                 <h3 className="text-[#cb9090] text-xs font-bold uppercase tracking-wider ml-1">Store Status</h3>
-                <div className="bg-surface-dark rounded-xl border border-white/5 p-4 flex flex-col gap-4">
-                     <div className="flex items-center justify-between">
-                         <div>
-                            <p className="text-white text-sm font-medium">Open for Orders</p>
-                            <p className="text-white/40 text-xs">When off, your store won't appear in search.</p>
-                         </div>
-                         <Controller name="isOpen" control={form.control} render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} />} />
-                    </div>
+            <div className="flex flex-col items-center gap-6">
+                <div className="relative group">
+                     <div className="size-32 rounded-[2.5rem] p-1.5 border-2 border-primary/30 border-dashed animate-[spin_20s_linear_infinite] absolute inset-0"></div>
+                     <div className="size-32 rounded-[2rem] border-4 border-background shadow-2xl relative z-10 overflow-hidden bg-secondary">
+                        <Image src={vendorProfile.photoUrl || 'https://picsum.photos/seed/restaurant/400/400'} alt={vendorProfile.name} fill className="object-cover" />
+                        <div className="absolute inset-0 bg-black/10"></div>
+                     </div>
+                     <button className="absolute bottom-1 right-1 bg-primary text-white rounded-xl size-9 shadow-xl border-4 border-background flex items-center justify-center z-20 hover:scale-110 transition-transform active:scale-95">
+                        <Camera className="size-4" />
+                     </button>
                 </div>
-            </section>
-
-             <section className="flex flex-col gap-4">
-                <h3 className="text-[#cb9090] text-xs font-bold uppercase tracking-wider ml-1">Recent Transactions</h3>
-                <Card className="bg-surface-dark border border-white/5 p-4">
-                    <CardContent className="p-0">
-                        {areTransactionsLoading ? (
-                            <p className="text-center text-white/50">Loading history...</p>
-                        ) : transactions && transactions.length > 0 ? (
-                            <div className="space-y-4">
-                                {transactions.map(tx => (
-                                    <div key={tx.id} className="flex justify-between items-center">
-                                        <div className="flex items-center gap-3">
-                                            <div className="bg-surface-highlight size-10 rounded-lg flex items-center justify-center">
-                                                <Receipt className="text-white/60"/>
-                                            </div>
-                                            <div>
-                                                <p className="font-bold text-sm capitalize">{tx.type} • {tx.serviceType}</p>
-                                                <p className="text-xs text-white/40">{tx.transactionDate.toDate().toLocaleDateString()}</p>
-                                            </div>
-                                        </div>
-                                        <p className="font-bold text-sm text-green-400">+₣{tx.amount.toFixed(2)}</p>
-                                    </div>
-                                ))}
-                            </div>
+                
+                <div className="space-y-2">
+                    <h2 className="text-3xl font-black tracking-tighter uppercase">{vendorProfile.name}</h2>
+                    <div className="flex items-center justify-center gap-2">
+                        {vendorProfile.isVerified ? (
+                           <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20">
+                                <ShieldCheck className="size-3 text-primary fill-primary" />
+                                <span className="text-primary font-black text-[9px] uppercase tracking-widest">Verified Partner</span>
+                           </div>
                         ) : (
-                            <p className="text-center text-white/50 py-4">No transactions yet.</p>
+                            <Badge variant="secondary" className="text-[9px] font-black uppercase">Standard Tier</Badge>
                         )}
-                    </CardContent>
-                </Card>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div className="px-6 space-y-8">
+            <section className="space-y-4">
+                <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] ml-1">Asset Control</h3>
+                <div className="grid grid-cols-2 gap-4">
+                    <Link href="/vendor/wallet" className="group flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border shadow-sm hover:shadow-md transition-all active:scale-[0.98]">
+                        <div className="size-11 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm">
+                            <Wallet className="size-5" />
+                        </div>
+                        <div>
+                            <p className="font-black text-sm text-foreground uppercase tracking-tighter">Settlement</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">₣{vendorProfile.walletBalance?.toLocaleString() || '0.00'}</p>
+                        </div>
+                    </Link>
+                    <Link href="/vendor/orders" className="group flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border shadow-sm hover:shadow-md transition-all active:scale-[0.98]">
+                        <div className="size-11 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm">
+                            <Activity className="size-5" />
+                        </div>
+                        <div>
+                            <p className="font-black text-sm text-foreground uppercase tracking-tighter">Throughput</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Real-time Pulse</p>
+                        </div>
+                    </Link>
+                </div>
             </section>
 
-             <section className="mt-4 flex flex-col gap-3">
-                <Button onClick={handleLogout} variant="secondary" type="button" className="w-full bg-surface-dark text-white font-bold text-sm py-4 rounded-xl hover:bg-surface-highlight transition-colors flex items-center justify-center gap-2">
-                    <LogOut/> Log Out
-                </Button>
-                <Button onClick={() => setIsDeleteDialogOpen(true)} variant="destructive" type="button" className="w-full bg-red-900/10 text-red-500 font-bold text-sm py-4 rounded-xl hover:bg-red-900/20 transition-colors">
-                    Delete Account
+            <section className="space-y-4">
+                <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] ml-1">Profile Intelligence</h3>
+                <div className="bg-card rounded-[2rem] p-6 border border-border/50 shadow-sm space-y-6">
+                    <div className="space-y-2">
+                        <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Business Slogan</Label>
+                        <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...form.register('slogan')} placeholder="Taste the future..." />
+                    </div>
+                    <div className="space-y-2">
+                        <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Contact Terminal</Label>
+                        <div className="relative group">
+                            <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                            <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold pl-10" {...form.register('phoneNumber')} />
+                        </div>
+                    </div>
+                    <div className="space-y-2">
+                        <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Operational Node</Label>
+                        <div className="relative group">
+                            <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                            <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold pl-10" {...form.register('address')} />
+                        </div>
+                    </div>
+                    
+                    <div className="pt-4 border-t border-border/10 flex items-center justify-between">
+                        <div className="space-y-0.5">
+                            <p className="text-xs font-black uppercase tracking-tighter">Kitchen Visibility</p>
+                            <p className="text-[9px] font-bold text-muted-foreground uppercase">Broadcast status to ecosystem</p>
+                        </div>
+                        <Controller name="isOpen" control={form.control} render={({ field }) => (
+                            <Switch checked={field.value} onCheckedChange={field.onChange} />
+                        )} />
+                    </div>
+                </div>
+            </section>
+
+            <section className="space-y-4 pb-10">
+                <div className="bg-primary/5 border border-primary/10 rounded-[2rem] p-6 text-center space-y-4">
+                    <div className="size-12 rounded-xl bg-primary/10 mx-auto flex items-center justify-center">
+                        <ShieldCheck className="size-6 text-primary" />
+                    </div>
+                    <div className="space-y-1">
+                        <h4 className="text-sm font-black uppercase tracking-widest">Protocol Guard</h4>
+                        <p className="text-[9px] text-muted-foreground font-medium px-4 leading-relaxed">Identity and financial records are protected by the Horizon node cluster. Manual account termination is a terminal operation.</p>
+                    </div>
+                    <Button variant="outline" className="w-full h-14 rounded-2xl border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white" onClick={() => setIsDeleteDialogOpen(true)}>
+                        <X size={14} className="mr-2" /> Execute Nuclear Wipe
+                    </Button>
+                </div>
+                
+                <Button onClick={handleLogout} variant="ghost" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs text-muted-foreground hover:bg-secondary/50">
+                    <LogOut className="size-4 mr-2" /> Terminate Session
                 </Button>
             </section>
-        </form>
+        </div>
       </main>
-    </div>
 
-    <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <AlertDialogContent>
-            <AlertDialogHeader>
-            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-                This action cannot be undone. This will permanently delete your
-                account and remove all your data from our servers.
-            </AlertDialogDescription>
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl p-8">
+            <AlertDialogHeader className="mb-4">
+                <AlertDialogTitle className="text-2xl font-black uppercase tracking-tighter text-destructive text-center flex items-center justify-center gap-3">
+                    <AlertTriangle className="size-6" /> Nuclear Deletion
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-center font-medium leading-relaxed mt-2 text-foreground/80">
+                    This will permanently erase <strong>{vendorProfile.name}</strong> from the Eatalyft core. All menu assets, order logs, and wallet history will be scrubbed.
+                </AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-                className="bg-destructive hover:bg-destructive/90"
-                onClick={() => {
-                    setIsDeleteDialogOpen(false);
-                    setIsReauthDialogOpen(true);
-                }}
-            >
-                Continue
-            </AlertDialogAction>
+            <AlertDialogFooter className="flex-col gap-2">
+                <AlertDialogAction className="w-full h-14 rounded-2xl bg-destructive hover:bg-red-700 font-black uppercase tracking-widest text-xs shadow-xl shadow-destructive/20" onClick={() => { setIsDeleteDialogOpen(false); setIsReauthDialogOpen(true); }}>
+                    Proceed to Authorization
+                </AlertDialogAction>
+                <AlertDialogCancel className="w-full h-14 rounded-2xl font-bold uppercase tracking-widest text-xs">Abort Operation</AlertDialogCancel>
             </AlertDialogFooter>
         </AlertDialogContent>
-    </AlertDialog>
+      </AlertDialog>
 
-    <Dialog open={isReauthDialogOpen} onOpenChange={setIsReauthDialogOpen}>
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Re-authentication Required</DialogTitle>
-                <DialogDescription>
-                    For your security, please enter your password to confirm account deletion.
-                </DialogDescription>
+      <Dialog open={isReauthDialogOpen} onOpenChange={setIsReauthDialogOpen}>
+        <DialogContent className="max-w-md rounded-[2.5rem] p-8 border-none shadow-2xl">
+            <DialogHeader className="mb-6">
+                <DialogTitle className="text-xl font-black uppercase tracking-tighter">Authorization Required</DialogTitle>
+                <DialogDescription className="text-xs font-bold uppercase tracking-widest text-muted-foreground mt-1">Enter master key to confirm terminal deletion.</DialogDescription>
             </DialogHeader>
-            <div className="space-y-4">
-                <Input
-                    type="password"
-                    placeholder="Enter your password"
-                    value={reauthPassword}
-                    onChange={(e) => setReauthPassword(e.target.value)}
-                />
-            </div>
-            <DialogFooter>
-                <Button variant="outline" onClick={() => setIsReauthDialogOpen(false)}>Cancel</Button>
-                <Button variant="destructive" onClick={handleDeleteAccount} disabled={isDeleting}>
-                    {isDeleting ? 'Deleting...' : 'Confirm & Delete'}
+            <div className="space-y-6">
+                <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Master Key</Label>
+                    <Input type="password" placeholder="••••••••" className="h-14 bg-secondary/50 border-none rounded-2xl font-bold text-center text-xl tracking-[0.5em]" value={reauthPassword} onChange={(e) => setReauthPassword(e.target.value)} />
+                </div>
+                <Button className="w-full h-14 rounded-2xl bg-destructive hover:bg-red-700 text-white font-black uppercase tracking-widest text-xs" onClick={handleDeleteAccount} disabled={!reauthPassword || isDeleting}>
+                    {isDeleting ? 'Erasing Core...' : 'Execute Wipe'}
                 </Button>
-            </DialogFooter>
+            </div>
         </DialogContent>
-    </Dialog>
-
-    </>
+      </Dialog>
+    </div>
   );
 }

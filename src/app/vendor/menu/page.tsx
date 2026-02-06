@@ -1,8 +1,7 @@
-
 'use client';
 
 import React, { useState } from 'react';
-import { Utensils, Plus, Edit, EyeOff } from 'lucide-react';
+import { Utensils, Plus, Edit, EyeOff, Sparkles, ChevronRight, Package, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useForm, Controller } from 'react-hook-form';
@@ -21,6 +20,7 @@ import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 
 type MenuItem = {
     id: string;
@@ -64,67 +64,64 @@ function AddMenuItemForm({ onFormSubmit }: { onFormSubmit: () => void }) {
         setIsSubmitting(true);
         try {
             const menuCollectionRef = collection(firestore, `vendors/${user.uid}/menu`);
-            addDocumentNonBlocking(menuCollectionRef, data).then(docRef => {
+            const docRef = await addDocumentNonBlocking(menuCollectionRef, data);
+            if (docRef) {
                  setDocumentNonBlocking(docRef, { id: docRef.id }, { merge: true });
-            });
-            toast({ title: "Menu Item Added", description: `${data.name} has been added to your menu.` });
-            form.reset();
+            }
+            toast({ title: "Asset Deployed", description: `${data.name} is now live on the platform.` });
             onFormSubmit();
         } catch (error) {
             console.error("Error adding menu item:", error);
-            toast({ title: "Error", description: "Could not add menu item.", variant: "destructive" });
+            toast({ title: "Deployment Error", description: "Could not add menu item.", variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
     };
     
     return (
-       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="space-y-1">
-                <Label>Item Name</Label>
-                <Input placeholder="e.g. Truffle Pasta" {...form.register("name")} />
-                {form.formState.errors.name && <p className="text-destructive text-xs mt-1">{form.formState.errors.name.message}</p>}
+       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+            <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Asset Identity</Label>
+                <Input placeholder="e.g. Signature Truffle Pasta" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...form.register("name")} />
+                {form.formState.errors.name && <p className="text-destructive text-[10px] font-bold mt-1 uppercase ml-1">{form.formState.errors.name.message}</p>}
             </div>
-             <div className="space-y-1">
-                <Label>Price</Label>
-                <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-sans">₣</span>
-                    <Input placeholder="0.00" type="number" step="0.01" {...form.register("price")} className="pl-7" />
+             <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Settlement (₣)</Label>
+                    <Input placeholder="0.00" type="number" className="h-12 bg-secondary/50 border-none rounded-xl font-black" {...form.register("price")} />
                 </div>
-                {form.formState.errors.price && <p className="text-destructive text-xs mt-1">{form.formState.errors.price.message}</p>}
+                <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Classification</Label>
+                    <Controller
+                        name="category"
+                        control={form.control}
+                        render={({ field }) => (
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Main Course">Main Course</SelectItem>
+                                    <SelectItem value="Starters">Starters</SelectItem>
+                                    <SelectItem value="Dessert">Dessert</SelectItem>
+                                    <SelectItem value="Beverages">Beverages</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        )}
+                    />
+                </div>
             </div>
-            <div className="space-y-1">
-                <Label>Category</Label>
-                <Controller
-                    name="category"
-                    control={form.control}
-                    render={({ field }) => (
-                         <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Select a category" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="Main Course">Main Course</SelectItem>
-                                <SelectItem value="Starters">Starters</SelectItem>
-                                <SelectItem value="Dessert">Dessert</SelectItem>
-                                <SelectItem value="Beverages">Beverages</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    )}
-                />
-                 {form.formState.errors.category && <p className="text-destructive text-xs mt-1">{form.formState.errors.category.message}</p>}
+             <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Culinary Description</Label>
+                <Textarea placeholder="Describe ingredients and experience..." rows={4} className="bg-secondary/50 border-none rounded-xl font-medium resize-none" {...form.register("description")} />
             </div>
-             <div className="space-y-1">
-                <Label>Description</Label>
-                <Textarea placeholder="Describe ingredients and taste..." rows={3} {...form.register("description")} />
-            </div>
-            <div className="flex items-center justify-between pt-2">
+            <div className="flex items-center justify-between p-4 rounded-xl bg-secondary/30 border border-border/50">
                 <div className="flex items-center gap-3">
                     <Switch id="inStock" checked={form.watch('inStock')} onCheckedChange={(checked) => form.setValue('inStock', checked)} />
-                    <Label htmlFor="inStock">In Stock</Label>
+                    <Label htmlFor="inStock" className="font-black uppercase tracking-widest text-[10px]">In Stock Status</Label>
                 </div>
-                <Button type="submit" disabled={isSubmitting}>
-                   {isSubmitting ? 'Saving...' : 'Save Item'}
+                <Button type="submit" disabled={isSubmitting} className="h-12 px-8 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
+                   {isSubmitting ? 'Syncing...' : 'Deploy Asset'}
                 </Button>
             </div>
         </form>
@@ -147,66 +144,83 @@ export default function VendorMenuPage() {
 
     return (
         <Dialog open={isAddMenuOpen} onOpenChange={setIsAddMenuOpen}>
-            <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-                <div className="flex items-center justify-between">
-                    <h2 className="text-3xl font-bold tracking-tight">Menu Management</h2>
+            <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 bg-background animate-in fade-in duration-700">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 className="text-3xl font-black uppercase tracking-tighter text-foreground">Menu Architecture</h2>
+                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-2 opacity-60">Manage your culinary inventory</p>
+                    </div>
                     <DialogTrigger asChild>
-                        <Button>
-                            <Plus className="mr-2 h-4 w-4" /> Add New Item
+                        <Button className="h-12 px-8 rounded-xl font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20 gap-2 group">
+                            <Plus className="size-4 group-hover:rotate-90 transition-transform duration-500" />
+                            Register New Asset
                         </Button>
                     </DialogTrigger>
                 </div>
 
+                <div className="relative group max-w-md">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                    <Input className="h-12 bg-secondary/50 border-none rounded-xl pl-10 pr-4 font-bold uppercase tracking-widest text-[10px] focus-visible:ring-primary/20 shadow-inner" placeholder="Search Inventory..." />
+                </div>
+
                 {areMenuItemsLoading ? (
-                    <LoadingSpinner />
+                    <div className="p-20"><LoadingSpinner /></div>
                 ) : filteredMenuItems.length > 0 ? (
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                         {filteredMenuItems.map(item => (
-                            <Card key={item.id} className="p-4 flex gap-4">
-                                {item.imageUrl ? 
-                                    <Image alt={item.name} src={item.imageUrl} width={80} height={80} className="rounded-md object-cover" />
-                                    : <div className="w-20 h-20 shrink-0 rounded-md bg-secondary flex items-center justify-center"><Utensils className="text-muted-foreground"/></div>
-                                }
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex justify-between items-start mb-1">
-                                        <h4 className="font-bold truncate pr-2">{item.name}</h4>
-                                        <p className="text-primary font-bold text-sm">₣{item.price ? item.price.toFixed(2) : '0.00'}</p>
+                            <Card key={item.id} className="group relative overflow-hidden bg-card border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[2.5rem] shadow-sm hover:shadow-2xl">
+                                <CardContent className="p-6">
+                                    <div className="flex gap-5 mb-6">
+                                        <div className="size-24 shrink-0 rounded-2xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
+                                            {item.imageUrl ? 
+                                                <Image alt={item.name} src={item.imageUrl} fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
+                                                : <div className="w-full h-full flex items-center justify-center opacity-20"><Utensils className="size-10"/></div>
+                                            }
+                                            <div className="absolute inset-0 bg-black/5 mix-blend-multiply"></div>
+                                        </div>
+                                        <div className="flex-1 min-w-0 py-1 flex flex-col justify-between">
+                                            <div>
+                                                <h4 className="font-black text-base uppercase tracking-tighter truncate group-hover:text-primary transition-colors">{item.name}</h4>
+                                                <Badge variant="outline" className="text-[8px] h-4 uppercase font-black px-1.5 mt-1 border-primary/20 text-primary">{item.category}</Badge>
+                                            </div>
+                                            <p className="text-xl font-black text-foreground tracking-tighter">₣{item.price.toLocaleString()}</p>
+                                        </div>
                                     </div>
-                                    <p className="text-muted-foreground text-xs line-clamp-1 mb-2">{item.description}</p>
-                                    <div className="flex items-center justify-between">
+                                    
+                                    <p className="text-xs font-medium text-muted-foreground line-clamp-2 leading-relaxed opacity-80 mb-6">{item.description}</p>
+                                    
+                                    <div className="flex items-center justify-between pt-6 border-t border-border/10">
                                         <div className="flex items-center gap-2">
-                                            <span className={cn("w-2 h-2 rounded-full", item.inStock ? "bg-green-500" : "bg-yellow-500")}></span>
-                                            <span className={cn("text-[10px] font-medium uppercase tracking-wider", item.inStock ? "text-muted-foreground" : "text-yellow-500")}>
-                                                {item.inStock ? 'In Stock' : 'Low Stock'}
+                                            <span className={cn("size-2 rounded-full", item.inStock ? "bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]" : "bg-destructive")}></span>
+                                            <span className={cn("text-[9px] font-black uppercase tracking-widest", item.inStock ? "text-green-500" : "text-destructive")}>
+                                                {item.inStock ? 'In Stock' : 'Out of Stock'}
                                             </span>
                                         </div>
-                                        <div className="flex gap-1">
-                                            <Button size="icon" variant="ghost" className="w-7 h-7">
-                                                <EyeOff className="h-4 w-4" />
-                                            </Button>
-                                            <Button size="icon" variant="ghost" className="w-7 h-7">
-                                                <Edit className="h-4 w-4" />
-                                            </Button>
+                                        <div className="flex gap-2">
+                                            <Button size="icon" variant="ghost" className="size-9 rounded-xl hover:bg-secondary"><Edit size={16} /></Button>
+                                            <Button size="icon" variant="ghost" className="size-9 rounded-xl hover:bg-destructive/10 text-destructive"><EyeOff size={16} /></Button>
                                         </div>
                                     </div>
-                                </div>
+                                </CardContent>
+                                <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                             </Card>
                         ))}
                     </div>
                 ) : (
-                    <Card className="flex flex-col items-center justify-center p-12 border-dashed">
-                        <CardHeader>
-                            <CardTitle>No Menu Items Yet</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <p className="text-muted-foreground">Click "Add New Item" to build your menu.</p>
-                        </CardContent>
-                    </Card>
+                    <div className="flex flex-col items-center justify-center p-32 border-2 border-dashed border-border/50 rounded-[3rem] bg-secondary/10">
+                         <div className="size-20 rounded-[2rem] bg-secondary flex items-center justify-center mb-6 opacity-30 grayscale">
+                            <Package size={40} />
+                         </div>
+                         <h3 className="text-xl font-black uppercase tracking-tighter">Inventory Empty</h3>
+                         <p className="mt-2 text-xs font-bold text-muted-foreground uppercase tracking-widest text-center opacity-60">Initialize your menu by registering your first dish asset.</p>
+                    </div>
                 )}
             </div>
-             <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Add New Menu Item</DialogTitle>
+             <DialogContent className="max-w-md rounded-[2.5rem] p-8 border-none shadow-2xl">
+                <DialogHeader className="mb-4">
+                    <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
+                        <Sparkles className="text-primary size-6 animate-pulse" /> Asset Registration
+                    </DialogTitle>
                 </DialogHeader>
                  <AddMenuItemForm onFormSubmit={() => setIsAddMenuOpen(false)} />
             </DialogContent>

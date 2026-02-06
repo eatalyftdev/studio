@@ -1,14 +1,14 @@
-
 'use client';
 
 import React from 'react';
-import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarGroup, SidebarGroupLabel, SidebarFooter } from '@/components/ui/sidebar';
+import { Sidebar, SidebarTrigger, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarGroup, SidebarGroupLabel, SidebarFooter } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUser, useAuth } from '@/firebase';
 import Link from 'next/link';
-import { LayoutDashboard, Users, Car, Utensils, Package, Truck, DollarSign, Settings, Shield, Power, User as UserIcon, Send, Wrench, Sparkles, Ticket, Building, BedDouble, Mail, Star, Wallet, Receipt } from 'lucide-react';
-import { usePathname, useRouter, notFound } from 'next/navigation';
+import { LayoutDashboard, Receipt, Utensils, Star, Wallet, DollarSign, Power, User as UserIcon, Settings } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from 'firebase/auth';
+import { cn } from '@/lib/utils';
 
 export default function VendorSidebar() {
     const pathname = usePathname();
@@ -36,41 +36,51 @@ export default function VendorSidebar() {
     ];
   
     return (
-      <Sidebar collapsible="icon" variant="sidebar" side="left">
-        <SidebarHeader>
-          <div className="flex items-center justify-between p-2">
-            <div className="flex items-center gap-2">
-              <Avatar>
-                <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || ''} />
-                <AvatarFallback>{user?.displayName?.[0]}</AvatarFallback>
-              </Avatar>
-              <span className="text-lg font-semibold group-data-[state=collapsed]:hidden">Vendor Portal</span>
+      <Sidebar collapsible="icon" className="border-r border-border/50 bg-[#1c2434] text-white">
+        <SidebarHeader className="py-6 px-6">
+          <Link href="/vendor/dashboard" className="flex items-center gap-3">
+            <div className="size-10 bg-primary rounded-lg flex items-center justify-center shadow-lg shadow-primary/20">
+                <span className="text-2xl font-black italic text-white">E</span>
             </div>
-             <SidebarTrigger className="md:flex hidden" />
-          </div>
+            <span className="text-xl font-black tracking-tighter group-data-[collapsible=icon]:hidden text-white uppercase">EATZ HUB</span>
+          </Link>
         </SidebarHeader>
-        <SidebarContent>
+        <SidebarContent className="px-4">
           <SidebarMenu>
             <SidebarGroup>
-                <SidebarGroupLabel>Management</SidebarGroupLabel>
+                <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a99af] mb-2">Operations</SidebarGroupLabel>
                 {menuItems.map((item) => (
                 <SidebarMenuItem key={item.href}>
                     <Link href={item.href} passHref>
-                    <SidebarMenuButton isActive={pathname === item.href} tooltip={item.label}>
-                        <item.icon />
+                    <SidebarMenuButton 
+                        isActive={pathname === item.href} 
+                        tooltip={item.label}
+                        className={cn(
+                            "h-11 rounded-lg px-4 font-medium transition-all mb-1",
+                            pathname === item.href ? "bg-[#333a48] text-white" : "text-[#8a99af] hover:bg-[#333a48] hover:text-white"
+                        )}
+                    >
+                        <item.icon className="size-5" />
                         <span>{item.label}</span>
                     </SidebarMenuButton>
                     </Link>
                 </SidebarMenuItem>
                 ))}
             </SidebarGroup>
-             <SidebarGroup>
-                <SidebarGroupLabel>Finance</SidebarGroupLabel>
+             <SidebarGroup className="mt-4">
+                <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a99af] mb-2">Financials</SidebarGroupLabel>
                 {financeItems.map(item => (
                     <SidebarMenuItem key={item.href}>
                         <Link href={item.href} passHref>
-                        <SidebarMenuButton isActive={pathname.startsWith(item.href)} tooltip={item.label}>
-                            <item.icon />
+                        <SidebarMenuButton 
+                            isActive={pathname.startsWith(item.href)} 
+                            tooltip={item.label}
+                            className={cn(
+                                "h-11 rounded-lg px-4 font-medium transition-all mb-1",
+                                pathname.startsWith(item.href) ? "bg-[#333a48] text-white" : "text-[#8a99af] hover:bg-[#333a48] hover:text-white"
+                            )}
+                        >
+                            <item.icon className="size-5" />
                             <span>{item.label}</span>
                         </SidebarMenuButton>
                         </Link>
@@ -79,19 +89,27 @@ export default function VendorSidebar() {
             </SidebarGroup>
           </SidebarMenu>
         </SidebarContent>
-        <SidebarFooter>
+        <SidebarFooter className="p-4">
             <SidebarMenu>
                  <SidebarMenuItem>
                     <Link href="/vendor/profile" passHref>
-                        <SidebarMenuButton isActive={pathname === '/vendor/profile'} tooltip="My Profile">
-                            <UserIcon />
-                            <span>My Profile</span>
+                        <SidebarMenuButton 
+                            isActive={pathname === '/vendor/profile'} 
+                            tooltip="My Profile"
+                            className="h-11 rounded-lg px-4 text-[#8a99af] hover:bg-[#333a48] hover:text-white"
+                        >
+                            <UserIcon className="size-5" />
+                            <span>Business Profile</span>
                         </SidebarMenuButton>
                     </Link>
                  </SidebarMenuItem>
                  <SidebarMenuItem>
-                    <SidebarMenuButton onClick={handleLogout} tooltip="Log Out">
-                        <Power/>
+                    <SidebarMenuButton 
+                        onClick={handleLogout} 
+                        tooltip="Log Out"
+                        className="h-11 rounded-lg px-4 text-destructive hover:bg-destructive/10"
+                    >
+                        <Power className="size-5" />
                         <span>Log Out</span>
                     </SidebarMenuButton>
                  </SidebarMenuItem>
