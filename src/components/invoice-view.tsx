@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { format } from 'date-fns';
+import { format, isValid } from 'date-fns';
 import { 
     Receipt, 
     MapPin, 
@@ -74,8 +74,8 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
 
   const formattedDate = useMemo(() => {
     try {
-        if (!data.date || isNaN(new Date(data.date).getTime())) return 'Pending Settlement';
-        return format(new Date(data.date), 'MMMM dd, yyyy • p');
+        if (!data.date || !isValid(data.date)) return 'Pending Settlement';
+        return format(data.date, 'MMMM dd, yyyy • p');
     } catch (e) {
         return 'Date Unverified';
     }

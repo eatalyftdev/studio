@@ -33,7 +33,7 @@ export default function MissionDetailPage() {
                 let data: any = null;
                 let normalizedType: InvoiceData['type'] = 'Ride';
 
-                // Fetching logic based on type
+                // Unified Fetching Logic
                 if (type === 'ride') {
                     const rideSnap = await getDoc(doc(firestore, 'rides', id));
                     if (rideSnap.exists()) data = rideSnap.data();
@@ -69,12 +69,12 @@ export default function MissionDetailPage() {
 
                 if (!data) throw new Error("Mission record not found in the cluster.");
 
-                // Security check
+                // Security Check: Only owners or admins can view
                 if (!isAdmin && data.userId && data.userId !== user.uid) {
                     throw new Error("Access denied to this mission ledger.");
                 }
 
-                // Enrichment: Fetch customer profile if not provided in the data
+                // Enrichment: Fetch profile if missing
                 if (data.userId && (!data.customerName || !data.userEmail)) {
                     const userSnap = await getDoc(doc(firestore, 'users', data.userId));
                     if (userSnap.exists()) {
@@ -84,6 +84,7 @@ export default function MissionDetailPage() {
                     }
                 }
 
+                // Normalize Items
                 const items: InvoiceItem[] = [];
                 if (data.items && Array.isArray(data.items)) {
                     data.items.forEach((i: any) => items.push({ 
@@ -101,6 +102,7 @@ export default function MissionDetailPage() {
 
                 const total = data.fare || data.price || data.amount || data.totalAmount || 0;
                 
+                // Robust Date Parsing
                 const safeDate = (val: any): Date => {
                     if (!val) return new Date();
                     let d: Date;
