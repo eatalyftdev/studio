@@ -100,13 +100,68 @@ export const adminsData = [
   }
 ];
 
+export const partnersData = [
+    {
+        id: "partner-mtn",
+        name: "MTN Mobile Money",
+        logoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/MTN_Logo.svg/1200px-MTN_Logo.svg.png",
+        isActive: true,
+        order: 1,
+        createdAt: SERVER_TIMESTAMP
+    },
+    {
+        id: "partner-orange",
+        name: "Orange Money",
+        logoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Orange_logo.svg/1200px-Orange_logo.svg.png",
+        isActive: true,
+        order: 2,
+        createdAt: SERVER_TIMESTAMP
+    },
+    {
+        id: "partner-flutterwave",
+        name: "Flutterwave",
+        logoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Flutterwave_Logo.png/1200px-Flutterwave_Logo.png",
+        isActive: true,
+        order: 3,
+        createdAt: SERVER_TIMESTAMP
+    }
+];
+
+export const testimonialsData = [
+    {
+        id: "test-1",
+        userName: "Marc-Andre T.",
+        userRole: "Logistics Manager",
+        content: "Eatalyft has completely transformed our supply chain logistics in Douala. The real-time tracking is unparalleled.",
+        rating: 5,
+        isActive: true,
+        createdAt: SERVER_TIMESTAMP
+    },
+    {
+        id: "test-2",
+        userName: "Sarah Enow",
+        userRole: "Digital Entrepreneur",
+        content: "The EataPay wallet is so convenient. I pay for my lunch and my rides home without ever needing cash.",
+        rating: 5,
+        isActive: true,
+        createdAt: SERVER_TIMESTAMP
+    },
+    {
+        id: "test-3",
+        userName: "Samuel E.",
+        userRole: "Frequent Traveler",
+        content: "Finally, a reliable ride-hailing service in Cameroon. The pilots are professional and the cars are top-notch.",
+        rating: 4,
+        isActive: true,
+        createdAt: SERVER_TIMESTAMP
+    }
+];
+
 // Placeholder data to ensure collections are created.
-// We now create the admin user via the setup page, not here.
 export const usersData = [{ id: "_init" }];
 export const driversData = [{ id: "_init" }];
 export const agentsData = [{ id: "_init" }];
 export const vendorsData = [{ id: "_init" }];
-export const agenciesData = [{ id: "_init" }];
 export const handymenData = [{ id: "_init" }];
 export const busBookingsData = [{ id: "_init" }];
 export const hotelsData = [{ id: "_init" }];
@@ -127,7 +182,4 @@ export const nannyJobsData = [{ id: "_init" }];
 export const categoriesData = [{ id: "_init" }];
 export const itemsData = [{ id: "_init" }];
 export const chatsData = [{ id: "_init" }];
-
-// Deprecated or combined data - can be removed
-export const offersData: any[] = [];
-export const restaurantsData: any[] = [];
+export const promoCodesData = [{ id: "_init" }];

@@ -11,7 +11,8 @@ import { useAdmin } from '@/hooks/use-admin';
 import { 
   systemSettingsData,
   adminsData,
-  // Placeholder arrays to create collections
+  partnersData,
+  testimonialsData,
   usersData,
   driversData,
   agentsData,
@@ -36,6 +37,7 @@ import {
   categoriesData,
   itemsData,
   chatsData,
+  promoCodesData,
 } from '@/lib/seed-data';
 
 export default function SeedPage() {
@@ -68,32 +70,24 @@ export default function SeedPage() {
       let totalDocs = 0;
 
       // --- SYSTEM SETTINGS ---
-      // Payments
       batch.set(doc(firestore, 'system/settings/payments', 'mesomb'), systemSettingsData.payments.mesomb);
       totalDocs++;
-      // Features
       Object.entries(systemSettingsData.features).forEach(([featureId, data]) => {
           batch.set(doc(firestore, 'system/settings/features', featureId), data);
           totalDocs++;
       });
-      // Maintenance
       batch.set(doc(firestore, 'system/settings/maintenance', 'main'), systemSettingsData.maintenance.main);
       totalDocs++;
-      // Email Config
       batch.set(doc(firestore, 'system/settings/email', 'config'), systemSettingsData.email.config);
       totalDocs++;
-      // Email Templates
       Object.entries(systemSettingsData.email_templates).forEach(([templateId, data]) => {
           batch.set(doc(firestore, 'system/settings/email_templates', templateId), data);
           totalDocs++;
       });
-      // FCM
       batch.set(doc(firestore, 'system/settings/fcm', 'config'), systemSettingsData.fcm.config);
       totalDocs++;
-      // Frontend
       batch.set(doc(firestore, 'system/settings/frontend', 'config'), systemSettingsData.frontend.config);
       totalDocs++;
-      // SEO
       batch.set(doc(firestore, 'system/settings/seo', 'config'), systemSettingsData.seo.config);
       totalDocs++;
 
@@ -103,9 +97,18 @@ export default function SeedPage() {
         totalDocs++;
       });
 
+      // --- PARTNERS & TESTIMONIALS ---
+      partnersData.forEach(partner => {
+          batch.set(doc(firestore, 'partners', partner.id), partner);
+          totalDocs++;
+      });
+      testimonialsData.forEach(test => {
+          batch.set(doc(firestore, 'testimonials', test.id), test);
+          totalDocs++;
+      });
+
       // --- ROOT COLLECTIONS (with _init documents) ---
       const collectionsToInit = {
-        admins: adminsData, // Already has admin
         users: usersData,
         drivers: driversData,
         agents: agentsData,
@@ -130,10 +133,10 @@ export default function SeedPage() {
         categories: categoriesData,
         items: itemsData,
         chats: chatsData,
+        promo_codes: promoCodesData,
       };
 
       for (const [collectionName, dataArray] of Object.entries(collectionsToInit)) {
-          // If the collection is empty in seed data (like `usersData = [{ id: "_init" }]`), this ensures it's created.
           if (dataArray.length > 0 && dataArray[0].id === '_init') {
               const placeholderRef = doc(firestore, collectionName, '_init');
               batch.set(placeholderRef, { initialized: true });

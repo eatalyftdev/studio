@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -222,7 +223,7 @@ function FoodPageContent() {
                             src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-4')!.imageUrl}
                             alt={restaurant.name}
                             fill
-                            className="object-cover transition-transform duration-[length:1500ms] group-hover:scale-110"
+                            className="object-cover transition-transform duration-[length:700ms] group-hover:scale-110"
                             data-ai-hint="gourmet dish"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-transparent to-transparent"></div>
@@ -263,7 +264,7 @@ function FoodPageContent() {
                       src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-4')!.imageUrl}
                       alt={restaurant.name}
                       fill
-                      className="object-cover transition-transform duration-700 group-hover:scale-110"
+                      className="object-cover transition-transform duration-[length:700ms] group-hover:scale-110"
                     />
                     <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
                   </div>

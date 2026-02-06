@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from "react";
@@ -100,7 +101,7 @@ export default function RestaurantsSection() {
                               src={image.imageUrl}
                               alt={restaurant.name}
                               fill
-                              className="object-cover transition-transform duration-[length:1500ms] group-hover/card:scale-110"
+                              className="object-cover transition-transform duration-[length:700ms] group-hover/card:scale-110"
                               data-ai-hint={image.imageHint}
                             />
                           )}
