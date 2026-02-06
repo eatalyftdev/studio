@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * Server-side ride flow helpers using Firestore admin SDK.
@@ -13,7 +14,7 @@ import { z } from 'genkit';
 import { getDb } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { calculateRideFare } from '@/lib/fare';
-import { sendWhatsApp } from '@/api/whatsapp/twilio';
+import { sendNotification } from './send-notification-flow';
 
 type Coord = { latitude: number; longitude: number };
 
@@ -28,7 +29,6 @@ async function findNearestAvailableDriver(db: any, pickup: Coord) {
     if (!isAvailable) return;
     if (!data.location || typeof data.location.latitude !== 'number') return;
     
-    // Simple mock distance for now
     const dist = Math.abs(pickup.latitude - data.location.latitude) + Math.abs(pickup.longitude - data.location.longitude);
     if (dist < distance) {
       distance = dist;
@@ -59,10 +59,10 @@ export async function assignRideToNearestDriver({
   }
 
   while (Date.now() - start < timeout) {
-    const candidate = await findNearestAvailableDriver(getDb(), ride.pickupCoords);
+    const candidate = await findNearestAvailableDriver(db, ride.pickupCoords);
     if (candidate) {
       try {
-        await getDb().runTransaction(async (tx: any) => {
+        await db.runTransaction(async (tx: any) => {
           const rSnap = await tx.get(rideRef);
           const rData = rSnap.data();
           if (rData.status !== 'searching' || rData.driverId) throw new Error('Ride taken');
@@ -86,11 +86,17 @@ export async function assignRideToNearestDriver({
           });
         });
 
-        try {
-          if (candidate!.data.phoneNumber) {
-            await sendWhatsApp(candidate!.data.phoneNumber, `New ride assigned: ${rideId}`);
-          }
-        } catch (e) { console.error(e); }
+        // NOTIFY USER: Pilot Assigned
+        const userSnap = await db.collection('users').doc(ride.userId).get();
+        const userData = userSnap.data();
+        if (userData?.fcmToken) {
+            sendNotification({
+                fcmToken: userData.fcmToken,
+                title: 'Driver Assigned!',
+                body: `${candidate!.data.firstName} is on the way in a ${candidate!.data.vehicleDetails?.model || 'car'}.`,
+                data: { type: 'ride_accepted', rideId }
+            }).catch(console.error);
+        }
 
         return { success: true, message: `Assigned to driver ${candidate!.id}` };
       } catch (err: any) {
@@ -154,7 +160,7 @@ export async function completeRide({
       durationMinutes: actualDurationMinutes,
     });
 
-    const starPoints = Math.floor(fare); // 1 Star per 1F spent
+    const starPoints = Math.floor(fare);
 
     const updates: any = {
       status: 'completed',
@@ -193,7 +199,6 @@ export async function completeRide({
       });
       updates.paymentStatus = 'paid';
     } else {
-      // Cash payment still grants stars on completion
       tx.update(walletRef, { points: FieldValue.increment(starPoints) });
       tx.update(userRef, { 'wallet.points': FieldValue.increment(starPoints) });
       updates.paymentStatus = 'pending';
@@ -208,6 +213,18 @@ export async function completeRide({
       lastSeen: Timestamp.now(),
       totalTrips: FieldValue.increment(1)
     });
+
+    // NOTIFY USER: Ride Complete
+    const userSnap = await tx.get(userRef);
+    const userData = userSnap.data();
+    if (userData?.fcmToken) {
+        sendNotification({
+            fcmToken: userData.fcmToken,
+            title: 'Ride Completed!',
+            body: `You've arrived! Settlement: ₣${fare.toLocaleString()} • Earned ${starPoints} Stars.`,
+            data: { type: 'ride_complete', rideId }
+        }).catch(console.error);
+    }
 
     return { success: true, fare, starPoints };
   });

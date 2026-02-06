@@ -4,11 +4,11 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFirestore, useUser, useFirebaseApp } from '@/firebase';
-import { collection, doc, serverTimestamp, writeBatch, increment, getDoc } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, writeBatch, increment, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
-import { sendNewDeliveryNotification } from '@/ai/flows/new-delivery-flow';
+import { sendNotification } from '@/ai/flows/send-notification-flow';
 import { getDatabase, ref, set } from 'firebase/database';
 
 interface RideRequestData {
@@ -91,6 +91,23 @@ export function useBooking() {
         await set(pendingRideRtdbRef, fullRideData);
 
         await batch.commit();
+
+        // Background: Notify nearby online drivers
+        const driversQuery = query(collection(firestore, 'drivers'), where('isOnline', '==', true), where('availability', '==', 'available'));
+        getDocs(driversQuery).then(snap => {
+            snap.docs.forEach(d => {
+                const dData = d.data();
+                if (dData.fcmToken) {
+                    sendNotification({
+                        fcmToken: dData.fcmToken,
+                        title: 'New Ride Request nearby!',
+                        body: `Fare: ₣${rideData.fare.toLocaleString()} • Pickup: ${rideData.pickupAddress.split(',')[0]}`,
+                        data: { type: 'new_ride_request', rideId: newRideRef.id }
+                    }).catch(console.error);
+                }
+            });
+        });
+
         assignRideToNearestDriver({ rideId: newRideRef.id }).catch(console.error);
         router.push(`/ride/${newRideRef.id}`);
 
@@ -153,20 +170,6 @@ export function useBooking() {
             transactionDate: serverTimestamp(),
         });
 
-        if (parcelData.promoId) {
-            const promoRef = doc(firestore, 'promo_codes', parcelData.promoId);
-            batch.update(promoRef, { usedCount: increment(1) });
-
-            const usageId = `${parcelData.promoId}_${user.uid}`;
-            const usageRef = doc(firestore, 'promo_usage', usageId);
-            batch.set(usageRef, {
-                promoId: parcelData.promoId,
-                userId: user.uid,
-                usedCount: increment(1),
-                lastUsedAt: serverTimestamp()
-            }, { merge: true });
-        }
-
         batch.set(newParcelRef, fullParcelData);
 
         const rtdb = getDatabase(firebaseApp);
@@ -179,11 +182,23 @@ export function useBooking() {
 
         await batch.commit();
         
-        toast({ title: "Mission Dispatched", description: "Finding your courier now." });
+        // Background: Notify nearby online agents
+        const agentsQuery = query(collection(firestore, 'agents'), where('isOnline', '==', true), where('availability', '==', 'available'));
+        getDocs(agentsQuery).then(snap => {
+            snap.docs.forEach(a => {
+                const aData = a.data();
+                if (aData.fcmToken) {
+                    sendNotification({
+                        fcmToken: aData.fcmToken,
+                        title: 'New Parcel near you!',
+                        body: `Earn ₣${parcelData.price.toLocaleString()} • Pick up at ${parcelData.pickupLocation.split(',')[0]}`,
+                        data: { type: 'new_delivery_request', parcelId: newParcelRef.id }
+                    }).catch(console.error);
+                }
+            });
+        });
 
-        sendNewDeliveryNotification({ orderId: newParcelRef.id, orderType: 'Parcel' }).catch(console.error);
         autoAssignParcel({ parcelId: newParcelRef.id }).catch(console.error);
-
         router.push(`/parcel/${newParcelRef.id}`);
 
       } catch (error: any) {

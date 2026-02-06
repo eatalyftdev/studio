@@ -1,6 +1,7 @@
+
 'use server';
 /**
- * @fileOverview A flow to send a push notification via FCM.
+ * @fileOverview A flow to send a push notification via FCM with high priority and sound.
  *
  * - sendNotification - A function that sends a notification to a specific device.
  * - NotificationInput - The input type for the sendNotification function.
@@ -15,6 +16,7 @@ const NotificationInputSchema = z.object({
   title: z.string().describe('The title of the notification.'),
   body: z.string().describe('The body content of the notification.'),
   data: z.record(z.string()).optional().describe('Optional metadata for deep linking.'),
+  sound: z.string().optional().default('notification.mp3').describe('Custom sound file name.'),
 });
 export type NotificationInput = z.infer<typeof NotificationInputSchema>;
 
@@ -28,8 +30,9 @@ const sendNotificationFlow = ai.defineFlow(
     inputSchema: NotificationInputSchema,
     outputSchema: z.object({ success: z.boolean(), error: z.string().optional() }),
   },
-  async ({ fcmToken, title, body, data }) => {
+  async ({ fcmToken, title, body, data, sound }) => {
     const messaging = getMessaging();
+    
     const message = {
       token: fcmToken,
       notification: {
@@ -39,11 +42,15 @@ const sendNotificationFlow = ai.defineFlow(
       data: data || {},
       android: {
         priority: 'high' as const,
+        notification: {
+            sound: sound || 'default',
+            clickAction: 'FLUTTER_NOTIFICATION_CLICK',
+        }
       },
       apns: {
         payload: {
           aps: {
-            sound: 'default',
+            sound: sound || 'default',
             'content-available': 1,
           },
         },
@@ -52,10 +59,10 @@ const sendNotificationFlow = ai.defineFlow(
 
     try {
       const response = await messaging.send(message);
-      console.log('Successfully sent message:', response);
+      console.log('FCM: Successfully sent message:', response);
       return { success: true };
     } catch (error: any) {
-      console.error('Error sending message:', error);
+      console.error('FCM: Error sending message:', error);
       return { success: false, error: error.message };
     }
   }
