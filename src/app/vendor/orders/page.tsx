@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -19,6 +20,7 @@ import { Badge } from '@/components/ui/badge';
 type Order = {
   id: string;
   userId: string;
+  vendorId: string;
   totalAmount: number;
   status: 'pending' | 'preparing' | 'ready' | 'out_for_delivery' | 'delivered' | 'cancelled';
   items?: { name: string; quantity: number }[];
@@ -152,7 +154,7 @@ export default function VendorOrdersPage() {
 
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'vendors', user.uid, 'food_orders'), orderBy('orderDate', 'desc'));
+        return query(collection(firestore, 'food_orders'), where('vendorId', '==', user.uid), orderBy('orderDate', 'desc'));
     }, [user, firestore]);
 
     const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
@@ -170,10 +172,7 @@ export default function VendorOrdersPage() {
                 audioRef.current.play().catch(e => console.warn("Auto-play blocked", e));
             };
 
-            // Immediate play
             playSound();
-
-            // Repeating interval every 5 seconds
             const interval = setInterval(playSound, 5000);
             return () => clearInterval(interval);
         }
@@ -207,7 +206,7 @@ export default function VendorOrdersPage() {
 
     const handleStatusChange = async (orderId: string, status: Order['status']) => {
         if (!user || !firestore || !firebaseApp) return;
-        const orderRef = doc(firestore, 'vendors', user.uid, 'food_orders', orderId);
+        const orderRef = doc(firestore, 'food_orders', orderId);
         
         try {
             updateDocumentNonBlocking(orderRef, { status });

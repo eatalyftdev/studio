@@ -19,7 +19,7 @@ import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, collectionGroup, query, orderBy, doc, getDoc, updateDoc, where, runTransaction } from 'firebase/firestore';
+import { collection, query, orderBy, doc, getDoc, updateDoc, where, runTransaction } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -92,13 +92,13 @@ function AssignAgentDialog({ order, onAssign, onOpenChange }: { order: FoodOrder
     const { data: availableAgents } = useCollection<Agent>(agentsQuery);
 
     const handleAssign = async () => {
-        if (!selectedPartner || !firestore) {
+        if (!selectedAgent || !firestore) {
             toast({ title: "Please select an agent.", variant: "destructive" });
             return;
         }
 
         setIsAssigning(true);
-        const orderRef = doc(firestore, 'vendors', order.vendorId, 'food_orders', order.id);
+        const orderRef = doc(firestore, 'food_orders', order.id);
         const agentRef = doc(firestore, 'agents', selectedAgent);
 
         try {
@@ -159,7 +159,7 @@ function AssignAgentDialog({ order, onAssign, onOpenChange }: { order: FoodOrder
 }
 
 const getColumns = (
-  handleStatusUpdate: (id: string, vendorId: string, status: FoodOrder['status']) => void,
+  handleStatusUpdate: (id: string, status: FoodOrder['status']) => void,
   handleViewInvoice: (order: FoodOrder) => void,
   openAssignDialog: (order: FoodOrder) => void,
   openDetailsDialog: (order: FoodOrder) => void
@@ -238,10 +238,10 @@ const getColumns = (
                 <DropdownMenuItem onClick={() => openDetailsDialog(order)}>View Details</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-[9px] uppercase font-bold text-muted-foreground">Manual Override</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, order.vendorId, 'preparing')}>Set Preparing</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, order.vendorId, 'ready')}>Set Ready</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, order.vendorId, 'delivered')} className="text-green-500">Force Delivered</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, order.vendorId, 'cancelled')} className="text-destructive">Void Order</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'preparing')}>Set Preparing</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'ready')}>Set Ready</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'delivered')} className="text-green-500">Force Delivered</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'cancelled')} className="text-destructive">Void Order</DropdownMenuItem>
             </DropdownMenuContent>
             </DropdownMenu>
         </div>
@@ -259,14 +259,14 @@ export default function FoodOrdersManagementPage() {
 
     const ordersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collectionGroup(firestore, 'food_orders'), orderBy('orderDate', 'desc'));
+        return query(collection(firestore, 'food_orders'), orderBy('orderDate', 'desc'));
     }, [firestore]);
 
     const { data: orders, isLoading } = useCollection<FoodOrder>(ordersQuery);
 
-    const handleStatusUpdate = async (orderId: string, vendorId: string, status: FoodOrder['status']) => {
+    const handleStatusUpdate = async (orderId: string, status: FoodOrder['status']) => {
         if (!firestore) return;
-        const orderRef = doc(firestore, 'vendors', vendorId, 'food_orders', orderId);
+        const orderRef = doc(firestore, 'food_orders', orderId);
         try {
             await updateDoc(orderRef, { status });
             toast({ title: "Kitchen Updated", description: `Order status changed to ${status.replace('_', ' ')}.` });
@@ -341,7 +341,7 @@ export default function FoodOrdersManagementPage() {
                 </div>
                 <div className="flex items-center gap-2">
                     <Button variant="outline" size="sm" className="h-9 rounded-lg font-bold text-xs uppercase tracking-widest">
-                        <Utensils className="size-3 mr-2" /> Live Kitchens
+                        <Utensils size={3} className="mr-2" /> Live Kitchens
                     </Button>
                 </div>
             </CardHeader>

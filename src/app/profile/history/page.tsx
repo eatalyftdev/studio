@@ -3,7 +3,7 @@
 
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { useRouter } from 'next/navigation';
-import { collection, query, where, collectionGroup, orderBy } from 'firebase/firestore';
+import { collection, query, where, orderBy } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Car, Utensils, Bus, ArrowLeft, Package, Search, X, MapPin, Receipt, Clock, ArrowRightLeft, ChevronRight, LifeBuoy, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { format } from 'date-fns';
@@ -90,7 +90,7 @@ export default function UnifiedHistoryPage() {
 
   const foodOrdersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collectionGroup(firestore, 'food_orders'), where('userId', '==', user.uid), orderBy('orderDate', 'desc'));
+    return query(collection(firestore, 'food_orders'), where('userId', '==', user.uid), orderBy('orderDate', 'desc'));
   }, [firestore, user]);
   
   const parcelsQuery = useMemoFirebase(() => {

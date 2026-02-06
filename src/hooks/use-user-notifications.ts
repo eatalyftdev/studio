@@ -1,8 +1,9 @@
+
 'use client';
 
 import { useMemo } from 'react';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, collectionGroup, query, where, orderBy, limit } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 
 export type UserNotificationItem = {
     id: string;
@@ -18,7 +19,6 @@ export type UserNotificationItem = {
 export function useUserNotifications(userId: string | undefined, limitCount: number = 50) {
     const firestore = useFirestore();
 
-    // Direct queries to top-level collections
     const ridesQuery = useMemoFirebase(() => 
         (firestore && userId) ? query(collection(firestore, 'rides'), where('userId', '==', userId), orderBy('createdAt', 'desc'), limit(limitCount)) : null, 
     [firestore, userId, limitCount]);
@@ -28,7 +28,7 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
     [firestore, userId, limitCount]);
 
     const ordersQuery = useMemoFirebase(() => 
-        (firestore && userId) ? query(collectionGroup(firestore, 'food_orders'), where('userId', '==', userId), orderBy('orderDate', 'desc'), limit(limitCount)) : null, 
+        (firestore && userId) ? query(collection(firestore, 'food_orders'), where('userId', '==', userId), orderBy('orderDate', 'desc'), limit(limitCount)) : null, 
     [firestore, userId, limitCount]);
 
     const transactionsQuery = useMemoFirebase(() => 

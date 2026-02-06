@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -5,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import BottomNav from '@/components/bottom-nav';
 import { useFirestore } from '@/firebase/provider';
 import { useMemoFirebase } from '@/firebase/provider';
-import { collection, query, limit, collectionGroup, orderBy } from 'firebase/firestore';
+import { collection, query, limit, orderBy } from 'firebase/firestore';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import {
@@ -22,7 +23,8 @@ import {
   MapPin,
   ArrowRight,
   TrendingUp,
-  Sparkles
+  Sparkles,
+  X
 } from 'lucide-react';
 import Link from 'next/link';
 import { Input } from '@/components/ui/input';
@@ -64,6 +66,7 @@ type MenuItem = {
     price: number;
     imageUrl?: string;
     category: string;
+    vendorId: string;
 };
 
 const libraries: ('places')[] = ['places'];
@@ -114,10 +117,10 @@ function FoodPageContent() {
     return query(collection(firestore, 'vendors'));
   }, [firestore]);
 
-  // Fetch Global Trending Items from subcollections
+  // Fetch Global Trending Items from root collection
   const trendingItemsQuery = useMemoFirebase(() => {
       if (!firestore) return null;
-      return query(collectionGroup(firestore, 'menu'), limit(8));
+      return query(collection(firestore, 'menu'), limit(8));
   }, [firestore]);
 
   const { data: vendors, isLoading: areVendorsLoading } = useCollection<Restaurant>(vendorsQuery);

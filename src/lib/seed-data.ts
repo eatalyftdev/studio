@@ -1,8 +1,4 @@
 
-// NOTE: This data is for initializing the database structure and system settings.
-// It follows a specific schema to ensure the application starts correctly.
-// Do NOT add sample user data here for production seeding.
-
 import { Timestamp } from "firebase/firestore";
 
 const SERVER_TIMESTAMP = Timestamp.now();
@@ -185,11 +181,13 @@ export const travelDealsData = [
     }
 ];
 
-// Placeholder data to ensure collections are created.
+// Root collections
 export const usersData = [{ id: "_init" }];
 export const driversData = [{ id: "_init" }];
 export const agentsData = [{ id: "_init" }];
 export const vendorsData = [{ id: "_init" }];
+export const foodOrdersData = [{ id: "_init" }];
+export const menuData = [{ id: "_init" }];
 export const handymenData = [{ id: "_init" }];
 export const busBookingsData = [{ id: "_init" }];
 export const hotelsData = [{ id: "_init" }];
@@ -199,7 +197,6 @@ export const walletsData = [{ id: "_init" }];
 export const transactionsData = [{ id: "_init" }];
 export const adminLogsData = [{ id: "_init" }];
 export const ridesData = [{ id: "_init" }];
-export const foodOrdersData = [{ id: "_init" }];
 export const parcelsData = [{ id: "_init" }];
 export const deliveriesData = [{ id: "_init" }];
 export const ticketsData = [{ id: "_init" }];

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -145,7 +146,7 @@ function CheckoutFlow() {
         const vendorId = searchParams.get('vendorId');
         const batch = writeBatch(firestore);
 
-        // 1. Deduct from user's wallet AND grant Loyalty Points based on dynamic accrual rate
+        // 1. Deduct from user's wallet AND grant Loyalty Points
         const newBalance = userProfile.wallet.balance - totalAmount;
         const accrualRate = loyaltyConfig?.accrualRate || 1;
         const starPoints = Math.floor(totalAmount * accrualRate); 
@@ -196,7 +197,7 @@ function CheckoutFlow() {
 
         // 4. Service Specific Logic (e.g. Food Order)
         if (serviceType === 'Food' && vendorId) {
-            const orderRef = doc(collection(firestore, 'vendors', vendorId, 'food_orders'));
+            const orderRef = doc(collection(firestore, 'food_orders'));
             const orderData = {
                 id: orderRef.id,
                 userId: user.uid,
@@ -377,7 +378,7 @@ function CheckoutFlow() {
   );
 }
 
-function LoadingSpinner() {
+function LoadingSpinnerCustom() {
     return (
         <div className="flex h-screen w-full items-center justify-center bg-background">
             <div className="flex flex-col items-center gap-4">
@@ -390,7 +391,7 @@ function LoadingSpinner() {
 
 export default function CheckoutPage() {
     return (
-        <Suspense fallback={<LoadingSpinner />}>
+        <Suspense fallback={<LoadingSpinnerCustom />}>
             <CheckoutFlow />
         </Suspense>
     )

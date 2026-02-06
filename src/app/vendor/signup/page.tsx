@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -112,11 +113,6 @@ export default function VendorSignupPage() {
         walletBalance: 0,
         createdAt: serverTimestamp(),
       });
-      
-      // Initialize subcollections
-      const initData = { init: true, createdAt: serverTimestamp() };
-      batch.set(doc(collection(vendorRef, 'food_orders'), '_init'), initData);
-      batch.set(doc(collection(vendorRef, 'menu'), '_init'), initData);
 
       await batch.commit();
       

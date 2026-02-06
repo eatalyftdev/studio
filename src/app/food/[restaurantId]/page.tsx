@@ -4,7 +4,7 @@
 import { useUser, useDoc, useCollection } from '@/firebase';
 import { useFirestore } from '@/firebase/provider';
 import { useMemoFirebase } from '@/firebase/provider';
-import { doc, collection, query } from 'firebase/firestore';
+import { doc, collection, query, where } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -55,10 +55,10 @@ export default function RestaurantMenuPage() {
 
   const { data: restaurant, isLoading: isRestaurantLoading } = useDoc<Restaurant>(vendorRef);
 
-  // 2. Fetch Menu from Subcollection
+  // 2. Fetch Menu from root collection
   const menuQuery = useMemoFirebase(() => {
     if (!firestore || !restaurantId) return null;
-    return query(collection(firestore, 'vendors', restaurantId, 'menu'));
+    return query(collection(firestore, 'menu'), where('vendorId', '==', restaurantId));
   }, [firestore, restaurantId]);
 
   const { data: menuItems, isLoading: isMenuLoading } = useCollection<MenuItem>(menuQuery);

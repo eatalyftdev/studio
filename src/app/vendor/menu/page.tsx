@@ -16,7 +16,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
+import { collection, query, where } from 'firebase/firestore';
 import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
@@ -31,6 +31,7 @@ type MenuItem = {
     inStock: boolean;
     imageUrl?: string;
     description: string;
+    vendorId: string;
 }
 
 const menuItemSchema = z.object({
@@ -64,8 +65,11 @@ function AddMenuItemForm({ onFormSubmit }: { onFormSubmit: () => void }) {
         if (!user || !firestore) return;
         setIsSubmitting(true);
         try {
-            const menuCollectionRef = collection(firestore, `vendors/${user.uid}/menu`);
-            const docRef = await addDocumentNonBlocking(menuCollectionRef, data);
+            const menuCollectionRef = collection(firestore, `menu`);
+            const docRef = await addDocumentNonBlocking(menuCollectionRef, {
+                ...data,
+                vendorId: user.uid,
+            });
             if (docRef) {
                  setDocumentNonBlocking(docRef, { id: docRef.id }, { merge: true });
             }
@@ -136,7 +140,7 @@ export default function VendorMenuPage() {
 
     const menuQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'vendors', user.uid, 'menu'));
+        return query(collection(firestore, 'menu'), where('vendorId', '==', user.uid));
     }, [user, firestore]);
 
     const { data: menuItems, isLoading: areMenuItemsLoading } = useCollection<MenuItem>(menuQuery);
@@ -149,7 +153,7 @@ export default function VendorMenuPage() {
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                         <h2 className="text-3xl font-black uppercase tracking-tighter text-foreground">Menu Architecture</h2>
-                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-2 opacity-60">Manage your culinary inventory</p>
+                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-2">Manage your culinary inventory</p>
                     </div>
                     <DialogTrigger asChild>
                         <Button className="h-12 px-8 rounded-xl font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20 gap-2 group">

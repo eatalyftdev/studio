@@ -48,21 +48,32 @@
       },
       "required": ["id", "userId", "trackingId", "price", "status", "createdAt"]
     },
-    "SupportTicket": {
-      "title": "Support Ticket",
-      "description": "Represents a support request from a user.",
+    "FoodOrder": {
+      "title": "Food Order",
+      "description": "Represents a culinary mission.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
         "userId": { "type": "string" },
-        "subject": { "type": "string" },
-        "message": { "type": "string" },
-        "status": { "type": "string", "enum": ["open", "in_progress", "resolved", "closed"] },
-        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
-        "category": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "vendorId": { "type": "string" },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string" },
+        "orderDate": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "userId", "subject", "message", "status", "priority", "createdAt"]
+      "required": ["id", "userId", "vendorId", "totalAmount", "status", "orderDate"]
+    },
+    "MenuItem": {
+      "title": "Menu Item",
+      "description": "Represents a culinary asset.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "vendorId": { "type": "string" },
+        "name": { "type": "string" },
+        "price": { "type": "number" },
+        "category": { "type": "string" }
+      },
+      "required": ["id", "vendorId", "name", "price", "category"]
     }
   },
   "auth": {
@@ -81,9 +92,13 @@
       "schema": { "$ref": "#/entities/Parcel" },
       "description": "Global logistics mission registry."
     },
-    "/support_tickets/{ticketId}": {
-      "schema": { "$ref": "#/entities/SupportTicket" },
-      "description": "Global support ticket hub."
+    "/food_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/FoodOrder" },
+      "description": "Global culinary order registry."
+    },
+    "/menu/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Global culinary asset registry."
     }
   }
 }

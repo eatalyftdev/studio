@@ -38,6 +38,10 @@ service cloud.firestore {
       return isSignedIn() && exists(/databases/$(database)/documents/agents/$(request.auth.uid));
     }
 
+    function isVendor() {
+      return isSignedIn() && exists(/databases/$(database)/documents/vendors/$(request.auth.uid));
+    }
+
     /* =====================================================
        UNIVERSAL GOD MODE RULE
     ===================================================== */
@@ -64,9 +68,7 @@ service cloud.firestore {
     }
     
     match /support_tickets/{ticketId} {
-      // Allow creation if the userId field matches the auth uid
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      // Allow listing and getting if the user is the owner or an admin
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
@@ -98,39 +100,38 @@ service cloud.firestore {
     }
     
     match /drivers/{driverId} {
-      allow read: if true; // Publicly readable for matching
+      allow read: if true;
       allow update: if isOwner(driverId) || isAdmin();
       allow create: if (isSignedIn() && request.auth.uid == driverId) || isAdmin();
     }
     
     match /agents/{agentId} {
-      allow read: if true; // Publicly readable for matching
+      allow read: if true;
       allow update: if isOwner(agentId) || isAdmin();
       allow create: if (isSignedIn() && request.auth.uid == agentId) || isAdmin();
     }
     
     match /vendors/{vendorId} {
        allow get: if true;
-       // Allow creation and updates if the user is the owner
-       allow create: if isSignedIn() && (request.resource.data.ownerId == request.auth.uid || vendorId == request.auth.uid);
-       allow update: if isOwner(vendorId) || (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin();
+       allow create, update: if (isSignedIn() && (request.resource.data.ownerId == request.auth.uid || vendorId == request.auth.uid)) || isAdmin();
        
-       match /food_orders/{orderId} {
-         allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-         allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwner(vendorId) || isAgent() || isAdmin());
-         allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwner(vendorId) || isAgent() || isAdmin());
-       }
-
        match /{subcollection}/{docId=**} {
-         // Allow subcollection access if the parent vendor matches the user's UID
-         // This avoids the get() call during creation batches which causes permission errors
          allow read, write: if isOwner(vendorId) || isAdmin();
        }
     }
-    
-    // Collection group rule for food orders to support unified history
-    match /{path=**}/food_orders/{orderId} {
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+    match /food_orders/{orderId} {
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || isAgent() || isAdmin());
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || isAgent() || isAdmin());
+    }
+
+    match /menu/{itemId} {
+      allow read: if true;
+      allow write: if isAdmin() || (isSignedIn() && (
+        (request.method == 'create' && request.resource.data.vendorId == request.auth.uid) ||
+        (resource.data.vendorId == request.auth.uid)
+      ));
     }
     
     match /restaurants/{restaurantId} {

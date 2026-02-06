@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -30,7 +31,7 @@ import ActivityFeed from './activity-feed';
 import { Button } from '@/components/ui/button';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, collectionGroup, query, where } from 'firebase/firestore';
+import { collection, query, where } from 'firebase/firestore';
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/loading-spinner';
 
@@ -89,8 +90,8 @@ export default function DesktopAdminDashboard() {
   const firestore = useFirestore();
 
   const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users')) : null, [firestore]);
-  const completedRidesQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'rides'), where('status', '==', 'completed')) : null, [firestore]);
-  const deliveredOrdersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders'), where('status', '==', 'delivered')) : null, [firestore]);
+  const completedRidesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rides'), where('status', '==', 'completed')) : null, [firestore]);
+  const deliveredOrdersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'food_orders'), where('status', '==', 'delivered')) : null, [firestore]);
   const vendorsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'vendors')) : null, [firestore]);
   
   const { data: users, isLoading: usersLoading } = useCollection(usersQuery);
@@ -185,7 +186,6 @@ export default function DesktopAdminDashboard() {
 
       {/* Analytics & Activity Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Analytics Section */}
         <Card className="lg:col-span-8 border-none shadow-sm flex flex-col bg-card overflow-hidden">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-8">
                 <div>
@@ -269,13 +269,11 @@ export default function DesktopAdminDashboard() {
             </CardContent>
         </Card>
         
-        {/* Activity Feed Section */}
         <div className="lg:col-span-4 flex flex-col h-full">
             <ActivityFeed />
         </div>
       </div>
 
-      {/* Dispatch Monitoring */}
        <Card className="border-none shadow-sm overflow-hidden bg-card">
         <CardHeader className="bg-secondary/30 border-b border-border/10">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
