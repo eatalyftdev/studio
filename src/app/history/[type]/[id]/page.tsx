@@ -33,7 +33,6 @@ export default function MissionDetailPage() {
                 let data: any = null;
                 let normalizedType: InvoiceData['type'] = 'Ride';
 
-                // 1. Fetch Raw Data based on Type from Root Collections
                 if (type === 'ride') {
                     const rideSnap = await getDoc(doc(firestore, 'rides', id));
                     if (rideSnap.exists()) data = rideSnap.data();
@@ -47,13 +46,11 @@ export default function MissionDetailPage() {
                     if (busSnap.exists()) data = busSnap.data();
                     normalizedType = 'Bus';
                 } else if (type === 'food') {
-                    // Search all vendors for this order
                     const q = query(collectionGroup(firestore, 'food_orders'), where('id', '==', id));
                     const foodSnap = await getDocs(q);
                     if (!foodSnap.empty) data = foodSnap.docs[0].data();
                     normalizedType = 'Food';
                 } else if (type === 'transaction') {
-                    // Search user transactions or global transactions
                     const q = query(collectionGroup(firestore, 'transactions'), where('id', '==', id));
                     const txSnap = await getDocs(q);
                     if (!txSnap.empty) data = txSnap.docs[0].data();
@@ -62,7 +59,6 @@ export default function MissionDetailPage() {
 
                 if (!data) throw new Error("Mission record not found in ecosystem.");
 
-                // 2. Intelligent Routing: If mission is ACTIVE, redirect to live tracking
                 const status = data.status?.toLowerCase() || '';
                 const activeStates = ['searching', 'matched', 'driver_arriving', 'in_progress', 'requested', 'assigned', 'pickup', 'in_transit', 'pending', 'preparing', 'ready', 'out_for_delivery'];
                 
@@ -77,12 +73,10 @@ export default function MissionDetailPage() {
                     }
                 }
 
-                // 3. Security Check
                 if (!isAdmin && data.userId && data.userId !== user.uid) {
                     throw new Error("Access denied to this mission ledger.");
                 }
 
-                // 4. Normalize Items for Invoice
                 const items: InvoiceItem[] = [];
                 if (data.items && Array.isArray(data.items)) {
                     data.items.forEach((i: any) => items.push({ 
@@ -100,7 +94,6 @@ export default function MissionDetailPage() {
 
                 const total = data.fare || data.price || data.amount || data.totalAmount || 0;
                 
-                // Defensive Date Parsing
                 const safeDate = (val: any): Date => {
                     if (!val) return new Date();
                     let d: Date;
