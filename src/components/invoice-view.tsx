@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo } from 'react';
@@ -53,7 +52,7 @@ export type InvoiceData = {
 };
 
 const getStatusStyles = (status: string) => {
-  const s = status.toLowerCase();
+  const s = status ? status.toLowerCase() : 'unknown';
   if (['completed', 'delivered', 'used', 'paid', 'resolved'].includes(s)) 
     return { color: "text-green-500 bg-green-500/10 border-green-500/20", icon: CheckCircle };
   if (['cancelled', 'failed', 'expired', 'urgent'].includes(s)) 
@@ -73,13 +72,21 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
   const statusStyle = getStatusStyles(data.status);
   const StatusIcon = statusStyle.icon;
 
+  const formattedDate = useMemo(() => {
+    try {
+        if (!data.date || isNaN(new Date(data.date).getTime())) return 'Pending Settlement';
+        return format(new Date(data.date), 'MMMM dd, yyyy • p');
+    } catch (e) {
+        return 'Date Unverified';
+    }
+  }, [data.date]);
+
   const handlePrint = () => {
     if (typeof window !== 'undefined') window.print();
   };
 
   return (
     <div className="w-full bg-background min-h-screen animate-in fade-in duration-700">
-      {/* Premium Header Controls */}
       <div className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border/50 px-6 py-4 flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
             <div className="size-10 rounded-xl bg-primary flex items-center justify-center shadow-lg shadow-primary/20">
@@ -101,7 +108,6 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
       </div>
 
       <div className="max-w-4xl mx-auto p-6 md:p-12 print:p-0">
-        {/* Branding & Identification */}
         <div className="flex flex-col md:flex-row justify-between gap-10 mb-16">
             <div className="space-y-6">
                 <div className="flex items-center gap-4">
@@ -124,18 +130,17 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
                 <div className="space-y-1">
                     <h2 className="text-5xl font-black text-foreground/5 uppercase tracking-tighter leading-none mb-4 select-none">CERTIFIED</h2>
                     <p className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Settlement Date</p>
-                    <p className="text-sm font-bold text-foreground">{format(data.date, 'MMMM dd, yyyy • p')}</p>
+                    <p className="text-sm font-bold text-foreground">{formattedDate}</p>
                 </div>
                 <div className="flex items-center justify-end gap-3">
                     <div className={cn("px-4 py-1.5 rounded-full border text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2 shadow-sm", statusStyle.color)}>
                         <StatusIcon size={12} />
-                        {data.status.replace('_', ' ')}
+                        {data.status ? data.status.replace('_', ' ') : 'PENDING'}
                     </div>
                 </div>
             </div>
         </div>
 
-        {/* Stakeholder Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mb-16 py-12 border-y border-border/50">
             <div className="space-y-4">
                 <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em] ml-1">Billed To</span>
@@ -165,7 +170,6 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
             </div>
         </div>
 
-        {/* Line Items */}
         <div className="mb-16">
             <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mb-6 ml-1">Asset Breakdown</h3>
             <div className="overflow-x-auto">
@@ -195,7 +199,6 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
             </div>
         </div>
 
-        {/* Financial Recapitulation */}
         <div className="flex flex-col md:flex-row justify-between gap-12 mb-20">
             <div className="flex-1">
                 <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 relative overflow-hidden group">
@@ -245,7 +248,6 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
             </div>
         </div>
 
-        {/* Footer Audit */}
         <div className="pt-12 border-t border-border/50 text-center space-y-4 opacity-40">
             <p className="text-[10px] font-black uppercase tracking-[0.5em] text-muted-foreground">© {new Date().getFullYear()} EATALYFT HORIZON Cluster AM-04</p>
             <div className="flex items-center justify-center gap-6">

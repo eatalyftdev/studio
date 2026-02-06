@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -32,7 +31,6 @@ export default function MissionDetailPage() {
                 let data: any = null;
                 let normalizedType: InvoiceData['type'] = 'Ride';
 
-                // Map route types to Firestore collections
                 if (type === 'ride') {
                     const rideSnap = await getDoc(doc(firestore, 'rides', id));
                     if (rideSnap.exists()) data = rideSnap.data();
@@ -79,17 +77,19 @@ export default function MissionDetailPage() {
 
                 const total = data.fare || data.price || data.amount || data.totalAmount || 0;
                 
-                const safeDate = (val: any) => {
+                const safeDate = (val: any): Date => {
                     if (!val) return new Date();
-                    if (val.toDate) return val.toDate();
-                    if (val.seconds) return new Date(val.seconds * 1000);
-                    return new Date(val);
+                    let d: Date;
+                    if (typeof val.toDate === 'function') d = val.toDate();
+                    else if (typeof val === 'object' && 'seconds' in val) d = new Date(val.seconds * 1000);
+                    else d = new Date(val);
+                    return isNaN(d.getTime()) ? new Date() : d;
                 };
 
                 setInvoiceData({
                     id: data.id || id,
                     date: safeDate(data.createdAt || data.orderDate || data.transactionDate || data.departureDate),
-                    status: data.status,
+                    status: data.status || 'Verified',
                     type: normalizedType,
                     customer: {
                         name: user.displayName || 'Eatalyft User',
