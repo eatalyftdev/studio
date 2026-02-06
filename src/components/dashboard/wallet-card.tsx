@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Button } from "../ui/button";
@@ -16,7 +17,7 @@ export function WalletCard({ walletBalance, points }: WalletCardProps) {
     const cardBg = PlaceHolderImages.find(img => img.id === 'card-background');
 
     return (
-        <section className="relative w-full overflow-hidden rounded-[2rem] shadow-2xl shadow-primary/10 group animate-in zoom-in-95 duration-1000">
+        <section className="relative w-full overflow-hidden rounded-[2rem] shadow-2xl shadow-primary/10 group animate-in zoom-in-95 duration-700">
             {/* High-End Gradient Background */}
             <div className="absolute inset-0 bg-gradient-to-br from-[#1c2434] via-[#221010] to-black z-0"></div>
             
@@ -25,7 +26,7 @@ export function WalletCard({ walletBalance, points }: WalletCardProps) {
                     src={cardBg.imageUrl} 
                     alt={cardBg.description}
                     fill
-                    className="object-cover opacity-10 mix-blend-overlay group-hover:scale-110 transition-transform duration-[length:2000ms]"
+                    className="object-cover opacity-10 mix-blend-overlay group-hover:scale-110 transition-transform duration-700"
                     data-ai-hint={cardBg.imageHint}
                 />
             )}
