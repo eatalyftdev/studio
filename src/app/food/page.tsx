@@ -2,9 +2,7 @@
 
 import { useUser, useCollection } from '@/firebase';
 import { useRouter } from 'next/navigation';
-import {
-  Card,
-} from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import BottomNav from '@/components/bottom-nav';
 import { useFirestore } from '@/firebase/provider';
 import { useMemoFirebase } from '@/firebase/provider';
@@ -23,6 +21,8 @@ import {
   Salad,
   ChevronDown,
   MapPin,
+  ArrowRight,
+  TrendingUp,
 } from 'lucide-react';
 import Link from 'next/link';
 import { Input } from '@/components/ui/input';
@@ -39,6 +39,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
 import { haversineDistance } from '@/lib/utils';
 import { useCart } from '@/context/cart-context';
+import { cn } from '@/lib/utils';
 
 type Restaurant = {
   id: string;
@@ -55,11 +56,11 @@ type Restaurant = {
 };
 
 const categories = [
-  { label: 'Trending', icon: Flame },
-  { label: 'Fastest', icon: Clock },
-  { label: 'Offers', icon: Tag },
-  { label: 'Burger', icon: Bike },
-  { label: 'Sushi', icon: Salad },
+  { label: 'Trending', icon: Flame, color: 'text-orange-500', bg: 'bg-orange-500/10' },
+  { label: 'Fastest', icon: Clock, color: 'text-blue-500', bg: 'bg-blue-500/10' },
+  { label: 'Offers', icon: Tag, color: 'text-primary', bg: 'bg-primary/10' },
+  { label: 'Burger', icon: Bike, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+  { label: 'Sushi', icon: Salad, color: 'text-cyan-500', bg: 'bg-cyan-500/10' },
 ];
 
 const libraries: ('places')[] = ['places'];
@@ -83,9 +84,9 @@ function FoodPageContent() {
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
-          setAddress(results[0].formatted_address);
+          setAddress(results[0].formatted_address.split(',')[0]);
         } else {
-          setAddress('Current Location');
+          setAddress('Cameroon Hub');
         }
       });
     }
@@ -102,14 +103,14 @@ function FoodPageContent() {
   }, [firestore]);
 
   const { data: restaurants, isLoading: areRestaurantsLoading } =
-    useCollection(restaurantsQuery);
+    useCollection<Restaurant>(restaurantsQuery);
   const { data: trendingRestaurants, isLoading: areTrendingLoading } =
-    useCollection(trendingQuery);
+    useCollection<Restaurant>(trendingQuery);
     
   const sortedRestaurants = useMemo(() => {
-    if (!restaurants || !location) return restaurants || [];
+    if (!restaurants || !location) return (restaurants || []).filter(r => r.id !== '_init');
     
-    const restaurantsWithDistance = restaurants.map(r => {
+    const restaurantsWithDistance = restaurants.filter(r => r.id !== '_init').map(r => {
         if (r.location?.latitude && r.location?.longitude) {
             const distance = haversineDistance(location, r.location);
             return { ...r, distance };
@@ -126,136 +127,113 @@ function FoodPageContent() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background pb-24">
-      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur-md">
-        <div className="flex items-center justify-between gap-4 p-4">
+    <div className="flex min-h-screen flex-col bg-background-dark text-white font-display max-w-md mx-auto w-full border-x border-white/5 shadow-2xl animate-in fade-in duration-1000 pb-32">
+      <header className="sticky top-0 z-50 bg-background-dark/90 backdrop-blur-xl border-b border-white/5 px-6 py-4">
+        <div className="flex items-center justify-between gap-4 mb-4">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <MapPin />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-sm">
+              <MapPin size={18} />
             </div>
             <div className="flex min-w-0 flex-col">
-              <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Delivering to
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#cb9090] opacity-60">
+                Culinary Delivery
               </span>
-              <div className="group flex cursor-pointer items-center gap-1">
-                <h2 className="truncate text-base font-bold leading-tight">
+              <div className="group flex cursor-pointer items-center gap-1.5 overflow-hidden">
+                <h2 className="truncate text-sm font-bold leading-tight">
                   {address}
                 </h2>
-                <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-hover:translate-y-0.5" />
+                <ChevronDown className="h-3 w-3 text-primary shrink-0 transition-transform group-hover:translate-y-0.5" />
               </div>
             </div>
           </div>
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon"
-            className="relative h-10 w-10 shrink-0 rounded-full"
+            className="relative size-11 rounded-2xl bg-white/5 hover:bg-white/10 text-white border border-white/10 shadow-sm"
             asChild
           >
             <Link href="/cart">
-                <ShoppingBag />
+                <ShoppingBag size={20} />
                 {cartCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-background bg-primary text-[10px] font-bold text-white">
+                    <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-background-dark bg-primary text-[10px] font-black text-white animate-in zoom-in duration-300">
                         {cartCount}
                     </span>
                 )}
             </Link>
           </Button>
         </div>
-        <div className="px-4 pb-3">
-          <div className="group relative">
-            <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary" />
+        
+        <div className="group relative">
+            <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary" />
             <Input
-              className="h-12 w-full rounded-xl border-none bg-card pl-10 pr-12 shadow-sm"
-              placeholder="Search restaurants, cravings..."
+                className="h-12 w-full rounded-2xl border-none bg-white/5 pl-11 pr-12 text-sm font-medium focus-visible:ring-primary/20 shadow-inner"
+                placeholder="Search cravings, dishes..."
             />
             <div className="absolute inset-y-0 right-0 flex items-center pr-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 rounded-lg"
-              >
-                <SlidersHorizontal className="h-5 w-5" />
-              </Button>
+                <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl hover:bg-white/5 text-muted-foreground hover:text-primary">
+                    <SlidersHorizontal size={16} />
+                </Button>
             </div>
-          </div>
         </div>
       </header>
 
-      <div className="snap-x overflow-x-auto py-4 scrollbar-hide">
-        <div className="flex gap-3 px-4">
+      <div className="snap-x overflow-x-auto py-6 scrollbar-hide">
+        <div className="flex gap-3 px-6">
           {categories.map((cat, i) => (
             <Button
               key={cat.label}
               variant={i === 0 ? 'default' : 'secondary'}
-              className="shrink-0 snap-start rounded-full shadow-lg shadow-primary/20"
+              className={cn(
+                "shrink-0 snap-start h-10 px-5 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all active:scale-95",
+                i === 0 ? "shadow-lg shadow-primary/20" : "bg-white/5 border border-white/5 text-muted-foreground hover:bg-white/10"
+              )}
             >
-              <cat.icon className="mr-2 h-4 w-4" />
+              <cat.icon className={cn("mr-2 h-4 w-4", i !== 0 && cat.color)} />
               {cat.label}
             </Button>
           ))}
         </div>
       </div>
 
-      <main className="flex-1 space-y-8 px-4">
+      <main className="flex-1 space-y-10 px-6 pb-10">
         <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-lg font-bold">Trending</h3>
-            <Link
-              href="#"
-              className="text-sm font-medium text-primary hover:underline"
-            >
-              See All
+          <div className="mb-6 flex items-center justify-between">
+            <div className="flex flex-col">
+                <h3 className="text-xl font-black uppercase tracking-tighter">Kitchens Trending</h3>
+                <p className="text-[10px] font-bold text-[#cb9090] uppercase tracking-widest opacity-60">High-demand culinary hotspots</p>
+            </div>
+            <Link href="#" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline">
+              Explre All
             </Link>
           </div>
-          <Carousel
-            opts={{
-              align: 'start',
-              dragFree: true,
-            }}
-            className="-mx-2"
-          >
+          <Carousel opts={{ align: 'start', dragFree: true }} className="-mx-2">
             <CarouselContent>
-              {(areTrendingLoading
-                ? Array.from({ length: 3 })
-                : trendingRestaurants
-              )?.map((restaurant, i) => (
-                <CarouselItem
-                  key={restaurant?.id || i}
-                  className="basis-4/5 md:basis-1/3"
-                >
+              {(areTrendingLoading ? Array.from({ length: 3 }) : trendingRestaurants?.filter(r => r.id !== '_init'))?.map((restaurant, i) => (
+                <CarouselItem key={restaurant?.id || i} className="basis-[85%] md:basis-1/3">
                   {restaurant ? (
-                    <Link
-                      href={`/food/${restaurant.id}`}
-                      className="p-2 block group"
-                    >
-                      <Card className="overflow-hidden">
-                        <div className="relative h-36 w-full">
-                          <Image
-                            src={
-                              PlaceHolderImages.find(
-                                (img) => img.id === restaurant.id
-                              )?.imageUrl || ''
-                            }
+                    <Link href={`/food/${restaurant.id}`} className="p-2 block group">
+                      <Card className="overflow-hidden border-none bg-transparent relative h-52 group">
+                        <Image
+                            src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || ''}
                             alt={restaurant.name}
                             fill
-                            className="object-cover transition-transform duration-500 group-hover:scale-105"
-                          />
-                          <Badge className="absolute left-3 top-3 flex items-center gap-1">
-                            <Star className="h-3 w-3" />
-                            {restaurant.rating}
-                          </Badge>
-                        </div>
-                        <div className="p-3">
-                          <h4 className="font-bold">{restaurant.name}</h4>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {restaurant.address}
-                          </p>
+                            className="object-cover rounded-3xl transition-transform duration-[3000ms] group-hover:scale-110"
+                            data-ai-hint="gourmet dish"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent rounded-3xl"></div>
+                        <Badge className="absolute left-4 top-4 bg-black/60 backdrop-blur-md border-white/10 text-white font-black text-[10px] uppercase tracking-widest gap-1 h-6 px-2">
+                            <Star size={10} className="text-yellow-400 fill-current" />
+                            {restaurant.rating.toFixed(1)}
+                        </Badge>
+                        <div className="absolute bottom-4 left-4 right-4">
+                            <h4 className="font-black text-lg text-white uppercase tracking-tighter truncate">{restaurant.name}</h4>
+                            <p className="text-[10px] text-white/70 font-bold uppercase tracking-widest truncate mt-0.5">{restaurant.slogan || restaurant.address.split(',')[0]}</p>
                         </div>
                       </Card>
                     </Link>
                   ) : (
                     <div className="p-2">
-                       <Card className="h-56 w-full animate-pulse bg-card"></Card>
+                       <Card className="h-52 w-full animate-pulse bg-white/5 rounded-3xl"></Card>
                     </div>
                   )}
                 </CarouselItem>
@@ -265,65 +243,62 @@ function FoodPageContent() {
         </section>
 
         <section>
-          <h3 className="mb-4 text-lg font-bold">All Restaurants</h3>
+          <div className="mb-6 flex flex-col">
+            <h3 className="text-xl font-black uppercase tracking-tighter">Global Roster</h3>
+            <p className="text-[10px] font-bold text-[#cb9090] uppercase tracking-widest opacity-60">Verified culinary partners nearby</p>
+          </div>
           <div className="flex flex-col gap-4">
-            {(areRestaurantsLoading
-              ? Array.from({ length: 4 })
-              : sortedRestaurants
-            )?.map((restaurant, i) => (
+            {(areRestaurantsLoading ? Array.from({ length: 4 }) : sortedRestaurants)?.map((restaurant, i) => (
                <Link key={restaurant?.id || i} href={restaurant ? `/food/${restaurant.id}` : '#'}>
-                <Card className="flex gap-4 p-3 transition-transform active:scale-[0.99]">
+                <Card className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] active:scale-[0.98] shadow-sm overflow-hidden">
                  { restaurant ? (
                   <>
-                  <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg">
+                  <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-white/5">
                     <Image
-                      src={
-                        PlaceHolderImages.find(
-                          (img) => img.id === restaurant.id
-                        )?.imageUrl || ''
-                      }
+                      src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || ''}
                       alt={restaurant.name}
                       fill
-                      className="object-cover"
+                      className="object-cover transition-transform duration-700 group-hover:scale-110"
                     />
                   </div>
-                  <div className="flex flex-1 flex-col justify-center">
+                  <div className="flex flex-1 flex-col justify-center min-w-0">
                     <div className="flex w-full items-start justify-between">
-                      <h4 className="font-bold">{restaurant.name}</h4>
-                      <Badge variant="secondary" className="flex items-center gap-0.5">
-                        <Star className="h-3 w-3" />
-                        {restaurant.rating}
-                      </Badge>
+                      <h4 className="font-black text-base uppercase tracking-tighter truncate pr-2 group-hover:text-primary transition-colors">{restaurant.name}</h4>
+                      <div className="flex items-center gap-1 bg-secondary/50 px-2 py-0.5 rounded-lg border border-border/50">
+                        <Star size={10} className="text-yellow-400 fill-current" />
+                        <span className="font-black text-[10px]">{restaurant.rating.toFixed(1)}</span>
+                      </div>
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {restaurant.address}
+                    <p className="mt-1 text-xs text-muted-foreground font-medium truncate">
+                      {restaurant.slogan || restaurant.address.split(',')[0]}
                     </p>
-                    <div className="mt-3 flex items-center gap-3">
-                      <div className="flex items-center gap-1 text-xs font-bold">
-                        <Clock className="h-3 w-3" />
+                    <div className="mt-4 flex items-center gap-4">
+                      <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-white/60">
+                        <Clock className="h-3 w-3 text-primary" />
                         15-25 min
                       </div>
-                      <span className="h-1 w-1 rounded-full bg-border"></span>
                        {restaurant.distance && restaurant.distance !== Infinity ? (
-                          <div className="flex items-center gap-1 text-xs font-bold">
-                               <MapPin className="h-3 w-3" />
-                               {restaurant.distance.toFixed(1)} km away
+                          <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-white/60">
+                               <MapPin className="h-3 w-3 text-primary" />
+                               {restaurant.distance.toFixed(1)} km
                           </div>
                        ) : (
-                          <div className="text-xs text-muted-foreground">
-                            No fee
+                          <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-emerald-500">
+                            <TrendingUp className="h-3 w-3" />
+                            Elite Pick
                           </div>
                        )}
                     </div>
                   </div>
+                  <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                   </>
                   ) : (
-                    <div className="flex gap-4 w-full">
-                       <div className="h-24 w-24 shrink-0 rounded-lg bg-card animate-pulse"></div>
-                       <div className="flex-1 space-y-2 py-1">
-                          <div className="h-4 w-3/4 rounded bg-card animate-pulse"></div>
-                          <div className="h-3 w-1/2 rounded bg-card animate-pulse"></div>
-                           <div className="h-3 w-1/4 rounded bg-card animate-pulse"></div>
+                    <div className="flex gap-5 w-full">
+                       <div className="h-24 w-24 shrink-0 rounded-2xl bg-white/5 animate-pulse"></div>
+                       <div className="flex-1 space-y-3 py-2">
+                          <div className="h-5 w-3/4 rounded-full bg-white/5 animate-pulse"></div>
+                          <div className="h-3 w-1/2 rounded-full bg-white/5 animate-pulse"></div>
+                           <div className="h-3 w-1/4 rounded-full bg-white/5 animate-pulse"></div>
                        </div>
                     </div>
                   )
@@ -346,25 +321,8 @@ export default function FoodPage() {
       libraries
   });
 
-  if (loadError) {
-      return (
-          <div className="flex min-h-screen items-center justify-center">
-              <p>Error loading maps. Please check your API key.</p>
-          </div>
-      );
-  }
-  
-  if (!apiKey) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-4 text-center">
-        <p>Google Maps API key is missing. Please add it to your environment variables to enable location services.</p>
-      </div>
-    );
-  }
-
-  if (!isLoaded) {
-    return <LoadingSpinner />;
-  }
+  if (loadError) return <div className="flex min-h-screen items-center justify-center uppercase font-black text-muted-foreground p-8 text-center">Map Protocol Failure</div>;
+  if (!isLoaded) return <LoadingSpinner />;
 
   return <FoodPageContent />;
 }
