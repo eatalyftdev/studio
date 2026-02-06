@@ -80,6 +80,14 @@ service cloud.firestore {
       allow read: if true;
     }
     
+    match /partners/{partnerId} {
+      allow read: if true;
+    }
+
+    match /testimonials/{testimonialId} {
+      allow read: if true;
+    }
+
     match /agencies/{agencyId} {
       allow read: if true;
       allow write: if isAdmin();

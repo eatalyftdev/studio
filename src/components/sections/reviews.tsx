@@ -1,95 +1,118 @@
 
 'use client';
 
-import { Star } from "lucide-react";
+import React from "react";
+import { Star, Quote as QuoteIcon } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
-import { collection, query, orderBy, limit } from "firebase/firestore";
+import { collection, query, orderBy, limit, where } from "firebase/firestore";
+import { cn } from "@/lib/utils";
 
-type Review = {
+type Testimonial = {
   id: string;
   userName: string;
-  userAvatar?: string;
+  userRole: string;
+  avatarUrl?: string;
   rating: number;
-  comment: string;
+  content: string;
   createdAt: any;
 };
 
-function ReviewCard({ review }: { review: Review }) {
-  const getInitials = (name: string) => {
-    if (!name) return 'U';
-    const names = name.split(' ');
-    const first = names[0] ? names[0].charAt(0) : '';
-    const last = names.length > 1 && names[names.length - 1] ? names[names.length - 1].charAt(0) : '';
-    return `${first}${last}`.toUpperCase();
-  };
-
+function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
   return (
-    <Card className="flex flex-col">
-      <CardHeader>
+    <Card className="flex flex-col h-full bg-card border-border/50 hover:border-primary/30 transition-all duration-500 group rounded-[2rem] shadow-sm relative overflow-hidden">
+      <div className="absolute top-6 right-6 opacity-5 group-hover:opacity-10 transition-opacity">
+        <QuoteIcon size={40} className="text-primary rotate-180" />
+      </div>
+      <CardHeader className="relative z-10 pb-4">
         <div className="flex items-center gap-4">
-          <Avatar>
-            <AvatarImage src={review.userAvatar} alt={review.userName} />
-            <AvatarFallback>{getInitials(review.userName)}</AvatarFallback>
-          </Avatar>
+          <div className="relative">
+            <Avatar className="size-12 border-2 border-primary/20 p-0.5 shadow-md">
+                <AvatarImage src={testimonial.avatarUrl} alt={testimonial.userName} className="object-cover" />
+                <AvatarFallback className="font-black bg-secondary text-primary">{testimonial.userName[0]}</AvatarFallback>
+            </Avatar>
+            <div className="absolute -bottom-1 -right-1 size-4 bg-green-500 rounded-full border-2 border-background"></div>
+          </div>
           <div>
-            <p className="font-semibold">{review.userName}</p>
-            <p className="text-sm text-muted-foreground">
-              {review.createdAt ? new Date(review.createdAt.seconds * 1000).toLocaleDateString() : 'Just now'}
+            <p className="font-black text-sm uppercase tracking-tighter text-foreground">{testimonial.userName}</p>
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">
+              {testimonial.userRole || 'Platform User'}
             </p>
           </div>
         </div>
       </CardHeader>
-      <CardContent className="flex-1 flex flex-col justify-between">
-        <p className="text-muted-foreground mb-4">"{review.comment}"</p>
-        <div className="flex items-center gap-1">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Star
-              key={i}
-              className={`h-5 w-5 ${
-                i < review.rating ? "text-yellow-400 fill-yellow-400" : "text-muted-foreground"
-              }`}
-            />
-          ))}
+      <CardContent className="flex-1 flex flex-col justify-between relative z-10">
+        <div className="space-y-4">
+            <div className="flex items-center gap-1">
+                {Array.from({ length: 5 }).map((_, i) => (
+                    <Star
+                    key={i}
+                    className={cn(
+                        "size-3 transition-transform duration-500 group-hover:scale-110",
+                        i < testimonial.rating ? "text-amber-500 fill-amber-500" : "text-border fill-border"
+                    )}
+                    />
+                ))}
+            </div>
+            <p className="text-muted-foreground text-sm font-medium leading-relaxed italic line-clamp-4">
+                "{testimonial.content}"
+            </p>
+        </div>
+        <div className="mt-6 flex items-center justify-between">
+            <span className="text-[8px] font-black uppercase tracking-[0.3em] text-primary">Verified Feedback</span>
+            <div className="size-1.5 rounded-full bg-primary/20"></div>
         </div>
       </CardContent>
+      <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
     </Card>
   );
 }
 
-
 export default function ReviewsSection() {
   const firestore = useFirestore();
-  // Fetching reviews from a specific vendor's subcollection to ensure a valid path.
-  // In a real app, this might be dynamic based on the context.
-  const reviewsQuery = useMemoFirebase(() => {
+
+  const testimonialsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'vendors/vendor-1/reviews'), orderBy('createdAt', 'desc'), limit(3));
+    return query(
+        collection(firestore, 'testimonials'), 
+        where('isActive', '==', true),
+        orderBy('createdAt', 'desc'), 
+        limit(3)
+    );
   }, [firestore]);
 
-  const { data: reviews, isLoading } = useCollection<Review>(reviewsQuery);
+  const { data: testimonials, isLoading } = useCollection<Testimonial>(testimonialsQuery);
 
+  const filteredTestimonials = testimonials?.filter(t => t.id !== '_init') || [];
+
+  if (filteredTestimonials.length === 0 && !isLoading) return null;
 
   return (
-    <section id="reviews" className="py-16 lg:py-24 bg-background">
+    <section id="reviews" className="py-24 bg-background">
       <div className="container mx-auto px-4 md:px-6">
-        <div className="text-center mb-12">
-          <h2 className="text-4xl font-bold font-headline text-foreground">
-            What Our Users Are Saying
+        <div className="text-center mb-16">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary text-muted-foreground text-[10px] font-black uppercase tracking-widest mb-4 border border-border/50">
+            <Star size={12} className="text-amber-500" /> Community Verdict
+          </div>
+          <h2 className="text-4xl md:text-5xl font-black font-headline text-foreground uppercase tracking-tight leading-none">
+            Ecosystem <br/> <span className="text-primary">Intelligence</span>
           </h2>
-          <p className="text-lg text-muted-foreground mt-2 font-body max-w-2xl mx-auto">
-            We're building more than an app; we're building a community.
+          <p className="text-lg text-muted-foreground mt-4 font-medium max-w-2xl mx-auto">
+            Insights from users driving the future of urban connectivity in the sub-region.
           </p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {isLoading && Array.from({length: 3}).map((_, i) => <Card key={i} className="h-64 animate-pulse bg-muted"/>)}
-          {reviews && reviews.filter(r => r.id !== '_init').map((review) => (
-            <ReviewCard key={review.id} review={review} />
-          ))}
-           {!isLoading && reviews?.filter(r => r.id !== '_init').length === 0 && (
-            <p className="col-span-3 text-center text-muted-foreground">No reviews yet. Be the first to leave one!</p>
-           )}
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {isLoading ? (
+            Array.from({length: 3}).map((_, i) => (
+                <div key={i} className="h-64 rounded-[2rem] bg-secondary/50 animate-pulse border border-border/50" />
+            ))
+          ) : (
+            filteredTestimonials.map((testimonial) => (
+              <TestimonialCard key={testimonial.id} testimonial={testimonial} />
+            ))
+          )}
         </div>
       </div>
     </section>
