@@ -31,6 +31,7 @@ type Restaurant = {
   rating: number;
   menuItems: MenuItem[];
   cuisine: string[];
+  slogan?: string;
 };
 
 export default function RestaurantMenuPage() {
@@ -95,14 +96,14 @@ export default function RestaurantMenuPage() {
   return (
     <div className="bg-background text-foreground font-display min-h-screen flex flex-col antialiased selection:bg-primary selection:text-white max-w-md mx-auto w-full border-x border-border/50 shadow-2xl pb-32 animate-in fade-in duration-1000">
       {/* Hero Section */}
-      <div className="relative w-full h-[320px] shrink-0">
+      <div className="relative w-full h-[320px] shrink-0 group">
         <div className="absolute inset-0 bg-cover bg-center overflow-hidden">
           {restaurantImage &&
             <Image 
                 src={restaurantImage.imageUrl} 
                 alt={restaurant.name} 
                 fill 
-                className="object-cover transition-transform duration-[10000ms] scale-110 group-hover:scale-100" 
+                className="object-cover transition-transform duration-[length:10000ms] scale-110 group-hover:scale-100" 
                 priority
             />
           }

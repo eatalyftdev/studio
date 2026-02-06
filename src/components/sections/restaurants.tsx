@@ -92,7 +92,7 @@ export default function RestaurantsSection() {
               return (
                 <CarouselItem key={restaurant.id} className="pl-4 md:basis-1/2 lg:basis-1/3">
                   <Link href={`/food/${restaurant.id}`} className="block h-full">
-                    <Card className="h-full overflow-hidden group/card bg-card border-border/50 hover:border-primary/30 rounded-[2.5rem] transition-all duration-500 shadow-sm hover:shadow-2xl active:scale-[0.98]">
+                    <Card className="h-full overflow-hidden group/card bg-card border-border/50 hover:border-primary/30 rounded-[2.5rem] transition-all duration-[length:3000ms] shadow-sm hover:shadow-2xl active:scale-[0.98]">
                       <div className="p-3 pb-0">
                         <div className="relative h-64 w-full overflow-hidden rounded-[2rem]">
                           {image && (
@@ -100,7 +100,7 @@ export default function RestaurantsSection() {
                               src={image.imageUrl}
                               alt={restaurant.name}
                               fill
-                              className="object-cover transition-transform duration-[3000ms] group-hover/card:scale-110"
+                              className="object-cover transition-transform duration-[length:3000ms] group-hover/card:scale-110"
                               data-ai-hint={image.imageHint}
                             />
                           )}

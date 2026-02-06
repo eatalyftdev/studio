@@ -87,7 +87,7 @@ export default function ServicesPage() {
                         src={heroImage.imageUrl}
                         alt={heroImage.description}
                         fill
-                        className="object-cover transition-transform duration-[3000ms] group-hover:scale-110"
+                        className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110"
                         priority
                     />
                 }

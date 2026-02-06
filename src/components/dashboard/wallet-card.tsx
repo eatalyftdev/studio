@@ -25,7 +25,7 @@ export function WalletCard({ walletBalance, points }: WalletCardProps) {
                     src={cardBg.imageUrl} 
                     alt={cardBg.description}
                     fill
-                    className="object-cover opacity-10 mix-blend-overlay group-hover:scale-110 transition-transform duration-[2000ms]"
+                    className="object-cover opacity-10 mix-blend-overlay group-hover:scale-110 transition-transform duration-[length:2000ms]"
                     data-ai-hint={cardBg.imageHint}
                 />
             )}
