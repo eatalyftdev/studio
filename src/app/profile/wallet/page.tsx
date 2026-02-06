@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -6,7 +7,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit, where, writeBatch, serverTimestamp, increment } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, Car, Utensils, Wallet, User, CheckCircle2, Clock, XCircle, Star, Sparkles, Receipt, Bell } from 'lucide-react';
+import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, Car, Utensils, Wallet, User, CheckCircle2, Clock, XCircle, Star, Sparkles, Receipt, Bell, ShieldCheck, ArrowUpRight, ArrowDownLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Input } from '@/components/ui/input';
@@ -22,6 +23,7 @@ import { processPayment } from '@/ai/flows/payment-flow';
 import { cn } from '@/lib/utils';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
 import BottomNav from '@/components/bottom-nav';
+import { Badge } from '@/components/ui/badge';
 
 type UserProfile = {
   wallet: {
@@ -41,6 +43,7 @@ type Transaction = {
     transactionDate: any;
     details?: string;
     serviceType?: string;
+    method?: string;
 };
 
 type LoyaltyConfig = {
@@ -58,45 +61,69 @@ const topUpSchema = z.object({
 
 type TopUpFormValue = z.infer<typeof topUpSchema>;
 
-const TransactionRow = ({ tx }: { tx: Transaction }) => {
-    const getIcon = () => {
-        if (tx.serviceType === 'Ride') return <Car className="h-5 w-5" />;
-        if (tx.serviceType === 'Food') return <Utensils className="h-5 w-5"/>;
-        if (tx.type === 'credit') return <Wallet className="h-5 w-5"/>;
-        if (tx.type === 'redemption') return <Sparkles className="h-5 w-5 text-amber-500" />;
-        return <User className="h-5 w-5" />;
+const StatusBadge = ({ status }: { status: Transaction['status'] }) => {
+    const config = {
+        completed: { color: "text-green-500 border-green-500/20 bg-green-500/5", icon: CheckCircle2 },
+        pending: { color: "text-orange-500 border-orange-500/20 bg-orange-500/5", icon: Clock },
+        failed: { color: "text-destructive border-destructive/20 bg-destructive/5", icon: XCircle },
     };
-
-    const statusConfig = {
-        completed: { color: "text-green-500", icon: CheckCircle2 },
-        pending: { color: "text-orange-500", icon: Clock },
-        failed: { color: "text-destructive", icon: XCircle },
-    };
-    const currentStatus = statusConfig[tx.status] || statusConfig.pending;
-    const StatusIcon = currentStatus.icon;
+    const { color, icon: Icon } = config[status] || config.pending;
 
     return (
-        <div className="flex items-center justify-between group p-1">
+        <Badge variant="outline" className={cn("h-5 text-[8px] font-black uppercase tracking-widest px-1.5 gap-1 border", color)}>
+            <Icon size={10} />
+            {status}
+        </Badge>
+    );
+};
+
+const TransactionRow = ({ tx }: { tx: Transaction }) => {
+    const getIcon = () => {
+        if (tx.method === 'admin') return <ShieldCheck className="size-5" />;
+        if (tx.type === 'debit' || tx.type === 'payment') return <ArrowUpRight className="size-5" />;
+        return <ArrowDownLeft className="size-5" />;
+    };
+
+    const formatDate = (date: any) => {
+        if (!date) return 'N/A';
+        const d = date.toDate ? date.toDate() : (date.seconds ? new Date(date.seconds * 1000) : new Date(date));
+        return isNaN(d.getTime()) ? 'N/A' : format(d, 'MMM d, p');
+    };
+
+    return (
+        <div className="flex items-center justify-between p-4 border-b border-border/50 hover:bg-secondary/20 transition-colors last:border-b-0 group">
             <div className="flex items-center gap-4">
-                <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-foreground group-hover:bg-primary/10 group-hover:text-primary transition-colors">
+                <div className={cn(
+                    "size-10 rounded-xl flex items-center justify-center border transition-transform group-hover:scale-110",
+                    tx.method === 'admin' ? "bg-amber-500/10 text-amber-500 border-amber-500/20" :
+                    (tx.type === 'debit' || tx.type === 'payment') ? "bg-red-500/10 text-red-500 border-red-500/20" : "bg-green-500/10 text-green-500 border-green-500/20"
+                )}>
                     {getIcon()}
                 </div>
-                <div>
-                    <h4 className="font-bold text-sm leading-tight">{tx.details || tx.type}</h4>
-                    <div className="flex items-center gap-2 mt-1">
-                        <p className="text-muted-foreground text-[10px] font-medium uppercase tracking-widest">
-                            {tx.transactionDate ? format(tx.transactionDate.toDate(), 'MMM d, p') : 'Just now'}
+                <div className="flex flex-col min-w-0">
+                    <div className="flex items-center gap-3">
+                        <p className="font-black text-xs uppercase tracking-tight text-foreground truncate max-w-[120px]">
+                            {tx.serviceType || tx.type}
                         </p>
-                        <div className={cn("flex items-center gap-1 text-[10px] font-black uppercase tracking-tighter", currentStatus.color)}>
-                            <StatusIcon size={10} />
-                            {tx.status}
-                        </div>
+                        <StatusBadge status={tx.status} />
                     </div>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60 truncate max-w-[150px]">
+                        {tx.details || (tx.type === 'debit' ? 'Payment Settlement' : 'Wallet Credit')}
+                    </p>
+                    <p className="text-[9px] font-medium text-muted-foreground uppercase tracking-tighter mt-0.5 opacity-40">
+                        {formatDate(tx.transactionDate)} • Ref: {tx.id.substring(0,8).toUpperCase()}
+                    </p>
                 </div>
             </div>
-            <span className={cn("font-black text-sm", (tx.type === 'credit' || tx.type === 'redemption') ? 'text-green-500' : 'text-foreground')}>
-                {(tx.type === 'credit' || tx.type === 'redemption') ? '+' : '-'}₣{tx.amount.toFixed(2)}
-            </span>
+            <div className="flex items-center gap-4">
+                <div className="text-right">
+                    <p className={cn("font-black text-base leading-none", (tx.type === 'credit' || tx.type === 'redemption') ? 'text-green-500' : 'text-foreground')}>
+                        {(tx.type === 'credit' || tx.type === 'redemption') ? '+' : '-'}₣{tx.amount.toLocaleString()}
+                    </p>
+                    <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-50">{tx.method || 'Platform'}</p>
+                </div>
+                <ChevronRight className="size-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+            </div>
         </div>
     );
 };
@@ -413,16 +440,21 @@ export default function WalletPage() {
 
         <section className="px-5 pb-10">
             <div className="flex items-center justify-between mb-6 px-1">
-                <h3 className="text-sm font-black uppercase tracking-[0.2em] text-muted-foreground">Recent Activity</h3>
+                <h3 className="text-sm font-black uppercase tracking-[0.2em] text-muted-foreground">Financial Ledger</h3>
                 <Link href="/profile/history" className="text-[10px] font-black text-primary uppercase tracking-widest hover:underline">Full Audit</Link>
             </div>
-            <div className="space-y-6">
-                 {areTransactionsLoading && <p className="text-center text-[10px] font-bold uppercase tracking-widest text-muted-foreground py-4 animate-pulse">Synchronizing Ledger...</p>}
+            <div className="bg-card rounded-[2rem] border border-border/50 shadow-sm overflow-hidden divide-y divide-border/50">
+                 {areTransactionsLoading && (
+                    <div className="p-8 text-center">
+                        <div className="h-8 w-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground animate-pulse">Synchronizing Ledger...</p>
+                    </div>
+                 )}
                  {transactions && transactions.filter(t => t.id !== '_init').map(tx => (
                      <TransactionRow key={tx.id} tx={tx} />
                  ))}
                  {!areTransactionsLoading && transactions?.filter(t => t.id !== '_init').length === 0 && (
-                    <div className="text-center py-12 flex flex-col items-center gap-3 opacity-30">
+                    <div className="text-center py-16 flex flex-col items-center gap-3 opacity-30">
                         <Receipt size={32} />
                         <p className="text-[10px] font-black uppercase tracking-[0.3em]">No activity recorded</p>
                     </div>
