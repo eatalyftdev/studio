@@ -221,7 +221,7 @@ function FoodPageContent() {
                             src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-4')!.imageUrl}
                             alt={restaurant.name}
                             fill
-                            className="object-cover transition-transform duration-[length:5000ms] group-hover:scale-110"
+                            className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110"
                             data-ai-hint="gourmet dish"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-transparent to-transparent"></div>

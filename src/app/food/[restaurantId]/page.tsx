@@ -103,7 +103,7 @@ export default function RestaurantMenuPage() {
                 src={restaurantImage.imageUrl} 
                 alt={restaurant.name} 
                 fill 
-                className="object-cover transition-transform duration-[length:10000ms] scale-110 group-hover:scale-100" 
+                className="object-cover transition-transform duration-[length:3000ms] scale-110 group-hover:scale-100" 
                 priority
             />
           }
@@ -240,7 +240,7 @@ export default function RestaurantMenuPage() {
                             
                             {itemImage && (
                                 <div className="size-28 shrink-0 rounded-2xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
-                                    <Image src={itemImage.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-700 group-hover:scale-110" />
+                                    <Image src={itemImage.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110" />
                                     <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
                                 </div>
                             )}
