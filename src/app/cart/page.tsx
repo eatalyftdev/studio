@@ -7,130 +7,168 @@ import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/cart-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ArrowLeft, MoreVertical, Minus, Plus, Tag } from 'lucide-react';
+import { ArrowLeft, MoreVertical, Minus, Plus, Tag, ShoppingBag, Receipt, ArrowRight, Trash2 } from 'lucide-react';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
 
 export default function CartPage() {
     const router = useRouter();
-    const { cart, addToCart, removeFromCart, cartTotal } = useCart();
+    const { cart, addToCart, removeFromCart, cartTotal, clearCart } = useCart();
 
-    const deliveryFee = 5.00;
-    const tax = cartTotal * 0.1; // Example 10% tax
-    const totalAmount = cartTotal + deliveryFee + tax;
+    const deliveryFee = 500;
+    const serviceFee = cartTotal * 0.05;
+    const totalAmount = cartTotal + deliveryFee + serviceFee;
 
     if (cart.length === 0) {
         return (
-            <div className="flex h-screen flex-col bg-background-dark text-white">
-                <header className="sticky top-0 z-50 flex items-center justify-between border-b border-white/5 bg-background-dark/90 p-4 pb-2 backdrop-blur-md">
-                    <Button aria-label="Go Back" variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={() => router.back()}>
-                        <ArrowLeft />
+            <div className="flex h-screen flex-col bg-background text-foreground font-display max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-700">
+                <header className="sticky top-0 z-50 flex items-center justify-between border-b border-border/50 bg-background/80 p-4 pt-12 backdrop-blur-xl">
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
+                        <ArrowLeft size={20} />
                     </Button>
-                    <h2 className="flex-1 text-center text-lg font-bold leading-tight tracking-[-0.015em]">My Cart</h2>
-                    <div className="w-10"></div>
+                    <h2 className="text-sm font-black uppercase tracking-[0.3em]">My Basket</h2>
+                    <div className="size-11"></div>
                 </header>
-                <main className="flex flex-1 items-center justify-center">
-                    <p className="text-text-muted">No items yet</p>
+                <main className="flex flex-1 flex-col items-center justify-center p-8 text-center gap-6">
+                    <div className="size-24 rounded-[2.5rem] bg-secondary flex items-center justify-center mb-2 opacity-40 grayscale">
+                        <ShoppingBag size={48} className="text-muted-foreground" />
+                    </div>
+                    <div className="space-y-2">
+                        <h3 className="text-xl font-black uppercase tracking-tighter">Basket is Empty</h3>
+                        <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest leading-relaxed">Your culinary journey awaits. <br/> Initialize a mission from the hub.</p>
+                    </div>
+                    <Button asChild className="mt-4 rounded-xl px-8 h-12 font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20">
+                        <Link href="/food">Explore Kitchens</Link>
+                    </Button>
                 </main>
             </div>
         )
     }
 
   return (
-    <div className="flex h-screen flex-col bg-background-dark font-display text-white antialiased selection:bg-primary selection:text-white">
-        <header className="sticky top-0 z-50 flex items-center justify-between border-b border-white/5 bg-background-dark/90 p-4 pb-2 backdrop-blur-md">
-            <Button aria-label="Go Back" variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={() => router.back()}>
-                <ArrowLeft />
+    <div className="flex min-h-screen flex-col bg-background text-foreground font-display antialiased selection:bg-primary selection:text-white max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-700 pb-40">
+        <header className="sticky top-0 z-50 flex items-center justify-between border-b border-border/50 bg-background/80 p-4 pt-12 backdrop-blur-xl">
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 hover:bg-primary hover:text-white transition-all" onClick={() => router.back()}>
+                <ArrowLeft size={20} />
             </Button>
-            <h2 className="flex-1 text-center text-lg font-bold leading-tight tracking-[-0.015em]">My Cart</h2>
-            <Button aria-label="Menu" variant="ghost" size="icon" className="shrink-0 rounded-full">
-                <MoreVertical />
+            <div className="flex flex-col items-center">
+                <h2 className="text-sm font-black uppercase tracking-[0.3em]">My Basket</h2>
+                <span className="text-[8px] font-bold text-primary uppercase tracking-[0.2em] mt-1 animate-pulse">Settlement Pending</span>
+            </div>
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 text-destructive hover:bg-destructive/10 transition-all" onClick={clearCart}>
+                <Trash2 size={18} />
             </Button>
         </header>
 
-        <main className="flex-1 overflow-y-auto pb-32 w-full max-w-md mx-auto">
-            <div className="flex flex-col gap-3 p-4">
+        <main className="flex-1 overflow-y-auto no-scrollbar space-y-10 py-8 px-6">
+            {/* Items Section */}
+            <div className="space-y-4">
+                <div className="flex items-center justify-between px-1 mb-2">
+                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Selected Assets</h3>
+                    <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary">{cart.length} Types</Badge>
+                </div>
                 {cart.map(item => {
                      const itemImage = PlaceHolderImages.find(p => p.id === item.id);
                      return (
-                        <div key={item.id} className="group relative flex gap-4 bg-[#2c1515] p-4 rounded-xl shadow-sm border border-white/5">
-                            <div className="flex items-start gap-4 flex-1">
-                                <div className="bg-center bg-no-repeat aspect-square bg-cover rounded-lg size-[72px] shrink-0 shadow-inner" style={{ backgroundImage: `url(${itemImage?.imageUrl || ''})` }}></div>
-                                <div className="flex flex-1 flex-col justify-center min-w-0">
-                                    <h3 className="text-base font-bold leading-normal truncate pr-2">{item.name}</h3>
-                                    <p className="text-text-muted text-sm font-normal leading-normal truncate">Customizations here</p>
-                                    <p className="text-primary text-base font-semibold leading-normal mt-1">₣ {item.price.toFixed(2)}</p>
+                        <Card key={item.id} className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] shadow-sm overflow-hidden active:scale-[0.99]">
+                            <div className="size-20 shrink-0 rounded-2xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
+                                {itemImage && <Image src={itemImage.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-700 group-hover:scale-110" />}
+                                <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
+                            </div>
+                            
+                            <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+                                <div>
+                                    <h4 className="text-sm font-black text-foreground uppercase tracking-tighter truncate leading-tight group-hover:text-primary transition-colors">{item.name}</h4>
+                                    <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest opacity-60 mt-1">Standard Prep</p>
+                                </div>
+                                <p className="text-base font-black text-primary tracking-tighter">₣ {item.price.toLocaleString()}</p>
+                            </div>
+
+                            <div className="flex flex-col justify-end items-end shrink-0">
+                                <div className="flex items-center gap-1.5 bg-secondary/80 rounded-2xl p-1 border border-border/50 shadow-sm transition-all group-hover:border-primary/20">
+                                    <button onClick={() => removeFromCart(item.id)} className="flex size-7 items-center justify-center rounded-xl bg-muted hover:bg-primary text-foreground hover:text-white transition-colors cursor-pointer shadow-sm">
+                                        <Minus size={12} />
+                                    </button>
+                                    <span className="w-6 text-center font-black text-xs text-foreground">{item.quantity}</span>
+                                    <button onClick={() => addToCart(item)} className="flex size-7 items-center justify-center rounded-xl bg-primary text-white hover:bg-red-600 transition-colors cursor-pointer shadow-sm shadow-primary/30">
+                                        <Plus size={12} />
+                                    </button>
                                 </div>
                             </div>
-                            <div className="flex flex-col justify-end items-end shrink-0 pl-2">
-                                <div className="flex items-center gap-1 bg-[#3d1c1c] rounded-full p-1 border border-white/5">
-                                    <button onClick={() => removeFromCart(item.id)} className="flex h-7 w-7 items-center justify-center rounded-full bg-[#522525] hover:bg-primary hover:text-white text-white transition-colors cursor-pointer shadow-sm">
-                                        <Minus className="h-4 w-4" />
-                                    </button>
-                                    <input className="w-8 p-0 text-center bg-transparent focus:outline-0 border-none text-sm font-bold text-white" readOnly type="number" value={item.quantity} />
-                                    <button onClick={() => addToCart(item)} className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white hover:bg-red-600 transition-colors cursor-pointer shadow-sm shadow-primary/30">
-                                        <Plus className="h-4 w-4" />
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
+                            
+                            <div className="absolute -right-4 -bottom-4 size-12 bg-primary/5 rounded-full blur-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                        </Card>
                      )
                 })}
             </div>
 
-            <div className="px-4 py-3">
-                <div className="flex flex-col gap-2">
-                    <label className="text-xs font-bold text-text-muted uppercase tracking-wider pl-1">Promo Code</label>
-                    <div className="flex gap-2 h-12">
-                        <div className="relative flex-1">
-                            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                                <Tag className="text-text-muted h-5 w-5" />
-                            </div>
-                            <Input className="w-full h-full pl-11 pr-4 rounded-xl bg-[#2c1515] border border-white/10 text-white placeholder-text-muted focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all text-sm font-medium shadow-sm" placeholder="Enter code" type="text" />
+            {/* Promo Section */}
+            <section className="space-y-4">
+                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Voucher Vault</h3>
+                <div className="bg-card rounded-[1.5rem] p-5 border border-border/50 shadow-sm flex gap-3 group focus-within:border-primary/30 transition-all">
+                    <div className="relative flex-1">
+                        <Tag className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                        <Input className="pl-10 h-12 bg-secondary/50 border-none rounded-xl font-black uppercase tracking-widest text-xs placeholder:normal-case placeholder:font-medium shadow-inner" placeholder="Enter campaign code" type="text" />
+                    </div>
+                    <Button className="h-12 px-6 rounded-xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20 active:scale-95">
+                        Verify
+                    </Button>
+                </div>
+            </section>
+
+            {/* Summary Section */}
+            <section className="space-y-4">
+                <div className="flex items-center gap-2 px-1">
+                    <Receipt size={14} className="text-primary" />
+                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Order Intelligence</h3>
+                </div>
+                <div className="bg-card rounded-[2rem] p-6 border border-border/50 shadow-sm space-y-4">
+                    <div className="flex justify-between items-center text-sm">
+                        <span className="font-bold text-muted-foreground uppercase tracking-widest text-[10px]">Net Items</span>
+                        <span className="font-black text-foreground">₣ {cartTotal.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-sm">
+                        <span className="font-bold text-muted-foreground uppercase tracking-widest text-[10px]">E-Fleet Delivery</span>
+                        <span className="font-black text-foreground">₣ {deliveryFee.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-sm">
+                        <span className="font-bold text-muted-foreground uppercase tracking-widest text-[10px]">Platform Service (5%)</span>
+                        <span className="font-black text-foreground">₣ {serviceFee.toLocaleString()}</span>
+                    </div>
+                    <div className="border-t border-dashed border-border/50 pt-4 mt-2">
+                        <div className="flex justify-between items-end">
+                            <span className="text-primary font-black uppercase tracking-[0.2em] text-xs">Final Settlement</span>
+                            <span className="text-3xl font-black text-primary tracking-tighter leading-none">₣ {totalAmount.toLocaleString()}</span>
                         </div>
-                        <button className="px-6 rounded-xl bg-white text-slate-900 font-bold text-sm hover:opacity-90 active:scale-95 transition-all shadow-sm">
-                            Apply
-                        </button>
                     </div>
                 </div>
-            </div>
-
-            <div className="h-px bg-white/10 mx-4 my-6"></div>
-            
-            <div className="px-6 flex flex-col gap-3">
-                <h3 className="text-white font-bold text-lg mb-1">Order Summary</h3>
-                <div className="flex justify-between items-center">
-                    <span className="text-text-muted text-sm font-medium">Subtotal</span>
-                    <span className="text-white font-semibold">₣ {cartTotal.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                    <span className="text-text-muted text-sm font-medium">Estimated Tax</span>
-                    <span className="text-white font-semibold">₣ {tax.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                    <span className="text-text-muted text-sm font-medium">Delivery Fee</span>
-                    <span className="text-white font-semibold">₣ {deliveryFee.toFixed(2)}</span>
-                </div>
-                <div className="border-t-2 border-dashed border-white/10 my-2"></div>
-                <div className="flex justify-between items-end">
-                    <span className="text-white text-base font-bold">Total Amount</span>
-                    <span className="text-primary text-2xl font-bold">₣ {totalAmount.toFixed(2)}</span>
-                </div>
-            </div>
+            </section>
         </main>
         
-         <footer className="fixed bottom-0 left-0 w-full bg-background-dark border-t border-white/10 p-4 pb-8 backdrop-blur-xl bg-opacity-95 shadow-[0_-4px_20px_-4px_rgba(0,0,0,0.5)] z-40">
-            <div className="max-w-md mx-auto w-full">
+        {/* Floating Action Bar */}
+        <footer className="fixed bottom-10 left-6 right-6 z-50">
+            <div className="max-w-lg mx-auto w-full group">
                 <Button 
                   onClick={() => router.push(`/checkout?cart=${encodeURIComponent(JSON.stringify(cart))}`)} 
-                  className="group w-full bg-primary hover:bg-red-600 active:scale-[0.98] transition-all duration-200 text-white font-bold text-lg rounded-xl py-4 px-6 h-auto flex items-center justify-between shadow-lg shadow-primary/40"
+                  className="w-full bg-primary hover:bg-red-600 active:scale-[0.98] transition-all duration-500 text-white rounded-[2rem] h-20 px-8 flex items-center justify-between shadow-2xl shadow-primary/40 overflow-hidden relative"
                 >
-                    <span className="flex flex-col items-start">
-                        <span className="text-xs font-medium text-white/80 uppercase tracking-wider">Pay Total</span>
-                        <span>₣ {totalAmount.toFixed(2)}</span>
-                    </span>
-                    <div className="flex items-center gap-2">
-                        <span>Checkout</span>
-                        <ArrowRight className="group-hover:translate-x-1 transition-transform" />
+                    <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
+                    
+                    <div className="flex flex-col items-start relative z-10">
+                        <span className="text-[10px] font-black text-white/60 uppercase tracking-widest mb-1">Process Total</span>
+                        <div className="flex items-baseline gap-1">
+                            <span className="text-xs font-black">₣</span>
+                            <span className="text-2xl font-black tracking-tighter">{totalAmount.toLocaleString()}</span>
+                        </div>
+                    </div>
+                    
+                    <div className="flex items-center gap-3 font-black text-xs uppercase tracking-[0.2em] relative z-10">
+                        Initialise Dispatch
+                        <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10">
+                            <ArrowRight size={18} />
+                        </div>
                     </div>
                 </Button>
             </div>
@@ -138,4 +176,3 @@ export default function CartPage() {
     </div>
   );
 }
-
