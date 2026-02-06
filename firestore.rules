@@ -113,7 +113,7 @@ service cloud.firestore {
     
     match /vendors/{vendorId} {
        allow get: if true;
-       allow create: if (isSignedIn() && request.resource.data.ownerId == request.auth.uid) || isAdmin();
+       allow create: if (isSignedIn() && request.auth.uid == vendorId) || isAdmin();
        allow update: if isOwner(vendorId) || (isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin();
        
        match /food_orders/{orderId} {

@@ -1,10 +1,11 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
 import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { useFirebaseApp, useFirestore, useUser } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
-import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 /**
  * Hook to manage FCM device tokens and registration across roles.
@@ -55,6 +56,8 @@ export const useFCM = () => {
             setFcmToken(currentToken);
 
             // 5. Intelligent Role-Based Registration
+            // We use setDocumentNonBlocking with merge: true to ensure 
+            // the operation works even if the profile doc hasn't replicated yet.
             const rolesToCheck = ['admins', 'drivers', 'agents', 'vendors', 'users'];
             let targetCollection = 'users';
 
@@ -68,12 +71,12 @@ export const useFCM = () => {
             }
 
             const profileRef = doc(firestore, targetCollection, user.uid);
-            updateDocumentNonBlocking(profileRef, { 
+            setDocumentNonBlocking(profileRef, { 
                 fcmToken: currentToken,
                 lastDeviceSync: new Date().toISOString()
-            });
+            }, { merge: true });
             
-            console.log(`FCM: Registered token for ${user.uid} in [${targetCollection}]`);
+            console.log(`FCM: Synchronized token for ${user.uid} in [${targetCollection}]`);
           }
         }
       } catch (err) {

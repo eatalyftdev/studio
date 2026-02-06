@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useUser } from '@/firebase';
@@ -58,7 +59,7 @@ export default function DashboardPage() {
             const docRef = doc(firestore, role, user.uid);
             const docSnap = await getDoc(docRef);
             if (docSnap.exists()) {
-                const userRole = role.slice(0, -1);
+                const userRole = role === 'admins' ? 'admin' : role.slice(0, -1);
                 router.replace(`/${userRole}/dashboard`);
                 redirected = true;
                 break;
@@ -96,7 +97,7 @@ export default function DashboardPage() {
         
         <main className="flex flex-col gap-8 px-6 pt-4 flex-1">
             {welcomeQuote && (
-                <div className="relative py-4 group animate-in fade-in slide-in-from-top-4 duration-1000">
+                <div className="relative py-4 group animate-in fade-in slide-in-from-top-4 duration-700">
                     <div className="absolute inset-0 bg-primary/5 rounded-2xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                     <p className="text-xl font-black tracking-tight text-foreground leading-tight italic relative z-10">
                         "{welcomeQuote}"

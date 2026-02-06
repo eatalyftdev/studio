@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -48,27 +49,35 @@ export default function LoginPage() {
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
 
+    // Check for admin role
     const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
     if (adminDoc.exists()) {
         router.replace('/admin/dashboard');
         return;
     }
+
+    // Check for driver role
     const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
     if (driverDoc.exists()) {
         router.replace('/driver/dashboard');
         return;
     }
-     const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
+
+    // Check for agent role
+    const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
     if (agentDoc.exists()) {
         router.replace('/agent/dashboard');
         return;
     }
+
+    // Check for vendor role
     const vendorDoc = await getDoc(doc(firestore, 'vendors', user.uid));
     if (vendorDoc.exists()) {
         router.replace('/vendor/dashboard');
         return;
     }
     
+    // Fallback to email verification check for standard users
     if (!user.providerData.some(p => p.providerId !== 'password') && !user.emailVerified) {
         router.replace('/verify-email');
         return;
