@@ -63,8 +63,6 @@ const categories = [
   { label: 'Sushi', icon: Salad, color: 'text-cyan-500', bg: 'bg-cyan-500/10' },
 ];
 
-const libraries: ('places')[] = ['places'];
-
 function FoodPageContent() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
@@ -244,8 +242,10 @@ function FoodPageContent() {
                         </div>
 
                         <div className="absolute bottom-6 left-6 right-6 z-30">
-                            <h4 className="font-black text-xl text-white uppercase tracking-tighter leading-none">{restaurant.name}</h4>
-                            <p className="text-[10px] text-white/70 font-bold uppercase tracking-widest truncate mt-2 opacity-80">{restaurant.slogan || restaurant.address.split(',')[0]}</p>
+                            <h4 className="font-black text-xl text-white uppercase tracking-tighter leading-none mb-2">
+                              {restaurant.name}
+                            </h4>
+                            <p className="text-[10px] text-white/70 font-bold uppercase tracking-widest truncate opacity-80">{restaurant.slogan || restaurant.address.split(',')[0]}</p>
                             <div className="flex items-center gap-4 mt-4">
                                 <div className="flex items-center gap-1.5 text-white/90 text-[9px] font-black uppercase tracking-widest">
                                     <Clock className="size-3 text-primary" />
@@ -347,7 +347,7 @@ export default function FoodPage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const { isLoaded, loadError } = useLoadScript({
       googleMapsApiKey: apiKey ?? '',
-      libraries
+      libraries: ['places']
   });
 
   if (loadError) return <div className="flex min-h-screen items-center justify-center uppercase font-black text-muted-foreground p-8 text-center bg-background">Map Protocol Failure</div>;

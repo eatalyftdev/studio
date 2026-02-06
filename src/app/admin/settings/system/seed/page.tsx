@@ -1,9 +1,8 @@
-
 'use client';
 
 import { useState } from 'react';
 import { useFirestore, useUser } from '@/firebase';
-import { collection, writeBatch, doc } from 'firebase/firestore';
+import { collection, writeBatch, doc, serverTimestamp } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
@@ -108,7 +107,7 @@ export default function SeedPage() {
           totalDocs++;
       });
       travelDealsData.forEach(deal => {
-          batch.set(doc(firestore, 'travel_deals', deal.id), deal);
+          batch.set(doc(firestore, 'travel_deals', deal.id), { ...deal, createdAt: serverTimestamp() });
           totalDocs++;
       });
 
@@ -128,7 +127,7 @@ export default function SeedPage() {
         logs: adminLogsData,
         rides: ridesData,
         food_orders: foodOrdersData,
-        parcel: parcelsData,
+        parcels: parcelsData,
         deliveries: deliveriesData,
         tickets: ticketsData,
         rooms: roomsData,
