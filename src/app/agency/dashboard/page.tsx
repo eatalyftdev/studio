@@ -8,29 +8,29 @@ import { Button } from '@/components/ui/button';
 import { 
     Bus, 
     Calendar, 
-    ConfirmationNumber, 
-    Payments, 
+    Ticket, 
+    Wallet, 
     Search, 
-    Notifications, 
-    TrendingFlat, 
-    Add, 
-    Dashboard as DashboardIcon, 
-    BarChart, 
+    Bell, 
+    ArrowRightLeft, 
+    Plus, 
+    LayoutDashboard, 
+    BarChart3, 
     Settings,
     ShieldCheck,
-    ChevronRight
-} from '@/components/icons-material'; // Assuming material icons or similar wrappers
+    ChevronRight,
+    MapPin,
+    Clock,
+    Users,
+    TrendingUp,
+    Activity
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-
-// Helper for Material Icons since we are mimicking the provided HTML structure
-const MaterialIcon = ({ children, className }: { children: string, className?: string }) => (
-    <span className={cn("material-symbols-outlined", className)}>
-        {children}
-    </span>
-);
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 type AgencyProfile = {
     id: string;
@@ -40,176 +40,311 @@ type AgencyProfile = {
     isVerified: boolean;
 };
 
-type Ticket = {
+type BusTrip = {
     id: string;
     from: string;
     to: string;
     price: number;
-    seatNumber: string;
+    occupancy: number;
+    totalSeats: number;
     status: string;
-    departureDate: any;
+    departureTime: string;
+    plateNumber: string;
 };
+
+const StatCard = ({ title, value, trend, icon: Icon, color }: { title: string, value: string, trend: string, icon: any, color: string }) => (
+    <div className="flex min-w-[160px] flex-1 flex-col gap-3 rounded-2xl p-5 bg-card border border-border/50 shadow-sm hover:border-primary/30 transition-all duration-500 group">
+        <div className="flex items-center justify-between">
+            <div className={cn("p-2 rounded-xl bg-secondary group-hover:bg-primary/10 transition-colors", color)}>
+                <Icon size={20} />
+            </div>
+            <span className="text-emerald-500 text-[10px] font-black uppercase tracking-widest bg-emerald-500/10 px-2 py-0.5 rounded-md">{trend}</span>
+        </div>
+        <div className="space-y-1">
+            <p className="text-muted-foreground text-[10px] font-black uppercase tracking-[0.2em]">{title}</p>
+            <p className="text-foreground text-2xl font-black tracking-tighter">{value}</p>
+        </div>
+    </div>
+);
 
 export default function AgencyDashboard() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
+    const [isMobile, setIsMobile] = useState(false);
+
+    useEffect(() => {
+        const checkMobile = () => setIsMobile(window.innerWidth < 1024);
+        checkMobile();
+        window.addEventListener('resize', checkMobile);
+        return () => window.removeEventListener('resize', checkMobile);
+    }, []);
 
     const agencyRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return doc(firestore, 'agencies', user.uid);
     }, [user, firestore]);
 
-    const ticketsQuery = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
-        return query(
-            collection(firestore, 'bus'), 
-            where('agencyId', '==', user.uid), 
-            orderBy('departureDate', 'desc'),
-            limit(10)
-        );
-    }, [user, firestore]);
-
     const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
-    const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsQuery);
 
     if (isUserLoading || isAgencyLoading) return <LoadingSpinner />;
 
     if (!agency) {
         return (
-            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background-light dark:bg-background-dark text-center gap-6">
-                <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                    <MaterialIcon className="text-4xl">directions_bus</MaterialIcon>
+            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+                <div className="size-20 rounded-[2.5rem] bg-primary/10 flex items-center justify-center text-primary animate-pulse">
+                    <Bus size={40} />
                 </div>
-                <h2 className="text-2xl font-bold uppercase tracking-tighter">Agency Node Uninitialized</h2>
-                <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest max-w-xs leading-relaxed">
+                <h2 className="text-2xl font-black uppercase tracking-tighter">Agency Node Offline</h2>
+                <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs leading-relaxed opacity-60">
                     Awaiting operational authorization from the platform core.
                 </p>
-                <Button variant="outline" className="rounded-xl font-black uppercase tracking-widest text-[10px]" onClick={() => window.location.reload()}>
-                    Retry Protocol
+                <Button variant="outline" className="rounded-xl font-black uppercase tracking-widest text-[10px] h-12 px-8" onClick={() => window.location.reload()}>
+                    Retry Sync
                 </Button>
             </div>
         );
     }
 
+    const mockTrips: BusTrip[] = [
+        { id: '1', from: 'Douala', to: 'Yaoundé', price: 5000, occupancy: 52, totalSeats: 70, status: 'Departing Soon', departureTime: '08:30 AM', plateNumber: 'LT-123-BC' },
+        { id: '2', from: 'Kribi', to: 'Douala', price: 3500, occupancy: 18, totalSeats: 45, status: 'In Transit', departureTime: '10:45 AM', plateNumber: 'CE-998-XY' },
+        { id: '3', from: 'Bafoussam', to: 'Foumban', price: 2000, occupancy: 45, totalSeats: 50, status: 'On Boarding', departureTime: '01:15 PM', plateNumber: 'OU-045-BK' }
+    ];
+
     return (
-        <div className="relative flex h-auto min-h-screen w-full flex-col overflow-x-hidden pb-32 bg-background-light dark:bg-background-dark max-w-md mx-auto shadow-2xl border-x border-border/50 animate-in fade-in duration-700">
+        <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
             
-            {/* Top App Bar */}
-            <div className="flex items-center bg-white dark:bg-background-dark p-4 pb-2 justify-between sticky top-0 z-30 border-b border-gray-100 dark:border-gray-800">
-                <div className="flex size-10 shrink-0 items-center overflow-hidden rounded-full">
-                    <div className="bg-primary/20 flex items-center justify-center size-full text-primary">
-                        <MaterialIcon>directions_bus</MaterialIcon>
+            {/* Desktop Sidebar */}
+            <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
+                <div className="flex items-center gap-3 mb-12">
+                    <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
+                        <span className="text-white font-black italic text-2xl">E</span>
                     </div>
+                    <span className="text-xl font-black tracking-tighter uppercase">Agency Pro</span>
                 </div>
-                <div className="flex-1 px-3">
-                    <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">EataLyft Pro</p>
-                    <h2 className="text-[#111418] dark:text-white text-lg font-black leading-tight tracking-tighter uppercase">{agency.name}</h2>
-                </div>
-                <div className="flex items-center gap-2">
-                    <button className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-gray-50 dark:bg-gray-800 text-[#111418] dark:text-white transition-all active:scale-95">
-                        <MaterialIcon>search</MaterialIcon>
-                    </button>
-                    <button className="relative flex size-10 cursor-pointer items-center justify-center rounded-full bg-gray-50 dark:bg-gray-800 text-[#111418] dark:text-white transition-all active:scale-95">
-                        <MaterialIcon>notifications</MaterialIcon>
-                        <span className="absolute top-2 right-2 flex h-2 w-2 rounded-full bg-red-500 animate-pulse"></span>
-                    </button>
-                </div>
-            </div>
 
-            {/* KPI Stats Section */}
-            <div className="flex overflow-x-auto gap-3 p-4 no-scrollbar">
-                <div className="flex min-w-[140px] flex-1 flex-col gap-1 rounded-2xl p-4 bg-white dark:bg-gray-800 shadow-sm border border-gray-100 dark:border-gray-700">
-                    <div className="flex items-center justify-between mb-1">
-                        <MaterialIcon className="text-primary text-xl">calendar_today</MaterialIcon>
-                        <span className="text-emerald-500 text-xs font-bold">+2</span>
-                    </div>
-                    <p className="text-gray-500 dark:text-gray-400 text-[10px] font-black uppercase tracking-widest">Today's Trips</p>
-                    <p className="text-[#111418] dark:text-white text-xl font-black">12</p>
-                </div>
-                <div className="flex min-w-[140px] flex-1 flex-col gap-1 rounded-2xl p-4 bg-white dark:bg-gray-800 shadow-sm border border-gray-100 dark:border-gray-700">
-                    <div className="flex items-center justify-between mb-1">
-                        <MaterialIcon className="text-primary text-xl">confirmation_number</MaterialIcon>
-                        <span className="text-emerald-500 text-xs font-bold">+12%</span>
-                    </div>
-                    <p className="text-gray-500 dark:text-gray-400 text-[10px] font-black uppercase tracking-widest">Seats Sold</p>
-                    <p className="text-[#111418] dark:text-white text-xl font-black">450<span className="text-sm font-normal text-gray-400">/600</span></p>
-                </div>
-                <div className="flex min-w-[140px] flex-1 flex-col gap-1 rounded-2xl p-4 bg-white dark:bg-gray-800 shadow-sm border border-gray-100 dark:border-gray-700">
-                    <div className="flex items-center justify-between mb-1">
-                        <MaterialIcon className="text-primary text-xl">payments</MaterialIcon>
-                        <span className="text-emerald-500 text-xs font-bold">+8%</span>
-                    </div>
-                    <p className="text-gray-500 dark:text-gray-400 text-[10px] font-black uppercase tracking-widest">Revenue</p>
-                    <p className="text-[#111418] dark:text-white text-xl font-black">₣1.2M</p>
-                </div>
-            </div>
+                <nav className="flex-1 space-y-2">
+                    {[
+                        { icon: LayoutDashboard, label: 'Overview', active: true },
+                        { icon: Bus, label: 'Fleet Management' },
+                        { icon: Ticket, label: 'Ticket Ledger' },
+                        { icon: BarChart3, label: 'Analytics' },
+                        { icon: Wallet, label: 'Settlement' },
+                        { icon: Settings, label: 'System Config' },
+                    ].map(item => (
+                        <button key={item.label} className={cn(
+                            "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-bold uppercase tracking-widest text-[10px] transition-all",
+                            item.active ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        )}>
+                            <item.icon size={16} />
+                            {item.label}
+                        </button>
+                    ))}
+                </nav>
 
-            {/* Section Title */}
-            <div className="flex items-center justify-between px-5 pt-4 pb-2">
-                <h2 className="text-[#111418] dark:text-white text-lg font-black uppercase tracking-tighter">Upcoming Departures</h2>
-                <button className="text-primary text-xs font-black uppercase tracking-widest">See all</button>
-            </div>
+                <div className="p-6 rounded-[2rem] bg-primary/5 border border-primary/10 mt-auto">
+                    <p className="text-[9px] font-black uppercase tracking-[0.2em] text-primary mb-2">Protocol Shield</p>
+                    <p className="text-[10px] font-medium text-muted-foreground leading-relaxed">System node synchronized with Horizon AM-04 cluster.</p>
+                </div>
+            </aside>
 
-            {/* Departures List */}
-            <div className="flex flex-col gap-4 px-5 py-2">
-                {/* Simulated Real Data or Mock if empty */}
-                {[
-                    { from: 'Douala', to: 'Yaoundé', plate: 'LT-123-BC', time: '08:30 AM', occupancy: 75, seats: '52/70', color: 'bg-primary' },
-                    { from: 'Kribi', to: 'Douala', plate: 'CE-998-XY', time: '10:45 AM', occupancy: 40, seats: '18/45', color: 'bg-orange-500' },
-                    { from: 'Bafoussam', to: 'Foumban', plate: 'OU-045-BK', time: '01:15 PM', occupancy: 90, seats: '45/50', color: 'bg-emerald-500' }
-                ].map((trip, idx) => (
-                    <div key={idx} className="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 group hover:border-primary/30 transition-all duration-500">
-                        <div className="flex justify-between items-start mb-4">
-                            <div className="flex flex-col">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-sm font-black uppercase tracking-tighter text-[#111418] dark:text-white">{trip.from}</span>
-                                    <MaterialIcon className="text-gray-400 text-sm">trending_flat</MaterialIcon>
-                                    <span className="text-sm font-black uppercase tracking-tighter text-[#111418] dark:text-white">{trip.to}</span>
+            {/* Main Content Area */}
+            <main className="flex-1 flex flex-col relative overflow-x-hidden pb-32 lg:pb-12">
+                
+                {/* Header */}
+                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                        <div className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 relative">
+                            <Avatar className="size-full rounded-xl">
+                                <AvatarImage src={user?.photoURL || ''} />
+                                <AvatarFallback className="font-black bg-secondary text-primary">A</AvatarFallback>
+                            </Avatar>
+                            {agency.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 size-4 border-2 border-background" />}
+                        </div>
+                        <div>
+                            <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Fleet Intelligence</span>
+                            <h1 className="text-xl font-black uppercase tracking-tighter leading-none">{agency.name}</h1>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                        <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 hover:bg-secondary">
+                            <Search size={20} />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary">
+                            <Bell size={20} />
+                            <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-background"></span>
+                        </Button>
+                    </div>
+                </header>
+
+                <div className="p-6 space-y-10 max-w-7xl mx-auto w-full">
+                    
+                    {/* KPI Intelligence Section */}
+                    <section>
+                        <div className="flex items-center justify-between mb-6 px-1">
+                            <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">Operational Metrics</h3>
+                            <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary">Live Data</Badge>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <StatCard 
+                                title="Today's Departures" 
+                                value="12 Nodes" 
+                                trend="+2 New" 
+                                icon={Calendar} 
+                                color="text-primary"
+                            />
+                            <StatCard 
+                                title="Inventory Sold" 
+                                value="450/600" 
+                                trend="+12.5%" 
+                                icon={Ticket} 
+                                color="text-blue-500"
+                            />
+                            <StatCard 
+                                title="Gross Settlement" 
+                                value="₣1.2M" 
+                                trend="+8.2%" 
+                                icon={Wallet} 
+                                color="text-emerald-500"
+                            />
+                        </div>
+                    </section>
+
+                    <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+                        {/* Departures List */}
+                        <section className="xl:col-span-8 space-y-6">
+                            <div className="flex items-center justify-between px-1">
+                                <div className="flex flex-col">
+                                    <h3 className="text-xl font-black uppercase tracking-tighter">Upcoming Departures</h3>
+                                    <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified Inter-City Missions</p>
                                 </div>
-                                <p className="text-[10px] font-bold text-gray-500 dark:text-gray-400 mt-1 uppercase tracking-widest">Plate: <span className="font-mono text-[#111418] dark:text-gray-200">#{trip.plate}</span></p>
+                                <Button variant="link" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] group">
+                                    Full Log <ChevronRight className="size-3 ml-1 group-hover:translate-x-1 transition-transform" />
+                                </Button>
                             </div>
-                            <div className="bg-primary/10 text-primary px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border border-primary/10">
-                                {trip.time}
+
+                            <div className="grid gap-4">
+                                {mockTrips.map(trip => {
+                                    const percent = (trip.occupancy / trip.totalSeats) * 100;
+                                    const isHigh = percent > 80;
+                                    return (
+                                        <div key={trip.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] p-6 shadow-sm hover:shadow-xl active:scale-[0.99] overflow-hidden">
+                                            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-6">
+                                                <div className="flex items-center gap-4 flex-1">
+                                                    <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm">
+                                                        <Bus size={24} />
+                                                    </div>
+                                                    <div>
+                                                        <div className="flex items-center gap-3">
+                                                            <span className="text-lg font-black uppercase tracking-tighter">{trip.from}</span>
+                                                            <ArrowRightLeft className="size-4 text-muted-foreground opacity-40" />
+                                                            <span className="text-lg font-black uppercase tracking-tighter">{trip.to}</span>
+                                                        </div>
+                                                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
+                                                            Plate: <span className="font-mono text-foreground">{trip.plateNumber}</span> • Standard Express
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="bg-primary/10 text-primary px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border border-primary/10">
+                                                    {trip.departureTime}
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-3">
+                                                <div className="flex justify-between items-end">
+                                                    <div className="flex items-center gap-2">
+                                                        <Users size={12} className="text-muted-foreground" />
+                                                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Load Factor ({percent.toFixed(0)}%)</span>
+                                                    </div>
+                                                    <span className="text-xs font-black uppercase tracking-tighter">{trip.occupancy}/{trip.totalSeats} <span className="text-[9px] font-medium text-muted-foreground opacity-60">Nodes</span></span>
+                                                </div>
+                                                <div className="w-full h-2.5 bg-secondary rounded-full overflow-hidden shadow-inner border border-border/20">
+                                                    <div 
+                                                        className={cn(
+                                                            "h-full rounded-full transition-all duration-[2000ms] ease-out",
+                                                            isHigh ? "bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.4)]" : "bg-primary shadow-[0_0_10px_rgba(242,13,13,0.4)]"
+                                                        )} 
+                                                        style={{ width: `${percent}%` }}
+                                                    ></div>
+                                                </div>
+                                            </div>
+                                            
+                                            <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                        </div>
+                                    )
+                                })}
                             </div>
-                        </div>
-                        <div className="space-y-3">
-                            <div className="flex justify-between items-end">
-                                <span className="text-[9px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">Occupancy ({trip.occupancy}%)</span>
-                                <span className="text-[10px] font-black text-[#111418] dark:text-white uppercase tracking-tighter">{trip.seats} Nodes</span>
-                            </div>
-                            <div className="w-full h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden shadow-inner">
-                                <div className={cn("h-full rounded-full transition-all duration-[2000ms]", trip.color)} style={{ width: `${trip.occupancy}%` }}></div>
-                            </div>
+                        </section>
+
+                        {/* Side Widgets */}
+                        <div className="xl:col-span-4 space-y-8">
+                            <section className="bg-primary rounded-[2.5rem] p-8 text-white shadow-2xl shadow-primary/20 relative overflow-hidden group">
+                                <div className="absolute top-0 right-0 p-8 opacity-10 rotate-12 transition-transform group-hover:scale-110">
+                                    <TrendingUp size={160} />
+                                </div>
+                                <div className="relative z-10">
+                                    <div className="size-12 rounded-2xl bg-white/20 flex items-center justify-center mb-6">
+                                        <Activity size={24} />
+                                    </div>
+                                    <h4 className="text-2xl font-black uppercase tracking-tighter">Operational <br/> Velocity</h4>
+                                    <p className="text-sm font-medium text-white/80 mt-2 leading-relaxed">
+                                        Your agency is performing 12% above the network average this week.
+                                    </p>
+                                    <Button variant="secondary" className="mt-8 w-full h-14 rounded-2xl bg-white text-primary font-black uppercase tracking-widest text-[10px] shadow-xl">
+                                        View Insights
+                                    </Button>
+                                </div>
+                            </section>
+
+                            <section className="space-y-4">
+                                <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] ml-1">Fleet Overview</h3>
+                                <div className="bg-card rounded-[2rem] p-6 border border-border/50 shadow-sm divide-y divide-border/10">
+                                    <div className="py-4 flex items-center justify-between first:pt-0">
+                                        <span className="text-xs font-bold uppercase tracking-widest">70 Seater</span>
+                                        <Badge className="font-black text-primary bg-primary/10 border-primary/20">{agency.fleet.bus70}</Badge>
+                                    </div>
+                                    <div className="py-4 flex items-center justify-between">
+                                        <span className="text-xs font-bold uppercase tracking-widest">50 Seater</span>
+                                        <Badge className="font-black text-primary bg-primary/10 border-primary/20">{agency.fleet.bus50}</Badge>
+                                    </div>
+                                    <div className="py-4 flex items-center justify-between last:pb-0">
+                                        <span className="text-xs font-bold uppercase tracking-widest">30 Seater</span>
+                                        <Badge className="font-black text-primary bg-primary/10 border-primary/20">{agency.fleet.bus30}</Badge>
+                                    </div>
+                                </div>
+                            </section>
                         </div>
                     </div>
-                ))}
-            </div>
+                </div>
+            </main>
 
-            {/* Floating Action Button */}
-            <button className="fixed right-6 bottom-28 flex h-14 w-auto px-8 items-center justify-center gap-3 rounded-2xl bg-primary text-white shadow-2xl shadow-primary/40 hover:bg-blue-600 active:scale-95 transition-all z-40 border border-white/10 group">
-                <MaterialIcon className="group-hover:rotate-90 transition-transform duration-500">add</MaterialIcon>
-                <span className="font-black text-[10px] uppercase tracking-[0.3em]">Create New Trip</span>
+            {/* Floating Action Node */}
+            <button className="fixed right-6 bottom-32 lg:bottom-10 lg:right-10 flex h-16 w-auto px-8 items-center justify-center gap-3 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/40 hover:bg-red-600 active:scale-95 transition-all z-50 border border-white/10 group overflow-hidden">
+                <Plus className="group-hover:rotate-90 transition-transform duration-500" />
+                <span className="font-black text-[11px] uppercase tracking-[0.3em]">Initialize Trip</span>
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
             </button>
 
-            {/* Bottom Navigation */}
-            <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white dark:bg-background-dark border-t border-gray-100 dark:border-gray-800 px-6 py-4 flex justify-between items-center z-50 rounded-t-[2.5rem] shadow-[0_-10px_40px_rgba(0,0,0,0.1)]">
-                <div className="flex flex-col items-center gap-1.5 text-primary">
-                    <MaterialIcon className="font-bold text-2xl">dashboard</MaterialIcon>
-                    <span className="text-[8px] font-black uppercase tracking-widest">Overview</span>
+            {/* Mobile Bottom Navigation */}
+            <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
+                <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-primary scale-110">
+                    <LayoutDashboard size={20} className="stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8" />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
                 </div>
-                <div className="flex flex-col items-center gap-1.5 text-gray-400 hover:text-primary transition-colors">
-                    <MaterialIcon className="text-2xl">directions_bus</MaterialIcon>
-                    <span className="text-[8px] font-black uppercase tracking-widest">Fleet</span>
+                <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60">
+                    <Bus size={20} />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
                 </div>
-                <div className="flex flex-col items-center gap-1.5 text-gray-400 hover:text-primary transition-colors">
-                    <MaterialIcon className="text-2xl">bar_chart</MaterialIcon>
-                    <span className="text-[8px] font-black uppercase tracking-widest">Reports</span>
+                <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60">
+                    <BarChart3 size={20} />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Audit</span>
                 </div>
-                <div className="flex flex-col items-center gap-1.5 text-gray-400 hover:text-primary transition-colors">
-                    <MaterialIcon className="text-2xl">settings</MaterialIcon>
-                    <span className="text-[8px] font-black uppercase tracking-widest">Config</span>
+                <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60">
+                    <Settings size={20} />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
                 </div>
-            </div>
+            </nav>
         </div>
     );
 }
