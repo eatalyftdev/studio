@@ -9,6 +9,7 @@ import InvoiceView, { type InvoiceData, type InvoiceItem } from '@/components/in
 import { Button } from '@/components/ui/button';
 import { History } from 'lucide-react';
 import { useAdmin } from '@/hooks/use-admin';
+import { isValid } from 'date-fns';
 
 export default function MissionDetailPage() {
     const params = useParams();
@@ -23,6 +24,15 @@ export default function MissionDetailPage() {
 
     const type = params.type as string;
     const id = params.id as string;
+
+    const safeDate = (val: any): Date => {
+        if (!val) return new Date();
+        let d: Date;
+        if (typeof val.toDate === 'function') d = val.toDate();
+        else if (typeof val === 'object' && 'seconds' in val) d = new Date(val.seconds * 1000);
+        else d = new Date(val);
+        return isValid(d) ? d : new Date();
+    };
 
     useEffect(() => {
         if (!user || !firestore || !id || !type || isAdminLoading) return;
@@ -94,15 +104,6 @@ export default function MissionDetailPage() {
 
                 const total = data.fare || data.price || data.amount || data.totalAmount || 0;
                 
-                const safeDate = (val: any): Date => {
-                    if (!val) return new Date();
-                    let d: Date;
-                    if (typeof val.toDate === 'function') d = val.toDate();
-                    else if (typeof val === 'object' && 'seconds' in val) d = new Date(val.seconds * 1000);
-                    else d = new Date(val);
-                    return isNaN(d.getTime()) ? new Date() : d;
-                };
-
                 setInvoiceData({
                     id: data.id || id,
                     date: safeDate(data.createdAt || data.orderDate || data.transactionDate || data.departureDate),
@@ -146,9 +147,9 @@ export default function MissionDetailPage() {
                 </div>
                 <h2 className="text-2xl font-black uppercase tracking-tighter text-foreground">Record Not Found</h2>
                 <p className="text-muted-foreground mt-2 max-w-xs font-medium">The requested mission intelligence could not be retrieved from the cluster.</p>
-                <Button onClick={() => router.back()} className="mt-8 rounded-xl h-12 px-8 font-black uppercase tracking-widest text-[10px] shadow-lg">
+                <button onClick={() => router.back()} className="mt-8 rounded-xl h-12 px-8 font-black uppercase tracking-widest text-[10px] bg-primary text-white shadow-lg">
                     Return to Hub
-                </Button>
+                </button>
             </div>
         );
     }

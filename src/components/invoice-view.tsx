@@ -86,7 +86,7 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
   };
 
   return (
-    <div className="w-full bg-background min-h-screen animate-in fade-in duration-700">
+    <div className="w-full bg-background min-h-screen animate-in fade-in duration-[length:700ms]">
       <div className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border/50 px-6 py-4 flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
             <div className="size-10 rounded-xl bg-primary flex items-center justify-center shadow-lg shadow-primary/20">

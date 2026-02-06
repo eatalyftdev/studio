@@ -27,6 +27,7 @@ import Link from 'next/link';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import {
   Carousel,
   CarouselContent,
@@ -131,7 +132,7 @@ function FoodPageContent() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground font-display max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 pb-32">
+    <div className="flex min-h-screen flex-col bg-background text-foreground font-display max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-[length:700ms] pb-32">
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4">
         <div className="flex items-center justify-between gap-4 mb-4">
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -221,7 +222,7 @@ function FoodPageContent() {
                             src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-4')!.imageUrl}
                             alt={restaurant.name}
                             fill
-                            className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110"
+                            className="object-cover transition-transform duration-[length:1500ms] group-hover:scale-110"
                             data-ai-hint="gourmet dish"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-transparent to-transparent"></div>
