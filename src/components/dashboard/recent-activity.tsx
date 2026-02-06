@@ -5,7 +5,7 @@ import { Pizza, Car, Truck, Sparkles, Receipt, ArrowRight, Clock } from 'lucide-
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
-import { Badge } from '../ui/badge';
+import { Badge } from '@/components/ui/badge';
 
 export function RecentActivity() {
   const { user } = useUser();
@@ -50,10 +50,13 @@ export function RecentActivity() {
         {filteredActivities.map(activity => {
             const config = getIconConfig(activity.type);
             const Icon = config.icon;
+            // Use the unified history detail path
+            const detailPath = `/history/${activity.type}/${activity.relatedId || activity.id}`;
+            
             return (
                 <Link 
                     key={activity.id} 
-                    href={activity.type === 'food' ? '/profile/history' : `/${activity.type}/${activity.relatedId || ''}`}
+                    href={detailPath}
                     className="flex items-center justify-between p-4 rounded-[1.5rem] bg-card hover:bg-secondary/50 transition-all border border-border/50 group active:scale-[0.99]"
                 >
                     <div className="flex items-center gap-4">

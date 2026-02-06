@@ -82,31 +82,26 @@ export default function UnifiedHistoryPage() {
     }
   }, [isUserLoading, user, router]);
   
-  // Fetching from root 'rides' collection
   const ridesQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'rides'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
   }, [firestore, user]);
 
-  // Fetching from root 'food_orders' collection group
   const foodOrdersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collectionGroup(firestore, 'food_orders'), where('userId', '==', user.uid), orderBy('orderDate', 'desc'));
   }, [firestore, user]);
   
-  // Fetching from root 'parcels' collection
   const parcelsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'parcels'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
   }, [firestore, user]);
 
-  // Fetching from root 'bus' collection
   const busBookingsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'bus'), where('userId', '==', user.uid), orderBy('departureDate', 'desc'));
   }, [firestore, user]);
 
-  // Fetching from root 'support_tickets' collection
   const ticketsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return query(collection(firestore, 'support_tickets'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
@@ -172,6 +167,10 @@ export default function UnifiedHistoryPage() {
     </div>
   );
 
+  const handleNavigateToDetail = (type: string, id: string) => {
+      router.push(`/history/${type}/${id}`);
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-background font-display max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-700">
       <header className="sticky top-0 z-40 bg-background/90 backdrop-blur-md border-b border-border/50">
@@ -216,7 +215,7 @@ export default function UnifiedHistoryPage() {
             <TabsContent value="rides" className="m-0 space-y-4">
                 {ridesLoading ? <div className="py-20 flex justify-center"><LoadingSpinner /></div> : filteredRides.length > 0 ? (
                     filteredRides.map(ride => (
-                        <div key={ride.id} onClick={() => router.push(`/ride/${ride.id}`)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all active:scale-[0.98] shadow-sm">
+                        <div key={ride.id} onClick={() => handleNavigateToDetail('ride', ride.id)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all active:scale-[0.98] shadow-sm cursor-pointer">
                             <div className="flex justify-between items-start">
                                 <div className="space-y-1">
                                     <Badge variant="outline" className="text-[9px] font-black uppercase tracking-tighter h-5 px-1.5 border-primary/20 text-primary">#{ride.id.substring(0,8).toUpperCase()}</Badge>
@@ -249,7 +248,7 @@ export default function UnifiedHistoryPage() {
             <TabsContent value="orders" className="m-0 space-y-4">
                 {ordersLoading ? <div className="py-20 flex justify-center"><LoadingSpinner /></div> : filteredOrders.length > 0 ? (
                     filteredOrders.map(order => (
-                        <div key={order.id} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-emerald-500/30 transition-all active:scale-[0.98] shadow-sm">
+                        <div key={order.id} onClick={() => handleNavigateToDetail('food', order.id)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-emerald-500/30 transition-all active:scale-[0.98] shadow-sm cursor-pointer">
                             <div className="flex justify-between items-start">
                                 <div className="space-y-1">
                                     <div className="flex items-center gap-2">
@@ -274,7 +273,7 @@ export default function UnifiedHistoryPage() {
             <TabsContent value="parcels" className="m-0 space-y-4">
                 {parcelsLoading ? <div className="py-20 flex justify-center"><LoadingSpinner /></div> : filteredParcels.length > 0 ? (
                     filteredParcels.map(parcel => (
-                        <div key={parcel.id} onClick={() => router.push(`/parcel/${parcel.id}`)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-orange-500/30 transition-all active:scale-[0.98] shadow-sm">
+                        <div key={parcel.id} onClick={() => handleNavigateToDetail('parcel', parcel.id)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-orange-500/30 transition-all active:scale-[0.98] shadow-sm cursor-pointer">
                             <div className="flex justify-between items-start">
                                 <div className="space-y-1">
                                     <div className="flex items-center gap-2">
@@ -297,7 +296,7 @@ export default function UnifiedHistoryPage() {
             <TabsContent value="bookings" className="m-0 space-y-4">
                 {bookingsLoading ? <div className="py-20 flex justify-center"><LoadingSpinner /></div> : filteredBookings.length > 0 ? (
                     filteredBookings.map(booking => (
-                        <div key={booking.id} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-blue-500/30 transition-all shadow-sm">
+                        <div key={booking.id} onClick={() => handleNavigateToDetail('bus', booking.id)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-blue-500/30 transition-all shadow-sm cursor-pointer">
                             <div className="flex justify-between items-start">
                                 <div className="space-y-1">
                                     <h3 className="text-sm font-black uppercase tracking-tight">Bus Ticket #{booking.id.substring(0,6).toUpperCase()}</h3>
@@ -323,7 +322,7 @@ export default function UnifiedHistoryPage() {
             <TabsContent value="support" className="m-0 space-y-4">
                 {ticketsLoading ? <div className="py-20 flex justify-center"><LoadingSpinner /></div> : filteredTickets.length > 0 ? (
                     filteredTickets.map(ticket => (
-                        <div key={ticket.id} onClick={() => router.push(`/profile/support/${ticket.id}`)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all active:scale-[0.98] shadow-sm">
+                        <div key={ticket.id} onClick={() => handleNavigateToDetail('support', ticket.id)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all active:scale-[0.98] shadow-sm cursor-pointer">
                             <div className="flex justify-between items-start">
                                 <div className="space-y-1">
                                     <div className="flex items-center gap-2">

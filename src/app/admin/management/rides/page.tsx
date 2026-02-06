@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Receipt, MapPin, User, Car, Clock, ShieldCheck, Activity } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Receipt, MapPin, User, Car, Clock, ShieldCheck, Activity, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -26,6 +26,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { GoogleMap, useLoadScript, DirectionsRenderer } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';
+import { useRouter } from 'next/navigation';
 
 type Ride = {
   id: string;
@@ -226,7 +227,8 @@ const getColumns = (
     openAssignDialog: (ride: Ride) => void,
     handleStatusUpdate: (rideId: string, status: Ride['status']) => void,
     handleViewInvoice: (ride: Ride) => void,
-    openDetailsDialog: (ride: Ride) => void
+    openDetailsDialog: (ride: Ride) => void,
+    onViewDetail: (ride: Ride) => void
 ): ColumnDef<Ride>[] => [
   {
     accessorKey: 'id',
@@ -298,13 +300,16 @@ const getColumns = (
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 rounded-xl">
                 <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Management</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => onViewDetail(ride)}>
+                    <Eye className="mr-2 h-4 w-4" /> View Detail Receipt
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => handleViewInvoice(ride)}>
-                <Receipt className="mr-2 h-4 w-4" /> View Invoice
+                    <Receipt className="mr-2 h-4 w-4" /> Export Invoice
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={!!ride.driverId} onClick={() => openAssignDialog(ride)}>
                     Assign to Pilot
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => openDetailsDialog(ride)}>View Details</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => openDetailsDialog(ride)}>Operational Intel</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">System Actions</DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'driver_arriving')}>Mark Driver Arriving</DropdownMenuItem>
@@ -321,6 +326,7 @@ const getColumns = (
 
 export default function RidesPage() {
     const firestore = useFirestore();
+    const router = useRouter();
     const { toast } = useToast();
     const [selectedInvoice, setSelectedInvoice] = React.useState<InvoiceData | null>(null);
     const [assigningRide, setAssigningRide] = React.useState<Ride | null>(null);
@@ -392,7 +398,11 @@ export default function RidesPage() {
         setSelectedInvoice(invoiceData);
     };
     
-    const columns = React.useMemo(() => getColumns(setAssigningRide, handleStatusUpdate, handleViewInvoice, setDetailsRide), []);
+    const handleDetailNavigate = (ride: Ride) => {
+        router.push(`/history/ride/${ride.id}`);
+    };
+
+    const columns = React.useMemo(() => getColumns(setAssigningRide, handleStatusUpdate, handleViewInvoice, setDetailsRide, handleDetailNavigate), []);
     const filteredRides = rides?.filter(p => p.id !== '_init') || [];
 
   return (

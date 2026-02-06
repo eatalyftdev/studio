@@ -1,0 +1,136 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useUser, useFirestore } from '@/firebase';
+import { doc, getDoc, collectionGroup, query, where, getDocs } from 'firebase/firestore';
+import LoadingSpinner from '@/components/loading-spinner';
+import InvoiceView, { type InvoiceData, type InvoiceItem } from '@/components/invoice-view';
+import { Button } from '@/components/ui/button';
+import { ArrowLeft } from 'lucide-react';
+
+export default function MissionDetailPage() {
+    const params = useParams();
+    const router = useRouter();
+    const { user, isUserLoading } = useUser();
+    const firestore = useFirestore();
+    
+    const [invoiceData, setInvoiceData] = useState<InvoiceData | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    const type = params.type as string;
+    const id = params.id as string;
+
+    useEffect(() => {
+        if (!user || !firestore || !id || !type) return;
+
+        const fetchData = async () => {
+            setIsLoading(true);
+            try {
+                let data: any = null;
+                let normalizedType: InvoiceData['type'] = 'Ride';
+
+                if (type === 'ride') {
+                    const rideSnap = await getDoc(doc(firestore, 'rides', id));
+                    if (rideSnap.exists()) data = rideSnap.data();
+                    normalizedType = 'Ride';
+                } else if (type === 'parcel') {
+                    const parcelSnap = await getDoc(doc(firestore, 'parcels', id));
+                    if (parcelSnap.exists()) data = parcelSnap.data();
+                    normalizedType = 'Parcel';
+                } else if (type === 'bus') {
+                    const busSnap = await getDoc(doc(firestore, 'bus', id));
+                    if (busSnap.exists()) data = busSnap.data();
+                    normalizedType = 'Bus';
+                } else if (type === 'food') {
+                    // Food orders are usually in vendors/{vId}/food_orders/{oId}
+                    const q = query(collectionGroup(firestore, 'food_orders'), where('id', '==', id));
+                    const foodSnap = await getDocs(q);
+                    if (!foodSnap.empty) data = foodSnap.docs[0].data();
+                    normalizedType = 'Food';
+                } else if (type === 'support') {
+                    const supportSnap = await getDoc(doc(firestore, 'support_tickets', id));
+                    if (supportSnap.exists()) data = supportSnap.data();
+                    normalizedType = 'Support';
+                } else if (type === 'transaction') {
+                    const txSnap = await getDoc(doc(firestore, 'users', user.uid, 'transactions', id));
+                    if (txSnap.exists()) data = txSnap.data();
+                    normalizedType = 'Transaction';
+                }
+
+                if (!data) throw new Error("Mission record not found in the cluster.");
+
+                // Map raw Firestore data to Unified Invoice Schema
+                const items: InvoiceItem[] = [];
+                if (data.items) {
+                    data.items.forEach((i: any) => items.push({ description: i.name, quantity: i.quantity, price: i.price || (data.totalAmount / data.items.length) }));
+                } else {
+                    items.push({ 
+                        description: data.details || data.subject || `${normalizedType} Mission execution`, 
+                        quantity: 1, 
+                        price: data.fare || data.price || data.amount || data.totalAmount || 0 
+                    });
+                }
+
+                const total = data.fare || data.price || data.amount || data.totalAmount || 0;
+                
+                const safeDate = (val: any) => {
+                    if (!val) return new Date();
+                    if (val.toDate) return val.toDate();
+                    if (val.seconds) return new Date(val.seconds * 1000);
+                    return new Date(val);
+                };
+
+                setInvoiceData({
+                    id: data.id || id,
+                    date: safeDate(data.createdAt || data.orderDate || data.transactionDate || data.departureDate),
+                    status: data.status,
+                    type: normalizedType,
+                    customer: {
+                        name: user.displayName || 'Eatalyft User',
+                        email: user.email || '',
+                        address: data.pickupLocation || data.pickupAddress || data.deliveryAddress || 'Verified Pickup Node'
+                    },
+                    provider: {
+                        name: data.vendorId ? 'Eatz Partner' : (data.driverId ? 'Mobility Pilot' : 'Eatalyft Ecosystem'),
+                        details: data.trackingId ? `Tracking ID: ${data.trackingId}` : (data.rideClass || 'Standard Service Tier')
+                    },
+                    items,
+                    subtotal: total * 0.9,
+                    tax: total * 0.05,
+                    fees: total * 0.05,
+                    total: total,
+                    notes: data.message || `Securely processed via Node-AM-04. GPS Tracking enabled: ${!!(data.pickupCoords || data.location)}`
+                });
+
+            } catch (err: any) {
+                console.error("Fetch failed:", err);
+                setError(err.message);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchData();
+    }, [user, firestore, id, type]);
+
+    if (isUserLoading || isLoading) return <LoadingSpinner />;
+    
+    if (error || !invoiceData) {
+        return (
+            <div className="flex flex-col items-center justify-center min-h-screen p-8 text-center bg-background">
+                <div className="size-20 rounded-3xl bg-primary/10 flex items-center justify-center mb-6">
+                    <ArrowLeft className="text-primary size-10" />
+                </div>
+                <h2 className="text-2xl font-black uppercase tracking-tighter text-foreground">Record Not Found</h2>
+                <p className="text-muted-foreground mt-2 max-w-xs font-medium">The requested mission intelligence could not be retrieved from the ledger.</p>
+                <Button onClick={() => router.back()} className="mt-8 rounded-xl h-12 px-8 font-black uppercase tracking-widest text-xs">
+                    Return to Hub
+                </Button>
+            </div>
+        );
+    }
+
+    return <InvoiceView data={invoiceData} />;
+}

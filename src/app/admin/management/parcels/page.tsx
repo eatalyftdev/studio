@@ -1,10 +1,9 @@
-
 'use client';
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, ChevronDown, Settings, List, MapPin, Clock, Receipt } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, ChevronDown, Settings, List, MapPin, Clock, Receipt, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -277,7 +276,8 @@ const getColumns = (
     openAssignDialog: (parcel: Parcel) => void,
     openDetailsDialog: (parcel: Parcel) => void,
     handleStatusUpdate: (parcelId: string, status: Parcel['status']) => void,
-    handleViewInvoice: (parcel: Parcel) => void
+    handleViewInvoice: (parcel: Parcel) => void,
+    onViewDetail: (parcel: Parcel) => void
 ): ColumnDef<Parcel>[] => [
   {
     accessorKey: 'trackingId',
@@ -335,13 +335,16 @@ const getColumns = (
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 rounded-xl">
                 <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Management</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => onViewDetail(parcel)}>
+                    <Eye className="mr-2 h-4 w-4" /> View Detail Receipt
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => handleViewInvoice(parcel)}>
-                <Receipt className="mr-2 h-4 w-4" /> View Invoice
+                    <Receipt className="mr-2 h-4 w-4" /> Export Invoice
                 </DropdownMenuItem>
                 <DropdownMenuItem disabled={!!parcel.agentId} onClick={() => openAssignDialog(parcel)}>
                     Assign to Agent
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => openDetailsDialog(parcel)}>View Details</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => openDetailsDialog(parcel)}>Operational Intel</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">System Actions</DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'pickup')}>Mark Picked Up</DropdownMenuItem>
@@ -437,7 +440,11 @@ export default function ParcelsPage() {
 
     const handleAssignSuccess = () => {};
     
-    const columns = React.useMemo(() => getColumns(openAssignDialog, openDetailsDialog, handleManualStatusUpdate, handleViewInvoice), []);
+    const handleDetailNavigate = (parcel: Parcel) => {
+        router.push(`/history/parcel/${parcel.id}`);
+    };
+
+    const columns = React.useMemo(() => getColumns(openAssignDialog, openDetailsDialog, handleManualStatusUpdate, handleViewInvoice, handleDetailNavigate), []);
     const filteredParcels = parcels?.filter(p => p.id !== '_init') || [];
 
   return (
@@ -476,7 +483,7 @@ export default function ParcelsPage() {
             </CardContent>
         </Card>
 
-        <Dialog open={!!assigningParcel} onOpenChange={(isOpen) => !open && setAssigningParcel(null)}>
+        <Dialog open={!!assigningParcel} onOpenChange={(isOpen) => !isOpen && setAssigningParcel(null)}>
             <DialogContent className="max-w-md rounded-2xl p-6">
                 <DialogHeader className="mb-4">
                     <DialogTitle className="font-black text-xl uppercase tracking-tighter">Assign Courier</DialogTitle>

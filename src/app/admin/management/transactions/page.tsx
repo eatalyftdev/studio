@@ -11,6 +11,7 @@ import { format } from 'date-fns';
 import { Car, Package, DollarSign, Banknote, Receipt, Wallet, CreditCard, ChevronRight, User, ArrowUpRight, ArrowDownLeft, CheckCircle2, AlertCircle, Clock, XCircle, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { useRouter } from 'next/navigation';
 
 type Transaction = {
     id: string;
@@ -73,6 +74,7 @@ const StatusBadge = ({ status }: { status: Transaction['status'] }) => {
 
 function SettlementDashboard() {
     const firestore = useFirestore();
+    const router = useRouter();
     const { toast } = useToast();
     const [isProcessing, setIsProcessing] = useState<string | null>(null);
 
@@ -83,7 +85,6 @@ function SettlementDashboard() {
     
     const transactionsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        // Uses collectionGroup to fetch ALL transactions across ALL users for administrative oversight
         return query(collectionGroup(firestore, 'transactions'), orderBy('transactionDate', 'desc'), limit(100));
     }, [firestore]);
 
@@ -103,13 +104,11 @@ function SettlementDashboard() {
             
             batch.update(doc(firestore, 'mesomb_events', event.id), { status: 'verified', autoProcessed: false });
             
-            // Note: Update transaction in user's subcollection
             const txRef = doc(firestore, 'users', event.uid, 'transactions', event.id);
             const txSnap = await getDoc(txRef);
             if (txSnap.exists()) {
                 batch.update(txRef, { status: 'completed' });
             } else {
-                // If it doesn't exist, create it as an admin credit
                 batch.set(txRef, {
                     id: event.id,
                     userId: event.uid,
@@ -175,7 +174,11 @@ function SettlementDashboard() {
                             {transactions && transactions.filter(t => t.id !== '_init').length > 0 ? (
                             <div className="flex flex-col">
                                 {transactions.filter(t => t.id !== '_init').map(tx => (
-                                    <div key={tx.id} className="flex items-center justify-between p-5 border-b border-border/50 hover:bg-secondary/20 transition-colors last:border-b-0 group">
+                                    <div 
+                                        key={tx.id} 
+                                        onClick={() => router.push(`/history/transaction/${tx.id}`)}
+                                        className="flex items-center justify-between p-5 border-b border-border/50 hover:bg-secondary/20 transition-colors last:border-b-0 group cursor-pointer"
+                                    >
                                         <div className="flex items-center gap-4">
                                             <div className={cn(
                                                 "size-10 rounded-lg flex items-center justify-center border",
@@ -195,7 +198,7 @@ function SettlementDashboard() {
                                                     {tx.details || (tx.type === 'debit' ? 'Payment Settlement' : 'Wallet Credit')}
                                                 </p>
                                                 <p className="text-[9px] font-medium text-muted-foreground uppercase tracking-tighter mt-0.5">
-                                                    {formatDate(tx.transactionDate)} • Ref: {tx.id.substring(0,8)}
+                                                    {formatDate(tx.transactionDate)} • Ref: {tx.id.substring(0,8).toUpperCase()}
                                                 </p>
                                             </div>
                                         </div>
