@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -66,6 +65,8 @@ type MenuItem = {
     imageUrl?: string;
     category: string;
 };
+
+const libraries: ('places')[] = ['places'];
 
 const categories = [
   { label: 'Trending', icon: Flame, color: 'text-orange-500', bg: 'bg-orange-500/10' },
@@ -212,7 +213,6 @@ function FoodPageContent() {
       </div>
 
       <main className="flex-1 space-y-10 px-6 pb-10">
-        {/* Global Cravings Section */}
         <section>
             <div className="mb-6 flex items-center justify-between px-1">
                 <div className="flex flex-col">
@@ -255,7 +255,7 @@ function FoodPageContent() {
               Explore All <ArrowRight className="size-3 group-hover:translate-x-1 transition-transform" />
             </Link>
           </div>
-          <Carousel opts={{ align: 'start', dragFree: true }} className="-mx-2">
+          <Carousel opts={{ align: "start", loop: true }} className="w-full relative group/carousel">
             <CarouselContent>
               {areVendorsLoading ? Array.from({ length: 3 }) : sortedRestaurants.slice(0, 5).map((restaurant, i) => (
                 <CarouselItem key={restaurant?.id || i} className="basis-[85%] md:basis-1/2">
