@@ -214,7 +214,7 @@ function TravelPageContent() {
       <div className="flex flex-col gap-6 mt-10">
         <div className="flex items-center justify-between px-6">
           <div className="flex flex-col">
-            <h3 className="text-xl font-black uppercase tracking-tighter">Global Corridor Deals</h3>
+            <h3 className="text-xl font-black uppercase tracking-tighter text-foreground">Global Corridor Deals</h3>
             <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified economy escapes</p>
           </div>
           <Link
@@ -298,7 +298,7 @@ function TravelPageContent() {
              <div className="relative pt-2">
                 <div className="relative group">
                     <BedDouble className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={18} />
-                    <Input className="h-16 pl-14 pr-16 text-sm font-bold rounded-2xl bg-secondary/50 border-none shadow-inner" placeholder="Destination Hub" defaultValue={address} />
+                    <Input className="h-16 pl-14 pr-16 text-sm font-bold rounded-2xl bg-secondary/50 border-none shadow-inner text-foreground" placeholder="Destination Hub" defaultValue={address} />
                     <div className="absolute inset-y-0 right-4 flex items-center">
                         <Button variant="ghost" size="icon" className="size-10 rounded-xl hover:bg-white/5 text-primary">
                             <MapIcon className="h-5 w-5"/>
@@ -312,14 +312,14 @@ function TravelPageContent() {
                     <Label className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">Stay Duration</Label>
                     <div className="relative">
                         <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-primary"/>
-                        <Input className="pl-11 h-14 text-xs font-bold rounded-2xl bg-secondary/50 border-none" readOnly value="Oct 24 - Oct 28"/>
+                        <Input className="pl-11 h-14 text-xs font-bold rounded-2xl bg-secondary/50 border-none text-foreground" readOnly value="Oct 24 - Oct 28"/>
                     </div>
                 </div>
                 <div className="relative flex flex-col gap-1.5">
                     <Label className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">Occupancy</Label>
                     <div className="relative">
                         <Users className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-primary"/>
-                        <Input className="pl-11 h-14 text-xs font-bold rounded-2xl bg-secondary/50 border-none" readOnly value="2 Guests, 1 Room"/>
+                        <Input className="pl-11 h-14 text-xs font-bold rounded-2xl bg-secondary/50 border-none text-foreground" readOnly value="2 Guests, 1 Room"/>
                     </div>
                 </div>
             </div>
@@ -350,7 +350,7 @@ function TravelPageContent() {
         </div>
         
         <div className="flex flex-col gap-6 mt-10">
-             <div className="flex items-center justify-between px-6">
+             <div className="flex items-center justify-between px-6 text-foreground">
                 <div className="flex flex-col">
                     <h3 className="text-xl font-black uppercase tracking-tighter">Elite Stays</h3>
                     <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">High-fidelity hospitality nodes</p>
@@ -498,8 +498,8 @@ function TravelPageContent() {
                     </div>
                     <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:text-primary transition-all" />
                 </div>
-                 <div className="flex items-center bg-secondary/20 p-4 rounded-[1.5rem] border border-white/5 hover:border-primary/30 cursor-pointer group active:scale-[0.98] transition-all">
-                    <div className="size-12 rounded-2xl bg-background-dark flex items-center justify-center shrink-0 border border-white/10 group-hover:bg-primary transition-colors duration-700">
+                 <div className="flex items-center bg-secondary/20 p-4 rounded-[1.5rem] border border-border/50 hover:border-primary/30 cursor-pointer group active:scale-[0.98] transition-all">
+                    <div className="size-12 rounded-2xl bg-secondary/50 flex items-center justify-center shrink-0 border border-border/50 group-hover:bg-primary transition-colors duration-700">
                         <BedDouble className="text-muted-foreground group-hover:text-white size-5" />
                     </div>
                     <div className="ml-4 flex-1 min-w-0">

@@ -128,7 +128,7 @@ export default function VendorProfilePage() {
   };
 
   if (isUserLoading || isProfileLoading) return <LoadingSpinner />;
-  if (!vendorProfile) return <div className="p-20 text-center font-black uppercase tracking-widest opacity-20">Identity Severed</div>;
+  if (!vendorProfile) return <div className="p-20 text-center font-black uppercase tracking-widest opacity-20 text-foreground">Identity Severed</div>;
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-display animate-in fade-in duration-700">
@@ -138,7 +138,7 @@ export default function VendorProfilePage() {
                 <ArrowLeft className="size-5" />
             </Button>
             <div>
-                <h1 className="text-sm font-black uppercase tracking-[0.2em]">Business Identity</h1>
+                <h1 className="text-sm font-black uppercase tracking-[0.2em] text-foreground">Business Identity</h1>
                 <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Verified Hub Partner</p>
             </div>
         </div>
@@ -164,7 +164,7 @@ export default function VendorProfilePage() {
                 </div>
                 
                 <div className="space-y-2">
-                    <h2 className="text-3xl font-black tracking-tighter uppercase">{vendorProfile.name}</h2>
+                    <h2 className="text-3xl font-black tracking-tighter uppercase text-foreground">{vendorProfile.name}</h2>
                     <div className="flex items-center justify-center gap-2">
                         {vendorProfile.isVerified ? (
                            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20">
@@ -228,7 +228,7 @@ export default function VendorProfilePage() {
                     
                     <div className="pt-4 border-t border-border/10 flex items-center justify-between">
                         <div className="space-y-0.5">
-                            <p className="text-xs font-black uppercase tracking-tighter">Kitchen Visibility</p>
+                            <p className="text-xs font-black uppercase tracking-tighter text-foreground">Kitchen Visibility</p>
                             <p className="text-[9px] font-bold text-muted-foreground uppercase">Broadcast status to ecosystem</p>
                         </div>
                         <Controller name="isOpen" control={form.control} render={({ field }) => (
@@ -244,7 +244,7 @@ export default function VendorProfilePage() {
                         <ShieldCheck className="size-6 text-primary" />
                     </div>
                     <div className="space-y-1">
-                        <h4 className="text-sm font-black uppercase tracking-widest">Protocol Guard</h4>
+                        <h4 className="text-sm font-black uppercase tracking-widest text-foreground">Protocol Guard</h4>
                         <p className="text-[9px] text-muted-foreground font-medium px-4 leading-relaxed">Identity and financial records are protected by the Horizon node cluster. Manual account termination is a terminal operation.</p>
                     </div>
                     <Button variant="outline" className="w-full h-14 rounded-2xl border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white" onClick={() => setIsDeleteDialogOpen(true)}>
@@ -281,13 +281,13 @@ export default function VendorProfilePage() {
       <Dialog open={isReauthDialogOpen} onOpenChange={setIsReauthDialogOpen}>
         <DialogContent className="max-w-md rounded-[2.5rem] p-8 border-none shadow-2xl">
             <DialogHeader className="mb-6">
-                <DialogTitle className="text-xl font-black uppercase tracking-tighter">Authorization Required</DialogTitle>
+                <DialogTitle className="text-xl font-black uppercase tracking-tighter text-foreground">Authorization Required</DialogTitle>
                 <DialogDescription className="text-xs font-bold uppercase tracking-widest text-muted-foreground mt-1">Enter master key to confirm terminal deletion.</DialogDescription>
             </DialogHeader>
             <div className="space-y-6">
                 <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Master Key</Label>
-                    <Input type="password" placeholder="••••••••" className="h-14 bg-secondary/50 border-none rounded-2xl font-bold text-center text-xl tracking-[0.5em]" value={reauthPassword} onChange={(e) => setReauthPassword(e.target.value)} />
+                    <Input type="password" placeholder="••••••••" className="h-14 bg-secondary/50 border-none rounded-2xl font-bold text-center text-xl tracking-[0.5em] text-foreground" value={reauthPassword} onChange={(e) => setReauthPassword(e.target.value)} />
                 </div>
                 <Button className="w-full h-14 rounded-2xl bg-destructive hover:bg-red-700 text-white font-black uppercase tracking-widest text-xs" onClick={handleDeleteAccount} disabled={!reauthPassword || isDeleting}>
                     {isDeleting ? 'Erasing Core...' : 'Execute Wipe'}
