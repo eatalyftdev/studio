@@ -18,6 +18,7 @@ import { useGeolocation } from '@/hooks/use-geolocation';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import LoadingSpinner from '@/components/loading-spinner';
+import { useLoadScript } from '@react-google-maps/api';
 
 const serviceCategories: ServiceCategory[] = [
   { id: 'plumbing', label: 'Plumbing', icon: Wrench },
@@ -42,8 +43,10 @@ const generateDates = () => {
   return dates;
 };
 
-export default function HandymanPage() {
-  const { user, isUserLoading } = useUser();
+const libraries: ('places')[] = ['places'];
+
+function HandymanPageContent() {
+  const { user } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -67,15 +70,9 @@ export default function HandymanPage() {
   const { data: handymen, isLoading: handymenLoading } = useCollection<Handyman>(handymenQuery);
 
   useEffect(() => {
-    if (!isUserLoading && !user) {
-      router.push('/login');
-    }
-  }, [isUserLoading, user, router]);
-
-  useEffect(() => {
-    if (location) {
+    if (location && window.google) {
       const geocoder = new window.google.maps.Geocoder();
-      geocoder.geocode({ location }, (results, status) => {
+      geocoder.geocode({ location: { lat: location.latitude, lng: location.longitude } }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
           setAddress(results[0].formatted_address);
         } else {
@@ -84,11 +81,6 @@ export default function HandymanPage() {
       });
     }
   }, [location]);
-
-
-  if (isUserLoading || !user) {
-    return <LoadingSpinner />;
-  }
 
   const handleRequest = () => {
     if (!selectedHandyman) {
@@ -100,6 +92,8 @@ export default function HandymanPage() {
         return;
     }
     setLoading(true);
+
+    if (!firestore || !user) return;
 
     const jobRef = doc(collection(firestore, 'handyman_jobs'));
     const scheduledDateTime = new Date(selectedDate);
@@ -117,7 +111,7 @@ export default function HandymanPage() {
         scheduledAt: scheduledDateTime,
         createdAt: serverTimestamp(),
         status: 'requested',
-        estimatedCost: selectedHandyman.ratePerHour * 2 // a simple estimation
+        estimatedCost: selectedHandyman.ratePerHour * 2
     };
 
     setDocumentNonBlocking(jobRef, jobData, {});
@@ -265,4 +259,16 @@ export default function HandymanPage() {
       </div>
     </div>
   );
+}
+
+export default function HandymanPage() {
+  const { isLoaded, loadError } = useLoadScript({
+    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+    libraries,
+  });
+
+  if (loadError) return <div className="p-8 text-center uppercase font-black">Map Protocol Error</div>;
+  if (!isLoaded) return <LoadingSpinner />;
+
+  return <HandymanPageContent />;
 }

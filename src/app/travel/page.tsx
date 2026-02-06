@@ -32,6 +32,7 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
+import { useLoadScript } from '@react-google-maps/api';
 
 const deals = [
   {
@@ -41,7 +42,7 @@ const deals = [
     originalPrice: 1060,
     discountedPrice: 850,
     discount: '20% OFF',
-    image: PlaceHolderImages.find((p) => p.id === 'restaurant-4'), // Reusing for demo
+    image: PlaceHolderImages.find((p) => p.id === 'restaurant-4'),
   },
   {
     id: 'deal-2',
@@ -50,7 +51,7 @@ const deals = [
     originalPrice: null,
     discountedPrice: 420,
     discount: null,
-    image: PlaceHolderImages.find((p) => p.id === 'restaurant-2'), // Reusing for demo
+    image: PlaceHolderImages.find((p) => p.id === 'restaurant-2'),
   },
 ];
 
@@ -73,9 +74,11 @@ const hotels = [
     }
 ]
 
-export default function TravelPage() {
+const libraries: ('places')[] = ['places'];
+
+function TravelPageContent() {
   const router = useRouter();
-  const { user, isUserLoading } = useUser();
+  const { user } = useUser();
   const [activeTab, setActiveTab] = useState('Flights');
   const [tripType, setTripType] = useState('Round Trip');
   const [stayType, setStayType] = useState('All Stays');
@@ -83,15 +86,9 @@ export default function TravelPage() {
   const [address, setAddress] = useState('Locating...');
 
   useEffect(() => {
-    if (!isUserLoading && !user) {
-      router.push('/login');
-    }
-  }, [isUserLoading, user, router]);
-
-  useEffect(() => {
-    if (location) {
+    if (location && window.google) {
       const geocoder = new window.google.maps.Geocoder();
-      geocoder.geocode({ location }, (results, status) => {
+      geocoder.geocode({ location: { lat: location.latitude, lng: location.longitude } }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
           setAddress(results[0].formatted_address.split(',').slice(0, 2).join(', '));
         } else {
@@ -100,10 +97,6 @@ export default function TravelPage() {
       });
     }
   }, [location]);
-
-  if (isUserLoading || !user) {
-    return <LoadingSpinner />;
-  }
 
   const getInitials = (displayName: string | null) => {
     if (!displayName) return 'U';
@@ -355,7 +348,7 @@ export default function TravelPage() {
                         </div>
                         
                         <div className="absolute bottom-4 left-4 right-4">
-                             <h4 className="text-xl font-bold text-white mb-1">{hotel.name}</h4>
+                             <h4 className="text-xl font-bold hotel.name}</h4>
                              <p className="text-xs text-gray-300 mb-3 line-clamp-2 font-medium">{hotel.description}</p>
                              <div className="flex items-center justify-between">
                                  <div>
@@ -381,14 +374,14 @@ export default function TravelPage() {
         <div className="flex items-center gap-3">
           <Avatar className="h-10 w-10 border-2 border-primary">
             <AvatarImage
-              src={user.photoURL ?? ''}
-              alt={user.displayName ?? 'User'}
+              src={user?.photoURL ?? ''}
+              alt={user?.displayName ?? 'User'}
             />
-            <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
+            <AvatarFallback>{getInitials(user?.displayName ?? null)}</AvatarFallback>
           </Avatar>
           <div className="flex flex-col">
             <span className="text-xs font-medium text-muted-foreground">
-              Hello, {user.displayName?.split(' ')[0]}
+              Hello, {user?.displayName?.split(' ')[0]}
             </span>
             <div className="group flex cursor-pointer items-center gap-1">
               <span className="text-sm font-bold leading-tight">
@@ -486,4 +479,16 @@ export default function TravelPage() {
       <BottomNav />
     </div>
   );
+}
+
+export default function TravelPage() {
+  const { isLoaded, loadError } = useLoadScript({
+    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+    libraries,
+  });
+
+  if (loadError) return <div className="p-8 text-center uppercase font-black">Map Module Failed</div>;
+  if (!isLoaded) return <LoadingSpinner />;
+
+  return <TravelPageContent />;
 }

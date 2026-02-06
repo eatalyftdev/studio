@@ -7,8 +7,8 @@ import { getFirestore } from 'firebase/firestore';
 
 /**
  * Initializes the Firebase Client SDK.
- * Handles the singleton pattern and falls back to a static configuration
- * if automatic initialization (e.g., via Firebase App Hosting) fails.
+ * Optimized to silently fallback between environment-injected config 
+ * and the static config object to ensure smooth builds and deployments.
  */
 export function initializeFirebase() {
   if (getApps().length > 0) {
@@ -17,21 +17,16 @@ export function initializeFirebase() {
 
   let firebaseApp;
   try {
-    // 1. Attempt zero-config initialization.
-    // This succeeds in environments like Firebase App Hosting where config is injected.
+    // 1. Attempt zero-config initialization (Firebase App Hosting)
     firebaseApp = initializeApp();
   } catch (e) {
-    // 2. Fallback to static configuration object.
-    // We suppress the error from the first attempt as it is expected in non-Hosting environments.
+    // 2. Silent fallback to static configuration
     try {
       firebaseApp = initializeApp(firebaseConfig);
     } catch (innerError) {
-      // 3. Final safety check: if another initialization occurred concurrently.
       if (getApps().length > 0) {
         firebaseApp = getApp();
       } else {
-        // If it still fails, log the definitive error and rethrow.
-        console.error('Firebase Client SDK failed to initialize:', innerError);
         throw innerError;
       }
     }

@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { ArrowLeft, HelpCircle, Sparkles, Baby, CheckCircle, Star, PawPrint, ChefHat, Shirt, Calendar, ArrowRight } from 'lucide-react';
+import { ArrowLeft, HelpCircle, Sparkles, Baby, CheckCircle, Star, PawPrint, ChefHat, Shirt, Calendar, ArrowRight, X } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
-
+import { useLoadScript } from '@react-google-maps/api';
 
 const serviceTypes = [
     { id: 'cleaning', label: 'Cleaning', icon: Sparkles },
@@ -29,7 +29,6 @@ const serviceTypes = [
 const Iron = (props: React.SVGProps<SVGSVGElement>) => (
     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M3 12h18"/><path d="M16 12a4 4 0 0 1-8 0"/><path d="M12 12v-2"/><path d="M20.9 12.6c0-2.3.9-4.4 2.1-5.6"/><path d="M3.1 12.6c0-2.3-.9-4.4-2.1-5.6"/></svg>
 );
-
 
 const specialRequirements = [
     { id: 'deep-clean', label: 'Deep Clean', icon: Sparkles, service: 'cleaning' },
@@ -77,9 +76,11 @@ const mockProviders = [
     }
 ];
 
-export default function NannyPage() {
+const libraries: ('places')[] = ['places'];
+
+function NannyPageContent() {
     const router = useRouter();
-    const { user, isUserLoading } = useUser();
+    const { user } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
     const { location } = useGeolocation();
@@ -95,15 +96,9 @@ export default function NannyPage() {
     const [selectedTime, setSelectedTime] = useState('10:00');
 
     useEffect(() => {
-        if (!isUserLoading && !user) {
-            router.push('/login');
-        }
-    }, [isUserLoading, user, router]);
-
-    useEffect(() => {
-        if (location) {
+        if (location && window.google) {
           const geocoder = new window.google.maps.Geocoder();
-          geocoder.geocode({ location }, (results, status) => {
+          geocoder.geocode({ location: { lat: location.latitude, lng: location.longitude } }, (results, status) => {
             if (status === 'OK' && results && results[0]) {
               setAddress(results[0].formatted_address);
             } else {
@@ -117,10 +112,6 @@ export default function NannyPage() {
         setSelectedReqs(prev => prev.includes(id) ? prev.filter(r => r !== id) : [...prev, id]);
     };
     
-    if (isUserLoading || !user) {
-        return <LoadingSpinner />;
-    }
-
     const handleBooking = () => {
         if (!selectedProvider) {
             toast({ variant: 'destructive', title: 'Please select a professional.' });
@@ -128,6 +119,8 @@ export default function NannyPage() {
         }
         setLoading(true);
     
+        if (!firestore || !user) return;
+
         const jobRef = doc(collection(firestore, 'nanny_jobs'));
         const scheduledDateTime = new Date(selectedDate);
         const [hours, minutes] = selectedTime.split(':');
@@ -143,7 +136,7 @@ export default function NannyPage() {
             address: address,
             scheduledAt: scheduledDateTime,
             status: 'requested',
-            totalCost: estimate,
+            totalCost: duration * (selectedProvider?.rate || 0),
             createdAt: serverTimestamp(),
         };
     
@@ -309,5 +302,16 @@ export default function NannyPage() {
             </div>
         </div>
     );
-    
+}
+
+export default function NannyPage() {
+  const { isLoaded, loadError } = useLoadScript({
+    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+    libraries,
+  });
+
+  if (loadError) return <div className="p-8 text-center uppercase font-black">Map Module Failure</div>;
+  if (!isLoaded) return <LoadingSpinner />;
+
+  return <NannyPageContent />;
 }
