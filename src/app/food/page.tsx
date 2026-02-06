@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -5,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import BottomNav from '@/components/bottom-nav';
 import { useFirestore } from '@/firebase/provider';
 import { useMemoFirebase } from '@/firebase/provider';
-import { collection, query, limit, where } from 'firebase/firestore';
+import { collection, query, limit, collectionGroup, orderBy } from 'firebase/firestore';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import {
@@ -22,6 +23,7 @@ import {
   MapPin,
   ArrowRight,
   TrendingUp,
+  Sparkles
 } from 'lucide-react';
 import Link from 'next/link';
 import { Input } from '@/components/ui/input';
@@ -55,6 +57,14 @@ type Restaurant = {
   distance?: number;
   photoUrl?: string;
   status?: string;
+};
+
+type MenuItem = {
+    id: string;
+    name: string;
+    price: number;
+    imageUrl?: string;
+    category: string;
 };
 
 const categories = [
@@ -97,25 +107,27 @@ function FoodPageContent() {
     }
   }, [location]);
 
+  // Fetch Vendors
   const vendorsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'vendors'));
   }, [firestore]);
 
-  const trendingQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'vendors'), limit(5));
+  // Fetch Global Trending Items from subcollections
+  const trendingItemsQuery = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return query(collectionGroup(firestore, 'menu'), limit(8));
   }, [firestore]);
 
-  const { data: vendors, isLoading: areVendorsLoading } =
-    useCollection<Restaurant>(vendorsQuery);
-  const { data: trendingVendors, isLoading: areTrendingLoading } =
-    useCollection<Restaurant>(trendingQuery);
+  const { data: vendors, isLoading: areVendorsLoading } = useCollection<Restaurant>(vendorsQuery);
+  const { data: trendingItems, isLoading: areItemsLoading } = useCollection<MenuItem>(trendingItemsQuery);
     
   const sortedRestaurants = useMemo(() => {
-    if (!vendors || !location) return (vendors || []).filter(r => r.id !== '_init');
+    if (!vendors) return [];
+    const valid = vendors.filter(r => r.id !== '_init');
+    if (!location) return valid;
     
-    const restaurantsWithDistance = vendors.filter(r => r.id !== '_init').map(r => {
+    const restaurantsWithDistance = valid.map(r => {
         if (r.location?.latitude && r.location?.longitude) {
             const distance = haversineDistance(location, r.location);
             return { ...r, distance };
@@ -124,7 +136,6 @@ function FoodPageContent() {
     });
 
     return restaurantsWithDistance.sort((a, b) => (a.distance || Infinity) - (b.distance || Infinity));
-
   }, [vendors, location]);
 
   if (isUserLoading || !user) {
@@ -141,7 +152,7 @@ function FoodPageContent() {
             </div>
             <div className="flex min-w-0 flex-col">
               <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground opacity-60">
-                Active Node
+                Current Hub
               </span>
               <div className="group flex cursor-pointer items-center gap-1.5 overflow-hidden">
                 <h2 className="truncate text-sm font-black uppercase tracking-tighter text-foreground">
@@ -201,10 +212,43 @@ function FoodPageContent() {
       </div>
 
       <main className="flex-1 space-y-10 px-6 pb-10">
+        {/* Global Cravings Section */}
+        <section>
+            <div className="mb-6 flex items-center justify-between px-1">
+                <div className="flex flex-col">
+                    <h3 className="text-xl font-black uppercase tracking-tighter text-foreground">Global Cravings</h3>
+                    <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Elite menu items worldwide</p>
+                </div>
+                <Sparkles className="size-4 text-primary animate-pulse" />
+            </div>
+            <Carousel opts={{ align: 'start', dragFree: true }} className="-mx-2">
+                <CarouselContent>
+                    {areItemsLoading ? Array.from({length: 4}).map((_, i) => (
+                        <CarouselItem key={i} className="basis-[45%] md:basis-1/3 pl-4">
+                            <Card className="h-40 rounded-3xl animate-pulse bg-secondary/50 border-none" />
+                        </CarouselItem>
+                    )) : trendingItems?.filter(i => i.id !== '_init').map((item) => (
+                        <CarouselItem key={item.id} className="basis-[45%] md:basis-1/3 pl-4">
+                            <div className="group relative rounded-3xl bg-card border border-border/50 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-700 active:scale-[0.98]">
+                                <div className="relative aspect-square w-full overflow-hidden">
+                                    <Image src={item.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl} alt={item.name} fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
+                                    <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
+                                </div>
+                                <div className="p-3">
+                                    <h4 className="text-[10px] font-black uppercase tracking-tight truncate mb-1">{item.name}</h4>
+                                    <p className="text-xs font-black text-primary">₣ {item.price.toLocaleString()}</p>
+                                </div>
+                            </div>
+                        </CarouselItem>
+                    ))}
+                </CarouselContent>
+            </Carousel>
+        </section>
+
         <section>
           <div className="mb-6 flex items-center justify-between px-1">
             <div className="flex flex-col">
-                <h3 className="text-xl font-black uppercase tracking-tighter text-foreground">Most Trending Kitchens</h3>
+                <h3 className="text-xl font-black uppercase tracking-tighter text-foreground">Trending Kitchens</h3>
                 <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Elite culinary hotspots</p>
             </div>
             <Link href="#" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline flex items-center gap-1 group">
@@ -213,18 +257,16 @@ function FoodPageContent() {
           </div>
           <Carousel opts={{ align: 'start', dragFree: true }} className="-mx-2">
             <CarouselContent>
-              {(areTrendingLoading ? Array.from({ length: 3 }) : trendingVendors?.filter(r => r.id !== '_init'))?.map((restaurant, i) => (
+              {areVendorsLoading ? Array.from({ length: 3 }) : sortedRestaurants.slice(0, 5).map((restaurant, i) => (
                 <CarouselItem key={restaurant?.id || i} className="basis-[85%] md:basis-1/2">
                   {restaurant ? (
                     <Link href={`/food/${restaurant.id}`} className="p-2 block group">
                       <Card className="overflow-hidden border-none bg-card relative h-60 rounded-[2.5rem] group shadow-xl hover:shadow-2xl transition-all duration-700">
-                        <div className="absolute inset-0 bg-gradient-to-br from-[#1c2434] to-black opacity-40 z-10"></div>
                         <Image
                             src={restaurant.photoUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl}
                             alt={restaurant.name}
                             fill
                             className="object-cover transition-transform duration-700 group-hover:scale-110"
-                            data-ai-hint="gourmet food"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent z-20"></div>
                         
@@ -246,16 +288,6 @@ function FoodPageContent() {
                               {restaurant.name}
                             </h4>
                             <p className="text-[10px] text-white/70 font-bold uppercase tracking-widest truncate opacity-80">{restaurant.slogan || restaurant.address?.split(',')[0]}</p>
-                            <div className="flex items-center gap-4 mt-4">
-                                <div className="flex items-center gap-1.5 text-white/90 text-[9px] font-black uppercase tracking-widest">
-                                    <Clock className="size-3 text-primary" />
-                                    25m
-                                </div>
-                                <div className="flex items-center gap-1.5 text-emerald-400 text-[9px] font-black uppercase tracking-widest">
-                                    <TrendingUp size={12} />
-                                    ELITE
-                                </div>
-                            </div>
                         </div>
                       </Card>
                     </Link>
@@ -276,11 +308,11 @@ function FoodPageContent() {
             <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified culinary partners nearby</p>
           </div>
           <div className="flex flex-col gap-4">
-            {(areVendorsLoading ? Array.from({ length: 4 }) : sortedRestaurants)?.map((restaurant, i) => (
-               <Link key={restaurant?.id || i} href={restaurant ? `/food/${restaurant.id}` : '#'}>
+            {areVendorsLoading ? Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-32 rounded-3xl animate-pulse bg-secondary/50" />
+            )) : sortedRestaurants.map((restaurant) => (
+               <Link key={restaurant.id} href={`/food/${restaurant.id}`}>
                 <Card className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[2rem] active:scale-[0.98] shadow-sm overflow-hidden">
-                 { restaurant ? (
-                  <>
                   <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-border/10 shadow-inner">
                     <Image
                       src={restaurant.photoUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl}
@@ -319,19 +351,6 @@ function FoodPageContent() {
                        )}
                     </div>
                   </div>
-                  <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                  </>
-                  ) : (
-                    <div className="flex gap-5 w-full">
-                       <div className="h-24 w-24 shrink-0 rounded-2xl bg-secondary animate-pulse"></div>
-                       <div className="flex-1 space-y-3 py-2">
-                          <div className="h-5 w-3/4 rounded-full bg-secondary animate-pulse"></div>
-                          <div className="h-3 w-1/2 rounded-full bg-secondary animate-pulse"></div>
-                           <div className="h-3 w-1/4 rounded-full bg-secondary animate-pulse"></div>
-                       </div>
-                    </div>
-                  )
-                 }
                 </Card>
               </Link>
             ))}
@@ -347,7 +366,7 @@ export default function FoodPage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const { isLoaded, loadError } = useLoadScript({
       googleMapsApiKey: apiKey ?? '',
-      libraries: ['places']
+      libraries
   });
 
   if (loadError) return <div className="flex min-h-screen items-center justify-center uppercase font-black text-muted-foreground p-8 text-center bg-background">Map Protocol Failure</div>;

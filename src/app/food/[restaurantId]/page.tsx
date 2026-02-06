@@ -1,13 +1,14 @@
+
 'use client';
 
-import { useUser, useDoc } from '@/firebase';
+import { useUser, useDoc, useCollection } from '@/firebase';
 import { useFirestore } from '@/firebase/provider';
 import { useMemoFirebase } from '@/firebase/provider';
-import { doc } from 'firebase/firestore';
+import { doc, collection, query } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { Star, Plus, ArrowLeft, Search, MoreVertical, MapPin, Ship, ShoppingBag, Minus, Clock, Share } from 'lucide-react';
+import { Star, Plus, ArrowLeft, Search, MapPin, ShoppingBag, Minus, Clock, Share } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -22,7 +23,8 @@ type MenuItem = {
   description: string;
   price: number;
   category: string;
-  imageUrl: string;
+  imageUrl?: string;
+  inStock?: boolean;
 };
 
 type Restaurant = {
@@ -30,7 +32,6 @@ type Restaurant = {
   name: string;
   address: string;
   rating: number;
-  menuItems: MenuItem[];
   cuisine: string[];
   slogan?: string;
   photoUrl?: string;
@@ -43,9 +44,10 @@ export default function RestaurantMenuPage() {
   const restaurantId = params.restaurantId as string;
   const firestore = useFirestore();
 
-  const { cart, addToCart, removeFromCart, getCartItemQuantity, cartCount, cartTotal } = useCart();
+  const { addToCart, removeFromCart, getCartItemQuantity, cartCount, cartTotal } = useCart();
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
+  // 1. Fetch Vendor Profile
   const vendorRef = useMemoFirebase(() => {
     if (!firestore || !restaurantId) return null;
     return doc(firestore, 'vendors', restaurantId);
@@ -53,14 +55,23 @@ export default function RestaurantMenuPage() {
 
   const { data: restaurant, isLoading: isRestaurantLoading } = useDoc<Restaurant>(vendorRef);
 
+  // 2. Fetch Menu from Subcollection
+  const menuQuery = useMemoFirebase(() => {
+    if (!firestore || !restaurantId) return null;
+    return query(collection(firestore, 'vendors', restaurantId, 'menu'));
+  }, [firestore, restaurantId]);
+
+  const { data: menuItems, isLoading: isMenuLoading } = useCollection<MenuItem>(menuQuery);
+
   useEffect(() => {
     if (!isUserLoading && !user) {
       router.push('/login');
     }
   }, [isUserLoading, user, router]);
 
-  const menuByCategory = restaurant?.menuItems?.reduce((acc, item) => {
-    const { category } = item;
+  const menuByCategory = menuItems?.reduce((acc, item) => {
+    if (item.id === '_init') return acc;
+    const category = item.category || 'General';
     if (!acc[category]) {
       acc[category] = [];
     }
@@ -68,7 +79,7 @@ export default function RestaurantMenuPage() {
     return acc;
   }, {} as Record<string, MenuItem[]>) ?? {};
 
-  const categories = Object.keys(menuByCategory);
+  const categories = Object.keys(menuByCategory).sort();
   
   useEffect(() => {
     if (!activeCategory && categories.length > 0) {
@@ -77,11 +88,10 @@ export default function RestaurantMenuPage() {
   }, [categories, activeCategory]);
 
   const handleCheckout = () => {
-    const cartData = JSON.stringify(cart);
-    router.push(`/checkout?cart=${encodeURIComponent(cartData)}&vendorId=${restaurantId}&type=Food`);
+    router.push(`/checkout?vendorId=${restaurantId}&type=Food`);
   };
 
-  if (isUserLoading || isRestaurantLoading || !user) {
+  if (isUserLoading || isRestaurantLoading || isMenuLoading || !user) {
     return <LoadingSpinner />;
   }
 
@@ -110,16 +120,15 @@ export default function RestaurantMenuPage() {
           <div className="absolute inset-0 bg-black/20 mix-blend-overlay"></div>
         </div>
 
-        {/* Header Overlays */}
         <div className="absolute top-0 left-0 right-0 p-6 pt-12 flex items-center justify-between z-20">
-          <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-background/40 backdrop-blur-xl border border-border/10 text-foreground hover:bg-primary hover:text-white transition-all active:scale-95" onClick={() => router.back()}>
+          <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-background/40 backdrop-blur-xl border border-white/10 text-foreground hover:bg-primary hover:text-white transition-all active:scale-95" onClick={() => router.back()}>
             <ArrowLeft size={20} />
           </Button>
           <div className="flex gap-2">
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-background/40 backdrop-blur-xl border border-border/10 text-foreground hover:bg-primary hover:text-white transition-all active:scale-95">
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-background/40 backdrop-blur-xl border border-white/10 text-foreground hover:bg-primary hover:text-white transition-all active:scale-95">
               <Share size={18} />
             </Button>
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-background/40 backdrop-blur-xl border border-border/10 text-foreground hover:bg-primary hover:text-white transition-all active:scale-95">
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-background/40 backdrop-blur-xl border border-white/10 text-foreground hover:bg-primary hover:text-white transition-all active:scale-95">
               <Search size={18} />
             </Button>
           </div>
@@ -135,8 +144,8 @@ export default function RestaurantMenuPage() {
                     <span className="text-foreground/60 text-[9px] font-black uppercase tracking-widest">• {restaurant.cuisine[0]}</span>
                 )}
             </div>
-            <h1 className="text-4xl font-black text-foreground tracking-tighter leading-none uppercase drop-shadow-sm">{restaurant.name}</h1>
-            <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest opacity-80 flex items-center gap-2">
+            <h1 className="text-4xl font-black text-white tracking-tighter leading-none uppercase drop-shadow-sm">{restaurant.name}</h1>
+            <p className="text-white/70 text-xs font-bold uppercase tracking-widest opacity-80 flex items-center gap-2">
                 <MapPin size={12} className="text-primary" />
                 {restaurant.address || 'Douala Hub'}
             </p>
@@ -144,7 +153,6 @@ export default function RestaurantMenuPage() {
         </div>
       </div>
       
-      {/* Dynamic Performance Bar */}
       <div className="px-6 py-6 -mt-4 relative z-20">
         <div className="bg-card/80 backdrop-blur-2xl border border-border/50 rounded-[2rem] p-5 shadow-2xl flex items-center justify-around">
           <div className="flex flex-col items-center gap-1.5">
@@ -160,20 +168,19 @@ export default function RestaurantMenuPage() {
               <Clock size={16} className="text-primary" />
               <span className="text-foreground font-black text-xl tracking-tighter">25m</span>
             </div>
-            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Est. Preparation</p>
+            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Est. Prep</p>
           </div>
           <div className="w-px h-10 bg-border/20"></div>
           <div className="flex flex-col items-center gap-1.5">
             <div className="flex items-center gap-1.5 text-foreground">
-              <Ship size={16} className="text-emerald-500" />
+              <ShoppingBag size={16} className="text-emerald-500" />
               <span className="text-emerald-500 font-black text-xl tracking-tighter">FREE</span>
             </div>
-            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Settlement</p>
+            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Delivery</p>
           </div>
         </div>
       </div>
 
-      {/* Category Intelligence Strip */}
       <div className="sticky top-0 z-30 bg-background/90 backdrop-blur-xl border-b border-border/50 py-4 pl-6">
         <div className="flex gap-3 overflow-x-auto no-scrollbar pr-6">
           {categories.map(category => (
@@ -192,7 +199,6 @@ export default function RestaurantMenuPage() {
         </div>
       </div>
       
-      {/* Menu Architecture */}
       <div className="flex flex-col gap-12 p-6">
         {categories.map(category => (
             <div key={category} id={category} className="flex flex-col space-y-6">
@@ -203,10 +209,10 @@ export default function RestaurantMenuPage() {
                 
                 <div className="grid grid-cols-1 gap-4">
                     {menuByCategory[category]?.map(item => {
-                    const itemImage = PlaceHolderImages.find(img => img.id === item.id);
                     const quantity = getCartItemQuantity(item.id);
+                    const isInStock = item.inStock !== false;
                     return (
-                        <Card key={item.id} className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[2rem] active:scale-[0.99] shadow-sm overflow-hidden">
+                        <Card key={item.id} className={cn("group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[2rem] active:scale-[0.99] shadow-sm overflow-hidden", !isInStock && "opacity-60 grayscale-[0.5]")}>
                             <div className="flex-1 min-w-0 flex flex-col justify-between py-1">
                                 <div>
                                     <h4 className="text-base font-black text-foreground uppercase tracking-tighter leading-tight mb-1 group-hover:text-primary transition-colors">{item.name}</h4>
@@ -215,7 +221,9 @@ export default function RestaurantMenuPage() {
                                 <div className="mt-4 flex items-center justify-between">
                                     <span className="text-lg font-black text-primary tracking-tighter">₣ {item.price.toLocaleString()}</span>
                                     
-                                    {quantity === 0 ? (
+                                    {!isInStock ? (
+                                        <Badge variant="secondary" className="text-[8px] font-black uppercase tracking-widest">Out of Stock</Badge>
+                                    ) : quantity === 0 ? (
                                         <Button 
                                             size="icon" 
                                             className="size-10 rounded-2xl bg-secondary/50 hover:bg-primary border border-border/50 text-foreground hover:text-white shadow-sm transition-all active:scale-90" 
@@ -241,8 +249,6 @@ export default function RestaurantMenuPage() {
                                 <Image src={item.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-[3000ms] group-hover:scale-110" />
                                 <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
                             </div>
-                            
-                            <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                         </Card>
                     )
                     })}
@@ -251,7 +257,6 @@ export default function RestaurantMenuPage() {
         ))}
       </div>
       
-      {/* Intelligent Cart Action */}
       {cartCount > 0 && (
         <div className="fixed bottom-10 left-6 right-6 z-50 animate-in slide-in-from-bottom-10 duration-700">
           <Button onClick={handleCheckout} className="w-full max-w-lg mx-auto bg-primary hover:bg-red-600 text-white rounded-[2rem] h-16 px-6 flex items-center justify-between shadow-2xl shadow-primary/40 active:scale-[0.98] transition-all group overflow-hidden">
@@ -266,7 +271,7 @@ export default function RestaurantMenuPage() {
             </div>
             
             <div className="flex items-center gap-2 font-black text-[11px] uppercase tracking-[0.2em] relative z-10">
-              Checkout Hub
+              Checkout
               <div className="p-1.5 rounded-lg bg-white/10 group-hover:translate-x-1 transition-transform">
                 <ArrowLeft size={14} className="rotate-180" />
               </div>

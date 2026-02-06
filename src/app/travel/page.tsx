@@ -1,8 +1,9 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -524,7 +525,7 @@ export default function TravelPage() {
     libraries: TRAVEL_LIBRARIES,
   });
 
-  if (loadError) return <div className="p-12 text-center uppercase font-black text-primary animate-pulse">Critical Hub Sync Failure</div>;
+  if (loadError) return <div className="p-12 text-center uppercase font-black text-primary animate-pulse">Hub Sync Failure</div>;
   if (!isLoaded) return <LoadingSpinner />;
 
   return <TravelPageContent />;
