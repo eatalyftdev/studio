@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,6 +25,8 @@ import {
   X,
   Star,
   Map as MapIcon,
+  ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
@@ -33,6 +35,8 @@ import Link from 'next/link';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
+import { PromoBanner } from '@/components/dashboard/promo-banner';
+import { Badge } from '@/components/ui/badge';
 
 const deals = [
   {
@@ -72,9 +76,9 @@ const hotels = [
         description: 'Exclusive cliffside suites.',
         image: PlaceHolderImages.find(p => p.id === 'restaurant-2'),
     }
-]
+];
 
-const libraries: ('places')[] = ['places'];
+const TRAVEL_LIBRARIES: ('places')[] = ['places'];
 
 function TravelPageContent() {
   const router = useRouter();
@@ -92,7 +96,7 @@ function TravelPageContent() {
         if (status === 'OK' && results && results[0]) {
           setAddress(results[0].formatted_address.split(',').slice(0, 2).join(', '));
         } else {
-          setAddress('Current Location');
+          setAddress('Cameroon Hub');
         }
       });
     }
@@ -108,7 +112,7 @@ function TravelPageContent() {
 
   const renderFlightsTab = () => (
     <>
-      <div className="px-4 space-y-4">
+      <div className="px-6 space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-[length:700ms]">
         <RadioGroup
           value={tripType}
           onValueChange={setTripType}
@@ -118,9 +122,9 @@ function TravelPageContent() {
             <Label
               key={type}
               className={cn(
-                'relative h-9 cursor-pointer items-center justify-center rounded-full border px-4 text-xs font-bold tracking-wide text-muted-foreground transition-all flex',
+                'relative h-9 cursor-pointer items-center justify-center rounded-full border border-border/50 px-5 text-[10px] font-black uppercase tracking-widest text-muted-foreground transition-all flex',
                 tripType === type &&
-                  'border-primary bg-secondary text-foreground'
+                  'border-primary bg-primary/10 text-primary shadow-sm'
               )}
             >
               {type}
@@ -131,142 +135,146 @@ function TravelPageContent() {
 
         <div className="relative flex flex-col gap-3 pt-2">
           <div className="relative group">
-            <PlaneTakeoff className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <div className="absolute left-12 top-1/2 -translate-y-1/2 h-6 w-[1px] bg-border"></div>
+            <PlaneTakeoff className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={18} />
             <Input
-              className="pl-14 pr-16 py-6 text-base font-semibold rounded-2xl"
-              placeholder="From where?"
+              className="h-16 pl-14 pr-16 text-sm font-bold rounded-2xl bg-secondary/50 border-none shadow-inner"
+              placeholder="Origin Terminal"
               defaultValue="LHR London Heathrow"
             />
             <div className="absolute inset-y-0 right-4 flex items-center">
-              <span className="text-[10px] font-bold tracking-wider text-muted-foreground bg-background border px-2 py-1 rounded">
-                LON
-              </span>
+              <Badge variant="outline" className="text-[9px] font-black tracking-widest border-border/50 bg-background/50">LON</Badge>
             </div>
           </div>
-          <div className="absolute top-1/2 right-4 -translate-y-1/2 z-10">
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
             <Button
               size="icon"
-              variant="default"
-              className="rounded-full h-9 w-9 border-2 border-background shadow-lg active:rotate-180"
+              className="rounded-xl h-10 w-10 border-4 border-background-dark bg-primary text-white shadow-xl hover:rotate-180 transition-transform duration-500"
             >
               <ArrowUpDown className="h-4 w-4" />
             </Button>
           </div>
           <div className="relative group">
-            <PlaneLanding className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <div className="absolute left-12 top-1/2 -translate-y-1/2 h-6 w-[1px] bg-border"></div>
+            <PlaneLanding className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={18} />
             <Input
-              className="pl-14 pr-16 py-6 text-base font-semibold rounded-2xl"
-              placeholder="To where?"
+              className="h-16 pl-14 pr-16 text-sm font-bold rounded-2xl bg-secondary/50 border-none shadow-inner"
+              placeholder="Destination Hub"
               defaultValue="JFK New York"
             />
             <div className="absolute inset-y-0 right-4 flex items-center">
-              <span className="text-[10px] font-bold tracking-wider text-muted-foreground bg-background border px-2 py-1 rounded">
-                NYC
-              </span>
+              <Badge variant="outline" className="text-[9px] font-black tracking-widest border-border/50 bg-background/50">NYC</Badge>
             </div>
           </div>
         </div>
 
-        <div className="flex gap-3">
-          <div className="relative flex-1 group">
-            <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground group-hover:text-primary" />
-            <Input
-              className="pl-10 text-sm font-medium rounded-xl h-12"
-              readOnly
-              value="Oct 12 - Oct 16"
-            />
+        <div className="grid grid-cols-2 gap-4">
+          <div className="relative group flex flex-col gap-1.5">
+            <Label className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">Schedule</Label>
+            <div className="relative">
+                <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
+                <Input
+                className="pl-11 h-14 text-xs font-bold rounded-2xl bg-secondary/50 border-none"
+                readOnly
+                value="Oct 12 - Oct 16"
+                />
+            </div>
           </div>
-          <div className="relative flex-1 group">
-            <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground group-hover:text-primary" />
-            <Input
-              className="pl-10 text-sm font-medium rounded-xl h-12"
-              readOnly
-              value="1 Adult, Economy"
-            />
+          <div className="relative group flex flex-col gap-1.5">
+            <Label className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">Manifest</Label>
+            <div className="relative">
+                <Users className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
+                <Input
+                className="pl-11 h-14 text-xs font-bold rounded-2xl bg-secondary/50 border-none"
+                readOnly
+                value="1 Adult, Economy"
+                />
+            </div>
           </div>
         </div>
 
-        <label className="flex items-center gap-3 px-1 py-1 cursor-pointer group">
-          <div className="relative flex items-center justify-center h-5 w-5">
-            <Input
-              type="checkbox"
-              className="peer h-5 w-5 cursor-pointer appearance-none rounded border-2 border-border bg-transparent checked:border-primary checked:bg-primary"
-            />
-            <Check className="absolute h-4 w-4 text-white opacity-0 peer-checked:opacity-100" />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-sm font-medium group-hover:text-primary">
-              Sync ride with EATALYFT
-            </span>
-            <span className="text-[10px] text-muted-foreground">
-              Auto-book a ride to the airport
-            </span>
-          </div>
-        </label>
+        <div className="p-4 rounded-2xl bg-primary/5 border border-primary/10 flex items-center justify-between group cursor-pointer active:scale-[0.98] transition-all">
+            <div className="flex items-center gap-4">
+                <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20">
+                    <ShieldCheck size={20} />
+                </div>
+                <div className="flex flex-col">
+                    <span className="text-xs font-black uppercase tracking-tighter text-foreground">Mobility Sync</span>
+                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Auto-book ride to terminal</span>
+                </div>
+            </div>
+            <div className="size-6 rounded-full border-2 border-primary bg-primary flex items-center justify-center">
+                <Check className="size-3 text-white stroke-[4px]" />
+            </div>
+        </div>
 
-        <Button className="w-full h-14 rounded-2xl text-base font-bold gap-2 group mt-2 shadow-lg shadow-primary/25">
-          <Search className="group-hover:animate-pulse" />
-          Search Flights
+        <Button className="w-full h-16 rounded-[1.5rem] text-sm font-black uppercase tracking-[0.2em] gap-3 group shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+          <Search className="size-5 group-hover:scale-110 transition-transform" />
+          Initialize Search
         </Button>
       </div>
-      <div className="h-8"></div>
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between px-4">
-          <h3 className="text-xl font-bold">Exclusive Deals</h3>
+
+      <div className="px-6 mt-10">
+        <PromoBanner />
+      </div>
+
+      <div className="flex flex-col gap-6 mt-10">
+        <div className="flex items-center justify-between px-6">
+          <div className="flex flex-col">
+            <h3 className="text-xl font-black uppercase tracking-tighter">Global Corridor Deals</h3>
+            <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified economy escapes</p>
+          </div>
           <Link
             href="#"
-            className="text-sm font-bold text-primary hover:underline"
+            className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline flex items-center gap-1 group"
           >
-            View All
+            Explore All <ArrowRight className="size-3 group-hover:translate-x-1 transition-transform" />
           </Link>
         </div>
-        <div className="flex overflow-x-auto no-scrollbar px-4 gap-4 pb-4 snap-x">
+        <div className="flex overflow-x-auto no-scrollbar px-6 gap-5 pb-8 snap-x">
           {deals.map((deal) => (
             <div
               key={deal.id}
-              className="relative shrink-0 w-64 h-80 rounded-2xl overflow-hidden snap-center group cursor-pointer shadow-xl"
+              className="relative shrink-0 w-72 h-[400px] rounded-[2.5rem] overflow-hidden snap-center group cursor-pointer shadow-2xl border border-white/5 bg-card"
             >
               {deal.image && (
                 <Image
                   src={deal.image.imageUrl}
                   alt={deal.city}
                   fill
-                  className="object-cover transition-transform duration-[length:700ms] group-hover:scale-110"
+                  className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110 opacity-80"
+                  data-ai-hint={deal.image.imageHint}
                 />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-background via-black/20 to-transparent"></div>
+              <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
               {deal.discount && (
-                <div className="absolute top-3 left-3 bg-primary/90 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/10 shadow-lg">
-                  <span className="text-xs font-bold text-white tracking-wide">
+                <div className="absolute top-5 left-5 bg-primary/90 backdrop-blur-md px-3 py-1 rounded-xl border border-white/10 shadow-lg">
+                  <span className="text-[10px] font-black text-white uppercase tracking-widest">
                     {deal.discount}
                   </span>
                 </div>
               )}
-              <div className="absolute bottom-4 left-4 right-4">
-                <h4 className="text-xl font-bold text-white mb-1">
+              <div className="absolute bottom-6 left-6 right-6">
+                <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-2">
                   {deal.city}
                 </h4>
-                <p className="text-xs text-gray-300 mb-3 line-clamp-2 font-medium">
+                <p className="text-xs text-white/60 mb-6 line-clamp-2 font-medium leading-relaxed">
                   {deal.description}
                 </p>
-                <div className="flex items-center justify-between">
-                  <div>
+                <div className="flex items-end justify-between border-t border-white/10 pt-4">
+                  <div className="flex flex-col">
                     {deal.originalPrice && (
-                      <span className="text-xs text-gray-400 line-through block">
+                      <span className="text-[10px] font-bold text-white/40 line-through tracking-widest uppercase">
                         ₣{deal.originalPrice.toLocaleString()}
                       </span>
                     )}
-                    <span className="text-2xl font-bold text-white">
+                    <span className="text-3xl font-black text-white tracking-tighter">
                       ₣{deal.discountedPrice.toLocaleString()}
                     </span>
                   </div>
                   <Button
                     size="icon"
-                    className="rounded-full h-10 w-10 bg-white text-black hover:bg-primary hover:text-white"
+                    className="rounded-2xl h-12 w-12 bg-white text-primary hover:bg-primary hover:text-white shadow-xl transition-all"
                   >
-                    <ArrowRight className="h-5 w-5" />
+                    <ArrowRight className="h-6 w-6" />
                   </Button>
                 </div>
               </div>
@@ -279,10 +287,10 @@ function TravelPageContent() {
 
   const renderHotelsTab = () => (
     <>
-        <div className="px-4 space-y-4">
+        <div className="px-6 space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-[length:700ms]">
             <RadioGroup value={stayType} onValueChange={setStayType} className="flex flex-wrap gap-2">
                 {['All Stays', 'Hotels', 'Resorts', 'Villas'].map(type => (
-                    <Label key={type} className={cn("relative h-9 cursor-pointer items-center justify-center rounded-full border px-4 text-xs font-bold tracking-wide text-muted-foreground transition-all flex", stayType === type && "border-primary bg-secondary text-foreground")}>
+                    <Label key={type} className={cn("relative h-9 cursor-pointer items-center justify-center rounded-full border border-border/50 px-5 text-[10px] font-black uppercase tracking-widest text-muted-foreground transition-all flex", stayType === type && "border-primary bg-primary/10 text-primary shadow-sm")}>
                         {type}
                         <RadioGroupItem value={type} className="sr-only"/>
                     </Label>
@@ -291,72 +299,87 @@ function TravelPageContent() {
 
              <div className="relative pt-2">
                 <div className="relative group">
-                    <BedDouble className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors"/>
-                    <Input className="pl-14 pr-16 py-6 text-base font-semibold rounded-2xl" placeholder="City, hotel or area" defaultValue={address} />
+                    <BedDouble className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={18} />
+                    <Input className="h-16 pl-14 pr-16 text-sm font-bold rounded-2xl bg-secondary/50 border-none shadow-inner" placeholder="Destination Hub" defaultValue={address} />
                     <div className="absolute inset-y-0 right-4 flex items-center">
-                        <Button variant="ghost" size="icon" className="flex items-center justify-center p-2 rounded-full hover:bg-white/5 text-primary transition-colors">
+                        <Button variant="ghost" size="icon" className="size-10 rounded-xl hover:bg-white/5 text-primary">
                             <MapIcon className="h-5 w-5"/>
                         </Button>
                     </div>
                 </div>
             </div>
 
-            <div className="flex gap-3">
-                 <div className="relative flex-1 group">
-                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground group-hover:text-primary"/>
-                    <Input className="pl-10 text-sm font-medium rounded-xl h-12" readOnly value="Oct 24 - Oct 28"/>
+            <div className="grid grid-cols-2 gap-4">
+                 <div className="relative flex flex-col gap-1.5">
+                    <Label className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">Stay Duration</Label>
+                    <div className="relative">
+                        <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-primary"/>
+                        <Input className="pl-11 h-14 text-xs font-bold rounded-2xl bg-secondary/50 border-none" readOnly value="Oct 24 - Oct 28"/>
+                    </div>
                 </div>
-                <div className="relative flex-1 group">
-                     <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground group-hover:text-primary"/>
-                    <Input className="pl-10 text-sm font-medium rounded-xl h-12" readOnly value="2 Guests, 1 Room"/>
+                <div className="relative flex flex-col gap-1.5">
+                    <Label className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">Occupancy</Label>
+                    <div className="relative">
+                        <Users className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-primary"/>
+                        <Input className="pl-11 h-14 text-xs font-bold rounded-2xl bg-secondary/50 border-none" readOnly value="2 Guests, 1 Room"/>
+                    </div>
                 </div>
             </div>
 
-            <label className="flex items-center gap-3 px-1 py-1 cursor-pointer group">
-                <div className="relative flex items-center justify-center h-5 w-5">
-                    <Input type="checkbox" className="peer h-5 w-5 cursor-pointer appearance-none rounded border-2 border-border bg-transparent checked:border-primary checked:bg-primary" />
-                    <Check className="absolute h-4 w-4 text-white opacity-0 peer-checked:opacity-100"/>
+            <div className="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/10 flex items-center justify-between group cursor-pointer active:scale-[0.98] transition-all">
+                <div className="flex items-center gap-4">
+                    <div className="size-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-500 border border-emerald-500/20">
+                        <Car size={20} />
+                    </div>
+                    <div className="flex flex-col">
+                        <span className="text-xs font-black uppercase tracking-tighter text-foreground">Airport Transfer</span>
+                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Auto-dispatch Lyft Pilot</span>
+                    </div>
                 </div>
-                <div className="flex flex-col">
-                    <span className="text-sm font-medium group-hover:text-primary">Add airport transfer</span>
-                    <span className="text-[10px] text-muted-foreground">Auto-book a ride to the hotel</span>
+                <div className="size-6 rounded-full border-2 border-emerald-500 bg-emerald-500 flex items-center justify-center">
+                    <Check className="size-3 text-white stroke-[4px]" />
                 </div>
-            </label>
+            </div>
 
-             <Button className="w-full h-14 rounded-2xl text-base font-bold gap-2 group mt-2 shadow-lg shadow-primary/25">
-                <Search className="group-hover:animate-pulse" />
-                Search Hotels
+             <Button className="w-full h-16 rounded-[1.5rem] text-sm font-black uppercase tracking-[0.2em] gap-3 group mt-2 shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+                <Search className="size-5 group-hover:scale-110 transition-transform" />
+                Scan Hubs
             </Button>
         </div>
 
-        <div className="h-8"></div>
+        <div className="px-6 mt-10">
+            <PromoBanner />
+        </div>
         
-        <div className="flex flex-col gap-4">
-             <div className="flex items-center justify-between px-4">
-                <h3 className="text-xl font-bold">Top Rated Stays</h3>
-                <Link href="#" className="text-sm font-bold text-primary hover:underline">View All</Link>
+        <div className="flex flex-col gap-6 mt-10">
+             <div className="flex items-center justify-between px-6">
+                <div className="flex flex-col">
+                    <h3 className="text-xl font-black uppercase tracking-tighter">Elite Stays</h3>
+                    <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">High-fidelity hospitality nodes</p>
+                </div>
+                <Link href="#" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline flex items-center gap-1 group">Explore All <ArrowRight className="size-3 group-hover:translate-x-1 transition-transform"/></Link>
              </div>
-             <div className="flex overflow-x-auto no-scrollbar px-4 gap-4 pb-4 snap-x">
+             <div className="flex overflow-x-auto no-scrollbar px-6 gap-5 pb-8 snap-x">
                 {hotels.map(hotel => (
-                     <div key={hotel.id} className="relative shrink-0 w-64 h-80 rounded-2xl overflow-hidden snap-center group cursor-pointer shadow-xl">
-                        {hotel.image && <Image src={hotel.image.imageUrl} alt={hotel.name} fill className="object-cover transition-transform duration-[length:700ms] group-hover:scale-110" />}
-                        <div className="absolute inset-0 bg-gradient-to-t from-background via-black/20 to-transparent"></div>
+                     <div key={hotel.id} className="relative shrink-0 w-72 h-[400px] rounded-[2.5rem] overflow-hidden snap-center group cursor-pointer shadow-2xl border border-white/5 bg-card">
+                        {hotel.image && <Image src={hotel.image.imageUrl} alt={hotel.name} fill className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110 opacity-80" data-ai-hint="luxury hotel" />}
+                        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
                         
-                        <div className="absolute top-3 left-3 bg-primary/90 backdrop-blur-md px-3 py-1.5 rounded-lg border border-white/10 shadow-lg flex items-center gap-1">
-                           <Star className="text-yellow-300 fill-current h-4 w-4" />
-                           <span className="text-xs font-bold text-white tracking-wide">{hotel.rating}</span>
+                        <div className="absolute top-5 left-5 bg-black/60 backdrop-blur-md px-3 py-1 rounded-xl border border-white/10 shadow-lg flex items-center gap-1.5">
+                           <Star className="text-yellow-400 fill-current h-3.5 w-3.5" />
+                           <span className="text-[10px] font-black text-white uppercase tracking-tighter">{hotel.rating}</span>
                         </div>
                         
-                        <div className="absolute bottom-4 left-4 right-4">
-                             <h4 className="text-xl font-bold">{hotel.name}</h4>
-                             <p className="text-xs text-gray-300 mb-3 line-clamp-2 font-medium">{hotel.description}</p>
-                             <div className="flex items-center justify-between">
-                                 <div>
-                                    <span className="text-xs text-gray-400 block">per night</span>
-                                    <span className="text-2xl font-bold text-white">₣{hotel.price.toLocaleString()}</span>
+                        <div className="absolute bottom-6 left-6 right-6">
+                             <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-2">{hotel.name}</h4>
+                             <p className="text-xs text-white/60 mb-6 line-clamp-2 font-medium leading-relaxed">{hotel.description}</p>
+                             <div className="flex items-end justify-between border-t border-white/10 pt-4">
+                                 <div className="flex flex-col">
+                                    <span className="text-[9px] font-black text-white/40 uppercase tracking-widest mb-1">Per Night Hub</span>
+                                    <span className="text-3xl font-black text-white tracking-tighter">₣{hotel.price.toLocaleString()}</span>
                                  </div>
-                                 <Button size="icon" className="rounded-full h-10 w-10 bg-white text-black hover:bg-primary hover:text-white">
-                                    <ArrowRight className="h-5 w-5"/>
+                                 <Button size="icon" className="rounded-2xl h-12 w-12 bg-white text-primary hover:bg-primary hover:text-white shadow-xl transition-all">
+                                    <ArrowRight className="h-6 w-6"/>
                                  </Button>
                              </div>
                         </div>
@@ -369,71 +392,73 @@ function TravelPageContent() {
   )
 
   return (
-    <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-24">
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-transparent bg-background/95 p-4 pb-2 backdrop-blur-md dark:border-white/5">
-        <div className="flex items-center gap-3">
-          <Avatar className="h-10 w-10 border-2 border-primary">
+    <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-32 bg-background-dark text-white font-display max-w-md mx-auto border-x border-border/50 shadow-2xl animate-in fade-in duration-1000">
+      <header className="sticky top-0 z-50 flex items-center justify-between bg-background-dark/90 backdrop-blur-md p-6 pb-4 border-b border-white/5">
+        <div className="flex items-center gap-4">
+          <Avatar className="h-12 w-12 border-2 border-primary/20 shadow-lg">
             <AvatarImage
               src={user?.photoURL ?? ''}
               alt={user?.displayName ?? 'User'}
             />
-            <AvatarFallback>{getInitials(user?.displayName ?? null)}</AvatarFallback>
+            <AvatarFallback className="bg-secondary font-black text-primary">{getInitials(user?.displayName ?? null)}</AvatarFallback>
           </Avatar>
           <div className="flex flex-col">
-            <span className="text-xs font-medium text-muted-foreground">
-              Hello, {user?.displayName?.split(' ')[0]}
+            <span className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] mb-0.5 opacity-60">
+              Explorer Node
             </span>
-            <div className="group flex cursor-pointer items-center gap-1">
-              <span className="text-sm font-bold leading-tight">
+            <div className="group flex cursor-pointer items-center gap-1.5 overflow-hidden">
+              <span className="text-sm font-black uppercase tracking-tighter truncate max-w-[120px]">
                 {address}
               </span>
-              <ChevronDown className="h-4 w-4 text-primary" />
+              <ChevronDown className="h-3 w-3 text-primary shrink-0 transition-transform group-hover:translate-y-0.5" />
             </div>
           </div>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative rounded-full bg-secondary text-foreground hover:bg-muted"
-        >
-          <Bell />
-          <span className="absolute right-2.5 top-2 h-2 w-2 rounded-full border border-background bg-primary"></span>
-        </Button>
+        <div className="flex items-center gap-2">
+            <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-white/5 hover:bg-white/10 text-white border border-white/10">
+                <History className="size-5" />
+            </Button>
+            <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-white/5 hover:bg-white/10 text-white border border-white/10">
+                <Bell className="size-5" />
+                <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full border-2 border-background-dark bg-primary animate-pulse"></span>
+            </Button>
+        </div>
       </header>
 
-      <main className="flex-1">
-        <div className="px-4 py-4 pt-6">
-          <h2 className="text-[32px] font-extrabold leading-tight tracking-tight">
-            {activeTab === 'Flights' ? 'Where to next?' : 'Find your stay'}
+      <main className="flex-1 overflow-y-auto no-scrollbar">
+        <div className="px-6 py-8">
+          <h2 className="text-4xl font-black uppercase tracking-tighter leading-none">
+            {activeTab === 'Flights' ? 'Fly the <br/> Horizon' : 'Elite <br/> Stays'}
           </h2>
+          <p className="text-xs font-bold text-[#cb9090] uppercase tracking-widest mt-3 opacity-60">Integrated Travel Protocols</p>
         </div>
 
-        <div className="px-4 pb-6">
+        <div className="px-6 pb-8">
           <RadioGroup
             value={activeTab}
             onValueChange={setActiveTab}
-            className="flex h-14 w-full items-center justify-center rounded-2xl bg-secondary p-1.5"
+            className="flex h-16 w-full items-center justify-center rounded-[1.5rem] bg-secondary/30 border border-white/5 p-1.5 shadow-inner"
           >
             <Label
               className={cn(
-                'relative flex h-full grow cursor-pointer items-center justify-center gap-2 rounded-xl px-2 text-muted-foreground transition-all has-[:checked]:text-white',
+                'relative flex h-full grow cursor-pointer items-center justify-center gap-2 rounded-2xl px-2 text-muted-foreground transition-all duration-500 ease-in-out',
                 activeTab === 'Flights' &&
-                  'bg-primary text-white shadow-lg shadow-primary/30'
+                  'bg-primary text-white shadow-xl shadow-primary/30'
               )}
             >
-              <PlaneTakeoff />
-              <span className="text-sm font-bold tracking-wide">Flights</span>
+              <PlaneTakeoff size={18} className={cn(activeTab === 'Flights' && "animate-pulse")} />
+              <span className="text-xs font-black uppercase tracking-widest">Flights</span>
               <RadioGroupItem value="Flights" className="sr-only" />
             </Label>
             <Label
               className={cn(
-                'relative flex h-full grow cursor-pointer items-center justify-center gap-2 rounded-xl px-2 text-muted-foreground transition-all has-[:checked]:text-white',
+                'relative flex h-full grow cursor-pointer items-center justify-center gap-2 rounded-2xl px-2 text-muted-foreground transition-all duration-500 ease-in-out',
                 activeTab === 'Hotels' &&
-                  'bg-primary text-white shadow-lg shadow-primary/30'
+                  'bg-primary text-white shadow-xl shadow-primary/30'
               )}
             >
-              <BedDouble />
-              <span className="text-sm font-bold tracking-wide">Hotels</span>
+              <BedDouble size={18} className={cn(activeTab === 'Hotels' && "animate-pulse")} />
+              <span className="text-xs font-black uppercase tracking-widest">Hotels</span>
               <RadioGroupItem value="Hotels" className="sr-only" />
             </Label>
           </RadioGroup>
@@ -441,36 +466,35 @@ function TravelPageContent() {
 
         {activeTab === 'Flights' ? renderFlightsTab() : renderHotelsTab()}
         
-        <div className="px-4 mt-4 mb-6">
-            <h3 className="text-xl font-bold mb-4">Recent Searches</h3>
+        <div className="px-6 mt-10 mb-12">
+            <div className="flex items-center justify-between mb-6 px-1">
+                <h3 className="text-sm font-black uppercase tracking-[0.2em] text-muted-foreground">Recent Nodes</h3>
+                <Sparkles size={14} className="text-primary animate-pulse" />
+            </div>
             <div className="flex flex-col gap-3">
-                <div className="flex items-center bg-secondary p-3 rounded-2xl border border-transparent hover:border-border cursor-pointer group">
-                    <div className="h-12 w-12 rounded-xl bg-card flex items-center justify-center shrink-0 group-hover:bg-primary text-muted-foreground group-hover:text-white">
-                        <History />
+                <div className="flex items-center bg-secondary/20 p-4 rounded-[1.5rem] border border-white/5 hover:border-primary/30 cursor-pointer group active:scale-[0.98] transition-all">
+                    <div className="size-12 rounded-2xl bg-background-dark flex items-center justify-center shrink-0 border border-white/10 group-hover:bg-primary transition-colors duration-500">
+                        <History className="text-muted-foreground group-hover:text-white size-5" />
                     </div>
-                    <div className="ml-4 flex-1">
+                    <div className="ml-4 flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-0.5">
-                            <span className="text-sm font-bold">London (LHR)</span>
-                            <ArrowRight className="h-3 w-3 text-muted-foreground"/>
-                            <span className="text-sm font-bold">Paris (CDG)</span>
+                            <span className="text-sm font-black uppercase tracking-tight">London (LHR)</span>
+                            <ArrowRight className="h-3 w-3 text-primary"/>
+                            <span className="text-sm font-black uppercase tracking-tight">Paris (CDG)</span>
                         </div>
-                        <span className="text-xs text-muted-foreground font-medium">Oct 24 • 1 Adult • Economy</span>
+                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Oct 24 • 1 Adult • Economy</p>
                     </div>
-                    <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-white">
-                        <X className="h-5 w-5" />
-                    </Button>
+                    <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:text-primary transition-all" />
                 </div>
-                 <div className="flex items-center bg-secondary p-3 rounded-2xl border border-transparent hover:border-border cursor-pointer group">
-                    <div className="h-12 w-12 rounded-xl bg-card flex items-center justify-center shrink-0 group-hover:bg-primary text-muted-foreground group-hover:text-white">
-                        <BedDouble />
+                 <div className="flex items-center bg-secondary/20 p-4 rounded-[1.5rem] border border-white/5 hover:border-primary/30 cursor-pointer group active:scale-[0.98] transition-all">
+                    <div className="size-12 rounded-2xl bg-background-dark flex items-center justify-center shrink-0 border border-white/10 group-hover:bg-primary transition-colors duration-500">
+                        <BedDouble className="text-muted-foreground group-hover:text-white size-5" />
                     </div>
-                    <div className="ml-4 flex-1">
-                        <h4 className="text-sm font-bold">Burj Al Arab</h4>
-                        <span className="text-xs text-muted-foreground font-medium">Dubai • Nov 12 - Nov 15</span>
+                    <div className="ml-4 flex-1 min-w-0">
+                        <h4 className="text-sm font-black uppercase tracking-tight truncate">Burj Al Arab</h4>
+                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Dubai • Nov 12 - Nov 15</p>
                     </div>
-                    <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-white">
-                        <X className="h-5 w-5" />
-                    </Button>
+                    <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:text-primary transition-all" />
                 </div>
             </div>
         </div>
@@ -482,12 +506,13 @@ function TravelPageContent() {
 }
 
 export default function TravelPage() {
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const { isLoaded, loadError } = useLoadScript({
-    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-    libraries,
+    googleMapsApiKey: apiKey || '',
+    libraries: TRAVEL_LIBRARIES,
   });
 
-  if (loadError) return <div className="p-8 text-center uppercase font-black">Map Module Failed</div>;
+  if (loadError) return <div className="p-12 text-center uppercase font-black text-primary animate-pulse">Critical Hub Sync Failure</div>;
   if (!isLoaded) return <LoadingSpinner />;
 
   return <TravelPageContent />;
