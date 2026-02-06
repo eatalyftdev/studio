@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -278,7 +277,7 @@ export default function VendorProfilePage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={isReauthDialogOpen} onOpenChange={setIsReauthDialogOpen}>
+      <Dialog open={isReauthDialogOpen} onOpenChange={(open) => setIsReauthDialogOpen(open)}>
         <DialogContent className="max-w-md rounded-[2.5rem] p-8 border-none shadow-2xl">
             <DialogHeader className="mb-6">
                 <DialogTitle className="text-xl font-black uppercase tracking-tighter text-foreground">Authorization Required</DialogTitle>

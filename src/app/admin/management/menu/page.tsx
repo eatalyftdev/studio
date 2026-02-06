@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useMemo } from 'react';
@@ -75,13 +74,14 @@ export default function AdminMenuManagement() {
         if (!firestore) return;
         
         const formData = new FormData(e.currentTarget);
+        const name = formData.get('name') as string;
         const data = {
-            name: formData.get('name') as string,
+            name,
             price: Number(formData.get('price')),
             category: formData.get('category') as string,
             description: formData.get('description') as string,
             vendorId: formData.get('vendorId') as string,
-            imageUrl: (formData.get('imageUrl') as string) || `https://picsum.photos/seed/${Math.random()}/400/400`,
+            imageUrl: (formData.get('imageUrl') as string) || `https://placehold.co/600x400/f20d0d/white.png?text=${encodeURIComponent(name)}`,
             inStock: true,
             updatedAt: serverTimestamp(),
         };
@@ -113,7 +113,7 @@ export default function AdminMenuManagement() {
             header: 'Visual',
             cell: ({ row }) => (
                 <div className="size-10 rounded-lg bg-secondary overflow-hidden border border-border relative">
-                    <Image src={row.original.imageUrl || 'https://picsum.photos/seed/food/100/100'} alt="" fill className="object-cover" />
+                    <Image src={row.original.imageUrl || `https://placehold.co/100x100/f20d0d/white.png?text=${encodeURIComponent(row.original.name[0])}`} alt="" fill className="object-cover" />
                 </div>
             )
         },

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -234,7 +233,7 @@ function FoodPageContent() {
                         <CarouselItem key={item.id} className="basis-[45%] md:basis-1/3 pl-4">
                             <div className="group relative rounded-3xl bg-card border border-border/50 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-700 active:scale-[0.98]">
                                 <div className="relative aspect-square w-full overflow-hidden">
-                                    <Image src={item.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl} alt={item.name} fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
+                                    <Image src={item.imageUrl || `https://placehold.co/400x400/f20d0d/white.png?text=${encodeURIComponent(item.name[0])}`} alt={item.name} fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
                                     <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
                                 </div>
                                 <div className="p-3">

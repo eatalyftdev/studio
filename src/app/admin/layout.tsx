@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -43,7 +42,8 @@ import {
     Quote,
     UserPlus,
     Receipt,
-    ChefHat
+    ChefHat,
+    History
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
