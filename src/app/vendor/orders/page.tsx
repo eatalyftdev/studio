@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useUser, useCollection, useFirestore, useMemoFirebase, useFirebaseApp } from '@/firebase';
-import { collection, query, where, doc, getDoc, orderBy, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, doc, getDoc, orderBy } from 'firebase/firestore';
 import { getDatabase, ref, onChildAdded, off, remove } from 'firebase/database';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { User, MoreVertical, Bell, BellRing, CheckCircle, Package, Truck, Clock, Activity, Receipt, ArrowRight } from 'lucide-react';
+import { User, MoreVertical, Bell, BellRing, CheckCircle, Package, Truck, Clock, Activity, Receipt, ArrowRight, Volume2, VolumeX } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { cn } from '@/lib/utils';
@@ -132,7 +132,7 @@ const OrderCard = ({ order, onStatusChange }: { order: Order, onStatusChange: (o
                             <DropdownMenuItem onSelect={() => onStatusChange(order.id, 'ready')} className="gap-2 py-3 text-xs font-bold uppercase tracking-widest"><CheckCircle size={14}/> Set Ready</DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => onStatusChange(order.id, 'out_for_delivery')} className="gap-2 py-3 text-xs font-bold uppercase tracking-widest text-primary font-black"><Truck size={14}/> Dispatch Driver</DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => onStatusChange(order.id, 'delivered')} className="gap-2 py-3 text-xs font-bold uppercase tracking-widest text-green-500 font-black"><Package size={14}/> Mark Delivered</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => onStatusChange(order.id, 'cancelled')} className="gap-2 py-3 text-xs font-bold uppercase tracking-widest text-destructive font-black"><XCircle size={14}/> Terminate Order</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onStatusChange(order.id, 'cancelled')} className="gap-2 py-3 text-xs font-bold uppercase tracking-widest text-destructive font-black"><MoreVertical size={14}/> Terminate Order</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
@@ -141,16 +141,14 @@ const OrderCard = ({ order, onStatusChange }: { order: Order, onStatusChange: (o
     );
 };
 
-// Simplified XCircle for icon use
-const XCircle = (props: any) => <X size={props.size} className={props.className} />;
-import { X } from 'lucide-react';
-
 export default function VendorOrdersPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const firebaseApp = useFirebaseApp();
     const router = useRouter();
     const { toast } = useToast();
+    const audioRef = useRef<HTMLAudioElement | null>(null);
+    const [isMuted, setIsMuted] = useState(false);
 
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -158,6 +156,28 @@ export default function VendorOrdersPage() {
     }, [user, firestore]);
 
     const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
+
+    const pendingOrdersCount = useMemo(() => {
+        return orders?.filter(o => o.status === 'pending').length || 0;
+    }, [orders]);
+
+    useEffect(() => {
+        if (pendingOrdersCount > 0 && !isMuted) {
+            const playSound = () => {
+                if (!audioRef.current) {
+                    audioRef.current = new Audio('/notification.mp3');
+                }
+                audioRef.current.play().catch(e => console.warn("Auto-play blocked", e));
+            };
+
+            // Immediate play
+            playSound();
+
+            // Repeating interval every 5 seconds
+            const interval = setInterval(playSound, 5000);
+            return () => clearInterval(interval);
+        }
+    }, [pendingOrdersCount, isMuted]);
 
     useEffect(() => {
         if (!user || !firebaseApp) return;
@@ -172,8 +192,6 @@ export default function VendorOrdersPage() {
                 description: `New order from ${newOrder.customerName || 'Customer'} for ₣${newOrder.totalAmount}.`,
                 variant: "default",
             });
-            const audio = new Audio('/notification.mp3');
-            audio.play().catch(e => console.warn("Auto-play blocked", e));
         });
 
         return () => off(pendingOrdersRef, 'child_added', listener);
@@ -208,19 +226,32 @@ export default function VendorOrdersPage() {
 
     return (
         <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 bg-background animate-in fade-in duration-700">
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                     <div className="size-14 rounded-[1.5rem] bg-primary/10 flex items-center justify-center text-primary shadow-lg shadow-primary/5 border border-primary/20">
-                        <Activity size={28} className="animate-pulse" />
+                        <Activity size={28} className={cn(pendingOrdersCount > 0 && "animate-pulse")} />
                     </div>
                     <div>
                         <h2 className="text-3xl font-black tracking-tighter uppercase text-foreground leading-none">Live Kitchen</h2>
                         <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-2">Operational Node AM-04</p>
                     </div>
                 </div>
-                <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-green-500/5 border border-green-500/20 text-green-500 text-[10px] font-black uppercase tracking-widest animate-pulse shadow-sm">
-                    <div className="size-2 bg-green-500 rounded-full"></div>
-                    System Ready
+                <div className="flex items-center gap-3">
+                    <Button 
+                        variant="outline" 
+                        size="icon" 
+                        onClick={() => setIsMuted(!isMuted)}
+                        className={cn(
+                            "rounded-2xl border-border/50 h-12 w-12",
+                            pendingOrdersCount > 0 && !isMuted ? "bg-primary text-white border-primary animate-bounce" : "bg-secondary/50"
+                        )}
+                    >
+                        {isMuted ? <VolumeX size={20}/> : <Volume2 size={20} />}
+                    </Button>
+                    <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-green-500/5 border border-green-500/20 text-green-500 text-[10px] font-black uppercase tracking-widest animate-pulse shadow-sm h-12">
+                        <div className="size-2 bg-green-500 rounded-full"></div>
+                        System Ready
+                    </div>
                 </div>
             </div>
 

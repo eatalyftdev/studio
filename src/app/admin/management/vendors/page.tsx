@@ -20,11 +20,12 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, query, doc, writeBatch, updateDoc } from 'firebase/firestore';
+import { collection, query, doc, writeBatch, updateDoc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
+import { sendNotification } from '@/ai/flows/send-notification-flow';
 
 type Vendor = {
   id: string;
@@ -35,6 +36,7 @@ type Vendor = {
   status: 'active' | 'pending_approval' | 'suspended';
   photoUrl?: string;
   phoneNumber?: string;
+  fcmToken?: string;
 };
 
 const WalletCell = ({ userId }: { userId: string }) => {
@@ -179,6 +181,16 @@ export default function VendorsPage() {
     try {
         const vendorRef = doc(firestore, 'vendors', vendor.id);
         await updateDoc(vendorRef, { isVerified: !vendor.isVerified });
+        
+        if (!vendor.isVerified && vendor.fcmToken) {
+            sendNotification({
+                fcmToken: vendor.fcmToken,
+                title: 'Business Verified! 🎖️',
+                body: 'Congratulations! Your kitchen is now a verified Eatz Partner.',
+                data: { type: 'vendor_verified' }
+            }).catch(console.error);
+        }
+
         toast({ title: 'Partner Synchronized', description: `${vendor.name} verification status updated.` });
     } catch (error: any) {
         toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
@@ -190,6 +202,28 @@ export default function VendorsPage() {
     try {
         const vendorRef = doc(firestore, 'vendors', vendorId);
         await updateDoc(vendorRef, { status });
+        
+        const vendorSnap = await getDoc(vendorRef);
+        const vData = vendorSnap.data();
+        
+        if (vData?.fcmToken) {
+            if (status === 'suspended') {
+                sendNotification({
+                    fcmToken: vData.fcmToken,
+                    title: 'Operational Lock ⚠️',
+                    body: 'Your business account has been suspended. Please contact support.',
+                    data: { type: 'vendor_suspended' }
+                }).catch(console.error);
+            } else if (status === 'active') {
+                sendNotification({
+                    fcmToken: vData.fcmToken,
+                    title: 'System Active ✅',
+                    body: 'Your business account is fully active. Ready for culinary missions.',
+                    data: { type: 'vendor_activated' }
+                }).catch(console.error);
+            }
+        }
+
         toast({ title: 'Account Synchronized', description: `Business status updated to ${status.replace('_', ' ')}.` });
     } catch (error: any) {
         toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
