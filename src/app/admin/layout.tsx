@@ -44,7 +44,7 @@ import {
     Receipt,
     ChefHat,
     History as HistoryIcon,
-    Activity,
+    Activity as ActivityIcon,
     Navigation
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Building, UserCheck, ShieldCheck, Mail, Phone, Users } from 'lucide-react';
+import { MoreHorizontal, Building, ShieldCheck, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -19,7 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, doc, query, updateDoc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
@@ -31,7 +31,8 @@ type Agency = {
   isVerified: boolean;
   status: 'active' | 'pending' | 'suspended';
   managerId?: string;
-  fleetSize: number;
+  operatingCities: string[];
+  fleet: { bus70: number; bus50: number; bus30: number; };
 };
 
 type UserProfile = {
@@ -173,7 +174,7 @@ export default function AgenciesManagementPage() {
                     </div>
                     <div className="flex flex-col">
                         <span className="font-bold text-sm text-foreground">{row.original.name}</span>
-                        <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">{row.original.fleetSize} Verified Buses</span>
+                        <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">{(row.original.operatingCities?.length || 0)} Cities</span>
                     </div>
                 </div>
             )

@@ -13,15 +13,29 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AuthForm } from '@/components/auth-form';
-import { Building, Phone, Mail, Lock, ArrowRight, Users, ShieldCheck } from 'lucide-react';
+import { Building, Phone, Mail, Lock, ArrowRight, Users, ShieldCheck, MapPin, Globe, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Checkbox } from '@/components/ui/checkbox';
+
+const countries = [
+    { name: 'Cameroon', cities: ['Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Kribi', 'Limbe'] },
+    { name: 'Nigeria', cities: ['Lagos', 'Abuja', 'Port Harcourt', 'Kano'] },
+    { name: 'Gabon', cities: ['Libreville', 'Port-Gentil', 'Franceville'] }
+];
 
 const formSchema = z.object({
   agencyName: z.string().min(2, 'Agency name is required'),
   managerName: z.string().min(3, 'Manager name is required'),
   email: z.string().email('Please enter a valid email.'),
   phoneNumber: z.string().min(9, 'Valid phone number is required'),
-  fleetSize: z.coerce.number().min(1, 'At least 1 bus required'),
+  headOffice: z.string().min(5, 'Head office location is required'),
+  country: z.string().min(1, 'Country is required'),
+  cities: z.array(z.string()).min(1, 'Select at least one operating city'),
+  fleet: z.object({
+    bus70: z.coerce.number().default(0),
+    bus50: z.coerce.number().default(0),
+    bus30: z.coerce.number().default(0),
+  }),
   password: z.string().min(8, 'Password must be at least 8 characters.'),
 });
 
@@ -42,10 +56,16 @@ export default function AgencySignupPage() {
       managerName: '',
       email: '',
       phoneNumber: '',
-      fleetSize: 1,
+      headOffice: '',
+      country: 'Cameroon',
+      cities: [],
+      fleet: { bus70: 0, bus50: 0, bus30: 0 },
       password: '',
     },
   });
+
+  const selectedCountry = form.watch('country');
+  const availableCities = countries.find(c => c.name === selectedCountry)?.cities || [];
 
   const onSubmit = async (data: AgencyFormValue) => {
     setLoading(true);
@@ -97,7 +117,10 @@ export default function AgencySignupPage() {
         managerId: user.uid,
         email: data.email,
         phoneNumber: data.phoneNumber,
-        fleetSize: data.fleetSize,
+        headOffice: data.headOffice,
+        country: data.country,
+        operatingCities: data.cities,
+        fleet: data.fleet,
         status: 'pending',
         isVerified: false,
         createdAt: serverTimestamp(),
@@ -106,7 +129,7 @@ export default function AgencySignupPage() {
       await batch.commit();
       
       toast({ title: 'Agency Registered', description: "Your transport agency is now being verified." });
-      router.push('/admin/dashboard');
+      router.push('/agency/dashboard');
 
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
@@ -116,14 +139,14 @@ export default function AgencySignupPage() {
   };
 
   const signupFormFields = (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <FormField
                 control={form.control}
                 name="agencyName"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Agency Name</FormLabel>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Agency Brand Name</FormLabel>
                         <FormControl>
                             <div className="relative group">
                                 <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="Inter-City Express" {...field} />
@@ -139,10 +162,10 @@ export default function AgencySignupPage() {
                 name="managerName"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Manager Name</FormLabel>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Chief Administrator</FormLabel>
                         <FormControl>
                             <div className="relative group">
-                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="Admin Name" {...field} />
+                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="Full Name" {...field} />
                                 <Users className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             </div>
                         </FormControl>
@@ -158,7 +181,7 @@ export default function AgencySignupPage() {
                 name="phoneNumber"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Agency Contact</FormLabel>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Operational Mobile</FormLabel>
                         <FormControl>
                             <div className="relative group">
                                 <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="+237..." type="tel" {...field} />
@@ -171,14 +194,14 @@ export default function AgencySignupPage() {
             />
             <FormField
                 control={form.control}
-                name="fleetSize"
+                name="headOffice"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Number of Buses</FormLabel>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Headquarters Node</FormLabel>
                         <FormControl>
                             <div className="relative group">
-                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" type="number" {...field} />
-                                <ShieldCheck className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="Address / Location" {...field} />
+                                <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             </div>
                         </FormControl>
                         <FormMessage />
@@ -187,12 +210,70 @@ export default function AgencySignupPage() {
             />
         </div>
 
+        <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50">
+            <h3 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                <Globe size={14} /> Regional Jurisdictions
+            </h3>
+            <FormField
+                control={form.control}
+                name="country"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormControl>
+                            <select 
+                                className="w-full h-12 rounded-xl bg-card border border-border/50 px-4 font-bold text-sm focus:ring-1 focus:ring-primary outline-none"
+                                value={field.value}
+                                onChange={(e) => { field.onChange(e.target.value); form.setValue('cities', []); }}
+                            >
+                                {countries.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+                            </select>
+                        </FormControl>
+                    </FormItem>
+                )}
+            />
+            <div className="grid grid-cols-2 gap-3 pt-2">
+                {availableCities.map(city => (
+                    <label key={city} className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all">
+                        <Checkbox 
+                            checked={form.watch('cities').includes(city)}
+                            onCheckedChange={(checked) => {
+                                const current = form.getValues('cities');
+                                if (checked) form.setValue('cities', [...current, city]);
+                                else form.setValue('cities', current.filter(c => c !== city));
+                            }}
+                        />
+                        <span className="text-[10px] font-black uppercase tracking-widest truncate">{city}</span>
+                    </label>
+                ))}
+            </div>
+        </div>
+
+        <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50">
+            <h3 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                <Car size={14} /> Fleet Asset Composition
+            </h3>
+            <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-1">
+                    <Label className="text-[8px] font-black uppercase text-muted-foreground">70 Seater</Label>
+                    <Input type="number" {...form.register('fleet.bus70')} className="h-10 bg-card font-black text-center" />
+                </div>
+                <div className="space-y-1">
+                    <Label className="text-[8px] font-black uppercase text-muted-foreground">50 Seater</Label>
+                    <Input type="number" {...form.register('fleet.bus50')} className="h-10 bg-card font-black text-center" />
+                </div>
+                <div className="space-y-1">
+                    <Label className="text-[8px] font-black uppercase text-muted-foreground">30 Seater</Label>
+                    <Input type="number" {...form.register('fleet.bus30')} className="h-10 bg-card font-black text-center" />
+                </div>
+            </div>
+        </div>
+
         <FormField
             control={form.control}
             name="email"
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Corporate Email</FormLabel>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Corporate Email</FormLabel>
                     <FormControl>
                         <div className="relative group">
                             <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="fleet@travey.cm" type="email" {...field} />
@@ -209,7 +290,7 @@ export default function AgencySignupPage() {
             name="password"
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Access Key</FormLabel>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Master Access Key</FormLabel>
                     <FormControl>
                         <div className="relative group">
                             <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
@@ -224,8 +305,8 @@ export default function AgencySignupPage() {
             )}
         />
 
-        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
-             <span>{loading ? 'AUTHORIZING...' : 'REGISTER AGENCY'}</span>
+        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-16 rounded-xl shadow-xl shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
+             <span>{loading ? 'SYNCHRONIZING...' : 'INITIALIZE AGENCY'}</span>
              <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
         </Button>
     </form>
@@ -239,10 +320,10 @@ export default function AgencySignupPage() {
       loading={loading}
       googleLoading={false}
       handleGoogleSignIn={() => {}}
-      title="Agency Partnership"
-      subtitle="Scale your transport operations."
+      title="Agency Registration"
+      subtitle="Digitize your transport fleet operations."
       heroTitle="E-TRAVEY"
-      heroSubtitle="Fleet Digitalization"
+      heroSubtitle="Fleet Intelligence Node"
       loginUrl="/signup/agency/login"
       signupUrl="/signup/agency"
     />
