@@ -236,7 +236,7 @@ function TravelPageContent() {
           {deals.map((deal) => (
             <div
               key={deal.id}
-              className="relative shrink-0 w-72 h-[400px] rounded-[2.5rem] overflow-hidden snap-center group cursor-pointer shadow-2xl border border-white/5 bg-card"
+              className="relative shrink-0 w-72 h-[400px] rounded-[2.5rem] overflow-hidden snap-center group cursor-pointer shadow-2xl border border-border/50 bg-card"
             >
               {deal.image && (
                 <Image
@@ -364,7 +364,7 @@ function TravelPageContent() {
              </div>
              <div className="flex overflow-x-auto no-scrollbar px-6 gap-5 pb-8 snap-x">
                 {hotels.map(hotel => (
-                     <div key={hotel.id} className="relative shrink-0 w-72 h-[400px] rounded-[2.5rem] overflow-hidden snap-center group cursor-pointer shadow-2xl border border-white/5 bg-card">
+                     <div key={hotel.id} className="relative shrink-0 w-72 h-[400px] rounded-[2.5rem] overflow-hidden snap-center group cursor-pointer shadow-2xl border border-border/50 bg-card">
                         {hotel.image && <Image src={hotel.image.imageUrl} alt={hotel.name} fill className="object-cover transition-transform duration-700 group-hover:scale-110 opacity-80" data-ai-hint="luxury hotel" />}
                         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
                         
@@ -395,8 +395,8 @@ function TravelPageContent() {
   )
 
   return (
-    <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-32 bg-background-dark text-white font-display max-w-md mx-auto border-x border-border/50 shadow-2xl animate-in fade-in duration-700">
-      <header className="sticky top-0 z-50 flex items-center justify-between bg-background-dark/90 backdrop-blur-md p-6 pb-4 border-b border-white/5">
+    <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-32 bg-background text-foreground font-display max-w-md mx-auto border-x border-border/50 shadow-2xl animate-in fade-in duration-700">
+      <header className="sticky top-0 z-50 flex items-center justify-between bg-background/90 backdrop-blur-md p-6 pb-4 border-b border-border/50">
         <div className="flex items-center gap-4">
           <Avatar className="h-12 w-12 border-2 border-primary/20 shadow-lg">
             <AvatarImage
@@ -418,12 +418,16 @@ function TravelPageContent() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-white/5 hover:bg-white/10 text-white border border-white/10">
-                <History className="size-5" />
+            <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-secondary/50 hover:bg-secondary text-foreground border border-border/50 shadow-sm" asChild>
+                <Link href="/profile/history">
+                    <History className="size-5" />
+                </Link>
             </Button>
-            <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-white/5 hover:bg-white/10 text-white border border-white/10">
-                <Bell className="size-5" />
-                <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full border-2 border-background-dark bg-primary animate-pulse"></span>
+            <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary text-foreground border border-border/50 shadow-sm" asChild>
+                <Link href="/notifications">
+                    <Bell className="size-5" />
+                    <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full border-2 border-background bg-primary animate-pulse"></span>
+                </Link>
             </Button>
         </div>
       </header>
@@ -437,14 +441,14 @@ function TravelPageContent() {
                 <>Elite <br/> Stays</>
             )}
           </h2>
-          <p className="text-xs font-bold text-[#cb9090] uppercase tracking-widest mt-3 opacity-60">Integrated Travel Protocols</p>
+          <p className="text-xs font-bold text-primary uppercase tracking-widest mt-3 opacity-60">Integrated Travel Protocols</p>
         </div>
 
         <div className="px-6 pb-8">
           <RadioGroup
             value={activeTab}
             onValueChange={setActiveTab}
-            className="flex h-16 w-full items-center justify-center rounded-[1.5rem] bg-secondary/30 border border-white/5 p-1.5 shadow-inner"
+            className="flex h-16 w-full items-center justify-center rounded-[1.5rem] bg-secondary/30 border border-border/50 p-1.5 shadow-inner"
           >
             <Label
               className={cn(
@@ -479,8 +483,8 @@ function TravelPageContent() {
                 <Sparkles size={14} className="text-primary animate-pulse" />
             </div>
             <div className="flex flex-col gap-3">
-                <div className="flex items-center bg-secondary/20 p-4 rounded-[1.5rem] border border-white/5 hover:border-primary/30 cursor-pointer group active:scale-[0.98] transition-all">
-                    <div className="size-12 rounded-2xl bg-background-dark flex items-center justify-center shrink-0 border border-white/10 group-hover:bg-primary transition-colors duration-500">
+                <div className="flex items-center bg-secondary/20 p-4 rounded-[1.5rem] border border-border/50 hover:border-primary/30 cursor-pointer group active:scale-[0.98] transition-all">
+                    <div className="size-12 rounded-2xl bg-secondary/50 flex items-center justify-center shrink-0 border border-border/50 group-hover:bg-primary transition-colors duration-500">
                         <History className="text-muted-foreground group-hover:text-white size-5" />
                     </div>
                     <div className="ml-4 flex-1 min-w-0">
@@ -493,8 +497,8 @@ function TravelPageContent() {
                     </div>
                     <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:text-primary transition-all" />
                 </div>
-                 <div className="flex items-center bg-secondary/20 p-4 rounded-[1.5rem] border border-white/5 hover:border-primary/30 cursor-pointer group active:scale-[0.98] transition-all">
-                    <div className="size-12 rounded-2xl bg-background-dark flex items-center justify-center shrink-0 border border-white/10 group-hover:bg-primary transition-colors duration-500">
+                 <div className="flex items-center bg-secondary/20 p-4 rounded-[1.5rem] border border-border/50 hover:border-primary/30 cursor-pointer group active:scale-[0.98] transition-all">
+                    <div className="size-12 rounded-2xl bg-secondary/50 flex items-center justify-center shrink-0 border border-border/50 group-hover:bg-primary transition-colors duration-500">
                         <BedDouble className="text-muted-foreground group-hover:text-white size-5" />
                     </div>
                     <div className="ml-4 flex-1 min-w-0">
