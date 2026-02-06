@@ -161,7 +161,7 @@ function FoodPageContent() {
             <Link href="/cart">
                 <ShoppingBag size={20} />
                 {cartCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-background bg-primary text-[10px] font-black text-white animate-in zoom-in duration-300 shadow-lg shadow-primary/20">
+                    <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-background bg-primary text-[10px] font-black text-white animate-in zoom-in duration-[length:700ms] shadow-lg shadow-primary/20">
                         {cartCount}
                     </span>
                 )}
@@ -256,7 +256,7 @@ function FoodPageContent() {
           <div className="flex flex-col gap-4">
             {(areRestaurantsLoading ? Array.from({ length: 4 }) : sortedRestaurants)?.map((restaurant, i) => (
                <Link key={restaurant?.id || i} href={restaurant ? `/food/${restaurant.id}` : '#'}>
-                <Card className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] active:scale-[0.98] shadow-sm overflow-hidden">
+                <Card className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-[length:700ms] rounded-[2rem] active:scale-[0.98] shadow-sm overflow-hidden">
                  { restaurant ? (
                   <>
                   <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-border/10 shadow-inner">
