@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo } from 'react';
@@ -75,10 +76,10 @@ export default function SupportHubPage() {
                         tickets.filter(t => t.id !== '_init').map((ticket) => {
                             const config = getStatusConfig(ticket.status);
                             const StatusIcon = config.icon;
-                            const date = ticket.createdAt?.toDate ? ticket.createdAt.toDate() : new Date();
+                            const date = ticket.createdAt?.toDate ? ticket.createdAt.toDate() : (ticket.createdAt?.seconds ? new Date(ticket.createdAt.seconds * 1000) : new Date());
 
                             return (
-                                <Link key={ticket.id} href={`/profile/support/${ticket.id}`} className="group relative p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 active:scale-[0.98] shadow-sm">
+                                <Link key={ticket.id} href={`/history/support/${ticket.id}`} className="group relative p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 active:scale-[0.98] shadow-sm">
                                     <div className="flex justify-between items-start mb-3">
                                         <div className="space-y-1">
                                             <div className="flex items-center gap-2">

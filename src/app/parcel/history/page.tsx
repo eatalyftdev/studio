@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
@@ -44,8 +45,8 @@ const ParcelCard = ({ parcel }: { parcel: Parcel }) => {
 
     return (
         <div 
-            onClick={() => router.push(`/parcel/${parcel.id}`)}
-            className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 active:scale-[0.98] shadow-sm hover:shadow-xl overflow-hidden"
+            onClick={() => router.push(`/history/parcel/${parcel.id}`)}
+            className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 active:scale-[0.98] shadow-sm hover:shadow-xl overflow-hidden cursor-pointer"
         >
             <div className="flex justify-between items-start">
                 <div className="space-y-1">
