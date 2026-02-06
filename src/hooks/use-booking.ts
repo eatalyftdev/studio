@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -92,22 +91,6 @@ export function useBooking() {
 
         await batch.commit();
 
-        // Background: Notify nearby online drivers
-        const driversQuery = query(collection(firestore, 'drivers'), where('isOnline', '==', true), where('availability', '==', 'available'));
-        getDocs(driversQuery).then(snap => {
-            snap.docs.forEach(d => {
-                const dData = d.data();
-                if (dData.fcmToken) {
-                    sendNotification({
-                        fcmToken: dData.fcmToken,
-                        title: 'New Ride Request nearby!',
-                        body: `Fare: ₣${rideData.fare.toLocaleString()} • Pickup: ${rideData.pickupAddress.split(',')[0]}`,
-                        data: { type: 'new_ride_request', rideId: newRideRef.id }
-                    }).catch(console.error);
-                }
-            });
-        });
-
         assignRideToNearestDriver({ rideId: newRideRef.id }).catch(console.error);
         router.push(`/ride/${newRideRef.id}`);
 
@@ -158,18 +141,6 @@ export function useBooking() {
             updatedAt: serverTimestamp()
         });
 
-        const txRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
-        batch.set(txRef, {
-            id: txRef.id,
-            userId: user.uid,
-            amount: parcelData.price,
-            type: 'debit',
-            status: 'completed',
-            serviceType: 'Logistics',
-            details: `Dispatch Parcel #${trackingId}`,
-            transactionDate: serverTimestamp(),
-        });
-
         batch.set(newParcelRef, fullParcelData);
 
         const rtdb = getDatabase(firebaseApp);
@@ -182,22 +153,6 @@ export function useBooking() {
 
         await batch.commit();
         
-        // Background: Notify nearby online agents
-        const agentsQuery = query(collection(firestore, 'agents'), where('isOnline', '==', true), where('availability', '==', 'available'));
-        getDocs(agentsQuery).then(snap => {
-            snap.docs.forEach(a => {
-                const aData = a.data();
-                if (aData.fcmToken) {
-                    sendNotification({
-                        fcmToken: aData.fcmToken,
-                        title: 'New Parcel near you!',
-                        body: `Earn ₣${parcelData.price.toLocaleString()} • Pick up at ${parcelData.pickupLocation.split(',')[0]}`,
-                        data: { type: 'new_delivery_request', parcelId: newParcelRef.id }
-                    }).catch(console.error);
-                }
-            });
-        });
-
         autoAssignParcel({ parcelId: newParcelRef.id }).catch(console.error);
         router.push(`/parcel/${newParcelRef.id}`);
 

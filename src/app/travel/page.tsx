@@ -348,7 +348,7 @@ function TravelPageContent() {
                         </div>
                         
                         <div className="absolute bottom-4 left-4 right-4">
-                             <h4 className="text-xl font-bold hotel.name}</h4>
+                             <h4 className="text-xl font-bold">{hotel.name}</h4>
                              <p className="text-xs text-gray-300 mb-3 line-clamp-2 font-medium">{hotel.description}</p>
                              <div className="flex items-center justify-between">
                                  <div>

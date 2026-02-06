@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -56,11 +55,9 @@ export const useFCM = () => {
             setFcmToken(currentToken);
 
             // 5. Intelligent Role-Based Registration
-            // Determine which collection to update based on user role
             const rolesToCheck = ['admins', 'drivers', 'agents', 'vendors', 'users'];
             let targetCollection = 'users';
 
-            // Sequential check to find the active role document
             for (const role of rolesToCheck) {
                 const docRef = doc(firestore, role, user.uid);
                 const docSnap = await getDoc(docRef);

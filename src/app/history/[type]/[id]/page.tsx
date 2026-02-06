@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -34,7 +33,7 @@ export default function MissionDetailPage() {
                 let data: any = null;
                 let normalizedType: InvoiceData['type'] = 'Ride';
 
-                // 1. Fetch Raw Data based on Type
+                // 1. Fetch Raw Data based on Type from Root Collections
                 if (type === 'ride') {
                     const rideSnap = await getDoc(doc(firestore, 'rides', id));
                     if (rideSnap.exists()) data = rideSnap.data();
@@ -48,21 +47,23 @@ export default function MissionDetailPage() {
                     if (busSnap.exists()) data = busSnap.data();
                     normalizedType = 'Bus';
                 } else if (type === 'food') {
+                    // Search all vendors for this order
                     const q = query(collectionGroup(firestore, 'food_orders'), where('id', '==', id));
                     const foodSnap = await getDocs(q);
                     if (!foodSnap.empty) data = foodSnap.docs[0].data();
                     normalizedType = 'Food';
                 } else if (type === 'transaction') {
+                    // Search user transactions or global transactions
                     const q = query(collectionGroup(firestore, 'transactions'), where('id', '==', id));
                     const txSnap = await getDocs(q);
                     if (!txSnap.empty) data = txSnap.docs[0].data();
                     normalizedType = 'Transaction';
                 }
 
-                if (!data) throw new Error("Mission record not found.");
+                if (!data) throw new Error("Mission record not found in ecosystem.");
 
                 // 2. Intelligent Routing: If mission is ACTIVE, redirect to live tracking
-                const status = data.status?.toLowerCase();
+                const status = data.status?.toLowerCase() || '';
                 const activeStates = ['searching', 'matched', 'driver_arriving', 'in_progress', 'requested', 'assigned', 'pickup', 'in_transit', 'pending', 'preparing', 'ready', 'out_for_delivery'];
                 
                 if (activeStates.includes(status) && !isAdmin) {
@@ -132,7 +133,7 @@ export default function MissionDetailPage() {
                 });
 
             } catch (err: any) {
-                console.error("Fetch failed:", err);
+                console.error("Mission data fetch failed:", err);
                 setError(err.message);
             } finally {
                 setIsLoading(false);
@@ -151,7 +152,7 @@ export default function MissionDetailPage() {
                     <History className="text-muted-foreground size-10" />
                 </div>
                 <h2 className="text-2xl font-black uppercase tracking-tighter text-foreground">Record Not Found</h2>
-                <p className="text-muted-foreground mt-2 max-w-xs font-medium">The requested mission intelligence could not be retrieved.</p>
+                <p className="text-muted-foreground mt-2 max-w-xs font-medium">The requested mission intelligence could not be retrieved from the cluster.</p>
                 <Button onClick={() => router.back()} className="mt-8 rounded-xl h-12 px-8 font-black uppercase tracking-widest text-[10px] shadow-lg">
                     Return to Hub
                 </Button>

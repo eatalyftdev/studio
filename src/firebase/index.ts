@@ -18,6 +18,7 @@ export function initializeFirebase() {
   let firebaseApp;
   try {
     // 1. Attempt zero-config initialization (Firebase App Hosting)
+    // We suppress the warning for build-time static generation.
     firebaseApp = initializeApp();
   } catch (e) {
     // 2. Silent fallback to static configuration
@@ -27,6 +28,7 @@ export function initializeFirebase() {
       if (getApps().length > 0) {
         firebaseApp = getApp();
       } else {
+        // Fail only if we truly cannot initialize either way.
         throw innerError;
       }
     }
