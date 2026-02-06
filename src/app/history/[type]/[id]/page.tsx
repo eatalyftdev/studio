@@ -8,7 +8,7 @@ import { doc, getDoc, collectionGroup, query, where, getDocs } from 'firebase/fi
 import LoadingSpinner from '@/components/loading-spinner';
 import InvoiceView, { type InvoiceData, type InvoiceItem } from '@/components/invoice-view';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, History } from 'lucide-react';
 
 export default function MissionDetailPage() {
     const params = useParams();
@@ -124,12 +124,12 @@ export default function MissionDetailPage() {
     if (error || !invoiceData) {
         return (
             <div className="flex flex-col items-center justify-center min-h-screen p-8 text-center bg-background">
-                <div className="size-20 rounded-3xl bg-primary/10 flex items-center justify-center mb-6">
-                    <ArrowLeft className="text-primary size-10" />
+                <div className="size-20 rounded-[2.5rem] bg-secondary flex items-center justify-center mb-6">
+                    <History className="text-muted-foreground size-10" />
                 </div>
                 <h2 className="text-2xl font-black uppercase tracking-tighter text-foreground">Record Not Found</h2>
                 <p className="text-muted-foreground mt-2 max-w-xs font-medium">The requested mission intelligence could not be retrieved from the ledger.</p>
-                <Button onClick={() => router.back()} className="mt-8 rounded-xl h-12 px-8 font-black uppercase tracking-widest text-xs">
+                <Button onClick={() => router.back()} className="mt-8 rounded-xl h-12 px-8 font-black uppercase tracking-widest text-[10px] shadow-lg">
                     Return to Hub
                 </Button>
             </div>

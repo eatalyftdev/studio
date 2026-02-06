@@ -3,7 +3,6 @@
 
 import { useUser, useCollection } from '@/firebase';
 import { useRouter } from 'next/navigation';
-import { Card } from '@/components/ui/card';
 import BottomNav from '@/components/bottom-nav';
 import { useFirestore } from '@/firebase/provider';
 import { useMemoFirebase } from '@/firebase/provider';
@@ -142,10 +141,10 @@ function FoodPageContent() {
             </div>
             <div className="flex min-w-0 flex-col">
               <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground opacity-60">
-                Culinary Delivery
+                Active Node
               </span>
               <div className="group flex cursor-pointer items-center gap-1.5 overflow-hidden">
-                <h2 className="truncate text-sm font-bold leading-tight text-foreground">
+                <h2 className="truncate text-sm font-black uppercase tracking-tighter text-foreground">
                   {address}
                 </h2>
                 <ChevronDown className="h-3 w-3 text-primary shrink-0 transition-transform group-hover:translate-y-0.5" />
@@ -161,7 +160,7 @@ function FoodPageContent() {
             <Link href="/cart">
                 <ShoppingBag size={20} />
                 {cartCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-background bg-primary text-[10px] font-black text-white animate-in zoom-in duration-300">
+                    <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-background bg-primary text-[10px] font-black text-white animate-in zoom-in duration-300 shadow-lg shadow-primary/20">
                         {cartCount}
                     </span>
                 )}
@@ -172,8 +171,8 @@ function FoodPageContent() {
         <div className="group relative">
             <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary" />
             <Input
-                className="h-12 w-full rounded-2xl border-none bg-secondary/50 pl-11 pr-12 text-sm font-medium focus-visible:ring-primary/20 shadow-inner"
-                placeholder="Search cravings, dishes..."
+                className="h-12 w-full rounded-2xl border-none bg-secondary/50 pl-11 pr-12 text-sm font-bold uppercase tracking-widest focus-visible:ring-primary/20 shadow-inner"
+                placeholder="Search Cravings..."
             />
             <div className="absolute inset-y-0 right-0 flex items-center pr-2">
                 <Button variant="ghost" size="icon" className="h-9 rounded-xl hover:bg-secondary text-muted-foreground hover:text-primary">
@@ -190,7 +189,7 @@ function FoodPageContent() {
               key={cat.label}
               variant={i === 0 ? 'default' : 'secondary'}
               className={cn(
-                "shrink-0 snap-start h-10 px-5 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all active:scale-95",
+                "shrink-0 snap-start h-10 px-5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95",
                 i === 0 ? "shadow-lg shadow-primary/20" : "bg-secondary/50 border border-border/50 text-muted-foreground hover:bg-secondary"
               )}
             >
@@ -203,10 +202,10 @@ function FoodPageContent() {
 
       <main className="flex-1 space-y-10 px-6 pb-10">
         <section>
-          <div className="mb-6 flex items-center justify-between">
+          <div className="mb-6 flex items-center justify-between px-1">
             <div className="flex flex-col">
                 <h3 className="text-xl font-black uppercase tracking-tighter text-foreground">Kitchens Trending</h3>
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">High-demand culinary hotspots</p>
+                <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">High-demand culinary hubs</p>
             </div>
             <Link href="#" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline">
               Explore All
@@ -218,28 +217,28 @@ function FoodPageContent() {
                 <CarouselItem key={restaurant?.id || i} className="basis-[85%] md:basis-1/3">
                   {restaurant ? (
                     <Link href={`/food/${restaurant.id}`} className="p-2 block group">
-                      <Card className="overflow-hidden border-none bg-transparent relative h-52 group">
+                      <Card className="overflow-hidden border-none bg-transparent relative h-56 rounded-[2rem] group">
                         <Image
                             src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-4')!.imageUrl}
                             alt={restaurant.name}
                             fill
-                            className="object-cover rounded-3xl transition-transform duration-[3000ms] group-hover:scale-110"
+                            className="object-cover transition-transform duration-[5000ms] group-hover:scale-110"
                             data-ai-hint="gourmet dish"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent rounded-3xl"></div>
-                        <Badge className="absolute left-4 top-4 bg-background/60 backdrop-blur-md border-border/10 text-foreground font-black text-[10px] uppercase tracking-widest gap-1 h-6 px-2">
+                        <div className="absolute inset-0 bg-gradient-to-t from-background/95 via-transparent to-transparent"></div>
+                        <Badge className="absolute left-4 top-4 bg-background/60 backdrop-blur-md border-border/10 text-foreground font-black text-[9px] uppercase tracking-widest gap-1 h-6 px-2.5">
                             <Star size={10} className="text-yellow-400 fill-current" />
                             {restaurant.rating.toFixed(1)}
                         </Badge>
-                        <div className="absolute bottom-4 left-4 right-4">
-                            <h4 className="font-black text-lg text-white dark:text-foreground uppercase tracking-tighter truncate">{restaurant.name}</h4>
-                            <p className="text-[10px] text-white/70 dark:text-muted-foreground font-bold uppercase tracking-widest truncate mt-0.5">{restaurant.slogan || restaurant.address.split(',')[0]}</p>
+                        <div className="absolute bottom-5 left-5 right-5">
+                            <h4 className="font-black text-lg text-white uppercase tracking-tighter truncate">{restaurant.name}</h4>
+                            <p className="text-[9px] text-white/70 font-black uppercase tracking-widest truncate mt-1">{restaurant.slogan || restaurant.address.split(',')[0]}</p>
                         </div>
                       </Card>
                     </Link>
                   ) : (
                     <div className="p-2">
-                       <Card className="h-52 w-full animate-pulse bg-secondary rounded-3xl"></Card>
+                       <Card className="h-56 w-full animate-pulse bg-secondary rounded-[2rem] border-none"></Card>
                     </div>
                   )}
                 </CarouselItem>
@@ -249,9 +248,9 @@ function FoodPageContent() {
         </section>
 
         <section>
-          <div className="mb-6 flex flex-col">
+          <div className="mb-6 flex flex-col px-1">
             <h3 className="text-xl font-black uppercase tracking-tighter text-foreground">Global Roster</h3>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Verified culinary partners nearby</p>
+            <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified culinary partners nearby</p>
           </div>
           <div className="flex flex-col gap-4">
             {(areRestaurantsLoading ? Array.from({ length: 4 }) : sortedRestaurants)?.map((restaurant, i) => (
@@ -259,38 +258,39 @@ function FoodPageContent() {
                 <Card className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] active:scale-[0.98] shadow-sm overflow-hidden">
                  { restaurant ? (
                   <>
-                  <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-border/10">
+                  <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-border/10 shadow-inner">
                     <Image
                       src={PlaceHolderImages.find((img) => img.id === restaurant.id)?.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-4')!.imageUrl}
                       alt={restaurant.name}
                       fill
                       className="object-cover transition-transform duration-700 group-hover:scale-110"
                     />
+                    <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
                   </div>
                   <div className="flex flex-1 flex-col justify-center min-w-0">
                     <div className="flex w-full items-start justify-between">
-                      <h4 className="font-black text-base uppercase tracking-tighter truncate pr-2 group-hover:text-primary transition-colors">{restaurant.name}</h4>
+                      <h4 className="font-black text-sm uppercase tracking-tighter truncate pr-2 group-hover:text-primary transition-colors">{restaurant.name}</h4>
                       <div className="flex items-center gap-1 bg-secondary/50 px-2 py-0.5 rounded-lg border border-border/50">
                         <Star size={10} className="text-yellow-400 fill-current" />
-                        <span className="font-black text-[10px]">{restaurant.rating.toFixed(1)}</span>
+                        <span className="font-black text-[9px]">{restaurant.rating.toFixed(1)}</span>
                       </div>
                     </div>
-                    <p className="mt-1 text-xs text-muted-foreground font-medium truncate">
+                    <p className="mt-1 text-[10px] text-muted-foreground font-bold uppercase tracking-widest truncate opacity-60">
                       {restaurant.slogan || restaurant.address.split(',')[0]}
                     </p>
                     <div className="mt-4 flex items-center gap-4">
-                      <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
-                        <Clock className="h-3 w-3 text-primary" />
+                      <div className="flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-muted-foreground">
+                        <Clock size={12} className="text-primary" />
                         15-25 min
                       </div>
                        {restaurant.distance && restaurant.distance !== Infinity ? (
-                          <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
-                               <MapPin className="h-3 w-3 text-primary" />
+                          <div className="flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-muted-foreground">
+                               <MapPin size={12} className="text-primary" />
                                {restaurant.distance.toFixed(1)} km
                           </div>
                        ) : (
-                          <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-emerald-500">
-                            <TrendingUp className="h-3 w-3" />
+                          <div className="flex items-center gap-1.5 text-[8px] font-black uppercase tracking-widest text-emerald-500">
+                            <TrendingUp size={12} />
                             Elite Pick
                           </div>
                        )}
@@ -327,7 +327,7 @@ export default function FoodPage() {
       libraries
   });
 
-  if (loadError) return <div className="flex min-h-screen items-center justify-center uppercase font-black text-muted-foreground p-8 text-center">Map Protocol Failure</div>;
+  if (loadError) return <div className="flex min-h-screen items-center justify-center uppercase font-black text-muted-foreground p-8 text-center bg-background">Map Protocol Failure</div>;
   if (!isLoaded) return <LoadingSpinner />;
 
   return <FoodPageContent />;
