@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useDoc, useCollection } from '@/firebase';
