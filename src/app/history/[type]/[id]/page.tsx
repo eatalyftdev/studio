@@ -32,6 +32,7 @@ export default function MissionDetailPage() {
                 let data: any = null;
                 let normalizedType: InvoiceData['type'] = 'Ride';
 
+                // Map route types to Firestore collections
                 if (type === 'ride') {
                     const rideSnap = await getDoc(doc(firestore, 'rides', id));
                     if (rideSnap.exists()) data = rideSnap.data();
@@ -63,7 +64,11 @@ export default function MissionDetailPage() {
 
                 const items: InvoiceItem[] = [];
                 if (data.items) {
-                    data.items.forEach((i: any) => items.push({ description: i.name, quantity: i.quantity, price: i.price || (data.totalAmount / data.items.length) }));
+                    data.items.forEach((i: any) => items.push({ 
+                        description: i.name, 
+                        quantity: i.quantity, 
+                        price: i.price || (data.totalAmount / data.items.length) 
+                    }));
                 } else {
                     items.push({ 
                         description: data.details || data.subject || `${normalizedType} Mission execution`, 
@@ -112,7 +117,7 @@ export default function MissionDetailPage() {
         };
 
         fetchData();
-    }, [user, firestore, id, type]);
+    }, [user, firestore, id, type, router]);
 
     if (isUserLoading || isLoading) return <LoadingSpinner />;
     
@@ -123,7 +128,7 @@ export default function MissionDetailPage() {
                     <ArrowLeft className="text-primary size-10" />
                 </div>
                 <h2 className="text-2xl font-black uppercase tracking-tighter text-foreground">Record Not Found</h2>
-                <p className="text-muted-foreground mt-2 max-w-xs font-medium">The requested mission intelligence could not be retrieved.</p>
+                <p className="text-muted-foreground mt-2 max-w-xs font-medium">The requested mission intelligence could not be retrieved from the ledger.</p>
                 <Button onClick={() => router.back()} className="mt-8 rounded-xl h-12 px-8 font-black uppercase tracking-widest text-xs">
                     Return to Hub
                 </Button>
