@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -133,7 +134,6 @@ export default function BusDiscoveryPage() {
                         c.types.includes('administrative_area_level_2')
                     );
                     if (cityComponent) {
-                        // Find matching major hub or set default
                         const matchedHub = MAJOR_HUBS.find(h => h.toLowerCase().includes(cityComponent.long_name.toLowerCase()));
                         setUserCity(matchedHub || cityComponent.long_name);
                     } else {
@@ -188,7 +188,7 @@ export default function BusDiscoveryPage() {
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border/50 px-6 pt-12 pb-4">
                 <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
-                        <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.push('/dashboard')}>
+                        <Button variant="ghost" size="icon" className="rounded-full size-11 bg-secondary/50" onClick={() => router.push('/dashboard')}>
                             <ArrowLeft size={20} />
                         </Button>
                         <div>
@@ -263,12 +263,12 @@ export default function BusDiscoveryPage() {
                         <Sparkles size={160} />
                     </div>
                     <div className="relative z-10 space-y-4">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 border border-white/30 text-[9px] font-black uppercase tracking-widest">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 border border-white/30 text-[9px] font-black text-white uppercase tracking-widest">
                             Limited Strategy
                         </div>
                         <h2 className="text-3xl font-black uppercase tracking-tighter leading-none">VIP <br/> UPGRADE</h2>
                         <p className="text-sm font-medium text-white/80 leading-relaxed max-w-[200px]">
-                            Redeem Star Points for a seat in the executive VIP node and convert your loyalty into travel credit.
+                            Redeem Star Points for a seat in the executive VIP node.
                         </p>
                         <Button variant="secondary" className="bg-white text-primary font-black uppercase tracking-widest text-[10px] h-10 px-6 rounded-xl shadow-lg" asChild>
                             <Link href="/profile/wallet">Apply Rewards</Link>
