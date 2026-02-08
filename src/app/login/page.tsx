@@ -37,14 +37,6 @@ export default function LoginPage() {
 
   const { user: currentUser, isUserLoading } = useUser();
 
-  const form = useForm<UserFormValue>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      email: '',
-      password: '',
-    },
-  });
-
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
 
@@ -83,11 +75,11 @@ export default function LoginPage() {
         return;
     }
     
-    // Fallback to role in users collection
+    // Check users collection for role backup (especially sub_agent)
     const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
     if (userDocSnap.exists()) {
         const role = userDocSnap.data().role;
-        if (role === 'agency_manager') {
+        if (role === 'agency_manager' || role === 'sub_agent') {
             router.replace('/agency/dashboard');
             return;
         }

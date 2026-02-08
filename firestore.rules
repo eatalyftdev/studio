@@ -164,7 +164,7 @@ service cloud.firestore {
     match /rides/{rideId} {
       allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.driverId) || isAdmin());
       allow list: if isSignedIn() && (isOwner(resource.data.userId) || isDriver() || isAdmin());
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && request.auth.uid == userId;
       allow update: if (
         isAdmin() ||
         (isDriver() && resource.data.status == 'searching' && request.resource.data.driverId == request.auth.uid) ||
