@@ -103,7 +103,7 @@ export default function SeedPage() {
           batch.set(doc(firestore, 'partners', partner.id), partner);
           totalDocs++;
       });
-      testimonialsData.forEach(test => {
+      testimonialsData.filter(t => t.id !== '_init').forEach(test => {
           batch.set(doc(firestore, 'testimonials', test.id), test);
           totalDocs++;
       });
@@ -143,11 +143,12 @@ export default function SeedPage() {
         items: itemsData,
         chats: chatsData,
         promo_codes: promoCodesData,
-        travel_deals: [{id: '_init'}]
+        travel_deals: [{id: '_init'}],
+        testimonials: testimonialsData
       };
 
       for (const [collectionName, dataArray] of Object.entries(collectionsToInit)) {
-          if (dataArray.length > 0 && dataArray[0].id === '_init') {
+          if (dataArray.length > 0 && dataArray.some(item => item.id === '_init')) {
               const placeholderRef = doc(firestore, collectionName, '_init');
               batch.set(placeholderRef, { initialized: true });
               totalDocs++;

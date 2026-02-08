@@ -147,7 +147,8 @@ export const testimonialsData = [
         rating: 4,
         isActive: true,
         createdAt: SERVER_TIMESTAMP
-    }
+    },
+    { id: "_init" }
 ];
 
 export const travelDealsData = [
