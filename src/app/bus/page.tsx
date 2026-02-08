@@ -13,20 +13,14 @@ import {
     Bus, 
     Search, 
     MapPin, 
-    Clock, 
-    ChevronRight, 
-    ArrowRightLeft, 
-    Shield, 
-    Sparkles, 
-    History,
-    SlidersHorizontal,
-    Bell,
-    Building2,
-    Zap,
-    ChevronDown,
+    ChevronDown, 
     X,
     LocateFixed,
-    ArrowRight
+    ArrowRightLeft,
+    ChevronRight,
+    Building2,
+    Zap,
+    History
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -64,25 +58,23 @@ const MAJOR_HUBS = [
     'Kribi (South)',
     'Bamenda (North West)',
     'Limbe (South West)',
-    'Garoua (North)'
+    'Garoua (North)',
+    'Maroua (Far North)',
+    'Ngaoundéré (Adamawa)',
+    'Bertoua (East)',
+    'Ebolowa (South)'
 ];
 
-/**
- * Resolves agency name from ID for the manifest
- */
 const AgencyBadge = ({ agencyId }: { agencyId: string }) => {
     const firestore = useFirestore();
     const [name, setName] = useState('...');
 
     useEffect(() => {
         if (!firestore || !agencyId) return;
-        const fetchAgency = async () => {
-            const ref = doc(firestore, 'agencies', agencyId);
-            const snap = await getDoc(ref);
+        getDoc(doc(firestore, 'agencies', agencyId)).then(snap => {
             if (snap.exists()) setName(snap.data().name);
             else setName('Carrier Partner');
-        };
-        fetchAgency();
+        });
     }, [firestore, agencyId]);
 
     return (
@@ -101,11 +93,9 @@ export default function BusDiscoveryPage() {
     const firestore = useFirestore();
     const { location } = useGeolocation();
     const [searchQuery, setSearchQuery] = useState('');
-    const [userCity, setUserCity] = useState('Detecting Hub...');
+    const [selectedHub, setSelectedHub] = useState('Detecting Location...');
     const [isDetecting, setIsDetecting] = useState(true);
-    const [isManualSelection, setIsManualSelection] = useState(false);
 
-    // Fetch live trips
     const tripsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(
@@ -118,73 +108,60 @@ export default function BusDiscoveryPage() {
     const { data: rawTrips, isLoading: isTripsLoading } = useCollection<Trip>(tripsQuery);
 
     useEffect(() => {
-        if (!isUserLoading && !user) {
-            router.push('/login');
-        }
+        if (!isUserLoading && !user) router.push('/login');
     }, [user, isUserLoading, router]);
 
-    // Robust city detection from coordinates
     useEffect(() => {
-        if (location && window.google && !isManualSelection) {
+        if (location && window.google) {
             const geocoder = new window.google.maps.Geocoder();
             geocoder.geocode({ location: { lat: location.latitude, lng: location.longitude } }, (results, status) => {
                 if (status === 'OK' && results && results[0]) {
-                    const cityComponent = results[0].address_components.find(c => 
-                        c.types.includes('locality') || 
-                        c.types.includes('administrative_area_level_2')
-                    );
-                    if (cityComponent) {
-                        const matchedHub = MAJOR_HUBS.find(h => h.toLowerCase().includes(cityComponent.long_name.toLowerCase()));
-                        setUserCity(matchedHub || cityComponent.long_name);
+                    const cityComp = results[0].address_components.find(c => c.types.includes('locality'));
+                    if (cityComp) {
+                        const hub = MAJOR_HUBS.find(h => h.toLowerCase().includes(cityComp.long_name.toLowerCase())) || cityComp.long_name;
+                        setSelectedHub(hub);
                     } else {
-                        setUserCity('Douala (Littoral)');
+                        setSelectedHub('Douala (Littoral)');
                     }
-                } else {
-                    setUserCity('Douala (Littoral)');
                 }
                 setIsDetecting(false);
             });
-        } else if (!isUserLoading && !isManualSelection) {
-            const timer = setTimeout(() => {
-                if (userCity === 'Detecting Hub...') {
-                    setUserCity('Douala (Littoral)');
-                    setIsDetecting(false);
-                }
-            }, 3000);
+        } else {
+            const timer = setTimeout(() => { if (isDetecting) { setSelectedHub('Douala (Littoral)'); setIsDetecting(false); } }, 3000);
             return () => clearTimeout(timer);
         }
-    }, [location, isUserLoading, userCity, isManualSelection]);
+    }, [location, isDetecting]);
 
-    const filteredTrips = useMemo(() => {
+    const displayTrips = useMemo(() => {
         if (!rawTrips) return [];
-        return rawTrips.filter(trip => {
-            if (trip.id === '_init') return false;
-            const search = searchQuery.toLowerCase();
-            return (
-                trip.origin.toLowerCase().includes(search) ||
-                trip.destination.toLowerCase().includes(search) ||
-                trip.busNumber?.toLowerCase().includes(search)
+        
+        let filtered = rawTrips.filter(t => t.id !== '_init');
+
+        if (searchQuery.trim()) {
+            const s = searchQuery.toLowerCase();
+            filtered = filtered.filter(t => 
+                t.origin.toLowerCase().includes(s) || 
+                t.destination.toLowerCase().includes(s) || 
+                t.busNumber?.toLowerCase().includes(s)
             );
+        }
+
+        const hubPrefix = selectedHub.split(' ')[0].toLowerCase();
+        
+        // Sort: Hub matches first, then by departure time
+        return filtered.sort((a, b) => {
+            const aMatch = a.origin.toLowerCase().includes(hubPrefix);
+            const bMatch = b.origin.toLowerCase().includes(hubPrefix);
+            if (aMatch && !bMatch) return -1;
+            if (!aMatch && bMatch) return 1;
+            return 0;
         });
-    }, [rawTrips, searchQuery]);
-
-    const manifestation = useMemo(() => {
-        const currentCityShort = userCity.split(' ')[0].toLowerCase();
-        const matching = filteredTrips.filter(t => t.origin.toLowerCase().includes(currentCityShort));
-        const others = filteredTrips.filter(t => !t.origin.toLowerCase().includes(currentCityShort));
-        return { matching, others };
-    }, [filteredTrips, userCity]);
-
-    const handleHubChange = (city: string) => {
-        setUserCity(city);
-        setIsManualSelection(true);
-        setIsDetecting(false);
-    };
+    }, [rawTrips, searchQuery, selectedHub]);
 
     if (isUserLoading || isTripsLoading) return <LoadingSpinner />;
 
     return (
-        <div className="flex min-h-screen flex-col bg-background font-display max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-1000 pb-32">
+        <div className="flex min-h-screen flex-col bg-background font-display max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-700 pb-32">
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border/50 px-6 pt-12 pb-4">
                 <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
@@ -193,195 +170,114 @@ export default function BusDiscoveryPage() {
                         </Button>
                         <div>
                             <h1 className="text-sm font-black uppercase tracking-[0.2em]">Inter-City Hub</h1>
-                            
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                    <div className="group flex cursor-pointer items-center gap-1.5 mt-0.5 overflow-hidden">
-                                        <span className={cn(
-                                            "size-1.5 rounded-full shrink-0",
-                                            isDetecting ? "bg-amber-500 animate-pulse" : (isManualSelection ? "bg-blue-500" : "bg-green-500")
-                                        )}></span>
-                                        <span className="text-[9px] font-black text-primary uppercase tracking-widest truncate max-w-[150px]">
-                                            {userCity}
+                                    <div className="group flex cursor-pointer items-center gap-1.5 mt-0.5">
+                                        <span className={cn("size-1.5 rounded-full", isDetecting ? "bg-amber-500 animate-pulse" : "bg-primary")}></span>
+                                        <span className="text-[10px] font-black text-primary uppercase tracking-widest truncate max-w-[150px]">
+                                            {selectedHub}
                                         </span>
-                                        <ChevronDown className="size-3 text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-y-0.5" />
+                                        <ChevronDown className="size-3 text-muted-foreground group-hover:text-primary" />
                                     </div>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="start" className="w-56 rounded-2xl p-2 border-border/50 shadow-2xl">
-                                    <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest px-3 py-2 text-muted-foreground">Select Departure Hub</DropdownMenuLabel>
-                                    <DropdownMenuSeparator className="opacity-50" />
+                                <DropdownMenuContent align="start" className="w-56 rounded-2xl p-2 shadow-2xl">
+                                    <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest px-3 py-2 text-muted-foreground">Select Terminal Hub</DropdownMenuLabel>
+                                    <DropdownMenuSeparator />
                                     {MAJOR_HUBS.map(hub => (
-                                        <DropdownMenuItem 
-                                            key={hub} 
-                                            onSelect={() => handleHubChange(hub)}
-                                            className={cn(
-                                                "rounded-xl py-2.5 px-3 font-bold text-xs uppercase cursor-pointer",
-                                                userCity === hub ? "bg-primary/10 text-primary" : "hover:bg-secondary"
-                                            )}
-                                        >
-                                            <MapPin size={14} className="mr-2 opacity-40" />
+                                        <DropdownMenuItem key={hub} onSelect={() => setSelectedHub(hub)} className="rounded-xl py-2.5 px-3 font-bold text-xs uppercase cursor-pointer">
                                             {hub}
                                         </DropdownMenuItem>
                                     ))}
-                                    <DropdownMenuSeparator className="opacity-50" />
-                                    <DropdownMenuItem onSelect={() => { setIsManualSelection(false); setIsDetecting(true); setUserCity('Detecting Hub...'); }} className="rounded-xl py-2.5 px-3 font-black text-[9px] uppercase tracking-widest text-blue-500 cursor-pointer">
-                                        <LocateFixed size={14} className="mr-2" />
-                                        Reset to GPS Node
-                                    </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
                         </div>
                     </div>
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" asChild>
-                        <Link href="/profile/history">
-                            <History size={20} />
-                        </Link>
+                        <Link href="/profile/history"><History size={20} /></Link>
                     </Button>
                 </div>
 
                 <div className="relative group">
-                    <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary" size={18} />
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={18} />
                     <Input 
-                        className="h-14 pl-12 pr-12 rounded-2xl bg-secondary/50 border-none shadow-inner font-bold uppercase tracking-widest text-[10px] focus-visible:ring-primary/20" 
-                        placeholder="Search destination, agency, or ID..."
+                        className="h-14 pl-12 pr-12 rounded-2xl bg-secondary/50 border-none shadow-inner font-black uppercase tracking-widest text-[10px]" 
+                        placeholder="Search Corridors or Bus IDs..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
                     {searchQuery && (
-                        <button onClick={() => setSearchQuery('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                            <X size={16} />
-                        </button>
+                        <button onClick={() => setSearchQuery('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground"><X size={16}/></button>
                     )}
                 </div>
             </header>
 
-            <main className="flex-1 p-6 space-y-10 overflow-y-auto no-scrollbar">
-                
-                {/* Featured Rewards */}
-                <section className="bg-primary rounded-[2rem] p-8 text-white relative overflow-hidden group shadow-2xl shadow-primary/20">
-                    <div className="absolute top-0 right-0 p-8 opacity-10 rotate-12 transition-transform group-hover:scale-110">
-                        <Sparkles size={160} />
-                    </div>
-                    <div className="relative z-10 space-y-4">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 border border-white/30 text-[9px] font-black text-white uppercase tracking-widest">
-                            Limited Strategy
-                        </div>
-                        <h2 className="text-3xl font-black uppercase tracking-tighter leading-none">VIP <br/> UPGRADE</h2>
-                        <p className="text-sm font-medium text-white/80 leading-relaxed max-w-[200px]">
-                            Redeem Star Points for a seat in the executive VIP node.
-                        </p>
-                        <Button variant="secondary" className="bg-white text-primary font-black uppercase tracking-widest text-[10px] h-10 px-6 rounded-xl shadow-lg" asChild>
-                            <Link href="/profile/wallet">Apply Rewards</Link>
-                        </Button>
-                    </div>
-                </section>
+            <main className="flex-1 p-6 space-y-6 overflow-y-auto no-scrollbar">
+                <div className="flex items-center justify-between px-1">
+                    <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">
+                        {searchQuery ? 'Search Results' : `Missions from ${selectedHub.split(' ')[0]}`}
+                    </h3>
+                    <Badge variant="outline" className="text-[8px] font-black uppercase border-primary/20 text-primary">Live Manifest</Badge>
+                </div>
 
-                {/* Local Departures */}
-                <section className="space-y-6">
-                    <div className="flex items-center justify-between mb-6 px-1">
-                        <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">Departing from {userCity.split(' ')[0]}</h3>
-                        <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary animate-pulse">Proximity Hub</Badge>
-                    </div>
-
-                    <div className="flex flex-col gap-4">
-                        {manifestation.matching.length > 0 ? manifestation.matching.map(trip => (
-                            <TripManifestCard key={trip.id} trip={trip} />
-                        )) : (
-                            <div className="py-12 text-center flex flex-col items-center gap-4 opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[2.5rem]">
-                                <MapPin size={32} className="text-muted-foreground" />
-                                <p className="text-[10px] font-bold uppercase tracking-widest max-w-[180px] mx-auto">No missions matching your search originating from this hub.</p>
+                <div className="flex flex-col gap-4">
+                    {displayTrips.length > 0 ? displayTrips.map(trip => (
+                        <TripCard key={trip.id} trip={trip} />
+                    )) : (
+                        <div className="py-24 text-center flex flex-col items-center gap-6 opacity-30 grayscale">
+                            <Bus size={64} className="text-muted-foreground" />
+                            <div className="space-y-2 px-8">
+                                <h3 className="text-xl font-black uppercase tracking-tighter">No Hubs Active</h3>
+                                <p className="text-xs font-bold uppercase tracking-widest leading-relaxed">No missions currently synchronized from this terminal node.</p>
                             </div>
-                        )}
-                    </div>
-                </section>
-
-                {/* Global Corridors */}
-                {manifestation.others.length > 0 && (
-                    <section className="space-y-6">
-                        <div className="flex items-center justify-between px-1">
-                            <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">Global Corridors</h3>
-                            <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest opacity-40">All Agencies</span>
                         </div>
-
-                        <div className="flex flex-col gap-4">
-                            {manifestation.others.map(trip => (
-                                <TripManifestCard key={trip.id} trip={trip} />
-                            ))}
-                        </div>
-                    </section>
-                )}
-
-                {filteredTrips.length === 0 && (
-                    <div className="py-24 text-center flex flex-col items-center gap-6 opacity-30 grayscale">
-                        <Bus size={64} className="text-muted-foreground" />
-                        <div className="space-y-2">
-                            <h3 className="text-xl font-black uppercase tracking-tighter">No Hubs Active</h3>
-                            <p className="text-xs font-bold uppercase tracking-widest max-w-xs mx-auto">Try adjusting your search criteria or selecting a different departure node.</p>
-                        </div>
-                    </div>
-                )}
+                    )}
+                </div>
             </main>
-
             <BottomNav />
         </div>
     );
 }
 
-function TripManifestCard({ trip }: { trip: Trip }) {
+function TripCard({ trip }: { trip: Trip }) {
     const dateVal = trip.departureAt?.toDate ? trip.departureAt.toDate() : new Date();
-    const isVip = trip.busClass === 'vip';
-    const occupancyPercent = (trip.occupancy / trip.totalSeats) * 100;
+    const percent = (trip.occupancy / trip.totalSeats) * 100;
 
     return (
-        <Link href={`/bus/${trip.id}/book`} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] p-6 shadow-sm hover:shadow-xl active:scale-[0.98] overflow-hidden">
+        <Link href={`/bus/${trip.id}/book`} className="group block relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] p-6 shadow-sm hover:shadow-xl active:scale-[0.98] overflow-hidden">
             <div className="flex justify-between items-start mb-6">
                 <div className="flex items-center gap-4">
-                    <div className={cn(
-                        "size-12 rounded-2xl flex items-center justify-center transition-all duration-500 shadow-sm",
-                        isVip ? "bg-amber-500/10 text-amber-600" : "bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white"
-                    )}>
+                    <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
                         <Bus size={24} />
                     </div>
                     <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-3">
                             <span className="text-lg font-black uppercase tracking-tighter truncate">{trip.origin.split(' ')[0]}</span>
-                            <ArrowRightLeft className="size-3 text-muted-foreground opacity-40 shrink-0" />
+                            <ArrowRightLeft className="size-4 text-muted-foreground opacity-40 shrink-0" />
                             <span className="text-lg font-black uppercase tracking-tighter text-primary truncate">{trip.destination.split(' ')[0]}</span>
                         </div>
-                        <div className="flex items-center gap-2 mt-1">
-                            <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">{format(dateVal, 'MMM dd')} • {format(dateVal, 'p')}</span>
-                            {isVip && <Badge className="h-4 px-1.5 bg-amber-500 text-white border-none text-[8px] font-black uppercase shadow-sm">VIP Tier</Badge>}
-                        </div>
+                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
+                            {format(dateVal, 'MMM dd')} • {format(dateVal, 'p')}
+                        </p>
                     </div>
                 </div>
                 <div className="text-right">
-                    <p className="text-xl font-black tracking-tighter">₣{trip.price.toLocaleString()}</p>
+                    <p className="text-xl font-black tracking-tighter text-foreground">₣{trip.price.toLocaleString()}</p>
                     <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">Per Seat</p>
                 </div>
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-border/10 gap-4">
+            <div className="flex items-center justify-between pt-4 border-t border-border/10">
                 <div className="flex items-center gap-3">
                     <AgencyBadge agencyId={trip.agencyId} />
-                    <div className="flex items-center gap-1 text-[9px] font-black text-muted-foreground uppercase tracking-tighter opacity-60">
-                        <Zap size={10} className="text-primary" />
-                        #{trip.busNumber || 'TBD'}
-                    </div>
+                    <span className="text-[9px] font-black text-muted-foreground uppercase tracking-tighter opacity-40">#{trip.busNumber || 'TBD'}</span>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                    <div className="flex flex-col items-end mr-2">
-                        <span className="text-[8px] font-black text-muted-foreground uppercase opacity-40">{trip.totalSeats - trip.occupancy} Left</span>
-                        <div className="w-16 h-1 bg-secondary rounded-full mt-1 overflow-hidden">
-                            <div 
-                                className={cn("h-full transition-all duration-1000", occupancyPercent > 80 ? "bg-primary" : "bg-green-500")} 
-                                style={{ width: `${occupancyPercent}%` }}
-                            ></div>
-                        </div>
+                <div className="flex flex-col items-end">
+                    <span className="text-[8px] font-black text-muted-foreground uppercase mb-1 opacity-40">{trip.totalSeats - trip.occupancy} Seats Left</span>
+                    <div className="w-20 h-1 bg-secondary rounded-full overflow-hidden">
+                        <div className={cn("h-full transition-all duration-1000", percent > 80 ? "bg-orange-500" : "bg-primary")} style={{ width: `${percent}%` }}></div>
                     </div>
-                    <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:text-primary group-hover:translate-x-1 transition-all" />
                 </div>
             </div>
-            
             <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
         </Link>
     );
