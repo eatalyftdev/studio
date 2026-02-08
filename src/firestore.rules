@@ -51,9 +51,11 @@ service cloud.firestore {
 
     /* =====================================================
        🌍 PUBLIC DISCOVERY & SYSTEM NODES
-       These must be accessible before authentication.
+       These must be accessible before authentication to avoid 
+       race conditions during app initialization.
     ===================================================== */
     
+    // Core App Config (Public)
     match /system/settings/maintenance/main {
       allow get: if true;
     }
@@ -62,6 +64,7 @@ service cloud.firestore {
       allow get: if true;
     }
 
+    // Discovery Registries (Public)
     match /promo_codes/{promoId} {
       allow read: if true;
     }
@@ -80,10 +83,6 @@ service cloud.firestore {
 
     match /faqs/{faqId} {
       allow read: if true;
-    }
-
-    match /restaurants/{restaurantId} {
-      allow get: if true;
     }
 
     match /vendors/{vendorId} {
