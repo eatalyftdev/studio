@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -24,7 +25,8 @@ import {
     Truck,
     MoreVertical,
     Megaphone,
-    LogOut
+    LogOut,
+    Zap
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -85,22 +87,59 @@ export default function AgencyDashboard() {
 
     const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
 
-    const tripsQuery = useMemoFirebase(() => {
+    // Fetch upcoming trips for the list
+    const upcomingTripsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(
             collection(firestore, 'trips'),
             where('agencyId', '==', user.uid),
+            where('status', 'in', ['scheduled', 'boarding']),
             orderBy('departureAt', 'asc'),
             limit(10)
         );
     }, [user, firestore]);
 
-    const { data: liveTrips, isLoading: isTripsLoading } = useCollection<BusTrip>(tripsQuery);
+    // Fetch all trips for overall analytics calculations
+    const allTripsQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(
+            collection(firestore, 'trips'),
+            where('agencyId', '==', user.uid)
+        );
+    }, [user, firestore]);
 
-    const totalFleet = useMemo(() => {
-        if (!agency?.fleet) return 0;
-        return (Number(agency.fleet.bus70) || 0) + (Number(agency.fleet.bus50) || 0) + (Number(agency.fleet.bus30) || 0);
-    }, [agency]);
+    const { data: liveTrips, isLoading: isTripsLoading } = useCollection<BusTrip>(upcomingTripsQuery);
+    const { data: allTrips, isLoading: isAllTripsLoading } = useCollection<BusTrip>(allTripsQuery);
+
+    const { totalFleet, loadFactor, totalRevenue, totalPassengers } = useMemo(() => {
+        if (!agency?.fleet || !allTrips) return { totalFleet: 0, loadFactor: 0, totalRevenue: 0, totalPassengers: 0 };
+        
+        const fleetCount = (Number(agency.fleet.bus70) || 0) + (Number(agency.fleet.bus50) || 0) + (Number(agency.fleet.bus30) || 0);
+        
+        const validTrips = allTrips.filter(t => t.id !== '_init');
+        let totalOcc = 0;
+        let totalCap = 0;
+        let revenue = 0;
+        let passengers = 0;
+
+        validTrips.forEach(t => {
+            totalOcc += (t.occupancy || 0);
+            totalCap += (t.totalSeats || 1);
+            passengers += (t.occupancy || 0);
+            if (t.status === 'departed' || t.status === 'completed') {
+                revenue += (t.occupancy || 0) * (t.price || 0);
+            }
+        });
+
+        const avgOccupancy = totalCap > 0 ? (totalOcc / totalCap) * 100 : 0;
+
+        return { 
+            totalFleet: fleetCount, 
+            loadFactor: Math.round(avgOccupancy),
+            totalRevenue: revenue,
+            totalPassengers: passengers
+        };
+    }, [agency, allTrips]);
 
     const handlePingPassengers = async (tripId: string, type: 'boarding' | 'departure') => {
         setIsPinging(`${tripId}_${type}`);
@@ -125,7 +164,7 @@ export default function AgencyDashboard() {
         }
     };
 
-    if (isUserLoading || isAgencyLoading || isTripsLoading) return <LoadingSpinner />;
+    if (isUserLoading || isAgencyLoading || isTripsLoading || isAllTripsLoading) return <LoadingSpinner />;
 
     if (!agency) {
         return (
@@ -162,7 +201,7 @@ export default function AgencyDashboard() {
                         { icon: LayoutDashboard, label: 'Overview', active: true, href: '/agency/dashboard' },
                         { icon: Bus, label: 'Fleet Management', href: '/agency/fleet' },
                         { icon: Ticket, label: 'Ticket Ledger', href: '/admin/management/bus-tickets' },
-                        { icon: BarChart3, label: 'Analytics', href: '#' },
+                        { icon: BarChart3, label: 'Analytics Insights', href: '/agency/insights' },
                         { icon: Wallet, label: 'Settlement', href: '#' },
                         { icon: Activity, label: 'Agency Profile', href: '/agency/profile' },
                     ].map(item => (
@@ -228,15 +267,15 @@ export default function AgencyDashboard() {
                                 />
                             </Link>
                             <StatCard 
-                                title="Inventory Sold" 
-                                value="450/600" 
+                                title="Passenger Sync" 
+                                value={`${totalPassengers}`} 
                                 trend="+12.5%" 
                                 icon={Ticket} 
                                 color="text-blue-500"
                             />
                             <StatCard 
                                 title="Gross Settlement" 
-                                value="₣1.2M" 
+                                value={`₣${totalRevenue.toLocaleString()}`} 
                                 trend="+8.2%" 
                                 icon={Wallet} 
                                 color="text-emerald-500"
@@ -251,8 +290,10 @@ export default function AgencyDashboard() {
                                     <h3 className="text-xl font-black uppercase tracking-tighter">Upcoming Departures</h3>
                                     <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified Inter-City Missions</p>
                                 </div>
-                                <Button variant="link" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] group">
-                                    Full Log <ChevronRight className="size-3 ml-1 group-hover:translate-x-1 transition-transform" />
+                                <Button variant="link" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] group" asChild>
+                                    <Link href="/agency/insights">
+                                        Full Log <ChevronRight className="size-3 ml-1 group-hover:translate-x-1 transition-transform" />
+                                    </Link>
                                 </Button>
                             </div>
 
@@ -363,12 +404,12 @@ export default function AgencyDashboard() {
                                     <div className="size-12 rounded-2xl bg-white/20 flex items-center justify-center mb-6">
                                         <Activity size={24} />
                                     </div>
-                                    <h4 className="text-2xl font-black uppercase tracking-tighter">Operational <br/> Velocity</h4>
+                                    <h4 className="text-2xl font-black uppercase tracking-tighter">OPERATIONAL <br/> VELOCITY</h4>
                                     <p className="text-sm font-medium text-white/80 mt-2 leading-relaxed">
-                                        Your agency is performing 12% above the network average this week.
+                                        Your agency is performing at {loadFactor}% average occupancy this cycle.
                                     </p>
-                                    <Button variant="secondary" className="mt-8 w-full h-14 rounded-2xl bg-white text-primary font-black uppercase tracking-widest text-[10px] shadow-xl">
-                                        View Insights
+                                    <Button variant="secondary" className="mt-8 w-full h-14 rounded-2xl bg-white text-primary font-black uppercase tracking-widest text-[10px] shadow-xl" asChild>
+                                        <Link href="/agency/insights">View Insights</Link>
                                     </Button>
                                 </div>
                             </section>
@@ -414,10 +455,10 @@ export default function AgencyDashboard() {
                     <Bus size={20} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
                 </Link>
-                <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60">
+                <Link href="/agency/insights" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60 hover:opacity-100 transition-all">
                     <BarChart3 size={20} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Audit</span>
-                </div>
+                </Link>
                 <Link href="/agency/profile" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60 hover:opacity-100 transition-opacity">
                     <Settings size={20} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
