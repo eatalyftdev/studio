@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy, limit, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -21,7 +21,10 @@ import {
     Users,
     TrendingUp,
     Activity,
-    Truck
+    Truck,
+    MoreVertical,
+    Megaphone,
+    LogOut
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -29,6 +32,9 @@ import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { format } from 'date-fns';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useToast } from '@/hooks/use-toast';
+import { sendBusTripNotification } from '@/ai/flows/bus-notification-flow';
 
 type AgencyProfile = {
     id: string;
@@ -47,6 +53,7 @@ type BusTrip = {
     totalSeats: number;
     status: string;
     departureAt: any;
+    busNumber?: string;
     vehicleDetails?: { plate: string };
 };
 
@@ -68,6 +75,8 @@ const StatCard = ({ title, value, trend, icon: Icon, color }: { title: string, v
 export default function AgencyDashboard() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
+    const { toast } = useToast();
+    const [isPinging, setIsPinging] = useState<string | null>(null);
 
     const agencyRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -76,7 +85,6 @@ export default function AgencyDashboard() {
 
     const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
 
-    // Fetch Live Agency Trips
     const tripsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(
@@ -93,6 +101,29 @@ export default function AgencyDashboard() {
         if (!agency?.fleet) return 0;
         return (Number(agency.fleet.bus70) || 0) + (Number(agency.fleet.bus50) || 0) + (Number(agency.fleet.bus30) || 0);
     }, [agency]);
+
+    const handlePingPassengers = async (tripId: string, type: 'boarding' | 'departure') => {
+        setIsPinging(`${tripId}_${type}`);
+        try {
+            const result = await sendBusTripNotification({ tripId, type });
+            if (result.success) {
+                toast({
+                    title: "Protocol Synced",
+                    description: `Dispatched ${type} alerts to ${result.notifiedCount} passengers.`,
+                });
+            } else {
+                throw new Error("Cluster communication failure.");
+            }
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: "Ping Failed",
+                description: error.message
+            });
+        } finally {
+            setIsPinging(null);
+        }
+    };
 
     if (isUserLoading || isAgencyLoading || isTripsLoading) return <LoadingSpinner />;
 
@@ -130,7 +161,7 @@ export default function AgencyDashboard() {
                     {[
                         { icon: LayoutDashboard, label: 'Overview', active: true, href: '/agency/dashboard' },
                         { icon: Bus, label: 'Fleet Management', href: '/agency/fleet' },
-                        { icon: Ticket, label: 'Ticket Ledger', href: '#' },
+                        { icon: Ticket, label: 'Ticket Ledger', href: '/admin/management/bus-tickets' },
                         { icon: BarChart3, label: 'Analytics', href: '#' },
                         { icon: Wallet, label: 'Settlement', href: '#' },
                         { icon: Activity, label: 'Agency Profile', href: '/agency/profile' },
@@ -229,7 +260,7 @@ export default function AgencyDashboard() {
                                 {trips.length > 0 ? trips.map(trip => {
                                     const percent = (trip.occupancy / trip.totalSeats) * 100;
                                     const isHigh = percent > 80;
-                                    const departureDate = trip.departureAt?.toDate ? trip.departureAt.toDate() : new Date();
+                                    const departureAt = trip.departureAt?.toDate ? trip.departureAt.toDate() : new Date();
                                     
                                     return (
                                         <div key={trip.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] p-6 shadow-sm hover:shadow-xl active:scale-[0.99] overflow-hidden">
@@ -245,12 +276,50 @@ export default function AgencyDashboard() {
                                                             <span className="text-lg font-black uppercase tracking-tighter">{trip.destination.split(' ')[0]}</span>
                                                         </div>
                                                         <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
-                                                            Plate: <span className="font-mono text-foreground">{trip.vehicleDetails?.plate || 'TBD'}</span> • Inter-City Exp.
+                                                            Bus: <span className="font-mono text-foreground">{trip.busNumber || 'TBD'}</span> • {trip.vehicleDetails?.plate || 'TBD'}
                                                         </p>
                                                     </div>
                                                 </div>
-                                                <div className="bg-primary/10 text-primary px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border border-primary/10">
-                                                    {format(departureAt, 'p')}
+                                                <div className="flex items-center gap-3">
+                                                    <div className="bg-primary/10 text-primary px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border border-primary/10">
+                                                        {format(departureAt, 'p')}
+                                                    </div>
+                                                    
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <Button variant="ghost" size="icon" className="rounded-xl bg-secondary/50">
+                                                                <MoreVertical size={18} />
+                                                            </Button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2">
+                                                            <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest px-3 py-2 text-muted-foreground">Mission Control</DropdownMenuLabel>
+                                                            <DropdownMenuItem 
+                                                                onSelect={() => handlePingPassengers(trip.id, 'boarding')}
+                                                                className="rounded-xl py-3 gap-3 font-bold text-xs uppercase cursor-pointer"
+                                                                disabled={!!isPinging}
+                                                            >
+                                                                <div className="size-8 rounded-lg bg-orange-500/10 text-orange-500 flex items-center justify-center">
+                                                                    <Megaphone size={14} />
+                                                                </div>
+                                                                {isPinging === `${trip.id}_boarding` ? 'Pinging...' : 'Start Boarding (Ping)'}
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem 
+                                                                onSelect={() => handlePingPassengers(trip.id, 'departure')}
+                                                                className="rounded-xl py-3 gap-3 font-black text-xs uppercase cursor-pointer text-primary"
+                                                                disabled={!!isPinging}
+                                                            >
+                                                                <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                                                                    <Activity size={14} />
+                                                                </div>
+                                                                {isPinging === `${trip.id}_departure` ? 'Syncing...' : 'Depart Now (Ping)'}
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuSeparator className="my-2" />
+                                                            <DropdownMenuItem className="rounded-xl py-3 gap-3 font-bold text-xs uppercase cursor-pointer opacity-60">
+                                                                <Settings size={14} />
+                                                                Edit Mission
+                                                            </DropdownMenuItem>
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
                                                 </div>
                                             </div>
 
