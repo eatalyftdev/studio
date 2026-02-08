@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -18,7 +19,8 @@ import {
     Building2,
     History,
     Sparkles,
-    ArrowRight
+    ArrowRight,
+    Map
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -72,7 +74,7 @@ const AgencyBadge = ({ agencyId }: { agencyId: string }) => {
         getDoc(doc(firestore, 'agencies', agencyId)).then(snap => {
             if (snap.exists()) setName(snap.data().name);
             else setName('Carrier Partner');
-        });
+        }).catch(() => setName('Carrier Partner'));
     }, [firestore, agencyId]);
 
     return (
@@ -91,7 +93,7 @@ export default function BusDiscoveryPage() {
     const firestore = useFirestore();
     const { location } = useGeolocation();
     const [searchQuery, setSearchQuery] = useState('');
-    const [selectedHub, setSelectedHub] = useState('Detecting Hub...');
+    const [selectedHub, setSelectedHub] = useState('Douala (Littoral)');
     const [isDetecting, setIsDetecting] = useState(true);
 
     const tripsQuery = useMemoFirebase(() => {
@@ -116,19 +118,16 @@ export default function BusDiscoveryPage() {
                 if (status === 'OK' && results && results[0]) {
                     const cityComp = results[0].address_components.find(c => c.types.includes('locality'));
                     if (cityComp) {
-                        const hub = MAJOR_HUBS.find(h => h.toLowerCase().includes(cityComp.long_name.toLowerCase())) || cityComp.long_name;
-                        setSelectedHub(hub);
-                    } else {
-                        setSelectedHub('Douala (Littoral)');
+                        const hub = MAJOR_HUBS.find(h => h.toLowerCase().includes(cityComp.long_name.toLowerCase()));
+                        if (hub) setSelectedHub(hub);
                     }
                 }
                 setIsDetecting(false);
             });
-        } else {
-            const timer = setTimeout(() => { if (isDetecting) { setSelectedHub('Douala (Littoral)'); setIsDetecting(false); } }, 3000);
-            return () => clearTimeout(timer);
+        } else if (!isUserLoading) {
+            setIsDetecting(false);
         }
-    }, [location, isDetecting]);
+    }, [location, isUserLoading]);
 
     const displayTrips = useMemo(() => {
         if (!rawTrips) return [];
@@ -193,7 +192,7 @@ export default function BusDiscoveryPage() {
                 </div>
 
                 <div className="relative group">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={18} />
+                    <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary" size={18} />
                     <Input 
                         className="h-14 pl-12 pr-12 rounded-2xl bg-secondary/50 border-none shadow-inner font-black uppercase tracking-widest text-[10px]" 
                         placeholder="Search Corridors or Bus IDs..."
@@ -201,13 +200,14 @@ export default function BusDiscoveryPage() {
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
                     {searchQuery && (
-                        <button onClick={() => setSearchQuery('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground"><X size={16}/></button>
+                        <button onClick={() => setSearchQuery('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                            <X size={16}/>
+                        </button>
                     )}
                 </div>
             </header>
 
             <main className="flex-1 p-6 space-y-6 overflow-y-auto no-scrollbar">
-                {/* Rewards Anchor */}
                 <Link href="/profile/wallet" className="block p-6 rounded-[2rem] bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-xl shadow-amber-500/20 relative overflow-hidden group active:scale-[0.98] transition-all">
                     <div className="absolute -right-4 -top-4 opacity-20 group-hover:scale-110 transition-transform duration-700">
                         <Sparkles size={100} />
@@ -249,8 +249,8 @@ export default function BusDiscoveryPage() {
 }
 
 function TripCard({ trip }: { trip: Trip }) {
-    const dateVal = trip.departureAt?.toDate ? trip.departureAt.toDate() : new Date();
-    const percent = (trip.occupancy / trip.totalSeats) * 100;
+    const dateVal = trip.departureAt?.toDate ? trip.departureAt.toDate() : (trip.departureAt?.seconds ? new Date(trip.departureAt.seconds * 1000) : new Date());
+    const percent = (trip.occupancy / (trip.totalSeats || 75)) * 100;
 
     return (
         <Link href={`/bus/${trip.id}/book`} className="group block relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] p-6 shadow-sm hover:shadow-xl active:scale-[0.98] overflow-hidden">
@@ -282,7 +282,7 @@ function TripCard({ trip }: { trip: Trip }) {
                     <span className="text-[9px] font-black text-muted-foreground uppercase tracking-tighter opacity-40">#{trip.busNumber || 'TBD'}</span>
                 </div>
                 <div className="flex flex-col items-end">
-                    <span className="text-[8px] font-black text-muted-foreground uppercase mb-1 opacity-40">{trip.totalSeats - trip.occupancy} Seats Left</span>
+                    <span className="text-[8px] font-black text-muted-foreground uppercase mb-1 opacity-40">{(trip.totalSeats || 75) - trip.occupancy} Seats Left</span>
                     <div className="w-20 h-1 bg-secondary rounded-full overflow-hidden">
                         <div className={cn("h-full transition-all duration-1000", percent > 80 ? "bg-orange-500" : "bg-primary")} style={{ width: `${percent}%` }}></div>
                     </div>

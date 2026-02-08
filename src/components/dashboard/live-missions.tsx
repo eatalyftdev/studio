@@ -44,10 +44,18 @@ export function LiveMissions() {
         if (!trips) return [];
         const filtered = trips.filter(t => t.id !== '_init');
         
-        // If we have a location, we could do more complex matching, but for MVP 
-        // we'll just show the upcoming departures from the root directory.
+        // If we have a location, we could prioritize local hub departures
+        if (location) {
+            return [...filtered].sort((a, b) => {
+                const aInHub = a.origin.toLowerCase().includes('douala') || a.origin.toLowerCase().includes('yaounde');
+                const bInHub = b.origin.toLowerCase().includes('douala') || b.origin.toLowerCase().includes('yaounde');
+                if (aInHub && !bInHub) return -1;
+                if (!aInHub && bInHub) return 1;
+                return 0;
+            });
+        }
         return filtered;
-    }, [trips]);
+    }, [trips, location]);
 
     if (isLoading || prioritizedTrips.length === 0) return null;
 
@@ -66,7 +74,7 @@ export function LiveMissions() {
             <Carousel opts={{ align: "start", dragFree: true }} className="w-full">
                 <CarouselContent className="-ml-4">
                     {prioritizedTrips.map((trip) => {
-                        const departureAt = trip.departureAt?.toDate ? trip.departureAt.toDate() : new Date();
+                        const dateVal = trip.departureAt?.toDate ? trip.departureAt.toDate() : (trip.departureAt?.seconds ? new Date(trip.departureAt.seconds * 1000) : new Date());
                         const percent = (trip.occupancy / (trip.totalSeats || 1)) * 100;
 
                         return (
@@ -84,7 +92,7 @@ export function LiveMissions() {
                                                     <span className="text-lg font-black uppercase tracking-tighter text-primary truncate">{trip.destination.split(' ')[0]}</span>
                                                 </div>
                                                 <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1">
-                                                    {format(departureAt, 'MMM dd • p')}
+                                                    {format(dateVal, 'MMM dd • p')}
                                                 </p>
                                             </div>
                                         </div>
@@ -96,7 +104,7 @@ export function LiveMissions() {
                                         </div>
                                         <div className="flex flex-col items-end">
                                             <div className="flex items-center gap-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground mb-1">
-                                                <Users size={10} /> {trip.totalSeats - trip.occupancy} Left
+                                                <Users size={10} /> {(trip.totalSeats || 75) - trip.occupancy} Left
                                             </div>
                                             <div className="w-20 h-1 bg-secondary rounded-full overflow-hidden">
                                                 <div className={cn("h-full transition-all duration-1000", percent > 80 ? "bg-orange-500" : "bg-primary")} style={{ width: `${percent}%` }}></div>
