@@ -184,53 +184,79 @@ export default function ScheduleTripPage() {
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} id="trip-form" className="space-y-10">
                             <section className="space-y-4">
-                                <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Route & Schedule</h2>
-                                <div className="bg-card rounded-[2rem] p-8 shadow-sm border border-border/50 space-y-8 relative overflow-hidden">
-                                    <div className="absolute left-12 top-[5.5rem] bottom-12 w-0.5 border-l-2 border-dashed border-primary/20 z-0"></div>
+                                <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Route Intelligence</h2>
+                                <div className="bg-card rounded-[2.5rem] p-8 shadow-2xl border border-border/50 space-y-10 relative overflow-hidden group">
+                                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
                                     
-                                    <div className="flex items-start gap-6 relative z-10">
-                                        <div className="mt-6 text-primary shrink-0">
-                                            <CircleDot size={24} className="animate-pulse" />
+                                    {/* Visual Connector */}
+                                    <div className="absolute left-[3.25rem] top-24 bottom-32 w-px border-l-2 border-dashed border-border/50 z-0"></div>
+                                    
+                                    {/* Origin Node */}
+                                    <div className="flex items-center gap-6 relative z-10">
+                                        <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-lg border border-primary/20 shrink-0">
+                                            <CircleDot size={22} className="animate-pulse" />
                                         </div>
                                         <div className="flex-1">
-                                            <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1 block">Origin Terminal</Label>
-                                            <select className="w-full bg-secondary/50 border-none rounded-2xl h-14 px-5 font-bold text-base focus:ring-1 focus:ring-primary outline-none appearance-none cursor-pointer shadow-inner" {...form.register('origin')}>
-                                                <option>Douala (Littoral)</option>
-                                                <option>Yaoundé (Centre)</option>
-                                                <option>Bafoussam (West)</option>
-                                                <option>Kribi (South)</option>
-                                            </select>
+                                            <Label className="text-[9px] font-black text-primary uppercase tracking-[0.3em] mb-2 block ml-1">Departure Terminal</Label>
+                                            <div className="relative group/select">
+                                                <select 
+                                                    className="w-full bg-secondary/30 border border-transparent focus:border-primary/30 rounded-2xl h-14 px-5 font-black text-sm uppercase tracking-widest outline-none appearance-none cursor-pointer shadow-inner transition-all hover:bg-secondary/50"
+                                                    {...form.register('origin')}
+                                                >
+                                                    <option>Douala (Littoral)</option>
+                                                    <option>Yaoundé (Centre)</option>
+                                                    <option>Bafoussam (West)</option>
+                                                    <option>Kribi (South)</option>
+                                                </select>
+                                                <ChevronRight className="absolute right-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground rotate-90 pointer-events-none" />
+                                            </div>
                                         </div>
                                     </div>
 
-                                    <div className="flex items-start gap-6 relative z-10">
-                                        <div className="mt-6 text-primary shrink-0">
-                                            <MapPin size={24} />
+                                    {/* Destination Node */}
+                                    <div className="flex items-center gap-6 relative z-10">
+                                        <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-foreground border border-border/50 shrink-0 shadow-sm transition-transform group-hover:scale-105">
+                                            <MapPin size={22} />
                                         </div>
                                         <div className="flex-1">
-                                            <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1 block">Destination Hub</Label>
-                                            <select className="w-full bg-secondary/50 border-none rounded-2xl h-14 px-5 font-bold text-base focus:ring-1 focus:ring-primary outline-none appearance-none cursor-pointer shadow-inner" {...form.register('destination')}>
-                                                <option>Yaoundé (Centre)</option>
-                                                <option>Douala (Littoral)</option>
-                                                <option>Bafoussam (West)</option>
-                                                <option>Kribi (South)</option>
-                                            </select>
+                                            <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.3em] mb-2 block ml-1">Target Corridor</Label>
+                                            <div className="relative group/select">
+                                                <select 
+                                                    className="w-full bg-secondary/30 border border-transparent focus:border-primary/30 rounded-2xl h-14 px-5 font-black text-sm uppercase tracking-widest outline-none appearance-none cursor-pointer shadow-inner transition-all hover:bg-secondary/50"
+                                                    {...form.register('destination')}
+                                                >
+                                                    <option>Yaoundé (Centre)</option>
+                                                    <option>Douala (Littoral)</option>
+                                                    <option>Bafoussam (West)</option>
+                                                    <option>Kribi (South)</option>
+                                                </select>
+                                                <ChevronRight className="absolute right-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground rotate-90 pointer-events-none" />
+                                            </div>
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-2 gap-4 pt-4 border-t border-border/10">
+                                    {/* Schedule Sync */}
+                                    <div className="grid grid-cols-2 gap-4 pt-8 border-t border-border/10">
                                         <div className="space-y-2">
-                                            <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest ml-1">Departure Date</Label>
-                                            <div className="flex items-center gap-3 bg-secondary/30 h-14 px-4 rounded-xl shadow-inner">
+                                            <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.3em] ml-1">Launch Date</Label>
+                                            <div className="flex items-center gap-3 bg-secondary/30 border border-transparent focus-within:border-primary/20 h-14 px-4 rounded-2xl shadow-inner transition-all">
                                                 <CalendarIcon className="text-primary size-5" />
-                                                <input className="bg-transparent border-none p-0 focus:ring-0 text-sm font-black uppercase w-full outline-none" type="date" {...form.register('departureDate')} />
+                                                <input 
+                                                    className="bg-transparent border-none p-0 focus:ring-0 text-xs font-black uppercase w-full outline-none" 
+                                                    type="date" 
+                                                    {...form.register('departureDate')} 
+                                                />
                                             </div>
                                         </div>
                                         <div className="space-y-2">
-                                            <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Launch Time</Label>
-                                            <div className="flex items-center gap-3 bg-secondary/30 h-14 px-4 rounded-xl shadow-inner">
+                                            <Label className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Dispatch Time</Label>
+                                            <div className="flex items-center gap-3 bg-secondary/30 border border-transparent focus-within:border-primary/20 h-14 px-4 rounded-2xl shadow-inner transition-all">
                                                 <Clock className="text-primary size-5" />
-                                                <input className="bg-transparent border-none p-0 focus:ring-0 text-sm font-black w-full outline-none" type="time" {...form.register('departureTime')} />
+                                                <input 
+                                                    className="bg-transparent border-none p-0 focus:ring-0 text-xs font-black w-full outline-none" 
+                                                    type="time" 
+                                                    {...form.register('departureTime')} 
+                                                />
                                             </div>
                                         </div>
                                     </div>
