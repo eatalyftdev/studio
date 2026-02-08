@@ -23,7 +23,9 @@ import {
     Star,
     LayoutGrid,
     ChevronRight,
-    Armchair
+    Armchair,
+    Activity,
+    ArrowRight
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,6 +35,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import SeatMap from '@/components/bus/seat-map';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 
 const tripSchema = z.object({
   origin: z.string().min(1, "Origin is required"),
@@ -292,7 +295,7 @@ export default function ScheduleTripPage() {
                             <div className="bg-white dark:bg-[#230f0f] rounded-3xl p-8 shadow-sm border border-gray-100 dark:border-gray-800">
                                 <div className="flex items-center justify-between">
                                     <div className="flex flex-col">
-                                        <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1 mb-2">Standard Fare (₣)</Label>
+                                        <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1 mb-2 block">Standard Fare (₣)</Label>
                                         <div className="flex items-center gap-3">
                                             <span className="text-3xl font-black text-primary">₣</span>
                                             <input 
