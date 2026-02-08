@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Download, Share, Bus, QrCode, Info, CheckCircle2, Ticket } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -38,6 +38,22 @@ const getCityCode = (city: string) => {
 export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
     const { toast } = useToast();
     
+    // Construct a comprehensive payload for the agency manager's scanner
+    const qrPayload = useMemo(() => {
+        const payload = {
+            v: '1.0', // Protocol version
+            id: data.id,
+            p: data.customer.name,
+            f: data.from,
+            t: data.to,
+            s: data.seatNumber || 'TBD',
+            b: data.busNumber || 'TBD',
+            c: data.busClass || 'classic',
+            ts: data.date.getTime()
+        };
+        return JSON.stringify(payload);
+    }, [data]);
+
     const handleShare = async () => {
         const shareUrl = window.location.href;
         try {
@@ -81,17 +97,20 @@ export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
 
             <main className="flex-1 px-6 py-4">
                 <div className="bg-card rounded-[2.5rem] shadow-2xl overflow-hidden ticket-shape relative border border-border/50">
-                    {/* QR Code Node */}
+                    {/* QR Code Node - Structured for Agency Verification */}
                     <div className="p-10 flex flex-col items-center justify-center bg-white dark:bg-[#2d1b1b]">
                         <div className="w-52 h-52 bg-white p-3 rounded-3xl shadow-inner border border-slate-100 mb-6 relative group">
                             <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity rounded-3xl"></div>
                             <img 
                                 alt="Boarding Manifest QR" 
                                 className="w-full h-full object-contain mix-blend-multiply dark:mix-blend-normal" 
-                                src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(data.id)}&color=ec1313&bgcolor=ffffff`}
+                                src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(qrPayload)}&color=ec1313&bgcolor=ffffff`}
                             />
                         </div>
-                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] opacity-60">Scan at Terminal Hub</p>
+                        <div className="text-center space-y-1">
+                            <p className="text-[10px] font-black text-primary uppercase tracking-[0.4em]">Eatalyft Verified</p>
+                            <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Scan at Terminal Gate</p>
+                        </div>
                     </div>
 
                     {/* Perforation Node */}
