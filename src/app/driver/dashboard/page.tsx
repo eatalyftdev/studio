@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
+import { playNotificationSound } from '@/lib/sound';
 
 type DriverProfile = {
   id: string;
@@ -103,7 +104,9 @@ export default function DriverDashboardPage() {
     const listener = onChildAdded(pendingRidesRef, (snapshot) => {
       const newRide = { id: snapshot.key, ...snapshot.val() } as Ride;
       setAvailableRequests((prev) => [newRide, ...prev.filter(r => r.id !== newRide.id)]);
-      new Audio('/notification.mp3').play().catch(e => console.error("Audio play failed", e));
+      
+      // Trigger platform notification sound
+      playNotificationSound();
     });
 
     return () => {

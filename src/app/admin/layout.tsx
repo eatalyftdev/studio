@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -61,6 +60,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { useAdminActivities } from '@/hooks/use-admin-activities';
 import { formatDistanceToNow } from 'date-fns';
+import { playNotificationSound } from '@/lib/sound';
 
 const AdminSidebar = () => {
     const pathname = usePathname();
@@ -194,7 +194,6 @@ const AdminTopHeader = () => {
     const [theme, setTheme] = useState('light');
     const { activities, isLoading } = useAdminActivities(10);
     const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
-    const audioRef = useRef<HTMLAudioElement | null>(null);
 
     useEffect(() => {
         const storedTheme = localStorage.getItem('theme') || 'light';
@@ -207,10 +206,8 @@ const AdminTopHeader = () => {
         if (!isLoading && activities.length > 0) {
             const latestTimestamp = activities[0].timestamp.getTime();
             if (latestTimestamp > lastReadTimestamp) {
-                if (!audioRef.current) {
-                    audioRef.current = new Audio('/notification.mp3');
-                }
-                audioRef.current.play().catch(e => console.warn("Audio play blocked", e));
+                // Play global notification sound
+                playNotificationSound();
             }
         }
     }, [activities, isLoading, lastReadTimestamp]);

@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -16,6 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { playNotificationSound } from '@/lib/sound';
 
 type Order = {
   id: string;
@@ -149,7 +149,6 @@ export default function VendorOrdersPage() {
     const firebaseApp = useFirebaseApp();
     const router = useRouter();
     const { toast } = useToast();
-    const audioRef = useRef<HTMLAudioElement | null>(null);
     const [isMuted, setIsMuted] = useState(false);
 
     const ordersQuery = useMemoFirebase(() => {
@@ -166,10 +165,7 @@ export default function VendorOrdersPage() {
     useEffect(() => {
         if (pendingOrdersCount > 0 && !isMuted) {
             const playSound = () => {
-                if (!audioRef.current) {
-                    audioRef.current = new Audio('/notification.mp3');
-                }
-                audioRef.current.play().catch(e => console.warn("Auto-play blocked", e));
+                playNotificationSound();
             };
 
             playSound();
@@ -188,9 +184,11 @@ export default function VendorOrdersPage() {
             const newOrder = snapshot.val();
             toast({
                 title: "🔔 NEW ORDER RECEIVED!",
-                description: `New order from ${newOrder.customerName || 'Customer'} for ₣${newOrder.totalAmount}.`,
+                description: `New order from ${newOrder.customerName || 'Customer'} for ₣${newOrder.totalAmount?.toLocaleString()}.`,
                 variant: "default",
             });
+            // Play sound immediately on arrival
+            playNotificationSound();
         });
 
         return () => off(pendingOrdersRef, 'child_added', listener);

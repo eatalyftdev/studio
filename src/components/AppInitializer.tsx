@@ -8,6 +8,7 @@ import { useAdmin } from '@/hooks/use-admin';
 import MaintenancePage from '@/app/maintenance/page';
 import LoadingSpinner from '@/components/loading-spinner';
 import InstallPrompt from '@/components/InstallPrompt';
+import { useNotifications } from '@/hooks/use-notifications';
 
 function PwaRedirect() {
   const { user, isUserLoading } = useUser();
@@ -43,7 +44,7 @@ function PwaRedirect() {
             const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
             if (userDocSnap.exists()) {
                 const role = userDocSnap.data().role;
-                if (role === 'agency_manager') {
+                if (role === 'agency_manager' || role === 'sub_agent') {
                     router.replace('/agency/dashboard');
                     return;
                 }
@@ -73,6 +74,9 @@ export default function AppInitializer({ children }: { children: React.ReactNode
   const firestore = useFirestore();
   const { isAdmin } = useAdmin();
   const [themeLoaded, setThemeLoaded] = useState(false);
+  
+  // Global foreground notification listener
+  useNotifications();
   
   const settingsRef = useMemoFirebase(() => {
     if (!firestore) return null;

@@ -11,12 +11,12 @@ import { getDatabase, ref, onChildAdded, off, remove, set } from 'firebase/datab
 import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
-import { sendRideAcceptedNotification } from '@/ai/flows/ride-status-flow';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { serverTimestamp } from 'firebase/firestore';
+import { playNotificationSound } from '@/lib/sound';
 
 const agentPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 
@@ -92,7 +92,8 @@ export default function AgentDashboardPage() {
       const newParcel = { id: snapshot.key, ...snapshot.val() } as DeliveryRequest;
       setAvailableRequests(prev => [newParcel, ...prev.filter(r => r.id !== newParcel.id)]);
       
-      new Audio('/notification.mp3').play().catch(e => console.error("Audio play failed", e));
+      // Trigger platform notification sound
+      playNotificationSound();
     });
 
     return () => {

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
@@ -21,6 +20,7 @@ import { format } from 'date-fns';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { sendChatNotification } from '@/ai/flows/chat-flow';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
+import { playNotificationSound } from '@/lib/sound';
 
 
 type Message = {
@@ -75,6 +75,17 @@ export default function ChatPage() {
       setChatSession(chatData);
     }
   }, [chatData]);
+
+  // Handle incoming message sound
+  useEffect(() => {
+    if (!messages || messages.length === 0) return;
+    
+    const lastMessage = messages[messages.length - 1];
+    // If the last message is new and not from the current user, play the sound
+    if (lastMessage.senderId !== user?.uid && lastMessage.id !== '_init') {
+        playNotificationSound();
+    }
+  }, [messages?.length]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

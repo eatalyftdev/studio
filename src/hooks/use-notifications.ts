@@ -1,35 +1,51 @@
 'use client';
+
 import { useEffect } from 'react';
-import { getMessaging, onMessage } from 'firebase/messaging';
+import { getMessaging, onMessage, isSupported } from 'firebase/messaging';
 import { useFirebaseApp } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
+import { playNotificationSound } from '@/lib/sound';
 
+/**
+ * Hook to listen for FCM foreground messages and trigger
+ * platform-wide auditory and visual alerts.
+ */
 export function useNotifications() {
   const app = useFirebaseApp();
   const { toast } = useToast();
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator && app) {
-      const messaging = getMessaging(app);
-      
-      const unsubscribe = onMessage(messaging, (payload) => {
-        console.log('Foreground message received.', payload);
+    const setupListener = async () => {
+        if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !app) return;
         
-        toast({
-          title: payload.notification?.title,
-          description: payload.notification?.body,
-        });
+        const supported = await isSupported();
+        if (!supported) return;
 
-        // Optional: Play a sound for foreground notifications
-        const notificationSound = new Audio('/notification.mp3');
-        notificationSound.play().catch(e => console.error("Audio play failed:", e));
-      });
+        try {
+            const messaging = getMessaging(app);
+            
+            const unsubscribe = onMessage(messaging, (payload) => {
+                console.log('FCM Foreground message received:', payload);
+                
+                toast({
+                    title: payload.notification?.title || 'Eatalyft Alert',
+                    description: payload.notification?.body || 'New update available.',
+                });
 
-      return () => {
-        unsubscribe(); // Unsubscribe from the onMessage event
-      };
-    }
+                // Trigger the unified platform sound
+                playNotificationSound();
+            });
+
+            return unsubscribe;
+        } catch (err) {
+            console.error('FCM: Failed to setup foreground listener:', err);
+        }
+    };
+
+    let unsubscribePromise = setupListener();
+
+    return () => {
+        unsubscribePromise.then(unsub => unsub?.());
+    };
   }, [app, toast]);
-
-  // This hook doesn't need to return anything, it just sets up a listener.
 }
