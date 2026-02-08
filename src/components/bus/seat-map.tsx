@@ -32,7 +32,7 @@ export default function SeatMap({
         if (type === 'driver') {
             return (
                 <div key={id} className="w-full aspect-square rounded-lg border-2 border-dashed border-border/50 bg-secondary/30 flex items-center justify-center opacity-40">
-                    <span className="text-[10px] font-black uppercase tracking-tighter">DR</span>
+                    <span className="text-[8px] font-black uppercase tracking-tighter">DR</span>
                 </div>
             );
         }
@@ -40,7 +40,7 @@ export default function SeatMap({
         if (type === 'door') {
             return (
                 <div key={id} className="w-full aspect-square rounded-lg border border-transparent bg-transparent flex items-center justify-center opacity-40">
-                    <span className="text-[10px] font-black text-muted-foreground/20 uppercase tracking-widest">DW</span>
+                    <span className="text-[8px] font-black text-muted-foreground/20 uppercase tracking-widest">DW</span>
                 </div>
             );
         }
@@ -80,21 +80,22 @@ export default function SeatMap({
 
     const renderClassicLayout = () => {
         const rows = [];
-        // Row 1: Header
+        
+        // Row 1: DR | DR | DR | Aisle | 2 | 3
         rows.push(
             <div key="r1" className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
-                {renderSeatNode('d1', 'DR', 'driver')}
-                {renderSeatNode('d2', 'DR', 'driver')}
-                {renderSeatNode('d3', 'DR', 'driver')}
+                {renderSeatNode('dr1', 'DR', 'driver')}
+                {renderSeatNode('dr2', 'DR', 'driver')}
+                {renderSeatNode('dr3', 'DR', 'driver')}
                 {renderSeatNode('a1', '', 'aisle')}
-                {renderSeatNode('1')}
                 {renderSeatNode('2')}
+                {renderSeatNode('3')}
             </div>
         );
 
-        let seatNum = 3;
-        // Rows 2-15 (14 rows * 5 seats = 70)
-        for (let r = 2; r <= 15; r++) {
+        // Row 2 & 3: 3 seats | Aisle | 2 seats
+        let seatNum = 4;
+        for (let r = 2; r <= 3; r++) {
             rows.push(
                 <div key={`r${r}`} className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
                     {renderSeatNode(String(seatNum++))}
@@ -107,17 +108,70 @@ export default function SeatMap({
             );
         }
 
-        // Row 16: Rear (3 seats + Driver fallback)
+        // Row 4: 14 | 15 | 16 | Aisle | DW | DW
         rows.push(
-            <div key="r16" className="grid grid-cols-6 gap-2 items-center">
-                {renderSeatNode('73')}
-                {renderSeatNode('74')}
-                {renderSeatNode('75')}
-                {renderSeatNode('dr1', 'DR', 'driver')}
-                {renderSeatNode('dr2', 'DR', 'driver')}
-                {renderSeatNode('dr3', 'DR', 'driver')}
+            <div key="r4" className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
+                {renderSeatNode(String(seatNum++))}
+                {renderSeatNode(String(seatNum++))}
+                {renderSeatNode(String(seatNum++))}
+                {renderSeatNode('a4', '', 'aisle')}
+                {renderSeatNode('dw1', 'DW', 'door')}
+                {renderSeatNode('dw2', 'DW', 'door')}
             </div>
         );
+
+        // Rows 5-13: 3 seats | Aisle | 2 seats
+        for (let r = 5; r <= 13; r++) {
+            rows.push(
+                <div key={`r${r}`} className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
+                    {renderSeatNode(String(seatNum++))}
+                    {renderSeatNode(String(seatNum++))}
+                    {renderSeatNode(String(seatNum++))}
+                    {renderSeatNode(`a${r}`, '', 'aisle')}
+                    {renderSeatNode(String(seatNum++))}
+                    {renderSeatNode(String(seatNum++))}
+                </div>
+            );
+        }
+
+        // Row 14: 62 | 63 | 64 | Aisle | DW | DW
+        rows.push(
+            <div key="r14" className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
+                {renderSeatNode(String(seatNum++))}
+                {renderSeatNode(String(seatNum++))}
+                {renderSeatNode(String(seatNum++))}
+                {renderSeatNode('a14', '', 'aisle')}
+                {renderSeatNode('dw3', 'DW', 'door')}
+                {renderSeatNode('dw4', 'DW', 'door')}
+            </div>
+        );
+
+        // Row 15 & 16: 3 seats | Aisle | 2 seats
+        for (let r = 15; r <= 16; r++) {
+            rows.push(
+                <div key={`r${r}`} className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
+                    {renderSeatNode(String(seatNum++))}
+                    {renderSeatNode(String(seatNum++))}
+                    {renderSeatNode(String(seatNum++))}
+                    {renderSeatNode(`a${r}`, '', 'aisle')}
+                    {renderSeatNode(String(seatNum++))}
+                    {renderSeatNode(String(seatNum++))}
+                </div>
+            );
+        }
+
+        // Row 17: Rear Bench (75-80)
+        rows.push(
+            <div key="r17" className="grid grid-cols-6 gap-2 items-center">
+                {renderSeatNode('75')}
+                {renderSeatNode('76')}
+                {renderSeatNode('77')}
+                {renderSeatNode('78')}
+                {renderSeatNode('79')}
+                {renderSeatNode('80')}
+            </div>
+        );
+
         return rows;
     };
 
@@ -138,17 +192,17 @@ export default function SeatMap({
         // Row 2
         rows.push(
             <div key="v2" className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
-                {renderSeatNode('1')}
                 {renderSeatNode('2')}
+                {renderSeatNode('3')}
                 {renderSeatNode('d4', 'DR', 'driver')}
                 {renderSeatNode('a2', '', 'aisle')}
-                {renderSeatNode('3')}
                 {renderSeatNode('4')}
+                {renderSeatNode('5')}
             </div>
         );
 
-        let seatNum = 5;
-        // Rows 3-8 (6 rows * 5 = 30)
+        let seatNum = 6;
+        // Rows 3-8
         for (let r = 3; r <= 8; r++) {
             rows.push(
                 <div key={`v${r}`} className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
@@ -174,7 +228,7 @@ export default function SeatMap({
             </div>
         );
 
-        // Rows 10-14 (5 rows * 5 = 25)
+        // Rows 10-14
         for (let r = 10; r <= 14; r++) {
             rows.push(
                 <div key={`v${r}`} className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
@@ -188,15 +242,15 @@ export default function SeatMap({
             );
         }
 
-        // Row 15: Rear (3 seats)
+        // Row 15: Rear Bench
         rows.push(
             <div key="v15" className="grid grid-cols-6 gap-2 items-center">
+                {renderSeatNode('60')}
+                {renderSeatNode('61')}
+                {renderSeatNode('62')}
                 {renderSeatNode('63')}
                 {renderSeatNode('64')}
                 {renderSeatNode('65')}
-                {renderSeatNode('dr_r1', 'DR', 'driver')}
-                {renderSeatNode('dr_r2', 'DR', 'driver')}
-                {renderSeatNode('dr_r3', 'DR', 'driver')}
             </div>
         );
 

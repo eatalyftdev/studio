@@ -75,18 +75,16 @@ export default function ScheduleTripPage() {
     
     const vehicles = useMemo(() => {
         const filtered = rawVehicles?.filter(v => v.id !== '_init') || [];
-        // Combined list of actual fleet + mission-critical placeholders
-        const base = [...filtered];
         
         const placeholders = [
-            { id: 'p75', firstName: 'Classic Hub 01', vehicleDetails: { model: '75-Seater Classic', licensePlate: 'TBD', type: 'classic', seater: 75 } },
+            { id: 'p80', firstName: 'Classic Hub 01', vehicleDetails: { model: '80-Seater High Deck', licensePlate: 'TBD', type: 'classic', seater: 80 } },
             { id: 'p65', firstName: 'VIP Hub 01', vehicleDetails: { model: '65-Seater VIP Luxury', licensePlate: 'TBD', type: 'vip', seater: 65 } },
             { id: 'p50', firstName: 'Liner Hub 01', vehicleDetails: { model: '50-Seater Business', licensePlate: 'TBD', type: 'classic', seater: 50 } },
             { id: 'p30', firstName: 'Shuttle Node 01', vehicleDetails: { model: '30-Seater Coaster', licensePlate: 'TBD', type: 'classic', seater: 30 } },
             { id: 'p18', firstName: 'Express Van 01', vehicleDetails: { model: '18-Seater Executive', licensePlate: 'TBD', type: 'vip', seater: 18 } }
         ];
 
-        return [...base, ...placeholders];
+        return [...filtered, ...placeholders];
     }, [rawVehicles]);
 
     const form = useForm<TripFormValues>({
@@ -97,7 +95,7 @@ export default function ScheduleTripPage() {
             departureDate: new Date().toISOString().split('T')[0],
             departureTime: '08:30',
             price: 8500,
-            totalSeats: 75,
+            totalSeats: 80,
             busNumber: '',
             busClass: 'classic'
         }
@@ -105,9 +103,8 @@ export default function ScheduleTripPage() {
 
     const handleVehicleSelect = (v: any) => {
         setSelectedVehicleId(v.id);
-        // Sync capacity and class but allow manual bus number override
         form.setValue('busClass', v.vehicleDetails.type || 'classic');
-        form.setValue('totalSeats', v.vehicleDetails.seater || (v.vehicleDetails.type === 'vip' ? 65 : 75));
+        form.setValue('totalSeats', v.vehicleDetails.seater || (v.vehicleDetails.type === 'vip' ? 65 : 80));
         if (v.vehicleDetails.licensePlate !== 'TBD') {
             form.setValue('busNumber', v.vehicleDetails.licensePlate);
         }
