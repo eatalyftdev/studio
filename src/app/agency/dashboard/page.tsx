@@ -125,20 +125,20 @@ export default function AgencyDashboard() {
 
                 <nav className="flex-1 space-y-2">
                     {[
-                        { icon: LayoutDashboard, label: 'Overview', active: true },
-                        { icon: Bus, label: 'Fleet Management' },
-                        { icon: Ticket, label: 'Ticket Ledger' },
-                        { icon: BarChart3, label: 'Analytics' },
-                        { icon: Wallet, label: 'Settlement' },
-                        { icon: Settings, label: 'System Config' },
+                        { icon: LayoutDashboard, label: 'Overview', active: true, href: '/agency/dashboard' },
+                        { icon: Bus, label: 'Fleet Management', href: '#' },
+                        { icon: Ticket, label: 'Ticket Ledger', href: '#' },
+                        { icon: BarChart3, label: 'Analytics', href: '#' },
+                        { icon: Wallet, label: 'Settlement', href: '#' },
+                        { icon: Activity, label: 'Agency Profile', href: '/agency/profile' },
                     ].map(item => (
-                        <button key={item.label} className={cn(
+                        <Link key={item.label} href={item.href} className={cn(
                             "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-bold uppercase tracking-widest text-[10px] transition-all",
                             item.active ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                         )}>
                             <item.icon size={16} />
                             {item.label}
-                        </button>
+                        </Link>
                     ))}
                 </nav>
 
@@ -154,13 +154,13 @@ export default function AgencyDashboard() {
                 {/* Header */}
                 <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <div className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 relative">
+                        <Link href="/agency/profile" className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 relative group active:scale-95 transition-transform">
                             <Avatar className="size-full rounded-xl">
                                 <AvatarImage src={user?.photoURL || ''} />
-                                <AvatarFallback className="font-black bg-secondary text-primary">A</AvatarFallback>
+                                <AvatarFallback className="font-black bg-secondary text-primary">{agency.name[0]}</AvatarFallback>
                             </Avatar>
                             {agency.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 size-4 border-2 border-background" />}
-                        </div>
+                        </Link>
                         <div>
                             <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Fleet Intelligence</span>
                             <h1 className="text-xl font-black uppercase tracking-tighter leading-none">{agency.name}</h1>
@@ -328,10 +328,10 @@ export default function AgencyDashboard() {
 
             {/* Mobile Bottom Navigation */}
             <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
-                <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-primary scale-110">
+                <Link href="/agency/dashboard" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-primary scale-110 transition-transform">
                     <LayoutDashboard size={20} className="stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8" />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
-                </div>
+                </Link>
                 <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60">
                     <Bus size={20} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
@@ -340,10 +340,10 @@ export default function AgencyDashboard() {
                     <BarChart3 size={20} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Audit</span>
                 </div>
-                <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60">
+                <Link href="/agency/profile" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60 hover:opacity-100 transition-opacity">
                     <Settings size={20} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
-                </div>
+                </Link>
             </nav>
         </div>
     );
