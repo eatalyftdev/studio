@@ -119,7 +119,7 @@ export default function AgencyDashboard() {
                 <nav className="flex-1 space-y-2">
                     {[
                         { icon: LayoutDashboard, label: 'Overview', active: true, href: '/agency/dashboard' },
-                        { icon: Bus, label: 'Fleet Management', href: '#' },
+                        { icon: Bus, label: 'Fleet Management', href: '/agency/fleet' },
                         { icon: Ticket, label: 'Ticket Ledger', href: '#' },
                         { icon: BarChart3, label: 'Analytics', href: '#' },
                         { icon: Wallet, label: 'Settlement', href: '#' },
@@ -177,13 +177,15 @@ export default function AgencyDashboard() {
                             <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary">Live Data</Badge>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                            <StatCard 
-                                title="Active Fleet" 
-                                value={`${totalFleet} Assets`} 
-                                trend="Stable" 
-                                icon={Truck} 
-                                color="text-primary"
-                            />
+                            <Link href="/agency/fleet" className="flex-1 flex">
+                                <StatCard 
+                                    title="Active Fleet" 
+                                    value={`${totalFleet} Assets`} 
+                                    trend="Stable" 
+                                    icon={Truck} 
+                                    color="text-primary"
+                                />
+                            </Link>
                             <StatCard 
                                 title="Inventory Sold" 
                                 value="450/600" 
@@ -322,10 +324,10 @@ export default function AgencyDashboard() {
                     <LayoutDashboard size={20} className="stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8" />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
                 </Link>
-                <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60">
+                <Link href="/agency/fleet" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60 hover:opacity-100 transition-all">
                     <Bus size={20} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
-                </div>
+                </Link>
                 <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60">
                     <BarChart3 size={20} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Audit</span>
