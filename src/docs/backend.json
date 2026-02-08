@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "User": {
@@ -14,6 +13,42 @@
         "fcmToken": { "type": "string" }
       },
       "required": ["id", "firstName", "lastName", "email"]
+    },
+    "Agency": {
+      "title": "Agency",
+      "description": "Represents a transport agency managing inter-city missions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phoneNumber": { "type": "string" },
+        "isVerified": { "type": "boolean" },
+        "headOffice": { "type": "string" },
+        "country": { "type": "string" },
+        "operatingCities": { "type": "array", "items": { "type": "string" } },
+        "officeHubs": { 
+          "type": "array", 
+          "items": { 
+            "type": "object",
+            "properties": {
+              "city": { "type": "string" },
+              "address": { "type": "string" },
+              "phoneNumber": { "type": "string" },
+              "managerName": { "type": "string" }
+            }
+          }
+        },
+        "fleet": {
+          "type": "object",
+          "properties": {
+            "bus70": { "type": "number" },
+            "bus50": { "type": "number" },
+            "bus30": { "type": "number" }
+          }
+        }
+      },
+      "required": ["id", "name", "email", "phoneNumber"]
     },
     "TravelDeal": {
       "title": "Travel Deal",
@@ -92,6 +127,10 @@
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/User" },
       "description": "Stores individual user profiles."
+    },
+    "/agencies/{agencyId}": {
+      "schema": { "$ref": "#/entities/Agency" },
+      "description": "Stores transport agency profiles and office nodes."
     },
     "/travel_deals/{dealId}": {
       "schema": { "$ref": "#/entities/TravelDeal" },

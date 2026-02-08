@@ -32,7 +32,8 @@ import {
     Minus,
     Save,
     Trash2,
-    LayoutDashboard
+    LayoutDashboard,
+    Navigation
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -48,10 +49,18 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 
+type OfficeHub = {
+    city: string;
+    address: string;
+    phoneNumber: string;
+    managerName: string;
+};
+
 type AgencyProfile = {
     id: string;
     name: string;
     operatingCities: string[];
+    officeHubs?: OfficeHub[];
     fleet: { bus70: number; bus50: number; bus30: number; };
     isVerified: boolean;
     headOffice: string;
@@ -164,6 +173,8 @@ export default function AgencyProfilePage() {
         if (!agency?.fleet) return 0;
         return (Number(agency.fleet.bus70) || 0) + (Number(agency.fleet.bus50) || 0) + (Number(agency.fleet.bus30) || 0);
     }, [agency]);
+
+    const hubsCount = agency?.officeHubs?.length || 0;
 
     if (isUserLoading || isAgencyLoading) return <LoadingSpinner />;
 
@@ -288,9 +299,9 @@ export default function AgencyProfilePage() {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <MenuNode icon={Info} label="Company Intelligence" sub="Audit legal and registration data" />
                                 <MenuNode icon={Bus} label="Fleet Inventory" sub={`${totalFleet} Total verified assets`} href="/agency/fleet" />
-                                <MenuNode icon={MapPin} label="Office Hubs" sub={`${agency.operatingCities.length} Operational cities`} />
+                                <MenuNode icon={MapPin} label="Office Hubs" sub={`${hubsCount} Operational cities`} href="/agency/hubs" />
                                 <MenuNode icon={Clock} label="Operational Hours" sub="Manage service availability" />
-                                <MenuNode icon={BarChart3} label="Audit Analytics" sub="Review growth and revenue streams" />
+                                <MenuNode icon={BarChart3} label="Audit Analytics" sub="Review growth and revenue streams" href="/agency/insights" />
                                 <MenuNode icon={Lock} label="Security Core" sub="Configure encrypted access" />
                             </div>
                         </section>
@@ -308,34 +319,6 @@ export default function AgencyProfilePage() {
                     </div>
                 </div>
             </main>
-
-            {/* Floating Action Button (Mobile Only) */}
-            <div className="lg:hidden fixed bottom-32 left-0 right-0 p-6 bg-gradient-to-t from-background via-background to-transparent z-40">
-                <Button className="w-full bg-primary hover:bg-red-600 text-white font-black h-16 rounded-2xl shadow-2xl shadow-primary/30 transition-all active:scale-[0.98] flex items-center justify-center gap-3 uppercase tracking-[0.2em] text-sm" onClick={() => setIsEditDialogOpen(true)}>
-                    <Edit size={20} />
-                    Refine Profile
-                </Button>
-            </div>
-
-            {/* Mobile Nav */}
-            <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
-                <Link href="/agency/dashboard" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60 hover:opacity-100 transition-all">
-                    <LayoutDashboard size={20} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
-                </Link>
-                <Link href="/agency/fleet" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60 hover:opacity-100 transition-all">
-                    <Bus size={20} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
-                </Link>
-                <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60">
-                    <BarChart3 size={20} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Audit</span>
-                </div>
-                <Link href="/agency/profile" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-primary scale-110 transition-transform">
-                    <Settings size={20} className="stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8" />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
-                </Link>
-            </nav>
 
             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
                 <DialogContent className="max-w-2xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
