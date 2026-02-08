@@ -24,7 +24,8 @@ import {
     Zap,
     ChevronDown,
     X,
-    LocateFixed
+    LocateFixed,
+    ArrowRight
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -267,17 +268,17 @@ export default function BusDiscoveryPage() {
                         </div>
                         <h2 className="text-3xl font-black uppercase tracking-tighter leading-none">VIP <br/> UPGRADE</h2>
                         <p className="text-sm font-medium text-white/80 leading-relaxed max-w-[200px]">
-                            Redeem 5,000 Star Points for a seat in the executive VIP node.
+                            Redeem Star Points for a seat in the executive VIP node and convert your loyalty into travel credit.
                         </p>
-                        <Button variant="secondary" className="bg-white text-primary font-black uppercase tracking-widest text-[10px] h-10 px-6 rounded-xl shadow-lg">
-                            Apply Rewards
+                        <Button variant="secondary" className="bg-white text-primary font-black uppercase tracking-widest text-[10px] h-10 px-6 rounded-xl shadow-lg" asChild>
+                            <Link href="/profile/wallet">Apply Rewards</Link>
                         </Button>
                     </div>
                 </section>
 
                 {/* Local Departures */}
                 <section className="space-y-6">
-                    <div className="flex items-center justify-between px-1">
+                    <div className="flex items-center justify-between mb-6 px-1">
                         <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">Departing from {userCity.split(' ')[0]}</h3>
                         <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary animate-pulse">Proximity Hub</Badge>
                     </div>
