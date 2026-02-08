@@ -11,6 +11,8 @@ import WalletSection from '@/components/sections/wallet';
 import LogisticsSection from '@/components/sections/logistics';
 import PartnerWithUsSection from '@/components/sections/partner-with-us';
 import ClientHomePage from '@/components/sections/ClientHomePage';
+import TripsSection from '@/components/sections/trips';
+import AgenciesSection from '@/components/sections/agencies';
 
 export default function Home() {
   const jsonLd = {
@@ -41,9 +43,11 @@ export default function Home() {
       <main className="flex-1">
         <HeroSection />
         <ServicesSection />
+        <TripsSection />
         <RestaurantsSection />
         <WalletSection />
         <LogisticsSection />
+        <AgenciesSection />
         <PartnersSection />
         <OffersSection />
         <ReviewsSection />
