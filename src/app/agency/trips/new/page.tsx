@@ -94,11 +94,12 @@ export default function ScheduleTripPage() {
     const currentClass = form.watch('busClass');
 
     useEffect(() => {
-        // Adjust default seats when class changes
+        // Adjust default seats when class changes based on designed plans
         if (currentClass === 'classic') {
             form.setValue('totalSeats', 75);
         } else {
-            form.setValue('totalSeats', 30);
+            // VIP layout from design goes up to 68 seats
+            form.setValue('totalSeats', 68);
         }
     }, [currentClass, form]);
 
@@ -185,7 +186,7 @@ export default function ScheduleTripPage() {
                                 <div className="flex-1">
                                     <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-1 ml-1">Origin Terminal</Label>
                                     <select 
-                                        className="w-full bg-secondary/50 dark:bg-black/20 border-none rounded-xl h-14 px-4 font-bold text-base focus:ring-1 focus:ring-primary outline-none appearance-none cursor-pointer"
+                                        className="w-full bg-secondary/50 dark:bg-black/20 border-none rounded-xl h-14 px-4 font-bold text-base focus:ring-1 focus:ring-primary outline-none appearance-none cursor-pointer text-foreground"
                                         {...form.register('origin')}
                                     >
                                         <option>Douala (Littoral)</option>
@@ -203,7 +204,7 @@ export default function ScheduleTripPage() {
                                 <div className="flex-1">
                                     <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-1 ml-1">Destination Hub</Label>
                                     <select 
-                                        className="w-full bg-secondary/50 dark:bg-black/20 border-none rounded-xl h-14 px-4 font-bold text-base focus:ring-1 focus:ring-primary outline-none appearance-none cursor-pointer"
+                                        className="w-full bg-secondary/50 dark:bg-black/20 border-none rounded-xl h-14 px-4 font-bold text-base focus:ring-1 focus:ring-primary outline-none appearance-none cursor-pointer text-foreground"
                                         {...form.register('destination')}
                                     >
                                         <option>Yaoundé (Centre)</option>
@@ -225,7 +226,7 @@ export default function ScheduleTripPage() {
                                 <div className="flex items-center gap-3">
                                     <CalendarIcon className="text-primary size-5" />
                                     <input 
-                                        className="bg-transparent border-none p-0 focus:ring-0 text-base font-black uppercase w-full outline-none cursor-pointer" 
+                                        className="bg-transparent border-none p-0 focus:ring-0 text-base font-black uppercase w-full outline-none cursor-pointer text-foreground" 
                                         type="date"
                                         {...form.register('departureDate')}
                                     />
@@ -236,7 +237,7 @@ export default function ScheduleTripPage() {
                                 <div className="flex items-center gap-3">
                                     <Clock className="text-primary size-5" />
                                     <input 
-                                        className="bg-transparent border-none p-0 focus:ring-0 text-base font-black w-full outline-none cursor-pointer" 
+                                        className="bg-transparent border-none p-0 focus:ring-0 text-base font-black w-full outline-none cursor-pointer text-foreground" 
                                         type="time"
                                         {...form.register('departureTime')}
                                     />
@@ -267,7 +268,7 @@ export default function ScheduleTripPage() {
                                         <input type="radio" value="vip" className="sr-only" {...form.register('busClass')} />
                                         <Star className={cn("size-6", currentClass === 'vip' ? "text-amber-500" : "text-muted-foreground")} />
                                         <span className="text-[10px] font-black uppercase tracking-widest">VIP Luxury</span>
-                                        <span className="text-[8px] font-bold opacity-60">30 SEATS • 2|1</span>
+                                        <span className="text-[8px] font-bold opacity-60">68 SEATS • SPEC</span>
                                     </label>
                                 </div>
                             </div>
@@ -276,7 +277,7 @@ export default function ScheduleTripPage() {
                                 <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Digital Asset ID (Bus Number)</Label>
                                 <div className="relative group">
                                     <Hash className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                                    <Input required className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-black text-base uppercase tracking-[0.2em] shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="e.g. VIP-04-YDE" {...form.register('busNumber')} />
+                                    <Input required className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-black text-base uppercase tracking-[0.2em] shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20 text-foreground" placeholder="e.g. VIP-04-YDE" {...form.register('busNumber')} />
                                 </div>
                             </div>
                         </div>
