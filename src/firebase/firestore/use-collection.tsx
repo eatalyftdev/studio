@@ -9,6 +9,8 @@ import {
   QuerySnapshot,
   CollectionReference,
 } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 export type WithId<T> = T & { id: string };
 
@@ -46,8 +48,18 @@ export function useCollection<T = any>(
         setData(results);
         setIsLoading(false);
       },
-      (err: FirestoreError) => {
-        console.error('Firestore collection error:', err);
+      async (err: FirestoreError) => {
+        // If it's a permission error, emit the specialized contextual error
+        if (err.code === 'permission-denied') {
+          const path = (target as any).path || 'query-context';
+          const permissionError = new FirestorePermissionError({
+            path: path,
+            operation: 'list',
+          } satisfies SecurityRuleContext);
+
+          errorEmitter.emit('permission-error', permissionError);
+        }
+
         setError(err);
         setIsLoading(false);
       }

@@ -1,4 +1,3 @@
-
 'use client';
     
 import { useState, useEffect } from 'react';
@@ -9,6 +8,8 @@ import {
   FirestoreError,
   DocumentSnapshot,
 } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 /** Utility type to add an 'id' field to a given type T. */
 type WithId<T> = T & { id: string };
@@ -65,8 +66,17 @@ export function useDoc<T = any>(
         }
         setIsLoading(false);
       },
-      (err: FirestoreError) => {
-        console.error(`Firestore document error on path: ${docRef.path}`, err);
+      async (err: FirestoreError) => {
+        // If it's a permission error, emit the specialized contextual error
+        if (err.code === 'permission-denied') {
+          const permissionError = new FirestorePermissionError({
+            path: docRef.path,
+            operation: 'get',
+          } satisfies SecurityRuleContext);
+
+          errorEmitter.emit('permission-error', permissionError);
+        }
+
         setError(err);
         setIsLoading(false);
       }
