@@ -1,25 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where, doc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { 
-    ArrowLeft, 
-    TripOrigin, 
-    LocationOn, 
-    Calendar, 
-    Schedule, 
-    DirectionsBus, 
-    CheckCircle, 
-    Bolt,
-    EventSeat,
-    Info
-} from '@/components/icons-material'; // Assuming material icons mapping or using Lucide fallback
 import { 
     ArrowLeft as ArrowLeftIcon,
     MapPin,
@@ -28,7 +16,8 @@ import {
     Bus,
     CheckCircle2,
     Zap,
-    CircleDot
+    CircleDot,
+    User
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -36,13 +25,14 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 const tripSchema = z.object({
   origin: z.string().min(1, "Origin is required"),
   destination: z.string().min(1, "Destination is required"),
   departureDate: z.string().min(1, "Date is required"),
   departureTime: z.string().min(1, "Time is required"),
-  price: z.coerce.number().min(500, "Minimum price is ₣500"),
+  price: z.coerce.number().min(100, "Minimum price is ₣100"),
   totalSeats: z.coerce.number().min(1, "Seats required"),
 });
 
@@ -65,21 +55,22 @@ export default function ScheduleTripPage() {
     const [isSaving, setIsSaving] = useState(false);
     const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
 
-    // Fetch Agency Vehicles
+    // Fetch Agency Vehicles from drivers collection (linked to agencyId)
     const vehiclesQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'drivers'), where('agencyId', '==', user.uid));
+        return query(collection(firestore, 'drivers'), where('managedAgencyId', '==', user.uid));
     }, [user, firestore]);
 
     const { data: rawVehicles, isLoading: isVehiclesLoading } = useCollection(vehiclesQuery);
     
-    // Fallback Mock Vehicles if none exist for UX demo
+    // Default asset classes if no specific vehicles are registered
     const vehicles = useMemo(() => {
         const filtered = rawVehicles?.filter(v => v.id !== '_init') || [];
         if (filtered.length > 0) return filtered;
         return [
-            { id: 'v1', model: 'VIP Coach 04', licensePlate: 'LT-942-BC', seats: 70, status: 'active', features: 'AC • WiFi' },
-            { id: 'v2', model: 'Executive 12', licensePlate: 'CE-001-XY', seats: 45, status: 'idle', features: 'Standard' }
+            { id: 'v1', model: 'Horizon S-Class Coach', licensePlate: 'LT-942-BC', seats: 70, status: 'active' },
+            { id: 'v2', model: 'Executive 12 Liner', licensePlate: 'CE-001-XY', seats: 50, status: 'idle' },
+            { id: 'v3', model: 'Urban Swift Shuttle', licensePlate: 'SW-882-MK', seats: 30, status: 'active' }
         ];
     }, [rawVehicles]);
 
@@ -104,7 +95,7 @@ export default function ScheduleTripPage() {
 
     const onSubmit = async (data: TripFormValues) => {
         if (!user || !firestore || !selectedVehicleId) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Please select a vehicle.' });
+            toast({ variant: 'destructive', title: 'Error', description: 'Please select an asset.' });
             return;
         }
 
@@ -122,14 +113,14 @@ export default function ScheduleTripPage() {
                 origin: data.origin,
                 destination: data.destination,
                 departureAt: Timestamp.fromDate(departureAt),
-                price: data.price,
-                totalSeats: data.totalSeats,
+                price: Number(data.price),
+                totalSeats: Number(data.totalSeats),
                 occupancy: 0,
                 status: 'scheduled',
                 vehicleId: selectedVehicleId,
                 vehicleDetails: {
                     model: selectedVehicle?.model,
-                    plate: selectedVehicle?.licensePlate
+                    plate: selectedVehicle?.licensePlate || 'TBD'
                 },
                 createdAt: serverTimestamp(),
             };
@@ -139,7 +130,7 @@ export default function ScheduleTripPage() {
                 setDocumentNonBlocking(docRef, { id: docRef.id }, { merge: true });
             }
 
-            toast({ title: "Mission Synchronized", description: "Trip has been deployed to the public manifest." });
+            toast({ title: "Mission Synchronized", description: `Trip to ${data.destination} has been deployed.` });
             router.push('/agency/dashboard');
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
@@ -152,8 +143,7 @@ export default function ScheduleTripPage() {
 
     return (
         <div className="min-h-screen bg-[#f8f5f5] dark:bg-[#181010] font-display text-[#181010] dark:text-white flex flex-col animate-in fade-in duration-700">
-            {/* Top Navigation Bar */}
-            <header className="sticky top-0 z-50 bg-white dark:bg-[#230f0f] border-b border-gray-200 dark:border-gray-800 px-4 py-4">
+            <header className="sticky top-0 z-50 bg-white dark:bg-[#230f0f] border-b border-gray-200 dark:border-gray-800 px-4 py-4 shadow-sm">
                 <div className="flex items-center justify-between max-w-xl mx-auto">
                     <div className="flex items-center gap-3">
                         <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.back()}>
@@ -161,7 +151,7 @@ export default function ScheduleTripPage() {
                         </Button>
                         <h1 className="text-xl font-black uppercase tracking-tighter">Schedule Trip</h1>
                     </div>
-                    <button className="text-primary font-black uppercase tracking-widest text-[10px] hover:opacity-70 transition-opacity">Drafts</button>
+                    <button type="button" className="text-primary font-black uppercase tracking-widest text-[10px] hover:opacity-70 transition-opacity">Drafts</button>
                 </div>
             </header>
 
@@ -173,7 +163,6 @@ export default function ScheduleTripPage() {
                         <div className="bg-white dark:bg-[#230f0f] rounded-[2rem] p-6 shadow-sm border border-gray-100 dark:border-gray-800 space-y-6 relative overflow-hidden">
                             <div className="absolute left-10 top-[4.5rem] bottom-10 w-0.5 border-l-2 border-dashed border-primary/20 z-0"></div>
                             
-                            {/* Origin */}
                             <div className="flex items-start gap-4 relative z-10">
                                 <div className="mt-6 text-primary">
                                     <CircleDot size={20} className="animate-pulse" />
@@ -181,7 +170,7 @@ export default function ScheduleTripPage() {
                                 <div className="flex-1">
                                     <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-1 ml-1">Origin Terminal</Label>
                                     <select 
-                                        className="w-full bg-secondary/50 dark:bg-black/20 border-none rounded-xl h-14 px-4 font-bold text-base focus:ring-1 focus:ring-primary outline-none appearance-none"
+                                        className="w-full bg-secondary/50 dark:bg-black/20 border-none rounded-xl h-14 px-4 font-bold text-base focus:ring-1 focus:ring-primary outline-none appearance-none cursor-pointer"
                                         {...form.register('origin')}
                                     >
                                         <option>Douala (Littoral)</option>
@@ -193,7 +182,6 @@ export default function ScheduleTripPage() {
                                 </div>
                             </div>
 
-                            {/* Destination */}
                             <div className="flex items-start gap-4 relative z-10">
                                 <div className="mt-6 text-primary">
                                     <MapPin size={20} />
@@ -201,7 +189,7 @@ export default function ScheduleTripPage() {
                                 <div className="flex-1">
                                     <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-1 ml-1">Destination Hub</Label>
                                     <select 
-                                        className="w-full bg-secondary/50 dark:bg-black/20 border-none rounded-xl h-14 px-4 font-bold text-base focus:ring-1 focus:ring-primary outline-none appearance-none"
+                                        className="w-full bg-secondary/50 dark:bg-black/20 border-none rounded-xl h-14 px-4 font-bold text-base focus:ring-1 focus:ring-primary outline-none appearance-none cursor-pointer"
                                         {...form.register('destination')}
                                     >
                                         <option>Yaoundé (Centre)</option>
@@ -224,7 +212,7 @@ export default function ScheduleTripPage() {
                                 <div className="flex items-center gap-3">
                                     <CalendarIcon className="text-primary size-5" />
                                     <input 
-                                        className="bg-transparent border-none p-0 focus:ring-0 text-base font-black uppercase w-full outline-none" 
+                                        className="bg-transparent border-none p-0 focus:ring-0 text-base font-black uppercase w-full outline-none cursor-pointer" 
                                         type="date"
                                         {...form.register('departureDate')}
                                     />
@@ -235,7 +223,7 @@ export default function ScheduleTripPage() {
                                 <div className="flex items-center gap-3">
                                     <Clock className="text-primary size-5" />
                                     <input 
-                                        className="bg-transparent border-none p-0 focus:ring-0 text-base font-black w-full outline-none" 
+                                        className="bg-transparent border-none p-0 focus:ring-0 text-base font-black w-full outline-none cursor-pointer" 
                                         type="time"
                                         {...form.register('departureTime')}
                                     />
@@ -248,7 +236,7 @@ export default function ScheduleTripPage() {
                     <section>
                         <div className="flex items-center justify-between mb-4 px-1">
                             <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Fleet Asset Selection</h2>
-                            <Button variant="link" className="text-primary text-[10px] font-black uppercase tracking-widest hover:no-underline" onClick={() => router.push('/agency/fleet')}>VIEW ALL</Button>
+                            <Button variant="link" className="text-primary text-[10px] font-black uppercase tracking-widest hover:no-underline" type="button" onClick={() => router.push('/agency/fleet')}>VIEW ALL</Button>
                         </div>
                         <div className="flex gap-4 overflow-x-auto no-scrollbar pb-4 -mx-1 px-1 snap-x">
                             {vehicles.map((vehicle) => (
@@ -275,7 +263,7 @@ export default function ScheduleTripPage() {
                                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Plate: <span className="text-foreground">{vehicle.licensePlate}</span></p>
                                     <div className="flex items-center gap-3 mt-4 pt-4 border-t border-gray-100 dark:border-gray-800/50">
                                         <div className="flex items-center gap-1.5 text-[10px] font-black uppercase text-primary">
-                                            <EventSeat size={14} />
+                                            <User size={14} />
                                             {vehicle.seats} Seats
                                         </div>
                                         <span className="text-gray-300 dark:text-gray-700">•</span>
@@ -295,23 +283,23 @@ export default function ScheduleTripPage() {
                     <section>
                         <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-4 px-1">Pricing & Capacity</h2>
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="bg-white dark:bg-[#230f0f] rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800">
+                            <div className="bg-white dark:bg-[#230f0f] rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800 focus-within:border-primary/50 transition-all">
                                 <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Ticket Price (₣)</Label>
                                 <div className="flex items-center gap-2">
                                     <span className="font-black text-primary text-lg">₣</span>
                                     <input 
-                                        className="bg-transparent border-none p-0 focus:ring-0 text-2xl font-black tracking-tighter w-full outline-none" 
+                                        className="bg-transparent border-none p-0 focus:ring-0 text-2xl font-black tracking-tighter w-full outline-none text-foreground" 
                                         type="number"
                                         {...form.register('price')}
                                     />
                                 </div>
                             </div>
-                            <div className="bg-white dark:bg-[#230f0f] rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800">
-                                <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Inventory Capacity</Label>
+                            <div className="bg-white dark:bg-[#230f0f] rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800 focus-within:border-primary/50 transition-all">
+                                <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Total Capacity</Label>
                                 <div className="flex items-center gap-3">
-                                    <EventSeat size={20} className="text-primary" />
+                                    <Bus size={20} className="text-primary" />
                                     <input 
-                                        className="bg-transparent border-none p-0 focus:ring-0 text-2xl font-black tracking-tighter w-full outline-none" 
+                                        className="bg-transparent border-none p-0 focus:ring-0 text-2xl font-black tracking-tighter w-full outline-none text-foreground" 
                                         type="number"
                                         {...form.register('totalSeats')}
                                     />
@@ -319,26 +307,15 @@ export default function ScheduleTripPage() {
                             </div>
                         </div>
                     </section>
-
-                    <div className="p-6 rounded-[2rem] bg-primary/5 border border-primary/10 flex items-start gap-4">
-                        <Info className="size-5 text-primary shrink-0 mt-0.5" />
-                        <div className="space-y-1">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-foreground leading-none">Operational Protocol</p>
-                            <p className="text-[9px] font-medium text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
-                                Confirming this schedule will broadcast the mission to the global Travey network and lock the fleet asset for the specified duration.
-                            </p>
-                        </div>
-                    </div>
                 </form>
             </main>
 
-            {/* Bottom Action Button */}
             <footer className="fixed bottom-0 left-0 right-0 p-6 bg-white/80 dark:bg-[#181010]/80 backdrop-blur-xl border-t border-gray-100 dark:border-gray-800 z-50 shadow-2xl">
                 <div className="max-w-xl mx-auto flex flex-col items-center">
                     <Button 
                         onClick={form.handleSubmit(onSubmit)} 
                         disabled={isSaving || !selectedVehicleId}
-                        className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl shadow-2xl shadow-primary/30 flex items-center justify-center gap-3 transition-all active:scale-[0.98] group relative overflow-hidden"
+                        className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl shadow-2xl shadow-primary/40 flex items-center justify-center gap-3 transition-all active:scale-[0.98] group relative overflow-hidden"
                     >
                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                         <Zap size={20} className="relative z-10 group-hover:scale-110 transition-transform" />
