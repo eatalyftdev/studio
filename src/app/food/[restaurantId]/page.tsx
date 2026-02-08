@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useUser, useDoc, useCollection } from '@/firebase';
@@ -113,7 +114,7 @@ export default function RestaurantMenuPage() {
               src={restaurant.photoUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl} 
               alt={restaurant.name} 
               fill 
-              className="object-cover transition-transform duration-[3000ms] scale-110 group-hover:scale-100" 
+              className="object-cover transition-transform duration-[length:3000ms] scale-110 group-hover:scale-100" 
               priority
           />
           <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
@@ -246,7 +247,7 @@ export default function RestaurantMenuPage() {
                             </div>
                             
                             <div className="size-28 shrink-0 rounded-2xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
-                                <Image src={item.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-[3000ms] group-hover:scale-110" />
+                                <Image src={item.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110" />
                                 <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
                             </div>
                         </Card>

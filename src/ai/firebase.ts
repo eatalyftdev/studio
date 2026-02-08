@@ -9,26 +9,33 @@ import { App } from 'firebase-admin/app';
 
 let app: App;
 
-function getSafeCredential(keyObj: any) {
-    if (keyObj && keyObj.private_key) {
-        // Fix for PEM formatting: literal \n needs to be converted to actual newlines
-        keyObj.private_key = keyObj.private_key.replace(/\\n/g, '\n');
-    }
-    return admin.credential.cert(keyObj);
-}
-
 if (!admin.apps.length) {
   try {
     let credential;
 
     // 1. Try to load from environment variable (Best for Vercel/Production)
-    if (process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
+    // We look for a FULL JSON string first as it's most reliable
+    const fullJson = process.env.FIREBASE_SERVICE_ACCOUNT || process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+    
+    if (fullJson) {
       try {
-        const rawKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-        const formattedKey = rawKey.includes('{') ? JSON.parse(rawKey) : rawKey;
-        credential = getSafeCredential(formattedKey);
+        const serviceAccount = JSON.parse(fullJson);
+        if (serviceAccount.private_key) {
+            // Fix for PEM formatting: literal \n needs to be converted to actual newlines
+            serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
+        }
+        credential = admin.credential.cert(serviceAccount);
       } catch (parseError) {
-        console.error("Error parsing FIREBASE_SERVICE_ACCOUNT_KEY ENV:", parseError);
+        // If it's not JSON, check if it's a raw PEM string
+        if (fullJson.includes("BEGIN PRIVATE KEY")) {
+            credential = admin.credential.cert({
+                projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "studio-5970129460-290fb",
+                clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+                privateKey: fullJson.replace(/\\n/g, '\n'),
+            });
+        } else {
+            console.error("Error parsing FIREBASE_SERVICE_ACCOUNT ENV:", parseError);
+        }
       }
     }
 
@@ -36,7 +43,10 @@ if (!admin.apps.length) {
     if (!credential) {
       try {
         const serviceAccount = require('@/locales/studio-5970129460-290fb-firebase-adminsdk-fbsvc-39faa7e215.json');
-        credential = getSafeCredential(serviceAccount);
+        if (serviceAccount.private_key) {
+            serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
+        }
+        credential = admin.credential.cert(serviceAccount);
       } catch (fileError) {
         // Silently fail if local file is missing during production build evaluation
       }
@@ -44,7 +54,7 @@ if (!admin.apps.length) {
 
     app = admin.initializeApp({
       credential,
-      databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL || `https://${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}-default-rtdb.firebaseio.com`
+      databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL || `https://studio-5970129460-290fb-default-rtdb.firebaseio.com`
     });
     
     console.log('Firebase Admin SDK initialized successfully.');
