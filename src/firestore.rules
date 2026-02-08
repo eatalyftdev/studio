@@ -116,9 +116,15 @@ service cloud.firestore {
       );
       allow update: if isSignedIn() && (
         (isAgencyManager() && resource.data.agencyId == request.auth.uid) || 
-        isAdmin()
+        isAdmin() ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasAny(['occupancy', 'bookedSeats', 'pendingSeats']))
       );
       allow delete: if isAdmin();
+    }
+
+    match /bus/{bookingId} {
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin() || isAgencyManager());
     }
     
     match /drivers/{driverId} {

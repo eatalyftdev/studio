@@ -167,6 +167,10 @@
       "schema": { "$ref": "#/entities/Trip" },
       "description": "Global directory for inter-city trip missions."
     },
+    "/bus/{bookingId}": {
+      "schema": { "type": "object" },
+      "description": "Stores bus ticket bookings."
+    },
     "/travel_deals/{dealId}": {
       "schema": { "$ref": "#/entities/TravelDeal" },
       "description": "Global directory for travel ads and deals."

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -7,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { ArrowLeft, Wallet, Check, CreditCard, Lock, Plus, ArrowRight, Tag, X, Sparkles, Receipt } from 'lucide-react';
+import { ArrowLeft, Wallet, Check, CreditCard, Lock, Plus, ArrowRight, Tag, X, Sparkles, Receipt, CircleDollarSign } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { doc, collection, writeBatch, serverTimestamp, increment, getDoc, arrayUnion } from 'firebase/firestore';
@@ -16,7 +17,6 @@ import { useToast } from '@/hooks/use-toast';
 import { Suspense } from 'react';
 import { validatePromoCode } from '@/lib/promo-engine';
 import LoadingSpinner from '@/components/loading-spinner';
-import { calculateRideFare, type RideTierConfig } from '@/lib/fare';
 
 type CartItem = {
     id: string;
@@ -81,7 +81,7 @@ function CheckoutFlow() {
 
     if (cartData) {
       try {
-        const parsedCart = JSON.parse(cartData);
+        const parsedCart = JSON.parse(decodeURIComponent(cartData));
         setCart(parsedCart);
         setServiceType('Food');
       } catch (error) {
@@ -158,7 +158,7 @@ function CheckoutFlow() {
         });
 
         // 2. Log Transaction
-        const transactionRef = doc(collection(firestore, 'transactions'));
+        const transactionRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
         batch.set(transactionRef, {
             id: transactionRef.id,
             userId: user.uid,
@@ -166,14 +166,14 @@ function CheckoutFlow() {
             type: 'payment',
             status: 'completed',
             serviceType: serviceType || 'Service',
-            details: `Payment for ${serviceType || 'Order'} mission`,
+            details: `Settlement for ${serviceType || 'Order'} mission`,
             transactionDate: serverTimestamp(),
             promoApplied: appliedPromo ? appliedPromo.promo.code : null,
             discount: discount,
             loyaltyEarned: starPoints
         });
 
-        let redirectId = '';
+        let redirectUrl = '/dashboard';
 
         // 3. Service finalizing
         if (serviceType === 'Food') {
@@ -191,14 +191,14 @@ function CheckoutFlow() {
                     deliveryAddress: 'Eatalyft Hub Node',
                 };
                 batch.set(orderRef, orderData);
+                
                 const rtdb = getDatabase(firebaseApp);
-                // When writing to RTDB, we don't pass the serverTimestamp from Firestore
                 await set(ref(rtdb, `pending_orders/${vendorId}/${orderRef.id}`), { 
                     ...orderData, 
                     orderDate: Date.now(),
                     customerName: user.displayName || 'Guest' 
                 });
-                redirectId = orderRef.id;
+                redirectUrl = '/dashboard';
             }
         } else if (serviceType === 'Bus') {
             const tripId = searchParams.get('tripId');
@@ -234,18 +234,23 @@ function CheckoutFlow() {
                     updatedAt: serverTimestamp()
                 });
                 
-                redirectId = bookingRef.id;
+                redirectUrl = `/bus/success/${bookingRef.id}`;
+            }
+        } else if (serviceType === 'Parcel') {
+            const parcelId = searchParams.get('parcelId');
+            if (parcelId) {
+                redirectUrl = `/parcel/${parcelId}`;
+            }
+        } else if (serviceType === 'Ride') {
+            const rideId = searchParams.get('rideId');
+            if (rideId) {
+                redirectUrl = `/ride/${rideId}`;
             }
         }
 
         await batch.commit();
         toast({ title: "Settlement Confirmed", description: `Mission authorized. Earned ${starPoints} Stars!` });
-        
-        if (serviceType === 'Bus' && redirectId) {
-            router.push(`/bus/success/${redirectId}`);
-        } else {
-            router.push('/dashboard');
-        }
+        router.push(redirectUrl);
 
     } catch (error: any) {
         console.error('Payment Error:', error);
@@ -288,7 +293,7 @@ function CheckoutFlow() {
                 {appliedPromo ? (
                     <Button variant="destructive" size="icon" className="h-14 w-14 rounded-2xl shadow-lg shadow-destructive/20" onClick={() => { setAppliedPromo(null); setPromoCode(''); }}><X /></Button>
                 ) : (
-                    <Button className="h-14 px-8 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/20" onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>Verify</Button>
+                    <Button className="h-14 px-8 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/20" onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>{isValidatingPromo ? '...' : 'Verify'}</Button>
                 )}
             </div>
         </section>
