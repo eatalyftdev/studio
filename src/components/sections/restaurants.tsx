@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from "react";
@@ -47,16 +48,20 @@ export default function RestaurantsSection() {
 
     const { data: vendors, isLoading } = useCollection<Restaurant>(vendorsQuery);
 
-    const nearbyRestaurants = React.useMemo(() => {
+    const displayRestaurants = React.useMemo(() => {
         if (!vendors) return [];
         const valid = vendors.filter(r => r.id !== '_init');
+        
         if (userLocation) {
-            return valid.filter(restaurant => {
-                if (!restaurant.location?.latitude || !restaurant.location?.longitude) return true;
+            const nearby = valid.filter(restaurant => {
+                if (!restaurant.location?.latitude || !restaurant.location?.longitude) return false;
                 const distance = haversineDistance(userLocation, restaurant.location);
                 return distance <= 50; 
             });
+            // If we have nearby restaurants, show them. Otherwise, show all valid ones as fallback.
+            return nearby.length > 0 ? nearby : valid;
         }
+        
         return valid;
     }, [vendors, userLocation]);
 
@@ -72,7 +77,7 @@ export default function RestaurantsSection() {
               Top Rated <br/> <span className="text-primary">Eatz Hubs</span>
             </h2>
             <p className="text-lg text-muted-foreground font-medium max-w-md">
-              {userLocation ? "Discover elite culinary excellence within your immediate proximity node." : "Exploring the global ecosystem of premium kitchen partners."}
+              Discover elite culinary excellence synchronized across the Eatalyft node cluster.
             </p>
           </div>
           <Button variant="outline" className="rounded-xl font-black uppercase tracking-widest text-[10px] h-12 px-8 border-border hover:bg-secondary group" asChild>
@@ -89,7 +94,7 @@ export default function RestaurantsSection() {
                 <CarouselItem key={i} className="pl-4 md:basis-1/2 lg:basis-1/3">
                     <Card className="h-96 animate-pulse bg-secondary/50 rounded-[2.5rem] border-none"/>
                 </CarouselItem>
-             )) : nearbyRestaurants.map((restaurant) => {
+             )) : displayRestaurants.map((restaurant) => {
               const image = restaurant.photoUrl || PlaceHolderImages.find((img) => img.id === 'restaurant-1')!.imageUrl;
               return (
                 <CarouselItem key={restaurant.id} className="pl-4 md:basis-1/2 lg:basis-1/3">
@@ -101,7 +106,7 @@ export default function RestaurantsSection() {
                             src={image}
                             alt={restaurant.name}
                             fill
-                            className="object-cover transition-transform duration-700 group-hover/card:scale-110"
+                            className="object-cover transition-transform duration-700 group/card:scale-110"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
                           
@@ -156,11 +161,11 @@ export default function RestaurantsSection() {
           </div>
         </Carousel>
         
-        {!isLoading && nearbyRestaurants.length === 0 && (
+        {!isLoading && displayRestaurants.length === 0 && (
           <div className="text-center py-20 bg-secondary/30 rounded-[3rem] border border-dashed border-border mt-8">
             <Utensils className="mx-auto size-16 text-muted-foreground opacity-20 mb-4" />
-            <h3 className="text-xl font-black uppercase tracking-tighter">No Nearby Kitchens</h3>
-            <p className="text-muted-foreground mt-2 font-medium">Try broadening your search or exploring the global roster.</p>
+            <h3 className="text-xl font-black uppercase tracking-tighter">No Kitchens Active</h3>
+            <p className="text-muted-foreground mt-2 font-medium">Initialize the database from the Admin Terminal to see sample partners.</p>
           </div>
         )}
       </div>

@@ -140,7 +140,7 @@ service cloud.firestore {
     }
     
     match /vendors/{vendorId} {
-       allow get: if true;
+       allow read: if true; // Updated from get to read to allow collection listing
        allow create, update: if (isSignedIn() && (request.resource.data.ownerId == request.auth.uid || vendorId == request.auth.uid)) || isAdmin();
        
        match /{subcollection}/{docId=**} {
