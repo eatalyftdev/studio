@@ -15,6 +15,63 @@
       },
       "required": ["id", "firstName", "lastName", "email"]
     },
+    "Agency": {
+      "title": "Agency",
+      "description": "Represents a transport agency managing inter-city missions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phoneNumber": { "type": "string" },
+        "isVerified": { "type": "boolean" },
+        "headOffice": { "type": "string" },
+        "country": { "type": "string" },
+        "operatingCities": { "type": "array", "items": { "type": "string" } },
+        "officeHubs": { 
+          "type": "array", 
+          "items": { 
+            "type": "object",
+            "properties": {
+              "city": { "type": "string" },
+              "address": { "type": "string" },
+              "phoneNumber": { "type": "string" },
+              "managerName": { "type": "string" }
+            }
+          }
+        },
+        "fleet": {
+          "type": "object",
+          "properties": {
+            "bus70": { "type": "number" },
+            "bus50": { "type": "number" },
+            "bus30": { "type": "number" },
+            "bus18": { "type": "number" }
+          }
+        }
+      },
+      "required": ["id", "name", "email", "phoneNumber"]
+    },
+    "TravelDeal": {
+      "title": "Travel Deal",
+      "description": "Represents a promotional deal for flights or hotels.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["flight", "hotel"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "city": { "type": "string" },
+        "originalPrice": { "type": "number" },
+        "discountedPrice": { "type": "number" },
+        "discountTag": { "type": "string" },
+        "imageUrl": { "type": "string", "format": "uri" },
+        "isActive": { "type": "boolean" },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "title", "city", "discountedPrice", "isActive"]
+    },
     "Ride": {
       "title": "Ride",
       "description": "Represents a mobility mission.",
@@ -48,32 +105,21 @@
       },
       "required": ["id", "userId", "trackingId", "price", "status", "createdAt"]
     },
-    "FoodOrder": {
-      "title": "Food Order",
-      "description": "Represents a culinary mission.",
+    "SupportTicket": {
+      "title": "Support Ticket",
+      "description": "Represents a support request from a user.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
         "userId": { "type": "string" },
-        "vendorId": { "type": "string" },
-        "totalAmount": { "type": "number" },
-        "status": { "type": "string" },
-        "orderDate": { "type": "string", "format": "date-time" }
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved", "closed"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+        "category": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "userId", "vendorId", "totalAmount", "status", "orderDate"]
-    },
-    "MenuItem": {
-      "title": "Menu Item",
-      "description": "Represents a culinary asset.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "vendorId": { "type": "string" },
-        "name": { "type": "string" },
-        "price": { "type": "number" },
-        "category": { "type": "string" }
-      },
-      "required": ["id", "vendorId", "name", "price", "category"]
+      "required": ["id", "userId", "subject", "message", "status", "priority", "createdAt"]
     }
   },
   "auth": {
@@ -84,6 +130,14 @@
       "schema": { "$ref": "#/entities/User" },
       "description": "Stores individual user profiles."
     },
+    "/agencies/{agencyId}": {
+      "schema": { "$ref": "#/entities/Agency" },
+      "description": "Stores transport agency profiles and office nodes."
+    },
+    "/travel_deals/{dealId}": {
+      "schema": { "$ref": "#/entities/TravelDeal" },
+      "description": "Global directory for travel ads and deals."
+    },
     "/rides/{rideId}": {
       "schema": { "$ref": "#/entities/Ride" },
       "description": "Global mobility mission registry."
@@ -92,13 +146,9 @@
       "schema": { "$ref": "#/entities/Parcel" },
       "description": "Global logistics mission registry."
     },
-    "/food_orders/{orderId}": {
-      "schema": { "$ref": "#/entities/FoodOrder" },
-      "description": "Global culinary order registry."
-    },
-    "/menu/{itemId}": {
-      "schema": { "$ref": "#/entities/MenuItem" },
-      "description": "Global culinary asset registry."
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Global support ticket hub."
     }
   }
 }

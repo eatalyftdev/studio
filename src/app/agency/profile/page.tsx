@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -70,7 +71,7 @@ type AgencyProfile = {
     name: string;
     operatingCities: string[];
     officeHubs?: OfficeHub[];
-    fleet: { bus70: number; bus50: number; bus30: number; };
+    fleet: { bus70: number; bus50: number; bus30: number; bus18: number; };
     isVerified: boolean;
     headOffice: string;
     country: string;
@@ -86,6 +87,7 @@ const editProfileSchema = z.object({
     bus70: z.coerce.number().min(0),
     bus50: z.coerce.number().min(0),
     bus30: z.coerce.number().min(0),
+    bus18: z.coerce.number().min(0),
 });
 
 type EditProfileValues = z.infer<typeof editProfileSchema>;
@@ -146,6 +148,7 @@ export default function AgencyProfilePage() {
             bus70: agency?.fleet?.bus70 || 0,
             bus50: agency?.fleet?.bus50 || 0,
             bus30: agency?.fleet?.bus30 || 0,
+            bus18: agency?.fleet?.bus18 || 0,
         }
     });
 
@@ -169,6 +172,7 @@ export default function AgencyProfilePage() {
                     bus70: data.bus70,
                     bus50: data.bus50,
                     bus30: data.bus30,
+                    bus18: data.bus18,
                 },
                 updatedAt: serverTimestamp(),
             });
@@ -183,7 +187,7 @@ export default function AgencyProfilePage() {
 
     const totalFleet = useMemo(() => {
         if (!agency?.fleet) return 0;
-        return (Number(agency.fleet.bus70) || 0) + (Number(agency.fleet.bus50) || 0) + (Number(agency.fleet.bus30) || 0);
+        return (Number(agency.fleet.bus70) || 0) + (Number(agency.fleet.bus50) || 0) + (Number(agency.fleet.bus30) || 0) + (Number(agency.fleet.bus18) || 0);
     }, [agency]);
 
     const hubsCount = agency?.officeHubs?.length || 0;
@@ -404,22 +408,28 @@ export default function AgencyProfilePage() {
                                 <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary flex items-center gap-2">
                                     <Bus size={14} /> Fleet Asset Composition
                                 </h4>
-                                <div className="grid grid-cols-3 gap-4">
+                                <div className="grid grid-cols-4 gap-4">
                                     <FormField control={form.control} name="bus70" render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel className="text-[8px] font-black uppercase text-muted-foreground">70 Seater</FormLabel>
+                                            <FormLabel className="text-[8px] font-black uppercase text-muted-foreground">70 Seat</FormLabel>
                                             <FormControl><Input type="number" className="h-12 rounded-xl bg-secondary/50 border-none font-black text-center" {...field} /></FormControl>
                                         </FormItem>
                                     )}/>
                                     <FormField control={form.control} name="bus50" render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel className="text-[8px] font-black uppercase text-muted-foreground">50 Seater</FormLabel>
+                                            <FormLabel className="text-[8px] font-black uppercase text-muted-foreground">50 Seat</FormLabel>
                                             <FormControl><Input type="number" className="h-12 rounded-xl bg-secondary/50 border-none font-black text-center" {...field} /></FormControl>
                                         </FormItem>
                                     )}/>
                                     <FormField control={form.control} name="bus30" render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel className="text-[8px] font-black uppercase text-muted-foreground">30 Seater</FormLabel>
+                                            <FormLabel className="text-[8px] font-black uppercase text-muted-foreground">30 Seat</FormLabel>
+                                            <FormControl><Input type="number" className="h-12 rounded-xl bg-secondary/50 border-none font-black text-center" {...field} /></FormControl>
+                                        </FormItem>
+                                    )}/>
+                                    <FormField control={form.control} name="bus18" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[8px] font-black uppercase text-muted-foreground">18 Seat</FormLabel>
                                             <FormControl><Input type="number" className="h-12 rounded-xl bg-secondary/50 border-none font-black text-center" {...field} /></FormControl>
                                         </FormItem>
                                     )}/>

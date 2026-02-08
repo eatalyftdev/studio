@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -43,7 +44,7 @@ type AgencyProfile = {
     id: string;
     name: string;
     operatingCities: string[];
-    fleet: { bus70: number; bus50: number; bus30: number; };
+    fleet: { bus70: number; bus50: number; bus30: number; bus18: number; };
     isVerified: boolean;
 };
 
@@ -120,6 +121,8 @@ export default function AgencyDashboard() {
         );
     }, [user, firestore]);
 
+    const { data: liveTrips, isLoading: isTripsLoading } = useCollection<BusTrip>(upcomingTripsQuery);
+
     const allTripsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(
@@ -128,12 +131,11 @@ export default function AgencyDashboard() {
         );
     }, [user, firestore]);
 
-    const { data: liveTrips, isLoading: isTripsLoading } = useCollection<BusTrip>(upcomingTripsQuery);
     const { data: allTrips, isLoading: isAllTripsLoading } = useCollection<BusTrip>(allTripsQuery);
 
     const { totalFleet, onlineFleet, loadFactor, totalRevenue, totalPassengers } = useMemo(() => {
         const validFleet = fleetMembers?.filter(f => f.id !== '_init') || [];
-        const fleetCount = validFleet.length;
+        const fleetCountFromMembers = validFleet.length;
         const onlineCount = validFleet.filter(f => f.isOnline).length;
         
         const validTrips = allTrips?.filter(t => t.id !== '_init') || [];
@@ -153,8 +155,13 @@ export default function AgencyDashboard() {
 
         const avgOccupancy = totalCap > 0 ? (totalOcc / totalCap) * 100 : 0;
 
+        const fleetFromProfile = (Number(agency?.fleet?.bus70) || 0) + 
+                                (Number(agency?.fleet?.bus50) || 0) + 
+                                (Number(agency?.fleet?.bus30) || 0) + 
+                                (Number(agency?.fleet?.bus18) || 0);
+
         return { 
-            totalFleet: fleetCount || ((Number(agency?.fleet?.bus70) || 0) + (Number(agency?.fleet?.bus50) || 0) + (Number(agency?.fleet?.bus30) || 0)), 
+            totalFleet: fleetCountFromMembers || fleetFromProfile, 
             onlineFleet: onlineCount,
             loadFactor: Math.round(avgOccupancy),
             totalRevenue: revenue,
@@ -298,7 +305,7 @@ export default function AgencyDashboard() {
 
                             <div className="grid gap-4">
                                 {trips.length > 0 ? trips.map(trip => {
-                                    const percent = (trip.occupancy / trip.totalSeats) * 100;
+                                    const percent = (trip.occupancy / (trip.totalSeats || 1)) * 100;
                                     const isHigh = percent > 80;
                                     const departureAt = trip.departureAt?.toDate ? trip.departureAt.toDate() : new Date();
                                     

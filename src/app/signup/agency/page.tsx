@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -44,6 +45,7 @@ const formSchema = z.object({
     bus70: z.coerce.number().default(0),
     bus50: z.coerce.number().default(0),
     bus30: z.coerce.number().default(0),
+    bus18: z.coerce.number().default(0),
   }),
   password: z.string().min(8, 'Password must be at least 8 characters.'),
 });
@@ -68,7 +70,7 @@ export default function AgencySignupPage() {
       headOffice: '',
       country: 'Cameroon',
       cities: [],
-      fleet: { bus70: 0, bus50: 0, bus30: 0 },
+      fleet: { bus70: 0, bus50: 0, bus30: 0, bus18: 0 },
       password: '',
     },
   });
@@ -263,18 +265,22 @@ export default function AgencySignupPage() {
             <h3 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
                 <Car size={14} /> Fleet Asset Composition
             </h3>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-4 gap-4">
                 <div className="space-y-1">
-                    <Label className="text-[8px] font-black uppercase text-muted-foreground">70 Seater</Label>
+                    <Label className="text-[8px] font-black uppercase text-muted-foreground">70 Seat</Label>
                     <Input type="number" {...form.register('fleet.bus70')} className="h-10 bg-card font-black text-center" />
                 </div>
                 <div className="space-y-1">
-                    <Label className="text-[8px] font-black uppercase text-muted-foreground">50 Seater</Label>
+                    <Label className="text-[8px] font-black uppercase text-muted-foreground">50 Seat</Label>
                     <Input type="number" {...form.register('fleet.bus50')} className="h-10 bg-card font-black text-center" />
                 </div>
                 <div className="space-y-1">
-                    <Label className="text-[8px] font-black uppercase text-muted-foreground">30 Seater</Label>
+                    <Label className="text-[8px] font-black uppercase text-muted-foreground">30 Seat</Label>
                     <Input type="number" {...form.register('fleet.bus30')} className="h-10 bg-card font-black text-center" />
+                </div>
+                <div className="space-y-1">
+                    <Label className="text-[8px] font-black uppercase text-muted-foreground">18 Seat</Label>
+                    <Input type="number" {...form.register('fleet.bus18')} className="h-10 bg-card font-black text-center" />
                 </div>
             </div>
         </div>
