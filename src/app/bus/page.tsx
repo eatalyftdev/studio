@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -15,12 +14,11 @@ import {
     MapPin, 
     ChevronDown, 
     X,
-    LocateFixed,
     ArrowRightLeft,
-    ChevronRight,
     Building2,
-    Zap,
-    History
+    History,
+    Sparkles,
+    ArrowRight
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -93,7 +91,7 @@ export default function BusDiscoveryPage() {
     const firestore = useFirestore();
     const { location } = useGeolocation();
     const [searchQuery, setSearchQuery] = useState('');
-    const [selectedHub, setSelectedHub] = useState('Detecting Location...');
+    const [selectedHub, setSelectedHub] = useState('Detecting Hub...');
     const [isDetecting, setIsDetecting] = useState(true);
 
     const tripsQuery = useMemoFirebase(() => {
@@ -134,7 +132,6 @@ export default function BusDiscoveryPage() {
 
     const displayTrips = useMemo(() => {
         if (!rawTrips) return [];
-        
         let filtered = rawTrips.filter(t => t.id !== '_init');
 
         if (searchQuery.trim()) {
@@ -147,8 +144,6 @@ export default function BusDiscoveryPage() {
         }
 
         const hubPrefix = selectedHub.split(' ')[0].toLowerCase();
-        
-        // Sort: Hub matches first, then by departure time
         return filtered.sort((a, b) => {
             const aMatch = a.origin.toLowerCase().includes(hubPrefix);
             const bMatch = b.origin.toLowerCase().includes(hubPrefix);
@@ -212,6 +207,21 @@ export default function BusDiscoveryPage() {
             </header>
 
             <main className="flex-1 p-6 space-y-6 overflow-y-auto no-scrollbar">
+                {/* Rewards Anchor */}
+                <Link href="/profile/wallet" className="block p-6 rounded-[2rem] bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-xl shadow-amber-500/20 relative overflow-hidden group active:scale-[0.98] transition-all">
+                    <div className="absolute -right-4 -top-4 opacity-20 group-hover:scale-110 transition-transform duration-700">
+                        <Sparkles size={100} />
+                    </div>
+                    <div className="relative z-10 flex flex-col gap-1">
+                        <p className="text-[9px] font-black uppercase tracking-[0.3em] opacity-80">Loyalty Integration</p>
+                        <h3 className="text-xl font-black uppercase tracking-tighter">Apply Rewards</h3>
+                        <p className="text-[10px] font-medium opacity-70 mt-2">Convert Star Points to Travel Balance</p>
+                    </div>
+                    <div className="absolute right-6 bottom-6 size-10 rounded-xl bg-white/20 flex items-center justify-center border border-white/10 group-hover:translate-x-1 transition-transform">
+                        <ArrowRight size={20} />
+                    </div>
+                </Link>
+
                 <div className="flex items-center justify-between px-1">
                     <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">
                         {searchQuery ? 'Search Results' : `Missions from ${selectedHub.split(' ')[0]}`}
@@ -227,7 +237,7 @@ export default function BusDiscoveryPage() {
                             <Bus size={64} className="text-muted-foreground" />
                             <div className="space-y-2 px-8">
                                 <h3 className="text-xl font-black uppercase tracking-tighter">No Hubs Active</h3>
-                                <p className="text-xs font-bold uppercase tracking-widest leading-relaxed">No missions currently synchronized from this terminal node.</p>
+                                <p className="text-xs font-bold uppercase tracking-widest leading-relaxed text-center">No missions currently synchronized from this terminal node.</p>
                             </div>
                         </div>
                     )}
