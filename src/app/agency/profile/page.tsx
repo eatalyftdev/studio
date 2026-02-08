@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { doc, serverTimestamp } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
+import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -26,13 +27,25 @@ import {
     Lock,
     Star,
     Mail,
-    Phone
+    Phone,
+    Plus,
+    Minus,
+    Save,
+    Trash2
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 
 type AgencyProfile = {
     id: string;
@@ -45,6 +58,17 @@ type AgencyProfile = {
     email: string;
     phoneNumber: string;
 };
+
+const editProfileSchema = z.object({
+    name: z.string().min(2, 'Agency name is required'),
+    phoneNumber: z.string().min(9, 'Valid phone number is required'),
+    headOffice: z.string().min(5, 'Head office location is required'),
+    bus70: z.coerce.number().min(0),
+    bus50: z.coerce.number().min(0),
+    bus30: z.coerce.number().min(0),
+});
+
+type EditProfileValues = z.infer<typeof editProfileSchema>;
 
 const StatNode = ({ title, value, delta, color, icon: Icon }: { title: string, value: string, delta?: string, color?: string, icon: any }) => (
     <div className="flex flex-col gap-2 rounded-[2rem] p-6 bg-card border border-border/50 shadow-sm transition-all hover:border-primary/30 group relative overflow-hidden">
@@ -81,6 +105,9 @@ export default function AgencyProfilePage() {
     const firestore = useFirestore();
     const auth = useAuth();
     const router = useRouter();
+    const { toast } = useToast();
+    const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
 
     const agencyRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -89,10 +116,47 @@ export default function AgencyProfilePage() {
 
     const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
 
+    const form = useForm<EditProfileValues>({
+        resolver: zodResolver(editProfileSchema),
+        values: {
+            name: agency?.name || '',
+            phoneNumber: agency?.phoneNumber || '',
+            headOffice: agency?.headOffice || '',
+            bus70: agency?.fleet?.bus70 || 0,
+            bus50: agency?.fleet?.bus50 || 0,
+            bus30: agency?.fleet?.bus30 || 0,
+        }
+    });
+
     const handleLogout = async () => {
         if (auth) {
             await signOut(auth);
-            router.push('/login');
+            // Definitively redirect to agency login node
+            router.push('/signup/agency/login');
+        }
+    };
+
+    const handleSaveProfile = async (data: EditProfileValues) => {
+        if (!agencyRef) return;
+        setIsSaving(true);
+        try {
+            updateDocumentNonBlocking(agencyRef, {
+                name: data.name,
+                phoneNumber: data.phoneNumber,
+                headOffice: data.headOffice,
+                fleet: {
+                    bus70: data.bus70,
+                    bus50: data.bus50,
+                    bus30: data.bus30,
+                },
+                updatedAt: serverTimestamp(),
+            });
+            toast({ title: "Intelligence Synchronized", description: "Agency profile has been updated across the network." });
+            setIsEditDialogOpen(false);
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -134,7 +198,7 @@ export default function AgencyProfilePage() {
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
-                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50">
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => setIsEditDialogOpen(true)}>
                         <Settings size={20} />
                     </Button>
                 </div>
@@ -193,7 +257,7 @@ export default function AgencyProfilePage() {
                                 </div>
 
                                 <div className="hidden lg:flex w-full flex-col gap-4 mt-10 pt-10 border-t border-border/10">
-                                    <Button className="w-full bg-primary hover:bg-red-600 text-white font-black h-14 rounded-2xl shadow-xl shadow-primary/20 transition-all active:scale-[0.98] uppercase tracking-widest text-xs gap-3">
+                                    <Button className="w-full bg-primary hover:bg-red-600 text-white font-black h-14 rounded-2xl shadow-xl shadow-primary/20 transition-all active:scale-[0.98] uppercase tracking-widest text-xs gap-3" onClick={() => setIsEditDialogOpen(true)}>
                                         <Edit size={18} /> Edit Business Profile
                                     </Button>
                                     <Button variant="outline" className="w-full h-14 rounded-2xl border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white" onClick={handleLogout}>
@@ -224,7 +288,7 @@ export default function AgencyProfilePage() {
                         <section>
                             <div className="flex items-center justify-between mb-6 px-1">
                                 <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">Operational Config</h3>
-                                <Activity size={4} className="text-primary animate-pulse" />
+                                <Activity size={14} className="text-primary animate-pulse" />
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <MenuNode icon={Info} label="Company Intelligence" sub="Audit legal and registration data" />
@@ -239,7 +303,7 @@ export default function AgencyProfilePage() {
                         {/* PWA / Device Metadata */}
                         <section className="pt-8">
                             <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4">
-                                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] opacity-40">System Node: travey-am-04-cm</p>
+                                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] opacity-40">System Node: eatalyft-travey-01-cm</p>
                                 <div className="flex items-center justify-center gap-6 opacity-30 grayscale">
                                     <ShieldCheck className="size-5" />
                                     <Activity className="size-5" />
@@ -251,9 +315,86 @@ export default function AgencyProfilePage() {
                 </div>
             </main>
 
+            {/* Edit Profile Dialog */}
+            <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+                <DialogContent className="max-w-2xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                    <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
+                            <Edit className="text-primary" /> Intelligence Update
+                        </DialogTitle>
+                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                            Refine your organizational node parameters
+                        </DialogDescription>
+                    </DialogHeader>
+                    
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(handleSaveProfile)} className="p-8 space-y-8">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <FormField control={form.control} name="name" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Agency Brand Name</FormLabel>
+                                        <FormControl><Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-base" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
+                                <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Operational Proxy</FormLabel>
+                                        <FormControl><Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-base" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}/>
+                            </div>
+
+                            <FormField control={form.control} name="headOffice" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Headquarters Node</FormLabel>
+                                    <FormControl><Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-base" {...field} /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}/>
+
+                            <div className="space-y-4">
+                                <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary flex items-center gap-2">
+                                    <Bus size={14} /> Fleet Asset Composition
+                                </h4>
+                                <div className="grid grid-cols-3 gap-4">
+                                    <FormField control={form.control} name="bus70" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[8px] font-black uppercase text-muted-foreground">70 Seater</FormLabel>
+                                            <FormControl><Input type="number" className="h-12 rounded-xl bg-secondary/50 border-none font-black text-center" {...field} /></FormControl>
+                                        </FormItem>
+                                    )}/>
+                                    <FormField control={form.control} name="bus50" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[8px] font-black uppercase text-muted-foreground">50 Seater</FormLabel>
+                                            <FormControl><Input type="number" className="h-12 rounded-xl bg-secondary/50 border-none font-black text-center" {...field} /></FormControl>
+                                        </FormItem>
+                                    )}/>
+                                    <FormField control={form.control} name="bus30" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[8px] font-black uppercase text-muted-foreground">30 Seater</FormLabel>
+                                            <FormControl><Input type="number" className="h-12 rounded-xl bg-secondary/50 border-none font-black text-center" {...field} /></FormControl>
+                                        </FormItem>
+                                    )}/>
+                                </div>
+                            </div>
+
+                            <div className="flex gap-4 pt-4">
+                                <Button type="button" variant="ghost" className="flex-1 h-14 rounded-2xl font-black uppercase tracking-widest text-xs" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
+                                <Button type="submit" disabled={isSaving} className="flex-1 h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20 gap-3 group">
+                                    <Save className="size-4 group-hover:scale-110 transition-transform" />
+                                    {isSaving ? 'Synchronizing...' : 'Save Strategy'}
+                                </Button>
+                            </div>
+                        </form>
+                    </Form>
+                </DialogContent>
+            </Dialog>
+
             {/* Mobile-Only Action Button */}
             <div className="lg:hidden fixed bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-background via-background to-transparent z-40 pb-10">
-                <Button className="w-full bg-primary hover:bg-red-600 text-white font-black h-16 rounded-2xl shadow-2xl shadow-primary/30 transition-all active:scale-[0.98] flex items-center justify-center gap-3 uppercase tracking-[0.2em] text-sm">
+                <Button className="w-full bg-primary hover:bg-red-600 text-white font-black h-16 rounded-2xl shadow-2xl shadow-primary/30 transition-all active:scale-[0.98] flex items-center justify-center gap-3 uppercase tracking-[0.2em] text-sm" onClick={() => setIsEditDialogOpen(true)}>
                     <Edit size={20} />
                     Refine Profile
                 </Button>
