@@ -74,7 +74,7 @@ service cloud.firestore {
     }
 
     match /promo_codes/{promoId} {
-      allow read: if isSignedIn();
+      allow read: if true;
     }
 
     /* =====================================================
