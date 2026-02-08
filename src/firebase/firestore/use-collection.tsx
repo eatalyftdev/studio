@@ -51,7 +51,8 @@ export function useCollection<T = any>(
       async (err: FirestoreError) => {
         // If it's a permission error, emit the specialized contextual error
         if (err.code === 'permission-denied') {
-          const path = (target as any).path || 'query-context';
+          // Attempt to extract path from target if possible
+          const path = (target as any).path || (target as any)._query?.path?.toString() || 'query-context';
           const permissionError = new FirestorePermissionError({
             path: path,
             operation: 'list',

@@ -1,4 +1,3 @@
-
 'use client';
 
 import React from "react";
@@ -90,7 +89,6 @@ export default function ReviewsSection() {
   }, [testimonials]);
 
   if (error) {
-      console.error("Reviews Section Sync Failure:", error);
       return (
           <div className="py-10 text-center opacity-40">
               <AlertCircle className="mx-auto size-8 mb-2" />
