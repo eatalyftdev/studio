@@ -21,7 +21,10 @@ import {
     SlidersHorizontal,
     Bell,
     Building2,
-    Zap
+    Zap,
+    ChevronDown,
+    X,
+    LocateFixed
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -29,6 +32,14 @@ import Link from 'next/link';
 import BottomNav from '@/components/bottom-nav';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { format } from 'date-fns';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 type Trip = {
     id: string;
@@ -43,6 +54,16 @@ type Trip = {
     busNumber?: string;
     busClass?: 'classic' | 'vip';
 };
+
+const MAJOR_HUBS = [
+    'Douala (Littoral)',
+    'Yaoundé (Centre)',
+    'Bafoussam (West)',
+    'Kribi (South)',
+    'Bamenda (North West)',
+    'Limbe (South West)',
+    'Garoua (North)'
+];
 
 /**
  * Resolves agency name from ID for the manifest
@@ -80,6 +101,7 @@ export default function BusDiscoveryPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [userCity, setUserCity] = useState('Detecting Hub...');
     const [isDetecting, setIsDetecting] = useState(true);
+    const [isManualSelection, setIsManualSelection] = useState(false);
 
     // Fetch live trips
     const tripsQuery = useMemoFirebase(() => {
@@ -101,22 +123,27 @@ export default function BusDiscoveryPage() {
 
     // Robust city detection from coordinates
     useEffect(() => {
-        if (location && window.google) {
+        if (location && window.google && !isManualSelection) {
             const geocoder = new window.google.maps.Geocoder();
             geocoder.geocode({ location: { lat: location.latitude, lng: location.longitude } }, (results, status) => {
                 if (status === 'OK' && results && results[0]) {
-                    const city = results[0].address_components.find(c => 
+                    const cityComponent = results[0].address_components.find(c => 
                         c.types.includes('locality') || 
                         c.types.includes('administrative_area_level_2')
                     );
-                    setUserCity(city?.long_name || 'Major Hub');
+                    if (cityComponent) {
+                        // Find matching major hub or set default
+                        const matchedHub = MAJOR_HUBS.find(h => h.toLowerCase().includes(cityComponent.long_name.toLowerCase()));
+                        setUserCity(matchedHub || cityComponent.long_name);
+                    } else {
+                        setUserCity('Douala (Littoral)');
+                    }
                 } else {
-                    setUserCity('Global Hub');
+                    setUserCity('Douala (Littoral)');
                 }
                 setIsDetecting(false);
             });
-        } else if (!isUserLoading) {
-            // Fallback if geolocation fails
+        } else if (!isUserLoading && !isManualSelection) {
             const timer = setTimeout(() => {
                 if (userCity === 'Detecting Hub...') {
                     setUserCity('Douala (Littoral)');
@@ -125,7 +152,7 @@ export default function BusDiscoveryPage() {
             }, 3000);
             return () => clearTimeout(timer);
         }
-    }, [location, isUserLoading, userCity]);
+    }, [location, isUserLoading, userCity, isManualSelection]);
 
     const filteredTrips = useMemo(() => {
         if (!rawTrips) return [];
@@ -141,10 +168,17 @@ export default function BusDiscoveryPage() {
     }, [rawTrips, searchQuery]);
 
     const manifestation = useMemo(() => {
-        const matching = filteredTrips.filter(t => t.origin.toLowerCase().includes(userCity.toLowerCase()));
-        const others = filteredTrips.filter(t => !t.origin.toLowerCase().includes(userCity.toLowerCase()));
+        const currentCityShort = userCity.split(' ')[0].toLowerCase();
+        const matching = filteredTrips.filter(t => t.origin.toLowerCase().includes(currentCityShort));
+        const others = filteredTrips.filter(t => !t.origin.toLowerCase().includes(currentCityShort));
         return { matching, others };
     }, [filteredTrips, userCity]);
+
+    const handleHubChange = (city: string) => {
+        setUserCity(city);
+        setIsManualSelection(true);
+        setIsDetecting(false);
+    };
 
     if (isUserLoading || isTripsLoading) return <LoadingSpinner />;
 
@@ -158,15 +192,43 @@ export default function BusDiscoveryPage() {
                         </Button>
                         <div>
                             <h1 className="text-sm font-black uppercase tracking-[0.2em]">Inter-City Hub</h1>
-                            <div className="flex items-center gap-1.5 mt-0.5">
-                                <span className={cn(
-                                    "size-1.5 rounded-full",
-                                    isDetecting ? "bg-amber-500 animate-pulse" : "bg-green-500"
-                                )}></span>
-                                <span className="text-[9px] font-black text-primary uppercase tracking-widest">
-                                    {userCity} Terminal
-                                </span>
-                            </div>
+                            
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <div className="group flex cursor-pointer items-center gap-1.5 mt-0.5 overflow-hidden">
+                                        <span className={cn(
+                                            "size-1.5 rounded-full shrink-0",
+                                            isDetecting ? "bg-amber-500 animate-pulse" : (isManualSelection ? "bg-blue-500" : "bg-green-500")
+                                        )}></span>
+                                        <span className="text-[9px] font-black text-primary uppercase tracking-widest truncate max-w-[150px]">
+                                            {userCity}
+                                        </span>
+                                        <ChevronDown className="size-3 text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-y-0.5" />
+                                    </div>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start" className="w-56 rounded-2xl p-2 border-border/50 shadow-2xl">
+                                    <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest px-3 py-2 text-muted-foreground">Select Departure Hub</DropdownMenuLabel>
+                                    <DropdownMenuSeparator className="opacity-50" />
+                                    {MAJOR_HUBS.map(hub => (
+                                        <DropdownMenuItem 
+                                            key={hub} 
+                                            onSelect={() => handleHubChange(hub)}
+                                            className={cn(
+                                                "rounded-xl py-2.5 px-3 font-bold text-xs uppercase cursor-pointer",
+                                                userCity === hub ? "bg-primary/10 text-primary" : "hover:bg-secondary"
+                                            )}
+                                        >
+                                            <MapPin size={14} className="mr-2 opacity-40" />
+                                            {hub}
+                                        </DropdownMenuItem>
+                                    ))}
+                                    <DropdownMenuSeparator className="opacity-50" />
+                                    <DropdownMenuItem onSelect={() => { setIsManualSelection(false); setIsDetecting(true); setUserCity('Detecting Hub...'); }} className="rounded-xl py-2.5 px-3 font-black text-[9px] uppercase tracking-widest text-blue-500 cursor-pointer">
+                                        <LocateFixed size={14} className="mr-2" />
+                                        Reset to GPS Node
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                         </div>
                     </div>
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" asChild>
@@ -177,16 +239,18 @@ export default function BusDiscoveryPage() {
                 </div>
 
                 <div className="relative group">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={18} />
+                    <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary" size={18} />
                     <Input 
                         className="h-14 pl-12 pr-12 rounded-2xl bg-secondary/50 border-none shadow-inner font-bold uppercase tracking-widest text-[10px] focus-visible:ring-primary/20" 
-                        placeholder="Search destination town..."
+                        placeholder="Search destination, agency, or ID..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                        <SlidersHorizontal size={16} className="text-muted-foreground" />
-                    </div>
+                    {searchQuery && (
+                        <button onClick={() => setSearchQuery('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                            <X size={16} />
+                        </button>
+                    )}
                 </div>
             </header>
 
@@ -224,7 +288,7 @@ export default function BusDiscoveryPage() {
                         )) : (
                             <div className="py-12 text-center flex flex-col items-center gap-4 opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[2.5rem]">
                                 <MapPin size={32} className="text-muted-foreground" />
-                                <p className="text-[10px] font-bold uppercase tracking-widest max-w-[180px] mx-auto">No missions originating from your current hub today.</p>
+                                <p className="text-[10px] font-bold uppercase tracking-widest max-w-[180px] mx-auto">No missions matching your search originating from this hub.</p>
                             </div>
                         )}
                     </div>
@@ -251,7 +315,7 @@ export default function BusDiscoveryPage() {
                         <Bus size={64} className="text-muted-foreground" />
                         <div className="space-y-2">
                             <h3 className="text-xl font-black uppercase tracking-tighter">No Hubs Active</h3>
-                            <p className="text-xs font-bold uppercase tracking-widest max-w-xs mx-auto">Wait for new mission node assignments from transport partners.</p>
+                            <p className="text-xs font-bold uppercase tracking-widest max-w-xs mx-auto">Try adjusting your search criteria or selecting a different departure node.</p>
                         </div>
                     </div>
                 )}
