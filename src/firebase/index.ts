@@ -4,6 +4,7 @@ import { firebaseConfig } from '@/firebase/config';
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
+import { getAnalytics, isSupported, Analytics } from 'firebase/analytics';
 
 /**
  * Initializes the Firebase Client SDK.
@@ -46,6 +47,19 @@ export function getSdks(firebaseApp: FirebaseApp) {
     auth: getAuth(firebaseApp),
     firestore: getFirestore(firebaseApp)
   };
+}
+
+/**
+ * Safely initializes Analytics only if supported in the current environment.
+ */
+export async function initializeAnalytics(app: FirebaseApp): Promise<Analytics | null> {
+  if (typeof window !== 'undefined') {
+    const supported = await isSupported();
+    if (supported) {
+      return getAnalytics(app);
+    }
+  }
+  return null;
 }
 
 export * from './provider';
