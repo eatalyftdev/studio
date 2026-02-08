@@ -6,7 +6,21 @@ import { useDoc, useFirestore, useUser } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Share, Link as LinkIcon, HelpCircle, Star, Phone, MessageSquare, Package, CheckCircle2, Clock, MapPin, Map } from 'lucide-react';
+import { 
+    ArrowLeft, 
+    Share, 
+    Link as LinkIcon, 
+    HelpCircle, 
+    Star, 
+    Phone, 
+    MessageSquare, 
+    Package, 
+    CheckCircle2, 
+    Clock, 
+    MapPin, 
+    Map, 
+    ChevronRight 
+} from 'lucide-react';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -227,7 +241,7 @@ export default function ParcelTrackingPage() {
 
   return (
     <div className="bg-background-dark font-display text-white overflow-x-hidden min-h-screen flex flex-col relative max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-700">
-        <header className="fixed top-0 left-0 right-0 z-50 bg-background-dark/80 backdrop-blur-md border-b border-white/5">
+        <header className="fixed top-0 left-0 right-0 z-50 bg-background-dark/90 backdrop-blur-md border-b border-white/5">
             <div className="flex items-center px-4 py-3 justify-between">
                 <Button variant="ghost" size="icon" className="rounded-full size-10 bg-white/5" onClick={() => router.back()}>
                     <ArrowLeft className="size-5" />
