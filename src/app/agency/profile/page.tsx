@@ -23,11 +23,14 @@ import {
     Briefcase,
     TrendingUp,
     Building2,
-    Lock
+    Lock,
+    Star
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 
 type AgencyProfile = {
     id: string;
