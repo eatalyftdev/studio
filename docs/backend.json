@@ -43,7 +43,8 @@
         "fleet": {
           "type": "object",
           "properties": {
-            "bus70": { "type": "number" },
+            "bus75": { "type": "number" },
+            "bus65": { "type": "number" },
             "bus50": { "type": "number" },
             "bus30": { "type": "number" },
             "bus18": { "type": "number" }

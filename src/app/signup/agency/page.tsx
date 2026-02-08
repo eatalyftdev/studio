@@ -42,7 +42,8 @@ const formSchema = z.object({
   country: z.string().min(1, 'Country is required'),
   cities: z.array(z.string()).min(1, 'Select at least one operating city'),
   fleet: z.object({
-    bus70: z.coerce.number().default(0),
+    bus75: z.coerce.number().default(0),
+    bus65: z.coerce.number().default(0),
     bus50: z.coerce.number().default(0),
     bus30: z.coerce.number().default(0),
     bus18: z.coerce.number().default(0),
@@ -70,7 +71,7 @@ export default function AgencySignupPage() {
       headOffice: '',
       country: 'Cameroon',
       cities: [],
-      fleet: { bus70: 0, bus50: 0, bus30: 0, bus18: 0 },
+      fleet: { bus75: 0, bus65: 0, bus50: 0, bus30: 0, bus18: 0 },
       password: '',
     },
   });
@@ -90,14 +91,13 @@ export default function AgencySignupPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
       
+      const [firstName, ...lastNameParts] = data.managerName.split(' ');
+      const lastName = lastNameParts.join(' ');
       await updateProfile(user, { displayName: data.managerName });
 
       const batch = writeBatch(firestore);
       
       const userRef = doc(firestore, 'users', user.uid);
-      const [firstName, ...lastNameParts] = data.managerName.split(' ');
-      const lastName = lastNameParts.join(' ');
-
       batch.set(userRef, {
           uid: user.uid,
           role: "agency_manager",
@@ -265,10 +265,14 @@ export default function AgencySignupPage() {
             <h3 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
                 <Car size={14} /> Fleet Asset Composition
             </h3>
-            <div className="grid grid-cols-4 gap-4">
+            <div className="grid grid-cols-5 gap-4">
                 <div className="space-y-1">
-                    <Label className="text-[8px] font-black uppercase text-muted-foreground">70 Seat</Label>
-                    <Input type="number" {...form.register('fleet.bus70')} className="h-10 bg-card font-black text-center" />
+                    <Label className="text-[8px] font-black uppercase text-muted-foreground">75 Seat</Label>
+                    <Input type="number" {...form.register('fleet.bus75')} className="h-10 bg-card font-black text-center" />
+                </div>
+                <div className="space-y-1">
+                    <Label className="text-[8px] font-black uppercase text-muted-foreground">65 Seat</Label>
+                    <Input type="number" {...form.register('fleet.bus65')} className="h-10 bg-card font-black text-center" />
                 </div>
                 <div className="space-y-1">
                     <Label className="text-[8px] font-black uppercase text-muted-foreground">50 Seat</Label>

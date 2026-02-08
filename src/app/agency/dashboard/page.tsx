@@ -44,7 +44,7 @@ type AgencyProfile = {
     id: string;
     name: string;
     operatingCities: string[];
-    fleet: { bus70: number; bus50: number; bus30: number; bus18: number; };
+    fleet: { bus75: number; bus65: number; bus50: number; bus30: number; bus18: number; };
     isVerified: boolean;
 };
 
@@ -155,7 +155,8 @@ export default function AgencyDashboard() {
 
         const avgOccupancy = totalCap > 0 ? (totalOcc / totalCap) * 100 : 0;
 
-        const fleetFromProfile = (Number(agency?.fleet?.bus70) || 0) + 
+        const fleetFromProfile = (Number(agency?.fleet?.bus75) || 0) + 
+                                (Number(agency?.fleet?.bus65) || 0) + 
                                 (Number(agency?.fleet?.bus50) || 0) + 
                                 (Number(agency?.fleet?.bus30) || 0) + 
                                 (Number(agency?.fleet?.bus18) || 0);
