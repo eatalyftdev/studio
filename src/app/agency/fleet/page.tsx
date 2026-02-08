@@ -1,8 +1,7 @@
-
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -35,7 +34,7 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 type AgencyProfile = {
     id: string;
     name: string;
-    fleet: { bus70: number; bus50: number; bus30: number; };
+    fleet: { bus75: number; bus65: number; bus50: number; bus30: number; bus18: number; };
     isVerified: boolean;
 };
 
@@ -82,6 +81,7 @@ export default function AgencyFleetPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
+    const pathname = usePathname();
     const [searchQuery, setSearchQuery] = useState('');
 
     const agencyRef = useMemoFirebase(() => {
@@ -95,13 +95,22 @@ export default function AgencyFleetPage() {
         if (!agency?.fleet) return [];
         return [
             { 
-                id: 'bus70', 
+                id: 'bus75', 
                 title: 'Horizon S-Class Coach', 
-                count: Number(agency.fleet.bus70) || 0, 
-                seater: 70, 
+                count: Number(agency.fleet.bus75) || 0, 
+                seater: 75, 
                 image: PlaceHolderImages.find(p => p.id === 'bus-70-seater')?.imageUrl || 'https://picsum.photos/seed/coach/400/300',
                 status: 'In Transit',
                 statusColor: 'bg-primary'
+            },
+            { 
+                id: 'bus65', 
+                title: 'VIP Hub Pro', 
+                count: Number(agency.fleet.bus65) || 0, 
+                seater: 65, 
+                image: PlaceHolderImages.find(p => p.id === 'bus-50-seater')?.imageUrl || 'https://picsum.photos/seed/bus/400/300',
+                status: 'Verified VIP',
+                statusColor: 'bg-amber-500'
             },
             { 
                 id: 'bus50', 
@@ -139,6 +148,7 @@ export default function AgencyFleetPage() {
                 <nav className="flex-1 space-y-2">
                     {[
                         { icon: LayoutDashboard, label: 'Overview', href: '/agency/dashboard' },
+                        { icon: Activity, label: 'Manage Missions', href: '/agency/trips' },
                         { icon: Bus, label: 'Fleet Management', active: true, href: '/agency/fleet' },
                         { icon: Settings, label: 'Configurations', href: '/agency/profile' },
                     ].map(item => (
@@ -240,20 +250,20 @@ export default function AgencyFleetPage() {
             </Link>
 
             <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
-                <Link href="/agency/dashboard" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60 hover:opacity-100 transition-all">
-                    <LayoutDashboard size={20} />
+                <Link href="/agency/dashboard" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/dashboard' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
+                    <LayoutDashboard size={20} className={cn(pathname === '/agency/dashboard' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
                 </Link>
-                <Link href="/agency/fleet" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-primary scale-110 transition-transform">
-                    <Bus size={20} className="stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8" />
+                <Link href="/agency/trips" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/trips' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
+                    <Activity size={20} className={cn(pathname === '/agency/trips' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Missions</span>
+                </Link>
+                <Link href="/agency/fleet" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/fleet' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
+                    <Bus size={20} className={cn(pathname === '/agency/fleet' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
                 </Link>
-                <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60">
-                    <BarChart3 size={20} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Audit</span>
-                </div>
-                <Link href="/agency/profile" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60 hover:opacity-100 transition-opacity">
-                    <Settings size={20} />
+                <Link href="/agency/profile" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/profile' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
+                    <Settings size={20} className={cn(pathname === '/agency/profile' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
                 </Link>
             </nav>

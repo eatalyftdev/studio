@@ -1,8 +1,7 @@
-
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
@@ -128,6 +127,7 @@ export default function AgencyProfilePage() {
     const firestore = useFirestore();
     const auth = useAuth();
     const router = useRouter();
+    const pathname = usePathname();
     const { toast } = useToast();
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -442,7 +442,7 @@ export default function AgencyProfilePage() {
                                     )}/>
                                     <FormField control={form.control} name="bus18" render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel className="text-[8px] font-black uppercase text-muted-foreground">18 Seat</Label>
+                                            <FormLabel className="text-[8px] font-black uppercase text-muted-foreground">18 Seat</FormLabel>
                                             <FormControl><Input type="number" className="h-12 rounded-xl bg-secondary/50 border-none font-black text-center" {...field} /></FormControl>
                                         </FormItem>
                                     )}/>
@@ -460,6 +460,25 @@ export default function AgencyProfilePage() {
                     </Form>
                 </DialogContent>
             </Dialog>
+
+            <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
+                <Link href="/agency/dashboard" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/dashboard' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
+                    <LayoutDashboard size={20} className={cn(pathname === '/agency/dashboard' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
+                </Link>
+                <Link href="/agency/trips" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/trips' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
+                    <Activity size={20} className={cn(pathname === '/agency/trips' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Missions</span>
+                </Link>
+                <Link href="/agency/fleet" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/fleet' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
+                    <Bus size={20} className={cn(pathname === '/agency/fleet' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
+                </Link>
+                <Link href="/agency/profile" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/profile' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
+                    <Settings size={20} className={cn(pathname === '/agency/profile' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
+                </Link>
+            </nav>
         </div>
     );
 }

@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -33,6 +32,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { format } from 'date-fns';
@@ -91,6 +91,7 @@ export default function AgencyDashboard() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
+    const pathname = usePathname();
     const [isPinging, setIsPinging] = useState<string | null>(null);
 
     const agencyRef = useMemoFirebase(() => {
@@ -229,7 +230,7 @@ export default function AgencyDashboard() {
                 </nav>
             </aside>
 
-            <main className="flex-1 flex flex-col relative overflow-x-hidden pb-32 lg:pb-12">
+            <main className="flex-1 flex flex-col relative overflow-x-hidden pb-32">
                 <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
                     <div className="flex items-center gap-4">
                         <Link href="/agency/profile" className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 relative group active:scale-95 transition-transform">
@@ -295,7 +296,7 @@ export default function AgencyDashboard() {
                             <div className="flex items-center justify-between px-1">
                                 <div className="flex flex-col">
                                     <h3 className="text-xl font-black uppercase tracking-tighter">Upcoming Missions</h3>
-                                    <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified Inter-City Corridors</p>
+                                    <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Verified Inter-City Corridors</p>
                                 </div>
                                 <Button variant="link" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] group" asChild>
                                     <Link href="/agency/trips">
@@ -402,6 +403,25 @@ export default function AgencyDashboard() {
                 <Plus className="group-hover:rotate-90 transition-transform duration-500" />
                 <span className="font-black text-[11px] uppercase tracking-[0.3em]">Deploy Mission</span>
             </Link>
+
+            <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
+                <Link href="/agency/dashboard" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/dashboard' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
+                    <LayoutDashboard size={20} className={cn(pathname === '/agency/dashboard' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
+                </Link>
+                <Link href="/agency/trips" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/trips' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
+                    <Activity size={20} className={cn(pathname === '/agency/trips' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Missions</span>
+                </Link>
+                <Link href="/agency/fleet" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/fleet' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
+                    <Bus size={20} className={cn(pathname === '/agency/fleet' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
+                </Link>
+                <Link href="/agency/profile" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/profile' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
+                    <Settings size={20} className={cn(pathname === '/agency/profile' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
+                </Link>
+            </nav>
         </div>
     );
 }
