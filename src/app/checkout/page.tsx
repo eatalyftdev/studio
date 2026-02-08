@@ -12,11 +12,12 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { ArrowLeft, Wallet, Check, CreditCard, Lock, Plus, ArrowRight, Tag, X, Sparkles } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { doc, collection, writeBatch, serverTimestamp, updateDoc, addDoc, increment } from 'firebase/firestore';
+import { doc, collection, writeBatch, serverTimestamp, updateDoc, addDoc, increment, getDoc, arrayUnion } from 'firebase/firestore';
 import { getDatabase, ref, set } from 'firebase/database';
 import { useToast } from '@/hooks/use-toast';
 import { Suspense } from 'react';
 import { validatePromoCode } from '@/lib/promo-engine';
+import LoadingSpinner from '@/components/loading-spinner';
 
 type CartItem = {
     id: string;
@@ -107,12 +108,15 @@ function CheckoutFlow() {
     if (!promoCode || !firestore || !user) return;
     setIsValidatingPromo(true);
     
+    // Normalize service type for the engine (admin panel uses 'Bus')
+    const normalizedType = serviceType === 'Bus' ? 'Bus' : (serviceType === 'Food' ? 'Food' : 'Rides');
+    
     try {
         const result = await validatePromoCode(
             firestore,
             promoCode,
             user.uid,
-            serviceType || 'Food',
+            normalizedType,
             subtotal
         );
 
@@ -143,7 +147,6 @@ function CheckoutFlow() {
     setIsProcessing(true);
     
     try {
-        const vendorId = searchParams.get('vendorId');
         const batch = writeBatch(firestore);
 
         // 1. Deduct from user's wallet AND grant Loyalty Points
@@ -170,7 +173,7 @@ function CheckoutFlow() {
             id: transactionRef.id,
             userId: user.uid,
             amount: totalAmount,
-            type: 'debit',
+            type: 'payment',
             status: 'completed',
             serviceType: serviceType || 'Service',
             details: `Payment for ${serviceType || 'Order'}`,
@@ -195,34 +198,83 @@ function CheckoutFlow() {
             }, { merge: true });
         }
 
-        // 4. Service Specific Logic (e.g. Food Order)
-        if (serviceType === 'Food' && vendorId) {
-            const orderRef = doc(collection(firestore, 'food_orders'));
-            const orderData = {
-                id: orderRef.id,
-                userId: user.uid,
-                vendorId: vendorId,
-                items: cart,
-                totalAmount: totalAmount,
-                status: 'pending',
-                orderDate: serverTimestamp(),
-                deliveryAddress: 'Default Address',
-            };
-            batch.set(orderRef, orderData);
+        let redirectId = '';
 
-            const rtdb = getDatabase(firebaseApp);
-            const pendingOrderRtdbRef = ref(rtdb, `pending_orders/${vendorId}/${orderRef.id}`);
-            await set(pendingOrderRtdbRef, {
-                ...orderData,
-                customerName: user.displayName || 'Guest User',
-                orderDate: Date.now()
-            });
+        // 4. Service Specific Logic
+        if (serviceType === 'Food') {
+            const vendorId = searchParams.get('vendorId');
+            if (vendorId) {
+                const orderRef = doc(collection(firestore, 'food_orders'));
+                const orderData = {
+                    id: orderRef.id,
+                    userId: user.uid,
+                    vendorId: vendorId,
+                    items: cart,
+                    totalAmount: totalAmount,
+                    status: 'pending',
+                    orderDate: serverTimestamp(),
+                    deliveryAddress: 'Default Address',
+                };
+                batch.set(orderRef, orderData);
+
+                const rtdb = getDatabase(firebaseApp);
+                const pendingOrderRtdbRef = ref(rtdb, `pending_orders/${vendorId}/${orderRef.id}`);
+                await set(pendingOrderRtdbRef, {
+                    ...orderData,
+                    customerName: user.displayName || 'Guest User',
+                    orderDate: Date.now()
+                });
+                redirectId = orderRef.id;
+            }
+        } else if (serviceType === 'Bus') {
+            const tripId = searchParams.get('tripId');
+            const seats = searchParams.get('seats')?.split(',') || [];
+            
+            if (tripId && seats.length > 0) {
+                const bookingRef = doc(collection(firestore, 'bus'));
+                const tripRef = doc(firestore, 'trips', tripId);
+                const tripSnap = await getDoc(tripRef);
+                const tripData = tripSnap.data();
+
+                if (!tripSnap.exists()) throw new Error("Trip node expired.");
+
+                const bookingData = {
+                    id: bookingRef.id,
+                    userId: user.uid,
+                    tripId: tripId,
+                    busId: tripData?.busNumber || 'TBD',
+                    from: tripData?.origin || 'Unknown',
+                    to: tripData?.destination || 'Unknown',
+                    busClass: tripData?.busClass || 'classic',
+                    seatNumber: seats.join(', '),
+                    price: totalAmount,
+                    status: 'booked',
+                    departureDate: tripData?.departureAt || serverTimestamp(),
+                    createdAt: serverTimestamp(),
+                };
+                
+                batch.set(bookingRef, bookingData);
+                
+                // Update trip occupancy and lock seats
+                batch.update(tripRef, {
+                    occupancy: increment(seats.length),
+                    bookedSeats: arrayUnion(...seats),
+                    updatedAt: serverTimestamp()
+                });
+                
+                redirectId = bookingRef.id;
+            }
         }
 
         await batch.commit();
 
-        toast({ title: "Payment Successful!", description: `Transaction complete. Earned ${starPoints} ${loyaltyConfig?.pointsName || 'Stars'}!` });
-        router.push('/dashboard');
+        toast({ title: "Payment Successful!", description: `Mission authorized. Earned ${starPoints} ${loyaltyConfig?.pointsName || 'Stars'}!` });
+        
+        if (serviceType === 'Bus' && redirectId) {
+            router.push(`/bus/success/${redirectId}`);
+        } else {
+            router.push('/dashboard');
+        }
 
     } catch (error: any) {
         console.error("Payment Error:", error);
@@ -360,7 +412,7 @@ function CheckoutFlow() {
       </main>
 
        <footer className="fixed bottom-0 left-0 right-0 z-10 px-5 pb-10 pt-4 bg-background/90 backdrop-blur-xl border-t border-border/50">
-            <div className="max-w-md mx-auto">
+            <div className="max-w-md auto">
                 <Button className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl flex items-center justify-between px-6 group transition-all active:scale-[0.98] shadow-xl shadow-primary/20" onClick={handlePayment} disabled={isProcessing}>
                     <span className="text-sm tracking-widest uppercase">{isProcessing ? "AUTHORIZING..." : "PROCESS SETTLEMENT"}</span>
                     <div className="flex items-center gap-3">

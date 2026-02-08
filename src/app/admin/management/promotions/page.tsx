@@ -33,7 +33,7 @@ type PromoCode = {
   validUntil?: any;
 };
 
-const SERVICES = ['Rides', 'Food', 'Parcels', 'Rentals', 'Subscriptions', 'Top-Ups'];
+const SERVICES = ['Rides', 'Food', 'Parcels', 'Bus', 'Rentals', 'Subscriptions', 'Top-Ups'];
 
 export default function AdminPromoManager() {
     const firestore = useFirestore();
