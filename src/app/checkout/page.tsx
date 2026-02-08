@@ -1,14 +1,13 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useFirebaseApp } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { ArrowLeft, Wallet, Check, CreditCard, Lock, Plus, ArrowRight, Tag, X, Sparkles, Receipt, CircleDollarSign, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Wallet, Check, Lock, Plus, ArrowRight, Tag, X, Sparkles, Receipt, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { doc, collection, writeBatch, serverTimestamp, increment, getDoc, arrayUnion } from 'firebase/firestore';
@@ -57,7 +56,7 @@ export function CheckoutFlow() {
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
+    return doc(firestore, 'wallets', user.uid);
   }, [firestore, user]);
 
   const loyaltyConfigRef = useMemoFirebase(() => {
@@ -65,7 +64,7 @@ export function CheckoutFlow() {
       return doc(firestore, 'system/settings/loyalty', 'config');
   }, [firestore]);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfileData>(userProfileRef);
+  const { data: walletData, isLoading: isWalletLoading } = useDoc<UserProfileData['wallet']>(userProfileRef);
   const { data: loyaltyConfig, isLoading: isLoyaltyLoading } = useDoc<LoyaltyConfig>(loyaltyConfigRef);
 
   useEffect(() => {
@@ -96,7 +95,7 @@ export function CheckoutFlow() {
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   const totalAmount = Math.max(0, subtotal + serviceFee + deliveryFee - discount);
 
-  const hasBalance = (userProfile?.wallet?.balance ?? 0) >= totalAmount;
+  const hasBalance = (walletData?.balance ?? 0) >= totalAmount;
 
   const handleApplyPromo = async () => {
     if (!promoCode || !firestore || !user) return;
@@ -136,18 +135,20 @@ export function CheckoutFlow() {
         const batch = writeBatch(firestore);
 
         // 1. Deduct from wallet & update loyalty
-        const newBalance = (userProfile?.wallet.balance || 0) - totalAmount;
+        const newBalance = (walletData?.balance || 0) - totalAmount;
         const accrualRate = loyaltyConfig?.accrualRate || 1;
         const starPoints = Math.floor(totalAmount * accrualRate); 
 
-        batch.update(userProfileRef, { 
+        // Update main user doc for quick access if needed, but primary is wallets collection
+        const userRef = doc(firestore, 'users', user.uid);
+        batch.update(userRef, { 
             'wallet.balance': newBalance, 
             'wallet.points': increment(starPoints),
             'wallet.updatedAt': serverTimestamp() 
         });
 
-        const globalWalletRef = doc(firestore, 'wallets', user.uid);
-        batch.update(globalWalletRef, { 
+        // Primary wallet record
+        batch.update(userProfileRef, { 
             balance: newBalance, 
             points: increment(starPoints),
             updatedAt: serverTimestamp() 
@@ -260,7 +261,7 @@ export function CheckoutFlow() {
     }
   };
 
-  if (isUserLoading || isProfileLoading || isLoyaltyLoading) return <LoadingSpinner />;
+  if (isUserLoading || isWalletLoading || isLoyaltyLoading) return <LoadingSpinner />;
   if (!user) { router.push('/login'); return null; }
 
   return (
@@ -319,13 +320,13 @@ export function CheckoutFlow() {
                 <div className="text-right">
                     <p className="text-[9px] font-black text-white/40 uppercase tracking-widest mb-1">Available Funds</p>
                     <p className={cn("text-xl font-black tracking-tighter", hasBalance ? "text-white" : "text-destructive")}>
-                        ₣{userProfile?.wallet?.balance?.toLocaleString() || '0.00'}
+                        ₣{walletData?.balance?.toLocaleString() || '0.00'}
                     </p>
                 </div>
             </div>
             {!hasBalance && (
                 <div className="mt-4 pt-4 border-t border-white/5 flex items-center gap-2 text-[9px] font-black uppercase text-destructive animate-pulse">
-                    <AlertTriangle size={12} /> Insufficient Assets for Mission
+                    <AlertTriangle size={12} className="shrink-0" /> Insufficient Assets for Mission
                 </div>
             )}
           </div>
