@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * Payment helpers:
@@ -78,7 +79,6 @@ export async function simulateMeSombCallback(trxID: string, success: boolean = t
     const txData = txSnap.data();
 
     // Trigger the same logic as the real webhook route
-    // Note: In production, this would be an external POST request to /api/mesomb/callback
     const payload = {
         status: success ? 'SUCCESS' : 'FAILED',
         amount: txData?.amount,
@@ -86,8 +86,11 @@ export async function simulateMeSombCallback(trxID: string, success: boolean = t
         service: txData?.service
     };
 
-    // We can simulate the fetch call
-    const baseUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:9002';
+    // Vercel provides the host without protocol, so we must add it for fetch
+    const baseUrl = process.env.VERCEL_URL 
+        ? `https://${process.env.VERCEL_URL}` 
+        : 'http://localhost:9002';
+        
     await fetch(`${baseUrl}/api/mesomb/callback`, {
         method: 'POST',
         body: JSON.stringify(payload),

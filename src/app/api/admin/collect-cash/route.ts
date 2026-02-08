@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
 
+// Consolidate Admin SDK usage to prevent "app already exists" errors on Vercel
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {

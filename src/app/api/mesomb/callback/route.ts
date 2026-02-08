@@ -4,6 +4,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
 
+// Resilient callback handler using unified Admin SDK initialization
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
@@ -49,6 +50,7 @@ export async function POST(request: NextRequest) {
             const userDoc = await db.collection('users').doc(userId).get();
             const userData = userDoc.data();
             if (userData?.fcmToken) {
+                // Background notification dispatch
                 sendNotification({
                     fcmToken: userData.fcmToken,
                     title: 'Wallet Recharged! ₣' + amount.toLocaleString(),
@@ -61,7 +63,7 @@ export async function POST(request: NextRequest) {
 
     return new Response(null, { status: 200 });
   } catch (error) {
-    console.error("MeSomb Callback Error:", error);
+    console.error("MeSomb Callback Protocol Error:", error);
     return new Response(null, { status: 200 });
   }
 }
