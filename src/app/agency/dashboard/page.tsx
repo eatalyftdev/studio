@@ -26,7 +26,8 @@ import {
     MoreVertical,
     Megaphone,
     LogOut,
-    Zap
+    Zap,
+    Wifi
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -59,7 +60,17 @@ type BusTrip = {
     vehicleDetails?: { plate: string };
 };
 
-const StatCard = ({ title, value, trend, icon: Icon, color }: { title: string, value: string, trend: string, icon: any, color: string }) => (
+type VehicleAsset = {
+    id: string;
+    isOnline: boolean;
+    availability: string;
+    vehicleDetails?: {
+        type?: string;
+        seater?: number;
+    };
+};
+
+const StatCard = ({ title, value, trend, icon: Icon, color, subValue }: { title: string, value: string, trend: string, icon: any, color: string, subValue?: string }) => (
     <div className="flex min-w-[160px] flex-1 flex-col gap-3 rounded-2xl p-5 bg-card border border-border/50 shadow-sm hover:border-primary/30 transition-all duration-500 group">
         <div className="flex items-center justify-between">
             <div className={cn("p-2 rounded-xl bg-secondary group-hover:bg-primary/10 transition-colors", color)}>
@@ -70,6 +81,7 @@ const StatCard = ({ title, value, trend, icon: Icon, color }: { title: string, v
         <div className="space-y-1">
             <p className="text-muted-foreground text-[10px] font-black uppercase tracking-[0.2em]">{title}</p>
             <p className="text-foreground text-2xl font-black tracking-tighter">{value}</p>
+            {subValue && <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">{subValue}</p>}
         </div>
     </div>
 );
@@ -86,6 +98,17 @@ export default function AgencyDashboard() {
     }, [user, firestore]);
 
     const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
+
+    // Fetch live fleet assets
+    const fleetQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(
+            collection(firestore, 'drivers'),
+            where('managedAgencyId', '==', user.uid)
+        );
+    }, [user, firestore]);
+
+    const { data: fleetMembers, isLoading: isFleetLoading } = useCollection<VehicleAsset>(fleetQuery);
 
     // Fetch upcoming trips for the list
     const upcomingTripsQuery = useMemoFirebase(() => {
@@ -111,12 +134,12 @@ export default function AgencyDashboard() {
     const { data: liveTrips, isLoading: isTripsLoading } = useCollection<BusTrip>(upcomingTripsQuery);
     const { data: allTrips, isLoading: isAllTripsLoading } = useCollection<BusTrip>(allTripsQuery);
 
-    const { totalFleet, loadFactor, totalRevenue, totalPassengers } = useMemo(() => {
-        if (!agency?.fleet || !allTrips) return { totalFleet: 0, loadFactor: 0, totalRevenue: 0, totalPassengers: 0 };
+    const { totalFleet, onlineFleet, loadFactor, totalRevenue, totalPassengers } = useMemo(() => {
+        const validFleet = fleetMembers?.filter(f => f.id !== '_init') || [];
+        const fleetCount = validFleet.length;
+        const onlineCount = validFleet.filter(f => f.isOnline).length;
         
-        const fleetCount = (Number(agency.fleet.bus70) || 0) + (Number(agency.fleet.bus50) || 0) + (Number(agency.fleet.bus30) || 0);
-        
-        const validTrips = allTrips.filter(t => t.id !== '_init');
+        const validTrips = allTrips?.filter(t => t.id !== '_init') || [];
         let totalOcc = 0;
         let totalCap = 0;
         let revenue = 0;
@@ -134,12 +157,13 @@ export default function AgencyDashboard() {
         const avgOccupancy = totalCap > 0 ? (totalOcc / totalCap) * 100 : 0;
 
         return { 
-            totalFleet: fleetCount, 
+            totalFleet: fleetCount || ((Number(agency?.fleet?.bus70) || 0) + (Number(agency?.fleet?.bus50) || 0) + (Number(agency?.fleet?.bus30) || 0)), 
+            onlineFleet: onlineCount,
             loadFactor: Math.round(avgOccupancy),
             totalRevenue: revenue,
             totalPassengers: passengers
         };
-    }, [agency, allTrips]);
+    }, [agency, allTrips, fleetMembers]);
 
     const handlePingPassengers = async (tripId: string, type: 'boarding' | 'departure') => {
         setIsPinging(`${tripId}_${type}`);
@@ -164,7 +188,7 @@ export default function AgencyDashboard() {
         }
     };
 
-    if (isUserLoading || isAgencyLoading || isTripsLoading || isAllTripsLoading) return <LoadingSpinner />;
+    if (isUserLoading || isAgencyLoading || isTripsLoading || isAllTripsLoading || isFleetLoading) return <LoadingSpinner />;
 
     if (!agency) {
         return (
@@ -254,13 +278,14 @@ export default function AgencyDashboard() {
                     <section>
                         <div className="flex items-center justify-between mb-6 px-1">
                             <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">Operational Metrics</h3>
-                            <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary">Live Data</Badge>
+                            <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary">Live Sync</Badge>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                             <Link href="/agency/fleet" className="flex-1 flex">
                                 <StatCard 
                                     title="Active Fleet" 
                                     value={`${totalFleet} Assets`} 
+                                    subValue={`${onlineFleet} units synchronized`}
                                     trend="Stable" 
                                     icon={Truck} 
                                     color="text-primary"
@@ -415,23 +440,41 @@ export default function AgencyDashboard() {
                             </section>
 
                             <section className="space-y-4">
-                                <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] ml-1">Fleet Composition</h3>
-                                <div className="bg-card rounded-[2rem] p-6 border border-border/50 shadow-sm divide-y divide-border/10">
-                                    <div className="py-4 flex items-center justify-between first:pt-0">
-                                        <span className="text-xs font-bold uppercase tracking-widest">70 Seater</span>
-                                        <Badge className="font-black text-primary bg-primary/10 border-primary/20">{(agency.fleet?.bus70) || 0}</Badge>
+                                <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] ml-1 flex items-center gap-2">
+                                    <Bus size={12}/> Fleet Connectivity
+                                </h3>
+                                <div className="bg-card rounded-[2rem] p-6 border border-border/50 shadow-sm space-y-6">
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex flex-col">
+                                            <span className="text-xs font-bold uppercase tracking-widest">Global Assets</span>
+                                            <span className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Verified Registry</span>
+                                        </div>
+                                        <span className="text-xl font-black">{totalFleet}</span>
                                     </div>
-                                    <div className="py-4 flex items-center justify-between">
-                                        <span className="text-xs font-bold uppercase tracking-widest">50 Seater</span>
-                                        <Badge className="font-black text-primary bg-primary/10 border-primary/20">{(agency.fleet?.bus50) || 0}</Badge>
+                                    
+                                    <div className="h-px bg-border/50"></div>
+
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex flex-col">
+                                            <div className="flex items-center gap-2">
+                                                <span className="size-1.5 rounded-full bg-green-500 animate-pulse"></span>
+                                                <span className="text-xs font-bold uppercase tracking-widest">Active Nodes</span>
+                                            </div>
+                                            <span className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">Online & Tracking</span>
+                                        </div>
+                                        <span className="text-xl font-black text-green-500">{onlineFleet}</span>
                                     </div>
-                                    <div className="py-4 flex items-center justify-between last:pb-0">
-                                        <span className="text-xs font-bold uppercase tracking-widest">30 Seater</span>
-                                        <Badge className="font-black text-primary bg-primary/10 border-primary/20">{(agency.fleet?.bus30) || 0}</Badge>
-                                    </div>
-                                    <div className="py-4 flex items-center justify-between border-t-2 border-primary/10 mt-2">
-                                        <span className="text-xs font-black uppercase tracking-[0.2em] text-primary">Total Assets</span>
-                                        <span className="text-lg font-black text-foreground">{totalFleet}</span>
+
+                                    <div className="pt-2">
+                                        <div className="w-full h-1.5 bg-secondary rounded-full overflow-hidden">
+                                            <div 
+                                                className="h-full bg-green-500 transition-all duration-1000" 
+                                                style={{ width: `${totalFleet > 0 ? (onlineFleet / totalFleet) * 100 : 0}%` }}
+                                            ></div>
+                                        </div>
+                                        <p className="text-[8px] font-black text-muted-foreground uppercase tracking-widest mt-2 text-center">
+                                            {totalFleet > 0 ? Math.round((onlineFleet / totalFleet) * 100) : 0}% Network Visibility
+                                        </p>
                                     </div>
                                 </div>
                             </section>
