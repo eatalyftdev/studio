@@ -33,7 +33,8 @@ import {
     Save,
     Trash2,
     LayoutDashboard,
-    Navigation
+    Navigation,
+    Globe
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -44,10 +45,18 @@ import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ScrollArea } from '@/components/ui/scroll-area';
+
+const CAMEROON_CITIES = [
+    'Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua', 
+    'Ngaoundéré', 'Bertoua', 'Ebolowa', 'Buea', 'Kribi', 'Limbe', 
+    'Dschang', 'Foumban', 'Kousseri', 'Edéa', 'Kumbo', 'Nkongsamba', 'Tiko', 'Mbalmayo'
+];
 
 type OfficeHub = {
     city: string;
@@ -73,6 +82,7 @@ const editProfileSchema = z.object({
     name: z.string().min(2, 'Agency name is required'),
     phoneNumber: z.string().min(9, 'Valid phone number is required'),
     headOffice: z.string().min(5, 'Head office location is required'),
+    operatingCities: z.array(z.string()).min(1, 'At least one city required'),
     bus70: z.coerce.number().min(0),
     bus50: z.coerce.number().min(0),
     bus30: z.coerce.number().min(0),
@@ -132,6 +142,7 @@ export default function AgencyProfilePage() {
             name: agency?.name || '',
             phoneNumber: agency?.phoneNumber || '',
             headOffice: agency?.headOffice || '',
+            operatingCities: agency?.operatingCities || [],
             bus70: agency?.fleet?.bus70 || 0,
             bus50: agency?.fleet?.bus50 || 0,
             bus30: agency?.fleet?.bus30 || 0,
@@ -153,6 +164,7 @@ export default function AgencyProfilePage() {
                 name: data.name,
                 phoneNumber: data.phoneNumber,
                 headOffice: data.headOffice,
+                operatingCities: data.operatingCities,
                 fleet: {
                     bus70: data.bus70,
                     bus50: data.bus50,
@@ -240,7 +252,7 @@ export default function AgencyProfilePage() {
                                         <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-black uppercase tracking-widest px-3 py-1">
                                             Verified Fleet Partner
                                         </Badge>
-                                        <p className="text-muted-foreground text-[10px] font-black uppercase tracking-widest opacity-60 flex items-center gap-2">
+                                        <p className="text-muted-foreground text-[10px] font-black uppercase tracking-widest opacity-60 flex items-center justify-center gap-2">
                                             <Building2 size={12} /> {agency.country} HQ Hub
                                         </p>
                                     </div>
@@ -332,7 +344,7 @@ export default function AgencyProfilePage() {
                     </DialogHeader>
                     
                     <Form {...form}>
-                        <form onSubmit={form.handleSubmit(handleSaveProfile)} className="p-8 space-y-8">
+                        <form onSubmit={form.handleSubmit(handleSaveProfile)} className="p-8 space-y-8 max-h-[70vh] overflow-y-auto no-scrollbar">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <FormField control={form.control} name="name" render={({ field }) => (
                                     <FormItem>
@@ -357,6 +369,36 @@ export default function AgencyProfilePage() {
                                     <FormMessage />
                                 </FormItem>
                             )}/>
+
+                            <div className="space-y-4">
+                                <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary flex items-center gap-2">
+                                    <Globe size={14} /> Operational Jurisdictions
+                                </h4>
+                                <ScrollArea className="h-48 rounded-2xl border border-border/50 bg-secondary/30 p-4">
+                                    <div className="grid grid-cols-2 gap-3">
+                                        {CAMEROON_CITIES.map(city => (
+                                            <FormField
+                                                key={city}
+                                                control={form.control}
+                                                name="operatingCities"
+                                                render={({ field }) => (
+                                                    <label className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all">
+                                                        <Checkbox
+                                                            checked={field.value?.includes(city)}
+                                                            onCheckedChange={(checked) => {
+                                                                const current = field.value || [];
+                                                                if (checked) field.onChange([...current, city]);
+                                                                else field.onChange(current.filter(c => c !== city));
+                                                            }}
+                                                        />
+                                                        <span className="text-[10px] font-black uppercase tracking-widest truncate">{city}</span>
+                                                    </label>
+                                                )}
+                                            />
+                                        ))}
+                                    </div>
+                                </ScrollArea>
+                            </div>
 
                             <div className="space-y-4">
                                 <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary flex items-center gap-2">

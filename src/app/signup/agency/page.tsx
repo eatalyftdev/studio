@@ -17,9 +17,17 @@ import { Building, Phone, Mail, Lock, ArrowRight, Users, ShieldCheck, MapPin, Gl
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const countries = [
-    { name: 'Cameroon', cities: ['Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Kribi', 'Limbe'] },
+    { 
+        name: 'Cameroon', 
+        cities: [
+            'Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua', 
+            'Ngaoundéré', 'Bertoua', 'Ebolowa', 'Buea', 'Kribi', 'Limbe', 
+            'Dschang', 'Foumban', 'Kousseri', 'Edéa', 'Kumbo', 'Nkongsamba', 'Tiko', 'Mbalmayo'
+        ] 
+    },
     { name: 'Nigeria', cities: ['Lagos', 'Abuja', 'Port Harcourt', 'Kano'] },
     { name: 'Gabon', cities: ['Libreville', 'Port-Gentil', 'Franceville'] }
 ];
@@ -232,21 +240,23 @@ export default function AgencySignupPage() {
                     </FormItem>
                 )}
             />
-            <div className="grid grid-cols-2 gap-3 pt-2">
-                {availableCities.map(city => (
-                    <label key={city} className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all">
-                        <Checkbox 
-                            checked={form.watch('cities').includes(city)}
-                            onCheckedChange={(checked) => {
-                                const current = form.getValues('cities');
-                                if (checked) form.setValue('cities', [...current, city]);
-                                else form.setValue('cities', current.filter(c => c !== city));
-                            }}
-                        />
-                        <span className="text-[10px] font-black uppercase tracking-widest truncate">{city}</span>
-                    </label>
-                ))}
-            </div>
+            <ScrollArea className="h-48 pt-2">
+                <div className="grid grid-cols-2 gap-3 pr-4">
+                    {availableCities.map(city => (
+                        <label key={city} className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all">
+                            <Checkbox 
+                                checked={form.watch('cities').includes(city)}
+                                onCheckedChange={(checked) => {
+                                    const current = form.getValues('cities');
+                                    if (checked) form.setValue('cities', [...current, city]);
+                                    else form.setValue('cities', current.filter(c => c !== city));
+                                }}
+                            />
+                            <span className="text-[10px] font-black uppercase tracking-widest truncate">{city}</span>
+                        </label>
+                    ))}
+                </div>
+            </ScrollArea>
         </div>
 
         <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50">
