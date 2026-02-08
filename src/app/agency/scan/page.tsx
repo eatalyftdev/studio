@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -7,6 +6,7 @@ import { useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { 
     ArrowLeft, 
     QrCode, 
@@ -18,7 +18,8 @@ import {
     CheckCircle2, 
     Maximize,
     X,
-    Ticket
+    Ticket,
+    LayoutGrid
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
