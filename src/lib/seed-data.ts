@@ -181,6 +181,40 @@ export const travelDealsData = [
     }
 ];
 
+export const promoCodesData = [
+    {
+        id: "promo-welcome",
+        code: "WELCOME50",
+        name: "Welcome Bonus",
+        description: "Get 50% off your first ride or meal order.",
+        discountType: 'percentage',
+        discountValue: 50,
+        applicableServices: ["Rides", "Food", "Parcels"],
+        isActive: true,
+    },
+    {
+        id: "promo-express",
+        code: "FASTMOVE",
+        name: "Express Discount",
+        description: "Flat ₣1,000 off on all logistics and parcel deliveries.",
+        discountType: 'fixed',
+        discountValue: 1000,
+        applicableServices: ["Parcels"],
+        isActive: true,
+    },
+    {
+        id: "promo-vip",
+        code: "ELITE",
+        name: "VIP Travel",
+        description: "10% off on all inter-city VIP bus bookings.",
+        discountType: 'percentage',
+        discountValue: 10,
+        applicableServices: ["Bus"],
+        isActive: true,
+    },
+    { id: "_init" }
+];
+
 export const vendorsData = [
     {
         id: "vendor-1",
@@ -272,4 +306,3 @@ export const nannyJobsData = [{ id: "_init" }];
 export const categoriesData = [{ id: "_init" }];
 export const itemsData = [{ id: "_init" }];
 export const chatsData = [{ id: "_init" }];
-export const promoCodesData = [{ id: "_init" }];

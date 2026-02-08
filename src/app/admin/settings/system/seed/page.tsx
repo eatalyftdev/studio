@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -108,6 +109,10 @@ export default function SeedPage() {
       });
       travelDealsData.forEach(deal => {
           batch.set(doc(firestore, 'travel_deals', deal.id), { ...deal, createdAt: serverTimestamp() });
+          totalDocs++;
+      });
+      promoCodesData.filter(p => p.id !== '_init').forEach(promo => {
+          batch.set(doc(firestore, 'promo_codes', promo.id), { ...promo, createdAt: serverTimestamp() });
           totalDocs++;
       });
 
