@@ -126,6 +126,7 @@ export default function BusSeatBookingPage() {
                     </div>
                     
                     <SeatMap 
+                        busClass={trip.busClass}
                         pricePerSeat={trip.price}
                         bookedSeats={trip.bookedSeats}
                         pendingSeats={trip.pendingSeats}
@@ -163,7 +164,7 @@ export default function BusSeatBookingPage() {
                             </div>
                             <Button onClick={handleContinue} className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl flex items-center justify-between px-6 shadow-xl shadow-primary/20 active:scale-[0.98] transition-all group overflow-hidden">
                                 <span className="text-sm tracking-widest uppercase">Process Booking</span>
-                                <div className="bg-white/20 p-2 rounded-xl group-hover:translate-x-1 transition-transform border border-white/10"><ArrowRight className="size-5" /></div>
+                                <div className="bg-white/20 p-2 rounded-xl group-hover:translate-x-1 transition-transform border border-white/10"><ArrowRight size={5} /></div>
                             </Button>
                         </div>
                     </div>

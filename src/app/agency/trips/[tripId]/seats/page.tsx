@@ -33,6 +33,7 @@ type Trip = {
     pendingSeats?: string[];
     status: string;
     busNumber?: string;
+    busClass?: 'classic' | 'vip';
 };
 
 export default function AgencySeatManagementPage() {
@@ -100,9 +101,17 @@ export default function AgencySeatManagementPage() {
                         <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Seat Management</h1>
                     </div>
                 </div>
-                <Badge variant="outline" className="h-10 px-4 rounded-xl border-primary/20 text-primary font-black uppercase tracking-widest text-[10px] bg-primary/5">
-                    Bus #{trip.busNumber || 'TBD'}
-                </Badge>
+                <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="h-10 px-4 rounded-xl border-primary/20 text-primary font-black uppercase tracking-widest text-[10px] bg-primary/5">
+                        Bus #{trip.busNumber || 'TBD'}
+                    </Badge>
+                    <Badge className={cn(
+                        "h-10 px-4 rounded-xl font-black uppercase tracking-widest text-[10px]",
+                        trip.busClass === 'vip' ? "bg-amber-500 text-white" : "bg-secondary text-foreground"
+                    )}>
+                        {trip.busClass || 'Classic'}
+                    </Badge>
+                </div>
             </header>
 
             <main className="max-w-5xl mx-auto p-6 md:p-10 lg:p-12 pb-32 flex flex-col lg:flex-row gap-12 items-start">
@@ -171,6 +180,7 @@ export default function AgencySeatManagementPage() {
                     </div>
                     
                     <SeatMap 
+                        busClass={trip.busClass}
                         bookedSeats={trip.bookedSeats} 
                         pendingSeats={trip.pendingSeats}
                         pricePerSeat={trip.price}

@@ -19,7 +19,8 @@ import {
     CircleDot,
     User,
     Hash,
-    Shield
+    Shield,
+    Star
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -71,9 +72,8 @@ export default function ScheduleTripPage() {
         const filtered = rawVehicles?.filter(v => v.id !== '_init') || [];
         if (filtered.length > 0) return filtered;
         return [
-            { id: 'v1', model: 'Horizon S-Class Coach', licensePlate: 'LT-942-BC', seats: 70, status: 'active' },
-            { id: 'v2', model: 'Executive 12 Liner', licensePlate: 'CE-001-XY', seats: 50, status: 'idle' },
-            { id: 'v3', model: 'Urban Swift Shuttle', licensePlate: 'SW-882-MK', seats: 30, status: 'active' }
+            { id: 'v1', model: 'Horizon S-Class Coach', licensePlate: 'LT-942-BC', seats: 75, status: 'active' },
+            { id: 'v2', model: 'Executive 12 Liner', licensePlate: 'CE-001-XY', seats: 30, status: 'idle' }
         ];
     }, [rawVehicles]);
 
@@ -85,18 +85,28 @@ export default function ScheduleTripPage() {
             departureDate: new Date().toISOString().split('T')[0],
             departureTime: '08:30',
             price: 8500,
-            totalSeats: 70,
+            totalSeats: 75,
             busNumber: '',
             busClass: 'classic'
         }
     });
 
+    const currentClass = form.watch('busClass');
+
+    useEffect(() => {
+        // Adjust default seats when class changes
+        if (currentClass === 'classic') {
+            form.setValue('totalSeats', 75);
+        } else {
+            form.setValue('totalSeats', 30);
+        }
+    }, [currentClass, form]);
+
     useEffect(() => {
         if (vehicles.length > 0 && !selectedVehicleId) {
             setSelectedVehicleId(vehicles[0].id);
-            form.setValue('totalSeats', vehicles[0].seats);
         }
-    }, [vehicles, selectedVehicleId, form]);
+    }, [vehicles, selectedVehicleId]);
 
     const onSubmit = async (data: TripFormValues) => {
         if (!user || !firestore || !selectedVehicleId) {
@@ -237,77 +247,38 @@ export default function ScheduleTripPage() {
 
                     <section>
                         <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-4 px-1">Asset Metadata</h2>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="bg-white dark:bg-[#230f0f] rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800 focus-within:border-primary/50 transition-all">
-                                <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Bus Number</Label>
-                                <div className="flex items-center gap-3">
-                                    <Hash className="text-primary size-5" />
-                                    <input 
-                                        className="bg-transparent border-none p-0 focus:ring-0 text-base font-black uppercase w-full outline-none text-foreground" 
-                                        placeholder="e.g. BUS-001"
-                                        {...form.register('busNumber')}
-                                    />
+                        <div className="bg-white dark:bg-[#230f0f] rounded-[2rem] p-6 shadow-sm border border-gray-100 dark:border-gray-800 space-y-6">
+                            <div className="space-y-3">
+                                <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Service Tier Selection</Label>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <label className={cn(
+                                        "flex flex-col items-center gap-2 p-4 rounded-2xl border-2 transition-all cursor-pointer",
+                                        currentClass === 'classic' ? "bg-primary/5 border-primary shadow-lg shadow-primary/10" : "bg-secondary/50 border-transparent opacity-60"
+                                    )}>
+                                        <input type="radio" value="classic" className="sr-only" {...form.register('busClass')} />
+                                        <Bus className={cn("size-6", currentClass === 'classic' ? "text-primary" : "text-muted-foreground")} />
+                                        <span className="text-[10px] font-black uppercase tracking-widest">Classic Deck</span>
+                                        <span className="text-[8px] font-bold opacity-60">75 SEATS • 3|2</span>
+                                    </label>
+                                    <label className={cn(
+                                        "flex flex-col items-center gap-2 p-4 rounded-2xl border-2 transition-all cursor-pointer",
+                                        currentClass === 'vip' ? "bg-amber-500/5 border-amber-500 shadow-lg shadow-amber-500/10" : "bg-secondary/50 border-transparent opacity-60"
+                                    )}>
+                                        <input type="radio" value="vip" className="sr-only" {...form.register('busClass')} />
+                                        <Star className={cn("size-6", currentClass === 'vip' ? "text-amber-500" : "text-muted-foreground")} />
+                                        <span className="text-[10px] font-black uppercase tracking-widest">VIP Luxury</span>
+                                        <span className="text-[8px] font-bold opacity-60">30 SEATS • 2|1</span>
+                                    </label>
                                 </div>
                             </div>
-                            <div className="bg-white dark:bg-[#230f0f] rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800">
-                                <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Service Tier</Label>
-                                <div className="flex items-center gap-3">
-                                    <Shield className="text-primary size-5" />
-                                    <select 
-                                        className="bg-transparent border-none p-0 focus:ring-0 text-base font-black uppercase w-full outline-none cursor-pointer"
-                                        {...form.register('busClass')}
-                                    >
-                                        <option value="classic">Classic Node</option>
-                                        <option value="vip">VIP Executive</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
 
-                    <section>
-                        <div className="flex items-center justify-between mb-4 px-1">
-                            <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Fleet Asset Selection</h2>
-                            <Button variant="link" className="text-primary text-[10px] font-black uppercase tracking-widest hover:no-underline" type="button" onClick={() => router.push('/agency/fleet')}>VIEW ALL</Button>
-                        </div>
-                        <div className="flex gap-4 overflow-x-auto no-scrollbar pb-4 -mx-1 px-1 snap-x">
-                            {vehicles.map((vehicle) => (
-                                <div 
-                                    key={vehicle.id} 
-                                    onClick={() => {
-                                        setSelectedVehicleId(vehicle.id);
-                                        form.setValue('totalSeats', vehicle.seats);
-                                    }}
-                                    className={cn(
-                                        "min-w-[260px] bg-white dark:bg-[#230f0f] rounded-[2rem] p-6 border-2 transition-all duration-500 cursor-pointer snap-center relative group",
-                                        selectedVehicleId === vehicle.id ? "border-primary shadow-xl shadow-primary/10" : "border-gray-100 dark:border-gray-800 opacity-60"
-                                    )}
-                                >
-                                    <div className="flex justify-between items-start mb-4">
-                                        <div className={cn("size-12 rounded-2xl flex items-center justify-center transition-colors duration-500", selectedVehicleId === vehicle.id ? "bg-primary text-white" : "bg-secondary text-muted-foreground")}>
-                                            <Bus size={24} />
-                                        </div>
-                                        <Badge className={cn("text-[8px] font-black uppercase tracking-widest", vehicle.status === 'active' ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-amber-500/10 text-amber-500 border-amber-500/20")}>
-                                            {vehicle.status}
-                                        </Badge>
-                                    </div>
-                                    <h3 className="font-black text-lg uppercase tracking-tighter">{vehicle.model}</h3>
-                                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Plate: <span className="text-foreground">{vehicle.licensePlate}</span></p>
-                                    <div className="flex items-center gap-3 mt-4 pt-4 border-t border-gray-100 dark:border-gray-800/50">
-                                        <div className="flex items-center gap-1.5 text-[10px] font-black uppercase text-primary">
-                                            <User size={14} />
-                                            {vehicle.seats} Seats
-                                        </div>
-                                        <span className="text-gray-300 dark:text-gray-700">•</span>
-                                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Global Fleet</span>
-                                    </div>
-                                    {selectedVehicleId === vehicle.id && (
-                                        <div className="absolute top-4 right-4 text-primary">
-                                            <CheckCircle2 size={24} className="fill-primary text-white" />
-                                        </div>
-                                    )}
+                            <div className="space-y-3">
+                                <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Digital Asset ID (Bus Number)</Label>
+                                <div className="relative group">
+                                    <Hash className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                                    <Input required className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-black text-base uppercase tracking-[0.2em] shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="e.g. VIP-04-YDE" {...form.register('busNumber')} />
                                 </div>
-                            ))}
+                            </div>
                         </div>
                     </section>
 
@@ -315,7 +286,7 @@ export default function ScheduleTripPage() {
                         <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-4 px-1">Pricing & Capacity</h2>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="bg-white dark:bg-[#230f0f] rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800 focus-within:border-primary/50 transition-all">
-                                <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Ticket Price (₣)</Label>
+                                <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Per Seat Fare (₣)</Label>
                                 <div className="flex items-center gap-2">
                                     <span className="font-black text-primary text-lg">₣</span>
                                     <input 
@@ -325,12 +296,13 @@ export default function ScheduleTripPage() {
                                     />
                                 </div>
                             </div>
-                            <div className="bg-white dark:bg-[#230f0f] rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800 focus-within:border-primary/50 transition-all">
-                                <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Total Capacity</Label>
+                            <div className="bg-white dark:bg-[#230f0f] rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800 opacity-60">
+                                <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Manifest Capacity</Label>
                                 <div className="flex items-center gap-3">
                                     <Bus size={20} className="text-primary" />
                                     <input 
-                                        className="bg-transparent border-none p-0 focus:ring-0 text-2xl font-black tracking-tighter w-full outline-none text-foreground" 
+                                        readOnly
+                                        className="bg-transparent border-none p-0 focus:ring-0 text-2xl font-black tracking-tighter w-full outline-none text-foreground cursor-default" 
                                         type="number"
                                         {...form.register('totalSeats')}
                                     />
@@ -345,12 +317,12 @@ export default function ScheduleTripPage() {
                 <div className="max-w-xl mx-auto flex flex-col items-center">
                     <Button 
                         onClick={form.handleSubmit(onSubmit)} 
-                        disabled={isSaving || !selectedVehicleId}
+                        disabled={isSaving}
                         className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl shadow-2xl shadow-primary/40 flex items-center justify-center gap-3 transition-all active:scale-[0.98] group relative overflow-hidden"
                     >
                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                         <Zap size={20} className="relative z-10 group-hover:scale-110 transition-transform" />
-                        <span className="text-sm uppercase tracking-[0.2em] relative z-10">{isSaving ? 'SYNCHRONIZING...' : 'CONFIRM SCHEDULE'}</span>
+                        <span className="text-sm uppercase tracking-[0.2em] relative z-10">{isSaving ? 'SYNCHRONIZING...' : 'INITIALIZE MISSION'}</span>
                     </Button>
                     <p className="text-center text-[8px] font-black text-muted-foreground mt-4 uppercase tracking-[0.4em] opacity-40">EATALYFT MANAGEMENT PROTOCOL v2.0.4</p>
                 </div>

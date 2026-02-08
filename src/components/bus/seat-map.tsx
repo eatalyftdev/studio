@@ -2,13 +2,12 @@
 
 import React from 'react';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
-import { Armchair, CheckCircle2, User, XCircle } from 'lucide-react';
+import { Armchair, CheckCircle2 } from 'lucide-react';
 
 export type SeatStatus = 'available' | 'booked' | 'pending' | 'selected' | 'disabled';
 
 interface SeatMapProps {
-    totalSeats?: number;
+    busClass?: 'classic' | 'vip';
     bookedSeats?: string[];
     pendingSeats?: string[];
     selectedSeats?: string[];
@@ -18,6 +17,7 @@ interface SeatMapProps {
 }
 
 export default function SeatMap({
+    busClass = 'classic',
     bookedSeats = [],
     pendingSeats = [],
     selectedSeats = [],
@@ -26,7 +26,6 @@ export default function SeatMap({
     isAdmin = false
 }: SeatMapProps) {
     
-    // Generate the 75-seater layout (up to 80 nodes as per image)
     const renderSeat = (id: string, label?: string, type: 'seat' | 'driver' | 'door' | 'aisle' = 'seat') => {
         if (type === 'aisle') return <div key={id} className="w-4 h-10 flex items-center justify-center text-[8px] font-black text-muted-foreground/20 uppercase">|</div>;
         
@@ -58,10 +57,11 @@ export default function SeatMap({
         return (
             <button
                 key={id}
+                type="button"
                 disabled={!isAdmin && (isBooked || isPending)}
                 onClick={() => onSeatClick(id)}
                 className={cn(
-                    "w-full aspect-square rounded-lg border-2 text-[10px] font-black transition-all duration-300 relative group",
+                    "w-full aspect-square rounded-lg border-2 text-[10px] font-black transition-all duration-300 relative group flex items-center justify-center",
                     status === 'available' && "bg-card border-border hover:border-primary hover:text-primary active:scale-90",
                     status === 'selected' && "bg-primary border-primary text-white shadow-lg shadow-primary/30",
                     status === 'booked' && "bg-primary/10 border-primary/20 text-primary opacity-60 line-through",
@@ -69,55 +69,95 @@ export default function SeatMap({
                 )}
             >
                 {label || id}
-                {(status === 'selected' || (isAdmin && isPending)) && <div className="absolute -top-1 -right-1 size-3 bg-white rounded-full flex items-center justify-center border border-primary"><CheckCircle2 className={cn("size-2", status === 'selected' ? "text-primary" : "text-amber-500")} /></div>}
+                {(status === 'selected' || (isAdmin && isPending)) && (
+                    <div className="absolute -top-1 -right-1 size-3 bg-white rounded-full flex items-center justify-center border border-primary">
+                        <CheckCircle2 className={cn("size-2", status === 'selected' ? "text-primary" : "text-amber-500")} />
+                    </div>
+                )}
             </button>
         );
     };
 
-    const rows = [];
-    
-    // Row 1: DR DR DR | | 2 3
-    rows.push(
-        <div key="r1" className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
-            {renderSeat('d1', 'DR', 'driver')}
-            {renderSeat('d2', 'DR', 'driver')}
-            {renderSeat('d3', 'DR', 'driver')}
-            {renderSeat('a1', '', 'aisle')}
-            {renderSeat('2')}
-            {renderSeat('3')}
-        </div>
-    );
-
-    // Dynamic Rows 2 - 15 (Standard 3 | | 2 layout)
-    // Image shows seat 4 starting at Row 2
-    let seatNum = 4;
-    for (let r = 2; r <= 15; r++) {
-        // Handle special rows from image (e.g. DW positions)
-        const isDoorRow = r === 4 || r === 13; 
-        
+    const renderClassicLayout = () => {
+        const rows = [];
+        // Row 1: DR DR DR | | 2 3
         rows.push(
-            <div key={`r${r}`} className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
-                {renderSeat(String(seatNum++))}
-                {renderSeat(String(seatNum++))}
-                {renderSeat(String(seatNum++))}
-                {renderSeat(`a${r}`, '', 'aisle')}
-                {isDoorRow ? renderSeat(`dw${r}`, 'DW', 'door') : renderSeat(String(seatNum++))}
-                {isDoorRow ? renderSeat(`dw${r}b`, 'DW', 'door') : renderSeat(String(seatNum++))}
+            <div key="r1" className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
+                {renderSeat('d1', 'DR', 'driver')}
+                {renderSeat('d2', 'DR', 'driver')}
+                {renderSeat('d3', 'DR', 'driver')}
+                {renderSeat('a1', '', 'aisle')}
+                {renderSeat('2')}
+                {renderSeat('3')}
             </div>
         );
-    }
 
-    // Row 16: Last Row (Full 6 seats) 75-80
-    rows.push(
-        <div key="r16" className="grid grid-cols-6 gap-2 items-center">
-            {renderSeat('75')}
-            {renderSeat('76')}
-            {renderSeat('77')}
-            {renderSeat('78')}
-            {renderSeat('79')}
-            {renderSeat('80')}
-        </div>
-    );
+        // Rows 2 - 15: (Standard 3 | | 2 layout)
+        let seatNum = 4;
+        for (let r = 2; r <= 15; r++) {
+            const isDoorRow = r === 4 || r === 13; 
+            rows.push(
+                <div key={`r${r}`} className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
+                    {renderSeat(String(seatNum++))}
+                    {renderSeat(String(seatNum++))}
+                    {renderSeat(String(seatNum++))}
+                    {renderSeat(`a${r}`, '', 'aisle')}
+                    {isDoorRow ? renderSeat(`dw${r}`, 'DW', 'door') : renderSeat(String(seatNum++))}
+                    {isDoorRow ? renderSeat(`dw${r}b`, 'DW', 'door') : renderSeat(String(seatNum++))}
+                </div>
+            );
+        }
+
+        // Row 16: Last Row (Full 6 seats)
+        rows.push(
+            <div key="r16" className="grid grid-cols-6 gap-2 items-center">
+                {renderSeat('75')}
+                {renderSeat('76')}
+                {renderSeat('77')}
+                {renderSeat('78')}
+                {renderSeat('79')}
+                {renderSeat('80')}
+            </div>
+        );
+        return rows;
+    };
+
+    const renderVIPLayout = () => {
+        const rows = [];
+        // Row 1: DR DR | | 1
+        rows.push(
+            <div key="v1" className="grid grid-cols-[1fr_1fr_20px_1fr] gap-4 items-center">
+                {renderSeat('d1', 'DR', 'driver')}
+                {renderSeat('d2', 'DR', 'driver')}
+                {renderSeat('a1', '', 'aisle')}
+                {renderSeat('1')}
+            </div>
+        );
+
+        // Rows 2 - 10: (2 | | 1 layout)
+        let seatNum = 2;
+        for (let r = 2; r <= 10; r++) {
+            rows.push(
+                <div key={`v${r}`} className="grid grid-cols-[1fr_1fr_20px_1fr] gap-4 items-center">
+                    {renderSeat(String(seatNum++))}
+                    {renderSeat(String(seatNum++))}
+                    {renderSeat(`a${r}`, '', 'aisle')}
+                    {renderSeat(String(seatNum++))}
+                </div>
+            );
+        }
+
+        // Last Row: (Full 4 seats)
+        rows.push(
+            <div key="v11" className="grid grid-cols-4 gap-4 items-center">
+                {renderSeat('29')}
+                {renderSeat('30')}
+                {renderSeat('31')}
+                {renderSeat('32')}
+            </div>
+        );
+        return rows;
+    };
 
     return (
         <div className="flex flex-col gap-8 w-full max-w-sm mx-auto">
@@ -146,7 +186,7 @@ export default function SeatMap({
                 </div>
                 
                 <div className="space-y-3">
-                    {rows}
+                    {busClass === 'classic' ? renderClassicLayout() : renderVIPLayout()}
                 </div>
             </div>
 
