@@ -128,11 +128,11 @@ export default function AgencyFleetPage() {
         <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
             {/* Desktop Sidebar */}
             <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
-                <div className="flex items-center gap-3 mb-12">
-                    <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
+                <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/agency/dashboard')}>
+                    <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20 cursor-pointer">
                         <span className="text-white font-black italic text-2xl">E</span>
                     </div>
-                    <span className="text-xl font-black tracking-tighter uppercase">Agency Pro</span>
+                    <span className="text-xl font-black tracking-tighter uppercase cursor-pointer">Agency Pro</span>
                 </div>
 
                 <nav className="flex-1 space-y-2">
@@ -196,7 +196,7 @@ export default function AgencyFleetPage() {
                                     variant={i === 0 ? 'default' : 'secondary'} 
                                     className={cn(
                                         "h-10 shrink-0 px-6 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all",
-                                        i === 0 ? "shadow-lg shadow-primary/20" : "bg-secondary/50 border border-border/50"
+                                        i === 0 ? "shadow-lg shadow-primary/20" : "bg-secondary/50 border border-border/50 text-muted-foreground hover:bg-secondary"
                                     )}
                                 >
                                     {label}
@@ -236,11 +236,11 @@ export default function AgencyFleetPage() {
             </main>
 
             {/* Floating Action Node */}
-            <button className="fixed right-6 bottom-32 lg:bottom-10 lg:right-10 flex h-16 w-auto px-8 items-center justify-center gap-3 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/40 hover:bg-red-600 active:scale-95 transition-all z-50 border border-white/10 group overflow-hidden">
+            <Link href="/agency/fleet/new" className="fixed right-6 bottom-32 lg:bottom-10 lg:right-10 flex h-16 w-auto px-8 items-center justify-center gap-3 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/40 hover:bg-red-600 active:scale-95 transition-all z-50 border border-white/10 group overflow-hidden">
                 <Plus className="group-hover:rotate-90 transition-transform duration-500" />
                 <span className="font-black text-[11px] uppercase tracking-[0.3em]">Deploy New Asset</span>
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-            </button>
+            </Link>
 
             {/* Mobile Nav */}
             <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
