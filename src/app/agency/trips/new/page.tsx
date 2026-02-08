@@ -78,8 +78,10 @@ export default function ScheduleTripPage() {
         // Combined list of actual fleet + mission-critical placeholders
         const base = [...filtered];
         
-        // Add required placeholders for selection
+        // Comprehensive list of placeholders including the original 75 and 68 seater models
         const placeholders = [
+            { id: 'p75', firstName: 'Classic Hub 01', vehicleDetails: { model: '75-Seater Classic', licensePlate: 'TBD', type: 'classic', seater: 75 } },
+            { id: 'p68', firstName: 'VIP Hub 01', vehicleDetails: { model: '68-Seater VIP Luxury', licensePlate: 'TBD', type: 'vip', seater: 68 } },
             { id: 'p50', firstName: 'Liner Hub 01', vehicleDetails: { model: '50-Seater Business', licensePlate: 'TBD', type: 'classic', seater: 50 } },
             { id: 'p30', firstName: 'Shuttle Node 01', vehicleDetails: { model: '30-Seater Coaster', licensePlate: 'TBD', type: 'classic', seater: 30 } },
             { id: 'p18', firstName: 'Express Van 01', vehicleDetails: { model: '18-Seater Executive', licensePlate: 'TBD', type: 'vip', seater: 18 } }
@@ -268,7 +270,7 @@ export default function ScheduleTripPage() {
                                 <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Asset Visibility</h2>
                                 <div className="bg-card rounded-[2rem] p-8 shadow-sm border border-border/50 space-y-6">
                                     <div className="space-y-2">
-                                        <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Bus Number (Public ID)</Label>
+                                        <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1 mb-2 block">Bus Number (Public ID)</Label>
                                         <div className="relative group">
                                             <Hash className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                             <Input required className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-black text-base uppercase tracking-widest shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="e.g. BUS-01 or LT-123" {...form.register('busNumber')} />
