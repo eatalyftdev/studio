@@ -1,11 +1,8 @@
-
 'use server';
 /**
- * Payment helpers:
- * - processPayment: Initiates a transaction record.
- * 
- * NOTE: In production, this would call the MeSomb API.
- * The automatic balance update happens via the webhook handler in /api/mesomb/callback.
+ * MeSomb Production Payment Flow:
+ * - processPayment: Initiates a real-time USSD push via MeSomb API.
+ * - Webhook handler in /api/mesomb/callback handles the final wallet credit.
  */
 
 import { getDb } from '@/ai/firebase';
@@ -24,76 +21,87 @@ export async function processPayment({
 }) {
   const db = getDb();
   
-  // Create a predictable ID for the MeSomb transaction to link with the callback
+  // 1. Fetch MeSomb Credentials from System Config
+  const settingsSnap = await db.collection('system/settings/payments').doc('mesomb').get();
+  const config = settingsSnap.data();
+
+  if (!config || !config.applicationKey || !config.accessKey) {
+      console.error("MeSomb: Credentials missing in system configuration.");
+      return { success: false, error: "Payment gateway not configured by administrator." };
+  }
+
+  // 2. Prepare predictable ID for tracking
   const transactionRef = db.collection('transactions').doc();
   const txId = transactionRef.id;
-  
-  const batch = db.batch();
+  const nonce = `EATA_${txId}`;
 
-  // 1. Create the pending transaction record
-  batch.set(transactionRef, {
-      id: txId,
-      userId: userId,
-      amount: amount,
-      type: 'credit', // Credit to the user's wallet
-      status: 'pending',
-      method: 'mesomb',
-      service: service,
-      serviceType: 'Wallet Top-Up',
-      details: `Wallet top-up via ${service} (${payer})`,
-      transactionDate: Timestamp.now(),
-      metadata: { payer }
-  });
-
-  // 2. Log the event for the Admin Dashboard audit trail
-  const mesombEventRef = db.collection('mesomb_events').doc(txId);
-  batch.set(mesombEventRef, {
-      id: txId,
-      serviceRef: `SIM_${txId}`, // In real life, this comes from the gateway
-      amount: amount,
-      uid: userId,
-      status: 'unverified',
-      rawPayload: { simulated: true, initiator: payer },
-      createdAt: Timestamp.now()
-  });
-
+  // 3. Initiate MeSomb API Request
   try {
-    await batch.commit();
-    // Return the transactionId so the client can optionally poll or wait
-    return { success: true, transactionId: txId };
+    const response = await fetch('https://mesomb.com/api/v1.1/payment/collect/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-MeSomb-Application': config.applicationKey,
+            'X-MeSomb-Merchant': config.accessKey,
+            // For production, signatures are required. For sandbox/simple token:
+            'Authorization': `Token ${config.secretKey}` 
+        },
+        body: JSON.stringify({
+            amount: amount,
+            service: service,
+            payer: payer,
+            country: 'CM',
+            currency: 'XAF',
+            nonce: nonce,
+            reference: `EataPay_${txId.substring(0, 5)}`
+        })
+    });
+
+    const result = await response.json();
+
+    if (response.status !== 200) {
+        throw new Error(result.detail || result.message || "Gateway rejected the request.");
+    }
+
+    // 4. Record Pending Transaction in Ledger
+    await transactionRef.set({
+        id: txId,
+        userId: userId,
+        amount: amount,
+        type: 'credit',
+        status: 'pending',
+        method: 'mesomb',
+        service: service,
+        serviceType: 'Wallet Top-Up',
+        details: `Wallet top-up via ${service} (${payer})`,
+        transactionDate: Timestamp.now(),
+        mesombRef: result.transaction?.pk || null,
+        metadata: { payer, nonce }
+    });
+
+    return { success: true, transactionId: txId, message: "USSD Prompt sent to your phone." };
+
   } catch (error: any) {
-    console.error("Failed to initiate payment:", error);
+    console.error("MeSomb Initiation Error:", error.message);
     return { success: false, error: error.message };
   }
 }
 
 /**
  * Simulated Webhook Trigger (For Development Only)
- * Allows testing the automatic wallet crediting logic.
  */
 export async function simulateMeSombCallback(trxID: string, success: boolean = true) {
-    const db = getDb();
-    const txSnap = await db.collection('transactions').doc(trxID).get();
-    
-    if (!txSnap.exists) throw new Error('Transaction not found');
-    const txData = txSnap.data();
-
-    // Trigger the same logic as the real webhook route
-    const payload = {
-        status: success ? 'SUCCESS' : 'FAILED',
-        amount: txData?.amount,
-        trxID: trxID,
-        service: txData?.service
-    };
-
-    // Vercel provides the host without protocol, so we must add it for fetch
     const baseUrl = process.env.VERCEL_URL 
         ? `https://${process.env.VERCEL_URL}` 
         : 'http://localhost:9002';
         
     await fetch(`${baseUrl}/api/mesomb/callback`, {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+            status: success ? 'SUCCESS' : 'FAILED',
+            amount: 5000,
+            trxID: trxID
+        }),
         headers: { 'Content-Type': 'application/json' }
     });
 
