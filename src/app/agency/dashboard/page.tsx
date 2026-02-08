@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
-import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
+import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
+import { format } from 'date-fns';
 
 type AgencyProfile = {
     id: string;
@@ -39,14 +40,14 @@ type AgencyProfile = {
 
 type BusTrip = {
     id: string;
-    from: string;
-    to: string;
+    origin: string;
+    destination: string;
     price: number;
     occupancy: number;
     totalSeats: number;
     status: string;
-    departureTime: string;
-    plateNumber: string;
+    departureAt: any;
+    vehicleDetails?: { plate: string };
 };
 
 const StatCard = ({ title, value, trend, icon: Icon, color }: { title: string, value: string, trend: string, icon: any, color: string }) => (
@@ -75,12 +76,25 @@ export default function AgencyDashboard() {
 
     const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
 
+    // Fetch Live Agency Trips
+    const tripsQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(
+            collection(firestore, 'trips'),
+            where('agencyId', '==', user.uid),
+            orderBy('departureAt', 'asc'),
+            limit(10)
+        );
+    }, [user, firestore]);
+
+    const { data: liveTrips, isLoading: isTripsLoading } = useCollection<BusTrip>(tripsQuery);
+
     const totalFleet = useMemo(() => {
         if (!agency?.fleet) return 0;
         return (Number(agency.fleet.bus70) || 0) + (Number(agency.fleet.bus50) || 0) + (Number(agency.fleet.bus30) || 0);
     }, [agency]);
 
-    if (isUserLoading || isAgencyLoading) return <LoadingSpinner />;
+    if (isUserLoading || isAgencyLoading || isTripsLoading) return <LoadingSpinner />;
 
     if (!agency) {
         return (
@@ -99,11 +113,7 @@ export default function AgencyDashboard() {
         );
     }
 
-    const mockTrips: BusTrip[] = [
-        { id: '1', from: 'Douala', to: 'Yaoundé', price: 5000, occupancy: 52, totalSeats: 70, status: 'Departing Soon', departureTime: '08:30 AM', plateNumber: 'LT-123-BC' },
-        { id: '2', from: 'Kribi', to: 'Douala', price: 3500, occupancy: 18, totalSeats: 45, status: 'In Transit', departureTime: '10:45 AM', plateNumber: 'CE-998-XY' },
-        { id: '3', from: 'Bafoussam', to: 'Foumban', price: 2000, occupancy: 45, totalSeats: 50, status: 'On Boarding', departureTime: '01:15 PM', plateNumber: 'OU-045-BK' }
-    ];
+    const trips = liveTrips?.filter(t => t.id !== '_init') || [];
 
     return (
         <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
@@ -216,9 +226,11 @@ export default function AgencyDashboard() {
                             </div>
 
                             <div className="grid gap-4">
-                                {mockTrips.map(trip => {
+                                {trips.length > 0 ? trips.map(trip => {
                                     const percent = (trip.occupancy / trip.totalSeats) * 100;
                                     const isHigh = percent > 80;
+                                    const departureDate = trip.departureAt?.toDate ? trip.departureAt.toDate() : new Date();
+                                    
                                     return (
                                         <div key={trip.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] p-6 shadow-sm hover:shadow-xl active:scale-[0.99] overflow-hidden">
                                             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-6">
@@ -228,17 +240,17 @@ export default function AgencyDashboard() {
                                                     </div>
                                                     <div>
                                                         <div className="flex items-center gap-3">
-                                                            <span className="text-lg font-black uppercase tracking-tighter">{trip.from}</span>
+                                                            <span className="text-lg font-black uppercase tracking-tighter">{trip.origin.split(' ')[0]}</span>
                                                             <ArrowRightLeft className="size-4 text-muted-foreground opacity-40" />
-                                                            <span className="text-lg font-black uppercase tracking-tighter">{trip.to}</span>
+                                                            <span className="text-lg font-black uppercase tracking-tighter">{trip.destination.split(' ')[0]}</span>
                                                         </div>
                                                         <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
-                                                            Plate: <span className="font-mono text-foreground">{trip.plateNumber}</span> • Standard Express
+                                                            Plate: <span className="font-mono text-foreground">{trip.vehicleDetails?.plate || 'TBD'}</span> • Inter-City Exp.
                                                         </p>
                                                     </div>
                                                 </div>
                                                 <div className="bg-primary/10 text-primary px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border border-primary/10">
-                                                    {trip.departureTime}
+                                                    {format(departureAt, 'p')}
                                                 </div>
                                             </div>
 
@@ -248,7 +260,7 @@ export default function AgencyDashboard() {
                                                         <Users size={12} className="text-muted-foreground" />
                                                         <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Load Factor ({percent.toFixed(0)}%)</span>
                                                     </div>
-                                                    <span className="text-xs font-black uppercase tracking-tighter">{trip.occupancy}/{trip.totalSeats} <span className="text-[9px] font-medium text-muted-foreground opacity-60">Nodes</span></span>
+                                                    <span className="text-xs font-black uppercase tracking-tighter">{trip.occupancy}/{trip.totalSeats} <span className="text-[9px] font-medium text-muted-foreground opacity-60">Seats</span></span>
                                                 </div>
                                                 <div className="w-full h-2.5 bg-secondary rounded-full overflow-hidden shadow-inner border border-border/20">
                                                     <div 
@@ -264,7 +276,12 @@ export default function AgencyDashboard() {
                                             <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                                         </div>
                                     )
-                                })}
+                                }) : (
+                                    <div className="py-20 text-center flex flex-col items-center gap-4 opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[2rem]">
+                                        <Calendar size={48} className="text-muted-foreground" />
+                                        <p className="text-[10px] font-black uppercase tracking-[0.3em]">No upcoming missions scheduled</p>
+                                    </div>
+                                )}
                             </div>
                         </section>
 
@@ -313,11 +330,11 @@ export default function AgencyDashboard() {
                 </div>
             </main>
 
-            <button className="fixed right-6 bottom-32 lg:bottom-10 lg:right-10 flex h-16 w-auto px-8 items-center justify-center gap-3 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/40 hover:bg-red-600 active:scale-95 transition-all z-50 border border-white/10 group overflow-hidden">
+            <Link href="/agency/trips/new" className="fixed right-6 bottom-32 lg:bottom-10 lg:right-10 flex h-16 w-auto px-8 items-center justify-center gap-3 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/40 hover:bg-red-600 active:scale-95 transition-all z-50 border border-white/10 group overflow-hidden">
                 <Plus className="group-hover:rotate-90 transition-transform duration-500" />
                 <span className="font-black text-[11px] uppercase tracking-[0.3em]">Initialize Trip</span>
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-            </button>
+            </Link>
 
             <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
                 <Link href="/agency/dashboard" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-primary scale-110 transition-transform">
