@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -7,7 +8,7 @@ import { useUser, useDoc, useFirestore, useMemoFirebase, useFirebaseApp } from '
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Wallet, Check, Lock, Plus, ArrowRight, Tag, X, Sparkles, Receipt, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Wallet, Check, Lock, Plus, ArrowRight, Tag, X, Sparkles, Receipt, ShieldCheck, AlertTriangle } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { doc, collection, writeBatch, serverTimestamp, increment, getDoc, arrayUnion } from 'firebase/firestore';
@@ -16,6 +17,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Suspense } from 'react';
 import { validatePromoCode } from '@/lib/promo-engine';
 import LoadingSpinner from '@/components/loading-spinner';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 type CartItem = {
     id: string;
@@ -24,11 +27,9 @@ type CartItem = {
     quantity: number;
 };
 
-type UserProfileData = {
-  wallet: {
+type UserWallet = {
     balance: number;
     points: number;
-  }
 };
 
 type LoyaltyConfig = {
@@ -54,7 +55,7 @@ export function CheckoutFlow() {
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
 
-  const userProfileRef = useMemoFirebase(() => {
+  const walletRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return doc(firestore, 'wallets', user.uid);
   }, [firestore, user]);
@@ -64,7 +65,7 @@ export function CheckoutFlow() {
       return doc(firestore, 'system/settings/loyalty', 'config');
   }, [firestore]);
 
-  const { data: walletData, isLoading: isWalletLoading } = useDoc<UserProfileData['wallet']>(userProfileRef);
+  const { data: walletData, isLoading: isWalletLoading } = useDoc<UserWallet>(walletRef);
   const { data: loyaltyConfig, isLoading: isLoyaltyLoading } = useDoc<LoyaltyConfig>(loyaltyConfigRef);
 
   useEffect(() => {
@@ -119,7 +120,7 @@ export function CheckoutFlow() {
   };
 
   const handlePayment = async () => {
-     if (!user || !firestore || !userProfileRef || !firebaseApp) {
+     if (!user || !firestore || !walletRef || !firebaseApp) {
         toast({ title: "Error", description: "Authentication or service error.", variant: 'destructive'});
         return;
     }
@@ -135,26 +136,17 @@ export function CheckoutFlow() {
         const batch = writeBatch(firestore);
 
         // 1. Deduct from wallet & update loyalty
-        const newBalance = (walletData?.balance || 0) - totalAmount;
         const accrualRate = loyaltyConfig?.accrualRate || 1;
         const starPoints = Math.floor(totalAmount * accrualRate); 
 
-        // Update main user doc for quick access if needed, but primary is wallets collection
-        const userRef = doc(firestore, 'users', user.uid);
-        batch.update(userRef, { 
-            'wallet.balance': newBalance, 
-            'wallet.points': increment(starPoints),
-            'wallet.updatedAt': serverTimestamp() 
-        });
-
-        // Primary wallet record
-        batch.update(userProfileRef, { 
-            balance: newBalance, 
+        // Primary wallet record update
+        batch.update(walletRef, { 
+            balance: increment(-totalAmount), 
             points: increment(starPoints),
             updatedAt: serverTimestamp() 
         });
 
-        // 2. Log Transaction
+        // 2. Log Transaction in user's ledger
         const transactionRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
         batch.set(transactionRef, {
             id: transactionRef.id,
@@ -249,7 +241,17 @@ export function CheckoutFlow() {
             }
         }
 
-        await batch.commit();
+        await batch.commit().catch(async (error) => {
+            // Emitting specialized error for developers to debug Security Rules if needed
+            const permissionError = new FirestorePermissionError({
+                path: 'checkout-batch',
+                operation: 'write',
+                requestResourceData: { serviceType, totalAmount }
+            } satisfies SecurityRuleContext);
+            errorEmitter.emit('permission-error', permissionError);
+            throw error;
+        });
+
         toast({ title: "Settlement Confirmed", description: `Mission authorized. Earned ${starPoints} Stars!` });
         router.push(redirectUrl);
 
@@ -383,26 +385,6 @@ export function CheckoutFlow() {
        </footer>
     </div>
   );
-}
-
-function AlertTriangle({ size, className }: { size?: number, className?: string }) {
-    return (
-        <svg 
-            xmlns="http://www.w3.org/2000/svg" 
-            width={size || 24} 
-            height={size || 24} 
-            viewBox="0 0 24 24" 
-            fill="none" 
-            stroke="currentColor" 
-            strokeWidth="2" 
-            strokeLinecap="round" 
-            strokeLinejoin="round" 
-            className={className}
-        >
-            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
-            <path d="M12 9v4"/><path d="M12 17h.01"/>
-        </svg>
-    )
 }
 
 export default function CheckoutPage() {
