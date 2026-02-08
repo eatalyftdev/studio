@@ -1,13 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { Car, Package, Utensils, ShoppingBasket, ArrowRight, Zap } from 'lucide-react';
+import { Car, Package, Utensils, ShoppingBasket, ArrowRight, Zap, Bus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const services = [
     { href: '/ride', label: 'Ride', icon: Car, sub: 'Pilot Service', color: 'text-primary', bg: 'bg-primary/10' },
     { href: '/food', label: 'Eat', icon: Utensils, sub: 'Culinary Hub', color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-    { href: '/parcel', label: 'Send', icon: Package, sub: 'Logistics Core', color: 'text-orange-500', bg: 'bg-orange-500/10' },
-    { href: '/services', label: 'More', icon: Zap, sub: 'Ecosystem', color: 'text-blue-500', bg: 'bg-blue-500/10', promo: 'NEW' }
+    { href: '/bus', label: 'Bus', icon: Bus, sub: 'Inter-City', color: 'text-blue-500', bg: 'bg-blue-500/10', promo: 'LIVE' },
+    { href: '/parcel', label: 'Send', icon: Package, sub: 'Logistics Core', color: 'text-orange-500', bg: 'bg-orange-500/10' }
 ];
 
 export function QuickAccess() {
