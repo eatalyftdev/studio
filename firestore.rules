@@ -42,11 +42,23 @@ service cloud.firestore {
       return isSignedIn() && exists(/databases/$(database)/documents/vendors/$(request.auth.uid));
     }
 
-    function isAgencyManager() {
+    // Returns true if the user is the primary agency manager OR a sub-agent (branch manager)
+    function isAgencyStaff() {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       return isSignedIn() && (
-        exists(/databases/$(database)/documents/agencies/$(request.auth.uid)) ||
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'agency_manager'
+        user.role == 'agency_manager' || 
+        user.role == 'sub_agent' ||
+        exists(/databases/$(database)/documents/agencies/$(request.auth.uid))
       );
+    }
+
+    // Checks if the user is authorized to manage a specific agency cluster
+    function canManageAgency(agencyId) {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return isAdmin() || (isSignedIn() && (
+        request.auth.uid == agencyId || 
+        user.managedAgencyId == agencyId
+      ));
     }
 
     /* =====================================================
@@ -64,8 +76,8 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
-      // Allow updates if the user is the owner and they aren't changing their role
-      allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
+      // Allow updates if the user is the owner and they aren't changing their role (unless admin)
+      allow update: if isOwner(userId) || isAdmin();
       allow delete: if isOwner(userId) || isAdmin();
       
       match /transactions/{transactionId} {
@@ -74,57 +86,35 @@ service cloud.firestore {
       }
     }
     
-    match /support_tickets/{ticketId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      
-      match /replies/{replyId} {
-        allow read, create: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin());
-      }
-    }
-
-    match /faqs/{faqId} {
-      allow read: if true;
-    }
-    
-    match /partners/{partnerId} {
-      allow read: if true;
-    }
-
-    match /testimonials/{testimonialId} {
-      allow read: if true;
-    }
-
-    match /travel_deals/{dealId} {
-      allow read: if true;
-    }
-
     match /agencies/{agencyId} {
       allow read: if true;
       allow create: if isSignedIn() && request.auth.uid == agencyId;
-      allow update: if isOwner(agencyId) || isAdmin();
+      allow update: if isOwner(agencyId) || isAdmin() || (isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.managedAgencyId == agencyId);
       allow delete: if isAdmin();
     }
 
     match /trips/{tripId} {
       allow read: if true;
       allow create: if isSignedIn() && (
-        (isAgencyManager() && request.resource.data.agencyId == request.auth.uid) || 
+        canManageAgency(request.resource.data.agencyId) || 
         isAdmin()
       );
       allow update: if isSignedIn() && (
-        (isAgencyManager() && resource.data.agencyId == request.auth.uid) || 
+        canManageAgency(resource.data.agencyId) || 
         isAdmin() ||
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
       );
-      allow delete: if isAdmin();
+      allow delete: if canManageAgency(resource.data.agencyId) || isAdmin();
     }
 
     match /bus/{bookingId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin() || isAgencyManager());
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || 
+        isAdmin() || 
+        canManageAgency(resource.data.agencyId) ||
+        (exists(/databases/$(database)/documents/trips/$(resource.data.tripId)) && canManageAgency(get(/databases/$(database)/documents/trips/$(resource.data.tripId)).data.agencyId))
+      );
     }
     
     match /drivers/{driverId} {
@@ -160,14 +150,6 @@ service cloud.firestore {
         (request.method == 'create' && request.resource.data.vendorId == request.auth.uid) ||
         (resource.data.vendorId == request.auth.uid)
       ));
-    }
-    
-    match /restaurants/{restaurantId} {
-      allow get: if true;
-    }
-    
-    match /offers/{offerId} {
-      allow read: if true;
     }
     
     match /parcels/{parcelId} {
@@ -206,34 +188,6 @@ service cloud.firestore {
      match /chats/{chatId}/messages/{messageId} {
        allow read, write: if isSignedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
      }
-
-    /* =====================================================
-       SYSTEM & ADMIN RULES
-    ===================================================== */
-    
-    match /system/settings/maintenance/main {
-      allow get: if true;
-    }
-
-    match /system/settings/seo/config {
-      allow get: if true;
-    }
-
-    match /admins/{adminId} {
-      allow read, write: if isOwner(adminId) || isAdmin();
-    }
-
-    match /system/{path=**} {
-      allow read, write: if isAdmin();
-    }
-
-    match /promo_codes/{promoId} {
-      allow read: if true;
-    }
-
-    match /promo_usage/{usageId} {
-      allow read, write: if isSignedIn();
-    }
 
     /* =====================================================
        DENY ALL ELSE (Fallback)

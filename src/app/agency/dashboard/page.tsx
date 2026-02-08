@@ -3,7 +3,7 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, collection, query, where, orderBy, limit, updateDoc } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy, limit, updateDoc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -29,7 +29,8 @@ import {
     Zap,
     Wifi,
     LayoutGrid,
-    QrCode
+    QrCode,
+    ShieldCheck
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -95,63 +96,76 @@ export default function AgencyDashboard() {
     const { toast } = useToast();
     const pathname = usePathname();
     const [isPinging, setIsPinging] = useState<string | null>(null);
+    const [resolvedAgencyId, setResolvedAgencyId] = useState<string | null>(null);
+
+    // Resolve the Agency ID (Owner UID) even if the user is a sub-agent
+    useEffect(() => {
+        if (!user || !firestore) return;
+        const resolveId = async () => {
+            const userSnap = await getDoc(doc(firestore, 'users', user.uid));
+            if (userSnap.exists()) {
+                const userData = userSnap.data();
+                setResolvedAgencyId(userData.role === 'sub_agent' ? userData.managedAgencyId : user.uid);
+            } else {
+                setResolvedAgencyId(user.uid);
+            }
+        };
+        resolveId();
+    }, [user, firestore]);
 
     const agencyRef = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
-        return doc(firestore, 'agencies', user.uid);
-    }, [user, firestore]);
+        if (!resolvedAgencyId || !firestore) return null;
+        return doc(firestore, 'agencies', resolvedAgencyId);
+    }, [resolvedAgencyId, firestore]);
 
     const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
 
     const fleetQuery = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
+        if (!resolvedAgencyId || !firestore) return null;
         return query(
             collection(firestore, 'drivers'),
-            where('managedAgencyId', '==', user.uid)
+            where('managedAgencyId', '==', resolvedAgencyId)
         );
-    }, [user, firestore]);
+    }, [resolvedAgencyId, firestore]);
 
     const { data: fleetMembers, isLoading: isFleetLoading } = useCollection<VehicleAsset>(fleetQuery);
 
     const upcomingTripsQuery = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
+        if (!resolvedAgencyId || !firestore) return null;
         return query(
             collection(firestore, 'trips'),
-            where('agencyId', '==', user.uid),
+            where('agencyId', '==', resolvedAgencyId),
             where('status', 'in', ['scheduled', 'boarding']),
             orderBy('departureAt', 'asc'),
             limit(10)
         );
-    }, [user, firestore]);
+    }, [resolvedAgencyId, firestore]);
 
     const { data: liveTrips, isLoading: isTripsLoading } = useCollection<BusTrip>(upcomingTripsQuery);
 
     const allTripsQuery = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
+        if (!resolvedAgencyId || !firestore) return null;
         return query(
             collection(firestore, 'trips'),
-            where('agencyId', '==', user.uid)
+            where('agencyId', '==', resolvedAgencyId)
         );
-    }, [user, firestore]);
+    }, [resolvedAgencyId, firestore]);
 
     const { data: allTrips, isLoading: isAllTripsLoading } = useCollection<BusTrip>(allTripsQuery);
 
-    const { totalFleet, onlineFleet, loadFactor, totalRevenue, totalPassengers, completedMissions } = useMemo(() => {
+    const { totalFleet, onlineFleet, totalRevenue, completedMissions, loadFactor } = useMemo(() => {
         const validFleet = fleetMembers?.filter(f => f.id !== '_init') || [];
-        const fleetCountFromMembers = validFleet.length;
         const onlineCount = validFleet.filter(f => f.isOnline).length;
         
         const validTrips = allTrips?.filter(t => t.id !== '_init') || [];
+        let revenue = 0;
+        let completedCount = 0;
         let totalOcc = 0;
         let totalCap = 0;
-        let revenue = 0;
-        let passengers = 0;
-        let completedCount = 0;
 
         validTrips.forEach(t => {
             totalOcc += (t.occupancy || 0);
             totalCap += (t.totalSeats || 1);
-            passengers += (t.occupancy || 0);
             if (t.status === 'departed' || t.status === 'completed') {
                 revenue += (t.occupancy || 0) * (t.price || 0);
             }
@@ -160,8 +174,6 @@ export default function AgencyDashboard() {
             }
         });
 
-        const avgOccupancy = totalCap > 0 ? (totalOcc / totalCap) * 100 : 0;
-
         const fleetFromProfile = (Number(agency?.fleet?.bus75) || 0) + 
                                 (Number(agency?.fleet?.bus65) || 0) + 
                                 (Number(agency?.fleet?.bus50) || 0) + 
@@ -169,12 +181,11 @@ export default function AgencyDashboard() {
                                 (Number(agency?.fleet?.bus18) || 0);
 
         return { 
-            totalFleet: fleetCountFromMembers || fleetFromProfile, 
+            totalFleet: validFleet.length || fleetFromProfile, 
             onlineFleet: onlineCount,
-            loadFactor: Math.round(avgOccupancy),
             totalRevenue: revenue,
-            totalPassengers: passengers,
-            completedMissions: completedCount
+            completedMissions: completedCount,
+            loadFactor: totalCap > 0 ? Math.round((totalOcc / totalCap) * 100) : 0
         };
     }, [agency, allTrips, fleetMembers]);
 

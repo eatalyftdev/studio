@@ -13,7 +13,7 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
     const pathname = usePathname();
     const firestore = useFirestore();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
-    const [isAgency, setIsAgency] = useState(false);
+    const [isAuthorized, setIsAuthorized] = useState(false);
 
     useEffect(() => {
         if (isUserLoading) return;
@@ -32,8 +32,20 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
             const userDocRef = doc(firestore, 'users', user.uid);
             try {
                 const userDoc = await getDoc(userDocRef);
-                if (userDoc.exists() && userDoc.data().role === 'agency_manager') {
-                    setIsAgency(true);
+                if (userDoc.exists()) {
+                    const role = userDoc.data().role;
+                    // Allow both primary managers and sub-agents (branch managers)
+                    if (role === 'agency_manager' || role === 'sub_agent') {
+                        setIsAuthorized(true);
+                    } else {
+                        // Fallback check if user is the document ID of an agency
+                        const agencySnap = await getDoc(doc(firestore, 'agencies', user.uid));
+                        if (agencySnap.exists()) {
+                            setIsAuthorized(true);
+                        } else {
+                            notFound();
+                        }
+                    }
                 } else {
                     notFound();
                 }
@@ -54,7 +66,7 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
         return <LoadingSpinner />;
     }
 
-    if (!isAgency) {
+    if (!isAuthorized) {
         return notFound();
     }
 
