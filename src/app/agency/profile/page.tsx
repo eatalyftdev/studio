@@ -3,8 +3,8 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, serverTimestamp } from 'firebase/firestore';
+import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth, useCollection } from '@/firebase';
+import { doc, serverTimestamp, collection, query, where } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -30,13 +30,11 @@ import {
     Mail,
     Phone,
     Plus,
-    Minus,
     Save,
-    Trash2,
+    X,
     LayoutDashboard,
-    Navigation,
-    Globe,
-    QrCode
+    QrCode,
+    Globe
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -44,7 +42,7 @@ import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useForm, Controller } from 'react-hook-form';
@@ -78,6 +76,11 @@ type AgencyProfile = {
     country: string;
     email: string;
     phoneNumber: string;
+};
+
+type Trip = {
+    id: string;
+    status: string;
 };
 
 const editProfileSchema = z.object({
@@ -141,6 +144,14 @@ export default function AgencyProfilePage() {
 
     const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
 
+    // Fetch all trips to calculate completed missions count
+    const tripsQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(collection(firestore, 'trips'), where('agencyId', '==', user.uid));
+    }, [user, firestore]);
+
+    const { data: trips, isLoading: isTripsLoading } = useCollection<Trip>(tripsQuery);
+
     const form = useForm<EditProfileValues>({
         resolver: zodResolver(editProfileSchema),
         values: {
@@ -190,18 +201,23 @@ export default function AgencyProfilePage() {
         }
     };
 
-    const totalFleet = useMemo(() => {
-        if (!agency?.fleet) return 0;
-        return (Number(agency.fleet.bus75) || 0) + 
-               (Number(agency.fleet.bus65) || 0) + 
-               (Number(agency.fleet.bus50) || 0) + 
-               (Number(agency.fleet.bus30) || 0) + 
-               (Number(agency.fleet.bus18) || 0);
-    }, [agency]);
+    const { totalFleet, completedMissions } = useMemo(() => {
+        const fleetCount = agency?.fleet ? (
+            (Number(agency.fleet.bus75) || 0) + 
+            (Number(agency.fleet.bus65) || 0) + 
+            (Number(agency.fleet.bus50) || 0) + 
+            (Number(agency.fleet.bus30) || 0) + 
+            (Number(agency.fleet.bus18) || 0)
+        ) : 0;
+
+        const completedCount = trips?.filter(t => t.status === 'completed').length || 0;
+
+        return { totalFleet: fleetCount, completedMissions: completedCount };
+    }, [agency, trips]);
 
     const hubsCount = agency?.officeHubs?.length || 0;
 
-    if (isUserLoading || isAgencyLoading) return <LoadingSpinner />;
+    if (isUserLoading || isAgencyLoading || isTripsLoading) return <LoadingSpinner />;
 
     if (!agency) {
         return (
@@ -310,7 +326,7 @@ export default function AgencyProfilePage() {
                                 <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary">Real-time Sync</Badge>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                                <StatNode title="Total Missions" value="1.2k" delta="+12%" icon={TrendingUp} color="text-primary" />
+                                <StatNode title="Total Missions" value={completedMissions.toString()} icon={TrendingUp} color="text-primary" />
                                 <StatNode title="Fleet Assets" value={totalFleet.toString()} delta="0%" color="text-blue-500" icon={Bus} />
                                 <StatNode title="Network Rating" value="4.8" delta="+2%" color="text-amber-500" icon={Star} />
                             </div>

@@ -136,7 +136,7 @@ export default function AgencyDashboard() {
 
     const { data: allTrips, isLoading: isAllTripsLoading } = useCollection<BusTrip>(allTripsQuery);
 
-    const { totalFleet, onlineFleet, loadFactor, totalRevenue, totalPassengers } = useMemo(() => {
+    const { totalFleet, onlineFleet, loadFactor, totalRevenue, totalPassengers, completedMissions } = useMemo(() => {
         const validFleet = fleetMembers?.filter(f => f.id !== '_init') || [];
         const fleetCountFromMembers = validFleet.length;
         const onlineCount = validFleet.filter(f => f.isOnline).length;
@@ -146,6 +146,7 @@ export default function AgencyDashboard() {
         let totalCap = 0;
         let revenue = 0;
         let passengers = 0;
+        let completedCount = 0;
 
         validTrips.forEach(t => {
             totalOcc += (t.occupancy || 0);
@@ -153,6 +154,9 @@ export default function AgencyDashboard() {
             passengers += (t.occupancy || 0);
             if (t.status === 'departed' || t.status === 'completed') {
                 revenue += (t.occupancy || 0) * (t.price || 0);
+            }
+            if (t.status === 'completed') {
+                completedCount++;
             }
         });
 
@@ -169,7 +173,8 @@ export default function AgencyDashboard() {
             onlineFleet: onlineCount,
             loadFactor: Math.round(avgOccupancy),
             totalRevenue: revenue,
-            totalPassengers: passengers
+            totalPassengers: passengers,
+            completedMissions: completedCount
         };
     }, [agency, allTrips, fleetMembers]);
 
@@ -278,10 +283,10 @@ export default function AgencyDashboard() {
                                 />
                             </Link>
                             <StatCard 
-                                title="Passenger Sync" 
-                                value={`${totalPassengers}`} 
+                                title="Completed Missions" 
+                                value={`${completedMissions}`} 
                                 trend="+12.5%" 
-                                icon={Ticket} 
+                                icon={Activity} 
                                 color="text-blue-500"
                             />
                             <StatCard 

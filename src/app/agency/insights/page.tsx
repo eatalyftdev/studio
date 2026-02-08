@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo } from 'react';
@@ -71,6 +72,7 @@ export default function AgencyInsightsPage() {
         let totalRevenue = 0;
         let totalPassengers = 0;
         let totalCap = 0;
+        let completedMissionsCount = 0;
         const chartData: any[] = [];
 
         validTrips.reverse().forEach(t => {
@@ -78,8 +80,12 @@ export default function AgencyInsightsPage() {
             totalPassengers += (t.occupancy || 0);
             totalCap += (t.totalSeats || 1);
             
-            if (t.status === 'departed' || t.status === 'completed') {
+            if (t.status === 'completed' || t.status === 'departed') {
                 totalRevenue += (t.occupancy || 0) * (t.price || 0);
+            }
+
+            if (t.status === 'completed') {
+                completedMissionsCount++;
             }
 
             chartData.push({
@@ -95,7 +101,7 @@ export default function AgencyInsightsPage() {
             totalRevenue,
             totalPassengers,
             loadFactor: Math.round(loadFactor),
-            tripsCount: validTrips.length,
+            tripsCount: completedMissionsCount,
             chartData: chartData.slice(-10), // Last 10 trips for the chart
             history: validTrips.reverse()
         };
