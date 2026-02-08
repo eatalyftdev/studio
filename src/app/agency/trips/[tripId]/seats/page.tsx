@@ -188,17 +188,17 @@ export default function AgencySeatManagementPage() {
                                 <div key={booking.id} className="p-4 flex items-center justify-between group hover:bg-secondary/20 transition-all">
                                     <div className="flex items-center gap-3">
                                         <div className="size-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-black text-xs">
-                                            {booking.customerName[0]}
+                                            {booking.customerName?.[0] || '?'}
                                         </div>
                                         <div>
-                                            <p className="text-xs font-black uppercase tracking-tighter">{booking.customerName}</p>
+                                            <p className="text-xs font-black uppercase tracking-tighter">{booking.customerName || 'Unknown Passenger'}</p>
                                             <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Seat: <span className="text-primary">{booking.seatNumber}</span></p>
                                         </div>
                                     </div>
                                     <Badge variant="secondary" className="text-[8px] font-black uppercase h-4">{booking.status}</Badge>
                                 </div>
                             ))}
-                            {(!bookings || bookings.length <= 1) && (
+                            {(!bookings || bookings.filter(b => b.id !== '_init').length === 0) && (
                                 <div className="p-10 text-center space-y-2 opacity-30">
                                     <User className="size-8 mx-auto text-muted-foreground" />
                                     <p className="text-[9px] font-black uppercase tracking-[0.2em]">Manifest Empty</p>
