@@ -3,7 +3,7 @@
 import React, { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, serverTimestamp } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -19,12 +19,13 @@ import {
     BarChart3, 
     Edit, 
     LogOut,
-    Star,
+    Activity,
+    Briefcase,
     TrendingUp,
-    Briefcase
+    Building2,
+    Lock
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
@@ -40,25 +41,33 @@ type AgencyProfile = {
     phoneNumber: string;
 };
 
-const StatNode = ({ title, value, delta, color }: { title: string, value: string, delta?: string, color?: string }) => (
-    <div className="flex min-w-[100px] flex-1 flex-col gap-1 rounded-2xl p-4 bg-white dark:bg-black/20 border border-[#e6dbdb] dark:border-gray-800 shadow-sm transition-all hover:border-primary/30 group">
-        <p className="text-gray-500 dark:text-gray-400 text-[10px] font-black uppercase tracking-widest">{title}</p>
-        <div className="flex items-baseline gap-1.5">
-            <p className="text-[#181111] dark:text-white text-xl font-black tracking-tighter">{value}</p>
-            {delta && <span className={cn("text-[10px] font-black uppercase", color || "text-green-600")}>{delta}</span>}
+const StatNode = ({ title, value, delta, color, icon: Icon }: { title: string, value: string, delta?: string, color?: string, icon: any }) => (
+    <div className="flex flex-col gap-2 rounded-[2rem] p-6 bg-card border border-border/50 shadow-sm transition-all hover:border-primary/30 group relative overflow-hidden">
+        <div className="flex items-center justify-between relative z-10">
+            <p className="text-muted-foreground text-[10px] font-black uppercase tracking-[0.2em]">{title}</p>
+            <div className={cn("p-2 rounded-xl bg-secondary group-hover:bg-primary/10 transition-colors", color)}>
+                <Icon size={16} />
+            </div>
         </div>
+        <div className="flex items-baseline gap-2 relative z-10">
+            <p className="text-foreground text-3xl font-black tracking-tighter">{value}</p>
+            {delta && <span className={cn("text-[10px] font-black uppercase", delta.startsWith('+') ? "text-green-500" : "text-muted-foreground")}>{delta}</span>}
+        </div>
+        <div className="absolute -right-2 -bottom-2 size-12 bg-primary/5 rounded-full blur-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
     </div>
 );
 
-const MenuNode = ({ icon: Icon, label, href = "#" }: { icon: any, label: string, href?: string }) => (
-    <Link href={href} className="flex items-center gap-4 bg-white dark:bg-transparent px-4 min-h-[64px] justify-between cursor-pointer active:bg-gray-50 dark:active:bg-white/5 transition-all border-b border-[#f4f0f0] dark:border-gray-800 last:border-b-0 group">
-        <div className="flex items-center gap-4">
-            <div className="text-primary flex items-center justify-center rounded-xl bg-primary/10 shrink-0 size-11 transition-transform group-hover:scale-110">
-                <Icon size={20} />
-            </div>
-            <p className="text-[#181111] dark:text-white text-sm font-bold uppercase tracking-tight flex-1 truncate">{label}</p>
+const MenuNode = ({ icon: Icon, label, sub, href = "#" }: { icon: any, label: string, sub?: string, href?: string }) => (
+    <Link href={href} className="flex items-center gap-5 bg-card border border-border/50 p-5 rounded-[1.5rem] hover:border-primary/30 hover:bg-secondary/50 transition-all duration-500 group relative overflow-hidden">
+        <div className="text-primary flex items-center justify-center rounded-2xl bg-primary/10 shrink-0 size-12 shadow-sm transition-transform group-hover:scale-110">
+            <Icon size={22} />
         </div>
-        <ChevronRight className="text-gray-400 size-5 transition-transform group-hover:translate-x-1" />
+        <div className="flex-1 min-w-0">
+            <p className="text-foreground text-sm font-black uppercase tracking-tighter">{label}</p>
+            {sub && <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest opacity-60 mt-0.5">{sub}</p>}
+        </div>
+        <ChevronRight className="text-muted-foreground size-5 transition-transform group-hover:translate-x-1 group-hover:text-primary" />
+        <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
     </Link>
 );
 
@@ -92,11 +101,14 @@ export default function AgencyProfilePage() {
     if (!agency) {
         return (
             <div className="flex h-screen flex-col items-center justify-center p-8 bg-background-dark text-center gap-6">
-                <div className="size-20 rounded-[2.5rem] bg-primary/10 flex items-center justify-center text-primary">
+                <div className="size-20 rounded-[2.5rem] bg-primary/10 flex items-center justify-center text-primary animate-pulse">
                     <Briefcase size={40} />
                 </div>
                 <h2 className="text-2xl font-black uppercase tracking-tighter text-white">Agency Node Inactive</h2>
-                <Button variant="outline" className="rounded-xl font-black uppercase tracking-widest text-[10px] h-12" onClick={() => router.back()}>
+                <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs leading-relaxed opacity-60">
+                    Your profile node could not be synchronized with the fleet cluster.
+                </p>
+                <Button variant="outline" className="rounded-xl font-black uppercase tracking-widest text-[10px] h-12 px-8" onClick={() => router.back()}>
                     Return to Hub
                 </Button>
             </div>
@@ -104,79 +116,141 @@ export default function AgencyProfilePage() {
     }
 
     return (
-        <div className="relative flex h-auto min-h-screen w-full flex-col bg-background-light dark:bg-background-dark group/design-root overflow-x-hidden pb-40 max-w-md mx-auto border-x border-border/50 shadow-2xl animate-in fade-in duration-1000">
-            {/* Top Navigation Bar */}
-            <header className="flex items-center bg-white dark:bg-black/20 p-4 pb-2 justify-between sticky top-0 z-50 backdrop-blur-md border-b border-border/10">
-                <Button variant="ghost" size="icon" className="text-[#181111] dark:text-white" onClick={() => router.back()}>
-                    <ArrowLeft size={20} />
-                </Button>
-                <h2 className="text-[#181111] dark:text-white text-sm font-black uppercase tracking-[0.3em] flex-1 text-center pr-10">Agency Profile</h2>
-                <div className="flex items-center justify-end">
-                    <Button variant="ghost" size="icon" className="text-[#181111] dark:text-white">
+        <div className="min-h-screen bg-background text-foreground selection:bg-primary selection:text-white font-display">
+            {/* Unified Header */}
+            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
+                        <ArrowLeft size={20} />
+                    </Button>
+                    <div>
+                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Partner Node</span>
+                        <h1 className="text-lg font-black uppercase tracking-tighter leading-none">Administrative Profile</h1>
+                    </div>
+                </div>
+                <div className="flex items-center gap-3">
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50">
                         <Settings size={20} />
                     </Button>
                 </div>
             </header>
 
-            {/* Agency Identity Section */}
-            <section className="flex p-8">
-                <div className="flex w-full flex-col gap-6 items-center">
-                    <div className="relative">
-                        <div className="absolute inset-0 bg-primary/20 rounded-full blur-2xl"></div>
-                        <Avatar className="size-32 border-4 border-white dark:border-gray-800 shadow-2xl relative z-10">
-                            <AvatarImage src={user?.photoURL || ''} className="object-cover" />
-                            <AvatarFallback className="font-black text-3xl bg-secondary text-primary">{agency.name[0]}</AvatarFallback>
-                        </Avatar>
-                        {agency.isVerified && (
-                            <div className="absolute bottom-1 right-1 bg-primary text-white rounded-full p-1 border-2 border-white dark:border-gray-800 z-20 shadow-lg">
-                                <ShieldCheck size={16} strokeWidth={3} />
+            <main className="max-w-7xl mx-auto p-6 md:p-10 lg:p-12">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+                    
+                    {/* Left Column: Identity Card */}
+                    <section className="lg:col-span-4 space-y-8 animate-in fade-in slide-in-from-left-4 duration-1000">
+                        <Card className="border-none shadow-2xl bg-card overflow-hidden rounded-[3rem] relative group">
+                            <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
+                            <CardContent className="p-10 flex flex-col items-center text-center">
+                                <div className="relative mb-8">
+                                    <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl animate-pulse"></div>
+                                    <Avatar className="size-40 border-4 border-background shadow-2xl relative z-10">
+                                        <AvatarImage src={user?.photoURL || ''} className="object-cover" />
+                                        <AvatarFallback className="font-black text-4xl bg-secondary text-primary">{agency.name[0]}</AvatarFallback>
+                                    </Avatar>
+                                    {agency.isVerified && (
+                                        <div className="absolute bottom-2 right-2 bg-primary text-white rounded-full p-1.5 border-4 border-background z-20 shadow-lg">
+                                            <ShieldCheck size={20} strokeWidth={3} />
+                                        </div>
+                                    )}
+                                </div>
+                                
+                                <div className="space-y-3">
+                                    <h3 className="text-3xl font-black uppercase tracking-tighter text-foreground leading-none">{agency.name}</h3>
+                                    <div className="flex flex-col items-center gap-2">
+                                        <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-black uppercase tracking-widest px-3 py-1">
+                                            Verified Fleet Partner
+                                        </Badge>
+                                        <p className="text-muted-foreground text-[10px] font-black uppercase tracking-widest opacity-60 flex items-center gap-2">
+                                            <Building2 size={12} /> {agency.country} HQ Hub
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="w-full h-px bg-border/50 my-10"></div>
+
+                                <div className="w-full space-y-6">
+                                    <div className="flex items-center gap-4 px-4 py-3 rounded-2xl bg-secondary/30 border border-border/50">
+                                        <Mail className="size-4 text-primary" />
+                                        <div className="flex flex-col items-start">
+                                            <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Digital Terminal</span>
+                                            <span className="text-xs font-bold truncate max-w-[180px]">{agency.email}</span>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-4 px-4 py-3 rounded-2xl bg-secondary/30 border border-border/50">
+                                        <Phone className="size-4 text-primary" />
+                                        <div className="flex flex-col items-start">
+                                            <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Direct Proxy</span>
+                                            <span className="text-xs font-bold">{agency.phoneNumber}</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="hidden lg:flex w-full flex-col gap-4 mt-10 pt-10 border-t border-border/10">
+                                    <Button className="w-full bg-primary hover:bg-red-600 text-white font-black h-14 rounded-2xl shadow-xl shadow-primary/20 transition-all active:scale-[0.98] uppercase tracking-widest text-xs gap-3">
+                                        <Edit size={18} /> Edit Business Profile
+                                    </Button>
+                                    <Button variant="outline" className="w-full h-14 rounded-2xl border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white" onClick={handleLogout}>
+                                        <LogOut size={16} className="mr-2" /> Disconnect Session
+                                    </Button>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </section>
+
+                    {/* Right Column: Stats & Management */}
+                    <div className="lg:col-span-8 space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-1000">
+                        
+                        {/* Stats Hub */}
+                        <section>
+                            <div className="flex items-center justify-between mb-6 px-1">
+                                <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">Operational Metrics</h3>
+                                <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary">Real-time Sync</Badge>
                             </div>
-                        )}
-                    </div>
-                    <div className="flex flex-col items-center justify-center text-center space-y-2">
-                        <h3 className="text-[#181111] dark:text-white text-3xl font-black uppercase tracking-tighter">{agency.name}</h3>
-                        <div className="flex items-center gap-2">
-                            <span className="text-primary text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20">Verified Partner</span>
-                            <span className="size-1 bg-gray-400 rounded-full opacity-40"></span>
-                            <p className="text-gray-500 dark:text-gray-400 text-[10px] font-black uppercase tracking-widest">{agency.country} Core</p>
-                        </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                                <StatNode title="Total Missions" value="1.2k" delta="+12%" icon={TrendingUp} color="text-primary" />
+                                <StatNode title="Fleet Assets" value={totalFleet.toString()} delta="0%" color="text-blue-500" icon={Bus} />
+                                <StatNode title="Network Rating" value="4.8" delta="+2%" color="text-amber-500" icon={Star} />
+                            </div>
+                        </section>
+
+                        {/* Management Terminal */}
+                        <section>
+                            <div className="flex items-center justify-between mb-6 px-1">
+                                <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">Operational Config</h3>
+                                <Activity className="size-4 text-primary animate-pulse" />
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <MenuNode icon={Info} label="Company Intelligence" sub="Audit legal and registration data" />
+                                <MenuNode icon={Bus} label="Fleet Inventory" sub={`${totalFleet} Total verified assets`} />
+                                <MenuNode icon={MapPin} label="Office Hubs" sub={`${agency.operatingCities.length} Operational cities`} />
+                                <MenuNode icon={Clock} label="Operational Hours" sub="Manage service availability" />
+                                <MenuNode icon={BarChart3} label="Audit Analytics" sub="Review growth and revenue streams" />
+                                <MenuNode icon={Lock} label="Security Core" sub="Configure encrypted access" />
+                            </div>
+                        </section>
+
+                        {/* PWA / Device Metadata */}
+                        <section className="pt-8">
+                            <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4">
+                                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] opacity-40">System Node: travey-am-04-cm</p>
+                                <div className="flex items-center justify-center gap-6 opacity-30 grayscale">
+                                    <ShieldCheck className="size-5" />
+                                    <Activity className="size-5" />
+                                    <Building2 className="size-5" />
+                                </div>
+                            </div>
+                        </section>
                     </div>
                 </div>
-            </section>
+            </main>
 
-            {/* Stats Row */}
-            <section className="grid grid-cols-3 gap-3 px-6 mb-8">
-                <StatNode title="Total Trips" value="1.2k" delta="+12%" />
-                <StatNode title="Fleet Size" value={totalFleet.toString()} delta="0%" color="text-gray-400" />
-                <StatNode title="Avg Rating" value="4.8" delta="+2%" />
-            </section>
-
-            {/* Management Menu List */}
-            <section className="px-6 space-y-8">
-                <div>
-                    <h3 className="text-[#181111] dark:text-white text-[10px] font-black uppercase tracking-[0.3em] px-2 pb-4 opacity-40">Operational Management</h3>
-                    <div className="bg-white dark:bg-black/20 rounded-[2rem] overflow-hidden border border-[#e6dbdb] dark:border-gray-800 shadow-sm">
-                        <MenuNode icon={Info} label="Company Details" />
-                        <MenuNode icon={Bus} label="Fleet Inventory" />
-                        <MenuNode icon={MapPin} label="Office Locations" />
-                        <MenuNode icon={Clock} label="Operating Hours" />
-                        <MenuNode icon={BarChart3} label="Review Analytics" />
-                    </div>
-                </div>
-
-                <div className="space-y-4">
-                    <Button variant="outline" className="w-full h-14 rounded-2xl border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white transition-all" onClick={handleLogout}>
-                        <LogOut className="size-4 mr-2" /> Disconnect Session
-                    </Button>
-                    <p className="text-center text-[9px] font-black text-gray-400 uppercase tracking-[0.4em] opacity-40">EataLyft for Partners v2.4.1</p>
-                </div>
-            </section>
-
-            {/* Primary Action Button (Fixed Bottom) */}
-            <div className="fixed bottom-0 left-0 right-0 w-full max-w-md mx-auto p-6 bg-gradient-to-t from-background-light dark:from-background-dark via-background-light dark:via-background-dark to-transparent z-40 pb-10">
+            {/* Mobile-Only Action Button */}
+            <div className="lg:hidden fixed bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-background via-background to-transparent z-40 pb-10">
                 <Button className="w-full bg-primary hover:bg-red-600 text-white font-black h-16 rounded-2xl shadow-2xl shadow-primary/30 transition-all active:scale-[0.98] flex items-center justify-center gap-3 uppercase tracking-[0.2em] text-sm">
                     <Edit size={20} />
-                    Edit Agency Profile
+                    Refine Profile
                 </Button>
             </div>
         </div>
