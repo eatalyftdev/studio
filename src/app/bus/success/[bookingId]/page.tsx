@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { CheckCircle2, ArrowRight, Home, Ticket, Info, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 type BusBooking = {
     id: string;
@@ -52,7 +53,7 @@ export default function BusBookingSuccessPage() {
                             <h2 className="text-sm font-black uppercase tracking-tighter">{origin} to {destination}</h2>
                             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{busClassLabel}</p>
                         </div>
-                        <Info className="text-gray-400" size={20} />
+                        <div className="size-10" />
                     </div>
                     
                     <div className="p-8 grid grid-cols-5 gap-3">
