@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Printer, Download, Mail, Receipt, MapPin, Phone, Globe, ShieldCheck, Clock, CheckCircle, AlertTriangle, Info } from 'lucide-react';
+import { Printer, Download, Mail, Receipt, MapPin, Phone, Globe, ShieldCheck, Clock, CheckCircle, AlertTriangle, Info, Bus, Shield } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 
@@ -33,6 +33,8 @@ export type InvoiceData = {
     name: string;
     details?: string;
   };
+  busNumber?: string;
+  busClass?: 'classic' | 'vip';
   items: InvoiceItem[];
   subtotal: number;
   tax?: number;
@@ -159,6 +161,21 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
                 <p className="text-xs font-black text-primary uppercase tracking-[0.2em] mb-4">Service Provider</p>
                 <h3 className="text-xl font-black mb-2">{data.provider.name}</h3>
                 <p className="text-sm text-slate-500">{data.provider.details}</p>
+                
+                {data.type === 'Bus Ticket' && (
+                    <div className="flex flex-col items-end gap-2 pt-2 border-t border-slate-100 mt-2">
+                        <div className="flex items-center gap-2 text-[10px] font-black uppercase text-primary">
+                            <Bus size={12} /> Bus Number: {data.busNumber || 'TBD'}
+                        </div>
+                        <div className={cn(
+                            "flex items-center gap-2 px-2 py-0.5 rounded-lg border text-[8px] font-black uppercase tracking-widest",
+                            data.busClass === 'vip' ? "bg-amber-50 text-amber-600 border-amber-100" : "bg-slate-50 text-slate-600 border-slate-100"
+                        )}>
+                            <Shield size={10} /> {data.busClass || 'Classic'} Tier
+                        </div>
+                    </div>
+                )}
+
                 <div className={cn(
                   "inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mt-4 border",
                   statusStyle.color

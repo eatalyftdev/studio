@@ -17,7 +17,9 @@ import {
     CheckCircle2,
     Zap,
     CircleDot,
-    User
+    User,
+    Hash,
+    Shield
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,6 +28,7 @@ import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 const tripSchema = z.object({
   origin: z.string().min(1, "Origin is required"),
@@ -34,6 +37,8 @@ const tripSchema = z.object({
   departureTime: z.string().min(1, "Time is required"),
   price: z.coerce.number().min(100, "Minimum price is ₣100"),
   totalSeats: z.coerce.number().min(1, "Seats required"),
+  busNumber: z.string().min(1, "Bus number is required"),
+  busClass: z.enum(['classic', 'vip']),
 });
 
 type TripFormValues = z.infer<typeof tripSchema>;
@@ -55,7 +60,6 @@ export default function ScheduleTripPage() {
     const [isSaving, setIsSaving] = useState(false);
     const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
 
-    // Fetch Agency Vehicles from drivers collection (linked to agencyId)
     const vehiclesQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(collection(firestore, 'drivers'), where('managedAgencyId', '==', user.uid));
@@ -63,7 +67,6 @@ export default function ScheduleTripPage() {
 
     const { data: rawVehicles, isLoading: isVehiclesLoading } = useCollection(vehiclesQuery);
     
-    // Default asset classes if no specific vehicles are registered
     const vehicles = useMemo(() => {
         const filtered = rawVehicles?.filter(v => v.id !== '_init') || [];
         if (filtered.length > 0) return filtered;
@@ -82,7 +85,9 @@ export default function ScheduleTripPage() {
             departureDate: new Date().toISOString().split('T')[0],
             departureTime: '08:30',
             price: 8500,
-            totalSeats: 70
+            totalSeats: 70,
+            busNumber: '',
+            busClass: 'classic'
         }
     });
 
@@ -118,6 +123,8 @@ export default function ScheduleTripPage() {
                 occupancy: 0,
                 status: 'scheduled',
                 vehicleId: selectedVehicleId,
+                busNumber: data.busNumber,
+                busClass: data.busClass,
                 vehicleDetails: {
                     model: selectedVehicle?.model,
                     plate: selectedVehicle?.licensePlate || 'TBD'
@@ -130,7 +137,7 @@ export default function ScheduleTripPage() {
                 setDocumentNonBlocking(docRef, { id: docRef.id }, { merge: true });
             }
 
-            toast({ title: "Mission Synchronized", description: `Trip to ${data.destination} has been deployed.` });
+            toast({ title: "Mission Synchronized", description: `Trip ${data.busNumber} to ${data.destination} has been deployed.` });
             router.push('/agency/dashboard');
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
@@ -157,12 +164,10 @@ export default function ScheduleTripPage() {
 
             <main className="max-w-xl mx-auto w-full p-4 pb-40">
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-                    {/* Route Details Section */}
                     <section>
                         <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-4 px-1">Route Intelligence</h2>
                         <div className="bg-white dark:bg-[#230f0f] rounded-[2rem] p-6 shadow-sm border border-gray-100 dark:border-gray-800 space-y-6 relative overflow-hidden">
                             <div className="absolute left-10 top-[4.5rem] bottom-10 w-0.5 border-l-2 border-dashed border-primary/20 z-0"></div>
-                            
                             <div className="flex items-start gap-4 relative z-10">
                                 <div className="mt-6 text-primary">
                                     <CircleDot size={20} className="animate-pulse" />
@@ -181,7 +186,6 @@ export default function ScheduleTripPage() {
                                     </select>
                                 </div>
                             </div>
-
                             <div className="flex items-start gap-4 relative z-10">
                                 <div className="mt-6 text-primary">
                                     <MapPin size={20} />
@@ -203,9 +207,8 @@ export default function ScheduleTripPage() {
                         </div>
                     </section>
 
-                    {/* Schedule Timing Section */}
                     <section>
-                        <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-4 px-1">Temporal Nodes</h2>
+                        <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-4 px-1">Departure Schedule</h2>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="bg-white dark:bg-[#230f0f] rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800">
                                 <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Departure Date</Label>
@@ -232,7 +235,36 @@ export default function ScheduleTripPage() {
                         </div>
                     </section>
 
-                    {/* Vehicle Selection */}
+                    <section>
+                        <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-4 px-1">Asset Metadata</h2>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="bg-white dark:bg-[#230f0f] rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800 focus-within:border-primary/50 transition-all">
+                                <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Bus Number</Label>
+                                <div className="flex items-center gap-3">
+                                    <Hash className="text-primary size-5" />
+                                    <input 
+                                        className="bg-transparent border-none p-0 focus:ring-0 text-base font-black uppercase w-full outline-none text-foreground" 
+                                        placeholder="e.g. BUS-001"
+                                        {...form.register('busNumber')}
+                                    />
+                                </div>
+                            </div>
+                            <div className="bg-white dark:bg-[#230f0f] rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-800">
+                                <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-2 ml-1">Service Tier</Label>
+                                <div className="flex items-center gap-3">
+                                    <Shield className="text-primary size-5" />
+                                    <select 
+                                        className="bg-transparent border-none p-0 focus:ring-0 text-base font-black uppercase w-full outline-none cursor-pointer"
+                                        {...form.register('busClass')}
+                                    >
+                                        <option value="classic">Classic Node</option>
+                                        <option value="vip">VIP Executive</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
                     <section>
                         <div className="flex items-center justify-between mb-4 px-1">
                             <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Fleet Asset Selection</h2>
@@ -267,7 +299,7 @@ export default function ScheduleTripPage() {
                                             {vehicle.seats} Seats
                                         </div>
                                         <span className="text-gray-300 dark:text-gray-700">•</span>
-                                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Premium Class</span>
+                                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Global Fleet</span>
                                     </div>
                                     {selectedVehicleId === vehicle.id && (
                                         <div className="absolute top-4 right-4 text-primary">
@@ -279,7 +311,6 @@ export default function ScheduleTripPage() {
                         </div>
                     </section>
 
-                    {/* Financials & Capacity */}
                     <section>
                         <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-4 px-1">Pricing & Capacity</h2>
                         <div className="grid grid-cols-2 gap-4">

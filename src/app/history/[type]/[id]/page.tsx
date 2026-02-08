@@ -65,6 +65,10 @@ export default function MissionDetailPage() {
                     const txSnap = await getDocs(q);
                     if (!txSnap.empty) data = txSnap.docs[0].data();
                     normalizedType = 'Transaction';
+                } else if (type === 'support') {
+                    const ticketSnap = await getDoc(doc(firestore, 'support_tickets', id));
+                    if (ticketSnap.exists()) data = ticketSnap.data();
+                    normalizedType = 'Support';
                 }
 
                 if (!data) throw new Error("Mission record not found in ecosystem.");
@@ -118,6 +122,8 @@ export default function MissionDetailPage() {
                         name: data.vendorId ? 'Eatz Partner' : (data.driverId ? 'Mobility Pilot' : 'Eatalyft Ecosystem'),
                         details: data.trackingId ? `Tracking ID: ${data.trackingId}` : (data.rideClass || 'Standard Service Tier')
                     },
+                    busNumber: data.busNumber,
+                    busClass: data.busClass,
                     items,
                     subtotal: total * 0.9,
                     tax: total * 0.05,

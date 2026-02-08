@@ -16,7 +16,9 @@ import {
     Printer, 
     Download,
     ChevronRight,
-    QrCode
+    QrCode,
+    Bus,
+    Shield
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -43,6 +45,8 @@ export type InvoiceData = {
     name: string;
     details?: string;
   };
+  busNumber?: string;
+  busClass?: 'classic' | 'vip';
   items: InvoiceItem[];
   subtotal: number;
   tax?: number;
@@ -157,10 +161,25 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
             <div className="space-y-4 md:text-right">
                 <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em] mr-1">Service Entity</span>
                 <div className="p-6 rounded-[2rem] bg-primary/5 border border-primary/10">
-                    <h3 className="text-xl font-black uppercase tracking-tight text-primary mb-3">{data.provider?.name || 'Eatalyft Core'}</h3>
-                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest leading-relaxed">
+                    <h3 className="text-xl font-black uppercase tracking-tight text-primary mb-1">{data.provider?.name || 'Eatalyft Core'}</h3>
+                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest leading-relaxed mb-4">
                         {data.provider?.details || 'System-managed automated mission execution.'}
                     </p>
+                    
+                    {data.type === 'Bus' && (
+                        <div className="flex flex-col items-end gap-2 pt-2 border-t border-primary/10">
+                            <div className="flex items-center gap-2 text-[10px] font-black uppercase text-primary">
+                                <Bus size={12} /> Bus Number: {data.busNumber || 'TBD'}
+                            </div>
+                            <div className={cn(
+                                "flex items-center gap-2 px-2 py-0.5 rounded-lg border text-[8px] font-black uppercase tracking-widest",
+                                data.busClass === 'vip' ? "bg-amber-500/10 text-amber-600 border-amber-500/20" : "bg-slate-500/10 text-slate-600 border-slate-500/20"
+                            )}>
+                                <Shield size={10} /> {data.busClass || 'Classic'} Node
+                            </div>
+                        </div>
+                    )}
+
                     <div className="mt-6 flex justify-end">
                         <div className="size-12 rounded-xl bg-background flex items-center justify-center border border-border shadow-inner">
                             <QrCode size={24} className="opacity-20" />
