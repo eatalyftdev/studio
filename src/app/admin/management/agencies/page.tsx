@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Building, ShieldCheck, Users } from 'lucide-react';
+import { MoreHorizontal, Building, ShieldCheck, Users, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -22,6 +22,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { cn } from '@/lib/utils';
 
 type Agency = {
   id: string;
@@ -32,7 +33,7 @@ type Agency = {
   status: 'active' | 'pending' | 'suspended';
   managerId?: string;
   operatingCities: string[];
-  fleet: { bus70: number; bus50: number; bus30: number; };
+  fleet: { bus75: number; bus65: number; bus50: number; bus30: number; bus18: number; };
 };
 
 type UserProfile = {
@@ -141,9 +142,23 @@ export default function AgenciesManagementPage() {
         try {
             const agencyRef = doc(firestore, 'agencies', agency.id);
             await updateDoc(agencyRef, { isVerified: !agency.isVerified });
-            toast({ title: "Status Updated", description: `${agency.name} verification status changed.` });
+            toast({ title: "Trust Score Updated", description: `${agency.name} verification status changed.` });
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Update Failed", description: error.message });
+        }
+    };
+
+    const handleStatusUpdate = async (agencyId: string, status: Agency['status']) => {
+        if (!firestore) return;
+        try {
+            const agencyRef = doc(firestore, 'agencies', agencyId);
+            await updateDoc(agencyRef, { status });
+            toast({ 
+                title: "Lifecycle Synchronized", 
+                description: `Agency status has been set to ${status.toUpperCase()}.` 
+            });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: "Transition Failed", description: error.message });
         }
     };
 
@@ -200,8 +215,17 @@ export default function AgenciesManagementPage() {
             header: 'Status',
             cell: ({ row }) => {
                 const status = row.original.status || 'pending';
-                const variant = status === 'active' ? 'default' : (status === 'suspended' ? 'destructive' : 'secondary');
-                return <Badge variant={variant} className="capitalize h-5 text-[9px] font-black px-2 tracking-tighter">{status}</Badge>;
+                const config = {
+                    active: { label: 'Approved', color: 'bg-green-500/10 text-green-500 border-green-500/20' },
+                    pending: { label: 'Pending', color: 'bg-orange-500/10 text-orange-500 border-orange-500/20' },
+                    suspended: { label: 'Suspended', color: 'bg-destructive/10 text-destructive border-destructive/20' }
+                };
+                const { label, color } = config[status] || config.pending;
+                return (
+                    <Badge variant="outline" className={cn("capitalize h-5 text-[9px] font-black px-2 tracking-tighter", color)}>
+                        {label}
+                    </Badge>
+                );
             },
         },
         {
@@ -216,16 +240,40 @@ export default function AgenciesManagementPage() {
                                     <MoreHorizontal className="h-4 w-4" />
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-52 rounded-xl">
-                                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Partner Actions</DropdownMenuLabel>
-                                <DropdownMenuItem onSelect={() => toggleVerification(agency)}>
-                                    {agency.isVerified ? 'Revoke Verification' : 'Verify Agency'}
+                            <DropdownMenuContent align="end" className="w-56 rounded-xl p-2">
+                                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground px-2 py-1.5">Lifecycle Control</DropdownMenuLabel>
+                                
+                                {agency.status !== 'active' && (
+                                    <DropdownMenuItem onSelect={() => handleStatusUpdate(agency.id, 'active')} className="text-green-500 font-bold gap-2 py-3">
+                                        <CheckCircle2 size={14} /> Approve Agency
+                                    </DropdownMenuItem>
+                                )}
+                                
+                                {agency.status !== 'pending' && (
+                                    <DropdownMenuItem onSelect={() => handleStatusUpdate(agency.id, 'pending')} className="gap-2 py-3">
+                                        <Clock size={14} /> Set Under Review
+                                    </DropdownMenuItem>
+                                )}
+
+                                <DropdownMenuSeparator className="my-1" />
+                                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground px-2 py-1.5">Partner Actions</DropdownMenuLabel>
+                                
+                                <DropdownMenuItem onSelect={() => toggleVerification(agency)} className="gap-2 py-3">
+                                    <ShieldCheck size={14} /> {agency.isVerified ? 'Revoke Verification' : 'Verify Identity'}
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => setAssigningAgency(agency)}>
-                                    Assign Sub-Agent
+                                
+                                <DropdownMenuItem onSelect={() => setAssigningAgency(agency)} className="gap-2 py-3">
+                                    <Users size={14} /> Assign Sub-Agent
                                 </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem className="text-destructive font-bold">Suspend Operations</DropdownMenuItem>
+                                
+                                <DropdownMenuSeparator className="my-1" />
+                                
+                                <DropdownMenuItem 
+                                    className="text-destructive font-bold gap-2 py-3" 
+                                    onSelect={() => handleStatusUpdate(agency.id, 'suspended')}
+                                >
+                                    <AlertTriangle size={14} /> Suspend Operations
+                                </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>
