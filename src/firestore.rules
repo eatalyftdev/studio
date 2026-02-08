@@ -117,7 +117,7 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         (isAgencyManager() && resource.data.agencyId == request.auth.uid) || 
         isAdmin() ||
-        (request.resource.data.diff(resource.data).affectedKeys().hasAny(['occupancy', 'bookedSeats', 'pendingSeats']))
+        (request.resource.data.diff(resource.data).affectedKeys().hasAny(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
       );
       allow delete: if isAdmin();
     }

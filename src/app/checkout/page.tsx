@@ -17,6 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Suspense } from 'react';
 import { validatePromoCode } from '@/lib/promo-engine';
 import LoadingSpinner from '@/components/loading-spinner';
+import { processPayment } from '@/ai/flows/payment-flow';
 
 type CartItem = {
     id: string;
@@ -25,7 +26,7 @@ type CartItem = {
     quantity: number;
 };
 
-type UserProfile = {
+type UserProfileData = {
   wallet: {
     balance: number;
     points: number;
@@ -71,7 +72,7 @@ function CheckoutFlow() {
       return doc(firestore, 'system/settings/loyalty', 'config');
   }, [firestore]);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfileData>(userProfileRef);
   const { data: loyaltyConfig, isLoading: isLoyaltyLoading } = useDoc<LoyaltyConfig>(loyaltyConfigRef);
 
   useEffect(() => {
@@ -124,23 +125,43 @@ function CheckoutFlow() {
   };
 
   const handlePayment = async () => {
-     if (!user || !firestore || !userProfileRef || !userProfile?.wallet || !firebaseApp) {
+     if (!user || !firestore || !userProfileRef || !firebaseApp) {
         toast({ title: "Error", description: "Authentication or service error.", variant: 'destructive'});
         return;
     }
 
-    if (userProfile.wallet.balance < totalAmount) {
-        toast({ title: "Insufficient Balance", description: "Please top up your EataPay wallet.", variant: 'destructive'});
-        return;
+    if (selectedPaymentMethod === 'eatapay') {
+        if (!userProfile?.wallet || userProfile.wallet.balance < totalAmount) {
+            toast({ title: "Insufficient Balance", description: "Please top up your EataPay wallet.", variant: 'destructive'});
+            return;
+        }
     }
     
     setIsProcessing(true);
     
     try {
+        if (selectedPaymentMethod === 'momo') {
+            const result = await processPayment({
+                userId: user.uid,
+                payer: user.phoneNumber || '',
+                amount: totalAmount,
+                service: 'MTN',
+            });
+            if (result.success) {
+                toast({ title: "MoMo Request Sent", description: "Please approve the transaction on your phone." });
+                // For MoMo, we might need a status page, but for now we redirect back to wait for callback
+                router.push('/dashboard');
+                return;
+            } else {
+                throw new Error(result.error || "Payment gateway connection failed.");
+            }
+        }
+
+        // WALLET PAYMENT LOGIC
         const batch = writeBatch(firestore);
 
         // 1. Deduct from wallet & update loyalty
-        const newBalance = userProfile.wallet.balance - totalAmount;
+        const newBalance = (userProfile?.wallet.balance || 0) - totalAmount;
         const accrualRate = loyaltyConfig?.accrualRate || 1;
         const starPoints = Math.floor(totalAmount * accrualRate); 
 
@@ -175,7 +196,7 @@ function CheckoutFlow() {
 
         let redirectUrl = '/dashboard';
 
-        // 3. Service finalizing
+        // 3. Service Specific Finalization
         if (serviceType === 'Food') {
             const vendorId = searchParams.get('vendorId');
             if (vendorId) {
@@ -210,7 +231,7 @@ function CheckoutFlow() {
                 const tripSnap = await getDoc(tripRef);
                 const tripData = tripSnap.data();
 
-                if (!tripSnap.exists()) throw new Error("Trip node expired.");
+                if (!tripSnap.exists()) throw new Error("Trip node expired or unavailable.");
 
                 const bookingData = {
                     id: bookingRef.id,
@@ -239,11 +260,15 @@ function CheckoutFlow() {
         } else if (serviceType === 'Parcel') {
             const parcelId = searchParams.get('parcelId');
             if (parcelId) {
+                const parcelRef = doc(firestore, 'parcels', parcelId);
+                batch.update(parcelRef, { paymentStatus: 'paid', status: 'requested' });
                 redirectUrl = `/parcel/${parcelId}`;
             }
         } else if (serviceType === 'Ride') {
             const rideId = searchParams.get('rideId');
             if (rideId) {
+                const rideRef = doc(firestore, 'rides', rideId);
+                batch.update(rideRef, { paymentStatus: 'paid', status: 'searching' });
                 redirectUrl = `/ride/${rideId}`;
             }
         }
