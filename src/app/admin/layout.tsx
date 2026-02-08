@@ -45,7 +45,8 @@ import {
     ChefHat,
     History as HistoryIcon,
     Activity as ActivityIcon,
-    Navigation
+    Navigation,
+    Bus
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
@@ -75,6 +76,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/menu', label: 'Menu Assets', icon: ChefHat },
           { href: '/admin/management/food-orders', label: 'Food Orders', icon: ShoppingCart },
           { href: '/admin/management/agencies', label: 'Agencies', icon: Building },
+          { href: '/admin/management/trips', label: 'Inter-City Missions', icon: Bus },
           { href: '/admin/management/delivery-agents', label: 'Agents', icon: Truck },
           { href: '/admin/management/parcels', label: 'Parcels', icon: Send },
           { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket },
