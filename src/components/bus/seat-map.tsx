@@ -2,12 +2,12 @@
 
 import React from 'react';
 import { cn } from '@/lib/utils';
-import { Armchair, CheckCircle2 } from 'lucide-react';
+import { Armchair, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export type SeatStatus = 'available' | 'booked' | 'pending' | 'selected' | 'disabled';
 
 interface SeatMapProps {
-    busClass?: 'classic' | 'vip';
+    busClass?: 'classic' | 'vip' | '50' | '30' | '18' | string;
     bookedSeats?: string[];
     pendingSeats?: string[];
     selectedSeats?: string[];
@@ -80,7 +80,6 @@ export default function SeatMap({
 
     const renderClassicLayout = () => {
         const rows = [];
-        // Header
         rows.push(
             <div key="r1" className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
                 {renderSeatNode('d1', 'DR', 'driver')}
@@ -92,7 +91,6 @@ export default function SeatMap({
             </div>
         );
 
-        // Body
         let seatNum = 3;
         for (let r = 2; r <= 15; r++) {
             const isDoorRow = r === 4 || r === 13; 
@@ -108,7 +106,6 @@ export default function SeatMap({
             );
         }
 
-        // Tail
         rows.push(
             <div key="r16" className="grid grid-cols-6 gap-2 items-center">
                 {renderSeatNode('71')}
@@ -124,7 +121,6 @@ export default function SeatMap({
 
     const renderVIPLayout = () => {
         const rows = [];
-        // Row 1: DR DR DR | I | DW DW
         rows.push(
             <div key="v1" className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
                 {renderSeatNode('d1', 'DR', 'driver')}
@@ -136,7 +132,6 @@ export default function SeatMap({
             </div>
         );
 
-        // Row 2: 2 3 DR | I | 4 5
         rows.push(
             <div key="v2" className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
                 {renderSeatNode('2')}
@@ -148,7 +143,6 @@ export default function SeatMap({
             </div>
         );
 
-        // Rows 3-8: Standard 3 | I | 2
         let seatNum = 6;
         for (let r = 3; r <= 8; r++) {
             rows.push(
@@ -163,7 +157,6 @@ export default function SeatMap({
             );
         }
 
-        // Row 9: 36 37 38 | I | DW DW
         rows.push(
             <div key="v9" className="grid grid-cols-[1fr_1fr_1fr_20px_1fr_1fr] gap-2 items-center">
                 {renderSeatNode('36')}
@@ -175,7 +168,6 @@ export default function SeatMap({
             </div>
         );
 
-        // Rows 10-14: Standard 3 | I | 2
         seatNum = 39;
         for (let r = 10; r <= 14; r++) {
             rows.push(
@@ -190,7 +182,6 @@ export default function SeatMap({
             );
         }
 
-        // Row 15: Last Row [64 65 66 67 68 DR]
         rows.push(
             <div key="v15" className="grid grid-cols-6 gap-2 items-center">
                 {renderSeatNode('64')}
@@ -205,25 +196,37 @@ export default function SeatMap({
         return rows;
     };
 
+    const renderPlaceholder = (count: string) => (
+        <div className="flex flex-col items-center justify-center py-20 bg-secondary/30 rounded-[2rem] border-2 border-dashed border-border/50 text-center space-y-4">
+            <div className="size-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+                <AlertCircle size={24} />
+            </div>
+            <div className="space-y-1 px-6">
+                <h4 className="text-sm font-black uppercase tracking-tighter">Manifest Pending</h4>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed">
+                    The deck plan for {count}-seater assets is being finalized. Standard manifest collection is still active.
+                </p>
+            </div>
+        </div>
+    );
+
     return (
         <div className="flex flex-col gap-8 w-full max-w-sm mx-auto">
-            {/* Legend Node */}
             <div className="flex items-center justify-around p-4 bg-secondary/30 rounded-2xl border border-border/50 backdrop-blur-sm">
                 <div className="flex items-center gap-2">
                     <div className="size-4 rounded-md border-2 border-border bg-card"></div>
-                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Available</span>
+                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Open</span>
                 </div>
                 <div className="flex items-center gap-2">
                     <div className="size-4 rounded-md border-2 border-primary/20 bg-primary/10"></div>
                     <span className="text-[10px] font-black uppercase tracking-widest text-primary">Booked</span>
                 </div>
                 <div className="flex items-center gap-2">
-                    <div className="size-4 rounded-md bg-amber-500 shadow-sm shadow-amber-500/20"></div>
+                    <div className="size-4 rounded-md bg-amber-500"></div>
                     <span className="text-[10px] font-black uppercase tracking-widest text-amber-600">Pending</span>
                 </div>
             </div>
 
-            {/* Manifest Map */}
             <div className="bg-card/50 rounded-[2.5rem] p-8 border border-border/50 shadow-inner space-y-3">
                 <div className="flex justify-center mb-10 opacity-20">
                     <div className="size-12 rounded-xl border-2 border-dashed border-foreground flex items-center justify-center">
@@ -232,7 +235,7 @@ export default function SeatMap({
                 </div>
                 
                 <div className="space-y-3">
-                    {busClass === 'vip' ? renderVIPLayout() : renderClassicLayout()}
+                    {busClass === 'vip' ? renderVIPLayout() : (busClass === 'classic' ? renderClassicLayout() : renderPlaceholder(busClass || 'Custom'))}
                 </div>
             </div>
 
@@ -241,7 +244,7 @@ export default function SeatMap({
                     <div className="bg-primary p-6 rounded-[2rem] shadow-2xl shadow-primary/40 flex items-center justify-between text-white border border-white/10 overflow-hidden relative">
                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-full animate-[infinite-scroll_3s_linear_infinite]"></div>
                         <div className="flex flex-col gap-1 relative z-10">
-                            <span className="text-[9px] font-black uppercase tracking-[0.2em] opacity-60">Selected Manifest</span>
+                            <span className="text-[9px] font-black uppercase tracking-[0.2em] opacity-60">Manifest Selection</span>
                             <p className="text-sm font-black tracking-tighter uppercase">{selectedSeats.length} Seats: {selectedSeats.join(', ')}</p>
                         </div>
                         <div className="text-right relative z-10">
