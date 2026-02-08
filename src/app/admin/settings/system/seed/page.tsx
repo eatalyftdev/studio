@@ -103,70 +103,60 @@ export default function SeedPage() {
           batch.set(doc(firestore, 'partners', partner.id), partner);
           totalDocs++;
       });
-      testimonialsData.filter(t => t.id !== '_init').forEach(test => {
-          batch.set(doc(firestore, 'testimonials', test.id), test);
+      
+      // Testimonials Initialization
+      testimonialsData.forEach(test => {
+          batch.set(doc(firestore, 'testimonials', test.id), { 
+              ...test, 
+              createdAt: test.createdAt || serverTimestamp(),
+              isActive: test.isActive ?? true 
+          });
           totalDocs++;
       });
+
+      // Travel Deals Initialization
       travelDealsData.forEach(deal => {
-          batch.set(doc(firestore, 'travel_deals', deal.id), { ...deal, createdAt: serverTimestamp() });
-          totalDocs++;
-      });
-      promoCodesData.filter(p => p.id !== '_init').forEach(promo => {
-          batch.set(doc(firestore, 'promo_codes', promo.id), { ...promo, createdAt: serverTimestamp() });
+          batch.set(doc(firestore, 'travel_deals', deal.id), { 
+              ...deal, 
+              createdAt: serverTimestamp(),
+              isActive: deal.isActive ?? true 
+          });
           totalDocs++;
       });
 
-      // --- ROOT COLLECTIONS (with _init documents) ---
-      const collectionsToInit = {
-        users: usersData,
-        drivers: driversData,
-        agents: agentsData,
-        vendors: vendorsData,
-        handyman: handymenData,
-        bus: busBookingsData,
-        hotels: hotelsData,
-        flights: flightsData,
-        nanny: nanniesData,
-        wallets: walletsData,
-        transactions: transactionsData,
-        logs: adminLogsData,
-        rides: ridesData,
-        food_orders: foodOrdersData,
-        parcels: parcelsData,
-        deliveries: deliveriesData,
-        tickets: ticketsData,
-        rooms: roomsData,
-        flight_tickets: flightTicketsData,
-        handyman_jobs: handymanJobsData,
-        nanny_jobs: nannyJobsData,
-        categories: categoriesData,
-        items: itemsData,
-        chats: chatsData,
-        promo_codes: promoCodesData,
-        travel_deals: [{id: '_init'}],
-        testimonials: testimonialsData
-      };
+      // Promo Codes Initialization
+      promoCodesData.forEach(promo => {
+          batch.set(doc(firestore, 'promo_codes', promo.id), { 
+              ...promo, 
+              createdAt: promo.createdAt || serverTimestamp(),
+              isActive: promo.isActive ?? true 
+          });
+          totalDocs++;
+      });
 
-      for (const [collectionName, dataArray] of Object.entries(collectionsToInit)) {
-          if (dataArray.length > 0 && dataArray.some(item => item.id === '_init')) {
-              const placeholderRef = doc(firestore, collectionName, '_init');
-              batch.set(placeholderRef, { initialized: true });
-              totalDocs++;
-          }
-      }
+      // --- ROOT COLLECTIONS (Placeholder _init nodes) ---
+      const rootCollections = [
+        'users', 'drivers', 'agents', 'vendors', 'handyman', 'bus', 'wallets', 
+        'transactions', 'logs', 'rides', 'parcels', 'food_orders', 'support_tickets'
+      ];
+
+      rootCollections.forEach(colName => {
+          batch.set(doc(firestore, colName, '_init'), { initialized: true });
+          totalDocs++;
+      });
 
       await batch.commit();
 
       toast({
-        title: "Database Initialized!",
-        description: `Successfully created ${totalDocs} system documents and collection structures.`,
+        title: "System Initialized!",
+        description: `Successfully synchronized ${totalDocs} manifest nodes. Refresh the hub to view updated assets.`,
       });
     } catch (error: any) {
       console.error("Error seeding database: ", error);
       toast({
         variant: "destructive",
-        title: "Uh oh! Something went wrong.",
-        description: error.message || "Could not seed the database.",
+        title: "Hub Initialization Failure",
+        description: error.message || "Could not sync ecosystem data.",
       });
     } finally {
       setIsSeeding(false);
@@ -174,21 +164,24 @@ export default function SeedPage() {
   };
 
   return (
-    <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>Initialize Firestore Database</CardTitle>
-          <CardDescription>
-            Click the button below to populate your Firestore database with the required system settings and collection structures. This is a safe, one-time setup.
+    <div className="flex-1 space-y-4 p-4 pt-6 md:p-8 animate-in fade-in duration-700">
+      <Card className="w-full max-w-md bg-card border-none shadow-xl rounded-[2.5rem] overflow-hidden">
+        <CardHeader className="bg-secondary/30 border-b border-border/10 p-8">
+          <CardTitle className="text-2xl font-black uppercase tracking-tighter">System Initializer</CardTitle>
+          <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-2">
+            Populate Firestore with high-fidelity system settings and discovery nodes.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-8">
+          <p className="text-xs font-medium text-muted-foreground leading-relaxed mb-8">
+            Click the button below to initialize the ecosystem. This operation will deploy verified promo codes, testimonials, and core system parameters to your live cluster.
+          </p>
           <Button
             onClick={handleSeed}
             disabled={isSeeding}
-            className="w-full"
+            className="w-full h-14 font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]"
           >
-            {isSeeding ? 'Initializing...' : 'Run Initializer'}
+            {isSeeding ? 'Synchronizing Cluster...' : 'Initialize Ecosystem'}
           </Button>
         </CardContent>
       </Card>

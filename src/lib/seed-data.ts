@@ -192,6 +192,7 @@ export const promoCodesData = [
         discountValue: 50,
         applicableServices: ["Rides", "Food", "Parcels"],
         isActive: true,
+        createdAt: SERVER_TIMESTAMP
     },
     {
         id: "promo-express",
@@ -202,6 +203,7 @@ export const promoCodesData = [
         discountValue: 1000,
         applicableServices: ["Parcels"],
         isActive: true,
+        createdAt: SERVER_TIMESTAMP
     },
     {
         id: "promo-vip",
@@ -212,6 +214,7 @@ export const promoCodesData = [
         discountValue: 10,
         applicableServices: ["Bus"],
         isActive: true,
+        createdAt: SERVER_TIMESTAMP
     },
     { id: "_init" }
 ];

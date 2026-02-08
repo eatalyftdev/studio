@@ -2,7 +2,7 @@
 'use client';
 
 import React from "react";
-import { Star, Quote as QuoteIcon } from "lucide-react";
+import { Star, Quote as QuoteIcon, AlertCircle } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
@@ -16,6 +16,7 @@ type Testimonial = {
   avatarUrl?: string;
   rating: number;
   content: string;
+  isActive: boolean;
   createdAt: any;
 };
 
@@ -30,12 +31,12 @@ function TestimonialCard({ testimonial }: { testimonial: Testimonial }) {
           <div className="relative">
             <Avatar className="size-12 border-2 border-primary/20 p-0.5 shadow-md">
                 <AvatarImage src={testimonial.avatarUrl} alt={testimonial.userName} className="object-cover" />
-                <AvatarFallback className="font-black bg-secondary text-primary">{testimonial.userName[0]}</AvatarFallback>
+                <AvatarFallback className="font-black bg-secondary text-primary uppercase">{testimonial.userName?.[0] || 'U'}</AvatarFallback>
             </Avatar>
             <div className="absolute -bottom-1 -right-1 size-4 bg-green-500 rounded-full border-2 border-background"></div>
           </div>
           <div>
-            <p className="font-black text-sm uppercase tracking-tighter text-foreground">{testimonial.userName}</p>
+            <p className="font-black text-sm uppercase tracking-tighter text-foreground truncate max-w-[150px]">{testimonial.userName}</p>
             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">
               {testimonial.userRole || 'Platform User'}
             </p>
@@ -82,11 +83,23 @@ export default function ReviewsSection() {
     );
   }, [firestore]);
 
-  const { data: testimonials, isLoading } = useCollection<Testimonial>(testimonialsQuery);
+  const { data: testimonials, isLoading, error } = useCollection<Testimonial>(testimonialsQuery);
 
-  const filteredTestimonials = testimonials?.filter(t => t.id !== '_init') || [];
+  const filteredTestimonials = React.useMemo(() => {
+      return testimonials?.filter(t => t.id !== '_init' && t.userName) || [];
+  }, [testimonials]);
 
-  if (filteredTestimonials.length === 0 && !isLoading) return null;
+  if (error) {
+      console.error("Reviews Section Sync Failure:", error);
+      return (
+          <div className="py-10 text-center opacity-40">
+              <AlertCircle className="mx-auto size-8 mb-2" />
+              <p className="text-[10px] font-black uppercase tracking-widest">Reviews Node Offline</p>
+          </div>
+      );
+  }
+
+  if (!isLoading && filteredTestimonials.length === 0) return null;
 
   return (
     <section id="reviews" className="py-24 bg-background">
@@ -106,7 +119,7 @@ export default function ReviewsSection() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {isLoading ? (
             Array.from({length: 3}).map((_, i) => (
-                <div key={i} className="h-64 rounded-[2rem] bg-secondary/50 animate-pulse border border-border/50" />
+                <div key={i} className="h-64 rounded-[2rem] bg-secondary/50 animate-pulse border border-border/50 shadow-sm" />
             ))
           ) : (
             filteredTestimonials.map((testimonial) => (

@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from "react";
@@ -7,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, query, where, orderBy, limit } from "firebase/firestore";
-import { Tag, Sparkles, Percent, Ticket } from "lucide-react";
+import { Tag, Sparkles, Percent, Ticket, AlertCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -29,7 +30,6 @@ export default function OffersSection() {
 
   const promosQuery = useMemoFirebase(() => {
       if (!firestore) return null;
-      // Fetch only active promos for the public gallery, sorted by creation date
       return query(
         collection(firestore, 'promo_codes'), 
         where('isActive', '==', true),
@@ -38,9 +38,11 @@ export default function OffersSection() {
       );
   }, [firestore]);
 
-  const { data: promos, isLoading } = useCollection<PromoCode>(promosQuery);
+  const { data: promos, isLoading, error } = useCollection<PromoCode>(promosQuery);
 
-  const filteredPromos = promos?.filter(p => p.id !== '_init') || [];
+  const filteredPromos = React.useMemo(() => {
+      return promos?.filter(p => p.id !== '_init' && p.code) || [];
+  }, [promos]);
 
   const handleCopyCode = (code: string) => {
     navigator.clipboard.writeText(code);
@@ -49,6 +51,18 @@ export default function OffersSection() {
         description: `Promo code ${code} is ready to use at checkout.`
     });
   };
+
+  if (error) {
+      console.error("Offers Section Sync Failure:", error);
+      return (
+          <div className="py-10 text-center opacity-40">
+              <AlertCircle className="mx-auto size-8 mb-2" />
+              <p className="text-[10px] font-black uppercase tracking-widest">Rewards Node Offline</p>
+          </div>
+      );
+  }
+
+  if (!isLoading && filteredPromos.length === 0) return null;
 
   return (
     <section id="offers" className="py-16 lg:py-24 bg-secondary">
@@ -68,16 +82,15 @@ export default function OffersSection() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {isLoading ? (
             Array.from({length: 3}).map((_, i) => (
-              <Card key={i} className="h-[400px] animate-pulse bg-card/50" />
+              <Card key={i} className="h-[400px] animate-pulse bg-card/50 rounded-[2.5rem] border-none shadow-sm" />
             ))
           ) : (
             filteredPromos.map((promo, index) => {
-              // Cycle through placeholder images for visual variety
               const placeholderIds = ['card-background', 'hero-background', 'driver-onboarding-hero'];
               const image = PlaceHolderImages.find((img) => img.id === placeholderIds[index % placeholderIds.length]);
               
               return (
-                <Card key={promo.id} className="overflow-hidden group border-none shadow-lg hover:shadow-2xl transition-all duration-500 bg-card">
+                <Card key={promo.id} className="overflow-hidden group border-none shadow-lg hover:shadow-2xl transition-all duration-500 bg-card rounded-[2.5rem]">
                   <div className="relative h-48 w-full overflow-hidden">
                     {image && (
                       <Image
@@ -101,12 +114,12 @@ export default function OffersSection() {
                   </div>
                   <CardHeader className="pt-4">
                     <CardDescription className="text-sm font-medium leading-relaxed line-clamp-2">
-                      Get a {promo.discountType === 'percentage' ? `${promo.discountValue}%` : `₣${promo.discountValue}`} discount on your next transaction. Valid for {promo.applicableServices.join(', ')}.
+                      Get a {promo.discountType === 'percentage' ? `${promo.discountValue}%` : `₣${promo.discountValue}`} discount on your next transaction. Valid for {promo.applicableServices?.join(', ') || 'Global Ecosystem'}.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="pt-0 pb-6 space-y-4">
                     <div className="flex flex-wrap gap-2">
-                      {promo.applicableServices.map(service => (
+                      {(promo.applicableServices || ['Global']).map(service => (
                         <Badge key={service} variant="secondary" className="text-[9px] font-bold uppercase tracking-tighter px-2 h-5 bg-secondary/50">
                           {service}
                         </Badge>
@@ -127,14 +140,6 @@ export default function OffersSection() {
             })
           )}
         </div>
-
-        {!isLoading && filteredPromos.length === 0 && (
-          <div className="text-center py-20 bg-card/30 rounded-3xl border border-dashed border-border/50">
-            <Ticket className="mx-auto size-16 text-muted-foreground opacity-20 mb-4" />
-            <h3 className="text-xl font-black uppercase tracking-tighter">No Active Campaigns</h3>
-            <p className="text-muted-foreground mt-2 font-medium">Check back soon for new ecosystem rewards.</p>
-          </div>
-        )}
       </div>
     </section>
   );

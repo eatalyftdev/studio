@@ -73,17 +73,40 @@
         "status": { "type": "string", "enum": ["scheduled", "boarding", "departed", "completed", "cancelled"] },
         "busNumber": { "type": "string" },
         "busClass": { "type": "string" },
-        "vehicleDetails": {
-          "type": "object",
-          "properties": {
-            "model": { "type": "string" },
-            "plate": { "type": "string" }
-          }
-        },
-        "bookedSeats": { "type": "array", "items": { "type": "string" } },
-        "pendingSeats": { "type": "array", "items": { "type": "string" } }
+        "bookedSeats": { "type": "array", "items": { "type": "string" } }
       },
       "required": ["id", "agencyId", "origin", "destination", "departureAt", "price", "totalSeats", "status"]
+    },
+    "PromoCode": {
+      "title": "Promo Code",
+      "description": "Represents a promotional discount campaign.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "discountType": { "type": "string", "enum": ["percentage", "fixed"] },
+        "discountValue": { "type": "number" },
+        "applicableServices": { "type": "array", "items": { "type": "string" } },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "discountType", "discountValue", "isActive"]
+    },
+    "Testimonial": {
+      "title": "Testimonial",
+      "description": "Represents verified customer feedback.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userName": { "type": "string" },
+        "userRole": { "type": "string" },
+        "content": { "type": "string" },
+        "rating": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userName", "content", "rating", "isActive"]
     }
   },
   "auth": {
@@ -96,11 +119,19 @@
     },
     "/agencies/{agencyId}": {
       "schema": { "$ref": "#/entities/Agency" },
-      "description": "Stores transport agency profiles and office nodes."
+      "description": "Stores transport agency profiles."
     },
     "/trips/{tripId}": {
       "schema": { "$ref": "#/entities/Trip" },
-      "description": "Global directory for inter-city trip missions."
+      "description": "Global inter-city trip directory."
+    },
+    "/promo_codes/{promoId}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Active promotional campaigns."
+    },
+    "/testimonials/{testimonialId}": {
+      "schema": { "$ref": "#/entities/Testimonial" },
+      "description": "Verified customer success stories."
     }
   }
 }
