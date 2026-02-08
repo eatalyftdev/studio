@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { ArrowLeft, Wallet, Check, CreditCard, Lock, Plus, ArrowRight, Tag, X, Sparkles, Receipt, CircleDollarSign } from 'lucide-react';
+import { ArrowLeft, Wallet, Check, CreditCard, Lock, Plus, ArrowRight, Tag, X, Sparkles, Receipt, CircleDollarSign, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { doc, collection, writeBatch, serverTimestamp, increment, getDoc, arrayUnion } from 'firebase/firestore';
@@ -17,7 +17,6 @@ import { useToast } from '@/hooks/use-toast';
 import { Suspense } from 'react';
 import { validatePromoCode } from '@/lib/promo-engine';
 import LoadingSpinner from '@/components/loading-spinner';
-import { processPayment } from '@/ai/flows/payment-flow';
 
 type CartItem = {
     id: string;
@@ -39,12 +38,7 @@ type LoyaltyConfig = {
     pointsName: string;
 };
 
-const paymentMethods = [
-    { id: 'eatapay', name: 'EataPay', icon: Wallet },
-    { id: 'momo', name: 'MoMo', image: '/logos/mtn.svg', description: 'Immediate Sync' },
-];
-
-function CheckoutFlow() {
+export function CheckoutFlow() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, isUserLoading } = useUser();
@@ -55,7 +49,6 @@ function CheckoutFlow() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [serviceType, setServiceType] = useState('');
   const [baseFare, setBaseFare] = useState(0);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('eatapay');
   const [isProcessing, setIsProcessing] = useState(false);
   
   const [promoCode, setPromoCode] = useState('');
@@ -103,6 +96,8 @@ function CheckoutFlow() {
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   const totalAmount = Math.max(0, subtotal + serviceFee + deliveryFee - discount);
 
+  const hasBalance = (userProfile?.wallet?.balance ?? 0) >= totalAmount;
+
   const handleApplyPromo = async () => {
     if (!promoCode || !firestore || !user) return;
     setIsValidatingPromo(true);
@@ -130,34 +125,14 @@ function CheckoutFlow() {
         return;
     }
 
-    if (selectedPaymentMethod === 'eatapay') {
-        if (!userProfile?.wallet || userProfile.wallet.balance < totalAmount) {
-            toast({ title: "Insufficient Balance", description: "Please top up your EataPay wallet.", variant: 'destructive'});
-            return;
-        }
+    if (!hasBalance) {
+        toast({ title: "Insufficient Balance", description: "Please top up your EataPay wallet.", variant: 'destructive'});
+        return;
     }
     
     setIsProcessing(true);
     
     try {
-        if (selectedPaymentMethod === 'momo') {
-            const result = await processPayment({
-                userId: user.uid,
-                payer: user.phoneNumber || '',
-                amount: totalAmount,
-                service: 'MTN',
-            });
-            if (result.success) {
-                toast({ title: "MoMo Request Sent", description: "Please approve the transaction on your phone." });
-                // For MoMo, we might need a status page, but for now we redirect back to wait for callback
-                router.push('/dashboard');
-                return;
-            } else {
-                throw new Error(result.error || "Payment gateway connection failed.");
-            }
-        }
-
-        // WALLET PAYMENT LOGIC
         const batch = writeBatch(firestore);
 
         // 1. Deduct from wallet & update loyalty
@@ -261,14 +236,14 @@ function CheckoutFlow() {
             const parcelId = searchParams.get('parcelId');
             if (parcelId) {
                 const parcelRef = doc(firestore, 'parcels', parcelId);
-                batch.update(parcelRef, { paymentStatus: 'paid', status: 'requested' });
+                batch.update(parcelRef, { status: 'requested', updatedAt: serverTimestamp() });
                 redirectUrl = `/parcel/${parcelId}`;
             }
         } else if (serviceType === 'Ride') {
             const rideId = searchParams.get('rideId');
             if (rideId) {
                 const rideRef = doc(firestore, 'rides', rideId);
-                batch.update(rideRef, { paymentStatus: 'paid', status: 'searching' });
+                batch.update(rideRef, { status: 'searching', updatedAt: serverTimestamp() });
                 redirectUrl = `/ride/${rideId}`;
             }
         }
@@ -325,38 +300,34 @@ function CheckoutFlow() {
 
         <section className="mb-10">
           <div className="flex items-center justify-between mb-4 px-1">
-            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Gateway Selector</h3>
-             <span className="text-[9px] text-primary font-black uppercase tracking-widest cursor-pointer hover:underline" onClick={() => router.push('/profile/wallet')}>Manage Funds</span>
+            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Authorized Wallet</h3>
+             <Link href="/profile/wallet" className="text-[9px] text-primary font-black uppercase tracking-widest hover:underline">Top-Up Nodes</Link>
           </div>
-          <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 snap-x">
-             {paymentMethods.map(method => (
-                <div key={method.id}
-                     onClick={() => setSelectedPaymentMethod(method.id)}
-                     className={cn("relative flex w-44 shrink-0 flex-col justify-between rounded-[2rem] p-5 snap-center transition-all duration-500 cursor-pointer border-2",
-                        selectedPaymentMethod === method.id 
-                            ? "bg-primary border-primary shadow-2xl shadow-primary/30 text-white"
-                            : "bg-card border-border/50 opacity-60 grayscale hover:grayscale-0 hover:opacity-100"
-                     )}
-                >
-                    <div className="flex items-center gap-3 mb-8">
-                        <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl transition-colors", selectedPaymentMethod === method.id ? 'bg-white/20' : 'bg-primary/10')}>
-                           {method.image ? <Image src={method.image} alt={method.name} width={24} height={24} /> : <method.icon className={cn("h-6 w-6", selectedPaymentMethod === method.id ? 'text-white' : 'text-primary' )} />}
-                        </div>
-                        <span className="font-black text-sm uppercase tracking-tighter">{method.name}</span>
+          
+          <div className="relative overflow-hidden rounded-[2rem] bg-[#1c2434] p-6 shadow-2xl group border-2 border-primary/20">
+            <div className="absolute -right-10 -top-10 size-40 bg-primary/5 rounded-full blur-3xl group-hover:bg-primary/10 transition-all duration-700"></div>
+            <div className="relative z-10 flex justify-between items-center">
+                <div className="flex items-center gap-4">
+                    <div className="size-12 rounded-2xl bg-primary flex items-center justify-center text-white shadow-lg shadow-primary/30">
+                        <Wallet size={24} />
                     </div>
                     <div>
-                        <p className={cn("text-[9px] font-black uppercase tracking-[0.2em] mb-1", selectedPaymentMethod === method.id ? 'text-white/60' : 'text-muted-foreground')}>Current Node</p>
-                        <p className="text-base font-black tracking-tight leading-none">
-                            {method.id === 'eatapay' ? `₣${userProfile?.wallet?.balance?.toLocaleString() || '0'}` : method.description}
-                        </p>
+                        <p className="text-white font-black text-sm uppercase tracking-tighter">EataPay Wallet</p>
+                        <p className="text-white/40 text-[9px] font-black uppercase tracking-widest mt-1">Unified Settlement Node</p>
                     </div>
-                     {selectedPaymentMethod === method.id && (
-                         <div className="absolute top-4 right-4 animate-in zoom-in duration-300">
-                             <div className="size-5 rounded-full bg-white flex items-center justify-center"><Check className="size-3 text-primary stroke-[4px]" /></div>
-                         </div>
-                     )}
                 </div>
-            ))}
+                <div className="text-right">
+                    <p className="text-[9px] font-black text-white/40 uppercase tracking-widest mb-1">Available Funds</p>
+                    <p className={cn("text-xl font-black tracking-tighter", hasBalance ? "text-white" : "text-destructive")}>
+                        ₣{userProfile?.wallet?.balance?.toLocaleString() || '0.00'}
+                    </p>
+                </div>
+            </div>
+            {!hasBalance && (
+                <div className="mt-4 pt-4 border-t border-white/5 flex items-center gap-2 text-[9px] font-black uppercase text-destructive animate-pulse">
+                    <AlertTriangle size={12} /> Insufficient Assets for Mission
+                </div>
+            )}
           </div>
         </section>
 
@@ -391,7 +362,7 @@ function CheckoutFlow() {
             <div className="max-w-md mx-auto space-y-6">
                 <Button 
                     onClick={handlePayment} 
-                    disabled={isProcessing || totalAmount <= 0}
+                    disabled={isProcessing || !hasBalance || totalAmount <= 0}
                     className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl flex items-center justify-between px-8 shadow-2xl shadow-primary/40 active:scale-[0.98] transition-all group overflow-hidden"
                 >
                     <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
@@ -411,6 +382,26 @@ function CheckoutFlow() {
        </footer>
     </div>
   );
+}
+
+function AlertTriangle({ size, className }: { size?: number, className?: string }) {
+    return (
+        <svg 
+            xmlns="http://www.w3.org/2000/svg" 
+            width={size || 24} 
+            height={size || 24} 
+            viewBox="0 0 24 24" 
+            fill="none" 
+            stroke="currentColor" 
+            strokeWidth="2" 
+            strokeLinecap="round" 
+            strokeLinejoin="round" 
+            className={className}
+        >
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+            <path d="M12 9v4"/><path d="M12 17h.01"/>
+        </svg>
+    )
 }
 
 export default function CheckoutPage() {
