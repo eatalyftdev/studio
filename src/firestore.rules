@@ -50,21 +50,64 @@ service cloud.firestore {
     }
 
     /* =====================================================
-       UNIVERSAL GOD MODE RULE
+       🌍 PUBLIC DISCOVERY & SYSTEM NODES
+       These must be accessible before authentication.
     ===================================================== */
-    // If the user is an Admin, allow all reads and writes everywhere.
+    
+    match /system/settings/maintenance/main {
+      allow get: if true;
+    }
+
+    match /system/settings/seo/config {
+      allow get: if true;
+    }
+
+    match /promo_codes/{promoId} {
+      allow read: if true;
+    }
+
+    match /testimonials/{testimonialId} {
+      allow read: if true;
+    }
+
+    match /travel_deals/{dealId} {
+      allow read: if true;
+    }
+    
+    match /partners/{partnerId} {
+      allow read: if true;
+    }
+
+    match /faqs/{faqId} {
+      allow read: if true;
+    }
+
+    match /restaurants/{restaurantId} {
+      allow get: if true;
+    }
+
+    match /vendors/{vendorId} {
+       allow read: if true; 
+    }
+
+    match /menu/{itemId} {
+      allow read: if true;
+    }
+
+    /* =====================================================
+       🛡️ UNIVERSAL ADMIN ACCESS
+    ===================================================== */
     match /{path=**} {
       allow read, write: if isAdmin();
     }
 
     /* =====================================================
-       PUBLIC & USER-SPECIFIC RULES
+       👤 USER & MISSION SPECIFIC RULES
     ===================================================== */
 
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
-      // Allow updates if the user is the owner and they aren't changing their role
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
       allow delete: if isOwner(userId) || isAdmin();
       
@@ -85,22 +128,6 @@ service cloud.firestore {
       }
     }
 
-    match /faqs/{faqId} {
-      allow read: if true;
-    }
-    
-    match /partners/{partnerId} {
-      allow read: if true;
-    }
-
-    match /testimonials/{testimonialId} {
-      allow read: if true;
-    }
-
-    match /travel_deals/{dealId} {
-      allow read: if true;
-    }
-
     match /agencies/{agencyId} {
       allow read: if true;
       allow create: if isSignedIn() && request.auth.uid == agencyId;
@@ -110,14 +137,11 @@ service cloud.firestore {
 
     match /trips/{tripId} {
       allow read: if true;
-      allow create: if isSignedIn() && (
-        (isAgencyManager() && request.resource.data.agencyId == request.auth.uid) || 
-        isAdmin()
-      );
+      allow create: if isSignedIn() && (isAgencyManager() || isAdmin());
       allow update: if isSignedIn() && (
-        (isAgencyManager() && resource.data.agencyId == request.auth.uid) || 
+        isAgencyManager() || 
         isAdmin() ||
-        (request.resource.data.diff(resource.data).affectedKeys().hasAny(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
       );
       allow delete: if isAdmin();
     }
@@ -140,7 +164,6 @@ service cloud.firestore {
     }
     
     match /vendors/{vendorId} {
-       allow read: if true; // Updated from get to read to allow collection listing
        allow create, update: if (isSignedIn() && (request.resource.data.ownerId == request.auth.uid || vendorId == request.auth.uid)) || isAdmin();
        
        match /{subcollection}/{docId=**} {
@@ -154,22 +177,6 @@ service cloud.firestore {
       allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || isAgent() || isAdmin());
     }
 
-    match /menu/{itemId} {
-      allow read: if true;
-      allow write: if isAdmin() || (isSignedIn() && (
-        (request.method == 'create' && request.resource.data.vendorId == request.auth.uid) ||
-        (resource.data.vendorId == request.auth.uid)
-      ));
-    }
-    
-    match /restaurants/{restaurantId} {
-      allow get: if true;
-    }
-    
-    match /offers/{offerId} {
-      allow read: if true;
-    }
-    
     match /parcels/{parcelId} {
       allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAgent() || isAdmin());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAgent() || isAdmin());
@@ -208,17 +215,9 @@ service cloud.firestore {
      }
 
     /* =====================================================
-       SYSTEM & ADMIN RULES
+       ⚙️ SYSTEM & ADMIN SPECIFIC
     ===================================================== */
     
-    match /system/settings/maintenance/main {
-      allow get: if true;
-    }
-
-    match /system/settings/seo/config {
-      allow get: if true;
-    }
-
     match /admins/{adminId} {
       allow read, write: if isOwner(adminId) || isAdmin();
     }
@@ -227,16 +226,12 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    match /promo_codes/{promoId} {
-      allow read: if true;
-    }
-
     match /promo_usage/{usageId} {
       allow read, write: if isSignedIn();
     }
 
     /* =====================================================
-       DENY ALL ELSE (Fallback)
+       🚫 DENY ALL ELSE (Fallback)
     ===================================================== */
     match /{document=**} {
       allow read, write: if false;
