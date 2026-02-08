@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { createContext, useContext, useState, ReactNode } from 'react';
@@ -7,6 +6,7 @@ type MenuItem = {
   id: string;
   name: string;
   price: number;
+  vendorId?: string;
 };
 
 type CartItem = MenuItem & { quantity: number };
@@ -80,4 +80,4 @@ export const useCart = () => {
     throw new Error('useCart must be used within a CartProvider');
   }
   return context;
-};
+}

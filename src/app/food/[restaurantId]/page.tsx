@@ -24,6 +24,7 @@ type MenuItem = {
   category: string;
   imageUrl?: string;
   inStock?: boolean;
+  vendorId: string;
 };
 
 type Restaurant = {

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -19,13 +18,7 @@ import { validatePromoCode } from '@/lib/promo-engine';
 import LoadingSpinner from '@/components/loading-spinner';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
-
-type CartItem = {
-    id: string;
-    name: string;
-    price: number;
-    quantity: number;
-};
+import { useCart } from '@/context/cart-context';
 
 type UserWallet = {
     balance: number;
@@ -45,8 +38,8 @@ export function CheckoutFlow() {
   const firestore = useFirestore();
   const firebaseApp = useFirebaseApp();
   const { toast } = useToast();
+  const { cart, cartTotal, clearCart } = useCart();
 
-  const [cart, setCart] = useState<CartItem[]>([]);
   const [serviceType, setServiceType] = useState('');
   const [baseFare, setBaseFare] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -69,27 +62,20 @@ export function CheckoutFlow() {
   const { data: loyaltyConfig, isLoading: isLoyaltyLoading } = useDoc<LoyaltyConfig>(loyaltyConfigRef);
 
   useEffect(() => {
-    const cartData = searchParams.get('cart');
     const type = searchParams.get('type');
     const fare = searchParams.get('fare');
 
-    if (cartData) {
-      try {
-        const parsedCart = JSON.parse(decodeURIComponent(cartData));
-        setCart(parsedCart);
-        setServiceType('Food');
-      } catch (error) {
-        console.error("Failed to parse cart data:", error);
-        toast({ title: "Error", description: "Could not load cart details.", variant: 'destructive'});
-        router.back();
-      }
-    } else if (type && fare) {
+    if (type) {
         setServiceType(type);
-        setBaseFare(parseFloat(fare));
+        if (type === 'Food') {
+            setBaseFare(cartTotal);
+        } else if (fare) {
+            setBaseFare(parseFloat(fare));
+        }
     }
-  }, [searchParams, router, toast]);
+  }, [searchParams, cartTotal]);
 
-  const subtotal = cart.reduce((total, item) => total + item.price * item.quantity, baseFare);
+  const subtotal = serviceType === 'Food' ? cartTotal : baseFare;
   const deliveryFee = serviceType === 'Food' ? 500 : 0;
   const serviceFee = subtotal * 0.05;
   
@@ -166,14 +152,19 @@ export function CheckoutFlow() {
 
         // 3. Service Specific Finalization
         if (serviceType === 'Food') {
-            const vendorId = searchParams.get('vendorId');
+            const vendorId = searchParams.get('vendorId') || (cart.length > 0 ? cart[0].vendorId : null);
             if (vendorId) {
                 const orderRef = doc(collection(firestore, 'food_orders'));
                 const orderData = {
                     id: orderRef.id,
                     userId: user.uid,
                     vendorId: vendorId,
-                    items: cart,
+                    items: cart.map(item => ({
+                        id: item.id,
+                        name: item.name,
+                        price: item.price,
+                        quantity: item.quantity
+                    })),
                     totalAmount: totalAmount,
                     status: 'pending',
                     orderDate: serverTimestamp(),
@@ -188,6 +179,8 @@ export function CheckoutFlow() {
                     orderDate: Date.now(),
                     customerName: user.displayName || 'Guest' 
                 });
+                
+                clearCart();
                 redirectUrl = '/dashboard';
             }
         } else if (serviceType === 'Bus') {

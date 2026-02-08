@@ -21,6 +21,9 @@ export default function CartPage() {
     const serviceFee = cartTotal * 0.05;
     const totalAmount = cartTotal + deliveryFee + serviceFee;
 
+    // We assume the first item's vendor ID is the target for this order mission
+    const vendorId = cart.length > 0 ? cart[0].vendorId : null;
+
     if (cart.length === 0) {
         return (
             <div className="flex h-screen flex-col bg-background text-foreground font-display max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-700">
@@ -73,7 +76,7 @@ export default function CartPage() {
                      return (
                         <Card key={item.id} className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] shadow-sm overflow-hidden active:scale-[0.99]">
                             <div className="size-20 shrink-0 rounded-2xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
-                                {itemImage && <Image src={itemImage.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-700 group-hover:scale-110" />}
+                                {item.imageUrl ? <Image src={item.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-700 group-hover:scale-110" /> : <div className="w-full h-full flex items-center justify-center opacity-20"><ShoppingBag /></div>}
                                 <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
                             </div>
                             
@@ -148,7 +151,7 @@ export default function CartPage() {
         <footer className="fixed bottom-10 left-6 right-6 z-50">
             <div className="max-w-lg mx-auto w-full group">
                 <Button 
-                  onClick={() => router.push(`/checkout?cart=${encodeURIComponent(JSON.stringify(cart))}`)} 
+                  onClick={() => router.push(`/checkout?type=Food${vendorId ? `&vendorId=${vendorId}` : ''}`)} 
                   className="w-full bg-primary hover:bg-red-600 active:scale-[0.98] transition-all duration-500 text-white rounded-[2rem] h-20 px-8 flex items-center justify-between shadow-2xl shadow-primary/40 overflow-hidden relative"
                 >
                     <div className="flex flex-col items-start relative z-10">
