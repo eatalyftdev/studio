@@ -37,6 +37,14 @@ export default function LoginPage() {
 
   const { user: currentUser, isUserLoading } = useUser();
 
+  const form = useForm<UserFormValue>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      email: '',
+      password: '',
+    },
+  });
+
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
 
