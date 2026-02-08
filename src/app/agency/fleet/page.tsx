@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -29,6 +30,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Image from 'next/image';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 type AgencyProfile = {
     id: string;
@@ -45,31 +47,31 @@ const VehicleCard = ({ title, count, seater, image, status, statusColor }: {
     status: string,
     statusColor: string
 }) => (
-    <div className="flex flex-col gap-4 rounded-3xl bg-card border border-border/50 p-5 shadow-sm hover:border-primary/30 transition-all duration-500 group overflow-hidden">
+    <div className="flex flex-col gap-4 rounded-[2.5rem] bg-card border border-border/50 p-6 shadow-sm hover:border-primary/30 transition-all duration-700 group overflow-hidden active:scale-[0.99]">
         <div className="flex items-start justify-between gap-4">
             <div className="flex flex-1 flex-col gap-1">
                 <div className="flex items-center gap-2 mb-1">
                     <span className={cn("flex h-2 w-2 rounded-full animate-pulse", statusColor)}></span>
-                    <p className={cn("text-[9px] font-black uppercase tracking-widest", statusColor.replace('bg-', 'text-'))}>{status}</p>
+                    <p className={cn("text-[9px] font-black uppercase tracking-[0.2em]", statusColor.replace('bg-', 'text-'))}>{status}</p>
                 </div>
-                <h3 className="text-foreground text-lg font-black uppercase tracking-tighter leading-tight">{title}</h3>
-                <div className="flex items-center gap-2 mt-1">
-                    <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary h-5 px-2">
+                <h3 className="text-foreground text-xl font-black uppercase tracking-tighter leading-tight group-hover:text-primary transition-colors">{title}</h3>
+                <div className="flex items-center gap-3 mt-2">
+                    <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary h-5 px-3">
                         {seater} SEATS
                     </Badge>
-                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest opacity-60">{count} Active Assets</span>
+                    <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest opacity-60">{count} Active Assets</span>
                 </div>
             </div>
-            <div className="size-32 relative rounded-2xl overflow-hidden border border-border/50 shrink-0 shadow-inner group-hover:scale-105 transition-transform duration-700">
-                <Image src={image} alt={title} fill className="object-cover" />
-                <div className="absolute inset-0 bg-black/10 mix-blend-multiply"></div>
+            <div className="size-32 relative rounded-[2rem] overflow-hidden border border-border/50 shrink-0 shadow-2xl group-hover:scale-105 transition-transform duration-700">
+                <Image src={image} alt={title} fill className="object-cover transition-all duration-700 group-hover:grayscale-0" />
+                <div className="absolute inset-0 bg-black/10 mix-blend-multiply group-hover:bg-transparent transition-colors"></div>
             </div>
         </div>
-        <div className="flex gap-2 pt-2">
-            <Button variant="secondary" className="flex-1 h-11 rounded-xl bg-secondary/50 font-black uppercase tracking-widest text-[9px] group-hover:bg-primary group-hover:text-white transition-all duration-500">
-                Audit Asset Logs
+        <div className="flex gap-3 pt-2">
+            <Button variant="secondary" className="flex-1 h-12 rounded-2xl bg-secondary/50 font-black uppercase tracking-[0.2em] text-[10px] group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm">
+                Audit Logs
             </Button>
-            <Button variant="outline" size="icon" className="h-11 w-11 rounded-xl border-border/50">
+            <Button variant="outline" size="icon" className="h-12 w-12 rounded-2xl border-border/50 bg-transparent hover:bg-secondary transition-all">
                 <MoreHorizontal size={18} />
             </Button>
         </div>
@@ -97,7 +99,7 @@ export default function AgencyFleetPage() {
                 title: 'Horizon S-Class Coach', 
                 count: Number(agency.fleet.bus70) || 0, 
                 seater: 70, 
-                image: 'https://picsum.photos/seed/coach/400/300',
+                image: PlaceHolderImages.find(p => p.id === 'bus-70-seater')?.imageUrl || 'https://picsum.photos/seed/coach/400/300',
                 status: 'In Transit',
                 statusColor: 'bg-primary'
             },
@@ -106,7 +108,7 @@ export default function AgencyFleetPage() {
                 title: 'Business Liner Pro', 
                 count: Number(agency.fleet.bus50) || 0, 
                 seater: 50, 
-                image: 'https://picsum.photos/seed/bus/400/300',
+                image: PlaceHolderImages.find(p => p.id === 'bus-50-seater')?.imageUrl || 'https://picsum.photos/seed/bus/400/300',
                 status: 'Ready at Hub',
                 statusColor: 'bg-emerald-500'
             },
@@ -115,7 +117,7 @@ export default function AgencyFleetPage() {
                 title: 'Urban Swift Shuttle', 
                 count: Number(agency.fleet.bus30) || 0, 
                 seater: 30, 
-                image: 'https://picsum.photos/seed/shuttle/400/300',
+                image: PlaceHolderImages.find(p => p.id === 'bus-30-seater')?.imageUrl || 'https://picsum.photos/seed/shuttle/400/300',
                 status: 'Active Deployment',
                 statusColor: 'bg-blue-500'
             }
@@ -126,7 +128,6 @@ export default function AgencyFleetPage() {
 
     return (
         <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
-            {/* Desktop Sidebar */}
             <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
                 <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/agency/dashboard')}>
                     <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20 cursor-pointer">
@@ -153,7 +154,6 @@ export default function AgencyFleetPage() {
             </aside>
 
             <main className="flex-1 flex flex-col relative overflow-x-hidden pb-32">
-                {/* Header */}
                 <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
                     <div className="flex items-center gap-4">
                         <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 lg:hidden" onClick={() => router.back()}>
@@ -177,12 +177,11 @@ export default function AgencyFleetPage() {
                 </header>
 
                 <div className="p-6 space-y-8 max-w-5xl mx-auto w-full">
-                    {/* Search & Filter Nodes */}
                     <section className="space-y-6">
                         <div className="relative group">
                             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={20} />
                             <Input 
-                                className="h-14 pl-12 pr-6 rounded-2xl bg-secondary/50 border-none shadow-inner font-bold uppercase tracking-widest text-[10px] focus-visible:ring-primary/20" 
+                                className="h-14 pl-12 pr-6 rounded-2xl bg-secondary/50 border-none shadow-inner font-black uppercase tracking-[0.3em] text-[10px] focus-visible:ring-primary/20" 
                                 placeholder="Search asset model or plate number..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -205,8 +204,7 @@ export default function AgencyFleetPage() {
                         </div>
                     </section>
 
-                    {/* Fleet Manifest */}
-                    <section className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-1000">
+                    <section className="grid grid-cols-1 md:grid-cols-2 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-1000">
                         {fleetAssets.length > 0 ? (
                             fleetAssets.map(asset => (
                                 <VehicleCard 
@@ -235,14 +233,12 @@ export default function AgencyFleetPage() {
                 </div>
             </main>
 
-            {/* Floating Action Node */}
             <Link href="/agency/fleet/new" className="fixed right-6 bottom-32 lg:bottom-10 lg:right-10 flex h-16 w-auto px-8 items-center justify-center gap-3 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/40 hover:bg-red-600 active:scale-95 transition-all z-50 border border-white/10 group overflow-hidden">
                 <Plus className="group-hover:rotate-90 transition-transform duration-500" />
                 <span className="font-black text-[11px] uppercase tracking-[0.3em]">Deploy New Asset</span>
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
             </Link>
 
-            {/* Mobile Nav */}
             <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
                 <Link href="/agency/dashboard" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60 hover:opacity-100 transition-all">
                     <LayoutDashboard size={20} />
