@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -46,7 +47,8 @@ import {
     History as HistoryIcon,
     Activity as ActivityIcon,
     Navigation,
-    Bus
+    Bus,
+    QrCode
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
@@ -77,6 +79,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/food-orders', label: 'Food Orders', icon: ShoppingCart },
           { href: '/admin/management/agencies', label: 'Agencies', icon: Building },
           { href: '/admin/management/trips', label: 'Inter-City Missions', icon: Bus },
+          { href: '/agency/scan', label: 'Ticket Scanner', icon: QrCode },
           { href: '/admin/management/delivery-agents', label: 'Agents', icon: Truck },
           { href: '/admin/management/parcels', label: 'Parcels', icon: Send },
           { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket },

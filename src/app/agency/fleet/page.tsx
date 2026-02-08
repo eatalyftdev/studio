@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -22,7 +23,8 @@ import {
     BarChart3,
     Activity,
     MoreHorizontal,
-    ShieldCheck
+    ShieldCheck,
+    QrCode
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -148,8 +150,9 @@ export default function AgencyFleetPage() {
                 <nav className="flex-1 space-y-2">
                     {[
                         { icon: LayoutDashboard, label: 'Overview', href: '/agency/dashboard' },
+                        { icon: QrCode, label: 'Ticket Scanner', href: '/agency/scan' },
                         { icon: Activity, label: 'Manage Missions', href: '/agency/trips' },
-                        { icon: Bus, label: 'Fleet Management', active: true, href: '/agency/fleet' },
+                        { icon: Bus, label: 'Fleet Management', active: pathname === '/agency/fleet', href: '/agency/fleet' },
                         { icon: Settings, label: 'Configurations', href: '/agency/profile' },
                     ].map(item => (
                         <Link key={item.label} href={item.href} className={cn(
@@ -258,6 +261,14 @@ export default function AgencyFleetPage() {
                     <Activity size={20} className={cn(pathname === '/agency/trips' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Missions</span>
                 </Link>
+
+                <Link href="/agency/scan" className="relative -top-10 group transition-all">
+                    <div className="absolute inset-0 bg-primary/40 rounded-full blur-2xl group-hover:bg-primary/60 transition-all duration-500"></div>
+                    <div className="relative bg-primary text-white rounded-[1.5rem] size-16 flex items-center justify-center shadow-2xl shadow-primary/40 border-4 border-background">
+                        <QrCode size={28} />
+                    </div>
+                </Link>
+
                 <Link href="/agency/fleet" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/fleet' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
                     <Bus size={20} className={cn(pathname === '/agency/fleet' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
