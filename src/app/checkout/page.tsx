@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { ArrowLeft, Wallet, Check, CreditCard, Lock, Plus, ArrowRight, Tag, X, Sparkles } from 'lucide-react';
+import { ArrowLeft, Wallet, Check, CreditCard, Lock, Plus, ArrowRight, Tag, X, Sparkles, Receipt } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { doc, collection, writeBatch, serverTimestamp, increment, getDoc, arrayUnion } from 'firebase/firestore';
@@ -16,6 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Suspense } from 'react';
 import { validatePromoCode } from '@/lib/promo-engine';
 import LoadingSpinner from '@/components/loading-spinner';
+import { calculateRideFare, type RideTierConfig } from '@/lib/fare';
 
 type CartItem = {
     id: string;
@@ -191,7 +192,12 @@ function CheckoutFlow() {
                 };
                 batch.set(orderRef, orderData);
                 const rtdb = getDatabase(firebaseApp);
-                await set(ref(rtdb, `pending_orders/${vendorId}/${orderRef.id}`), { ...orderData, customerName: user.displayName || 'Guest', orderDate: Date.now() });
+                // When writing to RTDB, we don't pass the serverTimestamp from Firestore
+                await set(ref(rtdb, `pending_orders/${vendorId}/${orderRef.id}`), { 
+                    ...orderData, 
+                    orderDate: Date.now(),
+                    customerName: user.displayName || 'Guest' 
+                });
                 redirectId = orderRef.id;
             }
         } else if (serviceType === 'Bus') {
@@ -242,6 +248,7 @@ function CheckoutFlow() {
         }
 
     } catch (error: any) {
+        console.error('Payment Error:', error);
         toast({ title: "Payment Failed", description: error.message, variant: 'destructive' });
     } finally {
         setIsProcessing(false);
@@ -344,7 +351,7 @@ function CheckoutFlow() {
                 <div className="h-px bg-border/50 my-4 border-dashed"></div>
                 <div className="flex justify-between items-end relative z-10">
                     <span className="text-xs font-black uppercase tracking-[0.2em] text-primary">Final Settlement</span>
-                    <span className="text-3xl font-black tracking-tighter text-primary">₣{totalAmount.toLocaleString()}</span>
+                    <span className="text-3xl font-black text-primary tracking-tighter text-right leading-none">₣{totalAmount.toLocaleString()}</span>
                 </div>
             </div>
         </section>
