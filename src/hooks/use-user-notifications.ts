@@ -7,7 +7,7 @@ import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 
 export type UserNotificationItem = {
     id: string;
-    type: 'ride' | 'parcel' | 'food' | 'transaction';
+    type: 'ride' | 'parcel' | 'food' | 'transaction' | 'bus';
     title: string;
     subtitle: string;
     status: string;
@@ -35,10 +35,15 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
         (firestore && userId) ? query(collection(firestore, 'users', userId, 'transactions'), orderBy('transactionDate', 'desc'), limit(limitCount)) : null, 
     [firestore, userId, limitCount]);
 
+    const busQuery = useMemoFirebase(() => 
+        (firestore && userId) ? query(collection(firestore, 'bus'), where('userId', '==', userId), orderBy('createdAt', 'desc'), limit(limitCount)) : null, 
+    [firestore, userId, limitCount]);
+
     const { data: rides, isLoading: ridesLoading } = useCollection(ridesQuery);
     const { data: parcels, isLoading: parcelsLoading } = useCollection(parcelsQuery);
     const { data: orders, isLoading: ordersLoading } = useCollection(ordersQuery);
     const { data: transactions, isLoading: transactionsLoading } = useCollection(transactionsQuery);
+    const { data: busBookings, isLoading: busLoading } = useCollection(busQuery);
 
     const activities = useMemo(() => {
         const merged: UserNotificationItem[] = [];
@@ -112,10 +117,24 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
             });
         });
 
-        return merged.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()).slice(0, limitCount);
-    }, [rides, parcels, orders, transactions, limitCount]);
+        busBookings?.filter(b => b.id !== '_init').forEach(b => {
+            const date = getSafeDate(b.createdAt);
+            if (date) merged.push({
+                id: b.id,
+                type: 'bus',
+                title: 'Travel Confirmation',
+                subtitle: `Booking for ${b.from} to ${b.to} secured`,
+                status: b.status || 'booked',
+                timestamp: date,
+                amount: b.price,
+                relatedId: b.id
+            });
+        });
 
-    const isLoading = ridesLoading || parcelsLoading || ordersLoading || transactionsLoading;
+        return merged.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()).slice(0, limitCount);
+    }, [rides, parcels, orders, transactions, busBookings, limitCount]);
+
+    const isLoading = ridesLoading || parcelsLoading || ordersLoading || transactionsLoading || busLoading;
 
     return { activities, isLoading };
 }

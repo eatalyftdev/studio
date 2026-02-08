@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -13,6 +14,7 @@ import {
   Package,
   Receipt,
   Clock,
+  Bus
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
@@ -27,7 +29,7 @@ export default function NotificationsPage() {
     const router = useRouter();
     const { user } = useUser();
     const { activities, isLoading } = useUserNotifications(user?.uid);
-    const [filter, setFilter] = useState<'all' | 'ride' | 'food' | 'parcel' | 'transaction'>('all');
+    const [filter, setFilter] = useState<'all' | 'ride' | 'food' | 'parcel' | 'transaction' | 'bus'>('all');
     const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
 
     useEffect(() => {
@@ -51,6 +53,7 @@ export default function NotificationsPage() {
             case 'food': return { icon: Utensils, color: 'text-emerald-500', bg: 'bg-emerald-500/10' };
             case 'parcel': return { icon: Package, color: 'text-orange-500', bg: 'bg-orange-500/10' };
             case 'transaction': return { icon: Wallet, color: 'text-blue-500', bg: 'bg-blue-500/10' };
+            case 'bus': return { icon: Bus, color: 'text-indigo-500', bg: 'bg-indigo-500/10' };
             default: return { icon: Bell, color: 'text-gray-500', bg: 'bg-gray-500/10' };
         }
     };
@@ -94,6 +97,14 @@ export default function NotificationsPage() {
                         Rides
                     </Button>
                     <Button 
+                        variant={filter === 'bus' ? 'default' : 'secondary'}
+                        onClick={() => setFilter('bus')}
+                        className={cn("h-9 shrink-0 gap-x-2 px-5 rounded-full font-bold uppercase tracking-widest text-[10px]", filter === 'bus' && "shadow-lg shadow-primary/20")}
+                    >
+                        <Bus size={14} className={filter === 'bus' ? 'text-white' : 'text-indigo-500'} />
+                        Travel
+                    </Button>
+                    <Button 
                         variant={filter === 'food' ? 'default' : 'secondary'}
                         onClick={() => setFilter('food')}
                         className={cn("h-9 shrink-0 gap-x-2 px-5 rounded-full font-bold uppercase tracking-widest text-[10px]", filter === 'food' && "shadow-lg shadow-primary/20")}
@@ -122,7 +133,7 @@ export default function NotificationsPage() {
                             return (
                                 <div 
                                     key={activity.id}
-                                    onClick={() => router.push(`/${activity.type === 'food' ? 'profile/history' : activity.type}/${activity.relatedId || ''}`)}
+                                    onClick={() => router.push(`/history/${activity.type}/${activity.relatedId || activity.id}`)}
                                     className={cn(
                                         "flex gap-4 px-6 py-5 transition-all hover:bg-secondary/30 cursor-pointer group",
                                         index !== filteredActivities.length - 1 && "border-b border-border/10",
