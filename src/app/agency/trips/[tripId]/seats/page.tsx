@@ -1,10 +1,10 @@
 
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, updateDoc, serverTimestamp, arrayUnion, arrayRemove, collection, query, where } from 'firebase/firestore';
+import { doc, updateDoc, serverTimestamp, arrayUnion, arrayRemove, collection, query, where, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -25,6 +25,7 @@ import SeatMap from '@/components/bus/seat-map';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 type Trip = {
     id: string;
@@ -46,6 +47,67 @@ type Booking = {
     seatNumber: string;
     status: string;
     userId: string;
+};
+
+const PassengerIdentity = ({ booking }: { booking: Booking }) => {
+    const firestore = useFirestore();
+    const [profile, setProfile] = useState<{ name: string; avatar: string } | null>(null);
+
+    useEffect(() => {
+        if (!firestore || !booking.userId) return;
+        
+        const fetchProfile = async () => {
+            try {
+                const userRef = doc(firestore, 'users', booking.userId);
+                const userSnap = await getDoc(userRef);
+                if (userSnap.exists()) {
+                    const data = userSnap.data();
+                    setProfile({
+                        name: `${data.firstName} ${data.lastName || ''}`,
+                        avatar: data.photoURL || ''
+                    });
+                } else {
+                    // Fallback to name in booking if user doc missing
+                    setProfile({ name: booking.customerName || 'Passenger', avatar: '' });
+                }
+            } catch (e) {
+                setProfile({ name: booking.customerName || 'Passenger', avatar: '' });
+            }
+        };
+
+        fetchProfile();
+    }, [firestore, booking.userId, booking.customerName]);
+
+    if (!profile) {
+        return (
+            <div className="flex items-center gap-3 animate-pulse">
+                <div className="size-9 rounded-xl bg-secondary"></div>
+                <div className="space-y-2">
+                    <div className="h-3 w-24 bg-secondary rounded"></div>
+                    <div className="h-2 w-12 bg-secondary rounded"></div>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex items-center gap-3">
+            <Avatar className="size-9 rounded-xl border border-primary/10">
+                <AvatarImage src={profile.avatar} />
+                <AvatarFallback className="font-black bg-primary/10 text-primary text-xs uppercase">
+                    {profile.name.charAt(0)}
+                </AvatarFallback>
+            </Avatar>
+            <div>
+                <p className="text-xs font-black uppercase tracking-tighter text-foreground truncate max-w-[120px]">
+                    {profile.name}
+                </p>
+                <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">
+                    Seat: <span className="text-primary">{booking.seatNumber}</span>
+                </p>
+            </div>
+        </div>
+    );
 };
 
 export default function AgencySeatManagementPage() {
@@ -186,15 +248,7 @@ export default function AgencySeatManagementPage() {
                         <div className="divide-y divide-border/10 max-h-[400px] overflow-y-auto no-scrollbar">
                             {bookings?.filter(b => b.id !== '_init').map((booking) => (
                                 <div key={booking.id} className="p-4 flex items-center justify-between group hover:bg-secondary/20 transition-all">
-                                    <div className="flex items-center gap-3">
-                                        <div className="size-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-black text-xs">
-                                            {booking.customerName?.[0] || '?'}
-                                        </div>
-                                        <div>
-                                            <p className="text-xs font-black uppercase tracking-tighter">{booking.customerName || 'Unknown Passenger'}</p>
-                                            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Seat: <span className="text-primary">{booking.seatNumber}</span></p>
-                                        </div>
-                                    </div>
+                                    <PassengerIdentity booking={booking} />
                                     <Badge variant="secondary" className="text-[8px] font-black uppercase h-4">{booking.status}</Badge>
                                 </div>
                             ))}
