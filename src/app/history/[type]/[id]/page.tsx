@@ -6,6 +6,7 @@ import { useUser, useFirestore } from '@/firebase';
 import { doc, getDoc, collectionGroup, query, where, getDocs } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import InvoiceView, { type InvoiceData, type InvoiceItem } from '@/components/invoice-view';
+import BusTicketView from '@/components/bus-ticket-view';
 import { Button } from '@/components/ui/button';
 import { History } from 'lucide-react';
 import { useAdmin } from '@/hooks/use-admin';
@@ -18,7 +19,7 @@ export default function MissionDetailPage() {
     const { isAdmin, isLoading: isAdminLoading } = useAdmin();
     const firestore = useFirestore();
     
-    const [invoiceData, setInvoiceData] = useState<InvoiceData | null>(null);
+    const [invoiceData, setInvoiceData] = useState<any | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -109,21 +110,20 @@ export default function MissionDetailPage() {
                 const total = data.fare || data.price || data.amount || data.totalAmount || 0;
                 
                 setInvoiceData({
+                    ...data,
                     id: data.id || id,
                     date: safeDate(data.createdAt || data.orderDate || data.transactionDate || data.departureDate),
                     status: data.status || 'Verified',
                     type: normalizedType,
                     customer: {
-                        name: data.customerName || 'Eatalyft User',
-                        email: data.userEmail || '',
+                        name: data.customerName || (user.displayName || 'Eatalyft User'),
+                        email: data.userEmail || user.email || '',
                         address: data.pickupLocation || data.pickupAddress || data.deliveryAddress || 'Verified Node'
                     },
                     provider: {
                         name: data.vendorId ? 'Eatz Partner' : (data.driverId ? 'Mobility Pilot' : 'Eatalyft Ecosystem'),
                         details: data.trackingId ? `Tracking ID: ${data.trackingId}` : (data.rideClass || 'Standard Service Tier')
                     },
-                    busNumber: data.busNumber,
-                    busClass: data.busClass,
                     items,
                     subtotal: total * 0.9,
                     tax: total * 0.05,
@@ -158,6 +158,10 @@ export default function MissionDetailPage() {
                 </button>
             </div>
         );
+    }
+
+    if (type === 'bus') {
+        return <BusTicketView data={invoiceData} onBack={() => router.back()} />;
     }
 
     return <InvoiceView data={invoiceData} />;

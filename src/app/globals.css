@@ -71,6 +71,27 @@
     .glow-bg {
       background: radial-gradient(circle at 50% 100%, rgba(242, 13, 13, 0.15), transparent 60%);
     }
+    
+    .ticket-shape {
+        position: relative;
+    }
+    .ticket-shape::before,
+    .ticket-shape::after {
+        content: '';
+        position: absolute;
+        top: 35.5%;
+        width: 24px;
+        height: 24px;
+        background-color: hsl(var(--background));
+        border-radius: 50%;
+        z-index: 10;
+    }
+    .ticket-shape::before {
+        left: -12px;
+    }
+    .ticket-shape::after {
+        right: -12px;
+    }
 }
 
 html {
