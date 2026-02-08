@@ -69,6 +69,13 @@
         "status": { "type": "string", "enum": ["scheduled", "boarding", "departed", "completed", "cancelled"] },
         "busNumber": { "type": "string" },
         "busClass": { "type": "string" },
+        "vehicleDetails": {
+          "type": "object",
+          "properties": {
+            "model": { "type": "string" },
+            "plate": { "type": "string" }
+          }
+        },
         "bookedSeats": { "type": "array", "items": { "type": "string" } },
         "pendingSeats": { "type": "array", "items": { "type": "string" } }
       },

@@ -43,7 +43,10 @@ service cloud.firestore {
     }
 
     function isAgencyManager() {
-      return isSignedIn() && exists(/databases/$(database)/documents/agencies/$(request.auth.uid));
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/agencies/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'agency_manager'
+      );
     }
 
     /* =====================================================
@@ -102,6 +105,19 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isSignedIn() && request.auth.uid == agencyId;
       allow update: if isOwner(agencyId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /trips/{tripId} {
+      allow read: if true;
+      allow create: if isSignedIn() && (
+        request.resource.data.agencyId == request.auth.uid || 
+        isAdmin()
+      );
+      allow update: if isSignedIn() && (
+        resource.data.agencyId == request.auth.uid || 
+        isAdmin()
+      );
       allow delete: if isAdmin();
     }
     
