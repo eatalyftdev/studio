@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Download, Share, Bus, QrCode, Info, CheckCircle2, Ticket } from 'lucide-react';
+import { ArrowLeft, Download, Share, Bus, QrCode, Info, CheckCircle2, Ticket, Clock, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
@@ -33,6 +33,14 @@ const getCityCode = (city: string) => {
     if (c.includes('bamenda')) return 'BDA';
     if (c.includes('limbe')) return 'LMB';
     return city.substring(0, 3).toUpperCase();
+};
+
+const getStatusConfig = (status: string) => {
+    const s = status.toLowerCase();
+    if (s === 'completed') return { label: 'Mission Completed', color: 'text-green-500 bg-green-500/10 border-green-500/20', icon: CheckCircle2 };
+    if (s === 'cancelled') return { label: 'Mission Cancelled', color: 'text-destructive bg-destructive/10 border-destructive/20', icon: AlertTriangle };
+    if (s === 'boarding') return { label: 'Boarding Active', color: 'text-orange-500 bg-orange-500/10 border-orange-500/20', icon: Clock, pulse: true };
+    return { label: 'Scheduled', color: 'text-blue-500 bg-blue-500/10 border-blue-500/20', icon: Clock };
 };
 
 export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
@@ -78,13 +86,15 @@ export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
             description: "Preparing high-fidelity manifest for gallery storage."
         });
         setTimeout(() => {
-            window.print();
+            if (typeof window !== 'undefined') window.print();
         }, 1000);
     };
 
     const originCode = getCityCode(data.from);
     const destCode = getCityCode(data.to);
     const isVip = data.busClass?.toLowerCase() === 'vip';
+    const statusConfig = getStatusConfig(data.status);
+    const StatusIcon = statusConfig.icon;
 
     return (
         <div className="max-w-md mx-auto min-h-screen flex flex-col bg-background font-display animate-in fade-in duration-1000 pb-10">
@@ -92,7 +102,18 @@ export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
                 <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={onBack}>
                     <ArrowLeft size={20} />
                 </Button>
-                <h1 className="text-sm font-black uppercase tracking-[0.3em] flex-1 text-center pr-10">Boarding Pass</h1>
+                <div className="flex flex-col items-center flex-1">
+                    <h1 className="text-sm font-black uppercase tracking-[0.3em]">Mission Ledger</h1>
+                    <div className={cn(
+                        "flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[8px] font-black uppercase tracking-widest mt-1",
+                        statusConfig.color
+                    )}>
+                        {statusConfig.pulse && <span className="size-1.5 rounded-full bg-current animate-pulse"></span>}
+                        <StatusIcon size={10} />
+                        {statusConfig.label}
+                    </div>
+                </div>
+                <div className="size-10" />
             </header>
 
             <main className="flex-1 px-6 py-4">
@@ -171,7 +192,7 @@ export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
                             </div>
                             <div className="space-y-1 text-right pt-2">
                                 <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Mission Ref</p>
-                                <p className="text-[10px] font-mono font-black text-foreground/60 uppercase">{data.id.substring(0, 12)}</p>
+                                <p className="text-[10px] font-mono font-black text-foreground/60 uppercase">{data.id.substring(0, 12).toUpperCase()}</p>
                             </div>
                         </div>
                     </div>
@@ -184,7 +205,7 @@ export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
                 </div>
             </main>
 
-            <footer className="p-6 space-y-4">
+            <footer className="p-6 space-y-4 print:hidden">
                 <Button 
                     onClick={handleDownload}
                     className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl shadow-xl shadow-primary/20 transition-all active:scale-[0.98] group"

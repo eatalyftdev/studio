@@ -54,7 +54,21 @@ export default function MissionDetailPage() {
                     normalizedType = 'Parcel';
                 } else if (type === 'bus') {
                     const busSnap = await getDoc(doc(firestore, 'bus', id));
-                    if (busSnap.exists()) data = busSnap.data();
+                    if (busSnap.exists()) {
+                        data = { id: busSnap.id, ...busSnap.data() };
+                        
+                        // User Request: Fetch associated trip to update state if completed or cancelled
+                        if (data.tripId) {
+                            const tripSnap = await getDoc(doc(firestore, 'trips', data.tripId));
+                            if (tripSnap.exists()) {
+                                const tripData = tripSnap.data();
+                                // Override ticket status if trip is terminal
+                                if (tripData.status === 'completed' || tripData.status === 'cancelled') {
+                                    data.status = tripData.status;
+                                }
+                            }
+                        }
+                    }
                     normalizedType = 'Bus';
                 } else if (type === 'food') {
                     const q = query(collectionGroup(firestore, 'food_orders'), where('id', '==', id));
