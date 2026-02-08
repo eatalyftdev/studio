@@ -24,7 +24,9 @@ import {
     TrendingUp,
     Building2,
     Lock,
-    Star
+    Star,
+    Mail,
+    Phone
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -103,11 +105,11 @@ export default function AgencyProfilePage() {
 
     if (!agency) {
         return (
-            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background-dark text-center gap-6">
+            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
                 <div className="size-20 rounded-[2.5rem] bg-primary/10 flex items-center justify-center text-primary animate-pulse">
                     <Briefcase size={40} />
                 </div>
-                <h2 className="text-2xl font-black uppercase tracking-tighter text-white">Agency Node Inactive</h2>
+                <h2 className="text-2xl font-black uppercase tracking-tighter">Agency Node Inactive</h2>
                 <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs leading-relaxed opacity-60">
                     Your profile node could not be synchronized with the fleet cluster.
                 </p>
@@ -222,7 +224,7 @@ export default function AgencyProfilePage() {
                         <section>
                             <div className="flex items-center justify-between mb-6 px-1">
                                 <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">Operational Config</h3>
-                                <Activity className="size-4 text-primary animate-pulse" />
+                                <Activity size={4} className="text-primary animate-pulse" />
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <MenuNode icon={Info} label="Company Intelligence" sub="Audit legal and registration data" />
