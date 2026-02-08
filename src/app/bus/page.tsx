@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -20,7 +19,9 @@ import {
     History,
     Sparkles,
     ArrowRight,
-    Map
+    Map,
+    Clock,
+    Users
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -249,24 +250,25 @@ export default function BusDiscoveryPage() {
 }
 
 function TripCard({ trip }: { trip: Trip }) {
-    const dateVal = trip.departureAt?.toDate ? trip.departureAt.toDate() : (trip.departureAt?.seconds ? new Date(trip.departureAt.seconds * 1000) : new Date());
+    const dateVal = trip.departureAt?.toDate ? trip.departureAt.toDate() : (trip.departureAt?.seconds ? new Date(trip.departureAt.seconds * 1000) : new Date(trip.departureAt));
     const percent = (trip.occupancy / (trip.totalSeats || 75)) * 100;
+    const isHigh = percent > 80;
 
     return (
-        <Link href={`/bus/${trip.id}/book`} className="group block relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] p-6 shadow-sm hover:shadow-xl active:scale-[0.98] overflow-hidden">
-            <div className="flex justify-between items-start mb-6">
-                <div className="flex items-center gap-4">
-                    <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
+        <Link href={`/bus/${trip.id}/book`} className="group relative block bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2.5rem] p-6 shadow-sm hover:shadow-xl active:scale-[0.98] overflow-hidden">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-6">
+                <div className="flex items-center gap-4 flex-1">
+                    <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
                         <Bus size={24} />
                     </div>
-                    <div className="min-w-0">
+                    <div>
                         <div className="flex items-center gap-3">
-                            <span className="text-lg font-black uppercase tracking-tighter truncate">{trip.origin.split(' ')[0]}</span>
+                            <span className="text-lg font-black uppercase tracking-tighter">{trip.origin.split(' ')[0]}</span>
                             <ArrowRightLeft className="size-4 text-muted-foreground opacity-40 shrink-0" />
-                            <span className="text-lg font-black uppercase tracking-tighter text-primary truncate">{trip.destination.split(' ')[0]}</span>
+                            <span className="text-lg font-black uppercase tracking-tighter text-primary">{trip.destination.split(' ')[0]}</span>
                         </div>
                         <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
-                            {format(dateVal, 'MMM dd')} • {format(dateVal, 'p')}
+                            Bus: <span className="font-mono text-foreground">#{trip.busNumber || 'TBD'}</span> • {format(dateVal, 'p')}
                         </p>
                     </div>
                 </div>
@@ -276,16 +278,19 @@ function TripCard({ trip }: { trip: Trip }) {
                 </div>
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-border/10">
-                <div className="flex items-center gap-3">
-                    <AgencyBadge agencyId={trip.agencyId} />
-                    <span className="text-[9px] font-black text-muted-foreground uppercase tracking-tighter opacity-40">#{trip.busNumber || 'TBD'}</span>
-                </div>
-                <div className="flex flex-col items-end">
-                    <span className="text-[8px] font-black text-muted-foreground uppercase mb-1 opacity-40">{(trip.totalSeats || 75) - trip.occupancy} Seats Left</span>
-                    <div className="w-20 h-1 bg-secondary rounded-full overflow-hidden">
-                        <div className={cn("h-full transition-all duration-1000", percent > 80 ? "bg-orange-500" : "bg-primary")} style={{ width: `${percent}%` }}></div>
+            <div className="space-y-3">
+                <div className="flex justify-between items-end px-1">
+                    <div className="flex items-center gap-2">
+                        <Users size={12} className="text-muted-foreground" />
+                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Load Factor ({percent.toFixed(0)}%)</span>
                     </div>
+                    <div className="flex items-center gap-2">
+                        <AgencyBadge agencyId={trip.agencyId} />
+                        <span className="text-xs font-black uppercase tracking-tighter">{(trip.totalSeats || 75) - trip.occupancy} <span className="text-[9px] font-medium text-muted-foreground opacity-60">Left</span></span>
+                    </div>
+                </div>
+                <div className="w-full h-2.5 bg-secondary rounded-full overflow-hidden shadow-inner">
+                    <div className={cn("h-full transition-all duration-1000", isHigh ? "bg-orange-500" : "bg-primary")} style={{ width: `${percent}%` }}></div>
                 </div>
             </div>
             <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>

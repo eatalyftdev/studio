@@ -15,7 +15,8 @@ import {
     ArrowRight,
     MapPin,
     Clock,
-    Zap
+    Zap,
+    Armchair
 } from 'lucide-react';
 import SeatMap from '@/components/bus/seat-map';
 import { Badge } from '@/components/ui/badge';
@@ -77,7 +78,10 @@ export default function BusSeatBookingPage() {
     if (isUserLoading || isTripLoading) return <LoadingSpinner />;
     if (!trip) return <div className="p-20 text-center uppercase font-black opacity-20">Trip Node Expired</div>;
 
-    const departureAt = trip.departureAt?.toDate ? trip.departureAt.toDate() : new Date();
+    const departureAt = trip.departureAt?.toDate ? trip.departureAt.toDate() : (trip.departureAt?.seconds ? new Date(trip.departureAt.seconds * 1000) : new Date());
+    const bookedCount = trip.bookedSeats?.length || 0;
+    const pendingCount = trip.pendingSeats?.length || 0;
+    const remaining = trip.totalSeats - bookedCount - pendingCount;
 
     return (
         <div className="flex min-h-screen flex-col bg-background font-display max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-1000">
@@ -117,6 +121,24 @@ export default function BusSeatBookingPage() {
             </header>
 
             <main className="flex-1 overflow-y-auto no-scrollbar p-6 space-y-10 pb-40">
+                <section className="grid grid-cols-3 gap-4">
+                    <div className="flex flex-col items-center gap-1.5 p-4 rounded-2xl bg-secondary/30 border border-border/50">
+                        <Users size={16} className="text-muted-foreground" />
+                        <span className="text-lg font-black leading-none">{trip.totalSeats}</span>
+                        <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest">Total</p>
+                    </div>
+                    <div className="flex flex-col items-center gap-1.5 p-4 rounded-2xl bg-primary/5 border border-primary/20">
+                        <Armchair size={16} className="text-primary" />
+                        <span className="text-lg font-black leading-none text-primary">{bookedCount}</span>
+                        <p className="text-[8px] font-bold text-primary uppercase tracking-widest">Booked</p>
+                    </div>
+                    <div className="flex flex-col items-center gap-1.5 p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20">
+                        <Zap size={16} className="text-amber-500" />
+                        <span className="text-lg font-black leading-none text-amber-600">{remaining}</span>
+                        <p className="text-[8px] font-bold text-amber-600 uppercase tracking-widest">Open</p>
+                    </div>
+                </section>
+
                 <section>
                     <div className="flex items-center justify-between mb-8 px-2">
                         <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Deck Configuration</h3>
@@ -164,7 +186,7 @@ export default function BusSeatBookingPage() {
                             </div>
                             <Button onClick={handleContinue} className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl flex items-center justify-between px-6 shadow-xl shadow-primary/20 active:scale-[0.98] transition-all group overflow-hidden">
                                 <span className="text-sm tracking-widest uppercase">Process Booking</span>
-                                <div className="bg-white/20 p-2 rounded-xl group-hover:translate-x-1 transition-transform border border-white/10"><ArrowRight size={5} /></div>
+                                <div className="bg-white/20 p-2 rounded-xl group-hover:translate-x-1 transition-transform border border-white/10"><ArrowRight size={18} /></div>
                             </Button>
                         </div>
                     </div>
