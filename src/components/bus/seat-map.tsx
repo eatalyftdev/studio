@@ -263,7 +263,7 @@ export default function SeatMap({
                 <AlertCircle size={24} />
             </div>
             <div className="space-y-1 px-6">
-                <h4 className="text-sm font-black uppercase tracking-tighter">Manifest Pending</h4>
+                <h4 className="text-sm font-black uppercase tracking-tighter text-foreground">Manifest Pending</h4>
                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed">
                     The deck plan for {count}-seater assets is being finalized. Standard manifest collection is still active.
                 </p>

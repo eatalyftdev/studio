@@ -77,11 +77,11 @@ export default function ScheduleTripPage() {
         const filtered = rawVehicles?.filter(v => v.id !== '_init') || [];
         
         const placeholders = [
-            { id: 'p80', firstName: 'Classic Hub 01', vehicleDetails: { model: '80-Seater High Deck', licensePlate: 'TBD', type: 'classic', seater: 80 } },
+            { id: 'p75', firstName: 'Classic Hub 01', vehicleDetails: { model: '75-Seater High Deck', licensePlate: 'TBD', type: 'classic', seater: 75 } },
             { id: 'p65', firstName: 'VIP Hub 01', vehicleDetails: { model: '65-Seater VIP Luxury', licensePlate: 'TBD', type: 'vip', seater: 65 } },
-            { id: 'p50', firstName: 'Liner Hub 01', vehicleDetails: { model: '50-Seater Business', licensePlate: 'TBD', type: 'classic', seater: 50 } },
-            { id: 'p30', firstName: 'Shuttle Node 01', vehicleDetails: { model: '30-Seater Coaster', licensePlate: 'TBD', type: 'classic', seater: 30 } },
-            { id: 'p18', firstName: 'Express Van 01', vehicleDetails: { model: '18-Seater Executive', licensePlate: 'TBD', type: 'vip', seater: 18 } }
+            { id: 'p50', firstName: 'Liner Hub 01', vehicleDetails: { model: '50-Seater Business', licensePlate: 'TBD', type: '50', seater: 50 } },
+            { id: 'p30', firstName: 'Shuttle Node 01', vehicleDetails: { model: '30-Seater Coaster', licensePlate: 'TBD', type: '30', seater: 30 } },
+            { id: 'p18', firstName: 'Express Van 01', vehicleDetails: { model: '18-Seater Executive', licensePlate: 'TBD', type: '18', seater: 18 } }
         ];
 
         return [...filtered, ...placeholders];
@@ -95,7 +95,7 @@ export default function ScheduleTripPage() {
             departureDate: new Date().toISOString().split('T')[0],
             departureTime: '08:30',
             price: 8500,
-            totalSeats: 80,
+            totalSeats: 75,
             busNumber: '',
             busClass: 'classic'
         }
@@ -104,7 +104,7 @@ export default function ScheduleTripPage() {
     const handleVehicleSelect = (v: any) => {
         setSelectedVehicleId(v.id);
         form.setValue('busClass', v.vehicleDetails.type || 'classic');
-        form.setValue('totalSeats', v.vehicleDetails.seater || (v.vehicleDetails.type === 'vip' ? 65 : 80));
+        form.setValue('totalSeats', v.vehicleDetails.seater || (v.vehicleDetails.type === 'vip' ? 65 : 75));
         if (v.vehicleDetails.licensePlate !== 'TBD') {
             form.setValue('busNumber', v.vehicleDetails.licensePlate);
         }
@@ -227,7 +227,7 @@ export default function ScheduleTripPage() {
                                             </div>
                                         </div>
                                         <div className="space-y-2">
-                                            <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest ml-1">Launch Time</Label>
+                                            <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Launch Time</Label>
                                             <div className="flex items-center gap-3 bg-secondary/30 h-14 px-4 rounded-xl shadow-inner">
                                                 <Clock className="text-primary size-5" />
                                                 <input className="bg-transparent border-none p-0 focus:ring-0 text-sm font-black w-full outline-none" type="time" {...form.register('departureTime')} />
