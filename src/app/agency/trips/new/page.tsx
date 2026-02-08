@@ -78,10 +78,9 @@ export default function ScheduleTripPage() {
         // Combined list of actual fleet + mission-critical placeholders
         const base = [...filtered];
         
-        // Comprehensive list of placeholders including the original 75 and 68 seater models
         const placeholders = [
             { id: 'p75', firstName: 'Classic Hub 01', vehicleDetails: { model: '75-Seater Classic', licensePlate: 'TBD', type: 'classic', seater: 75 } },
-            { id: 'p68', firstName: 'VIP Hub 01', vehicleDetails: { model: '68-Seater VIP Luxury', licensePlate: 'TBD', type: 'vip', seater: 68 } },
+            { id: 'p65', firstName: 'VIP Hub 01', vehicleDetails: { model: '65-Seater VIP Luxury', licensePlate: 'TBD', type: 'vip', seater: 65 } },
             { id: 'p50', firstName: 'Liner Hub 01', vehicleDetails: { model: '50-Seater Business', licensePlate: 'TBD', type: 'classic', seater: 50 } },
             { id: 'p30', firstName: 'Shuttle Node 01', vehicleDetails: { model: '30-Seater Coaster', licensePlate: 'TBD', type: 'classic', seater: 30 } },
             { id: 'p18', firstName: 'Express Van 01', vehicleDetails: { model: '18-Seater Executive', licensePlate: 'TBD', type: 'vip', seater: 18 } }
@@ -104,13 +103,11 @@ export default function ScheduleTripPage() {
         }
     });
 
-    const currentClass = form.watch('busClass');
-
     const handleVehicleSelect = (v: any) => {
         setSelectedVehicleId(v.id);
         // Sync capacity and class but allow manual bus number override
         form.setValue('busClass', v.vehicleDetails.type || 'classic');
-        form.setValue('totalSeats', v.vehicleDetails.seater || (v.vehicleDetails.type === 'vip' ? 68 : 75));
+        form.setValue('totalSeats', v.vehicleDetails.seater || (v.vehicleDetails.type === 'vip' ? 65 : 75));
         if (v.vehicleDetails.licensePlate !== 'TBD') {
             form.setValue('busNumber', v.vehicleDetails.licensePlate);
         }
@@ -253,7 +250,7 @@ export default function ScheduleTripPage() {
                                                     {v.vehicleDetails.type === 'vip' ? <Star size={20} className="fill-current" /> : <Bus size={20} />}
                                                 </div>
                                                 <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-border/50">
-                                                    {v.vehicleDetails.seater || 75} SEATS
+                                                    {v.vehicleDetails.seater} SEATS
                                                 </Badge>
                                             </div>
                                             <div>
@@ -337,7 +334,7 @@ export default function ScheduleTripPage() {
                         <div className="p-6 rounded-[2rem] bg-primary text-white shadow-xl shadow-primary/20 relative overflow-hidden group">
                             <div className="relative z-10">
                                 <div className="size-10 rounded-xl bg-white/20 flex items-center justify-center mb-4">
-                                    <Zap size={20} />
+                                    <Activity className="size-6" />
                                 </div>
                                 <h4 className="font-black text-sm uppercase tracking-widest">Protocol Guard</h4>
                                 <p className="text-[10px] font-medium text-white/80 mt-2 leading-relaxed uppercase tracking-widest">

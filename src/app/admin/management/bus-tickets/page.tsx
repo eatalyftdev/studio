@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Ticket, MapPin, Calendar as CalendarIcon, Receipt, Building } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Ticket, MapPin, Calendar as CalendarIcon, Receipt, Building, LayoutGrid, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -22,10 +22,13 @@ import { collection, query, orderBy, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import SeatMap from '@/components/bus/seat-map';
 
 type BusTicket = {
   id: string;
   userId: string;
+  tripId: string;
   busId: string;
   from: string;
   to: string;
@@ -33,6 +36,16 @@ type BusTicket = {
   seatNumber: string;
   price: number;
   status: 'booked' | 'used' | 'cancelled' | 'expired';
+};
+
+type Trip = {
+    id: string;
+    busClass: string;
+    bookedSeats: string[];
+    pendingSeats: string[];
+    price: number;
+    origin: string;
+    destination: string;
 };
 
 const ProfileDisplay = ({ id }: { id: string }) => {
@@ -70,7 +83,7 @@ const ProfileDisplay = ({ id }: { id: string }) => {
     );
 }
 
-const getColumns = (handleViewInvoice: (ticket: BusTicket) => void): ColumnDef<BusTicket>[] => [
+const getColumns = (handleViewInvoice: (ticket: BusTicket) => void, handleViewManifest: (ticket: BusTicket) => void): ColumnDef<BusTicket>[] => [
   {
     accessorKey: 'id',
     header: 'Ticket ID',
@@ -87,7 +100,7 @@ const getColumns = (handleViewInvoice: (ticket: BusTicket) => void): ColumnDef<B
     cell: ({ row }) => (
         <div className="flex flex-col">
             <span className="text-[10px] font-black text-foreground uppercase truncate max-w-[120px]">{row.original.from} ➞ {row.original.to}</span>
-            <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest mt-0.5">Inter-City Exp.</span>
+            <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest mt-0.5">#{row.original.busId}</span>
         </div>
     )
   },
@@ -138,12 +151,14 @@ const getColumns = (handleViewInvoice: (ticket: BusTicket) => void): ColumnDef<B
                 <MoreHorizontal className="h-4 w-4" />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52 rounded-xl">
+            <DropdownMenuContent align="end" className="w-56 rounded-xl">
                 <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Boarding Pass</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => handleViewInvoice(row.original)}>
-                <Receipt className="mr-2 h-4 w-4" /> View Invoice
+                    <Receipt className="mr-2 h-4 w-4" /> View Invoice
                 </DropdownMenuItem>
-                <DropdownMenuItem disabled>Print E-Ticket</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleViewManifest(row.original)}>
+                    <LayoutGrid className="mr-2 h-4 w-4" /> Manifest Intelligence
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-destructive font-bold">Invalidate Ticket</DropdownMenuItem>
             </DropdownMenuContent>
@@ -157,6 +172,8 @@ const getColumns = (handleViewInvoice: (ticket: BusTicket) => void): ColumnDef<B
 export default function BusTicketsPage() {
     const firestore = useFirestore();
     const [selectedInvoice, setSelectedInvoice] = React.useState<InvoiceData | null>(null);
+    const [manifestTrip, setManifestTrip] = React.useState<Trip | null>(null);
+    const [isManifestOpen, setIsManifestOpen] = React.useState(false);
 
     const ticketsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -200,8 +217,17 @@ export default function BusTicketsPage() {
 
         setSelectedInvoice(invoiceData);
     };
+
+    const handleViewManifest = async (ticket: BusTicket) => {
+        if (!firestore || !ticket.tripId) return;
+        const tripSnap = await getDoc(doc(firestore, 'trips', ticket.tripId));
+        if (tripSnap.exists()) {
+            setManifestTrip({ id: tripSnap.id, ...tripSnap.data() } as Trip);
+            setIsManifestOpen(true);
+        }
+    }
     
-    const columns = React.useMemo(() => getColumns(handleViewInvoice), []);
+    const columns = React.useMemo(() => getColumns(handleViewInvoice, handleViewManifest), []);
     const filteredTickets = tickets?.filter(p => p.id !== '_init') || [];
 
   return (
@@ -237,6 +263,48 @@ export default function BusTicketsPage() {
             onOpenChange={(open) => !open && setSelectedInvoice(null)} 
             data={selectedInvoice} 
         />
+
+        <Dialog open={isManifestOpen} onOpenChange={setIsManifestOpen}>
+            <DialogContent className="max-w-2xl rounded-[2rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+                <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                    <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
+                        <LayoutGrid className="text-primary size-6" /> Manifest Intelligence
+                    </DialogTitle>
+                    <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                        Node audit for mission #{manifestTrip?.id.substring(0,8)}
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="p-8 max-h-[60vh] overflow-y-auto no-scrollbar">
+                    {manifestTrip && (
+                        <div className="space-y-10">
+                            <div className="flex items-center justify-between bg-secondary/50 p-6 rounded-[1.5rem] border border-border/50">
+                                <div>
+                                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Route Node</p>
+                                    <h4 className="text-lg font-black uppercase tracking-tighter">{manifestTrip.origin.split(' ')[0]} ➞ {manifestTrip.destination.split(' ')[0]}</h4>
+                                </div>
+                                <div className="text-right">
+                                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Service Class</p>
+                                    <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] font-black uppercase">{manifestTrip.busClass}</Badge>
+                                </div>
+                            </div>
+                            <div className="scale-90 origin-top">
+                                <SeatMap 
+                                    busClass={manifestTrip.busClass}
+                                    pricePerSeat={manifestTrip.price}
+                                    bookedSeats={manifestTrip.bookedSeats}
+                                    pendingSeats={manifestTrip.pendingSeats}
+                                    onSeatClick={() => {}}
+                                    isAdmin={true}
+                                />
+                            </div>
+                        </div>
+                    )}
+                </div>
+                <div className="p-6 bg-secondary/10 flex justify-end border-t border-border/50">
+                    <Button variant="ghost" className="font-black text-[10px] uppercase tracking-widest" onClick={() => setIsManifestOpen(false)}>Close Ledger</Button>
+                </div>
+            </DialogContent>
+        </Dialog>
     </div>
   );
 }
