@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -27,7 +26,8 @@ import {
     Megaphone,
     LogOut,
     Zap,
-    Wifi
+    Wifi,
+    LayoutGrid
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -99,7 +99,6 @@ export default function AgencyDashboard() {
 
     const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
 
-    // Fetch live fleet assets
     const fleetQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(
@@ -110,7 +109,6 @@ export default function AgencyDashboard() {
 
     const { data: fleetMembers, isLoading: isFleetLoading } = useCollection<VehicleAsset>(fleetQuery);
 
-    // Fetch upcoming trips for the list
     const upcomingTripsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(
@@ -122,7 +120,6 @@ export default function AgencyDashboard() {
         );
     }, [user, firestore]);
 
-    // Fetch all trips for overall analytics calculations
     const allTripsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(
@@ -359,6 +356,16 @@ export default function AgencyDashboard() {
                                                         </DropdownMenuTrigger>
                                                         <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2">
                                                             <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest px-3 py-2 text-muted-foreground">Mission Control</DropdownMenuLabel>
+                                                            
+                                                            <DropdownMenuItem asChild>
+                                                                <Link href={`/agency/trips/${trip.id}/seats`} className="rounded-xl py-3 gap-3 font-bold text-xs uppercase cursor-pointer">
+                                                                    <div className="size-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                                                                        <LayoutGrid size={14} />
+                                                                    </div>
+                                                                    Manifest Manager
+                                                                </Link>
+                                                            </DropdownMenuItem>
+
                                                             <DropdownMenuItem 
                                                                 onSelect={() => handlePingPassengers(trip.id, 'boarding')}
                                                                 className="rounded-xl py-3 gap-3 font-bold text-xs uppercase cursor-pointer"
