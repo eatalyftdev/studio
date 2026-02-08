@@ -43,7 +43,10 @@ service cloud.firestore {
     }
 
     function isAgencyManager() {
-      return isSignedIn() && exists(/databases/$(database)/documents/agencies/$(request.auth.uid));
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/agencies/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'agency_manager'
+      );
     }
 
     /* =====================================================
