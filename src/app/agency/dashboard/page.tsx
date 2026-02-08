@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
-import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -17,16 +17,13 @@ import {
     LayoutDashboard, 
     BarChart3, 
     Settings,
-    ShieldCheck,
     ChevronRight,
-    MapPin,
-    Clock,
     Users,
     TrendingUp,
-    Activity
+    Activity,
+    Truck
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -70,14 +67,6 @@ const StatCard = ({ title, value, trend, icon: Icon, color }: { title: string, v
 export default function AgencyDashboard() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
-    const [isMobile, setIsMobile] = useState(false);
-
-    useEffect(() => {
-        const checkMobile = () => setIsMobile(window.innerWidth < 1024);
-        checkMobile();
-        window.addEventListener('resize', checkMobile);
-        return () => window.removeEventListener('resize', checkMobile);
-    }, []);
 
     const agencyRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -85,6 +74,11 @@ export default function AgencyDashboard() {
     }, [user, firestore]);
 
     const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
+
+    const totalFleet = useMemo(() => {
+        if (!agency?.fleet) return 0;
+        return (Number(agency.fleet.bus70) || 0) + (Number(agency.fleet.bus50) || 0) + (Number(agency.fleet.bus30) || 0);
+    }, [agency]);
 
     if (isUserLoading || isAgencyLoading) return <LoadingSpinner />;
 
@@ -114,7 +108,6 @@ export default function AgencyDashboard() {
     return (
         <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
             
-            {/* Desktop Sidebar */}
             <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
                 <div className="flex items-center gap-3 mb-12">
                     <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
@@ -148,10 +141,8 @@ export default function AgencyDashboard() {
                 </div>
             </aside>
 
-            {/* Main Content Area */}
             <main className="flex-1 flex flex-col relative overflow-x-hidden pb-32 lg:pb-12">
                 
-                {/* Header */}
                 <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
                     <div className="flex items-center gap-4">
                         <Link href="/agency/profile" className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 relative group active:scale-95 transition-transform">
@@ -180,7 +171,6 @@ export default function AgencyDashboard() {
 
                 <div className="p-6 space-y-10 max-w-7xl mx-auto w-full">
                     
-                    {/* KPI Intelligence Section */}
                     <section>
                         <div className="flex items-center justify-between mb-6 px-1">
                             <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">Operational Metrics</h3>
@@ -188,10 +178,10 @@ export default function AgencyDashboard() {
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                             <StatCard 
-                                title="Today's Departures" 
-                                value="12 Nodes" 
-                                trend="+2 New" 
-                                icon={Calendar} 
+                                title="Active Fleet" 
+                                value={`${totalFleet} Assets`} 
+                                trend="Stable" 
+                                icon={Truck} 
                                 color="text-primary"
                             />
                             <StatCard 
@@ -212,7 +202,6 @@ export default function AgencyDashboard() {
                     </section>
 
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
-                        {/* Departures List */}
                         <section className="xl:col-span-8 space-y-6">
                             <div className="flex items-center justify-between px-1">
                                 <div className="flex flex-col">
@@ -277,7 +266,6 @@ export default function AgencyDashboard() {
                             </div>
                         </section>
 
-                        {/* Side Widgets */}
                         <div className="xl:col-span-4 space-y-8">
                             <section className="bg-primary rounded-[2.5rem] p-8 text-white shadow-2xl shadow-primary/20 relative overflow-hidden group">
                                 <div className="absolute top-0 right-0 p-8 opacity-10 rotate-12 transition-transform group-hover:scale-110">
@@ -298,19 +286,23 @@ export default function AgencyDashboard() {
                             </section>
 
                             <section className="space-y-4">
-                                <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] ml-1">Fleet Overview</h3>
+                                <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] ml-1">Fleet Composition</h3>
                                 <div className="bg-card rounded-[2rem] p-6 border border-border/50 shadow-sm divide-y divide-border/10">
                                     <div className="py-4 flex items-center justify-between first:pt-0">
                                         <span className="text-xs font-bold uppercase tracking-widest">70 Seater</span>
-                                        <Badge className="font-black text-primary bg-primary/10 border-primary/20">{agency.fleet.bus70}</Badge>
+                                        <Badge className="font-black text-primary bg-primary/10 border-primary/20">{(agency.fleet?.bus70) || 0}</Badge>
                                     </div>
                                     <div className="py-4 flex items-center justify-between">
                                         <span className="text-xs font-bold uppercase tracking-widest">50 Seater</span>
-                                        <Badge className="font-black text-primary bg-primary/10 border-primary/20">{agency.fleet.bus50}</Badge>
+                                        <Badge className="font-black text-primary bg-primary/10 border-primary/20">{(agency.fleet?.bus50) || 0}</Badge>
                                     </div>
                                     <div className="py-4 flex items-center justify-between last:pb-0">
                                         <span className="text-xs font-bold uppercase tracking-widest">30 Seater</span>
-                                        <Badge className="font-black text-primary bg-primary/10 border-primary/20">{agency.fleet.bus30}</Badge>
+                                        <Badge className="font-black text-primary bg-primary/10 border-primary/20">{(agency.fleet?.bus30) || 0}</Badge>
+                                    </div>
+                                    <div className="py-4 flex items-center justify-between border-t-2 border-primary/10 mt-2">
+                                        <span className="text-xs font-black uppercase tracking-[0.2em] text-primary">Total Assets</span>
+                                        <span className="text-lg font-black text-foreground">{totalFleet}</span>
                                     </div>
                                 </div>
                             </section>
@@ -319,14 +311,12 @@ export default function AgencyDashboard() {
                 </div>
             </main>
 
-            {/* Floating Action Node */}
             <button className="fixed right-6 bottom-32 lg:bottom-10 lg:right-10 flex h-16 w-auto px-8 items-center justify-center gap-3 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/40 hover:bg-red-600 active:scale-95 transition-all z-50 border border-white/10 group overflow-hidden">
                 <Plus className="group-hover:rotate-90 transition-transform duration-500" />
                 <span className="font-black text-[11px] uppercase tracking-[0.3em]">Initialize Trip</span>
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
             </button>
 
-            {/* Mobile Bottom Navigation */}
             <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
                 <Link href="/agency/dashboard" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-primary scale-110 transition-transform">
                     <LayoutDashboard size={20} className="stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8" />

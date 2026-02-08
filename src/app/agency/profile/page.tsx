@@ -131,7 +131,6 @@ export default function AgencyProfilePage() {
     const handleLogout = async () => {
         if (auth) {
             await signOut(auth);
-            // Definitively redirect to agency login node
             router.push('/signup/agency/login');
         }
     };
@@ -162,7 +161,7 @@ export default function AgencyProfilePage() {
 
     const totalFleet = useMemo(() => {
         if (!agency?.fleet) return 0;
-        return (agency.fleet.bus70 || 0) + (agency.fleet.bus50 || 0) + (agency.fleet.bus30 || 0);
+        return (Number(agency.fleet.bus70) || 0) + (Number(agency.fleet.bus50) || 0) + (Number(agency.fleet.bus30) || 0);
     }, [agency]);
 
     if (isUserLoading || isAgencyLoading) return <LoadingSpinner />;
@@ -186,7 +185,6 @@ export default function AgencyProfilePage() {
 
     return (
         <div className="min-h-screen bg-background text-foreground selection:bg-primary selection:text-white font-display">
-            {/* Unified Header */}
             <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
@@ -207,7 +205,6 @@ export default function AgencyProfilePage() {
             <main className="max-w-7xl mx-auto p-6 md:p-10 lg:p-12">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
                     
-                    {/* Left Column: Identity Card */}
                     <section className="lg:col-span-4 space-y-8 animate-in fade-in slide-in-from-left-4 duration-1000">
                         <Card className="border-none shadow-2xl bg-card overflow-hidden rounded-[3rem] relative group">
                             <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
@@ -268,10 +265,8 @@ export default function AgencyProfilePage() {
                         </Card>
                     </section>
 
-                    {/* Right Column: Stats & Management */}
                     <div className="lg:col-span-8 space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-1000">
                         
-                        {/* Stats Hub */}
                         <section>
                             <div className="flex items-center justify-between mb-6 px-1">
                                 <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">Operational Metrics</h3>
@@ -284,7 +279,6 @@ export default function AgencyProfilePage() {
                             </div>
                         </section>
 
-                        {/* Management Terminal */}
                         <section>
                             <div className="flex items-center justify-between mb-6 px-1">
                                 <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">Operational Config</h3>
@@ -300,7 +294,6 @@ export default function AgencyProfilePage() {
                             </div>
                         </section>
 
-                        {/* PWA / Device Metadata */}
                         <section className="pt-8">
                             <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4">
                                 <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] opacity-40">System Node: eatalyft-travey-01-cm</p>
@@ -315,7 +308,6 @@ export default function AgencyProfilePage() {
                 </div>
             </main>
 
-            {/* Edit Profile Dialog */}
             <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
                 <DialogContent className="max-w-2xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
                     <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
@@ -392,7 +384,6 @@ export default function AgencyProfilePage() {
                 </DialogContent>
             </Dialog>
 
-            {/* Mobile-Only Action Button */}
             <div className="lg:hidden fixed bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-background via-background to-transparent z-40 pb-10">
                 <Button className="w-full bg-primary hover:bg-red-600 text-white font-black h-16 rounded-2xl shadow-2xl shadow-primary/30 transition-all active:scale-[0.98] flex items-center justify-center gap-3 uppercase tracking-[0.2em] text-sm" onClick={() => setIsEditDialogOpen(true)}>
                     <Edit size={20} />
