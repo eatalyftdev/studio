@@ -1,7 +1,8 @@
 
 import { Timestamp } from "firebase/firestore";
 
-const SERVER_TIMESTAMP = Timestamp.now();
+// Using a static reference for seeding, but components should rely on serverTimestamp() during live writes
+const SEED_TS = Timestamp.now();
 
 export const systemSettingsData = {
     payments: {
@@ -11,49 +12,49 @@ export const systemSettingsData = {
         secretKey: "91e24ee3-27db-415d-bc16-b45510d27d25",
         enabled: true,
         environment: "sandbox",
-        updatedAt: SERVER_TIMESTAMP,
+        updatedAt: SEED_TS,
       }
     },
     features: {
       wallet_withdrawal: {
         enabled: false,
         description: "Allows users to withdraw from their wallet.",
-        updatedAt: SERVER_TIMESTAMP
+        updatedAt: SEED_TS
       },
       promotions: {
         enabled: true,
         description: "Enables promo code functionality at checkout.",
-        updatedAt: SERVER_TIMESTAMP
+        updatedAt: SEED_TS
       },
       maintenance_mode: {
         enabled: false,
         description: "Puts the app into maintenance mode for non-admins.",
-        updatedAt: SERVER_TIMESTAMP
+        updatedAt: SEED_TS
       }
     },
     maintenance: {
       main: {
         enabled: false,
         message: "System is under maintenance",
-        updatedAt: SERVER_TIMESTAMP,
+        updatedAt: SEED_TS,
       }
     },
     email: {
       config: {
         smtp: { host: "", port: 0, username: "", password: "", secure: false },
-        updatedAt: SERVER_TIMESTAMP,
+        updatedAt: SEED_TS,
       },
     },
     email_templates: {
         welcome: {
             subject: "Welcome to Eatalyft!",
             htmlContent: "<h1>Welcome!</h1><p>Thanks for joining.</p>",
-            updatedAt: SERVER_TIMESTAMP,
+            updatedAt: SEED_TS,
         },
         password_reset: {
             subject: "Your Password Reset Request",
             htmlContent: "<h1>Password Reset</h1><p>Click here to reset.</p>",
-            updatedAt: SERVER_TIMESTAMP,
+            updatedAt: SEED_TS,
         }
     },
     fcm: {
@@ -61,7 +62,7 @@ export const systemSettingsData = {
         serverKey: "",
         senderId: "",
         enabled: false,
-        updatedAt: SERVER_TIMESTAMP,
+        updatedAt: SEED_TS,
       }
     },
     frontend: {
@@ -69,7 +70,7 @@ export const systemSettingsData = {
         appName: "Eatalyft Horizon",
         logoUrl: "/logo-color.png",
         supportEmail: "support@eatalyft.cm",
-        updatedAt: SERVER_TIMESTAMP,
+        updatedAt: SEED_TS,
       }
     },
     seo: {
@@ -77,7 +78,7 @@ export const systemSettingsData = {
         title: "Eatalyft",
         description: "One App, Infinite Moves.",
         keywords: ["ride hailing", "food delivery", "parcel", "cameroon"],
-        updatedAt: SERVER_TIMESTAMP,
+        updatedAt: SEED_TS,
       }
     }
 }
@@ -89,7 +90,7 @@ export const adminsData = [
     email: "admin@eatalyft.cm",
     displayName: "Super Admin",
     role: "super_admin",
-    createdAt: SERVER_TIMESTAMP,
+    createdAt: SEED_TS,
   }
 ];
 
@@ -100,7 +101,7 @@ export const partnersData = [
         logoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/MTN_Logo.svg/1200px-MTN_Logo.svg.png",
         isActive: true,
         order: 1,
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     },
     {
         id: "partner-orange",
@@ -108,7 +109,7 @@ export const partnersData = [
         logoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Orange_logo.svg/1200px-Orange_logo.svg.png",
         isActive: true,
         order: 2,
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     },
     {
         id: "partner-flutterwave",
@@ -116,7 +117,7 @@ export const partnersData = [
         logoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Flutterwave_Logo.png/1200px-Flutterwave_Logo.png",
         isActive: true,
         order: 3,
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     }
 ];
 
@@ -128,7 +129,7 @@ export const testimonialsData = [
         content: "Eatalyft has completely transformed our supply chain logistics in Douala. The real-time tracking is unparalleled.",
         rating: 5,
         isActive: true,
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     },
     {
         id: "test-2",
@@ -137,7 +138,7 @@ export const testimonialsData = [
         content: "The EataPay wallet is so convenient. I pay for my lunch and my rides home without ever needing cash.",
         rating: 5,
         isActive: true,
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     },
     {
         id: "test-3",
@@ -146,9 +147,8 @@ export const testimonialsData = [
         content: "Finally, a reliable ride-hailing service in Cameroon. The pilots are professional and the cars are top-notch.",
         rating: 4,
         isActive: true,
-        createdAt: SERVER_TIMESTAMP
-    },
-    { id: "_init" }
+        createdAt: SEED_TS
+    }
 ];
 
 export const travelDealsData = [
@@ -164,7 +164,7 @@ export const travelDealsData = [
         imageUrl: "https://images.unsplash.com/photo-1540959733332-e94e270b4183?q=80&w=1080&auto=format&fit=crop",
         isActive: true,
         order: 1,
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     },
     {
         id: "deal-santorini",
@@ -178,7 +178,7 @@ export const travelDealsData = [
         imageUrl: "https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?q=80&w=1080&auto=format&fit=crop",
         isActive: true,
         order: 2,
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     }
 ];
 
@@ -192,7 +192,7 @@ export const promoCodesData = [
         discountValue: 50,
         applicableServices: ["Rides", "Food", "Parcels"],
         isActive: true,
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     },
     {
         id: "promo-express",
@@ -203,7 +203,7 @@ export const promoCodesData = [
         discountValue: 1000,
         applicableServices: ["Parcels"],
         isActive: true,
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     },
     {
         id: "promo-vip",
@@ -214,9 +214,8 @@ export const promoCodesData = [
         discountValue: 10,
         applicableServices: ["Bus"],
         isActive: true,
-        createdAt: SERVER_TIMESTAMP
-    },
-    { id: "_init" }
+        createdAt: SEED_TS
+    }
 ];
 
 export const vendorsData = [
@@ -231,7 +230,7 @@ export const vendorsData = [
         isOpen: true,
         photoUrl: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?q=80&w=1000&auto=format&fit=crop",
         location: { latitude: 4.04827, longitude: 9.70428 },
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     },
     {
         id: "vendor-2",
@@ -244,7 +243,7 @@ export const vendorsData = [
         isOpen: true,
         photoUrl: "https://images.unsplash.com/photo-1514933651103-005eec06c04b?q=80&w=1000&auto=format&fit=crop",
         location: { latitude: 3.8480, longitude: 11.5021 },
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     },
     {
         id: "vendor-3",
@@ -257,7 +256,7 @@ export const vendorsData = [
         isOpen: true,
         photoUrl: "https://images.unsplash.com/photo-1552566626-52f8b828add9?q=80&w=1000&auto=format&fit=crop",
         location: { latitude: 2.9392, longitude: 9.9083 },
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     }
 ];
 
@@ -271,7 +270,7 @@ export const menuData = [
         description: "Traditional Ndole served with grilled plantains and premium prawns.",
         imageUrl: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?q=80&w=1000&auto=format&fit=crop",
         inStock: true,
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     },
     {
         id: "menu-2",
@@ -282,7 +281,7 @@ export const menuData = [
         description: "Double beef patty, aged cheddar, and our secret Bastos sauce.",
         imageUrl: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?q=80&w=1000&auto=format&fit=crop",
         inStock: true,
-        createdAt: SERVER_TIMESTAMP
+        createdAt: SEED_TS
     }
 ];
 

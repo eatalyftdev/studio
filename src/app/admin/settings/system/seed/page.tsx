@@ -2,7 +2,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useFirestore, useUser } from '@/firebase';
+import { useFirestore } from '@/firebase';
 import { collection, writeBatch, doc, serverTimestamp } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,30 +14,6 @@ import {
   partnersData,
   testimonialsData,
   travelDealsData,
-  usersData,
-  driversData,
-  agentsData,
-  vendorsData,
-  handymenData,
-  busBookingsData,
-  hotelsData,
-  flightsData,
-  nanniesData,
-  walletsData,
-  transactionsData,
-  adminLogsData,
-  ridesData,
-  foodOrdersData,
-  parcelsData,
-  deliveriesData,
-  ticketsData,
-  roomsData,
-  flightTicketsData,
-  handymanJobsData,
-  nannyJobsData,
-  categoriesData,
-  itemsData,
-  chatsData,
   promoCodesData,
 } from '@/lib/seed-data';
 
@@ -100,7 +76,11 @@ export default function SeedPage() {
 
       // --- MARKETING & ENGAGEMENT ---
       partnersData.forEach(partner => {
-          batch.set(doc(firestore, 'partners', partner.id), partner);
+          batch.set(doc(firestore, 'partners', partner.id), {
+              ...partner,
+              createdAt: serverTimestamp(),
+              isActive: true
+          });
           totalDocs++;
       });
       
@@ -108,8 +88,8 @@ export default function SeedPage() {
       testimonialsData.forEach(test => {
           batch.set(doc(firestore, 'testimonials', test.id), { 
               ...test, 
-              createdAt: test.createdAt || serverTimestamp(),
-              isActive: test.isActive ?? true 
+              createdAt: serverTimestamp(),
+              isActive: true 
           });
           totalDocs++;
       });
@@ -119,7 +99,7 @@ export default function SeedPage() {
           batch.set(doc(firestore, 'travel_deals', deal.id), { 
               ...deal, 
               createdAt: serverTimestamp(),
-              isActive: deal.isActive ?? true 
+              isActive: true 
           });
           totalDocs++;
       });
@@ -128,8 +108,9 @@ export default function SeedPage() {
       promoCodesData.forEach(promo => {
           batch.set(doc(firestore, 'promo_codes', promo.id), { 
               ...promo, 
-              createdAt: promo.createdAt || serverTimestamp(),
-              isActive: promo.isActive ?? true 
+              createdAt: serverTimestamp(),
+              isActive: true,
+              usedCount: 0
           });
           totalDocs++;
       });
@@ -137,7 +118,8 @@ export default function SeedPage() {
       // --- ROOT COLLECTIONS (Placeholder _init nodes) ---
       const rootCollections = [
         'users', 'drivers', 'agents', 'vendors', 'handyman', 'bus', 'wallets', 
-        'transactions', 'logs', 'rides', 'parcels', 'food_orders', 'support_tickets'
+        'transactions', 'logs', 'rides', 'parcels', 'food_orders', 'support_tickets',
+        'testimonials', 'promo_codes', 'partners', 'travel_deals'
       ];
 
       rootCollections.forEach(colName => {
@@ -165,14 +147,14 @@ export default function SeedPage() {
 
   return (
     <div className="flex-1 space-y-4 p-4 pt-6 md:p-8 animate-in fade-in duration-700">
-      <Card className="w-full max-w-md bg-card border-none shadow-xl rounded-[2.5rem] overflow-hidden">
+      <Card className="w-full max-w-md bg-card border-none shadow-xl rounded-[2.5rem] overflow-hidden mx-auto">
         <CardHeader className="bg-secondary/30 border-b border-border/10 p-8">
           <CardTitle className="text-2xl font-black uppercase tracking-tighter">System Initializer</CardTitle>
           <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-2">
             Populate Firestore with high-fidelity system settings and discovery nodes.
           </CardDescription>
         </CardHeader>
-        <CardContent className="p-8">
+        <CardContent className="p-8 text-center">
           <p className="text-xs font-medium text-muted-foreground leading-relaxed mb-8">
             Click the button below to initialize the ecosystem. This operation will deploy verified promo codes, testimonials, and core system parameters to your live cluster.
           </p>
