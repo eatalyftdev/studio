@@ -1,9 +1,10 @@
+
 'use client';
 
 import React, { useState, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc, updateDoc, serverTimestamp, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
+import { doc, updateDoc, serverTimestamp, arrayUnion, arrayRemove, collection, query, where } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -15,7 +16,10 @@ import {
     Armchair, 
     Info,
     Activity,
-    Clock
+    Clock,
+    User,
+    ChevronRight,
+    MapPin
 } from 'lucide-react';
 import SeatMap from '@/components/bus/seat-map';
 import { Badge } from '@/components/ui/badge';
@@ -36,6 +40,14 @@ type Trip = {
     busClass?: 'classic' | 'vip';
 };
 
+type Booking = {
+    id: string;
+    customerName: string;
+    seatNumber: string;
+    status: string;
+    userId: string;
+};
+
 export default function AgencySeatManagementPage() {
     const params = useParams();
     const router = useRouter();
@@ -50,7 +62,13 @@ export default function AgencySeatManagementPage() {
         return doc(firestore, 'trips', tripId);
     }, [firestore, tripId]);
 
+    const bookingsQuery = useMemoFirebase(() => {
+        if (!firestore || !tripId) return null;
+        return query(collection(firestore, 'bus'), where('tripId', '==', tripId));
+    }, [firestore, tripId]);
+
     const { data: trip, isLoading } = useDoc<Trip>(tripRef);
+    const { data: bookings, isLoading: isBookingsLoading } = useCollection<Booking>(bookingsQuery);
 
     const handleSeatToggle = async (seatId: string) => {
         if (!trip || !tripRef) return;
@@ -82,7 +100,7 @@ export default function AgencySeatManagementPage() {
         }
     };
 
-    if (isLoading) return <LoadingSpinner />;
+    if (isLoading || isBookingsLoading) return <LoadingSpinner />;
     if (!trip) return <div className="p-20 text-center uppercase font-black text-muted-foreground">Mission Node Expired</div>;
 
     const bookedCount = trip.bookedSeats?.length || 0;
@@ -114,9 +132,9 @@ export default function AgencySeatManagementPage() {
                 </div>
             </header>
 
-            <main className="max-w-5xl mx-auto p-6 md:p-10 lg:p-12 pb-32 flex flex-col lg:flex-row gap-12 items-start">
+            <main className="max-w-7xl mx-auto p-6 md:p-10 lg:p-12 pb-32 flex flex-col lg:grid lg:grid-cols-12 gap-12 items-start">
                 
-                <section className="w-full lg:w-80 space-y-8 lg:sticky lg:top-28">
+                <section className="w-full lg:col-span-4 space-y-8 lg:sticky lg:top-28">
                     <div className="space-y-2">
                         <h2 className="text-3xl font-black uppercase tracking-tight leading-none">{trip.origin.split(' ')[0]} ➞ {trip.destination.split(' ')[0]}</h2>
                         <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest opacity-60">Verified Inter-City Corridor</p>
@@ -160,17 +178,37 @@ export default function AgencySeatManagementPage() {
                         </div>
                     </div>
 
-                    <div className="p-6 rounded-[2rem] bg-secondary/30 border border-border/50 space-y-4">
-                        <div className="flex items-start gap-3">
-                            <Info size={16} className="text-primary shrink-0 mt-0.5" />
-                            <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest leading-relaxed">
-                                Click any available seat to mark it as <span className="text-amber-600 font-black">PENDING</span>. This blocks the seat for digital booking until released.
-                            </p>
+                    <div className="bg-card rounded-[2.5rem] border border-border/50 shadow-sm overflow-hidden">
+                        <div className="p-6 bg-secondary/30 border-b border-border/10 flex items-center justify-between">
+                            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-foreground">Passenger Roster</h3>
+                            <Badge variant="outline" className="text-[8px] font-black uppercase">{bookings?.filter(b => b.id !== '_init').length || 0} Nodes</Badge>
+                        </div>
+                        <div className="divide-y divide-border/10 max-h-[400px] overflow-y-auto no-scrollbar">
+                            {bookings?.filter(b => b.id !== '_init').map((booking) => (
+                                <div key={booking.id} className="p-4 flex items-center justify-between group hover:bg-secondary/20 transition-all">
+                                    <div className="flex items-center gap-3">
+                                        <div className="size-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-black text-xs">
+                                            {booking.customerName[0]}
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-black uppercase tracking-tighter">{booking.customerName}</p>
+                                            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Seat: <span className="text-primary">{booking.seatNumber}</span></p>
+                                        </div>
+                                    </div>
+                                    <Badge variant="secondary" className="text-[8px] font-black uppercase h-4">{booking.status}</Badge>
+                                </div>
+                            ))}
+                            {(!bookings || bookings.length <= 1) && (
+                                <div className="p-10 text-center space-y-2 opacity-30">
+                                    <User className="size-8 mx-auto text-muted-foreground" />
+                                    <p className="text-[9px] font-black uppercase tracking-[0.2em]">Manifest Empty</p>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </section>
 
-                <section className="flex-1 w-full animate-in fade-in slide-in-from-right-4 duration-1000">
+                <section className="lg:col-span-8 w-full animate-in fade-in slide-in-from-right-4 duration-1000">
                     <div className="flex items-center justify-between mb-8 px-2">
                         <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Live Manifest Map</h3>
                         <div className="flex items-center gap-2">
@@ -179,14 +217,16 @@ export default function AgencySeatManagementPage() {
                         </div>
                     </div>
                     
-                    <SeatMap 
-                        busClass={trip.busClass}
-                        bookedSeats={trip.bookedSeats} 
-                        pendingSeats={trip.pendingSeats}
-                        pricePerSeat={trip.price}
-                        onSeatClick={handleSeatToggle}
-                        isAdmin={true}
-                    />
+                    <div className="scale-90 md:scale-100 origin-top">
+                        <SeatMap 
+                            busClass={trip.busClass}
+                            bookedSeats={trip.bookedSeats} 
+                            pendingSeats={trip.pendingSeats}
+                            pricePerSeat={trip.price}
+                            onSeatClick={handleSeatToggle}
+                            isAdmin={true}
+                        />
+                    </div>
                 </section>
 
             </main>

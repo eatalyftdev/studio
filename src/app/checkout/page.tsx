@@ -178,6 +178,7 @@ export function CheckoutFlow() {
                     status: 'pending',
                     orderDate: serverTimestamp(),
                     deliveryAddress: 'Eatalyft Hub Node',
+                    customerName: user.displayName || 'Guest Passenger',
                 };
                 batch.set(orderRef, orderData);
                 
@@ -204,6 +205,7 @@ export function CheckoutFlow() {
                 const bookingData = {
                     id: bookingRef.id,
                     userId: user.uid,
+                    customerName: user.displayName || 'Guest Passenger',
                     tripId: tripId,
                     busId: tripData?.busNumber || 'TBD',
                     from: tripData?.origin || 'Unknown',
@@ -242,7 +244,6 @@ export function CheckoutFlow() {
         }
 
         await batch.commit().catch(async (error) => {
-            // Emitting specialized error for developers to debug Security Rules if needed
             const permissionError = new FirestorePermissionError({
                 path: 'checkout-batch',
                 operation: 'write',
@@ -362,7 +363,7 @@ export function CheckoutFlow() {
       </main>
 
        <footer className="fixed bottom-0 left-0 right-0 z-50 p-6 bg-background/90 backdrop-blur-xl border-t border-border/50 shadow-2xl">
-            <div className="max-w-md mx-auto space-y-6">
+            <div className="max-w-md auto space-y-6">
                 <Button 
                     onClick={handlePayment} 
                     disabled={isProcessing || !hasBalance || totalAmount <= 0}

@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -27,7 +28,8 @@ import {
     LogOut,
     Zap,
     Wifi,
-    LayoutGrid
+    LayoutGrid,
+    QrCode
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -214,6 +216,7 @@ export default function AgencyDashboard() {
                 <nav className="flex-1 space-y-2">
                     {[
                         { icon: LayoutDashboard, label: 'Overview', active: true, href: '/agency/dashboard' },
+                        { icon: QrCode, label: 'Ticket Scanner', href: '/agency/scan' },
                         { icon: Activity, label: 'Manage Missions', href: '/agency/trips' },
                         { icon: Bus, label: 'Fleet Registry', href: '/agency/fleet' },
                         { icon: BarChart3, label: 'Audit Insights', href: '/agency/insights' },
