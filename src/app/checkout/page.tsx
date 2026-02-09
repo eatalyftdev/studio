@@ -119,7 +119,7 @@ export function CheckoutFlow() {
     const accrualRate = loyaltyConfig?.accrualRate || 1;
     const starPoints = Math.floor(totalAmount * accrualRate);
 
-    // 1. Transaction Log
+    // 1. Transaction Log (User Subcollection)
     const transactionRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
     batch.set(transactionRef, {
         id: transactionRef.id,
@@ -135,7 +135,7 @@ export function CheckoutFlow() {
         loyaltyEarned: starPoints
     });
 
-    // 2. Update Stars
+    // 2. Update Stars in Wallet
     if (walletRef) {
         batch.update(walletRef, { 
             points: increment(starPoints),
@@ -297,17 +297,21 @@ export function CheckoutFlow() {
             const txRef = doc(firestore, 'transactions', result.transactionId);
             const unsubscribe = onSnapshot(txRef, (snap) => {
                 const data = snap.data();
-                if (data?.status === 'completed') {
-                    setPaymentStatus('finalizing');
-                    unsubscribe();
-                    finalizeMissionRegistration();
-                } else if (data?.status === 'failed') {
-                    setPaymentStatus('idle');
-                    setIsProcessing(false);
-                    unsubscribe();
-                    toast({ variant: 'destructive', title: 'Payment Failed', description: 'The transaction was declined or timed out.' });
+                // We handle potential resource=null in rules, but snap.exists() is the client check
+                if (snap.exists()) {
+                    if (data?.status === 'completed') {
+                        setPaymentStatus('finalizing');
+                        unsubscribe();
+                        finalizeMissionRegistration();
+                    } else if (data?.status === 'failed') {
+                        setPaymentStatus('idle');
+                        setIsProcessing(false);
+                        unsubscribe();
+                        toast({ variant: 'destructive', title: 'Payment Failed', description: 'The transaction was declined or timed out.' });
+                    }
                 }
             }, async (err) => {
+                // If permission-denied, it might be a race condition. Log it contextualized.
                 if (err.code === 'permission-denied') {
                     errorEmitter.emit('permission-error', new FirestorePermissionError({
                         path: txRef.path,
@@ -343,7 +347,7 @@ export function CheckoutFlow() {
         {paymentStatus !== 'idle' ? (
             <div className="flex flex-col items-center justify-center py-20 text-center animate-in zoom-in-95 duration-700">
                 <div className="relative mb-8">
-                    <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl animate-pulse"></div>
+                    <div className="absolute inset-0 bg-primary/20 rounded-full blur-2xl animate-pulse"></div>
                     <div className="relative size-24 rounded-[2rem] bg-secondary flex items-center justify-center border border-primary/20 shadow-2xl">
                         {paymentStatus === 'waiting_ussd' ? <Smartphone className="size-10 text-primary animate-bounce" /> : <Loader2 className="size-10 text-primary animate-spin" />}
                     </div>
