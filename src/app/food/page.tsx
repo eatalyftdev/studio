@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -26,7 +25,9 @@ import {
   Sparkles,
   X,
   History,
-  Activity
+  Activity,
+  ArrowLeft,
+  Utensils
 } from 'lucide-react';
 import Link from 'next/link';
 import { Input } from '@/components/ui/input';
@@ -160,7 +161,7 @@ function FoodPageContent() {
                         <h2 className="text-sm font-black uppercase tracking-tighter truncate max-w-[150px] md:max-w-[300px]">
                             {address}
                         </h2>
-                        <ChevronDown className="size-3 text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-y-0.5" />
+                        <ChevronDown size={3} text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-y-0.5 />
                     </div>
                 </div>
             </div>
@@ -294,7 +295,7 @@ function FoodPageContent() {
                     const image = restaurant.photoUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl;
                     return (
                         <Link key={restaurant.id} href={`/food/${restaurant.id}`} className="group block h-full">
-                            <Card className="h-full overflow-hidden bg-card border-border/50 hover:border-primary/30 rounded-[3rem] transition-all duration-700 shadow-sm hover:shadow-2xl active:scale-[0.99] relative">
+                            <Card className="h-full overflow-hidden bg-card border-border/50 hover:border-primary/30 rounded-[3rem] transition-all duration-1000 shadow-sm hover:shadow-2xl active:scale-[0.99] relative">
                                 <div className="p-4 pb-0">
                                     <div className="relative h-56 w-full overflow-hidden rounded-[2.5rem] shadow-inner">
                                         <Image 
