@@ -3,7 +3,7 @@
 import { firebaseConfig } from '@/firebase/config';
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore } from 'firebase/firestore';
 import { getAnalytics, isSupported, Analytics } from 'firebase/analytics';
 
 /**
@@ -40,12 +40,25 @@ export function initializeFirebase() {
 
 /**
  * Returns the Firebase service instances for a given FirebaseApp.
+ * Includes connection hardening for Firestore to handle cloud environment constraints.
  */
 export function getSdks(firebaseApp: FirebaseApp) {
+  let firestore;
+  try {
+    // Attempt to retrieve existing Firestore instance
+    firestore = getFirestore(firebaseApp);
+  } catch (e) {
+    // If not initialized, perform a hardened initialization with Long Polling enabled.
+    // This is critical for stability in cloud-based development environments (proxies/firewalls).
+    firestore = initializeFirestore(firebaseApp, {
+      experimentalForceLongPolling: true,
+    });
+  }
+
   return {
     firebaseApp,
     auth: getAuth(firebaseApp),
-    firestore: getFirestore(firebaseApp)
+    firestore
   };
 }
 
