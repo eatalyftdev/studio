@@ -113,7 +113,7 @@ service cloud.firestore {
     
     match /support_tickets/{ticketId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && (request.resource.data.userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn(); 
       allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       
@@ -172,8 +172,9 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
         isAdmin() ||
-        // Support atomic occupancy increments and seat manifest updates (arrayUnion)
-        request.resource.data.keys().hasOnly(resource.data.keys().concat(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
+        // Support atomic transforms (increment/arrayUnion) via key-only verification
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt'])
       );
     }
     
@@ -211,14 +212,20 @@ service cloud.firestore {
 
     match /wallets/{walletId} {
       allow read: if isOwner(walletId) || isAdmin();
+      allow create: if isOwner(walletId);
       // Allow atomic wallet adjustments during checkout
-      allow write: if isOwner(walletId) || isAdmin();
+      allow update: if isOwner(walletId) && 
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['balance', 'points', 'updatedAt']);
     }
     
     match /transactions/{transactionId} {
-        // Allows the real-time listener to handshake even before doc is created
-        allow read: if isSignedIn() && (resource == null || resource.data.userId == uid() || isAdmin());
-        // Only owner can create or update their transactions
+        // Safe read allows listener handshake before document is created by Admin SDK
+        allow read: if isSignedIn() && (
+          exists(/databases/$(database)/documents/transactions/$(transactionId)) == false || 
+          resource.data.userId == uid() || 
+          isAdmin()
+        );
         allow create: if isSignedIn() && request.resource.data.userId == uid();
         allow update: if isSignedIn() && resource.data.userId == uid();
     }
