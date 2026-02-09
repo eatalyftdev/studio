@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -6,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { createUserWithEmailAndPassword, updateProfile, GoogleAuthProvider, signInWithPopup, sendEmailVerification, FacebookAuthProvider, OAuthProvider, User } from 'firebase/auth';
-import { doc, setDoc, writeBatch, serverTimestamp, getDoc } from 'firebase/firestore';
+import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification } from 'firebase/auth';
+import { doc, writeBatch, serverTimestamp, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { AuthForm } from '@/components/auth-form';
@@ -42,9 +41,6 @@ export default function SignupPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
-  const [appleLoading, setAppleLoading] = useState(false);
-  const [facebookLoading, setFacebookLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -60,48 +56,6 @@ export default function SignupPage() {
     }
   });
 
-  const saveUserToFirestore = async (user: User, additionalData: { [key: string]: any } = {}) => {
-    if (!firestore) return;
-
-    const userRef = doc(firestore, 'users', user.uid);
-    const userSnap = await getDoc(userRef);
-
-    if (userSnap.exists()) return;
-
-    const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
-    const lastName = lastNameParts.join(' ');
-    
-    const batch = writeBatch(firestore);
-    
-    const userData = {
-      uid: user.uid,
-      role: "user",
-      active: true,
-      firstName: additionalData.firstName || firstName || '',
-      lastName: additionalData.lastName || lastName || '',
-      email: user.email,
-      phoneNumber: additionalData.phoneNumber || user.phoneNumber || '',
-      createdAt: serverTimestamp(),
-    };
-    batch.set(userRef, userData);
-
-    // Create wallet document in /wallets collection
-    const walletRef = doc(firestore, 'wallets', user.uid);
-    const walletData = {
-        uid: user.uid,
-        role: "user",
-        balance: 0,
-        currency: "XAF",
-        status: "active",
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-    };
-    batch.set(walletRef, walletData);
-    
-    await batch.commit();
-  };
-
-
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
     if (!auth || !firestore) return;
@@ -114,57 +68,49 @@ export default function SignupPage() {
           displayName: `${data.firstName} ${data.lastName}`,
         });
 
-        await saveUserToFirestore(user, { firstName: data.firstName, lastName: data.lastName, phoneNumber: data.phoneNumber });
+        const batch = writeBatch(firestore);
         
+        // 1. Central User Identity
+        const userRef = doc(firestore, 'users', user.uid);
+        batch.set(userRef, {
+          uid: user.uid,
+          role: "user",
+          active: true,
+          firstName: data.firstName,
+          lastName: data.lastName,
+          email: data.email,
+          phoneNumber: data.phoneNumber,
+          createdAt: serverTimestamp(),
+        });
+
+        // 2. Settlement Wallet
+        const walletRef = doc(firestore, 'wallets', user.uid);
+        batch.set(walletRef, {
+            uid: user.uid,
+            role: "user",
+            balance: 0,
+            points: 0,
+            currency: "XAF",
+            status: "active",
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+        });
+        
+        await batch.commit();
         await sendEmailVerification(user);
         
+        toast({ title: 'Account Created', description: 'Please verify your email to access the hub.' });
         router.push('/verify-email');
       }
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Signup Failed',
-        description: error.message || 'An unexpected error occurred. Please try again.',
+        description: error.message || 'An unexpected error occurred.',
       });
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleSocialSignIn = async (provider: GoogleAuthProvider | FacebookAuthProvider | OAuthProvider) => {
-    if (!auth || !firestore) return;
-    try {
-      const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-      await saveUserToFirestore(user);
-      
-      router.push('/dashboard');
-
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Sign-In Failed',
-        description: error.message || 'Could not sign in. Please try again.',
-      });
-    }
-  };
-  
-  const handleGoogleSignIn = async () => {
-    setGoogleLoading(true);
-    await handleSocialSignIn(new GoogleAuthProvider());
-    setGoogleLoading(false);
-  };
-  
-  const handleAppleSignIn = async () => {
-    setAppleLoading(true);
-    await handleSocialSignIn(new OAuthProvider('apple.com'));
-    setAppleLoading(false);
-  };
-
-  const handleFacebookSignIn = async () => {
-    setFacebookLoading(true);
-    await handleSocialSignIn(new FacebookAuthProvider());
-    setFacebookLoading(false);
   };
 
    const signupForm = (
@@ -271,7 +217,7 @@ export default function SignupPage() {
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-bold py-4 h-auto rounded-lg shadow-lg shadow-red-900/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading || googleLoading || appleLoading || facebookLoading}>
+        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-bold py-4 h-auto rounded-lg shadow-lg shadow-red-900/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
              <span className="tracking-wide">{loading ? 'CREATING...' : 'CREATE ACCOUNT'}</span>
              <ArrowRight className="group-hover:translate-x-1 transition-transform text-lg"/>
         </Button>
@@ -284,12 +230,10 @@ export default function SignupPage() {
       activeTab="signup"
       formFields={signupForm}
       loading={loading}
-      googleLoading={googleLoading}
-      appleLoading={appleLoading}
-      facebookLoading={facebookLoading}
-      handleGoogleSignIn={handleGoogleSignIn}
-      handleAppleSignIn={handleAppleSignIn}
-      handleFacebookSignIn={handleFacebookSignIn}
+      googleLoading={false}
+      handleGoogleSignIn={() => {}} // Logic for social sign up
+      title="Create Account"
+      subtitle="Join the Eatalyft smart mobility network."
     />
   );
 }

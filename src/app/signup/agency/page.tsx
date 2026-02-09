@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -97,6 +96,7 @@ export default function AgencySignupPage() {
 
       const batch = writeBatch(firestore);
       
+      // 1. Central User Identity
       const userRef = doc(firestore, 'users', user.uid);
       batch.set(userRef, {
           uid: user.uid,
@@ -110,17 +110,20 @@ export default function AgencySignupPage() {
           createdAt: serverTimestamp(),
       });
       
+      // 2. Agency Settlement Wallet
       const walletRef = doc(firestore, 'wallets', user.uid);
       batch.set(walletRef, {
           uid: user.uid,
           role: "agency",
           balance: 0,
+          points: 0,
           currency: "XAF",
           status: "active",
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
       });
 
+      // 3. Agency Node Hub
       const agencyRef = doc(firestore, 'agencies', user.uid);
       batch.set(agencyRef, {
         id: user.uid,
@@ -139,7 +142,7 @@ export default function AgencySignupPage() {
 
       await batch.commit();
       
-      toast({ title: 'Agency Registered', description: "Your transport agency is now being verified." });
+      toast({ title: 'Agency Nodes Synchronized', description: "Your transport agency registration is now pending hub verification." });
       router.push('/agency/dashboard');
 
     } catch (error: any) {
@@ -294,7 +297,7 @@ export default function AgencySignupPage() {
             name="email"
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Corporate Email</FormLabel>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Corporate Terminal</FormLabel>
                     <FormControl>
                         <div className="relative group">
                             <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="fleet@travey.cm" type="email" {...field} />
@@ -327,7 +330,7 @@ export default function AgencySignupPage() {
         />
 
         <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-16 rounded-xl shadow-xl shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
-             <span>{loading ? 'SYNCHRONIZING...' : 'INITIALIZE AGENCY'}</span>
+             <span>{loading ? 'SYNCHRONIZING...' : 'INITIALIZE AGENCY NODE'}</span>
              <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
         </Button>
     </div>
@@ -341,10 +344,10 @@ export default function AgencySignupPage() {
       loading={loading}
       googleLoading={false}
       handleGoogleSignIn={() => {}}
-      title="Agency Registration"
-      subtitle="Digitize your transport fleet operations."
+      title="Agency Node Entry"
+      subtitle="Register your transport agency with the E-Travey national cluster."
       heroTitle="E-TRAVEY"
-      heroSubtitle="Fleet Intelligence Node"
+      heroSubtitle="Integrated Fleet Intelligence"
       loginUrl="/signup/agency/login"
       signupUrl="/signup/agency"
     />

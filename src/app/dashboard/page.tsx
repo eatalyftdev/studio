@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser } from '@/firebase';
@@ -53,38 +52,54 @@ export default function DashboardPage() {
           return;
         };
 
-        const roleConfig = [
-            { collection: 'admins', path: '/admin/dashboard' },
-            { collection: 'agents', path: '/agent/dashboard' },
-            { collection: 'drivers', path: '/driver/dashboard' },
-            { collection: 'vendors', path: '/vendor/dashboard' },
-            { collection: 'agencies', path: '/agency/dashboard' }
-        ];
-        
-        let redirected = false;
+        try {
+            // Use the indexed role field for high-speed redirection
+            const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
+            
+            if (userDocSnap.exists()) {
+                const userData = userDocSnap.data();
+                const role = userData.role || 'user';
 
-        for (const config of roleConfig) {
-            const docRef = doc(firestore, config.collection, user.uid);
-            const docSnap = await getDoc(docRef);
-            if (docSnap.exists()) {
-                router.replace(config.path);
-                redirected = true;
-                break;
+                console.log(`Dashboard Verification: User ${user.uid} confirmed as [${role}]`);
+
+                switch (role) {
+                    case 'admin':
+                        router.replace('/admin/dashboard');
+                        break;
+                    case 'agent':
+                        router.replace('/agent/dashboard');
+                        break;
+                    case 'driver':
+                        router.replace('/driver/dashboard');
+                        break;
+                    case 'vendor':
+                        router.replace('/vendor/dashboard');
+                        break;
+                    case 'agency_manager':
+                    case 'sub_agent':
+                        router.replace('/agency/dashboard');
+                        break;
+                    default:
+                        // Standard users stay here
+                        if (!user.emailVerified && user.providerData.some(p => p.providerId === 'password')) {
+                            router.replace('/verify-email');
+                        } else {
+                            if (user.displayName) {
+                                generateWelcomeQuote({ name: user.displayName.split(' ')[0] })
+                                    .then(output => setWelcomeQuote(output.quote))
+                                    .catch(console.error);
+                            }
+                        }
+                }
+            } else {
+                // If user doc is missing, assume standard user but log for audit
+                console.warn(`Dashboard: No identity document found for UID ${user.uid}`);
             }
+        } catch (error) {
+            console.error("Dashboard role audit failed:", error);
+        } finally {
+            setIsCheckingRole(false);
         }
-        
-        if (!redirected) {
-          if (!user.emailVerified && !user.providerData.some(p => p.providerId !== 'password')) {
-              router.replace('/verify-email');
-          } else {
-            if (user.displayName) {
-                generateWelcomeQuote({ name: user.displayName.split(' ')[0] })
-                    .then(output => setWelcomeQuote(output.quote))
-                    .catch(console.error);
-            }
-          }
-        }
-        setIsCheckingRole(false);
     };
 
     checkUserRole();

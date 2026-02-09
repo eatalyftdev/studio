@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -7,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, writeBatch, collection, serverTimestamp } from 'firebase/firestore';
+import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -67,7 +66,7 @@ export default function VendorSignupPage() {
       // 3. Create Documents in a Batch
       const batch = writeBatch(firestore);
       
-      // Central User Document
+      // Central User Identity
       const userRef = doc(firestore, 'users', user.uid);
       const [firstName, ...lastNameParts] = data.ownerName.split(' ');
       const lastName = lastNameParts.join(' ');
@@ -83,19 +82,20 @@ export default function VendorSignupPage() {
           createdAt: serverTimestamp(),
       });
       
-       // Wallet Document
+       // Business Settlement Wallet
       const walletRef = doc(firestore, 'wallets', user.uid);
       batch.set(walletRef, {
           uid: user.uid,
           role: "vendor",
           balance: 0,
+          points: 0,
           currency: "XAF",
           status: "active",
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
       });
 
-      // Vendor Profile Document
+      // Eatz Vendor Profile
       const vendorRef = doc(firestore, 'vendors', user.uid);
       batch.set(vendorRef, {
         id: user.uid,
@@ -117,8 +117,8 @@ export default function VendorSignupPage() {
       await batch.commit();
       
       toast({
-        title: 'Registration Successful!',
-        description: "Welcome to the Eatz partner network.",
+        title: 'Network Synchronized',
+        description: "Welcome to the Eatz partner node. Verification is in progress.",
       });
 
       router.push('/vendor/dashboard');
@@ -142,7 +142,7 @@ export default function VendorSignupPage() {
                 name="ownerName"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Owner's Full Name</FormLabel>
+                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Owner Alias</FormLabel>
                         <FormControl>
                             <div className="relative group">
                                 <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="John Doe" {...field} />
@@ -158,10 +158,10 @@ export default function VendorSignupPage() {
                 name="vendorName"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Business Name</FormLabel>
+                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Business Identity</FormLabel>
                         <FormControl>
                             <div className="relative group">
-                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="My Restaurant" {...field} />
+                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="Eatz Hub Alpha" {...field} />
                                 <Building className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             </div>
                         </FormControl>
@@ -176,10 +176,10 @@ export default function VendorSignupPage() {
             name="address"
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Business Address</FormLabel>
+                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Kitchen Node Location</FormLabel>
                     <FormControl>
                         <div className="relative group">
-                            <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="123 Main St, Douala" {...field} />
+                            <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="123 Hub St, Douala" {...field} />
                             <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         </div>
                     </FormControl>
@@ -193,7 +193,7 @@ export default function VendorSignupPage() {
             name="phoneNumber"
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Business Phone Number</FormLabel>
+                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Support Terminal (Phone)</FormLabel>
                     <FormControl>
                         <div className="relative group">
                             <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="+237 6XX XXX XXX" type="tel" {...field} />
@@ -210,7 +210,7 @@ export default function VendorSignupPage() {
             name="email"
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Business Email</FormLabel>
+                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Business Proxy (Email)</FormLabel>
                     <FormControl>
                         <div className="relative group">
                             <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="partner@eatz.cm" {...field} />
@@ -227,7 +227,7 @@ export default function VendorSignupPage() {
             name="password"
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Password</FormLabel>
+                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Master Password</FormLabel>
                     <FormControl>
                         <div className="relative group">
                             <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
@@ -243,7 +243,7 @@ export default function VendorSignupPage() {
         />
 
         <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
-             <span>{loading ? 'REGISTERING...' : 'REGISTER BUSINESS'}</span>
+             <span>{loading ? 'REGISTERING...' : 'INITIALIZE BUSINESS NODE'}</span>
              <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
         </Button>
     </form>
@@ -257,10 +257,10 @@ export default function VendorSignupPage() {
       loading={loading}
       googleLoading={false}
       handleGoogleSignIn={() => {}}
-      title="Become a Vendor Partner"
-      subtitle="Join our platform and reach more customers."
+      title="Partner Registration"
+      subtitle="Connect your kitchen to the Eatz culinary network."
       heroTitle="EATZ PARTNER"
-      heroSubtitle="Culinary Growth Engine"
+      heroSubtitle="Culinary Growth Hub"
       loginUrl="/vendor/login"
       signupUrl="/vendor/signup"
     />

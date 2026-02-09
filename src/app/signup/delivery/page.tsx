@@ -65,6 +65,7 @@ export default function AgentSignupPage() {
 
       const batch = writeBatch(firestore);
       
+      // 1. Central User Identity
       const userRef = doc(firestore, 'users', user.uid);
       batch.set(userRef, {
           uid: user.uid,
@@ -77,17 +78,20 @@ export default function AgentSignupPage() {
           createdAt: serverTimestamp(),
       });
       
+      // 2. Agent Settlement Wallet
       const walletRef = doc(firestore, 'wallets', user.uid);
       batch.set(walletRef, {
           uid: user.uid,
           role: "agent",
           balance: 0,
+          points: 0,
           currency: "XAF",
           status: "active",
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
       });
 
+      // 3. Logistics Agent Profile
       const agentRef = doc(firestore, 'agents', user.uid);
       batch.set(agentRef, {
         id: user.uid,
@@ -98,7 +102,7 @@ export default function AgentSignupPage() {
         address: data.city,
         vehicleDetails: {
             type: data.vehicleType,
-            model: "Standard",
+            model: "Fleet Standard",
             licensePlate: "TBD",
         },
         accountStatus: 'pending_approval',
@@ -112,7 +116,7 @@ export default function AgentSignupPage() {
 
       await batch.commit();
       
-      toast({ title: 'Application Received', description: "We're reviewing your fleet request." });
+      toast({ title: 'Deployment Pending', description: "Your logistics profile is being reviewed by the hub." });
       router.push('/agent/dashboard');
 
     } catch (error: any) {
@@ -165,7 +169,7 @@ export default function AgentSignupPage() {
                 name="city"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Operating City</FormLabel>
+                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Jurisdiction</FormLabel>
                         <FormControl>
                             <div className="relative group">
                                 <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="e.g. Douala" {...field} />
@@ -181,7 +185,7 @@ export default function AgentSignupPage() {
                 name="vehicleType"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Fleet Type</FormLabel>
+                        <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Asset Mode</FormLabel>
                         <FormControl>
                             <div className="relative group">
                                 <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="Bike, Van, etc." {...field} />
@@ -199,7 +203,7 @@ export default function AgentSignupPage() {
             name="email"
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Work Email</FormLabel>
+                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Corporate Email</FormLabel>
                     <FormControl>
                         <div className="relative group">
                             <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="agent@eatalyft.cm" type="email" {...field} />
@@ -216,7 +220,7 @@ export default function AgentSignupPage() {
             name="password"
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Secure Password</FormLabel>
+                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Access Key</FormLabel>
                     <FormControl>
                         <div className="relative group">
                             <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
@@ -232,7 +236,7 @@ export default function AgentSignupPage() {
         />
 
         <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
-             <span>{loading ? 'INITIATING...' : 'JOIN THE FLEET'}</span>
+             <span>{loading ? 'SYNCHRONIZING...' : 'JOIN THE FLEET'}</span>
              <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
         </Button>
     </form>
@@ -246,10 +250,10 @@ export default function AgentSignupPage() {
       loading={loading}
       googleLoading={false}
       handleGoogleSignIn={() => {}}
-      title="Agent Onboarding"
-      subtitle="Start earning with the delivery fleet."
+      title="Fleet Onboarding"
+      subtitle="Start earning with the E-send logistics fleet."
       heroTitle="FLEET AGENT"
-      heroSubtitle="Logistics Precision"
+      heroSubtitle="Logistics Precision Hub"
       loginUrl="/agent/login"
       signupUrl="/signup/delivery"
     />

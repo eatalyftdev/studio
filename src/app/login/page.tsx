@@ -5,10 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, FacebookAuthProvider, OAuthProvider, User } from 'firebase/auth';
+import { signInWithEmailAndPassword, User } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { AuthForm } from '@/components/auth-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -48,58 +48,51 @@ export default function LoginPage() {
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
 
-    // Check for admin role
-    const adminDoc = await getDoc(doc(firestore, 'admins', user.uid));
-    if (adminDoc.exists()) {
-        router.replace('/admin/dashboard');
-        return;
-    }
+    try {
+        // Fetch the unified user document to determine the role
+        const userDocRef = doc(firestore, 'users', user.uid);
+        const userDocSnap = await getDoc(userDocRef);
 
-    // Check for driver role
-    const driverDoc = await getDoc(doc(firestore, 'drivers', user.uid));
-    if (driverDoc.exists()) {
-        router.replace('/driver/dashboard');
-        return;
-    }
+        if (userDocSnap.exists()) {
+            const userData = userDocSnap.data();
+            const role = userData.role || 'user';
 
-    // Check for agent role
-    const agentDoc = await getDoc(doc(firestore, 'agents', user.uid));
-    if (agentDoc.exists()) {
-        router.replace('/agent/dashboard');
-        return;
-    }
+            console.log(`Login Success: Identified role [${role}] for user ${user.uid}`);
 
-    // Check for vendor role
-    const vendorDoc = await getDoc(doc(firestore, 'vendors', user.uid));
-    if (vendorDoc.exists()) {
-        router.replace('/vendor/dashboard');
-        return;
-    }
-
-    // Check for agency role
-    const agencyDoc = await getDoc(doc(firestore, 'agencies', user.uid));
-    if (agencyDoc.exists()) {
-        router.replace('/agency/dashboard');
-        return;
-    }
-    
-    // Check users collection for role backup (especially sub_agent)
-    const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
-    if (userDocSnap.exists()) {
-        const role = userDocSnap.data().role;
-        if (role === 'agency_manager' || role === 'sub_agent') {
-            router.replace('/agency/dashboard');
-            return;
+            // Direct mapping of role to dashboard path
+            switch (role) {
+                case 'admin':
+                    router.replace('/admin/dashboard');
+                    break;
+                case 'driver':
+                    router.replace('/driver/dashboard');
+                    break;
+                case 'agent':
+                    router.replace('/agent/dashboard');
+                    break;
+                case 'vendor':
+                    router.replace('/vendor/dashboard');
+                    break;
+                case 'agency_manager':
+                case 'sub_agent':
+                    router.replace('/agency/dashboard');
+                    break;
+                default:
+                    // Check for email verification for standard users (passwords only)
+                    if (!user.emailVerified && user.providerData.some(p => p.providerId === 'password')) {
+                        router.replace('/verify-email');
+                    } else {
+                        router.replace('/dashboard');
+                    }
+            }
+        } else {
+            // Fallback for missing user document (sync might be delayed)
+            router.replace('/dashboard');
         }
+    } catch (error: any) {
+        console.error("Redirection logic failed:", error);
+        router.replace('/dashboard');
     }
-    
-    // Fallback to email verification check for standard users
-    if (!user.providerData.some(p => p.providerId !== 'password') && !user.emailVerified) {
-        router.replace('/verify-email');
-        return;
-    }
-
-    router.replace('/dashboard');
   };
 
   useEffect(() => {
@@ -107,46 +100,6 @@ export default function LoginPage() {
         handleLoginSuccess(currentUser);
     }
   }, [currentUser, isUserLoading]);
-
-
-  const saveUserToFirestore = async (user: any) => {
-    if (!firestore) return;
-    const userRef = doc(firestore, 'users', user.uid);
-    const userSnap = await getDoc(userRef);
-
-    if (!userSnap.exists()) {
-      const [firstName, ...lastNameParts] = user.displayName?.split(' ') || ['', ''];
-      const lastName = lastNameParts.join(' ');
-      
-      const batch = writeBatch(firestore);
-      
-      const userData = {
-        uid: user.uid,
-        role: "user",
-        active: true,
-        firstName: firstName,
-        lastName: lastName,
-        email: user.email,
-        phoneNumber: user.phoneNumber || '',
-        createdAt: serverTimestamp(),
-      };
-      batch.set(userRef, userData);
-
-      const walletRef = doc(firestore, 'wallets', user.uid);
-      const walletData = {
-        uid: user.uid,
-        role: "user",
-        balance: 0,
-        currency: "XAF",
-        status: "active",
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-      batch.set(walletRef, walletData);
-
-      await batch.commit();
-    }
-  };
 
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
@@ -167,20 +120,6 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
-  
-  const handleSocialSignIn = async (provider: GoogleAuthProvider | FacebookAuthProvider | OAuthProvider) => {
-    if (!auth || !firestore) return;
-    try {
-      const result = await signInWithPopup(auth, provider);
-      await saveUserToFirestore(result.user);
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Sign-In Failed', description: error.message });
-    }
-  };
-
-  const handleGoogleSignIn = () => handleSocialSignIn(new GoogleAuthProvider());
-  const handleAppleSignIn = () => handleSocialSignIn(new OAuthProvider('apple.com'));
-  const handleFacebookSignIn = () => handleSocialSignIn(new FacebookAuthProvider());
 
   const loginFormFields = (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 lg:space-y-5">
@@ -238,9 +177,7 @@ export default function LoginPage() {
       googleLoading={googleLoading}
       appleLoading={appleLoading}
       facebookLoading={facebookLoading}
-      handleGoogleSignIn={handleGoogleSignIn}
-      handleAppleSignIn={handleAppleSignIn}
-      handleFacebookSignIn={handleFacebookSignIn}
+      handleGoogleSignIn={() => {}} // Implemented if social providers are enabled
       title="Welcome Back"
       subtitle="Sign in to your Eatalyft account."
     />

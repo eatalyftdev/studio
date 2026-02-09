@@ -65,6 +65,7 @@ export default function DriverSignupPage() {
 
       const batch = writeBatch(firestore);
       
+      // 1. Central User Identity
       const userRef = doc(firestore, 'users', user.uid);
       batch.set(userRef, {
           uid: user.uid,
@@ -77,17 +78,20 @@ export default function DriverSignupPage() {
           createdAt: serverTimestamp(),
       });
       
+      // 2. Pilot Settlement Wallet
       const walletRef = doc(firestore, 'wallets', user.uid);
       batch.set(walletRef, {
           uid: user.uid,
           role: "driver",
           balance: 0,
+          points: 0,
           currency: "XAF",
           status: "active",
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
       });
 
+      // 3. Driver Profile Hub
       const driverRef = doc(firestore, 'drivers', user.uid);
       batch.set(driverRef, {
         id: user.uid,
@@ -111,7 +115,7 @@ export default function DriverSignupPage() {
 
       await batch.commit();
       
-      toast({ title: 'Registration Successful!', description: "Welcome to the pilot network." });
+      toast({ title: 'Application Transmitted', description: "Your pilot profile is now in the verification queue." });
       router.push('/driver/dashboard');
 
     } catch (error: any) {
@@ -215,7 +219,7 @@ export default function DriverSignupPage() {
             name="password"
             render={({ field }) => (
                 <FormItem>
-                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Create Password</FormLabel>
+                    <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Create Access Key</FormLabel>
                     <FormControl>
                         <div className="relative group">
                             <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
@@ -231,7 +235,7 @@ export default function DriverSignupPage() {
         />
 
         <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
-             <span>{loading ? 'REGISTERING...' : 'SIGN UP AS PILOT'}</span>
+             <span>{loading ? 'SYNCHRONIZING...' : 'INITIALIZE PILOT'}</span>
              <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
         </Button>
     </form>
@@ -245,8 +249,8 @@ export default function DriverSignupPage() {
       loading={loading}
       googleLoading={false}
       handleGoogleSignIn={() => {}}
-      title="Pilot Registration"
-      subtitle="Join the next generation of mobility."
+      title="Pilot Onboarding"
+      subtitle="Join the next generation of smart mobility."
       heroTitle="LYFT PILOT"
       heroSubtitle="Precision In Motion"
       loginUrl="/driver/login"
