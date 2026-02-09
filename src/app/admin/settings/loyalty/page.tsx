@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from 'react';
@@ -11,13 +12,14 @@ import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
 import { useAdmin } from '@/hooks/use-admin';
 import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, serverTimestamp } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Coins, Sparkles, TrendingUp, Wallet, Info } from 'lucide-react';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 const loyaltySchema = z.object({
   accrualRate: z.coerce.number().min(0.1, 'Accrual rate must be at least 0.1'),
-  redemptionRate: z.coerce.number().min(1, 'Redemption rate must be at least 1 star per 1F'),
+  redemptionRate: z.coerce.number().min(1, 'Redemption rate must be at least 1 star per 1₣'),
   minRedemption: z.coerce.number().min(10, 'Minimum redemption threshold required'),
   pointsName: z.string().min(1, 'Rewards name is required'),
 });
@@ -49,23 +51,16 @@ export default function LoyaltySettingsPage() {
   const onSubmit = async (data: LoyaltyFormValue) => {
     if (!settingsRef || !isAdmin) return;
 
-    try {
-        await setDoc(settingsRef, {
-            ...data,
-            updatedAt: serverTimestamp(),
-        }, { merge: true });
+    // Utilize the platform's non-blocking mutation pattern for rapid admin experience
+    setDocumentNonBlocking(settingsRef, {
+        ...data,
+        updatedAt: serverTimestamp(),
+    }, { merge: true });
 
-        toast({ 
-            title: "Loyalty Strategy Updated", 
-            description: "New reward parameters have been deployed across the platform." 
-        });
-    } catch (error: any) {
-        toast({
-            variant: 'destructive',
-            title: "Update Failed",
-            description: error.message
-        });
-    }
+    toast({ 
+        title: "Loyalty Strategy Updated", 
+        description: "New reward parameters have been synchronized with the platform core." 
+    });
   };
 
   if (isLoading) return <LoadingSpinner />;
@@ -109,9 +104,9 @@ export default function LoyaltySettingsPage() {
                                     name="accrualRate"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Accrual Rate (Stars per 1₣)</FormLabel>
+                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Accrual Rate ({form.watch('pointsName')} per 1₣)</FormLabel>
                                         <FormControl><Input {...field} type="number" step="0.1" className="h-12 bg-secondary/50 font-bold" /></FormControl>
-                                        <FormDescription className="text-[10px]">1.0 means 1₣ spent = 1 Star earned.</FormDescription>
+                                        <FormDescription className="text-[10px]">1.0 means 1₣ spent = 1 {form.watch('pointsName')} earned.</FormDescription>
                                         <FormMessage />
                                     </FormItem>
                                     )}
@@ -155,9 +150,9 @@ export default function LoyaltySettingsPage() {
                                     name="redemptionRate"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Redemption Rate (Stars for 1₣)</FormLabel>
+                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Redemption Rate ({form.watch('pointsName')} for 1₣)</FormLabel>
                                         <FormControl><Input {...field} type="number" className="h-12 bg-secondary/50 font-bold" /></FormControl>
-                                        <FormDescription className="text-[10px]">100 means 100 Stars = 1₣.</FormDescription>
+                                        <FormDescription className="text-[10px]">100 means 100 {form.watch('pointsName')} = 1₣.</FormDescription>
                                         <FormMessage />
                                     </FormItem>
                                     )}
@@ -169,7 +164,7 @@ export default function LoyaltySettingsPage() {
                                     <FormItem>
                                         <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Min Redemption Threshold</FormLabel>
                                         <FormControl><Input {...field} type="number" className="h-12 bg-secondary/50 font-bold" /></FormControl>
-                                        <FormDescription className="text-[10px]">User needs at least this many Stars.</FormDescription>
+                                        <FormDescription className="text-[10px]">User needs at least this many {form.watch('pointsName')}.</FormDescription>
                                         <FormMessage />
                                     </FormItem>
                                     )}
@@ -194,11 +189,11 @@ export default function LoyaltySettingsPage() {
                     <div className="mt-8 space-y-4">
                         <div className="p-3 rounded-xl bg-white/10 border border-white/10">
                             <p className="text-[10px] font-black uppercase tracking-widest mb-1 opacity-60">Current Value</p>
-                            <p className="text-sm font-bold">10,000 Stars = ₣{Math.floor(10000 / (form.watch('redemptionRate') || 100)).toLocaleString()}</p>
+                            <p className="text-sm font-bold">10,000 {form.watch('pointsName')} = ₣{Math.floor(10000 / (form.watch('redemptionRate') || 100)).toLocaleString()}</p>
                         </div>
                         <div className="flex items-start gap-3">
                             <div className="size-2 rounded-full bg-white mt-1.5 shrink-0"></div>
-                            <span className="text-[10px] font-black uppercase tracking-widest opacity-80 leading-relaxed">Higher redemption rates (e.g. 200) make stars less valuable to the user.</span>
+                            <span className="text-[10px] font-black uppercase tracking-widest opacity-80 leading-relaxed">Higher redemption rates make stars less valuable to the user.</span>
                         </div>
                     </div>
                 </CardContent>

@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "User": {
@@ -118,6 +119,19 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "userId", "subject", "message", "status", "priority", "createdAt"]
+    },
+    "LoyaltyConfig": {
+      "title": "Loyalty Config",
+      "description": "Global parameters for the loyalty rewards system.",
+      "type": "object",
+      "properties": {
+        "accrualRate": { "type": "number", "description": "Stars earned per 1 currency unit." },
+        "redemptionRate": { "type": "number", "description": "Stars required for 1 currency unit." },
+        "minRedemption": { "type": "number", "description": "Minimum stars required to redeem." },
+        "pointsName": { "type": "string", "description": "Name of the points (e.g., Stars)." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["accrualRate", "redemptionRate", "minRedemption", "pointsName"]
     }
   },
   "auth": {
@@ -147,6 +161,10 @@
     "/support_tickets/{ticketId}": {
       "schema": { "$ref": "#/entities/SupportTicket" },
       "description": "Global support ticket hub."
+    },
+    "/system/settings/loyalty/config": {
+      "schema": { "$ref": "#/entities/LoyaltyConfig" },
+      "description": "Global parameters for the Star Rewards engine."
     }
   }
 }
