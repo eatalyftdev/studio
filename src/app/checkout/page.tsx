@@ -111,10 +111,6 @@ export function CheckoutFlow() {
     }
   };
 
-  /**
-   * Finalizes the actual order/booking logic.
-   * Can be called after wallet payment OR after successful MeSomb direct sync.
-   */
   const finalizeMissionRegistration = async () => {
     if (!user || !firestore || !firebaseApp) return;
     
@@ -221,8 +217,19 @@ export function CheckoutFlow() {
         }
     }
 
-    await batch.commit();
-    router.push(redirectUrl);
+    try {
+        await batch.commit();
+        router.push(redirectUrl);
+    } catch (err: any) {
+        if (err.code === 'permission-denied') {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: 'batch-mission-finalization',
+                operation: 'write',
+                requestResourceData: { serviceType, totalAmount }
+            }));
+        }
+        toast({ variant: 'destructive', title: 'Mission Sync Failure', description: err.message });
+    }
   };
 
   const handleWalletPayment = async () => {
@@ -233,7 +240,6 @@ export function CheckoutFlow() {
     
     try {
         const batch = writeBatch(firestore);
-        // Deduct from wallet
         batch.update(walletRef, { 
             balance: increment(-totalAmount), 
             updatedAt: serverTimestamp() 
@@ -243,6 +249,13 @@ export function CheckoutFlow() {
         await finalizeMissionRegistration();
         toast({ title: "Settlement Confirmed", description: "Payment deducted from wallet." });
     } catch (error: any) {
+        if (error.code === 'permission-denied') {
+            errorEmitter.emit('permission-error', new FirestorePermissionError({
+                path: walletRef.path,
+                operation: 'update',
+                requestResourceData: { balance: 'decrement' }
+            }));
+        }
         toast({ title: "Payment Failed", description: error.message, variant: 'destructive' });
         setPaymentStatus('idle');
     } finally {
@@ -267,7 +280,6 @@ export function CheckoutFlow() {
         if (result.success && result.transactionId) {
             toast({ title: "USSD Prompt Dispatched", description: "Please approve the payment on your phone." });
             
-            // Listen for the transaction doc update from the webhook
             const txRef = doc(firestore, 'transactions', result.transactionId);
             const unsubscribe = onSnapshot(txRef, (snap) => {
                 const data = snap.data();
@@ -281,6 +293,14 @@ export function CheckoutFlow() {
                     unsubscribe();
                     toast({ variant: 'destructive', title: 'Payment Failed', description: 'The transaction was declined or timed out.' });
                 }
+            }, (err) => {
+                if (err.code === 'permission-denied') {
+                    errorEmitter.emit('permission-error', new FirestorePermissionError({
+                        path: txRef.path,
+                        operation: 'get'
+                    }));
+                }
+                console.error("FCM: Transaction listener failure", err);
             });
         } else {
             throw new Error(result.error || "Gateway initialization failed.");
