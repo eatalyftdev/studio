@@ -19,12 +19,10 @@ service cloud.firestore {
       return isSignedIn() && uid() == id;
     }
 
-    // Explicitly grant God Mode to the Super Admin UID
     function isSuperAdmin() {
       return request.auth.uid == 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
     }
 
-    // Check if the user is listed in the /admins collection OR is the Super Admin
     function isAdmin() {
       return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
@@ -34,7 +32,6 @@ service cloud.firestore {
       return exists(path) ? get(path).data : {};
     }
 
-    // Returns true if the user is the primary agency manager OR a sub-agent assigned to this agency
     function isAgencyStaff(agencyId) {
       let user = getUserData();
       return isSignedIn() && (
@@ -67,7 +64,6 @@ service cloud.firestore {
 
     match /promo_codes/{promoId} {
       allow read: if true;
-      // Allow atomic increments for usedCount during checkout
       allow update: if isSignedIn() && (
         request.resource.data.usedCount == resource.data.usedCount + 1 ||
         isAdmin()
@@ -81,7 +77,6 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
-      // Protect sensitive role and agency assignment fields
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'managedAgencyId']));
       allow delete: if isOwner(userId) || isAdmin();
       
@@ -92,9 +87,9 @@ service cloud.firestore {
     
     match /support_tickets/{ticketId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && (request.resource.data.userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn(); 
-      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update: if isSignedIn() && (request.resource.data.userId == request.auth.uid || isAdmin());
       
       match /replies/{replyId} {
         allow read, create: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin());
@@ -151,7 +146,6 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
         isAdmin() ||
-        // Support atomic transforms (increment/arrayUnion)
         request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt'])
       );
@@ -186,40 +180,34 @@ service cloud.firestore {
     }
 
     /* =====================================================
-       💸 4. FINANCIAL CORE (Restricted)
+       💸 4. FINANCIAL CORE (Handshake-Authorized)
     ==================================================== */
 
     match /wallets/{walletId} {
       allow read: if isOwner(walletId) || isAdmin();
       allow create: if isOwner(walletId);
-      // Allow atomic wallet adjustments during checkout
       allow update: if isOwner(walletId) && 
         request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['balance', 'points', 'updatedAt']);
     }
     
     match /transactions/{transactionId} {
-        // Safe get allows listener handshake (resource == null) before document creation
+        // resource == null allows real-time handshake before node is initialized by MeSomb
         allow get: if isSignedIn() && (
           resource == null || 
           resource.data.userId == uid() || 
           isAdmin()
         );
-        allow list: if isAdmin() || (isSignedIn() && request.query.limit <= 100);
+        allow list: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
         allow create: if isSignedIn() && (request.resource.data.userId == uid() || isAdmin());
         allow update: if isAdmin();
     }
 
     match /promo_usage/{usageId} {
-      allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
-      allow write: if isSignedIn() && (request.resource.data.userId == uid() || resource.data.userId == uid() || isAdmin());
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == uid() || isAdmin());
+      allow write: if isSignedIn() && (request.resource.data.userId == uid() || (resource != null && resource.data.userId == uid()) || isAdmin());
     }
 
-    /* =====================================================
-       🛡️ 5. ADMIN OVERRIDE (GOD MODE FALLBACK)
-    ===================================================== */
-    match /{path=**} {
-      allow read, write: if isAdmin();
-    }
+    // Protocol v2.0.5 - Hardened Handshake Logic
   }
 }

@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -340,7 +339,7 @@ function CheckoutFlow() {
                     }
                 },
                 (error) => {
-                    // Handshake handler: do not propagate permission errors during wait
+                    // Safe handshake handler: catch the initial missing permission silently
                     console.debug("FCM: Handshake wait...");
                 }
             );
@@ -487,7 +486,7 @@ function CheckoutFlow() {
                                     )}>
                                         <input type="radio" className="sr-only" checked={momoService === 'ORANGE'} onChange={() => setMomoService('ORANGE')} />
                                         <Image src="/logos/orange.svg" alt="Orange" width={28} height={28} />
-                                        Orange
+                                          <span className="font-black text-xs uppercase tracking-widest">Orange</span>
                                     </Label>
                                 </div>
                                 <div className="space-y-3">
