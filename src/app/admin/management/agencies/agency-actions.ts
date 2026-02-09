@@ -18,6 +18,7 @@ export async function createAgencyAction(data: any) {
       email: data.email,
       password: data.password,
       displayName: data.managerName,
+      photoURL: data.logoUrl || null,
     });
 
     const uid = userRecord.uid;
@@ -38,6 +39,7 @@ export async function createAgencyAction(data: any) {
       role: 'agency_manager',
       active: true,
       managedAgencyId: uid,
+      photoURL: data.logoUrl || null,
       createdAt: Timestamp.now(),
     });
 
@@ -50,6 +52,7 @@ export async function createAgencyAction(data: any) {
       email: data.email,
       phoneNumber: data.phoneNumber,
       headOffice: data.headOffice,
+      logoUrl: data.logoUrl || null,
       country: data.country,
       operatingCities: data.operatingCities || [],
       fleet: data.fleet || { bus75: 0, bus65: 0, bus50: 0, bus30: 0, bus18: 0 },

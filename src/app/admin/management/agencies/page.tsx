@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Building, ShieldCheck, Users, CheckCircle2, Clock, AlertTriangle, Activity, Plus, Globe, Bus } from 'lucide-react';
+import { MoreHorizontal, Building, ShieldCheck, Users, CheckCircle2, Clock, AlertTriangle, Activity, Plus, Globe, Bus, Image as ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -48,6 +48,7 @@ type Agency = {
   status: 'active' | 'pending' | 'suspended';
   managerId?: string;
   operatingCities: string[];
+  logoUrl?: string;
   fleet: { bus75: number; bus65: number; bus50: number; bus30: number; bus18: number; };
 };
 
@@ -68,6 +69,7 @@ const agencySchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
   phoneNumber: z.string().min(9, "Valid phone required"),
   headOffice: z.string().min(5, "Head office address required"),
+  logoUrl: z.string().url("Invalid image URL").optional().or(z.literal('')),
   country: z.string().default('Cameroon'),
   operatingCities: z.array(z.string()).min(1, "Select at least one city"),
   fleet: z.object({
@@ -94,6 +96,7 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
             password: '',
             phoneNumber: '',
             headOffice: '',
+            logoUrl: '',
             country: 'Cameroon',
             operatingCities: [],
             fleet: { bus75: 0, bus65: 0, bus50: 0, bus30: 0, bus18: 0 },
@@ -170,6 +173,19 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                         </FormItem>
                     )} />
                 </div>
+
+                <FormField control={form.control} name="logoUrl" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Visual Brand Asset (Logo URL)</FormLabel>
+                        <FormControl>
+                            <div className="relative group">
+                                <ImageIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                                <Input className="h-12 bg-secondary/50 border-none rounded-xl font-mono text-xs pl-10" placeholder="https://images.unsplash.com/..." {...field} />
+                            </div>
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )} />
 
                 <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50">
                     <h3 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
@@ -305,8 +321,11 @@ export default function AgenciesManagementPage() {
             header: 'Agency Partner',
             cell: ({ row }) => (
                 <div className="flex items-center gap-3">
-                    <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm border border-primary/5">
-                        <Building size={20} />
+                    <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm border border-primary/5 overflow-hidden relative">
+                        <Avatar className="size-full rounded-none">
+                            <AvatarImage src={row.original.logoUrl} className="object-cover" />
+                            <AvatarFallback className="bg-transparent"><Building size={20} /></AvatarFallback>
+                        </Avatar>
                     </div>
                     <div className="flex flex-col">
                         <span className="font-black text-sm text-foreground uppercase tracking-tighter">{row.original.name}</span>
