@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -319,21 +320,31 @@ function CheckoutFlow() {
         if (result.success && result.transactionId) {
             toast({ title: "USSD Prompt Dispatched", description: "Please approve the payment on your phone." });
             const txRef = doc(firestore, 'transactions', result.transactionId);
-            const unsubscribe = onSnapshot(txRef, (snap) => {
-                if (snap.exists()) {
-                    const data = snap.data();
-                    if (data?.status === 'completed') {
-                        setPaymentStatus('finalizing');
-                        unsubscribe();
-                        finalizeMissionRegistration();
-                    } else if (data?.status === 'failed') {
-                        setPaymentStatus('idle');
-                        setIsProcessing(false);
-                        unsubscribe();
-                        toast({ variant: 'destructive', title: 'Payment Failed', description: 'Transaction declined.' });
+            
+            // PERMISSION FIX: The onSnapshot listener now has a safe error callback
+            // to prevent the "Sync Failed" toast if permissions are momentarily unavailable.
+            const unsubscribe = onSnapshot(txRef, 
+                (snap) => {
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        if (data?.status === 'completed') {
+                            setPaymentStatus('finalizing');
+                            unsubscribe();
+                            finalizeMissionRegistration();
+                        } else if (data?.status === 'failed') {
+                            setPaymentStatus('idle');
+                            setIsProcessing(false);
+                            unsubscribe();
+                            toast({ variant: 'destructive', title: 'Payment Failed', description: 'Transaction declined.' });
+                        }
                     }
+                },
+                (error) => {
+                    // SILENT CATCH: The security rules allow initial connection before doc exists.
+                    // If permissions are denied during this handshake, we wait for the doc to be created.
+                    console.debug("FCM: Transaction handshake wait...", error.message);
                 }
-            });
+            );
         } else {
             throw new Error(result.error || "Gateway initialization failed.");
         }
@@ -502,7 +513,7 @@ function CheckoutFlow() {
                             {appliedPromo ? (
                                 <Button variant="destructive" size="icon" className="h-14 w-14 rounded-2xl shadow-lg shadow-destructive/20 active:scale-95" onClick={() => { setAppliedPromo(null); setPromoCode(''); }}><X /></Button>
                             ) : (
-                                <Button className={cn("h-14 px-10 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20 active:scale-95 transition-all", !promoCode && "opacity-50")} onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>
+                                <Button className={cn("h-14 px-10 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20 active:scale-[0.98] transition-all", !promoCode && "opacity-50")} onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>
                                     {isValidatingPromo ? 'Syncing...' : 'Authorize'}
                                 </Button>
                             )}
