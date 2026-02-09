@@ -60,11 +60,13 @@ export default function SignupPage() {
     }
   });
 
+  // CRITICAL: Only auto-redirect if NOT currently in the process of signing up.
+  // This prevents the redirect before the Firestore batch is committed.
   useEffect(() => {
-    if (!isUserLoading && currentUser) {
+    if (!isUserLoading && currentUser && !loading) {
         router.replace('/dashboard');
     }
-  }, [currentUser, isUserLoading, router]);
+  }, [currentUser, isUserLoading, router, loading]);
 
   const handleGoogleSignIn = async () => {
     if (!auth || !firestore) return;
@@ -132,14 +134,17 @@ export default function SignupPage() {
     }
 
     try {
+      // 1. Create the Auth account
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
 
       if (user) {
+        // 2. Update the public display name
         await updateProfile(user, {
           displayName: `${data.firstName} ${data.lastName}`,
         });
 
+        // 3. Initialize Identity and Wallet Nodes ATOMICALLY
         const batch = writeBatch(firestore);
         
         const userRef = doc(firestore, 'users', user.uid);
@@ -168,14 +173,17 @@ export default function SignupPage() {
             updatedAt: serverTimestamp(),
         });
         
+        // 4. Commit to Firestore BEFORE redirecting
         await batch.commit();
         
+        // 5. Send verification and redirect
         await sendEmailVerification(user).catch(err => console.warn("Verification email skip:", err));
         
         toast({ 
             title: 'Account Initialized', 
             description: 'Identity nodes synchronized. Please verify your email.' 
         });
+        
         router.push('/verify-email');
       }
     } catch (error: any) {
@@ -185,7 +193,7 @@ export default function SignupPage() {
         title: 'Signup Failed',
         description: error.message || 'The network rejected the registration request.',
       });
-    } finally {
+      // Ensure loading is false so the form can be corrected
       setLoading(false);
     }
   };
