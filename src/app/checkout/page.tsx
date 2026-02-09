@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -8,6 +7,7 @@ import { useUser, useDoc, useFirestore, useMemoFirebase, useFirebaseApp } from '
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
 import { 
     ArrowLeft, 
     Wallet, 
@@ -140,7 +140,7 @@ export function CheckoutFlow() {
               setPaymentMethod('momo');
           }
       }
-  }, [hasBalance, isWalletLoading]);
+  }, [hasBalance, isWalletLoading, walletData]);
 
   const handleApplyPromo = async () => {
     if (!promoCode || !firestore || !user) return;
@@ -432,12 +432,12 @@ export function CheckoutFlow() {
                                 <Label className={cn("flex items-center gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-all", momoService === 'MTN' ? "border-primary bg-primary/5" : "border-border/50 bg-secondary/30 opacity-60")}>
                                     <input type="radio" className="sr-only" checked={momoService === 'MTN'} onChange={() => setMomoService('MTN')} />
                                     <Image src="/logos/mtn.svg" alt="MTN" width={24} height={24} />
-                                    <span className="font-black text-[10px] uppercase tracking-widest">MTN</span>
+                                    <span className="font-black text-xs uppercase tracking-widest">MTN</span>
                                 </Label>
                                 <Label className={cn("flex items-center gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-all", momoService === 'ORANGE' ? "border-primary bg-primary/5" : "border-border/50 bg-secondary/30 opacity-60")}>
                                     <input type="radio" className="sr-only" checked={momoService === 'ORANGE'} onChange={() => setMomoService('ORANGE')} />
                                     <Image src="/logos/orange.svg" alt="Orange" width={24} height={24} />
-                                    <span className="font-black text-[10px] uppercase tracking-widest">Orange</span>
+                                    <span className="font-black text-xs uppercase tracking-widest">Orange</span>
                                 </Label>
                             </div>
                             <div className="space-y-2">
@@ -474,7 +474,7 @@ export function CheckoutFlow() {
                             </div>
                         )}
                         <div className="h-px bg-border/50 my-4 border-dashed"></div>
-                        <div className="flex justify-between items-end">
+                        <div className="flex justify-between items-end px-1">
                             <span className="text-xs font-black uppercase tracking-[0.2em] text-primary">Total Settlement</span>
                             <span className="text-3xl font-black text-primary tracking-tighter text-right leading-none">₣{totalAmount.toLocaleString()}</span>
                         </div>
