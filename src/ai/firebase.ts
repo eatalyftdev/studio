@@ -1,79 +1,72 @@
 /**
  * @fileOverview A centralized utility for initializing and accessing the Firebase Admin SDK.
- * Optimized for production with explicit environment binding and hardened credential handling.
+ * Hardened for production with automatic project ID discovery from credentials.
  */
 
 import * as admin from 'firebase-admin';
 
-let app: admin.app.App;
-
-// Explicit project ID for hard binding
-const PRODUCTION_PROJECT_ID = "studio-5970129460-290fb";
-
-if (!admin.apps.length) {
-  try {
-    let credential;
-    let serviceAccountData;
-
-    // 1. PRIMARY: Load from environment variables (Production standard)
-    const fullJson = process.env.FIREBASE_SERVICE_ACCOUNT || process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
-    
-    if (fullJson) {
-      try {
-        serviceAccountData = JSON.parse(fullJson);
-        if (serviceAccountData.private_key) {
-            serviceAccountData.private_key = serviceAccountData.private_key.replace(/\\n/g, '\n');
-        }
-        credential = admin.credential.cert(serviceAccountData);
-        console.log('Firebase Admin SDK: Initialized via Environment JSON.');
-      } catch (parseError) {
-        // Fallback: If it's a raw PEM string
-        if (fullJson.includes("BEGIN PRIVATE KEY")) {
-            console.log('Firebase Admin SDK: Initialized via Raw PEM string.');
-            serviceAccountData = {
-                projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || PRODUCTION_PROJECT_ID,
-                clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-                privateKey: fullJson.replace(/\\n/g, '\n'),
-            };
-            credential = admin.credential.cert(serviceAccountData);
-        }
-      }
-    }
-
-    // 2. SECONDARY: Local manifest node (Development fallback)
-    if (!credential) {
-      try {
-        serviceAccountData = require('@/locales/studio-5970129460-290fb-firebase-adminsdk-fbsvc-39faa7e215.json');
-        if (serviceAccountData.private_key) {
-            serviceAccountData.private_key = serviceAccountData.private_key.replace(/\\n/g, '\n');
-        }
-        credential = admin.credential.cert(serviceAccountData);
-        console.log('Firebase Admin SDK: Initialized via local manifest.');
-      } catch (fileError) {
-        // Silently fail to let app use local emulators or throw later
-      }
-    }
-
-    if (credential) {
-        app = admin.initializeApp({
-          credential,
-          projectId: serviceAccountData?.project_id || serviceAccountData?.projectId || PRODUCTION_PROJECT_ID,
-          databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL || `https://${PRODUCTION_PROJECT_ID}-default-rtdb.firebaseio.com`
-        });
-        console.log('Firebase Admin SDK: Authorized successfully.');
-    } else {
-        throw new Error("ADMIN_AUTH_FAILED: No valid service account credentials found in environment or local storage.");
-    }
-    
-  } catch (error: any) {
-    if (!/already exists/i.test(error.message)) {
-      console.error("Critical Admin SDK initialization error:", error);
-    }
-    app = admin.app();
+function initializeAdmin(): admin.app.App {
+  // If an app is already initialized, reuse it to prevent "already exists" errors.
+  if (admin.apps.length > 0) {
+    return admin.apps[0]!;
   }
-} else {
-  app = admin.app();
+
+  const saEnv = process.env.FIREBASE_SERVICE_ACCOUNT || process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+  
+  if (saEnv) {
+    try {
+      // 1. PRIMARY: JSON string handling
+      const sa = JSON.parse(saEnv);
+      if (sa.private_key) {
+        sa.private_key = sa.private_key.replace(/\\n/g, '\n');
+      }
+      
+      // We do not explicitly pass projectId here to allow the SDK 
+      // to use the project_id defined inside the credential JSON.
+      return admin.initializeApp({
+        credential: admin.credential.cert(sa),
+        databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL || `https://${sa.project_id || sa.projectId}-default-rtdb.firebaseio.com`
+      });
+    } catch (parseError) {
+      // 2. SECONDARY: Raw PEM handling
+      if (saEnv.includes("BEGIN PRIVATE KEY")) {
+        return admin.initializeApp({
+          credential: admin.credential.cert({
+            projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+            clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+            privateKey: saEnv.replace(/\\n/g, '\n'),
+          }),
+          databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL
+        });
+      }
+    }
+  }
+
+  // 3. TERTIARY: Development Fallback (Studio Local Manifest)
+  try {
+    // Attempt to load from the localized studio manifest
+    const sa = require('@/locales/studio-5970129460-290fb-firebase-adminsdk-fbsvc-39faa7e215.json');
+    if (sa.private_key) {
+        sa.private_key = sa.private_key.replace(/\\n/g, '\n');
+    }
+    return admin.initializeApp({
+      credential: admin.credential.cert(sa),
+      databaseURL: `https://${sa.project_id}-default-rtdb.firebaseio.com`
+    });
+  } catch (err) {
+    // 4. FINAL FALLBACK: Application Default Credentials (ADC)
+    try {
+        return admin.initializeApp();
+    } catch (finalError) {
+        // If everything fails, return the first app or throw
+        if (admin.apps.length > 0) return admin.apps[0]!;
+        throw finalError;
+    }
+  }
 }
+
+// Global initialization instance
+const app = initializeAdmin();
 
 export function getDb(): admin.firestore.Firestore {
   return admin.firestore(app);

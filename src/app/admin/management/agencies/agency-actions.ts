@@ -8,12 +8,13 @@ import { getAuth, getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
 export async function createAgencyAction(data: any) {
+  // Obtain privileged SDK services
   const auth = getAuth();
   const db = getDb();
 
   try {
     // 1. Create Auth User in Firebase Auth
-    // Allows admins to onboard agencies without session conflicts.
+    // This allows admins to onboard agencies without interfering with their own session.
     const userRecord = await auth.createUser({
       email: data.email,
       password: data.password,
@@ -56,7 +57,7 @@ export async function createAgencyAction(data: any) {
       country: data.country,
       operatingCities: data.operatingCities || [],
       fleet: data.fleet || { bus75: 0, bus65: 0, bus50: 0, bus30: 0, bus18: 0 },
-      isVerified: true, // Admin created agencies are verified by default
+      isVerified: true, // Admin created agencies are pre-verified
       status: 'active',
       createdAt: Timestamp.now(),
     });
@@ -75,11 +76,12 @@ export async function createAgencyAction(data: any) {
       updatedAt: Timestamp.now(),
     });
 
+    // Commit all initialization nodes atomically
     await batch.commit();
 
     return { success: true, uid };
   } catch (error: any) {
-    console.error("Admin: Agency creation protocol failed:", error.message);
+    console.error("Admin Protocol Error: Agency creation sequence failed:", error.message);
     return { success: false, error: error.message };
   }
 }
