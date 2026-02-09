@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useFirebaseApp } from '@/firebase';
@@ -409,5 +408,3 @@ export default function CheckoutPage() {
         </Suspense>
     )
 }
-
-    
