@@ -1,12 +1,13 @@
 /**
  * @fileOverview A centralized utility for initializing and accessing the Firebase Admin SDK.
- * This ensures that the SDK is initialized only once and handles PEM key formatting issues
- * common in serverless environments like Vercel.
+ * Optimized for production with explicit project binding and hardened credential handling.
  */
 
 import * as admin from 'firebase-admin';
 
 let app: admin.app.App;
+
+const PRODUCTION_PROJECT_ID = "studio-5970129460-290fb";
 
 if (!admin.apps.length) {
   try {
@@ -28,7 +29,7 @@ if (!admin.apps.length) {
         if (fullJson.includes("BEGIN PRIVATE KEY")) {
             console.log('Firebase Admin SDK: Initializing via Raw PEM string.');
             serviceAccountData = {
-                projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "studio-5970129460-290fb",
+                projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || PRODUCTION_PROJECT_ID,
                 clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
                 privateKey: fullJson.replace(/\\n/g, '\n'),
             };
@@ -54,9 +55,9 @@ if (!admin.apps.length) {
     if (credential) {
         app = admin.initializeApp({
           credential,
-          // Hardening: Explicitly bind the project ID from the credential node
-          projectId: serviceAccountData?.project_id || serviceAccountData?.projectId || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-          databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL || `https://${serviceAccountData?.project_id || "studio-5970129460-290fb"}-default-rtdb.firebaseio.com`
+          // Hardening: Explicitly bind the production project ID
+          projectId: serviceAccountData?.project_id || serviceAccountData?.projectId || PRODUCTION_PROJECT_ID,
+          databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL || `https://${PRODUCTION_PROJECT_ID}-default-rtdb.firebaseio.com`
         });
         console.log('Firebase Admin SDK initialized successfully.');
     } else {

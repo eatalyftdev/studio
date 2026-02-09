@@ -1,107 +1,35 @@
 'use server';
 /**
  * MeSomb Production Payment Flow & Wallet Settlement:
- * - processPayment: Initiates a real-time USSD push via MeSomb API.
- * - settleMissionWithWallet: Deducts wallet balance and activates mission using Admin SDK.
+ * Optimized to proxy secure operations via API routes or Admin SDK directly.
  */
 
 import { getDb, getRtdb } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 
-export async function processPayment({
-  userId,
-  payer,
-  amount,
-  service,
-  serviceType = 'Wallet Top-Up',
-  details,
-  metadata = {},
-}: {
+/**
+ * Initiates a real-time USSD push via the secure /api/payments node.
+ * This function acts as a server-side bridge for client components.
+ */
+export async function processPayment(payload: {
   userId: string;
   payer: string;
   amount: number;
   service: 'MTN' | 'ORANGE';
   serviceType?: string;
   details?: string;
-  metadata?: {
-      rideId?: string;
-      parcelId?: string;
-      orderId?: string;
-      tripId?: string;
-      seats?: string[];
-      promoId?: string;
-      discount?: number;
-  };
+  metadata?: any;
 }) {
-  const db = getDb();
-  
-  // 1. Fetch MeSomb Credentials via high-fidelity path
-  const settingsRef = db.doc('system/settings/payments/mesomb');
-  const settingsSnap = await settingsRef.get();
-  const config = settingsSnap.data();
-
-  if (!config || !config.applicationKey || !config.accessKey) {
-      console.error("MeSomb: Payment gateway node not found or uninitialized.");
-      return { success: false, error: "Payment gateway not configured." };
-  }
-
-  const transactionRef = db.collection('transactions').doc();
-  const txId = transactionRef.id;
-  const nonce = `EATA_${txId}`;
-
   try {
-    const response = await fetch('https://mesomb.com/api/v1.1/payment/collect/', {
+    const baseUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:9002';
+    const response = await fetch(`${baseUrl}/api/payments`, {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-MeSomb-Application': config.applicationKey,
-            'X-MeSomb-Merchant': config.accessKey,
-            'Authorization': `Token ${config.secretKey}` 
-        },
-        body: JSON.stringify({
-            amount: amount,
-            service: service,
-            payer: payer,
-            country: 'CM',
-            currency: 'XAF',
-            nonce: nonce,
-            reference: `EataPay_${txId.substring(0, 5)}`
-        })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
     });
-
-    const result = await response.json();
-
-    if (response.status !== 200) {
-        throw new Error(result.detail || result.message || "Gateway rejected the request.");
-    }
-
-    // Record Pending Transaction
-    await transactionRef.set({
-        id: txId,
-        userId: userId,
-        amount: amount,
-        type: 'payment',
-        status: 'pending',
-        method: 'momo',
-        service: service,
-        serviceType: serviceType,
-        details: details || `${serviceType} via ${service}`,
-        transactionDate: Timestamp.now(),
-        // Embed mission IDs for the webhook
-        rideId: metadata.rideId || null,
-        parcelId: metadata.parcelId || null,
-        orderId: metadata.orderId || null,
-        tripId: metadata.tripId || null,
-        seats: metadata.seats || null,
-        promoId: metadata.promoId || null,
-        discount: metadata.discount || 0,
-        metadata: { payer, nonce }
-    });
-
-    return { success: true, transactionId: txId };
-
+    return await response.json();
   } catch (error: any) {
-    console.error("MeSomb Error:", error.message);
+    console.error("Payment Proxy Error:", error.message);
     return { success: false, error: error.message };
   }
 }
@@ -183,7 +111,6 @@ export async function settleMissionWithWallet({
                     paymentMethod: 'wallet',
                     publicToDrivers: true 
                 });
-                // Broadcast to RTDB for immediate driver awareness
                 const rideSnap = await t.get(rideRef);
                 await rtdb.ref(`pending_rides/${missionId}`).set({ ...rideSnap.data(), status: 'searching' });
             } else if (serviceType === 'Parcel') {
@@ -194,14 +121,12 @@ export async function settleMissionWithWallet({
                     paymentMethod: 'wallet',
                     publicToAgents: true 
                 });
-                // Broadcast to RTDB for immediate agent awareness
                 const parcelSnap = await t.get(parcelRef);
                 await rtdb.ref(`pending_parcels/${missionId}`).set({ ...parcelSnap.data(), status: 'requested' });
             } else if (serviceType === 'Bus') {
                 const bookingRef = db.collection('bus').doc(missionId);
                 t.update(bookingRef, { status: 'confirmed' });
                 
-                // Update trip occupancy
                 if (metadata.tripId && metadata.seats) {
                     const tripRef = db.collection('trips').doc(metadata.tripId);
                     t.update(tripRef, {
@@ -222,7 +147,6 @@ export async function settleMissionWithWallet({
                     paymentMethod: 'wallet',
                     paymentStatus: 'paid'
                 });
-                // Broadcast to RTDB for immediate vendor awareness
                 await rtdb.ref(`pending_orders/${metadata.vendorId}/${missionId}`).set({
                     id: missionId,
                     totalAmount: amount,
