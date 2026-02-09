@@ -72,6 +72,10 @@ service cloud.firestore {
     match /system/settings/tax/config {
       allow read: if true;
     }
+    
+    match /system/settings/payments/mesomb {
+      allow read: if isAdmin();
+    }
 
     // Discovery Registries (Public for homepage and SEO)
     match /testimonials/{testimonialId} {
@@ -235,7 +239,8 @@ service cloud.firestore {
     }
 
     match /promo_usage/{usageId} {
-      allow read, write: if isSignedIn() && (request.resource.data.userId == uid() || resource.data.userId == uid() || isAdmin());
+      allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
+      allow write: if isSignedIn() && (request.resource.data.userId == uid() || resource.data.userId == uid() || isAdmin());
     }
 
     /* =====================================================
