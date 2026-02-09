@@ -125,13 +125,80 @@
       "description": "Global parameters for the loyalty rewards system.",
       "type": "object",
       "properties": {
-        "accrualRate": { "type": "number", "description": "Stars earned per 1 currency unit." },
-        "redemptionRate": { "type": "number", "description": "Stars required for 1 currency unit." },
-        "minRedemption": { "type": "number", "description": "Minimum stars required to redeem." },
-        "pointsName": { "type": "string", "description": "Name of the points (e.g., Stars)." },
+        "accrualRate": { "type": "number" },
+        "redemptionRate": { "type": "number" },
+        "minRedemption": { "type": "number" },
+        "pointsName": { "type": "string" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["accrualRate", "redemptionRate", "minRedemption", "pointsName"]
+    },
+    "RideConfig": {
+      "title": "Ride Config",
+      "description": "Global parameters for mobility fare calculations.",
+      "type": "object",
+      "properties": {
+        "tiers": { "type": "array", "items": { "type": "object" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tiers"]
+    },
+    "ParcelConfig": {
+      "title": "Parcel Config",
+      "description": "Global parameters for logistics fare calculations.",
+      "type": "object",
+      "properties": {
+        "perKmCost": { "type": "number" },
+        "weightTiers": { "type": "array", "items": { "type": "object" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["perKmCost", "weightTiers"]
+    },
+    "PaymentConfig": {
+      "title": "Payment Config",
+      "description": "Configuration for financial gateways.",
+      "type": "object",
+      "properties": {
+        "applicationKey": { "type": "string" },
+        "accessKey": { "type": "string" },
+        "secretKey": { "type": "string" },
+        "mode": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "SEOConfig": {
+      "title": "SEO Config",
+      "description": "Global metadata and search parameters.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "keywords": { "type": "string" },
+        "ogImage": { "type": "string" },
+        "twitterHandle": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "MaintenanceConfig": {
+      "title": "Maintenance Config",
+      "description": "System availability state.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "message": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "FrontendConfig": {
+      "title": "Frontend Config",
+      "description": "UI and branding parameters.",
+      "type": "object",
+      "properties": {
+        "appName": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "supportEmail": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
     }
   },
   "auth": {
@@ -165,6 +232,30 @@
     "/system/settings/loyalty/config": {
       "schema": { "$ref": "#/entities/LoyaltyConfig" },
       "description": "Global parameters for the Star Rewards engine."
+    },
+    "/system/settings/rides/config": {
+      "schema": { "$ref": "#/entities/RideConfig" },
+      "description": "Mobility fare parameters."
+    },
+    "/system/settings/parcels/config": {
+      "schema": { "$ref": "#/entities/ParcelConfig" },
+      "description": "Logistics fare parameters."
+    },
+    "/system/settings/payments/mesomb": {
+      "schema": { "$ref": "#/entities/PaymentConfig" },
+      "description": "Financial gateway parameters."
+    },
+    "/system/settings/seo/config": {
+      "schema": { "$ref": "#/entities/SEOConfig" },
+      "description": "Global metadata parameters."
+    },
+    "/system/settings/maintenance/main": {
+      "schema": { "$ref": "#/entities/MaintenanceConfig" },
+      "description": "Platform availability state."
+    },
+    "/system/settings/frontend/config": {
+      "schema": { "$ref": "#/entities/FrontendConfig" },
+      "description": "Branding and UI parameters."
     }
   }
 }

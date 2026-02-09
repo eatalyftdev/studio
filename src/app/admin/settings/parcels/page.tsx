@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -11,7 +12,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDes
 import { Trash, Save, Settings2, Weight, Zap } from 'lucide-react';
 import React from 'react';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, serverTimestamp } from 'firebase/firestore';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 
 const weightTierSchema = z.object({
@@ -56,23 +58,16 @@ export default function ParcelSettingsPage() {
 
   const onSubmit = async (data: ParcelSettingsFormValue) => {
     if (!settingsRef) return;
-    try {
-        await setDoc(settingsRef, {
-            ...data,
-            updatedAt: serverTimestamp(),
-        }, { merge: true });
+    
+    setDocumentNonBlocking(settingsRef, {
+        ...data,
+        updatedAt: serverTimestamp(),
+    }, { merge: true });
 
-        toast({ 
-            title: "Logistics Config Updated", 
-            description: "New parcel fare parameters have been deployed to the ecosystem." 
-        });
-    } catch (error: any) {
-        toast({
-            variant: 'destructive',
-            title: "Update Failed",
-            description: error.message
-        });
-    }
+    toast({ 
+        title: "Logistics Config Updated", 
+        description: "New parcel fare parameters have been synchronized with the platform core." 
+    });
   };
 
   if (isLoading) return <LoadingSpinner />;
