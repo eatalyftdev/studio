@@ -58,6 +58,7 @@ service cloud.firestore {
     }
 
     match /system/settings/loyalty/config {
+      allow get: if true;
       allow read: if isSignedIn();
     }
 
@@ -80,7 +81,7 @@ service cloud.firestore {
 
     match /promo_codes/{promoId} {
       allow read: if true;
-      // Use direct field comparison for increment transforms to avoid diff() failures
+      // Transform-safe update for usedCount increments
       allow update: if isSignedIn() && request.resource.data.usedCount == resource.data.usedCount + 1;
     }
 
@@ -105,7 +106,6 @@ service cloud.firestore {
     match /support_tickets/{ticketId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      // List rules don't support 'resource.data' checks. Rely on query filtering.
       allow list: if isSignedIn(); 
       allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       
@@ -164,7 +164,7 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
         isAdmin() ||
-        // User keys check is safer than diff() for field transforms like arrayUnion/increment
+        // Use key verification to safely handle arrayUnion and increment transforms
         request.resource.data.keys().hasOnly(resource.data.keys().concat(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
       );
     }
@@ -207,9 +207,9 @@ service cloud.firestore {
     }
     
     match /transactions/{transactionId} {
-        // Tightened rules to prevent race conditions and ensure ownership
-        allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
         allow create: if isSignedIn() && request.resource.data.userId == uid();
+        // Safe read allows the checkout listener to sync with the payment node
+        allow read: if isSignedIn() && (resource == null || resource.data.userId == uid() || isAdmin());
         allow update: if isSignedIn() && resource.data.userId == uid();
     }
 
