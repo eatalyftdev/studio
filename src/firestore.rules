@@ -4,7 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /* =====================================================
-       🔧 SECURITY PROTOCOL v2.6.0 - HARDENED PRODUCTION
+       🔧 SECURITY PROTOCOL v2.7.0 - HARDENED PRODUCTION
     ===================================================== */
 
     function isSignedIn() {
@@ -51,6 +51,7 @@ service cloud.firestore {
     match /faqs/{id} { allow read, list: if true; }
     match /vendors/{id} { allow read, list: if true; }
     match /menu/{id} { allow read, list: if true; }
+    match /promo_codes/{id} { allow read, list: if true; }
 
     // System Parameters (Public non-sensitive config)
     match /system/settings/loyalty/config { allow read: if true; }
@@ -133,7 +134,7 @@ service cloud.firestore {
     match /admins/{adminId} { allow read, write: if isAdmin(); }
 
     match /chats/{chatId} {
-      allow read, write: if isSignedIn() && (uid() in resource.data.participants.keys() || isAdmin());
+      allow read, write: if isSignedIn() && (uid() in request.resource.data.participants.keys() || isAdmin());
       match /messages/{messageId} { allow read, write: if isSignedIn(); }
     }
 
