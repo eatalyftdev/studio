@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * MeSomb Production Payment Flow & Wallet Settlement:
@@ -34,11 +33,13 @@ export async function processPayment({
 }) {
   const db = getDb();
   
-  // 1. Fetch MeSomb Credentials
-  const settingsSnap = await db.collection('system/settings/payments').doc('mesomb').get();
+  // 1. Fetch MeSomb Credentials via high-fidelity path
+  const settingsRef = db.doc('system/settings/payments/mesomb');
+  const settingsSnap = await settingsRef.get();
   const config = settingsSnap.data();
 
   if (!config || !config.applicationKey || !config.accessKey) {
+      console.error("MeSomb: Payment gateway node not found or uninitialized.");
       return { success: false, error: "Payment gateway not configured." };
   }
 
@@ -127,7 +128,7 @@ export async function settleMissionWithWallet({
             const userRef = db.collection('users').doc(userId);
             const walletSnap = await t.get(walletRef);
 
-            if (!walletSnap.exists || walletSnap.data()?.balance < amount) {
+            if (!walletSnap.exists || (walletSnap.data()?.balance || 0) < amount) {
                 throw new Error("Insufficient wallet balance.");
             }
 
@@ -157,17 +158,16 @@ export async function settleMissionWithWallet({
             if (serviceType === 'Ride') {
                 const rideRef = db.collection('rides').doc(missionId);
                 t.update(rideRef, { status: 'searching', paymentStatus: 'paid', publicToDrivers: true });
-                // Broadcast to RTDB
-                const rideData = (await rideRef.get()).data();
-                await rtdb.ref(`pending_rides/${missionId}`).set({ ...rideData, status: 'searching' });
+                // Broadcast to RTDB for immediate driver awareness
+                const rideSnap = await t.get(rideRef);
+                await rtdb.ref(`pending_rides/${missionId}`).set({ ...rideSnap.data(), status: 'searching' });
             } else if (serviceType === 'Parcel') {
                 const parcelRef = db.collection('parcels').doc(missionId);
                 t.update(parcelRef, { status: 'requested', paymentStatus: 'paid', publicToAgents: true });
-                // Broadcast to RTDB
-                const parcelData = (await parcelRef.get()).data();
-                await rtdb.ref(`pending_parcels/${missionId}`).set({ ...parcelData, status: 'requested' });
+                // Broadcast to RTDB for immediate agent awareness
+                const parcelSnap = await t.get(parcelRef);
+                await rtdb.ref(`pending_parcels/${missionId}`).set({ ...parcelSnap.data(), status: 'requested' });
             } else if (serviceType === 'Bus') {
-                // Bus bookings are already in 'booked' status but need confirming
                 const bookingRef = db.collection('bus').doc(missionId);
                 t.update(bookingRef, { status: 'confirmed' });
             } else if (serviceType === 'Food') {

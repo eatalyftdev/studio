@@ -4,7 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /* =====================================================
-       🔧 SECURITY PROTOCOL v2.4.0 - HIERARCHY-REFINED
+       🔧 SECURITY PROTOCOL v2.5.0 - UNIVERSAL AUTHORIZATION
     ===================================================== */
 
     // --- CORE HELPERS ---
@@ -34,17 +34,13 @@ service cloud.firestore {
     }
 
     // --- ROLE CHECKERS ---
-    function isDriver() {
-      return isSignedIn() && (getUserData().get('role', '') == 'driver' || exists(/databases/$(database)/documents/drivers/$(request.auth.uid)));
+    function hasRole(role) {
+      return isSignedIn() && (getUserData().get('role', '') == role);
     }
 
-    function isAgent() {
-      return isSignedIn() && (getUserData().get('role', '') == 'agent' || exists(/databases/$(database)/documents/agents/$(request.auth.uid)));
-    }
-
-    function isVendor() {
-      return isSignedIn() && (getUserData().get('role', '') == 'vendor' || exists(/databases/$(database)/documents/vendors/$(request.auth.uid)));
-    }
+    function isDriver() { return hasRole('driver') || exists(/databases/$(database)/documents/drivers/$(request.auth.uid)); }
+    function isAgent() { return hasRole('agent') || exists(/databases/$(database)/documents/agents/$(request.auth.uid)); }
+    function isVendor() { return hasRole('vendor') || exists(/databases/$(database)/documents/vendors/$(request.auth.uid)); }
 
     function isAgencyStaff(agencyId) {
       let user = getUserData();
@@ -66,24 +62,24 @@ service cloud.firestore {
        🌍 1. PUBLIC DISCOVERY & SYSTEM CONFIG
     ===================================================== */
     
-    // Discovery Registries (Public List/Get for UX)
-    match /trips/{tripId} { allow read: if true; }
-    match /testimonials/{id} { allow read: if true; }
+    // Discovery Nodes (Publicly viewable by all ecosystem participants)
+    match /trips/{id} { allow read: if true; }
     match /travel_deals/{id} { allow read: if true; }
+    match /testimonials/{id} { allow read: if true; }
     match /partners/{id} { allow read: if true; }
     match /faqs/{id} { allow read: if true; }
     match /promo_codes/{id} { allow read: if true; }
     match /vendors/{id} { allow read: if true; }
     match /menu/{id} { allow read: if true; }
 
-    // System Parameters (Public read for frontend logic)
+    // System Parameters (Read required for checkout logic)
     match /system/settings/{allPaths=**} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
     /* =====================================================
-       👤 2. USER IDENTITY & WALLET
+       👤 2. IDENTITY & FINANCIAL LEDGERS
     ===================================================== */
 
     match /users/{userId} {
@@ -92,7 +88,7 @@ service cloud.firestore {
       allow create: if isSignedIn() && request.auth.uid == userId;
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'managedAgencyId']));
       
-      // Explicit User Subcollection Authorization
+      // Personal Subcollection Authorization (Implicit path-based ownership)
       match /transactions/{id} { allow read, list: if isOwner(userId) || isAdmin(); }
       match /rides/{id} { allow read, list: if isOwner(userId) || isAdmin(); }
       match /parcels/{id} { allow read, list: if isOwner(userId) || isAdmin(); }
@@ -101,15 +97,20 @@ service cloud.firestore {
     
     match /wallets/{walletId} {
       allow read: if isOwner(walletId) || isAdmin();
-      allow write: if isAdmin(); // Settlements handled by Admin SDK
+      allow write: if isAdmin(); // Financial settlements via Admin SDK
     }
 
     /* =====================================================
-       💼 3. MISSIONS & LOGISTICS (Unified Node Support)
+       💼 3. MISSIONS & LOGISTICS (Multi-Role Participation)
     ===================================================== */
 
-    // Top-level collection matchers (Used by global dashboards and public tracking)
-    
+    // Direct Mobile Money Handshake (Permits listener wait)
+    match /transactions/{transactionId} {
+        allow get: if (resource == null && isSignedIn()) || (resource.data.userId == uid()) || isAdmin();
+        allow list: if isSignedIn() && (isAdmin() || resource.data.userId == uid());
+        allow write: if isAdmin();
+    }
+
     match /rides/{rideId} {
       allow read: if isSignedIn() && (resource.data.userId == uid() || resource.data.driverId == uid() || isAdmin());
       allow create: if isSignedIn() && request.resource.data.userId == uid();
@@ -128,65 +129,30 @@ service cloud.firestore {
       allow update: if isSignedIn() && (resource.data.userId == uid() || resource.data.vendorId == uid() || resource.data.agentId == uid() || isAdmin());
     }
 
-    match /transactions/{transactionId} {
-        // Handshake Protocol: Allow get if node is being initialized by gateway
-        allow get: if (resource == null && isSignedIn()) || (resource.data.userId == uid()) || isAdmin();
-        allow list: if isSignedIn() && (isAdmin() || resource.data.userId == uid());
-        allow write: if isAdmin();
-    }
-
     match /bus/{bookingId} {
       allow read: if isSignedIn() && (resource.data.userId == uid() || isAgencyStaff(resource.data.agencyId) || isAdmin());
       allow create: if isSignedIn() && request.resource.data.userId == uid();
     }
 
     /* =====================================================
-       💬 4. COMMUNICATION & FEEDBACK
+       🏗️ 4. PARTNER NODES & COMMUNICATIONS
     ==================================================== */
+
+    match /drivers/{driverId} { allow read: if true; allow write: if isOwner(driverId) || isAdmin(); }
+    match /agents/{agentId} { allow read: if true; allow write: if isOwner(agentId) || isAdmin(); }
+    match /vendors/{vendorId} { allow read: if true; allow write: if isOwner(vendorId) || isAdmin(); }
+    match /group/{agencyId} { allow read: if true; allow write: if isAgencyStaff(agencyId) || isAdmin(); }
+    match /admins/{adminId} { allow read, write: if isAdmin(); }
 
     match /chats/{chatId} {
       allow read, write: if isSignedIn() && (uid() in resource.data.participants.keys() || isAdmin());
-      
-      match /messages/{messageId} {
-        allow read, write: if isSignedIn();
-      }
+      match /messages/{messageId} { allow read, write: if isSignedIn(); }
     }
 
     match /support_tickets/{ticketId} {
       allow create: if isSignedIn() && request.resource.data.userId == uid();
       allow read, update: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
-      
-      match /replies/{replyId} {
-        allow read, create: if isSignedIn();
-      }
-    }
-
-    match /reviews/{reviewId} {
-      allow read: if true;
-      allow create: if isSignedIn() && request.resource.data.userId == uid();
-    }
-
-    /* =====================================================
-       🏗️ 5. PARTNER NODES
-    ==================================================== */
-
-    match /drivers/{driverId} {
-      allow read: if true;
-      allow write: if isOwner(driverId) || isAdmin();
-    }
-    
-    match /agents/{agentId} {
-      allow read: if true;
-      allow write: if isOwner(agentId) || isAdmin();
-    }
-    
-    match /agencies/{agencyId} {
-      allow read: if true;
-      allow write: if isAgencyStaff(agencyId) || isAdmin();
-    }
-
-    match /admins/{adminId} {
-      allow read, write: if isAdmin();
+      match /replies/{replyId} { allow read, create: if isSignedIn(); }
     }
   }
 }
