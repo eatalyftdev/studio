@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification } from 'firebase/auth';
-import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { doc, writeBatch, serverTimestamp, getDoc } from 'firebase/firestore';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { AuthForm } from '@/components/auth-form';
@@ -42,6 +42,7 @@ export default function SignupPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -65,6 +66,63 @@ export default function SignupPage() {
     }
   }, [currentUser, isUserLoading, router]);
 
+  const handleGoogleSignIn = async () => {
+    if (!auth || !firestore) return;
+    setGoogleLoading(true);
+    try {
+      const provider = new GoogleAuthProvider();
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+
+      const userDocRef = doc(firestore, 'users', user.uid);
+      const userDocSnap = await getDoc(userDocRef);
+
+      if (!userDocSnap.exists()) {
+        const batch = writeBatch(firestore);
+        
+        const [firstName = 'Google', ...lastNameParts] = (user.displayName || '').split(' ');
+        const lastName = lastNameParts.join(' ') || 'User';
+
+        batch.set(userDocRef, {
+          id: user.uid,
+          uid: user.uid,
+          role: "user",
+          firstName,
+          lastName,
+          email: user.email,
+          phoneNumber: user.phoneNumber || '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+
+        const walletRef = doc(firestore, 'wallets', user.uid);
+        batch.set(walletRef, {
+            id: user.uid,
+            uid: user.uid,
+            role: "user",
+            balance: 0,
+            points: 0,
+            currency: "XAF",
+            status: "active",
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+        });
+
+        await batch.commit();
+      }
+
+      router.replace('/dashboard');
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Google Sign-In Failed',
+        description: error.message,
+      });
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
     if (!auth || !firestore) {
@@ -74,19 +132,16 @@ export default function SignupPage() {
     }
 
     try {
-      // 1. Initialize Auth Account
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
 
       if (user) {
-        // 2. Synchronize Display Name
         await updateProfile(user, {
           displayName: `${data.firstName} ${data.lastName}`,
         });
 
         const batch = writeBatch(firestore);
         
-        // 3. Central User Identity Node
         const userRef = doc(firestore, 'users', user.uid);
         batch.set(userRef, {
           id: user.uid,
@@ -100,7 +155,6 @@ export default function SignupPage() {
           updatedAt: serverTimestamp(),
         });
 
-        // 4. EataPay Settlement Wallet Node
         const walletRef = doc(firestore, 'wallets', user.uid);
         batch.set(walletRef, {
             id: user.uid,
@@ -116,7 +170,6 @@ export default function SignupPage() {
         
         await batch.commit();
         
-        // 5. Dispatch Verification Logic
         await sendEmailVerification(user).catch(err => console.warn("Verification email skip:", err));
         
         toast({ 
@@ -261,8 +314,8 @@ export default function SignupPage() {
       activeTab="signup"
       formFields={signupFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
+      googleLoading={googleLoading}
+      handleGoogleSignIn={handleGoogleSignIn}
       title="Join Horizon"
       subtitle="Register your unique node in the smart ecosystem."
     />

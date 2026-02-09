@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { signInWithEmailAndPassword, User } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { signInWithEmailAndPassword, User, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { doc, getDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { AuthForm } from '@/components/auth-form';
@@ -31,8 +31,6 @@ export default function LoginPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [appleLoading, setAppleLoading] = useState(false);
-  const [facebookLoading, setFacebookLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const { user: currentUser, isUserLoading } = useUser();
@@ -49,7 +47,6 @@ export default function LoginPage() {
     if (!firestore) return;
 
     try {
-        // Fetch the unified user document to determine the role
         const userDocRef = doc(firestore, 'users', user.uid);
         const userDocSnap = await getDoc(userDocRef);
 
@@ -57,9 +54,6 @@ export default function LoginPage() {
             const userData = userDocSnap.data();
             const role = userData.role || 'user';
 
-            console.log(`Login Success: Identified role [${role}] for user ${user.uid}`);
-
-            // Direct mapping of role to dashboard path
             switch (role) {
                 case 'admin':
                     router.replace('/admin/dashboard');
@@ -78,7 +72,6 @@ export default function LoginPage() {
                     router.replace('/agency/dashboard');
                     break;
                 default:
-                    // Check for email verification for standard users (passwords only)
                     if (!user.emailVerified && user.providerData.some(p => p.providerId === 'password')) {
                         router.replace('/verify-email');
                     } else {
@@ -86,12 +79,70 @@ export default function LoginPage() {
                     }
             }
         } else {
-            // Fallback for missing user document (sync might be delayed)
             router.replace('/dashboard');
         }
     } catch (error: any) {
         console.error("Redirection logic failed:", error);
         router.replace('/dashboard');
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (!auth || !firestore) return;
+    setGoogleLoading(true);
+    try {
+      const provider = new GoogleAuthProvider();
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+
+      // Check if profile exists
+      const userDocRef = doc(firestore, 'users', user.uid);
+      const userDocSnap = await getDoc(userDocRef);
+
+      if (!userDocSnap.exists()) {
+        // Initialize Identity & Wallet for first-time social login
+        const batch = writeBatch(firestore);
+        
+        const [firstName = 'Google', ...lastNameParts] = (user.displayName || '').split(' ');
+        const lastName = lastNameParts.join(' ') || 'User';
+
+        batch.set(userDocRef, {
+          id: user.uid,
+          uid: user.uid,
+          role: "user",
+          firstName,
+          lastName,
+          email: user.email,
+          phoneNumber: user.phoneNumber || '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+
+        const walletRef = doc(firestore, 'wallets', user.uid);
+        batch.set(walletRef, {
+            id: user.uid,
+            uid: user.uid,
+            role: "user",
+            balance: 0,
+            points: 0,
+            currency: "XAF",
+            status: "active",
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+        });
+
+        await batch.commit();
+      }
+
+      await handleLoginSuccess(user);
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Google Sign-In Failed',
+        description: error.message,
+      });
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -175,9 +226,7 @@ export default function LoginPage() {
       formFields={loginFormFields}
       loading={loading}
       googleLoading={googleLoading}
-      appleLoading={appleLoading}
-      facebookLoading={facebookLoading}
-      handleGoogleSignIn={() => {}} // Implemented if social providers are enabled
+      handleGoogleSignIn={handleGoogleSignIn}
       title="Welcome Back"
       subtitle="Sign in to your Eatalyft account."
     />

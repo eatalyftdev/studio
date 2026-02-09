@@ -5,9 +5,10 @@ import { UseFormReturn } from 'react-hook-form';
 import { Form } from '@/components/ui/form';
 import { GoogleLogo, AppleLogo, FacebookLogo } from '@/components/icons';
 import { Button } from './ui/button';
-import { Rocket, ShieldCheck, ArrowRight } from 'lucide-react';
+import { Rocket, ShieldCheck, ArrowRight, Loader2 } from 'lucide-react';
 import { Separator } from './ui/separator';
 import { cn } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 
 interface AuthFormProps {
   form: UseFormReturn<any>;
@@ -96,15 +97,44 @@ export function AuthForm({
 
           <div className="space-y-8">
             <div className="grid grid-cols-3 gap-4">
-              <Button variant="outline" onClick={handleGoogleSignIn} disabled={googleLoading} className="h-14 border-border/50 hover:bg-secondary rounded-xl transition-all active:scale-95">
-                <GoogleLogo className="size-6" />
+              <Button 
+                variant="outline" 
+                onClick={handleGoogleSignIn} 
+                disabled={googleLoading} 
+                className="h-14 border-border/50 hover:bg-secondary rounded-xl transition-all active:scale-95"
+              >
+                {googleLoading ? <Loader2 className="animate-spin text-primary" /> : <GoogleLogo className="size-6" />}
               </Button>
-              <Button variant="outline" onClick={handleAppleSignIn} disabled={appleLoading} className="h-14 border-border/50 hover:bg-secondary rounded-xl transition-all active:scale-95">
-                <AppleLogo className="size-6" />
-              </Button>
-              <Button variant="outline" onClick={handleFacebookSignIn} disabled={facebookLoading} className="h-14 border-border/50 hover:bg-secondary rounded-xl transition-all active:scale-95">
-                <FacebookLogo className="size-6" />
-              </Button>
+              
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div className="w-full">
+                      <Button variant="outline" disabled className="w-full h-14 border-border/50 opacity-40 rounded-xl cursor-not-allowed">
+                        <AppleLogo className="size-6" />
+                      </Button>
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p className="text-[10px] font-bold uppercase tracking-widest">Update Node Pending</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div className="w-full">
+                      <Button variant="outline" disabled className="w-full h-14 border-border/50 opacity-40 rounded-xl cursor-not-allowed">
+                        <FacebookLogo className="size-6" />
+                      </Button>
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p className="text-[10px] font-bold uppercase tracking-widest">Update Node Pending</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             </div>
 
             <div className="relative py-2">
