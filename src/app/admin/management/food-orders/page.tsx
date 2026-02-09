@@ -1,10 +1,9 @@
-
 'use client';
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Clock, ShoppingBag, ShoppingCart, Receipt, Utensils, User, Activity } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Clock, ShoppingBag, ShoppingCart, Receipt, Utensils, User, Activity, BellRing, CheckCircle, Package, Trash2, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -25,6 +24,7 @@ import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dial
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 
 type FoodOrder = {
   id: string;
@@ -167,7 +167,7 @@ const getColumns = (
   {
     accessorKey: 'id',
     header: 'Order ID',
-    cell: ({ row }) => <span className="font-mono text-[10px] font-black uppercase text-muted-foreground">#{row.original.id.substring(0, 8)}</span>
+    cell: ({ row }) => <span className="font-mono text-[10px] font-black uppercase text-muted-foreground">#{row.original.id.substring(0, 8).toUpperCase()}</span>
   },
   {
     accessorKey: 'userId',
@@ -176,12 +176,12 @@ const getColumns = (
   },
   {
     accessorKey: 'vendorId',
-    header: 'Restaurant',
+    header: 'Restaurant Hub',
     cell: ({ row }) => <ProfileDisplay id={row.original.vendorId} collectionName="vendors" />
   },
   {
     accessorKey: 'orderDate',
-    header: 'Date',
+    header: 'Sync Date',
     cell: ({ row }) => {
         const { orderDate } = row.original;
         if (!orderDate) return 'N/A';
@@ -196,11 +196,18 @@ const getColumns = (
   },
    {
     accessorKey: 'status',
-    header: 'Status',
+    header: 'Protocol State',
     cell: ({ row }) => {
         const status = row.original.status;
-        const variant = status === 'delivered' ? 'default' : (status === 'cancelled' ? 'destructive' : 'secondary');
-        return <Badge variant={variant} className="capitalize h-5 text-[9px] font-black px-2 tracking-tighter">{status.replace('_', ' ')}</Badge>
+        const config = {
+            pending: 'bg-orange-500/10 text-orange-500 border-orange-500/20',
+            preparing: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
+            ready: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
+            out_for_delivery: 'bg-indigo-500/10 text-indigo-500 border-indigo-500/20',
+            delivered: 'bg-green-500/10 text-green-500 border-green-500/20',
+            cancelled: 'bg-destructive/10 text-destructive border-destructive/20'
+        };
+        return <Badge variant="outline" className={cn("capitalize h-5 text-[9px] font-black px-2 tracking-widest", config[status] || 'default')}>{status.replace('_', ' ')}</Badge>
     },
   },
    {
@@ -208,7 +215,7 @@ const getColumns = (
     header: ({ column }) => (
         <div className="text-right">
              <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} className="text-[10px] font-bold uppercase tracking-widest">
-                Amount <ArrowUpDown className="ml-2 h-3 w-3" />
+                Settlement <ArrowUpDown className="ml-2 h-3 w-3" />
             </Button>
         </div>
     ),
@@ -222,26 +229,36 @@ const getColumns = (
         <div className="flex justify-end">
             <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-secondary rounded-full">
-                <span className="sr-only">Open menu</span>
-                <MoreHorizontal className="h-4 w-4" />
+                <Button variant="ghost" className="h-9 w-9 p-0 hover:bg-secondary rounded-xl transition-all">
+                <MoreHorizontal className="h-5 w-5" />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 rounded-xl">
-                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Kitchen Context</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={() => handleViewInvoice(order)}>
-                <Receipt className="mr-2 h-4 w-4" /> View Invoice
+            <DropdownMenuContent align="end" className="w-64 rounded-2xl p-2 shadow-2xl border-border/50">
+                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground px-3 py-2.5">Administrative Audit</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => handleViewInvoice(order)} className="gap-3 py-3 px-3 rounded-xl cursor-pointer">
+                    <Receipt size={16} /> View Official Invoice
                 </DropdownMenuItem>
-                <DropdownMenuItem disabled={!!order.agentId} onClick={() => openAssignDialog(order)}>
-                    Assign to Courier
+                <DropdownMenuItem onClick={() => openDetailsDialog(order)} className="gap-3 py-3 px-3 rounded-xl cursor-pointer">
+                    <Activity size={16} /> Operational Intel
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => openDetailsDialog(order)}>View Details</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-[9px] uppercase font-bold text-muted-foreground">Manual Override</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'preparing')}>Set Preparing</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'ready')}>Set Ready</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'delivered')} className="text-green-500">Force Delivered</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'cancelled')} className="text-destructive">Void Order</DropdownMenuItem>
+                <DropdownMenuSeparator className="opacity-50" />
+                <DropdownMenuLabel className="text-[9px] uppercase font-bold text-muted-foreground px-3 py-2">Mission Override</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'preparing')} className="gap-3 py-3 px-3 rounded-xl cursor-pointer text-blue-500 font-bold">
+                    <BellRing size={16} /> Force Preparing
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'ready')} className="gap-3 py-3 px-3 rounded-xl cursor-pointer text-purple-500 font-bold">
+                    <CheckCircle size={16} /> Mark Culinary Ready
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!!order.agentId} onClick={() => openAssignDialog(order)} className="gap-3 py-3 px-3 rounded-xl cursor-pointer text-primary font-black">
+                    <Truck size={16} /> Manual Dispatch
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'delivered')} className="text-green-500 font-black gap-3 py-3 px-3 rounded-xl cursor-pointer">
+                    <Package size={16} /> Mark Delivered
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="opacity-50" />
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'cancelled')} className="text-destructive font-bold gap-3 py-3 px-3 rounded-xl cursor-pointer">
+                    <Trash2 size={16} /> Terminate Order
+                </DropdownMenuItem>
             </DropdownMenuContent>
             </DropdownMenu>
         </div>
@@ -269,7 +286,7 @@ export default function FoodOrdersManagementPage() {
         const orderRef = doc(firestore, 'food_orders', orderId);
         try {
             await updateDoc(orderRef, { status });
-            toast({ title: "Kitchen Updated", description: `Order status changed to ${status.replace('_', ' ')}.` });
+            toast({ title: "Kitchen Synchronized", description: `Order protocol changed to ${status.replace('_', ' ')}.` });
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Update Failed", description: error.message });
         }
@@ -295,7 +312,7 @@ export default function FoodOrdersManagementPage() {
             id: order.id,
             date: orderDate,
             status: order.status,
-            type: 'Food Order',
+            type: 'Food',
             customer: {
                 name: userData ? `${userData.firstName} ${userData.lastName}` : 'Guest Customer',
                 email: userData?.email,
@@ -303,8 +320,8 @@ export default function FoodOrdersManagementPage() {
                 address: order.deliveryAddress,
             },
             provider: {
-                name: 'Eatz Culinary Partner',
-                details: vendorData?.name || 'Restaurant Partner',
+                name: vendorData?.name || 'Eatz Partner Hub',
+                details: 'Verified Culinary Node Node-AM-04',
             },
             items: order.items?.map(i => ({
                 description: i.name,
@@ -317,7 +334,7 @@ export default function FoodOrdersManagementPage() {
             tax: order.totalAmount * 0.05,
             fees: order.totalAmount * 0.05,
             total: order.totalAmount,
-            notes: `Official Eatz culinary receipt. Prepared with care by ${vendorData?.name || 'a verified partner'}. This order is subject to Eatalyft food quality standards.`,
+            notes: `Official Eatz culinary receipt. Prepared with care by ${vendorData?.name || 'a verified partner'}. This order is subject to Eatalyft food quality standards. Billed via ${userData?.role === 'admin' ? 'Administrative Override' : 'User Wallet'}.`,
         };
 
         setSelectedInvoice(invoiceData);
@@ -328,26 +345,24 @@ export default function FoodOrdersManagementPage() {
 
   return (
     <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
-        <Card className="border-none shadow-sm bg-card overflow-hidden">
-            <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                    <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
-                        <ShoppingCart size={20} />
+        <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
+            <CardHeader className="bg-secondary/30 border-b border-border/10 pb-8 p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+                <div className="flex items-center gap-4">
+                    <div className="size-14 rounded-[1.5rem] bg-primary/10 flex items-center justify-center text-primary shadow-xl shadow-primary/5 border border-primary/10">
+                        <ShoppingCart size={28} />
                     </div>
                     <div>
-                        <CardTitle className="text-xl font-black uppercase tracking-tight">Culinary Audit</CardTitle>
-                        <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Real-time monitoring of all Eatz orders</CardDescription>
+                        <CardTitle className="text-3xl font-black uppercase tracking-tighter">Culinary Audit</CardTitle>
+                        <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1 opacity-60">Global Eatz order monitoring & manual dispatch</CardDescription>
                     </div>
                 </div>
-                <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" className="h-9 rounded-lg font-bold text-xs uppercase tracking-widest">
-                        <Utensils size={3} className="mr-2" /> Live Kitchens
-                    </Button>
-                </div>
+                <Badge variant="outline" className="h-10 px-5 rounded-xl font-black text-[10px] uppercase tracking-[0.3em] bg-background/50 border-primary/20 text-primary">
+                    <Activity className="size-3.5 mr-2 animate-pulse" /> Live Kitchen Sync
+                </Badge>
             </CardHeader>
             <CardContent className="p-0">
-                {isLoading ? <div className="p-12"><LoadingSpinner /></div> : (
-                    <div className="overflow-x-auto">
+                {isLoading ? <div className="p-20 flex justify-center"><LoadingSpinner /></div> : (
+                    <div className="overflow-x-auto no-scrollbar">
                         <DataTable columns={columns} data={filteredOrders} filterColumn="id" />
                     </div>
                 )}
@@ -355,58 +370,65 @@ export default function FoodOrdersManagementPage() {
         </Card>
 
         <Dialog open={!!assigningOrder} onOpenChange={(open) => !open && setAssigningOrder(null)}>
-            <DialogContent className="max-w-md rounded-2xl p-6">
-                <DialogHeader className="mb-4">
-                    <DialogTitle className="font-black text-xl uppercase tracking-tighter flex items-center gap-2">
-                        <Activity className="text-primary size-5" /> Culinary Dispatch
+            <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                    <DialogTitle className="font-black text-2xl uppercase tracking-tighter flex items-center gap-3">
+                        <Truck className="text-primary size-6" /> Manual Dispatch
                     </DialogTitle>
-                    <DialogDescription className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">ORDER AUDIT #{assigningOrder?.id.substring(0,8).toUpperCase()}</DialogDescription>
+                    <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Order Audit #{assigningOrder?.id.substring(0,8).toUpperCase()}</DialogDescription>
                 </DialogHeader>
-                {assigningOrder && (
-                    <AssignAgentDialog 
-                        order={assigningOrder} 
-                        onAssign={() => setAssigningOrder(null)}
-                        onOpenChange={(open) => !open && setAssigningOrder(null)}
-                    />
-                )}
+                <div className="p-8">
+                    {assigningOrder && (
+                        <AssignAgentDialog 
+                            order={assigningOrder} 
+                            onAssign={() => setAssigningOrder(null)}
+                            onOpenChange={(open) => !open && setAssigningOrder(null)}
+                        />
+                    )}
+                </div>
             </DialogContent>
         </Dialog>
 
         <Dialog open={!!detailsOrder} onOpenChange={(open) => !open && setDetailsOrder(null)}>
-            <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden border-none shadow-2xl">
-                <DialogHeader className="p-6 bg-secondary/30 border-b">
-                    <DialogTitle className="font-black text-xl uppercase tracking-tighter">Order Intelligence</DialogTitle>
-                    <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Culinary segment overview</DialogDescription>
+            <DialogContent className="max-w-xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                    <DialogTitle className="font-black text-2xl uppercase tracking-tighter">Mission Intelligence</DialogTitle>
+                    <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Culinary segment technical overview</DialogDescription>
                 </DialogHeader>
-                <div className="p-6 pt-4 space-y-6">
+                <div className="p-8 space-y-8">
                     {detailsOrder && (
                         <>
-                            <div className="space-y-3">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-primary">Basket Contents</p>
-                                <div className="bg-secondary/30 rounded-xl p-4 border border-border/50">
+                            <div className="space-y-4">
+                                <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1">Basket Manifest</p>
+                                <div className="bg-secondary/30 rounded-[1.5rem] p-6 border border-border/50 shadow-inner">
                                     {detailsOrder.items?.map((item, i) => (
-                                        <div key={i} className="flex justify-between items-center py-2 border-b last:border-b-0 border-border/20">
-                                            <span className="text-sm font-bold">{item.quantity}x {item.name}</span>
+                                        <div key={i} className="flex justify-between items-center py-3 border-b last:border-b-0 border-border/20">
+                                            <span className="text-sm font-bold uppercase tracking-tight">{item.quantity}x {item.name}</span>
                                             <span className="text-sm font-black text-primary">₣{item.price?.toLocaleString()}</span>
                                         </div>
                                     ))}
                                 </div>
                             </div>
-                            <div className="grid grid-cols-2 gap-4 border-t border-border/50 pt-4">
-                                <div className="space-y-1">
-                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Delivery Terminal</p>
-                                    <p className="text-sm font-medium">{detailsOrder.deliveryAddress || 'Default Location'}</p>
+                            <div className="grid grid-cols-2 gap-8 pt-4">
+                                <div className="space-y-2">
+                                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Delivery Terminal</p>
+                                    <div className="flex items-start gap-3">
+                                        <MapPin className="size-4 text-primary shrink-0 mt-0.5" />
+                                        <p className="text-sm font-bold leading-relaxed">{detailsOrder.deliveryAddress || 'Verified Eatalyft Hub'}</p>
+                                    </div>
                                 </div>
-                                <div className="space-y-1 text-right">
-                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Agent Assignment</p>
-                                    <p className="text-sm font-black">{detailsOrder.agentId ? 'Active Courier' : 'Searching...'}</p>
+                                <div className="space-y-2 text-right">
+                                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Agent Assignment</p>
+                                    <Badge variant="outline" className={cn("uppercase text-[10px] h-6 font-black tracking-widest px-3", detailsOrder.agentId ? 'text-green-500 border-green-500/20' : 'text-orange-500 border-orange-500/20')}>
+                                        {detailsOrder.agentId ? 'Active Courier' : 'Hub Searching...'}
+                                    </Badge>
                                 </div>
                             </div>
                         </>
                     )}
                 </div>
-                <div className="p-4 bg-secondary/10 flex justify-end border-t">
-                    <Button variant="ghost" onClick={() => setDetailsOrder(null)} className="font-bold text-xs uppercase tracking-widest">Close Record</Button>
+                <div className="p-6 bg-secondary/10 flex justify-end border-t border-border/50">
+                    <Button variant="ghost" onClick={() => setDetailsOrder(null)} className="font-black text-[10px] uppercase tracking-widest rounded-xl h-10 px-6">Close Audit</Button>
                 </div>
             </DialogContent>
         </Dialog>

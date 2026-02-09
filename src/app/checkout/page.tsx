@@ -40,7 +40,6 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useCart } from '@/context/cart-context';
 import { processPayment } from '@/ai/flows/payment-flow';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import BottomNav from '@/components/bottom-nav';
 
 type UserWallet = {
@@ -174,38 +173,16 @@ function CheckoutFlow() {
     const accrualRate = loyaltyConfig?.accrualRate || 1;
     const starPoints = Math.floor(totalAmount * accrualRate);
 
-    const transactionRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
-    batch.set(transactionRef, {
-        id: transactionRef.id,
-        userId: user.uid,
-        amount: totalAmount,
-        type: 'payment',
-        status: 'completed',
-        serviceType: serviceType || 'Service',
-        details: `Mission Settlement via ${paymentMethod === 'wallet' ? 'Wallet' : 'Direct MoMo'}`,
-        transactionDate: serverTimestamp(),
-        promoApplied: appliedPromo ? appliedPromo.promo.code : null,
-        discount: discount,
-        loyaltyEarned: starPoints,
-        taxPaid: platformTax,
-        taxRate: taxConfig?.enabled ? taxConfig.rate : 0
-    });
-
-    if (walletRef) {
-        batch.update(walletRef, { 
-            points: increment(starPoints),
-            updatedAt: serverTimestamp() 
-        });
-    }
-
-    let redirectUrl = '/dashboard';
-
+    // 1. Generate Order Reference (if Food)
+    let generatedOrderId = '';
     if (serviceType === 'Food') {
+        const orderRef = doc(collection(firestore, 'food_orders'));
+        generatedOrderId = orderRef.id;
         const vendorId = searchParams.get('vendorId') || (cart.length > 0 ? cart[0].vendorId : null);
+        
         if (vendorId) {
-            const orderRef = doc(collection(firestore, 'food_orders'));
             const orderData = {
-                id: orderRef.id,
+                id: generatedOrderId,
                 userId: user.uid,
                 vendorId: vendorId,
                 items: cart.map(item => ({ id: item.id, name: item.name, price: item.price, quantity: item.quantity })),
@@ -216,12 +193,45 @@ function CheckoutFlow() {
                 customerName: user.displayName || 'Guest Passenger',
             };
             batch.set(orderRef, orderData);
+            
+            // Push to Realtime DB for instant Vendor Alert
             const rtdb = getDatabase(firebaseApp);
-            await set(ref(rtdb, `pending_orders/${vendorId}/${orderRef.id}`), { ...orderData, orderDate: Date.now() });
+            await set(ref(rtdb, `pending_orders/${vendorId}/${generatedOrderId}`), { ...orderData, orderDate: Date.now() });
             clearCart();
-            redirectUrl = '/dashboard';
         }
-    } else if (serviceType === 'Bus') {
+    }
+
+    // 2. Record Transaction Ledger
+    const transactionRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
+    batch.set(transactionRef, {
+        id: transactionRef.id,
+        userId: user.uid,
+        amount: totalAmount,
+        type: 'payment',
+        status: 'completed',
+        serviceType: serviceType || 'Service',
+        details: `${serviceType} Mission Settlement (#${generatedOrderId.substring(0,6)})`,
+        transactionDate: serverTimestamp(),
+        promoApplied: appliedPromo ? appliedPromo.promo.code : null,
+        discount: discount,
+        loyaltyEarned: starPoints,
+        taxPaid: platformTax,
+        taxRate: taxConfig?.enabled ? taxConfig.rate : 0,
+        orderId: generatedOrderId || null,
+        method: paymentMethod
+    });
+
+    // 3. Update User Rewards Node
+    if (walletRef) {
+        batch.update(walletRef, { 
+            points: increment(starPoints),
+            updatedAt: serverTimestamp() 
+        });
+    }
+
+    let redirectUrl = '/dashboard';
+
+    if (serviceType === 'Bus') {
         const tripId = searchParams.get('tripId');
         const seats = searchParams.get('seats')?.split(',') || [];
         if (tripId && seats.length > 0) {
@@ -293,12 +303,18 @@ function CheckoutFlow() {
     setPaymentStatus('finalizing');
     try {
         const batch = writeBatch(firestore);
-        batch.update(walletRef, { balance: increment(-totalAmount), updatedAt: serverTimestamp() });
+        // Deduct balance node
+        batch.update(walletRef, { 
+            balance: increment(-totalAmount), 
+            updatedAt: serverTimestamp() 
+        });
+        
+        // Finalize order registration nodes
         await batch.commit();
         await finalizeMissionRegistration();
-        toast({ title: "Settlement Confirmed", description: "Payment deducted from wallet." });
+        toast({ title: "Settlement Confirmed", description: "Payment deducted from EataPay wallet." });
     } catch (error: any) {
-        toast({ title: "Payment Failed", description: error.message, variant: 'destructive' });
+        toast({ title: "Settlement Failed", description: error.message, variant: 'destructive' });
         setPaymentStatus('idle');
     } finally {
         setIsProcessing(false);
@@ -339,7 +355,6 @@ function CheckoutFlow() {
                     }
                 },
                 (error) => {
-                    // Safe handshake handler: catch the initial missing permission silently
                     console.debug("FCM: Handshake wait...");
                 }
             );
