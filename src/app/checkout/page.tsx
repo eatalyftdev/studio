@@ -31,7 +31,7 @@ import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { validatePromoCode } from '@/lib/promo-engine';
+import { validatePromoAction } from '@/ai/flows/promo-flow';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useCart } from '@/context/cart-context';
 import { processPayment, settleMissionWithWallet } from '@/ai/flows/payment-flow';
@@ -72,7 +72,7 @@ function CheckoutFlow() {
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
 
   const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'momo'>('wallet');
-  const [momoNumber, setMomoNumber] = useState(user?.phoneNumber || '');
+  const [momoNumber, setMomoNumber] = useState('');
   const [momoService, setMomoService] = useState<'MTN' | 'ORANGE'>('MTN');
 
   const walletRef = useMemoFirebase(() => {
@@ -93,6 +93,10 @@ function CheckoutFlow() {
   const { data: loyaltyConfig } = useDoc<LoyaltyConfig>(configRef?.loyalty);
   const { data: taxConfig } = useDoc<TaxConfig>(configRef?.tax);
   const { data: parcelConfig } = useDoc<any>(configRef?.parcel);
+
+  useEffect(() => {
+    if (user?.phoneNumber) setMomoNumber(user.phoneNumber);
+  }, [user]);
 
   useEffect(() => {
     const type = searchParams.get('type');
@@ -127,7 +131,7 @@ function CheckoutFlow() {
   const hasBalance = (walletData?.balance ?? 0) >= totalAmount;
 
   const handleApplyPromo = async () => {
-    if (!promoCode || !firestore || !user) return;
+    if (!promoCode || !user) return;
     setIsValidatingPromo(true);
     
     const serviceMap: Record<string, string> = {
@@ -140,15 +144,21 @@ function CheckoutFlow() {
     const normalizedType = serviceMap[serviceType] || 'Rides';
     
     try {
-        const result = await validatePromoCode(firestore, promoCode, user.uid, normalizedType, subtotal);
+        const result = await validatePromoAction({
+            code: promoCode,
+            userId: user.uid,
+            serviceType: normalizedType,
+            orderAmount: subtotal
+        });
+
         if (result.isValid) {
             setAppliedPromo(result);
-            toast({ title: "Promo Applied!", description: `You saved ₣${result.discountAmount?.toLocaleString()}` });
+            toast({ title: "Promo Applied!", description: `Savings: ₣${result.discountAmount?.toLocaleString()}` });
         } else {
-            toast({ variant: 'destructive', title: "Promo Rejected", description: result.error });
+            toast({ variant: 'destructive', title: "Voucher Error", description: result.error });
         }
     } catch (error: any) {
-        toast({ variant: 'destructive', title: "Validation Error" });
+        toast({ variant: 'destructive', title: "Validation Node Failure" });
     } finally {
         setIsValidatingPromo(false);
     }
@@ -160,7 +170,6 @@ function CheckoutFlow() {
 
       const missionId = searchParams.get('rideId') || searchParams.get('parcelId') || searchParams.get('tripId') || `FOOD_${Date.now()}`;
       
-      // CRITICAL: Sanitize cart items to remove non-plain objects (Firestore Timestamps)
       const sanitizedCart = serviceType === 'Food' 
         ? cart.map(item => ({
             id: item.id,
@@ -240,17 +249,15 @@ function CheckoutFlow() {
                       toast({ variant: 'destructive', title: 'Payment Failed' });
                   }
               }, (err) => {
-                  console.debug("FCM: USSD Handshake wait...");
+                  console.debug("Handshake: Monitoring cluster...");
               });
           } else {
-              toast({ variant: 'destructive', title: "Gateway Failure", description: result.error });
+              toast({ variant: 'destructive', title: "Gateway Error", description: result.error });
               setPaymentStatus('idle');
               setIsProcessing(false);
           }
       }
   };
-
-  if (isUserLoading || isWalletLoading || !user) return <LoadingSpinner />;
 
   const getServiceIcon = () => {
       switch(serviceType) {
@@ -376,7 +383,9 @@ function CheckoutFlow() {
                                 <Input className="pl-14 h-14 bg-secondary/50 border-none rounded-2xl font-black uppercase tracking-[0.3em] text-xs" placeholder="ENTER CAMPAIGN CODE" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} disabled={!!appliedPromo}/>
                             </div>
                             {appliedPromo ? (
-                                <Button variant="destructive" size="icon" className="h-14 w-14 rounded-2xl" onClick={() => { setAppliedPromo(null); setPromoCode(''); }}><X /></Button>
+                                <button onClick={() => { setAppliedPromo(null); setPromoCode(''); }} className="size-14 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center border border-destructive/20 transition-all hover:bg-destructive hover:text-white">
+                                    <X size={20} />
+                                </button>
                             ) : (
                                 <Button className="h-14 px-10 rounded-2xl font-black uppercase tracking-widest text-[10px]" onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>
                                     {isValidatingPromo ? '...' : 'Verify'}

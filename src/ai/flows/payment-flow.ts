@@ -64,14 +64,19 @@ export async function settleMissionWithWallet({
                 throw new Error("Insufficient wallet balance.");
             }
 
-            // 1. Deduct Balance
+            // 1. Deduct Balance & Reward Pts
+            const pointsAccrued = Math.floor(amount * 0.1); // 10% accrual logic
             t.update(walletRef, { 
                 balance: FieldValue.increment(-amount),
+                points: FieldValue.increment(pointsAccrued),
                 updatedAt: Timestamp.now() 
             });
-            t.update(userRef, { 'wallet.balance': FieldValue.increment(-amount) });
+            t.update(userRef, { 
+                'wallet.balance': FieldValue.increment(-amount),
+                'wallet.points': FieldValue.increment(pointsAccrued)
+            });
 
-            // 2. Record Transaction
+            // 2. Record Transaction Ledger
             const txRef = db.collection('transactions').doc();
             t.set(txRef, {
                 id: txRef.id,
@@ -85,10 +90,11 @@ export async function settleMissionWithWallet({
                 transactionDate: Timestamp.now(),
                 missionId,
                 promoId: metadata.promoId || null,
-                discount: metadata.discount || 0
+                discount: metadata.discount || 0,
+                loyaltyEarned: pointsAccrued
             });
 
-            // 3. Handle Promo Usage
+            // 3. Handle Promo Usage ATOMICALLY
             if (metadata.promoId) {
                 const promoRef = db.collection('promo_codes').doc(metadata.promoId);
                 t.update(promoRef, { usedCount: FieldValue.increment(1) });
