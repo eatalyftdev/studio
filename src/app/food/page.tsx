@@ -161,7 +161,7 @@ function FoodPageContent() {
                         <h2 className="text-sm font-black uppercase tracking-tighter truncate max-w-[150px] md:max-w-[300px]">
                             {address}
                         </h2>
-                        <ChevronDown size={3} text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-y-0.5 />
+                        <ChevronDown size={12} className="text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-y-0.5" />
                     </div>
                 </div>
             </div>
