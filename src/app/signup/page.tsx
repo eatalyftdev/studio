@@ -1,19 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification } from 'firebase/auth';
-import { doc, writeBatch, serverTimestamp, getDoc } from 'firebase/firestore';
-import { useAuth, useFirestore } from '@/firebase';
+import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { AuthForm } from '@/components/auth-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Mail, User as UserIcon, Phone } from 'lucide-react';
+import { ArrowRight, Mail, User as UserIcon, Phone, Lock } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 const formSchema = z
   .object({
@@ -23,9 +24,9 @@ const formSchema = z
     phoneNumber: z.string().min(1, 'Phone number is required'),
     password: z.string()
       .min(8, 'Password must be at least 8 characters.')
-      .regex(/[a-z]/, 'Password must contain at least one lowercase letter.')
-      .regex(/[A-Z]/, 'Password must contain at least one uppercase letter.')
-      .regex(/[0-9]/, 'Password must contain at least one number.'),
+      .regex(/[a-z]/, 'Include a lowercase letter.')
+      .regex(/[A-Z]/, 'Include an uppercase letter.')
+      .regex(/[0-9]/, 'Include a number.'),
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -44,6 +45,8 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
+  const { user: currentUser, isUserLoading } = useUser();
+
   const form = useForm<UserFormValue>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -56,36 +59,51 @@ export default function SignupPage() {
     }
   });
 
+  useEffect(() => {
+    if (!isUserLoading && currentUser) {
+        router.replace('/dashboard');
+    }
+  }, [currentUser, isUserLoading, router]);
+
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
-    if (!auth || !firestore) return;
+    if (!auth || !firestore) {
+        toast({ variant: 'destructive', title: 'Connection Error', description: 'Firebase services are not available.' });
+        setLoading(false);
+        return;
+    }
+
     try {
+      // 1. Initialize Auth Account
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
 
       if (user) {
+        // 2. Synchronize Display Name
         await updateProfile(user, {
           displayName: `${data.firstName} ${data.lastName}`,
         });
 
         const batch = writeBatch(firestore);
         
-        // 1. Central User Identity
+        // 3. Central User Identity Node
         const userRef = doc(firestore, 'users', user.uid);
         batch.set(userRef, {
+          id: user.uid,
           uid: user.uid,
           role: "user",
-          active: true,
           firstName: data.firstName,
           lastName: data.lastName,
           email: data.email,
           phoneNumber: data.phoneNumber,
           createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
         });
 
-        // 2. Settlement Wallet
+        // 4. EataPay Settlement Wallet Node
         const walletRef = doc(firestore, 'wallets', user.uid);
         batch.set(walletRef, {
+            id: user.uid,
             uid: user.uid,
             role: "user",
             balance: 0,
@@ -97,143 +115,156 @@ export default function SignupPage() {
         });
         
         await batch.commit();
-        await sendEmailVerification(user);
         
-        toast({ title: 'Account Created', description: 'Please verify your email to access the hub.' });
+        // 5. Dispatch Verification Logic
+        await sendEmailVerification(user).catch(err => console.warn("Verification email skip:", err));
+        
+        toast({ 
+            title: 'Account Initialized', 
+            description: 'Identity nodes synchronized. Please verify your email.' 
+        });
         router.push('/verify-email');
       }
     } catch (error: any) {
+      console.error("Signup Protocol Error:", error);
       toast({
         variant: 'destructive',
         title: 'Signup Failed',
-        description: error.message || 'An unexpected error occurred.',
+        description: error.message || 'The network rejected the registration request.',
       });
     } finally {
       setLoading(false);
     }
   };
 
-   const signupForm = (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+   const signupFormFields = (
+    <div className="space-y-5">
         <div className="grid grid-cols-2 gap-4">
              <FormField
                 control={form.control}
                 name="firstName"
                 render={({ field }) => (
-                    <FormItem className="flex flex-col gap-1.5">
-                    <FormLabel className="text-sm font-medium text-muted-foreground ml-1">First Name</FormLabel>
-                    <FormControl>
-                        <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
-                            <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="John" {...field} />
-                             <div className="pr-4 text-muted-foreground"><UserIcon /></div>
-                        </div>
-                    </FormControl>
-                    <FormMessage />
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">First Name</FormLabel>
+                        <FormControl>
+                            <div className="relative group">
+                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="John" {...field} />
+                                <UserIcon className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                            </div>
+                        </FormControl>
+                        <FormMessage />
                     </FormItem>
                 )}
-                />
+            />
             <FormField
                 control={form.control}
                 name="lastName"
                 render={({ field }) => (
-                    <FormItem className="flex flex-col gap-1.5">
-                    <FormLabel className="text-sm font-medium text-muted-foreground ml-1">Last Name</FormLabel>
-                    <FormControl>
-                        <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
-                            <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="Doe" {...field} />
-                             <div className="pr-4 text-muted-foreground"><UserIcon /></div>
-                        </div>
-                    </FormControl>
-                    <FormMessage />
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Last Name</FormLabel>
+                        <FormControl>
+                            <div className="relative group">
+                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="Doe" {...field} />
+                                <UserIcon className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                            </div>
+                        </FormControl>
+                        <FormMessage />
                     </FormItem>
                 )}
-                />
+            />
         </div>
+
         <FormField
           control={form.control}
           name="email"
           render={({ field }) => (
-            <FormItem className="flex flex-col gap-1.5">
-              <FormLabel className="text-sm font-medium text-muted-foreground ml-1">Email</FormLabel>
+            <FormItem>
+              <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Email Terminal</FormLabel>
               <FormControl>
-                <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
-                    <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="Enter your email" {...field} />
-                    <div className="pr-4 text-muted-foreground"><Mail /></div>
+                <div className="relative group">
+                    <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="name@example.com" {...field} />
+                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                 </div>
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
+
         <FormField
           control={form.control}
           name="phoneNumber"
           render={({ field }) => (
-            <FormItem className="flex flex-col gap-1.5">
-              <FormLabel className="text-sm font-medium text-muted-foreground ml-1">Phone Number</FormLabel>
+            <FormItem>
+              <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Mobile Contact</FormLabel>
               <FormControl>
-                <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
-                    <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="Your phone number" {...field} />
-                    <div className="pr-4 text-muted-foreground"><Phone /></div>
+                <div className="relative group">
+                    <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="+237 6XX XXX XXX" {...field} />
+                    <Phone className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                 </div>
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
+
         <FormField
           control={form.control}
           name="password"
           render={({ field }) => (
-            <FormItem className="flex flex-col gap-1.5">
-              <FormLabel className="text-sm font-medium text-muted-foreground ml-1">Password</FormLabel>
+            <FormItem>
+              <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Secure Key</FormLabel>
               <FormControl>
-                 <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
-                    <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="Create a password" type={showPassword ? 'text' : 'password'} {...field} />
-                    <div className="pr-4 text-muted-foreground cursor-pointer hover:text-white transition-colors" onClick={() => setShowPassword(!showPassword)}>
-                         <ArrowRight />
-                    </div>
+                 <div className="relative group">
+                    <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                    <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
+                        <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
+                    </button>
                 </div>
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
+
         <FormField
           control={form.control}
           name="confirmPassword"
           render={({ field }) => (
-            <FormItem className="flex flex-col gap-1.5">
-              <FormLabel className="text-sm font-medium text-muted-foreground ml-1">Confirm Password</FormLabel>
+            <FormItem>
+              <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Verify Key</FormLabel>
               <FormControl>
-                 <div className="flex w-full items-center rounded-lg bg-input border border-transparent focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50 transition-all">
-                    <Input className="w-full bg-transparent border-none text-white placeholder-muted-foreground/50 p-4 focus:ring-0 text-base" placeholder="Confirm your password" type={showConfirmPassword ? 'text' : 'password'} {...field} />
-                    <div className="pr-4 text-muted-foreground cursor-pointer hover:text-white transition-colors" onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
-                         <ArrowRight />
-                    </div>
+                 <div className="relative group">
+                    <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showConfirmPassword ? 'text' : 'password'} {...field} />
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                    <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
+                        <ArrowRight className={cn("size-5 transition-transform", showConfirmPassword && "rotate-180")} />
+                    </button>
                 </div>
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-bold py-4 h-auto rounded-lg shadow-lg shadow-red-900/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
-             <span className="tracking-wide">{loading ? 'CREATING...' : 'CREATE ACCOUNT'}</span>
-             <ArrowRight className="group-hover:translate-x-1 transition-transform text-lg"/>
+
+        <Button onClick={form.handleSubmit(onSubmit)} className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-16 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
+             <span>{loading ? 'INITIALIZING...' : 'CREATE IDENTITY'}</span>
+             <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
         </Button>
-    </form>
-  )
+    </div>
+  );
 
   return (
     <AuthForm
       form={form}
       activeTab="signup"
-      formFields={signupForm}
+      formFields={signupFormFields}
       loading={loading}
       googleLoading={false}
-      handleGoogleSignIn={() => {}} // Logic for social sign up
-      title="Create Account"
-      subtitle="Join the Eatalyft smart mobility network."
+      handleGoogleSignIn={() => {}}
+      title="Join Horizon"
+      subtitle="Register your unique node in the smart ecosystem."
     />
   );
 }
