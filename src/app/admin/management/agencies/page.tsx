@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, query, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, query, updateDoc, where, writeBatch, serverTimestamp } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -31,7 +31,6 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Label } from '@/components/ui/label';
-import { createAgencyAction } from './agency-actions';
 
 const CAMEROON_CITIES = [
     'Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua', 
@@ -66,7 +65,6 @@ const agencySchema = z.object({
   agencyName: z.string().min(2, "Agency name required"),
   managerName: z.string().min(3, "Manager name required"),
   email: z.string().email("Invalid email"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
   phoneNumber: z.string().min(9, "Valid phone required"),
   headOffice: z.string().min(5, "Head office address required"),
   logoUrl: z.string().url("Invalid image URL").optional().or(z.literal('')),
@@ -85,6 +83,7 @@ type AgencyFormValue = z.infer<typeof agencySchema>;
 
 function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const { toast } = useToast();
+    const firestore = useFirestore();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     
     const form = useForm<AgencyFormValue>({
@@ -93,7 +92,6 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
             agencyName: '',
             managerName: '',
             email: '',
-            password: '',
             phoneNumber: '',
             headOffice: '',
             logoUrl: '',
@@ -104,17 +102,74 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     });
 
     const onSubmit = async (data: AgencyFormValue) => {
+        if (!firestore) return;
         setIsSubmitting(true);
+        
         try {
-            const result = await createAgencyAction(data);
-            if (result.success) {
-                toast({ title: "Agency Node Active", description: `${data.agencyName} has been initialized in the network.` });
-                onFormSubmit();
-            } else {
-                throw new Error(result.error);
-            }
+            const batch = writeBatch(firestore);
+            
+            // Generate a unique ID for the new agency/manager nodes
+            const newManagerId = doc(collection(firestore, 'users')).id;
+            const [firstName = 'Agency', ...lastNameParts] = data.managerName.split(' ');
+            const lastName = lastNameParts.join(' ') || 'Manager';
+
+            // 1. Initialize Identity Node
+            const userRef = doc(firestore, 'users', newManagerId);
+            batch.set(userRef, {
+                id: newManagerId,
+                uid: newManagerId,
+                firstName,
+                lastName,
+                email: data.email,
+                phoneNumber: data.phoneNumber,
+                role: 'agency_manager',
+                active: true,
+                managedAgencyId: newManagerId,
+                photoURL: data.logoUrl || null,
+                createdAt: serverTimestamp(),
+            });
+
+            // 2. Initialize Agency Hub Node
+            const agencyRef = doc(firestore, 'agencies', newManagerId);
+            batch.set(agencyRef, {
+                id: newManagerId,
+                name: data.agencyName,
+                managerId: newManagerId,
+                email: data.email,
+                phoneNumber: data.phoneNumber,
+                headOffice: data.headOffice,
+                logoUrl: data.logoUrl || null,
+                country: data.country,
+                operatingCities: data.operatingCities || [],
+                fleet: data.fleet || { bus75: 0, bus65: 0, bus50: 0, bus30: 0, bus18: 0 },
+                isVerified: true,
+                status: 'active',
+                createdAt: serverTimestamp(),
+            });
+
+            // 3. Initialize Financial Settlement Node
+            const walletRef = doc(firestore, 'wallets', newManagerId);
+            batch.set(walletRef, {
+                id: newManagerId,
+                uid: newManagerId,
+                role: "agency",
+                balance: 0,
+                points: 0,
+                currency: "XAF",
+                status: "active",
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+            });
+
+            await batch.commit();
+            
+            toast({ 
+                title: "Agency Nodes Active", 
+                description: "The transport hub and manager identity have been initialized via Security Rules." 
+            });
+            onFormSubmit();
         } catch (error: any) {
-            toast({ variant: 'destructive', title: "Initialization Failed", description: error.message });
+            toast({ variant: 'destructive', title: "Rule Denied", description: error.message });
         } finally {
             setIsSubmitting(false);
         }
@@ -143,36 +198,27 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <FormField control={form.control} name="email" render={({ field }) => (
                         <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Corporate Email</FormLabel>
-                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="fleet@travey.cm" {...field} /></FormControl>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Manager Contact Email</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="manager@agency.cm" {...field} /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />
-                    <FormField control={form.control} name="password" render={({ field }) => (
+                    <FormField control={form.control} name="phoneNumber" render={({ field }) => (
                         <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Access Key</FormLabel>
-                            <FormControl><Input type="password" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="••••••••" {...field} /></FormControl>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Direct Proxy (Mobile)</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="+237..." {...field} /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <FormField control={form.control} name="phoneNumber" render={({ field }) => (
-                        <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Support Mobile</FormLabel>
-                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="+237..." {...field} /></FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )} />
-                    <FormField control={form.control} name="headOffice" render={({ field }) => (
-                        <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">HQ Terminal Address</FormLabel>
-                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Akwa, Douala" {...field} /></FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )} />
-                </div>
+                <FormField control={form.control} name="headOffice" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">HQ Terminal Address</FormLabel>
+                        <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Akwa, Douala" {...field} /></FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )} />
 
                 <FormField control={form.control} name="logoUrl" render={({ field }) => (
                     <FormItem>
@@ -222,6 +268,13 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                             </div>
                         ))}
                     </div>
+                </div>
+
+                <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3">
+                    <AlertTriangle className="size-4 text-primary shrink-0 mt-0.5" />
+                    <p className="text-[9px] font-bold text-muted-foreground leading-relaxed uppercase">
+                        Administrative Note: Firestore nodes will be created instantly. The manager must complete their account via the standard signup corridor.
+                    </p>
                 </div>
 
                 <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
