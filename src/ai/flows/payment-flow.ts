@@ -3,7 +3,7 @@
 /**
  * MeSomb Production Payment Flow:
  * - processPayment: Initiates a real-time USSD push via MeSomb API.
- * - Webhook handler in /api/mesomb/callback handles the final wallet credit.
+ * - Captures mission-critical IDs (rideId, parcelId, orderId) for the webhook to finalize.
  */
 
 import { getDb } from '@/ai/firebase';
@@ -16,6 +16,7 @@ export async function processPayment({
   service,
   serviceType = 'Wallet Top-Up',
   details,
+  metadata = {},
 }: {
   userId: string;
   payer: string;
@@ -23,6 +24,11 @@ export async function processPayment({
   service: 'MTN' | 'ORANGE';
   serviceType?: string;
   details?: string;
+  metadata?: {
+      rideId?: string;
+      parcelId?: string;
+      orderId?: string;
+  };
 }) {
   const db = getDb();
   
@@ -48,7 +54,6 @@ export async function processPayment({
             'Content-Type': 'application/json',
             'X-MeSomb-Application': config.applicationKey,
             'X-MeSomb-Merchant': config.accessKey,
-            // For production, signatures are required. For sandbox/simple token:
             'Authorization': `Token ${config.secretKey}` 
         },
         body: JSON.stringify({
@@ -81,6 +86,10 @@ export async function processPayment({
         details: details || `${serviceType} via ${service} (${payer})`,
         transactionDate: Timestamp.now(),
         mesombRef: result.transaction?.pk || null,
+        // Embed mission IDs for the webhook handler
+        rideId: metadata.rideId || null,
+        parcelId: metadata.parcelId || null,
+        orderId: metadata.orderId || null,
         metadata: { payer, nonce }
     });
 

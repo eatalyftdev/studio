@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -30,7 +31,8 @@ import {
     Star,
     Truck,
     Car,
-    Bus
+    Bus,
+    Utensils
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
@@ -176,7 +178,6 @@ function CheckoutFlow() {
     const accrualRate = loyaltyConfig?.accrualRate || 1;
     const starPoints = Math.floor(totalAmount * accrualRate);
 
-    // 1. Generate Order Reference (if Food)
     let generatedOrderId = '';
     if (serviceType === 'Food') {
         const orderRef = doc(collection(firestore, 'food_orders'));
@@ -196,14 +197,11 @@ function CheckoutFlow() {
                 customerName: user.displayName || 'Guest Passenger',
             };
             batch.set(orderRef, orderData);
-            
-            // Push to Realtime DB for instant Vendor Alert (Done outside batch since RTDB)
             const rtdb = getDatabase(firebaseApp);
             set(ref(rtdb, `pending_orders/${vendorId}/${generatedOrderId}`), { ...orderData, orderDate: Date.now() });
         }
     }
 
-    // 2. Record Transaction Ledger
     const transactionRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
     batch.set(transactionRef, {
         id: transactionRef.id,
@@ -223,7 +221,6 @@ function CheckoutFlow() {
         method: paymentMethod
     });
 
-    // 3. Update User Rewards Node
     if (walletRef) {
         batch.update(walletRef, { 
             points: increment(starPoints),
@@ -272,8 +269,6 @@ function CheckoutFlow() {
                 publicToDrivers: true,
                 updatedAt: serverTimestamp() 
             });
-            
-            // Sync to RTDB for drivers
             const rtdb = getDatabase(firebaseApp);
             const rideSnap = await getDoc(rideRef);
             if (rideSnap.exists()) {
@@ -291,8 +286,6 @@ function CheckoutFlow() {
                 publicToAgents: true,
                 updatedAt: serverTimestamp() 
             });
-
-            // Sync to RTDB for agents
             const rtdb = getDatabase(firebaseApp);
             const parcelSnap = await getDoc(parcelRef);
             if (parcelSnap.exists()) {
@@ -322,20 +315,13 @@ function CheckoutFlow() {
     setPaymentStatus('finalizing');
     try {
         const batch = writeBatch(firestore);
-        
-        // 1. Deduct balance
         batch.update(walletRef, { 
             balance: increment(-totalAmount), 
             updatedAt: serverTimestamp() 
         });
-        
-        // 2. Apply all mission registration nodes to this atomic batch
         const orderId = await applyMissionSettlementToBatch(batch);
-        
-        // 3. Commit ATOMICALLY
         await batch.commit();
 
-        // 4. Trigger background assignment flows
         if (serviceType === 'Ride') {
             const rideId = searchParams.get('rideId');
             if (rideId) assignRideToNearestDriver({ rideId }).catch(console.error);
@@ -344,14 +330,12 @@ function CheckoutFlow() {
             if (parcelId) autoAssignParcel({ parcelId }).catch(console.error);
         }
 
-        // 5. Navigate to appropriate feedback node
         let redirectUrl = '/dashboard';
         if (serviceType === 'Bus' && orderId) redirectUrl = `/bus/success/${orderId}`;
         else if (serviceType === 'Ride') redirectUrl = `/ride/${searchParams.get('rideId')}`;
         else if (serviceType === 'Parcel') redirectUrl = `/parcel/${searchParams.get('parcelId')}`;
         
         if (serviceType === 'Food') clearCart();
-        
         toast({ title: "Settlement Confirmed", description: "Mission intelligence synchronized." });
         router.push(redirectUrl);
 
@@ -368,13 +352,19 @@ function CheckoutFlow() {
     setIsProcessing(true);
     setPaymentStatus('waiting_ussd');
     try {
+        // Pass mission metadata so the webhook can finalize the mission autonomously
         const result = await processPayment({
             userId: user.uid,
             payer: momoNumber,
             amount: totalAmount,
             service: momoService,
             serviceType: serviceType || 'Mission Settlement',
-            details: `${serviceType} Direct Settlement`
+            details: `${serviceType} Direct Settlement`,
+            metadata: {
+                rideId: searchParams.get('rideId') || undefined,
+                parcelId: searchParams.get('parcelId') || undefined,
+                orderId: searchParams.get('orderId') || undefined,
+            }
         });
 
         if (result.success && result.transactionId) {
@@ -389,25 +379,13 @@ function CheckoutFlow() {
                             setPaymentStatus('finalizing');
                             unsubscribe();
                             
-                            // For MeSomb, we run the mission provisioning in a new batch
-                            const batch = writeBatch(firestore);
-                            const orderId = await applyMissionSettlementToBatch(batch);
-                            await batch.commit();
-
-                            if (serviceType === 'Ride') {
-                                const rideId = searchParams.get('rideId');
-                                if (rideId) assignRideToNearestDriver({ rideId }).catch(console.error);
-                            } else if (serviceType === 'Parcel') {
-                                const parcelId = searchParams.get('parcelId');
-                                if (parcelId) autoAssignParcel({ parcelId }).catch(console.error);
-                            }
-
                             let redirectUrl = '/dashboard';
-                            if (serviceType === 'Bus' && orderId) redirectUrl = `/bus/success/${orderId}`;
+                            if (serviceType === 'Bus') redirectUrl = `/bus/success/${data.orderId || ''}`;
                             else if (serviceType === 'Ride') redirectUrl = `/ride/${searchParams.get('rideId')}`;
                             else if (serviceType === 'Parcel') redirectUrl = `/parcel/${searchParams.get('parcelId')}`;
                             
                             if (serviceType === 'Food') clearCart();
+                            toast({ title: "Payment Verified", description: "Mission nodes activated." });
                             router.push(redirectUrl);
                         } else if (data?.status === 'failed') {
                             setPaymentStatus('idle');
@@ -417,9 +395,7 @@ function CheckoutFlow() {
                         }
                     }
                 },
-                (error) => {
-                    console.debug("FCM: Handshake wait...");
-                }
+                () => { /* Handshake wait... */ }
             );
         } else {
             throw new Error(result.error || "Gateway failure.");
