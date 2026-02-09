@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, ChevronDown, Settings, List, MapPin, Clock, Receipt, Eye } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, ChevronDown, Settings, List, MapPin, Clock, Receipt, Eye, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -28,6 +28,7 @@ import Link from 'next/link';
 import { GoogleMap, useLoadScript, DirectionsRenderer } from '@react-google-maps/api';
 import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
 import { cn } from '@/lib/utils';
+import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 type Parcel = {
   id: string;
@@ -45,6 +46,7 @@ type Parcel = {
   dropoffLocation: string;
   itemName?: string;
   packageWeight?: number;
+  paymentStatus?: string;
 };
 
 type Agent = {
@@ -252,7 +254,7 @@ function AssignAgentDialog({ parcel, onAssign, onOpenChange }: { parcel: Parcel,
     return (
         <div className="space-y-4">
             <p className="text-sm text-muted-foreground">Select an available agent to assign this delivery to.</p>
-            <Select onValueChange={setSelectedAgent}>
+            <Select onValueChange={setSelectedPartner}>
                 <SelectTrigger>
                     <SelectValue placeholder="Choose an agent..." />
                 </SelectTrigger>
@@ -350,6 +352,10 @@ const getColumns = (
                 <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'pickup')}>Mark Picked Up</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'in_transit')}>Mark In Transit</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'delivered')} className="text-green-500">Mark Delivered</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => handleStatusUpdate(parcel.id, 'cancelled')} className="text-destructive font-bold">
+                    <Trash2 className="size-4 mr-2" /> Terminate & Refund
+                </DropdownMenuItem>
             </DropdownMenuContent>
             </DropdownMenu>
         </div>
@@ -381,8 +387,27 @@ export default function ParcelsPage() {
         setDetailsParcel(parcel);
     }
     
-    const handleManualStatusUpdate = async (parcelId: string, status: Parcel['status']) => {
+    const handleStatusUpdate = async (parcelId: string, status: Parcel['status']) => {
         if (!firestore) return;
+
+        if (status === 'cancelled') {
+            try {
+                const result = await cancelMissionAndRefund({
+                    missionId: parcelId,
+                    missionType: 'Parcel',
+                    reason: 'Administrative termination'
+                });
+                if (result.success) {
+                    toast({ title: 'Parcel Cancelled', description: 'Payment has been returned to the customer\'s wallet.' });
+                } else {
+                    throw new Error(result.error);
+                }
+            } catch (error: any) {
+                toast({ title: 'Cancellation Failed', description: error.message, variant: 'destructive' });
+            }
+            return;
+        }
+
         const parcelRef = doc(firestore, 'parcels', parcelId);
         try {
             await updateDoc(parcelRef, { status });
@@ -444,7 +469,7 @@ export default function ParcelsPage() {
         router.push(`/history/parcel/${parcel.id}`);
     };
 
-    const columns = React.useMemo(() => getColumns(openAssignDialog, openDetailsDialog, handleManualStatusUpdate, handleViewInvoice, handleDetailNavigate), []);
+    const columns = React.useMemo(() => getColumns(openAssignDialog, openDetailsDialog, handleStatusUpdate, handleViewInvoice, handleDetailNavigate), []);
     const filteredParcels = parcels?.filter(p => p.id !== '_init') || [];
 
   return (

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Clock, ShoppingBag, ShoppingCart, Receipt, Utensils, User, Activity, BellRing, CheckCircle, Package, Trash2, ShieldAlert } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Clock, ShoppingBag, ShoppingCart, Receipt, Utensils, User, Activity, BellRing, CheckCircle, Package, Trash2, ShieldAlert, MapPin, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -25,6 +25,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 type FoodOrder = {
   id: string;
@@ -36,6 +37,7 @@ type FoodOrder = {
   orderDate: any;
   items?: { name: string; quantity: number; price: number }[];
   deliveryAddress?: string;
+  paymentStatus?: string;
 };
 
 type Agent = {
@@ -257,7 +259,7 @@ const getColumns = (
                 </DropdownMenuItem>
                 <DropdownMenuSeparator className="opacity-50" />
                 <DropdownMenuItem onSelect={() => handleStatusUpdate(order.id, 'cancelled')} className="text-destructive font-bold gap-3 py-3 px-3 rounded-xl cursor-pointer">
-                    <Trash2 size={16} /> Terminate Order
+                    <Trash2 size={16} /> Terminate & Refund
                 </DropdownMenuItem>
             </DropdownMenuContent>
             </DropdownMenu>
@@ -283,6 +285,25 @@ export default function FoodOrdersManagementPage() {
 
     const handleStatusUpdate = async (orderId: string, status: FoodOrder['status']) => {
         if (!firestore) return;
+        
+        if (status === 'cancelled') {
+            try {
+                const result = await cancelMissionAndRefund({
+                    missionId: orderId,
+                    missionType: 'Food',
+                    reason: 'Administrative termination'
+                });
+                if (result.success) {
+                    toast({ title: "Order Cancelled", description: "Payment has been returned to the customer's wallet." });
+                } else {
+                    throw new Error(result.error);
+                }
+            } catch (error: any) {
+                toast({ variant: 'destructive', title: "Cancellation Failed", description: error.message });
+            }
+            return;
+        }
+
         const orderRef = doc(firestore, 'food_orders', orderId);
         try {
             await updateDoc(orderRef, { status });
@@ -312,7 +333,7 @@ export default function FoodOrdersManagementPage() {
             id: order.id,
             date: orderDate,
             status: order.status,
-            type: 'Food',
+            type: 'Food Order',
             customer: {
                 name: userData ? `${userData.firstName} ${userData.lastName}` : 'Guest Customer',
                 email: userData?.email,
@@ -334,7 +355,7 @@ export default function FoodOrdersManagementPage() {
             tax: order.totalAmount * 0.05,
             fees: order.totalAmount * 0.05,
             total: order.totalAmount,
-            notes: `Official Eatz culinary receipt. Prepared with care by ${vendorData?.name || 'a verified partner'}. This order is subject to Eatalyft food quality standards. Billed via ${userData?.role === 'admin' ? 'Administrative Override' : 'User Wallet'}.`,
+            notes: `Official Eatz culinary receipt. Prepared with care by ${vendorData?.name || 'a verified partner'}. This order is subject to Eatalyft food quality standards.`,
         };
 
         setSelectedInvoice(invoiceData);

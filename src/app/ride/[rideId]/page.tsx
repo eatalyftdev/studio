@@ -1,17 +1,17 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, getDoc, onSnapshot, updateDoc, writeBatch, collection, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, HelpCircle, Share, X, Star, MapPin, Clock, MessageSquare, Phone, CheckCircle } from 'lucide-react';
+import { ArrowLeft, Bell, CheckCircle, Clock, MessageSquare, Phone, X, Share, Star } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 // Define types based on your data structure
 type Ride = {
@@ -23,6 +23,7 @@ type Ride = {
     status: string;
     chatId: string;
     fare: number;
+    paymentStatus?: string;
 };
 
 type Driver = {
@@ -35,7 +36,7 @@ type Driver = {
         color: string;
         licensePlate: string;
     };
-    photoUrl?: string; // Add this if you store agent photos
+    photoUrl?: string;
     phoneNumber?: string;
 };
 
@@ -55,6 +56,7 @@ export default function RideStatusPage() {
     const [driver, setDriver] = useState<Driver | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [showCancel, setShowCancel] = useState(false);
+    const [isCancelling, setIsCancelling] = useState(false);
     
     const walletRef = useMemoFirebase(() => {
         if (!firestore || !user) return null;
@@ -62,7 +64,6 @@ export default function RideStatusPage() {
     }, [firestore, user]);
 
     const { data: walletData, isLoading: isWalletLoading } = useDoc<Wallet>(walletRef);
-
 
     const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
     const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
@@ -75,18 +76,10 @@ export default function RideStatusPage() {
         const rideRef = doc(firestore, `rides`, rideId);
         
         const unsubscribe = onSnapshot(rideRef, async (rideSnap) => {
-            if (!rideSnap.exists()) {
-                // If not in top-level, check user's subcollection (for just-created rides)
-                 const userRideRef = doc(firestore, `users/${user.uid}/rides`, rideId);
-                 const userRideSnap = await getDoc(userRideRef);
-                 if (!userRideSnap.exists()) {
-                    console.error("Ride not found");
-                    setIsLoading(false);
-                    return;
-                 }
-                 handleRideUpdate(userRideSnap.data() as Ride);
-            } else {
+            if (rideSnap.exists()) {
                 handleRideUpdate(rideSnap.data() as Ride);
+            } else {
+                setIsLoading(false);
             }
         }, (error) => {
             console.error("Error listening to ride document:", error);
@@ -117,28 +110,36 @@ export default function RideStatusPage() {
 
     }, [user, firestore, rideId, driver, router]);
 
-    // Effect for the cancellation timeout
     useEffect(() => {
         let timeout: NodeJS.Timeout;
-        // Start timer only when we are searching for a driver (!driver)
         if (!driver && !isLoading) {
             timeout = setTimeout(() => {
                 setShowCancel(true);
-            }, 120000); // 2 minutes
+            }, 120000); 
         }
-
-        // Cleanup timer if a driver is found or component unmounts
         return () => clearTimeout(timeout);
     }, [driver, isLoading]);
     
     const handleCancelSearch = async () => {
         if (!ride) return;
-        const rideRef = doc(firestore, 'rides', ride.id);
+        setIsCancelling(true);
         try {
-            await updateDoc(rideRef, { status: 'cancelled' });
-            router.push('/dashboard');
-        } catch (error) {
-            console.error("Failed to cancel ride:", error);
+            const result = await cancelMissionAndRefund({
+                missionId: ride.id,
+                missionType: 'Ride',
+                reason: 'User cancelled search'
+            });
+
+            if (result.success) {
+                toast({ title: "Mission Terminated", description: "Your fare has been returned to your wallet." });
+                router.push('/dashboard');
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: "Cancellation Failed", description: error.message });
+        } finally {
+            setIsCancelling(false);
         }
     };
 
@@ -146,7 +147,6 @@ export default function RideStatusPage() {
         if (!ride || !firestore || !user) return;
     
         try {
-            // 1. Update ride status in the top-level collection
             const rideRef = doc(firestore, 'rides', ride.id);
             await updateDoc(rideRef, { status: 'booked_via_whatsapp' });
     
@@ -157,12 +157,7 @@ export default function RideStatusPage() {
             
             const companyPhone = '237676998732';
             const message = encodeURIComponent(
-                `Hello Eatalyft, I'd like to confirm a ride booking.
-    
-From: ${ride.pickupAddress}
-To: ${ride.dropoffAddress}
-Fare: ₣${ride.fare.toFixed(2)}
-Ride ID: ${ride.id}`
+                `Hello Eatalyft, I'd like to confirm a ride booking.\n\nFrom: ${ride.pickupAddress}\nTo: ${ride.dropoffAddress}\nFare: ₣${ride.fare.toFixed(2)}\nRide ID: ${ride.id}`
             );
             const whatsappUrl = `https://wa.me/${companyPhone}?text=${message}`;
             window.open(whatsappUrl, '_blank');
@@ -188,16 +183,16 @@ Ride ID: ${ride.id}`
             <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm">
                 <div className="w-full max-w-md flex flex-col items-center space-y-4 text-center p-4">
                     <div className="w-24 h-24 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-                    <h2 className="text-3xl font-bold text-white mt-6">Looking for Drivers</h2>
-                    <p className="text-muted-foreground">Please wait a moment while we connect you with a nearby driver.</p>
-                     {showCancel && (
-                        <div className="mt-8 flex flex-col gap-2 w-full">
-                             <p className="text-sm text-amber-400">It's taking longer than usual to find a driver.</p>
-                             <Button onClick={handleWhatsAppBooking} variant="secondary" className="bg-green-500 hover:bg-green-600 text-white">
+                    <h2 className="text-3xl font-bold text-white mt-6 uppercase tracking-tighter">Connecting Pilot</h2>
+                    <p className="text-muted-foreground uppercase text-[10px] font-bold tracking-widest">Scanning Horizon Nodes...</p>
+                     {(showCancel || ride?.status === 'searching' || ride?.status === 'pending_payment') && (
+                        <div className="mt-8 flex flex-col gap-2 w-full max-w-xs">
+                             <p className="text-[10px] text-amber-400 font-bold uppercase tracking-widest mb-2">High demand in your cluster</p>
+                             <Button onClick={handleWhatsAppBooking} variant="secondary" className="h-14 rounded-xl bg-green-500 hover:bg-green-600 text-white font-black uppercase tracking-widest text-xs">
                                 Book via WhatsApp
                              </Button>
-                             <Button onClick={handleCancelSearch} variant="destructive">
-                                Cancel Search
+                             <Button onClick={handleCancelSearch} disabled={isCancelling} variant="destructive" className="h-14 rounded-xl font-black uppercase tracking-widest text-xs">
+                                {isCancelling ? 'Processing Refund...' : 'Cancel & Refund'}
                             </Button>
                         </div>
                     )}
@@ -206,46 +201,42 @@ Ride ID: ${ride.id}`
         )
     }
 
-    // Fallback data if driver isn't assigned yet
     const displayDriverName = driver ? `${driver.firstName} ${driver.lastName?.charAt(0)}.` : "Assigning...";
     const displayVehicle = driver ? `${driver.vehicleDetails.color} ${driver.vehicleDetails.model}` : 'Finding match...';
-    const displayLicense = driver ? `${driver.vehicleDetails.licensePlate}` : '';
-    const displayRating = driver ? driver.rating : 'N/A';
     
     return (
         <div className="bg-background-dark font-display antialiased min-h-screen flex flex-col overflow-hidden relative group/design-root">
-             {/* Top Navigation Overlay */}
-            <div className="absolute top-0 left-0 right-0 z-20 pt-2 px-4">
+            <div className="absolute top-0 left-0 right-0 z-20 pt-12 px-4 pb-4">
                 <div className="flex items-center justify-between p-2 rounded-full bg-[#231010]/90 backdrop-blur-md shadow-lg border border-[#683131]/30">
                     <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white" onClick={() => router.back()}>
                         <ArrowLeft />
                     </Button>
-                    <h2 className="text-white text-lg font-bold tracking-[-0.015em]">LyftGo</h2>
+                    <h2 className="text-white text-lg font-bold tracking-[-0.015em] uppercase">LyftGo</h2>
                     <Button variant="ghost" className="flex items-center justify-center px-4 h-10 rounded-full hover:bg-white/10 transition">
                         <p className="text-[#cb9090] text-sm font-bold tracking-[0.015em]">Help</p>
                     </Button>
                 </div>
             </div>
 
-            {/* Map Area */}
             <div className="relative w-full h-[45vh] shrink-0">
                 {mapBgImage && (
                     <div className="w-full h-full bg-[#1a0c0c] bg-center bg-cover opacity-80" style={{backgroundImage: `url('${mapBgImage.imageUrl}')`}} data-ai-hint={mapBgImage.imageHint}></div>
                 )}
                 <div className="absolute inset-0 bg-gradient-to-b from-[#231010]/30 via-transparent to-[#231010]"></div>
-                 {/* Dynamic Map Elements */}
                 <div className="absolute bottom-1/3 left-1/2 -translate-x-1/2 flex flex-col items-center">
                     <div className="bg-primary text-white px-3 py-1 rounded-full text-xs font-bold shadow-[0_0_15px_rgba(242,13,13,0.5)] mb-2 animate-[bounce_2s_infinite]">
                         4 min
                     </div>
                      <div className="bg-white p-1 rounded-full shadow-xl relative">
-                        <div className="w-12 h-12 bg-gray-200 rounded-full bg-cover bg-center" style={{backgroundImage: `url('${driver?.photoUrl || driverPortrait?.imageUrl}')`}}></div>
+                        <Avatar className="size-12 border-2 border-background">
+                            <AvatarImage src={driver?.photoUrl || driverPortrait?.imageUrl} />
+                            <AvatarFallback>{displayDriverName.charAt(0)}</AvatarFallback>
+                        </Avatar>
                         <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-primary rotate-45 transform origin-center"></div>
                     </div>
                 </div>
             </div>
 
-            {/* Bottom Action Sheet */}
             <div className="flex-1 bg-[#231010] relative z-10 -mt-10 rounded-t-[32px] border-t border-[#683131] shadow-[0_-8px_30px_rgba(0,0,0,0.6)] flex flex-col">
                 <div className="w-full flex justify-center pt-4 pb-2">
                     <div className="w-12 h-1 bg-[#683131] rounded-full"></div>
@@ -255,10 +246,10 @@ Ride ID: ${ride.id}`
                         <div className="inline-flex items-center justify-center gap-2 mb-1">
                             <CheckCircle className="text-primary text-[28px] animate-pulse" />
                             <h1 className="text-white tracking-tight text-2xl font-bold uppercase leading-tight">
-                                {ride.status === 'accepted' ? 'Driver on the way' : 'Finding Driver'}
+                                Driver en route
                             </h1>
                         </div>
-                        <p className="text-[#cb9090] text-sm font-medium">Your driver is on the way</p>
+                        <p className="text-[#cb9090] text-sm font-medium">Your pilot is on the way</p>
                     </div>
 
                     <div className="flex flex-col gap-4 rounded-xl border border-[#683131] bg-[#2a1313] p-4 shadow-lg mb-6">
@@ -272,7 +263,7 @@ Ride ID: ${ride.id}`
                                     <p className="text-white text-lg font-bold leading-tight tracking-[-0.015em] truncate">{displayDriverName}</p>
                                      <div className="flex items-center text-xs font-bold text-yellow-500 bg-yellow-500/10 px-1.5 py-0.5 rounded">
                                         <Star className="text-yellow-500 text-[14px] mr-1 fill-current" />
-                                        {displayRating}
+                                        {driver.rating}
                                     </div>
                                 </div>
                                 <p className="text-[#cb9090] text-sm font-normal leading-normal mt-0.5">{displayVehicle}</p>
@@ -296,31 +287,37 @@ Ride ID: ${ride.id}`
                            <Link href={`/chat/${ride.chatId}`}>
                              <MessageSquare className="text-white group-hover:text-primary transition-colors" />
                              <span className="text-white text-xs font-bold uppercase tracking-wider">Chat</span>
-                             <span className="absolute top-3 right-8 flex h-2.5 w-2.5">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
-                            </span>
                            </Link>
                         </Button>
                         <Button asChild className="flex flex-col items-center justify-center gap-1 h-[72px] rounded-xl">
                             <a href={`tel:${driver?.phoneNumber || ''}`}>
                                 <Phone className="text-[28px]" />
-                                <span className="text-xs font-bold uppercase tracking-wider leading-none">Call Driver</span>
+                                <span className="text-xs font-bold uppercase tracking-wider leading-none">Call Pilot</span>
                             </a>
                         </Button>
                     </div>
 
                     <div className="flex justify-center gap-6 mt-5 opacity-60">
-                        <Button variant="ghost" className="text-[#cb9090] text-xs font-bold hover:text-white transition flex items-center gap-1.5">
+                        <Button variant="ghost" className="text-[#cb9090] text-xs font-bold hover:text-white transition flex items-center gap-1.5" onClick={handleShare}>
                             <Share className="h-4 w-4"/> Share Status
                         </Button>
                         <div className="w-px h-4 bg-[#683131]"></div>
-                        <Button onClick={handleCancelSearch} variant="ghost" className="text-[#cb9090] text-xs font-bold hover:text-white transition flex items-center gap-1.5">
-                            <X className="h-4 w-4"/> Cancel Ride
+                        <Button onClick={handleCancelSearch} disabled={isCancelling} variant="ghost" className="text-[#cb9090] text-xs font-bold hover:text-white transition flex items-center gap-1.5">
+                            <X className="h-4 w-4"/> {isCancelling ? 'Processing...' : 'Cancel Ride'}
                         </Button>
                     </div>
                 </div>
             </div>
         </div>
     );
+}
+
+function handleShare() {
+    if (typeof window !== 'undefined' && navigator.share) {
+        navigator.share({
+            title: 'My Eatalyft Ride',
+            text: 'Track my ride live on Eatalyft.',
+            url: window.location.href,
+        }).catch(console.error);
+    }
 }

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Receipt, MapPin, User, Car, Clock, ShieldCheck, Activity, Eye } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Receipt, MapPin, User, Car, Clock, ShieldCheck, Activity, Eye, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -27,6 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { GoogleMap, useLoadScript, DirectionsRenderer } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
+import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 type Ride = {
   id: string;
@@ -41,6 +42,7 @@ type Ride = {
   distanceKm?: number;
   createdAt: any;
   rideClass?: string;
+  paymentStatus?: string;
 };
 
 type Driver = {
@@ -315,7 +317,10 @@ const getColumns = (
                 <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'driver_arriving')}>Mark Driver Arriving</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'in_progress')}>Mark In Progress</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'completed')} className="text-green-500">Mark Completed</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'cancelled')} className="text-destructive font-bold">Terminate Session</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'cancelled')} className="text-destructive font-bold">
+                    <Trash2 size={16} className="mr-2" /> Terminate & Refund
+                </DropdownMenuItem>
             </DropdownMenuContent>
             </DropdownMenu>
         </div>
@@ -341,6 +346,25 @@ export default function RidesPage() {
 
     const handleStatusUpdate = async (rideId: string, status: Ride['status']) => {
         if (!firestore) return;
+
+        if (status === 'cancelled') {
+            try {
+                const result = await cancelMissionAndRefund({
+                    missionId: rideId,
+                    missionType: 'Ride',
+                    reason: 'Administrative termination'
+                });
+                if (result.success) {
+                    toast({ title: 'Ride Terminated', description: 'Payment has been returned to the customer\'s wallet.' });
+                } else {
+                    throw new Error(result.error);
+                }
+            } catch (error: any) {
+                toast({ variant: 'destructive', title: "Cancellation Failed", description: error.message });
+            }
+            return;
+        }
+
         const rideRef = doc(firestore, 'rides', rideId);
         try {
             await updateDoc(rideRef, { status });
