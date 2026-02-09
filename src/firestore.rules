@@ -50,11 +50,8 @@ service cloud.firestore {
 
     /* =====================================================
        🌍 PUBLIC DISCOVERY & SYSTEM NODES
-       These must be accessible before authentication to avoid 
-       race conditions during app initialization.
     ===================================================== */
     
-    // Core App Config (Public)
     match /system/settings/maintenance/main {
       allow get: if true;
     }
@@ -63,12 +60,10 @@ service cloud.firestore {
       allow get: if true;
     }
 
-    // Loyalty Config (Authenticated users need this for rewards calculations)
     match /system/settings/loyalty/config {
       allow get: if isSignedIn();
     }
 
-    // Discovery Registries (Public)
     match /promo_codes/{promoId} {
       allow read: if true;
     }
@@ -111,12 +106,13 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
+      // Protect critical role field from being modified by the user
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
       allow delete: if isOwner(userId) || isAdmin();
       
       match /transactions/{transactionId} {
         allow read: if isOwner(userId) || isAdmin();
-        allow create: if isOwner(userId) || isAdmin();
+        allow create: if isSignedIn();
       }
     }
     
@@ -135,7 +131,6 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isSignedIn() && request.auth.uid == agencyId;
       allow update: if isOwner(agencyId) || isAdmin();
-      allow delete: if isAdmin();
     }
 
     match /trips/{tripId} {
@@ -146,7 +141,6 @@ service cloud.firestore {
         isAdmin() ||
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
       );
-      allow delete: if isAdmin();
     }
 
     match /bus/{bookingId} {
@@ -176,13 +170,11 @@ service cloud.firestore {
 
     match /food_orders/{orderId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || isAgent() || isAdmin());
-      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || isAgent() || isAdmin());
+      allow read, update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || isAgent() || isAdmin());
     }
 
     match /parcels/{parcelId} {
-      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAgent() || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAgent() || isAdmin());
+      allow get, list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAgent() || isAdmin());
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update: if isAdmin() 
         || (isAgent() && resource.data.status == 'requested' && request.resource.data.agentId == request.auth.uid)
@@ -211,22 +203,10 @@ service cloud.firestore {
 
     match /chats/{chatId} {
       allow read, write: if isSignedIn() && (request.auth.uid in resource.data.participants || isAdmin());
-    }
-    
-     match /chats/{chatId}/messages/{messageId} {
-       allow read, write: if isSignedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
-     }
-
-    /* =====================================================
-       ⚙️ SYSTEM & ADMIN SPECIFIC
-    ===================================================== */
-    
-    match /admins/{adminId} {
-      allow read, write: if isOwner(adminId) || isAdmin();
-    }
-
-    match /system/{path=**} {
-      allow read, write: if isAdmin();
+      
+      match /messages/{messageId} {
+        allow read, write: if isSignedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
+      }
     }
 
     match /promo_usage/{usageId} {
@@ -234,7 +214,7 @@ service cloud.firestore {
     }
 
     /* =====================================================
-       🚫 DENY ALL ELSE (Fallback)
+       🚫 DENY ALL ELSE
     ===================================================== */
     match /{document=**} {
       allow read, write: if false;

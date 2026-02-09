@@ -60,13 +60,19 @@ export default function SignupPage() {
     }
   });
 
-  // CRITICAL: Only auto-redirect if NOT currently in the process of signing up.
-  // This prevents the redirect before the Firestore batch is committed.
+  // Only auto-redirect if NOT currently in the middle of a registration process
   useEffect(() => {
     if (!isUserLoading && currentUser && !loading) {
-        router.replace('/dashboard');
+        // Double check if profile exists before redirecting
+        if (firestore) {
+            getDoc(doc(firestore, 'users', currentUser.uid)).then(snap => {
+                if (snap.exists()) {
+                    router.replace('/dashboard');
+                }
+            });
+        }
     }
-  }, [currentUser, isUserLoading, router, loading]);
+  }, [currentUser, isUserLoading, router, loading, firestore]);
 
   const handleGoogleSignIn = async () => {
     if (!auth || !firestore) return;
@@ -188,12 +194,17 @@ export default function SignupPage() {
       }
     } catch (error: any) {
       console.error("Signup Protocol Error:", error);
+      
+      // If we failed at Firestore stage but Auth was created, sign them out
+      if (auth.currentUser) {
+          await auth.signOut();
+      }
+
       toast({
         variant: 'destructive',
         title: 'Signup Failed',
         description: error.message || 'The network rejected the registration request.',
       });
-      // Ensure loading is false so the form can be corrected
       setLoading(false);
     }
   };

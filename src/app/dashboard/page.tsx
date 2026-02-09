@@ -1,6 +1,6 @@
 'use client';
 
-import { useUser } from '@/firebase';
+import { useUser, useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useMemoFirebase } from '@/firebase/provider';
@@ -17,6 +17,8 @@ import { LiveMissions } from '@/components/dashboard/live-missions';
 import { generateWelcomeQuote } from '@/ai/flows/quote-flow';
 import { useFCM } from '@/hooks/use-fcm';
 import { useDoc } from '@/firebase';
+import { signOut } from 'firebase/auth';
+import { useToast } from '@/hooks/use-toast';
 
 type Wallet = {
   balance: number;
@@ -25,8 +27,10 @@ type Wallet = {
 
 export default function DashboardPage() {
   const { user, isUserLoading, userError } = useUser();
+  const auth = useAuth();
   const router = useRouter();
   const firestore = useFirestore();
+  const { toast } = useToast();
   const [welcomeQuote, setWelcomeQuote] = useState('');
   const { fcmToken } = useFCM();
   const [isCheckingRole, setIsCheckingRole] = useState(true);
@@ -60,8 +64,6 @@ export default function DashboardPage() {
                 const userData = userDocSnap.data();
                 const role = userData.role || 'user';
 
-                console.log(`Dashboard Verification: User ${user.uid} confirmed as [${role}]`);
-
                 switch (role) {
                     case 'admin':
                         router.replace('/admin/dashboard');
@@ -92,8 +94,17 @@ export default function DashboardPage() {
                         }
                 }
             } else {
-                // If user doc is missing, assume standard user but log for audit
-                console.warn(`Dashboard: No identity document found for UID ${user.uid}`);
+                // If user doc is missing, this is a ghost account. Terminate session.
+                console.error(`Dashboard Integrity Failure: Identity node missing for UID ${user.uid}`);
+                if (auth) {
+                    await signOut(auth);
+                    toast({
+                        variant: 'destructive',
+                        title: 'Identity node missing',
+                        description: 'Your profile could not be verified. Please register again.'
+                    });
+                    router.replace('/signup');
+                }
             }
         } catch (error) {
             console.error("Dashboard role audit failed:", error);
@@ -104,7 +115,7 @@ export default function DashboardPage() {
 
     checkUserRole();
 
-  }, [user, isUserLoading, userError, router, firestore]);
+  }, [user, isUserLoading, userError, router, firestore, auth, toast]);
 
 
   if (isUserLoading || isWalletLoading || isCheckingRole) {
