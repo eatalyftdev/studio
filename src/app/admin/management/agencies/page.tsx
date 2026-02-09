@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Building, ShieldCheck, Users, CheckCircle2, Clock, AlertTriangle, UserPlus, Activity, Plus, Globe, Smartphone, Mail, Lock, Bus, Save } from 'lucide-react';
+import { MoreHorizontal, Building, ShieldCheck, Users, CheckCircle2, Clock, AlertTriangle, Activity, Plus, Globe, Bus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -19,18 +19,18 @@ import { useToast } from '@/hooks/use-toast';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, doc, query, updateDoc, where } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Label } from '@/components/ui/label';
 import { createAgencyAction } from './agency-actions';
 
 const CAMEROON_CITIES = [
@@ -299,7 +299,7 @@ export default function AgenciesManagementPage() {
         }
     };
 
-    const getColumns = (): ColumnDef<Agency>[] => [
+    const columns: ColumnDef<Agency>[] = [
         {
             accessorKey: 'name',
             header: 'Agency Partner',
@@ -399,7 +399,6 @@ export default function AgenciesManagementPage() {
         },
     ];
 
-    const columns = React.useMemo(() => getColumns(), []);
     const filteredAgencies = agencies?.filter(a => a.id !== '_init') || [];
 
     return (
