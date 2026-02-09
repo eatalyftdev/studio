@@ -51,6 +51,25 @@
       },
       "required": ["id", "name", "email", "phoneNumber"]
     },
+    "Vendor": {
+      "title": "Vendor",
+      "description": "Represents a culinary or business partner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phoneNumber": { "type": "string" },
+        "address": { "type": "string" },
+        "isVerified": { "type": "boolean" },
+        "isOpen": { "type": "boolean" },
+        "photoUrl": { "type": "string", "format": "uri" },
+        "estimatedPrepTime": { "type": "number", "description": "Minutes required for preparation." },
+        "slogan": { "type": "string" },
+        "cuisine": { "type": "array", "items": { "type": "string" } },
+        "rating": { "type": "number" }
+      }
+    },
     "TravelDeal": {
       "title": "Travel Deal",
       "description": "Represents a promotional deal for flights or hotels.",
@@ -213,6 +232,10 @@
       "schema": { "$ref": "#/entities/Agency" },
       "description": "Stores transport agency profiles and office nodes."
     },
+    "/vendors/{vendorId}": {
+      "schema": { "$ref": "#/entities/Vendor" },
+      "description": "Stores culinary business partner profiles."
+    },
     "/travel_deals/{dealId}": {
       "schema": { "$ref": "#/entities/TravelDeal" },
       "description": "Global directory for travel ads and deals."
@@ -259,3 +282,5 @@
     }
   }
 }
+
+    

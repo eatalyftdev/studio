@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -10,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, User, ShieldCheck, Mail, Phone, Save, Lock, Key, AlertTriangle, Car, Truck, Store, Activity } from 'lucide-react';
+import { ArrowLeft, User, ShieldCheck, Mail, Phone, Save, Lock, Key, AlertTriangle, Car, Truck, Store, Activity, Clock, Image as ImageIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -89,10 +90,11 @@ export default function EditUserPage() {
                         email: userProfile?.email
                     };
                     
-                    // Handle Status Fields (Drivers/Agents use accountStatus, Vendors use status)
                     if (coll === 'vendors') {
                         updates.status = systemStatus;
                         updates.name = `${firstName} ${lastName}`;
+                        updates.estimatedPrepTime = Number(formData.get('estimatedPrepTime'));
+                        updates.photoUrl = formData.get('photoUrl') as string || null;
                     } else {
                         updates.accountStatus = systemStatus;
                     }
@@ -158,8 +160,8 @@ export default function EditUserPage() {
                 <Card className="border-none shadow-sm bg-card overflow-hidden">
                     <CardHeader className="bg-secondary/30 border-b border-border/10 pb-8 text-center">
                         <div className="relative inline-block mx-auto">
-                            <Avatar className="size-24 border-4 border-background shadow-xl">
-                                <AvatarImage src={userProfile.photoURL} />
+                            <Avatar className="size-24 border-4 border-background shadow-xl rounded-[2rem]">
+                                <AvatarImage src={roleProfile?.photoUrl || userProfile.photoURL} />
                                 <AvatarFallback className="text-2xl font-black">{userProfile.firstName?.[0]}{userProfile.lastName?.[0]}</AvatarFallback>
                             </Avatar>
                             <div className="absolute -bottom-1 -right-1 size-8 bg-primary rounded-full border-4 border-background flex items-center justify-center text-white shadow-lg">
@@ -215,10 +217,30 @@ export default function EditUserPage() {
                                 </div>
                             </div>
 
+                            {/* Vendor Specific Intelligence */}
+                            {userProfile.role === 'vendor' && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 rounded-2xl bg-primary/5 border border-primary/10">
+                                    <div className="space-y-2">
+                                        <Label className="text-[10px] font-black uppercase tracking-widest text-primary ml-1">Prep Time (Mins)</Label>
+                                        <div className="relative group">
+                                            <Clock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-primary" />
+                                            <Input name="estimatedPrepTime" type="number" defaultValue={roleProfile?.estimatedPrepTime || 25} className="h-12 bg-background border-border rounded-xl font-black pl-10" />
+                                        </div>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label className="text-[10px] font-black uppercase tracking-widest text-primary ml-1">Visual Node URL</Label>
+                                        <div className="relative group">
+                                            <ImageIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-primary" />
+                                            <Input name="photoUrl" defaultValue={roleProfile?.photoUrl || ''} className="h-12 bg-background border-border rounded-xl font-mono text-[10px] pl-10" placeholder="https://..." />
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Partner Status Control */}
                             {(userProfile.role !== 'user' && userProfile.role !== 'admin') && (
-                                <div className="space-y-2 p-4 rounded-xl bg-primary/5 border border-primary/10">
-                                    <Label className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2 mb-2">
+                                <div className="space-y-2 p-4 rounded-xl bg-secondary/30 border border-border/50">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest text-foreground flex items-center gap-2 mb-2">
                                         <Activity size={12} /> Partner Lifecycle Status
                                     </Label>
                                     <Select name="systemStatus" defaultValue={currentStatus}>
@@ -231,7 +253,6 @@ export default function EditUserPage() {
                                             <SelectItem value="suspended">Suspended / Blocked</SelectItem>
                                         </SelectContent>
                                     </Select>
-                                    <p className="text-[9px] font-bold text-muted-foreground uppercase mt-2 px-1">Adjusting this will immediately enable/disable partner features.</p>
                                 </div>
                             )}
 
@@ -265,19 +286,11 @@ export default function EditUserPage() {
                                 <Key className="size-3 mr-2" /> {isResetting ? 'Dispatching...' : 'Reset Key'}
                             </Button>
                         </div>
-
-                        <div className="p-4 rounded-xl bg-destructive/5 border border-destructive/10 flex items-start gap-4">
-                            <AlertTriangle className="size-5 text-destructive shrink-0 mt-0.5" />
-                            <div className="space-y-1">
-                                <p className="text-xs font-black uppercase tracking-widest text-destructive">Administrative Protocol</p>
-                                <p className="text-[10px] font-medium text-muted-foreground leading-relaxed">
-                                    Identity updates trigger system-wide webhooks. Status changes are audited in the system ledger.
-                                </p>
-                            </div>
-                        </div>
                     </CardContent>
                 </Card>
             </div>
         </div>
     );
 }
+
+    

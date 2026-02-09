@@ -1,6 +1,7 @@
+
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/cart-context';
@@ -12,16 +13,31 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
+import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
 
 export default function CartPage() {
     const router = useRouter();
+    const firestore = useFirestore();
     const { cart, addToCart, removeFromCart, cartTotal, clearCart } = useCart();
 
-    const deliveryFee = 500;
+    // Fetch Dynamic Delivery Fee from Logistics Config
+    const parcelConfigRef = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return doc(firestore, 'system/settings/parcels', 'config');
+    }, [firestore]);
+
+    const { data: parcelConfig } = useDoc<any>(parcelConfigRef);
+
+    const deliveryFee = useMemo(() => {
+        if (!parcelConfig?.weightTiers?.length) return 500;
+        // Default food delivery fee uses the base fare of the first logistics bracket
+        return parcelConfig.weightTiers[0].baseFare;
+    }, [parcelConfig]);
+
     const serviceFee = cartTotal * 0.05;
     const totalAmount = cartTotal + deliveryFee + serviceFee;
 
-    // We assume the first item's vendor ID is the target for this order mission
     const vendorId = cart.length > 0 ? cart[0].vendorId : null;
 
     if (cart.length === 0) {
@@ -72,7 +88,6 @@ export default function CartPage() {
                     <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary">{cart.length} Types</Badge>
                 </div>
                 {cart.map(item => {
-                     const itemImage = PlaceHolderImages.find(p => p.id === item.id);
                      return (
                         <Card key={item.id} className="group relative flex gap-5 p-4 bg-card border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] shadow-sm overflow-hidden active:scale-[0.99]">
                             <div className="size-20 shrink-0 rounded-2xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
@@ -126,7 +141,7 @@ export default function CartPage() {
                         <span className="font-black text-foreground">₣ {cartTotal.toLocaleString()}</span>
                     </div>
                     <div className="flex justify-between items-center text-sm">
-                        <span className="font-bold text-muted-foreground uppercase tracking-widest text-[9px]">E-Fleet Delivery</span>
+                        <span className="font-bold text-muted-foreground uppercase tracking-widest text-[9px]">E-send Delivery (Sync)</span>
                         <span className="font-black text-foreground">₣ {deliveryFee.toLocaleString()}</span>
                     </div>
                     <div className="flex justify-between items-center text-sm">
@@ -173,3 +188,5 @@ export default function CartPage() {
     </div>
   );
 }
+
+    

@@ -51,7 +51,6 @@ export function CheckoutFlow() {
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
 
-  // MeSomb Direct Pay state
   const [momoNumber, setMomoNumber] = useState(user?.phoneNumber || '');
   const [momoService, setMomoService] = useState<'MTN' | 'ORANGE'>('MTN');
 
@@ -65,8 +64,14 @@ export function CheckoutFlow() {
       return doc(firestore, 'system/settings/loyalty', 'config');
   }, [firestore]);
 
+  const parcelConfigRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/parcels', 'config');
+  }, [firestore]);
+
   const { data: walletData, isLoading: isWalletLoading } = useDoc<UserWallet>(walletRef);
   const { data: loyaltyConfig, isLoading: isLoyaltyLoading } = useDoc<LoyaltyConfig>(loyaltyConfigRef);
+  const { data: parcelConfig } = useDoc<any>(parcelConfigRef);
 
   useEffect(() => {
     const type = searchParams.get('type');
@@ -83,9 +88,14 @@ export function CheckoutFlow() {
   }, [searchParams, cartTotal]);
 
   const subtotal = serviceType === 'Food' ? cartTotal : baseFare;
-  const deliveryFee = serviceType === 'Food' ? 500 : 0;
-  const serviceFee = subtotal * 0.05;
   
+  const deliveryFee = useMemo(() => {
+      if (serviceType !== 'Food') return 0;
+      if (!parcelConfig?.weightTiers?.length) return 500;
+      return parcelConfig.weightTiers[0].baseFare;
+  }, [serviceType, parcelConfig]);
+
+  const serviceFee = subtotal * 0.05;
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   const totalAmount = Math.max(0, subtotal + serviceFee + deliveryFee - discount);
 
@@ -94,9 +104,7 @@ export function CheckoutFlow() {
   const handleApplyPromo = async () => {
     if (!promoCode || !firestore || !user) return;
     setIsValidatingPromo(true);
-    
     const normalizedType = serviceType === 'Bus' ? 'Bus' : (serviceType === 'Food' ? 'Food' : 'Rides');
-    
     try {
         const result = await validatePromoCode(firestore, promoCode, user.uid, normalizedType, subtotal);
         if (result.isValid) {
@@ -119,7 +127,6 @@ export function CheckoutFlow() {
     const accrualRate = loyaltyConfig?.accrualRate || 1;
     const starPoints = Math.floor(totalAmount * accrualRate);
 
-    // 1. Transaction Log (User Subcollection)
     const transactionRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
     batch.set(transactionRef, {
         id: transactionRef.id,
@@ -135,7 +142,6 @@ export function CheckoutFlow() {
         loyaltyEarned: starPoints
     });
 
-    // 2. Update Stars in Wallet
     if (walletRef) {
         batch.update(walletRef, { 
             points: increment(starPoints),
@@ -145,7 +151,6 @@ export function CheckoutFlow() {
 
     let redirectUrl = '/dashboard';
 
-    // 3. Service Specific Logic
     if (serviceType === 'Food') {
         const vendorId = searchParams.get('vendorId') || (cart.length > 0 ? cart[0].vendorId : null);
         if (vendorId) {
@@ -162,10 +167,8 @@ export function CheckoutFlow() {
                 customerName: user.displayName || 'Guest Passenger',
             };
             batch.set(orderRef, orderData);
-            
             const rtdb = getDatabase(firebaseApp);
             await set(ref(rtdb, `pending_orders/${vendorId}/${orderRef.id}`), { ...orderData, orderDate: Date.now() });
-            
             clearCart();
             redirectUrl = '/dashboard';
         }
@@ -177,7 +180,6 @@ export function CheckoutFlow() {
             const tripRef = doc(firestore, 'trips', tripId);
             const tripSnap = await getDoc(tripRef);
             const tripData = tripSnap.data();
-
             batch.set(bookingRef, {
                 id: bookingRef.id,
                 userId: user.uid,
@@ -193,13 +195,11 @@ export function CheckoutFlow() {
                 departureDate: tripData?.departureAt || serverTimestamp(),
                 createdAt: serverTimestamp(),
             });
-            
             batch.update(tripRef, {
                 occupancy: increment(seats.length),
                 bookedSeats: arrayUnion(...seats),
                 updatedAt: serverTimestamp()
             });
-            
             redirectUrl = `/bus/success/${bookingRef.id}`;
         }
     } else if (serviceType === 'Ride') {
@@ -218,7 +218,6 @@ export function CheckoutFlow() {
         }
     }
 
-    // Handle Promo Usage if applicable
     if (appliedPromo) {
         const promoRef = doc(firestore, 'promo_codes', appliedPromo.promo.id);
         batch.update(promoRef, { usedCount: increment(1) });
@@ -235,41 +234,21 @@ export function CheckoutFlow() {
         await batch.commit();
         router.push(redirectUrl);
     } catch (err: any) {
-        if (err.code === 'permission-denied') {
-            errorEmitter.emit('permission-error', new FirestorePermissionError({
-                path: 'settlement-batch-finalization',
-                operation: 'write',
-                requestResourceData: { serviceType, totalAmount }
-            }));
-        }
         toast({ variant: 'destructive', title: 'Mission Sync Failure', description: err.message });
     }
   };
 
   const handleWalletPayment = async () => {
     if (!user || !firestore || !walletRef || !hasBalance) return;
-    
     setIsProcessing(true);
     setPaymentStatus('finalizing');
-    
     try {
         const batch = writeBatch(firestore);
-        batch.update(walletRef, { 
-            balance: increment(-totalAmount), 
-            updatedAt: serverTimestamp() 
-        });
+        batch.update(walletRef, { balance: increment(-totalAmount), updatedAt: serverTimestamp() });
         await batch.commit();
-        
         await finalizeMissionRegistration();
         toast({ title: "Settlement Confirmed", description: "Payment deducted from wallet." });
     } catch (error: any) {
-        if (error.code === 'permission-denied') {
-            errorEmitter.emit('permission-error', new FirestorePermissionError({
-                path: walletRef.path,
-                operation: 'update',
-                requestResourceData: { balance: 'decrement' }
-            }));
-        }
         toast({ title: "Payment Failed", description: error.message, variant: 'destructive' });
         setPaymentStatus('idle');
     } finally {
@@ -279,10 +258,8 @@ export function CheckoutFlow() {
 
   const handleDirectMeSombPay = async () => {
     if (!user || !firestore || !momoNumber) return;
-    
     setIsProcessing(true);
     setPaymentStatus('waiting_ussd');
-
     try {
         const result = await processPayment({
             userId: user.uid,
@@ -290,10 +267,8 @@ export function CheckoutFlow() {
             amount: totalAmount,
             service: momoService
         });
-
         if (result.success && result.transactionId) {
             toast({ title: "USSD Prompt Dispatched", description: "Please approve the payment on your phone." });
-            
             const txRef = doc(firestore, 'transactions', result.transactionId);
             const unsubscribe = onSnapshot(txRef, (snap) => {
                 if (snap.exists()) {
@@ -306,17 +281,9 @@ export function CheckoutFlow() {
                         setPaymentStatus('idle');
                         setIsProcessing(false);
                         unsubscribe();
-                        toast({ variant: 'destructive', title: 'Payment Failed', description: 'The transaction was declined or timed out.' });
+                        toast({ variant: 'destructive', title: 'Payment Failed', description: 'Transaction declined.' });
                     }
                 }
-            }, async (err) => {
-                if (err.code === 'permission-denied') {
-                    errorEmitter.emit('permission-error', new FirestorePermissionError({
-                        path: txRef.path,
-                        operation: 'get'
-                    }));
-                }
-                console.error("FCM: Transaction listener failure", err);
             });
         } else {
             throw new Error(result.error || "Gateway initialization failed.");
@@ -358,11 +325,6 @@ export function CheckoutFlow() {
                         ? 'Check your handset to authorize the ₣' + totalAmount.toLocaleString() + ' transaction.' 
                         : 'Synchronizing manifest with the hub...'}
                 </p>
-                {paymentStatus === 'waiting_ussd' && (
-                    <Button variant="ghost" className="mt-8 text-[10px] font-black uppercase tracking-widest text-destructive" onClick={() => { setIsProcessing(false); setPaymentStatus('idle'); }}>
-                        Cancel Request
-                    </Button>
-                )}
             </div>
         ) : (
             <>
@@ -391,68 +353,6 @@ export function CheckoutFlow() {
                 </section>
 
                 <section className="mb-10">
-                    <div className="flex items-center justify-between mb-4 px-1">
-                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Settlement Method</h3>
-                    </div>
-                    
-                    {hasBalance ? (
-                        <div className="relative overflow-hidden rounded-[2rem] bg-[#1c2434] p-6 shadow-2xl group border-2 border-primary/20">
-                            <div className="relative z-10 flex justify-between items-center">
-                                <div className="flex items-center gap-4">
-                                    <div className="size-12 rounded-2xl bg-primary flex items-center justify-center text-white shadow-lg">
-                                        <Wallet size={24} />
-                                    </div>
-                                    <div>
-                                        <p className="text-white font-black text-sm uppercase tracking-tighter">EataPay Wallet</p>
-                                        <p className="text-white/40 text-[9px] font-black uppercase tracking-widest mt-1">Sufficient Balance Available</p>
-                                    </div>
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-[9px] font-black text-white/40 uppercase tracking-widest mb-1">Available</p>
-                                    <p className="text-xl font-black tracking-tighter text-white">₣{walletData?.balance?.toLocaleString() || '0.00'}</p>
-                                </div>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="space-y-6">
-                            <div className="p-5 rounded-[2rem] bg-destructive/5 border border-destructive/10 flex items-start gap-4">
-                                <AlertTriangle className="size-5 text-destructive shrink-0 mt-0.5" />
-                                <div className="space-y-1">
-                                    <p className="text-xs font-black uppercase tracking-widest text-destructive">Wallet Depleted</p>
-                                    <p className="text-[9px] font-medium text-muted-foreground leading-relaxed uppercase">
-                                        Insufficient funds in EataPay (₣{walletData?.balance?.toLocaleString()}). Direct gateway sync required.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="bg-card rounded-[2rem] p-6 border border-border/50 shadow-sm space-y-6">
-                                <div className="flex items-center gap-3">
-                                    <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><Smartphone size={20}/></div>
-                                    <h4 className="text-sm font-black uppercase tracking-tighter">Direct Mobile Sync</h4>
-                                </div>
-                                
-                                <div className="space-y-4">
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <button onClick={() => setMomoService('MTN')} className={cn("h-14 rounded-2xl border-2 flex items-center justify-center gap-3 transition-all", momoService === 'MTN' ? "bg-primary/5 border-primary" : "bg-secondary/50 border-transparent opacity-60")}>
-                                            <Image src="/logos/mtn.svg" alt="MTN" width={24} height={24} />
-                                            <span className="font-black text-[10px] uppercase tracking-widest">MTN MOMO</span>
-                                        </button>
-                                        <button onClick={() => setMomoService('ORANGE')} className={cn("h-14 rounded-2xl border-2 flex items-center justify-center gap-3 transition-all", momoService === 'ORANGE' ? "bg-primary/5 border-primary" : "bg-secondary/50 border-transparent opacity-60")}>
-                                            <Image src="/logos/orange.svg" alt="Orange" width={24} height={24} />
-                                            <span className="font-black text-[10px] uppercase tracking-widest">ORANGE</span>
-                                        </button>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Payment Handle</Label>
-                                        <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-center text-lg tracking-widest" value={momoNumber} onChange={(e) => setMomoNumber(e.target.value)} placeholder="6XX XXX XXX" />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                </section>
-
-                <section className="mb-10">
                     <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-4 ml-1">Audit Summary</h3>
                     <div className="rounded-[2rem] bg-card p-6 space-y-4 border border-border/50 shadow-sm relative overflow-hidden">
                         <div className="flex justify-between items-center text-sm">
@@ -460,7 +360,7 @@ export function CheckoutFlow() {
                             <span className="font-black text-foreground">₣{subtotal.toLocaleString()}</span>
                         </div>
                         <div className="flex justify-between items-center text-sm">
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Platform & Fleet Fees</span>
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Platform & Logistics</span>
                             <span className="font-black text-foreground">₣{(serviceFee + deliveryFee).toLocaleString()}</span>
                         </div>
                         {appliedPromo && (
@@ -484,7 +384,7 @@ export function CheckoutFlow() {
             <div className="max-w-md mx-auto space-y-6">
                 <Button 
                     onClick={hasBalance ? handleWalletPayment : handleDirectMeSombPay} 
-                    disabled={isProcessing || totalAmount <= 0 || (!hasBalance && !momoNumber)}
+                    disabled={isProcessing || totalAmount <= 0}
                     className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl flex items-center justify-between px-8 shadow-2xl shadow-primary/40 active:scale-[0.98] transition-all group overflow-hidden"
                 >
                     <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
@@ -496,10 +396,6 @@ export function CheckoutFlow() {
                         <ArrowRight size={20} />
                     </div>
                 </Button>
-                <div className="flex items-center justify-center gap-2 opacity-40">
-                    <ShieldCheck size={14} className="text-primary" />
-                    <span className="text-[9px] font-black uppercase tracking-[0.3em]">End-to-End Secure Settlement</span>
-                </div>
             </div>
        </footer>
     </div>
@@ -508,8 +404,10 @@ export function CheckoutFlow() {
 
 export default function CheckoutPage() {
     return (
-        <Suspense fallback={<div className="flex h-screen items-center justify-center p-20 uppercase font-black tracking-widest animate-pulse text-primary">Synchronizing Hub...</div>}>
+        <Suspense fallback={<LoadingSpinner />}>
             <CheckoutFlow />
         </Suspense>
     )
 }
+
+    
