@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -123,7 +122,7 @@ const TransactionRow = ({ tx }: { tx: Transaction }) => {
                     <p className={cn("font-black text-base leading-none", (tx.type === 'credit' || tx.type === 'redemption') ? 'text-green-500' : 'text-foreground')}>
                         {(tx.type === 'credit' || tx.type === 'redemption') ? '+' : '-'}₣{tx.amount.toLocaleString()}
                     </p>
-                    <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-50">{tx.method || 'Platform'}</p>
+                    <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-1.5 opacity-50">{tx.method || 'Platform'}</p>
                 </div>
                 <ChevronRight className="size-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
@@ -198,7 +197,7 @@ export default function WalletPage() {
             });
             form.reset({ amount: 0, phoneNumber: user.phoneNumber || '', service: 'MTN' });
 
-            // CRITICAL: Silent handshake listener for real-time balance sync
+            // Handshake listener for real-time balance sync
             const txRef = doc(firestore, 'transactions', result.transactionId);
             const unsubscribe = onSnapshot(txRef, 
                 (snap) => {
@@ -212,10 +211,7 @@ export default function WalletPage() {
                         }
                     }
                 },
-                (error) => {
-                    // Handshake handler: catch and ignore permission errors during initial wait
-                    console.debug("FCM: Top-up handshake wait...");
-                }
+                () => { /* Handshake handling */ }
             );
         } else {
              toast({
@@ -350,7 +346,6 @@ export default function WalletPage() {
             </div>
         </div>
 
-        {/* Loyalty Stars Section */}
         <section className="px-5 mb-8">
             <div className="bg-gradient-to-br from-amber-500 to-orange-600 rounded-3xl p-6 shadow-xl shadow-amber-500/20 relative overflow-hidden group">
                 <div className="absolute -right-4 -top-4 opacity-20 group-hover:scale-110 transition-transform duration-700">

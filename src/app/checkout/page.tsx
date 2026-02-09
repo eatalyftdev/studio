@@ -29,14 +29,16 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot, writeBatch, serverTimestamp, increment, collection } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useCart } from '@/context/cart-context';
-import { processPayment, settleMissionWithWallet } from '@/ai/flows/payment-flow';
+import { processPayment } from '@/ai/flows/payment-flow';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import BottomNav from '@/components/bottom-nav';
+import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
+import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 
 type UserWallet = {
     balance: number;
@@ -191,15 +193,105 @@ function CheckoutFlow() {
 
       if (paymentMethod === 'wallet') {
           setPaymentStatus('finalizing');
-          const result = await settleMissionWithWallet({
-              userId: user.uid,
-              amount: totalAmount,
-              serviceType,
-              missionId,
-              metadata
-          });
+          
+          try {
+              const batch = writeBatch(firestore);
+              const wRef = doc(firestore, 'wallets', user.uid);
+              const userRef = doc(firestore, 'users', user.uid);
+              const txRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
 
-          if (result.success) {
+              // 1. Deduct Balance & Reward Pts
+              const pointsAccrued = Math.floor(totalAmount * 0.1); 
+              batch.update(wRef, { 
+                  balance: increment(-totalAmount),
+                  points: increment(pointsAccrued),
+                  updatedAt: serverTimestamp() 
+              });
+              batch.update(userRef, { 
+                  'wallet.balance': increment(-totalAmount),
+                  'wallet.points': increment(pointsAccrued)
+              });
+
+              // 2. Record Transaction Ledger
+              batch.set(txRef, {
+                  id: txRef.id,
+                  userId: user.uid,
+                  amount: totalAmount,
+                  type: 'payment',
+                  status: 'completed',
+                  method: 'wallet',
+                  serviceType,
+                  details: `${serviceType} Settlement`,
+                  transactionDate: serverTimestamp(),
+                  missionId,
+                  promoId: metadata.promoId || null,
+                  discount: metadata.discount || 0,
+                  loyaltyEarned: pointsAccrued
+              });
+
+              // 3. Handle Promo Usage
+              if (metadata.promoId) {
+                  const promoRef = doc(firestore, 'promo_codes', metadata.promoId);
+                  batch.update(promoRef, { usedCount: increment(1) });
+
+                  const usageRef = doc(firestore, 'promo_usage', `${metadata.promoId}_${user.uid}`);
+                  batch.set(usageRef, {
+                      promoId: metadata.promoId,
+                      userId: user.uid,
+                      usedCount: increment(1),
+                      lastUsedAt: serverTimestamp()
+                  }, { merge: true });
+              }
+
+              // 4. Activate Mission Node
+              if (serviceType === 'Ride') {
+                  const rideRef = doc(firestore, 'rides', missionId);
+                  batch.update(rideRef, { 
+                      status: 'searching', 
+                      paymentStatus: 'paid', 
+                      paymentMethod: 'wallet',
+                      publicToDrivers: true 
+                  });
+              } else if (serviceType === 'Parcel') {
+                  const parcelRef = doc(firestore, 'parcels', missionId);
+                  batch.update(parcelRef, { 
+                      status: 'requested', 
+                      paymentStatus: 'paid', 
+                      paymentMethod: 'wallet',
+                      publicToAgents: true 
+                  });
+              } else if (serviceType === 'Bus') {
+                  const bookingRef = doc(firestore, 'bus', missionId);
+                  batch.update(bookingRef, { status: 'confirmed' });
+                  
+                  if (metadata.tripId && metadata.seats) {
+                      const tripRef = doc(firestore, 'trips', metadata.tripId);
+                      batch.update(tripRef, {
+                          occupancy: increment(metadata.seats.length),
+                          bookedSeats: metadata.seats.map(s => String(s)) // Use string IDs
+                      });
+                  }
+              } else if (serviceType === 'Food') {
+                  const orderRef = doc(firestore, 'food_orders', missionId);
+                  batch.set(orderRef, {
+                      id: missionId,
+                      userId: user.uid,
+                      vendorId: metadata.vendorId,
+                      totalAmount: totalAmount,
+                      status: 'pending',
+                      orderDate: serverTimestamp(),
+                      items: metadata.cart || [],
+                      paymentMethod: 'wallet',
+                      paymentStatus: 'paid'
+                  });
+              }
+
+              await batch.commit();
+              
+              // 5. Trigger Background Tasks (Assignments)
+              if (serviceType === 'Ride') assignRideToNearestDriver({ rideId: missionId }).catch(console.error);
+              if (serviceType === 'Parcel') autoAssignParcel({ parcelId: missionId }).catch(console.error);
+
               toast({ title: "Settlement Confirmed" });
               if (serviceType === 'Food') clearCart();
               
@@ -207,12 +299,14 @@ function CheckoutFlow() {
               else if (serviceType === 'Ride') router.push(`/ride/${missionId}`);
               else if (serviceType === 'Parcel') router.push(`/parcel/${missionId}`);
               else router.push('/dashboard');
-          } else {
-              toast({ variant: 'destructive', title: "Settlement Failed", description: result.error });
+
+          } catch (error: any) {
+              toast({ variant: 'destructive', title: "Settlement Failed", description: error.message });
               setPaymentStatus('idle');
               setIsProcessing(false);
           }
       } else {
+          // MeSomb (Admin SDK strictly for USSD handling)
           setPaymentStatus('waiting_ussd');
           const result = await processPayment({
               userId: user.uid,
@@ -268,6 +362,8 @@ function CheckoutFlow() {
           default: return <Activity size={20} />;
       }
   };
+
+  if (isWalletLoading) return <LoadingSpinner />;
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-display selection:bg-primary selection:text-white">
