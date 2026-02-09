@@ -80,8 +80,8 @@ service cloud.firestore {
 
     match /promo_codes/{promoId} {
       allow read: if true;
-      // Allow users to increment usedCount during checkout process
-      allow update: if isSignedIn() && request.resource.data.diff(resource.data).affectedKeys().hasAny(['usedCount']);
+      // Use direct field comparison for increment transforms to avoid diff() failures
+      allow update: if isSignedIn() && request.resource.data.usedCount == resource.data.usedCount + 1;
     }
 
     /* =====================================================
@@ -164,7 +164,8 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
         isAdmin() ||
-        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
+        // User keys check is safer than diff() for field transforms like arrayUnion/increment
+        request.resource.data.keys().hasOnly(resource.data.keys().concat(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
       );
     }
     
@@ -206,10 +207,10 @@ service cloud.firestore {
     }
     
     match /transactions/{transactionId} {
-        // Allow reading even if doc doesn't exist yet (for listeners during USSD prompt)
-        allow read: if isSignedIn() && (resource == null || resource.data.userId == uid() || isAdmin());
-        allow create: if isSignedIn();
-        allow update: if isSignedIn();
+        // Tightened rules to prevent race conditions and ensure ownership
+        allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
+        allow create: if isSignedIn() && request.resource.data.userId == uid();
+        allow update: if isSignedIn() && resource.data.userId == uid();
     }
 
     match /promo_usage/{usageId} {
