@@ -48,6 +48,7 @@ service cloud.firestore {
        🌍 1. PUBLIC DISCOVERY & SYSTEM CONFIG
     ===================================================== */
     
+    // Core App Config (Essential for startup and checkout)
     match /system/settings/maintenance/main {
       allow get: if true;
     }
@@ -57,10 +58,10 @@ service cloud.firestore {
     }
 
     match /system/settings/loyalty/config {
-      allow get: if isSignedIn();
+      allow read: if isSignedIn();
     }
 
-    // Discovery Registries
+    // Discovery Registries (Public for homepage and SEO)
     match /testimonials/{testimonialId} {
       allow read: if true;
     }
@@ -104,6 +105,7 @@ service cloud.firestore {
     match /support_tickets/{ticketId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // List rules don't support 'resource.data' checks. Rely on query filtering.
       allow list: if isSignedIn(); 
       allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       

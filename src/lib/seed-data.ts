@@ -80,6 +80,15 @@ export const systemSettingsData = {
         keywords: ["ride hailing", "food delivery", "parcel", "cameroon"],
         updatedAt: SEED_TS,
       }
+    },
+    loyalty: {
+        config: {
+            accrualRate: 1,
+            redemptionRate: 100,
+            minRedemption: 100,
+            pointsName: 'Stars',
+            updatedAt: SEED_TS,
+        }
     }
 }
 
