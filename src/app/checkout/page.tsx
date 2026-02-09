@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -217,6 +218,19 @@ export function CheckoutFlow() {
         }
     }
 
+    // Handle Promo Usage if applicable
+    if (appliedPromo) {
+        const promoRef = doc(firestore, 'promo_codes', appliedPromo.promo.id);
+        batch.update(promoRef, { usedCount: increment(1) });
+        const usageRef = doc(firestore, 'promo_usage', `${appliedPromo.promo.id}_${user.uid}`);
+        batch.set(usageRef, { 
+            promoId: appliedPromo.promo.id, 
+            userId: user.uid, 
+            usedCount: increment(1), 
+            lastUsedAt: serverTimestamp() 
+        }, { merge: true });
+    }
+
     try {
         await batch.commit();
         router.push(redirectUrl);
@@ -293,7 +307,7 @@ export function CheckoutFlow() {
                     unsubscribe();
                     toast({ variant: 'destructive', title: 'Payment Failed', description: 'The transaction was declined or timed out.' });
                 }
-            }, (err) => {
+            }, async (err) => {
                 if (err.code === 'permission-denied') {
                     errorEmitter.emit('permission-error', new FirestorePermissionError({
                         path: txRef.path,

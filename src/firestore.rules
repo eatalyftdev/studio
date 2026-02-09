@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -30,7 +31,8 @@ service cloud.firestore {
     }
     
     function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(path) ? get(path).data : {};
     }
 
     // Returns true if the user is the primary agency manager OR a sub-agent assigned to this agency
@@ -38,7 +40,7 @@ service cloud.firestore {
       let user = getUserData();
       return isSignedIn() && (
         uid() == agencyId || 
-        user.managedAgencyId == agencyId
+        (user.keys().contains('managedAgencyId') && user.managedAgencyId == agencyId)
       );
     }
 
@@ -78,6 +80,8 @@ service cloud.firestore {
 
     match /promo_codes/{promoId} {
       allow read: if true;
+      // Allow users to increment usedCount during checkout
+      allow update: if isSignedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount']);
     }
 
     /* =====================================================
@@ -125,11 +129,13 @@ service cloud.firestore {
     match /bus/{bookingId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAgencyStaff(resource.data.agencyId) || isAdmin());
+      allow list: if isSignedIn();
     }
 
     match /food_orders/{orderId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow read, update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn();
     }
 
     match /chats/{chatId} {
@@ -200,10 +206,11 @@ service cloud.firestore {
     match /transactions/{transactionId} {
         allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
         allow create: if isSignedIn();
+        allow list: if isSignedIn();
     }
 
     match /promo_usage/{usageId} {
-      allow read, write: if isSignedIn();
+      allow read, write: if isSignedIn() && (request.resource.data.userId == uid() || resource.data.userId == uid() || isAdmin());
     }
 
     /* =====================================================

@@ -23,6 +23,14 @@
         }
       }
     },
+    "pending_orders": {
+      "$vendorId": {
+        ".read": "auth != null && auth.uid === $vendorId",
+        "$orderId": {
+          ".write": "auth != null && (newData.exists() || !data.exists())"
+        }
+      }
+    },
      "pending_parcels": {
       ".read": "auth != null && root.child('agents').child(auth.uid).exists()",
       "$parcelId": {
