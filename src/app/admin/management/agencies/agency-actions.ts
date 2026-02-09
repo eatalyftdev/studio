@@ -1,0 +1,82 @@
+'use server';
+/**
+ * @fileOverview Administrative actions for agency management.
+ * Handles server-side user creation and agency profile initialization.
+ */
+
+import { getAuth, getDb } from '@/ai/firebase';
+import { Timestamp } from 'firebase-admin/firestore';
+
+export async function createAgencyAction(data: any) {
+  const auth = getAuth();
+  const db = getDb();
+
+  try {
+    // 1. Create Auth User in Firebase Auth
+    // Allows admins to onboard agencies without session conflicts.
+    const userRecord = await auth.createUser({
+      email: data.email,
+      password: data.password,
+      displayName: data.managerName,
+    });
+
+    const uid = userRecord.uid;
+    const batch = db.batch();
+
+    // 2. Initialize Central Identity Node
+    const userRef = db.collection('users').doc(uid);
+    const [firstName = 'Agency', ...lastNameParts] = data.managerName.split(' ');
+    const lastName = lastNameParts.join(' ') || 'Manager';
+
+    batch.set(userRef, {
+      id: uid,
+      uid: uid,
+      firstName,
+      lastName,
+      email: data.email,
+      phoneNumber: data.phoneNumber,
+      role: 'agency_manager',
+      active: true,
+      managedAgencyId: uid,
+      createdAt: Timestamp.now(),
+    });
+
+    // 3. Initialize Agency Hub Node
+    const agencyRef = db.collection('agencies').doc(uid);
+    batch.set(agencyRef, {
+      id: uid,
+      name: data.agencyName,
+      managerId: uid,
+      email: data.email,
+      phoneNumber: data.phoneNumber,
+      headOffice: data.headOffice,
+      country: data.country,
+      operatingCities: data.operatingCities || [],
+      fleet: data.fleet || { bus75: 0, bus65: 0, bus50: 0, bus30: 0, bus18: 0 },
+      isVerified: true, // Admin created agencies are verified by default
+      status: 'active',
+      createdAt: Timestamp.now(),
+    });
+
+    // 4. Initialize Financial Settlement Node (Wallet)
+    const walletRef = db.collection('wallets').doc(uid);
+    batch.set(walletRef, {
+      id: uid,
+      uid: uid,
+      role: "agency",
+      balance: 0,
+      points: 0,
+      currency: "XAF",
+      status: "active",
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    });
+
+    await batch.commit();
+
+    return { success: true, uid };
+  } catch (error: any) {
+    console.error("Admin: Agency creation protocol failed:", error.message);
+    return { success: false, error: error.message };
+  }
+}

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Building, ShieldCheck, Users, CheckCircle2, Clock, AlertTriangle, UserPlus, UserMinus, Activity } from 'lucide-react';
+import { MoreHorizontal, Building, ShieldCheck, Users, CheckCircle2, Clock, AlertTriangle, UserPlus, Activity, Plus, Globe, Smartphone, Mail, Lock, Bus, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -17,13 +17,27 @@ import { Badge } from '@/components/ui/badge';
 import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, query, updateDoc, getDoc, where } from 'firebase/firestore';
+import { collection, doc, query, updateDoc, where } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { createAgencyAction } from './agency-actions';
+
+const CAMEROON_CITIES = [
+    'Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua', 
+    'Ngaoundéré', 'Bertoua', 'Ebolowa', 'Buea', 'Kribi', 'Limbe', 
+    'Dschang', 'Foumban', 'Kousseri', 'Edéa', 'Kumbo', 'Nkongsamba', 'Tiko', 'Mbalmayo'
+];
 
 type Agency = {
   id: string;
@@ -46,6 +60,161 @@ type UserProfile = {
     managedAgencyId?: string;
     photoURL?: string;
 };
+
+const agencySchema = z.object({
+  agencyName: z.string().min(2, "Agency name required"),
+  managerName: z.string().min(3, "Manager name required"),
+  email: z.string().email("Invalid email"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+  phoneNumber: z.string().min(9, "Valid phone required"),
+  headOffice: z.string().min(5, "Head office address required"),
+  country: z.string().default('Cameroon'),
+  operatingCities: z.array(z.string()).min(1, "Select at least one city"),
+  fleet: z.object({
+    bus75: z.coerce.number().min(0).default(0),
+    bus65: z.coerce.number().min(0).default(0),
+    bus50: z.coerce.number().min(0).default(0),
+    bus30: z.coerce.number().min(0).default(0),
+    bus18: z.coerce.number().min(0).default(0),
+  }),
+});
+
+type AgencyFormValue = z.infer<typeof agencySchema>;
+
+function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
+    const { toast } = useToast();
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+    
+    const form = useForm<AgencyFormValue>({
+        resolver: zodResolver(agencySchema),
+        defaultValues: {
+            agencyName: '',
+            managerName: '',
+            email: '',
+            password: '',
+            phoneNumber: '',
+            headOffice: '',
+            country: 'Cameroon',
+            operatingCities: [],
+            fleet: { bus75: 0, bus65: 0, bus50: 0, bus30: 0, bus18: 0 },
+        }
+    });
+
+    const onSubmit = async (data: AgencyFormValue) => {
+        setIsSubmitting(true);
+        try {
+            const result = await createAgencyAction(data);
+            if (result.success) {
+                toast({ title: "Agency Node Active", description: `${data.agencyName} has been initialized in the network.` });
+                onFormSubmit();
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: "Initialization Failed", description: error.message });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4 max-h-[70vh] overflow-y-auto no-scrollbar px-1">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField control={form.control} name="agencyName" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Agency Identity</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Inter-City Express" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="managerName" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Primary Manager</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Full Name" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField control={form.control} name="email" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Corporate Email</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="fleet@travey.cm" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="password" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Access Key</FormLabel>
+                            <FormControl><Input type="password" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="••••••••" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Support Mobile</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="+237..." {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="headOffice" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">HQ Terminal Address</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Akwa, Douala" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
+
+                <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50">
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                        <Globe size={14} /> Operational Jurisdictions
+                    </h3>
+                    <ScrollArea className="h-40 pt-2">
+                        <div className="grid grid-cols-2 gap-3 pr-4">
+                            {CAMEROON_CITIES.map(city => (
+                                <label key={city} className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all">
+                                    <Checkbox 
+                                        checked={form.watch('operatingCities').includes(city)}
+                                        onCheckedChange={(checked) => {
+                                            const current = form.getValues('operatingCities');
+                                            if (checked) form.setValue('operatingCities', [...current, city]);
+                                            else form.setValue('operatingCities', current.filter(c => c !== city));
+                                        }}
+                                    />
+                                    <span className="text-[10px] font-black uppercase tracking-widest truncate">{city}</span>
+                                </label>
+                            ))}
+                        </div>
+                    </ScrollArea>
+                </div>
+
+                <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50">
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                        <Bus size={14} /> Asset Composition
+                    </h3>
+                    <div className="grid grid-cols-5 gap-4">
+                        {['bus75', 'bus65', 'bus50', 'bus30', 'bus18'].map((bus) => (
+                            <div key={bus} className="space-y-1">
+                                <Label className="text-[8px] font-black uppercase text-muted-foreground">{bus.replace('bus', '')} Seat</Label>
+                                <Input type="number" {...form.register(`fleet.${bus}` as any)} className="h-10 bg-card font-black text-center text-xs" />
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+                    {isSubmitting ? 'Synchronizing Cluster...' : 'Deploy Agency Node'}
+                </Button>
+            </form>
+        </Form>
+    );
+}
 
 const StaffCluster = ({ agencyId }: { agencyId: string }) => {
     const firestore = useFirestore();
@@ -93,69 +262,10 @@ const StaffCluster = ({ agencyId }: { agencyId: string }) => {
     );
 };
 
-const AssignStaffDialog = ({ 
-    agency, 
-    onClose, 
-    onAssign 
-}: { 
-    agency: Agency; 
-    onClose: () => void; 
-    onAssign: (userId: string) => void 
-}) => {
-    const firestore = useFirestore();
-    const [selectedUser, setSelectedUser] = React.useState<string | null>(null);
-    
-    // Fetch users who are not already managing this agency
-    const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users'), where('role', '==', 'user')) : null, [firestore]);
-    const { data: users, isLoading } = useCollection<UserProfile>(usersQuery);
-
-    const handleConfirm = () => {
-        if (selectedUser) onAssign(selectedUser);
-    };
-
-    return (
-        <div className="space-y-6 pt-4">
-            <div className="p-4 rounded-xl bg-primary/5 border border-primary/10">
-                <p className="text-xs font-medium text-muted-foreground leading-relaxed">
-                    Selecting a user will promote them to <span className="text-primary font-black uppercase">Sub-Agent</span> status for <span className="text-foreground font-black uppercase">{agency.name}</span>. They will have full operational access to missions and ticket verification.
-                </p>
-            </div>
-            
-            {isLoading ? <LoadingSpinner /> : (
-                <Select onValueChange={setSelectedUser}>
-                    <SelectTrigger className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-sm shadow-inner focus:ring-1 focus:ring-primary">
-                        <SelectValue placeholder="Choose standard user to promote..." />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl">
-                        {users?.filter(u => u.id !== '_init').map(user => (
-                            <SelectItem key={user.id} value={user.id} className="py-3">
-                                <div className="flex flex-col">
-                                    <span className="font-bold">{user.firstName} {user.lastName}</span>
-                                    <span className="text-[10px] opacity-60">{user.email}</span>
-                                </div>
-                            </SelectItem>
-                        ))}
-                        {(!users || users.filter(u => u.id !== '_init').length === 0) && (
-                            <p className="p-4 text-center text-[10px] font-bold uppercase tracking-widest text-muted-foreground">No available standard users</p>
-                        )}
-                    </SelectContent>
-                </Select>
-            )}
-            <DialogFooter className="gap-3 sm:gap-0">
-                <Button variant="ghost" onClick={onClose} className="rounded-xl h-14 font-black uppercase tracking-widest text-[10px] flex-1">Abort</Button>
-                <Button onClick={handleConfirm} disabled={!selectedUser} className="rounded-xl h-14 font-black uppercase tracking-widest text-[10px] flex-1 shadow-lg shadow-primary/20">
-                    <UserPlus size={14} className="mr-2" />
-                    Authorize Staff
-                </Button>
-            </DialogFooter>
-        </div>
-    );
-};
-
 export default function AgenciesManagementPage() {
     const firestore = useFirestore();
     const { toast } = useToast();
-    const [assigningAgency, setAssigningAgency] = React.useState<Agency | null>(null);
+    const [isCreateOpen, setIsCreateOpen] = React.useState(false);
 
     const agenciesQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -186,24 +296,6 @@ export default function AgenciesManagementPage() {
             });
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Transition Failed", description: error.message });
-        }
-    };
-
-    const handleAssignStaff = async (userId: string) => {
-        if (!firestore || !assigningAgency) return;
-        try {
-            const userRef = doc(firestore, 'users', userId);
-            
-            await updateDoc(userRef, { 
-                role: 'sub_agent', 
-                managedAgencyId: assigningAgency.id,
-                updatedAt: new Date()
-            });
-            
-            toast({ title: "Delegation Complete", description: `User promoted to Sub-Agent for ${assigningAgency.name}.` });
-            setAssigningAgency(null);
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Assignment Failed", description: error.message });
         }
     };
 
@@ -291,10 +383,6 @@ export default function AgenciesManagementPage() {
                                     <ShieldCheck size={16} /> {agency.isVerified ? 'Revoke Protocol' : 'Verify Intelligence'}
                                 </DropdownMenuItem>
                                 
-                                <DropdownMenuItem onSelect={() => setAssigningAgency(agency)} className="gap-3 py-3 px-3 rounded-xl cursor-pointer font-black text-primary">
-                                    <UserPlus size={16} /> Delegate Staff
-                                </DropdownMenuItem>
-                                
                                 <DropdownMenuSeparator className="my-1.5 opacity-50" />
                                 
                                 <DropdownMenuItem 
@@ -316,20 +404,30 @@ export default function AgenciesManagementPage() {
 
     return (
         <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
-            <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
-                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-10 p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-                    <div className="flex items-center gap-4">
-                        <div className="size-14 rounded-[1.5rem] bg-primary/10 flex items-center justify-center text-primary shadow-xl shadow-primary/5 border border-primary/10">
-                            <Building size={28} />
-                        </div>
-                        <div>
-                            <CardTitle className="text-3xl font-black uppercase tracking-tighter">Agency Network</CardTitle>
-                            <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1 opacity-60">National Transport Hub Administration</CardDescription>
-                        </div>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                    <div className="size-14 rounded-[1.5rem] bg-primary/10 flex items-center justify-center text-primary shadow-xl shadow-primary/5 border border-primary/10">
+                        <Building size={28} />
                     </div>
-                    <Badge variant="outline" className="h-10 px-5 rounded-xl font-black text-[10px] uppercase tracking-[0.3em] bg-background/50 border-primary/20 text-primary">
-                        <Activity className="size-3.5 mr-2 animate-pulse" /> Live Cluster Sync
-                    </Badge>
+                    <div>
+                        <h2 className="text-3xl font-black uppercase tracking-tighter">Agency Network</h2>
+                        <p className="text-xs font-bold uppercase tracking-widest mt-1 opacity-60">National Transport Hub Administration</p>
+                    </div>
+                </div>
+                <Button onClick={() => setIsCreateOpen(true)} className="h-12 px-8 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20 gap-3">
+                    <Plus size={18} />
+                    Register New Hub
+                </Button>
+            </div>
+
+            <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
+                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 px-8">
+                    <div className="flex items-center justify-between">
+                        <CardTitle className="text-xl font-black uppercase tracking-tight">Authorized Carriers</CardTitle>
+                        <Badge variant="outline" className="h-8 px-4 rounded-xl font-black text-[9px] uppercase tracking-widest bg-background/50 border-primary/20 text-primary">
+                            <Activity className="size-3 mr-2 animate-pulse" /> Live Cluster Sync
+                        </Badge>
+                    </div>
                 </CardHeader>
                 <CardContent className="p-0">
                     {isLoading ? <div className="p-20 flex justify-center"><LoadingSpinner /></div> : (
@@ -340,22 +438,16 @@ export default function AgenciesManagementPage() {
                 </CardContent>
             </Card>
 
-            <Dialog open={!!assigningAgency} onOpenChange={(open) => !open && setAssigningAgency(null)}>
-                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+                <DialogContent className="max-w-2xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
                     <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
-                        <DialogTitle className="font-black text-2xl uppercase tracking-tighter text-foreground flex items-center gap-3">
-                            <UserPlus size={24} className="text-primary" /> Delegate Staff
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
+                            <Plus className="text-primary size-6 animate-pulse" /> Agency Onboarding
                         </DialogTitle>
-                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Authorized Agency: {assigningAgency?.name}</DialogDescription>
+                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Initialize a new transport node in the national fleet.</DialogDescription>
                     </DialogHeader>
                     <div className="p-8">
-                        {assigningAgency && (
-                            <AssignStaffDialog 
-                                agency={assigningAgency} 
-                                onClose={() => setAssigningAgency(null)}
-                                onAssign={handleAssignStaff}
-                            />
-                        )}
+                        <AddAgencyForm onFormSubmit={() => setIsCreateOpen(false)} />
                     </div>
                 </DialogContent>
             </Dialog>
