@@ -48,55 +48,24 @@ service cloud.firestore {
        🌍 1. PUBLIC DISCOVERY & SYSTEM CONFIG
     ===================================================== */
     
-    // Core App Config (Always public for initialization and mission settlement)
-    match /system/settings/maintenance/main {
-      allow read: if true;
-    }
-
-    match /system/settings/seo/config {
-      allow read: if true;
-    }
-
-    match /system/settings/loyalty/config {
-      allow read: if true;
-    }
-
-    match /system/settings/rides/config {
-      allow read: if true;
-    }
-
-    match /system/settings/parcels/config {
-      allow read: if true;
-    }
-
-    match /system/settings/tax/config {
-      allow read: if true;
-    }
+    match /system/settings/maintenance/main { allow read: if true; }
+    match /system/settings/seo/config { allow read: if true; }
+    match /system/settings/loyalty/config { allow read: if true; }
+    match /system/settings/rides/config { allow read: if true; }
+    match /system/settings/parcels/config { allow read: if true; }
+    match /system/settings/tax/config { allow read: if true; }
     
     match /system/settings/payments/mesomb {
       allow read: if isAdmin();
     }
 
-    // Discovery Registries (Public for homepage and SEO)
-    match /testimonials/{testimonialId} {
-      allow read: if true;
-    }
-
-    match /travel_deals/{dealId} {
-      allow read: if true;
-    }
-    
-    match /partners/{partnerId} {
-      allow read: if true;
-    }
-
-    match /faqs/{faqId} {
-      allow read: if true;
-    }
+    match /testimonials/{testimonialId} { allow read: if true; }
+    match /travel_deals/{dealId} { allow read: if true; }
+    match /partners/{partnerId} { allow read: if true; }
+    match /faqs/{faqId} { allow read: if true; }
 
     match /promo_codes/{promoId} {
       allow read: if true;
-      // Allow atomic increments for usedCount during checkout
       allow update: if isSignedIn() && (
         request.resource.data.usedCount == resource.data.usedCount + 1 ||
         isAdmin()
@@ -110,7 +79,6 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
-      // Protect sensitive role and agency assignment fields
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'managedAgencyId']));
       allow delete: if isOwner(userId) || isAdmin();
       
@@ -158,7 +126,6 @@ service cloud.firestore {
 
     match /chats/{chatId} {
       allow read, write: if isSignedIn() && (uid() in resource.data.participants || isAdmin());
-      
       match /messages/{messageId} {
         allow read, write: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
       }
@@ -180,7 +147,6 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
         isAdmin() ||
-        // Support atomic transforms (increment/arrayUnion)
         request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt'])
       );
@@ -199,7 +165,6 @@ service cloud.firestore {
     match /vendors/{vendorId} {
        allow read: if true;
        allow create, update: if (isSignedIn() && (request.resource.data.ownerId == uid() || vendorId == uid())) || isAdmin();
-       
        match /{subcollection}/{docId=**} {
          allow read, write: if isOwner(vendorId) || isAdmin();
        }
@@ -221,14 +186,13 @@ service cloud.firestore {
     match /wallets/{walletId} {
       allow read: if isOwner(walletId) || isAdmin();
       allow create: if isOwner(walletId);
-      // Allow atomic wallet adjustments during checkout
       allow update: if isOwner(walletId) && 
         request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['balance', 'points', 'updatedAt']);
     }
     
     match /transactions/{transactionId} {
-        // Safe get allows listener handshake before document is created by Admin SDK
+        // CRITICAL: Safe get allows listener handshake (resource == null) before document creation
         allow get: if isSignedIn() && (
           resource == null || 
           resource.data.userId == uid() || 
@@ -236,7 +200,7 @@ service cloud.firestore {
         );
         allow list: if isAdmin() || (isSignedIn() && request.query.limit <= 100);
         allow create: if isSignedIn() && (request.resource.data.userId == uid() || isAdmin());
-        allow update: if isAdmin();
+        allow update: if isSignedIn() && (request.resource.data.userId == uid() || isAdmin());
     }
 
     match /promo_usage/{usageId} {

@@ -570,7 +570,7 @@ function CheckoutFlow() {
                                 
                                 <div className="flex justify-between items-end px-1 relative z-10">
                                     <div className="space-y-1">
-                                        <span className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Final Settlement</span>
+                                        <span className="text-[10px] font-black uppercase tracking-tighter text-primary">Final Settlement</span>
                                         <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest opacity-40">Network Authorized</p>
                                     </div>
                                     <span className="text-5xl font-black text-foreground tracking-tighter leading-none">₣{totalAmount.toLocaleString()}</span>

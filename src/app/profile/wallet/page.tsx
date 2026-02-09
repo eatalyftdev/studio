@@ -198,7 +198,7 @@ export default function WalletPage() {
             });
             form.reset({ amount: 0, phoneNumber: user.phoneNumber || '', service: 'MTN' });
 
-            // Handshake handler for direct top-up listener
+            // CRITICAL: Silent handshake listener for real-time balance sync
             const txRef = doc(firestore, 'transactions', result.transactionId);
             const unsubscribe = onSnapshot(txRef, 
                 (snap) => {
@@ -207,11 +207,13 @@ export default function WalletPage() {
                         if (txData?.status === 'completed') {
                             toast({ title: "Balance Synchronized", description: "Your wallet has been credited successfully." });
                             unsubscribe();
+                        } else if (txData?.status === 'failed') {
+                            unsubscribe();
                         }
                     }
                 },
                 (error) => {
-                    // Fail silently during initial handshake
+                    // Handshake handler: catch and ignore permission errors during initial wait
                     console.debug("FCM: Top-up handshake wait...");
                 }
             );
