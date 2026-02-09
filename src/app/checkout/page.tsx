@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -352,7 +351,6 @@ function CheckoutFlow() {
     setIsProcessing(true);
     setPaymentStatus('waiting_ussd');
     try {
-        // Pass mission metadata so the webhook can finalize the mission autonomously
         const result = await processPayment({
             userId: user.uid,
             payer: momoNumber,
@@ -395,7 +393,10 @@ function CheckoutFlow() {
                         }
                     }
                 },
-                () => { /* Handshake wait... */ }
+                (error) => {
+                    // Handshake handler: catch and ignore permission errors during initial wait
+                    console.debug("FCM: Handshake wait active...");
+                }
             );
         } else {
             throw new Error(result.error || "Gateway failure.");

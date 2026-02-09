@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -20,10 +19,12 @@ service cloud.firestore {
       return isSignedIn() && uid() == id;
     }
 
+    // Explicitly grant God Mode to the Super Admin UID
     function isSuperAdmin() {
       return request.auth.uid == 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
     }
 
+    // Check if the user is listed in the /admins collection OR is the Super Admin
     function isAdmin() {
       return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
@@ -33,6 +34,7 @@ service cloud.firestore {
       return exists(path) ? get(path).data : {};
     }
 
+    // Returns true if the user is the primary agency manager OR a sub-agent assigned to this agency
     function isAgencyStaff(agencyId) {
       let user = getUserData();
       return isSignedIn() && (
@@ -52,13 +54,17 @@ service cloud.firestore {
        🌍 1. PUBLIC DISCOVERY & SYSTEM CONFIG
     ===================================================== */
     
-    // Core App Config - Permissive read for authenticated checkout flows
-    match /system/settings/{allSegments=**} {
-      allow read: if isSignedIn();
-    }
-    
+    // Core App Config (Always public for initialization and mission settlement)
     match /system/settings/maintenance/main { allow read: if true; }
     match /system/settings/seo/config { allow read: if true; }
+    match /system/settings/loyalty/config { allow read: if true; }
+    match /system/settings/rides/config { allow read: if true; }
+    match /system/settings/parcels/config { allow read: if true; }
+    match /system/settings/tax/config { allow read: if true; }
+    
+    match /system/settings/payments/mesomb {
+      allow read: if isAdmin();
+    }
 
     // Discovery Registries (Public for homepage and SEO)
     match /testimonials/{testimonialId} { allow read: if true; }
@@ -161,6 +167,11 @@ service cloud.firestore {
       allow create, update: if isOwner(driverId) || isAdmin();
     }
     
+    match /drivers_presence/{driverId} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
+
     match /agents/{agentId} {
       allow read: if true;
       allow create, update: if isOwner(agentId) || isAdmin();
@@ -197,9 +208,9 @@ service cloud.firestore {
     }
     
     match /transactions/{transactionId} {
-        // Safe read allows listener handshake before document is created by Admin SDK
+        // Handshake Authorization: Allow read if document is new/null or belongs to user
         allow read: if isSignedIn() && (
-          exists(/databases/$(database)/documents/transactions/$(transactionId)) == false || 
+          resource == null || 
           resource.data.userId == uid() || 
           isAdmin()
         );
@@ -212,6 +223,6 @@ service cloud.firestore {
       allow write: if isSignedIn() && (request.resource.data.userId == uid() || resource.data.userId == uid() || isAdmin());
     }
 
-    // Protocol v2.0.7 - Enterprise Webhook Synchronization
+    // Protocol v2.0.8 - Final Handshake Resolution
   }
 }
