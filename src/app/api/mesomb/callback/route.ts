@@ -5,9 +5,8 @@ import { getDb, getRtdb } from '@/ai/firebase';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
 
 /**
- * @fileOverview Hardened MeSomb Webhook Handler (Enterprise Protocol).
- * This handler uses the Admin SDK to bypass security rules and perform
- * atomic mission provisioning upon payment confirmation.
+ * Hardened MeSomb Webhook Handler (Enterprise Admin SDK).
+ * Bypasses Firestore security rules to atomically activate missions and settle funds.
  */
 
 export const dynamic = 'force-dynamic';
@@ -16,69 +15,47 @@ export async function POST(request: NextRequest) {
   try {
     const data = await request.json();
     
-    // MeSomb Payload normalization
     const status = data.status || (data.success ? 'SUCCESS' : 'FAILED');
     const amount = Number(data.amount);
     const trxID = data.trxID || data.id;
 
-    if (!trxID) {
-        console.warn("MeSomb Webhook: Received payload without transaction ID.");
-        return NextResponse.json({ success: false, message: "Invalid payload" });
-    }
+    if (!trxID) return NextResponse.json({ success: false, message: "Invalid ID" });
 
     const db = getDb();
     const rtdb = getRtdb();
     
-    // 1. Locate the platform transaction (Global Ledger)
     const transactionRef = db.collection('transactions').doc(trxID);
     const transactionDoc = await transactionRef.get();
 
     if (!transactionDoc.exists) {
-        console.error(`MeSomb Webhook: No matching platform record found for ID ${trxID}`);
-        await db.collection('orphan_payments').doc(trxID).set({
-            payload: data,
-            receivedAt: FieldValue.serverTimestamp()
-        });
-        return NextResponse.json({ success: true, message: "Orphan logged" });
+        console.error(`Webhook: No matching record found for ${trxID}`);
+        return NextResponse.json({ success: true, message: "Orphan handled" });
     }
 
     const txData = transactionDoc.data()!;
-    const { userId, rideId, parcelId, orderId, serviceType } = txData;
+    const { userId, rideId, parcelId, orderId, tripId, seats } = txData;
 
-    // 2. Atomic Mission Provisioning & Wallet Sync
     await db.runTransaction(async (t) => {
-        // Update Transaction Status
         t.update(transactionRef, { 
             status: status === 'SUCCESS' ? 'completed' : 'failed', 
-            updatedAt: FieldValue.serverTimestamp(),
-            rawGatewayResponse: data
+            updatedAt: FieldValue.serverTimestamp()
         });
 
         if (status === 'SUCCESS') {
             const walletRef = db.collection('wallets').doc(userId);
             const userRef = db.collection('users').doc(userId);
 
-            // Update Wallet Balance
             t.set(walletRef, { 
                 balance: FieldValue.increment(amount),
                 updatedAt: FieldValue.serverTimestamp() 
             }, { merge: true });
 
-            t.set(userRef, {
-                'wallet.balance': FieldValue.increment(amount)
-            }, { merge: true });
+            t.set(userRef, { 'wallet.balance': FieldValue.increment(amount) }, { merge: true });
 
-            // ACTIVATE MISSION NODES
+            // Activate Mission Specific Nodes
             if (rideId) {
                 const rideRef = db.collection('rides').doc(rideId);
-                t.update(rideRef, { 
-                    status: 'searching', 
-                    paymentStatus: 'paid',
-                    paymentMethod: 'momo',
-                    publicToDrivers: true,
-                    updatedAt: FieldValue.serverTimestamp()
-                });
-                // Sync to RTDB for real-time driver broadcasting
+                t.update(rideRef, { status: 'searching', paymentStatus: 'paid', paymentMethod: 'momo', publicToDrivers: true });
                 const rideSnap = await rideRef.get();
                 if (rideSnap.exists) {
                     await rtdb.ref(`pending_rides/${rideId}`).set({ ...rideSnap.data(), status: 'searching' });
@@ -87,14 +64,7 @@ export async function POST(request: NextRequest) {
 
             if (parcelId) {
                 const parcelRef = db.collection('parcels').doc(parcelId);
-                t.update(parcelRef, { 
-                    status: 'requested', 
-                    paymentStatus: 'paid',
-                    paymentMethod: 'momo',
-                    publicToAgents: true,
-                    updatedAt: FieldValue.serverTimestamp()
-                });
-                // Sync to RTDB for real-time agent broadcasting
+                t.update(parcelRef, { status: 'requested', paymentStatus: 'paid', paymentMethod: 'momo', publicToAgents: true });
                 const parcelSnap = await parcelRef.get();
                 if (parcelSnap.exists) {
                     await rtdb.ref(`pending_parcels/${parcelId}`).set({ ...parcelSnap.data(), status: 'requested' });
@@ -102,33 +72,37 @@ export async function POST(request: NextRequest) {
             }
 
             if (orderId) {
-                const orderRef = db.collection('food_orders').doc(orderId);
-                t.update(orderRef, { 
-                    status: 'pending',
-                    updatedAt: FieldValue.serverTimestamp()
+                t.update(db.collection('food_orders').doc(orderId), { status: 'pending' });
+            }
+
+            if (tripId && seats) {
+                const tripRef = db.collection('trips').doc(tripId);
+                t.update(tripRef, {
+                    occupancy: FieldValue.increment(seats.length),
+                    bookedSeats: FieldValue.arrayUnion(...seats)
                 });
             }
         }
     });
 
-    // 3. Dispatch Success Alerts
+    // Notify User
     if (status === 'SUCCESS') {
         const userDoc = await db.collection('users').doc(userId).get();
-        const userData = userDoc.data();
-        if (userData?.fcmToken) {
+        const fcmToken = userDoc.data()?.fcmToken;
+        if (fcmToken) {
             sendNotification({
-                fcmToken: userData.fcmToken,
+                fcmToken,
                 title: 'Mission Authorized! ✅',
-                body: `Your ${serviceType || 'Payment'} of ₣${amount.toLocaleString()} is confirmed.`,
+                body: `Your payment of ₣${amount.toLocaleString()} is confirmed.`,
                 data: { type: 'payment_success' }
-            }).catch(err => console.error("FCM: Webhook alert failed", err));
+            }).catch(console.error);
         }
     }
 
-    return NextResponse.json({ success: true, status: 'PROCESSED' });
+    return NextResponse.json({ success: true });
 
   } catch (error: any) {
-    console.error("MeSomb Webhook Protocol Exception:", error.message);
+    console.error("Webhook Error:", error.message);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
