@@ -20,7 +20,8 @@ export type PromoValidationResult = {
 };
 
 /**
- * Validates a promo code for any service vertical.
+ * Validates a promo code for any service vertical via direct Admin SDK.
+ * This resolves "Node Offline" errors by operating in a privileged environment.
  */
 export async function validatePromoAction({
     code,
@@ -37,7 +38,7 @@ export async function validatePromoAction({
     const cleanCode = code.trim().toUpperCase();
 
     try {
-        // 1. Fetch Active Promo Node
+        // 1. Fetch Active Promo Node (Bypass Rules)
         const promoSnap = await db.collection('promo_codes')
             .where('code', '==', cleanCode)
             .where('isActive', '==', true)
@@ -75,7 +76,7 @@ export async function validatePromoAction({
         // 6. Identity Usage Audit
         const usageRef = db.collection('promo_usage').doc(`${promo.id}_${userId}`);
         const usageSnap = await usageRef.get();
-        if (usageSnap.exists && promo.maxUsesPerUser && usageSnap.data()?.usedCount >= promo.maxUsesPerUser) {
+        if (usageSnap.exists && promo.maxUsesPerUser && (usageSnap.data()?.usedCount || 0) >= promo.maxUsesPerUser) {
             return { isValid: false, error: 'You have already utilized this voucher.' };
         }
 
@@ -92,7 +93,7 @@ export async function validatePromoAction({
 
         return {
             isValid: true,
-            discountAmount: Math.min(discount, orderAmount),
+            discountAmount: Math.min(Math.round(discount), orderAmount),
             promo: {
                 id: promo.id,
                 code: promo.code,
@@ -102,7 +103,7 @@ export async function validatePromoAction({
         };
 
     } catch (error: any) {
-        console.error("Promo Engine Failure:", error.message);
-        return { isValid: false, error: "Validation node offline." };
+        console.error("Promo Engine Node Failure:", error.message);
+        return { isValid: false, error: "Validation registry offline. Contact support." };
     }
 }

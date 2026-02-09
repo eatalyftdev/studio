@@ -1,15 +1,15 @@
 'use server';
 /**
  * MeSomb Production Payment Flow & Wallet Settlement:
- * Optimized to proxy secure operations via API routes or Admin SDK directly.
+ * Consolidated logic using Admin SDK directly to avoid permission and gateway errors.
  */
 
 import { getDb, getRtdb } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 
 /**
- * Initiates a real-time USSD push via the secure /api/payments node.
- * This function acts as a server-side bridge for client components.
+ * Initiates a real-time USSD push via direct Admin SDK access.
+ * This function handles credential retrieval and gateway communication on the server.
  */
 export async function processPayment(payload: {
   userId: string;
@@ -20,16 +20,75 @@ export async function processPayment(payload: {
   details?: string;
   metadata?: any;
 }) {
+  const db = getDb();
+  
   try {
-    const baseUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:9002';
-    const response = await fetch(`${baseUrl}/api/payments`, {
+    // 1. Fetch Credentials Privileged
+    const settingsRef = db.doc('system/settings/payments/mesomb');
+    const settingsSnap = await settingsRef.get();
+    const config = settingsSnap.data();
+
+    if (!config || !config.applicationKey || !config.accessKey) {
+      throw new Error("Payment gateway configuration missing or uninitialized.");
+    }
+
+    const transactionRef = db.collection('transactions').doc();
+    const txId = transactionRef.id;
+    const nonce = `EATA_${txId}`;
+
+    // 2. Direct Gateway Handshake
+    const response = await fetch('https://mesomb.com/api/v1.1/payment/collect/', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        headers: {
+            'Content-Type': 'application/json',
+            'X-MeSomb-Application': config.applicationKey,
+            'X-MeSomb-Merchant': config.accessKey,
+            'Authorization': `Token ${config.secretKey}` 
+        },
+        body: JSON.stringify({
+            amount: payload.amount,
+            service: payload.service,
+            payer: payload.payer,
+            country: 'CM',
+            currency: 'XAF',
+            nonce: nonce,
+            reference: `EataPay_${txId.substring(0, 5)}`
+        })
     });
-    return await response.json();
+
+    const result = await response.json();
+
+    if (response.status !== 200) {
+        throw new Error(result.detail || result.message || "Gateway rejected the request.");
+    }
+
+    // 3. Record Intent in Ledger
+    await transactionRef.set({
+        id: txId,
+        userId: payload.userId,
+        amount: payload.amount,
+        type: 'payment',
+        status: 'pending',
+        method: 'momo',
+        service: payload.service,
+        serviceType: payload.serviceType || 'Wallet Settlement',
+        details: payload.details || `${payload.serviceType} via ${payload.service}`,
+        transactionDate: Timestamp.now(),
+        // Mission Metadata for Webhook Activator
+        rideId: payload.metadata?.rideId || null,
+        parcelId: payload.metadata?.parcelId || null,
+        orderId: payload.metadata?.orderId || null,
+        tripId: payload.metadata?.tripId || null,
+        seats: payload.metadata?.seats || null,
+        promoId: payload.metadata?.promoId || null,
+        discount: payload.metadata?.discount || 0,
+        metadata: { payer: payload.payer, nonce }
+    });
+
+    return { success: true, transactionId: txId };
+
   } catch (error: any) {
-    console.error("Payment Proxy Error:", error.message);
+    console.error("Payment Protocol Failure:", error.message);
     return { success: false, error: error.message };
   }
 }
@@ -65,7 +124,7 @@ export async function settleMissionWithWallet({
             }
 
             // 1. Deduct Balance & Reward Pts
-            const pointsAccrued = Math.floor(amount * 0.1); // 10% accrual logic
+            const pointsAccrued = Math.floor(amount * 0.1); 
             t.update(walletRef, { 
                 balance: FieldValue.increment(-amount),
                 points: FieldValue.increment(pointsAccrued),

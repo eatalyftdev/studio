@@ -4,7 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /* =====================================================
-       🔧 SECURITY PROTOCOL v2.7.0 - HARDENED PRODUCTION
+       🔧 SECURITY PROTOCOL v2.9.0 - HARDENED PRODUCTION
     ===================================================== */
 
     function isSignedIn() {
@@ -64,7 +64,7 @@ service cloud.firestore {
 
     // SENSITIVE CONFIG: Restricted to Admin SDK only
     match /system/settings/payments/mesomb {
-      allow read, write: if false; // Only accessible via Admin SDK
+      allow read, write: if false; 
     }
 
     /* =====================================================
@@ -77,7 +77,7 @@ service cloud.firestore {
       allow create: if isSignedIn() && request.auth.uid == userId;
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'managedAgencyId']));
       
-      // Path-based ownership authorization for listing
+      // Subcollection Authorization
       match /transactions/{id} { allow read, list: if isOwner(userId) || isAdmin(); }
       match /rides/{id} { allow read, list: if isOwner(userId) || isAdmin(); }
       match /parcels/{id} { allow read, list: if isOwner(userId) || isAdmin(); }
@@ -89,6 +89,11 @@ service cloud.firestore {
       allow write: if false; // Handled by Admin SDK
     }
 
+    match /promo_usage/{usageId} {
+        allow read: if isSignedIn() && (usageId.split('_')[1] == uid() || isAdmin());
+        allow write: if false; 
+    }
+
     /* =====================================================
        💼 3. MISSIONS & LOGISTICS
     ===================================================== */
@@ -97,7 +102,7 @@ service cloud.firestore {
     match /transactions/{transactionId} {
         allow get: if (resource == null && isSignedIn()) || (resource.data.userId == uid()) || isAdmin();
         allow list: if isSignedIn() && (isAdmin() || resource.data.userId == uid());
-        allow write: if false; // Handled by Admin SDK
+        allow write: if false; 
     }
 
     match /rides/{rideId} {
