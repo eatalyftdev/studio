@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Utensils, ShieldCheck, Wallet, Edit, Trash, Store, User, BadgeCheck, UserCheck, UserX } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Utensils, ShieldCheck, Wallet, Edit, Trash, Store, User, BadgeCheck, UserCheck, UserX, Plus, Camera, MapPin, Phone, Mail, Lock, Clock, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -24,7 +24,16 @@ import { collection, query, doc, writeBatch, updateDoc, getDoc } from 'firebase/
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
+import { createVendorAction } from './vendor-actions';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
 
 type Vendor = {
@@ -38,6 +47,138 @@ type Vendor = {
   phoneNumber?: string;
   fcmToken?: string;
 };
+
+const vendorSchema = z.object({
+  name: z.string().min(2, "Business name required"),
+  email: z.string().email("Invalid email"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+  phoneNumber: z.string().min(9, "Valid phone required"),
+  address: z.string().min(5, "Address required"),
+  photoUrl: z.string().url("Invalid photo URL").optional().or(z.literal('')),
+  slogan: z.string().optional(),
+  estimatedPrepTime: z.coerce.number().min(1).default(25),
+  cuisine: z.string().optional(), // Comma separated for admin convenience
+});
+
+type VendorFormValue = z.infer<typeof vendorSchema>;
+
+function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
+    const { toast } = useToast();
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+    
+    const form = useForm<VendorFormValue>({
+        resolver: zodResolver(vendorSchema),
+        defaultValues: {
+            name: '',
+            email: '',
+            password: '',
+            phoneNumber: '',
+            address: '',
+            photoUrl: '',
+            slogan: '',
+            estimatedPrepTime: 25,
+            cuisine: 'African, Gourmet',
+        }
+    });
+
+    const onSubmit = async (data: VendorFormValue) => {
+        setIsSubmitting(true);
+        try {
+            const result = await createVendorAction({
+                ...data,
+                cuisine: data.cuisine ? data.cuisine.split(',').map(c => c.trim()) : []
+            });
+
+            if (result.success) {
+                toast({ title: "Partner Hub Initialized", description: `${data.name} has been deployed to the network.` });
+                onFormSubmit();
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: "Onboarding Failed", description: error.message });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4 max-h-[70vh] overflow-y-auto no-scrollbar px-1">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField control={form.control} name="name" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Business Identity</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Eatz Hub Alpha" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Direct Proxy (Phone)</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="+237..." {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField control={form.control} name="email" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Corporate Terminal (Email)</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="partner@eatz.cm" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="password" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Initial Access Key</FormLabel>
+                            <FormControl><Input type="password" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="••••••••" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
+
+                <FormField control={form.control} name="address" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Operational Node Location</FormLabel>
+                        <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Akwa, Douala" {...field} /></FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField control={form.control} name="photoUrl" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Visual Node URL</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-mono text-[10px]" placeholder="https://..." {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="estimatedPrepTime" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Prep Velocity (Mins)</FormLabel>
+                            <FormControl><Input type="number" className="h-12 bg-secondary/50 border-none rounded-xl font-black" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
+
+                <FormField control={form.control} name="cuisine" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Cuisine Taxonomy (CSV)</FormLabel>
+                        <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="African, Gourmet, BBQ" {...field} /></FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+
+                <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+                    {isSubmitting ? 'Synchronizing Cluster...' : 'Deploy Vendor Node'}
+                </Button>
+            </form>
+        </Form>
+    );
+}
 
 const WalletCell = ({ userId }: { userId: string }) => {
     const firestore = useFirestore();
@@ -168,6 +309,7 @@ export default function VendorsPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
   const [vendorToDelete, setVendorToDelete] = React.useState<{id: string, name: string} | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = React.useState(false);
 
   const vendorsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -258,6 +400,10 @@ export default function VendorsPage() {
                 <h2 className="text-3xl font-black uppercase tracking-tight text-foreground">Partner Network</h2>
                 <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Manage and audit global restaurant partners</p>
             </div>
+            <Button onClick={() => setIsCreateOpen(true)} className="h-12 px-8 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20 gap-3">
+                <Plus size={18} />
+                Register New Hub
+            </Button>
         </div>
 
         <Card className="border-none shadow-sm bg-card overflow-hidden">
@@ -278,6 +424,20 @@ export default function VendorsPage() {
                 )}
             </CardContent>
         </Card>
+
+        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <DialogContent className="max-w-2xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                    <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
+                        <Sparkles className="text-primary size-6 animate-pulse" /> Partner Onboarding
+                    </DialogTitle>
+                    <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Initialize a new culinary node in the ecosystem.</DialogDescription>
+                </DialogHeader>
+                <div className="p-8">
+                    <AddVendorForm onFormSubmit={() => setIsCreateOpen(false)} />
+                </div>
+            </DialogContent>
+        </Dialog>
 
         <AlertDialog open={!!vendorToDelete} onOpenChange={(open) => !open && setVendorToDelete(null)}>
             <AlertDialogContent className="rounded-2xl border-none shadow-2xl">

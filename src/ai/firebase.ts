@@ -1,4 +1,3 @@
-
 /**
  * @fileOverview A centralized utility for initializing and accessing the Firebase Admin SDK.
  * This ensures that the SDK is initialized only once and handles PEM key formatting issues
@@ -86,6 +85,10 @@ export function getDb(): admin.firestore.Firestore {
 
 export function getMessaging(): admin.messaging.Messaging {
   return admin.messaging(app);
+}
+
+export function getAuth(): admin.auth.Auth {
+  return admin.auth(app);
 }
 
 export function getRtdb(): admin.database.Database {
