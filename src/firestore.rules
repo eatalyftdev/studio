@@ -64,6 +64,11 @@ service cloud.firestore {
       allow get: if true;
     }
 
+    // Loyalty Config (Authenticated users need this for rewards calculations)
+    match /system/settings/loyalty/config {
+      allow get: if isSignedIn();
+    }
+
     // Discovery Registries (Public)
     match /promo_codes/{promoId} {
       allow read: if true;
