@@ -27,7 +27,8 @@ import {
     Activity,
     Info,
     ChevronRight,
-    Star
+    Star,
+    Truck
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
@@ -340,6 +341,14 @@ function CheckoutFlow() {
         setPaymentStatus('idle');
         setIsProcessing(false);
     }
+  };
+
+  const handleProcessTotal = () => {
+      if (paymentMethod === 'wallet') {
+          handleWalletPayment();
+      } else {
+          handleDirectMeSombPay();
+      }
   };
 
   if (isUserLoading || isWalletLoading || isLoyaltyLoading || isTaxLoading) return <LoadingSpinner />;
