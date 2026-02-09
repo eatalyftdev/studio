@@ -61,6 +61,14 @@ service cloud.firestore {
       allow read: if true;
     }
 
+    match /system/settings/rides/config {
+      allow read: if true;
+    }
+
+    match /system/settings/parcels/config {
+      allow read: if true;
+    }
+
     // Discovery Registries (Public for homepage and SEO)
     match /testimonials/{testimonialId} {
       allow read: if true;
