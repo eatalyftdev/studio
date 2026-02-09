@@ -5,11 +5,14 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
-import { doc, collection, query, orderBy, limit, where, writeBatch, serverTimestamp, increment } from 'firebase/firestore';
+import { doc, collection, query, orderBy, limit, where, writeBatch, serverTimestamp, increment, onSnapshot } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, Car, Utensils, Wallet, User, CheckCircle2, Clock, XCircle, Star, Sparkles, Receipt, Bell, ShieldCheck, ArrowUpRight, ArrowDownLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import { format } from 'date-fns';
+import { format, isToday } from 'date-fns';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Order } from '@/lib/types';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Input } from '@/components/ui/input';
 import Image from 'next/image';
 import { useForm } from 'react-hook-form';
@@ -176,7 +179,7 @@ export default function WalletPage() {
   });
 
   const onSubmit = async (data: TopUpFormValue) => {
-    if (!user) return;
+    if (!user || !firestore) return;
     setIsProcessing(true);
     try {
         const result = await processPayment({
@@ -184,14 +187,33 @@ export default function WalletPage() {
             payer: data.phoneNumber,
             amount: data.amount,
             service: data.service,
+            serviceType: 'Wallet Top-Up',
+            details: `Manual Wallet Top-Up via ${data.service}`
         });
 
-        if (result.success) {
+        if (result.success && result.transactionId) {
             toast({
                 title: 'Top-Up Initiated',
                 description: `Check your phone to approve the ₣${data.amount} transaction.`,
             });
             form.reset({ amount: 0, phoneNumber: user.phoneNumber || '', service: 'MTN' });
+
+            // Listen for top-up confirmation
+            const txRef = doc(firestore, 'transactions', result.transactionId);
+            const unsubscribe = onSnapshot(txRef, 
+                (snap) => {
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        if (data?.status === 'completed') {
+                            toast({ title: "Balance Synchronized", description: "Your wallet has been credited successfully." });
+                            unsubscribe();
+                        }
+                    }
+                },
+                (error) => {
+                    console.debug("FCM: Top-up handshake wait...", error.message);
+                }
+            );
         } else {
              toast({
                 title: 'Top-Up Failed',

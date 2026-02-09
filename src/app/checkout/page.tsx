@@ -315,14 +315,14 @@ function CheckoutFlow() {
             userId: user.uid,
             payer: momoNumber,
             amount: totalAmount,
-            service: momoService
+            service: momoService,
+            serviceType: serviceType || 'Mission Settlement',
+            details: `Direct payment for ${serviceType} Mission`
         });
         if (result.success && result.transactionId) {
             toast({ title: "USSD Prompt Dispatched", description: "Please approve the payment on your phone." });
             const txRef = doc(firestore, 'transactions', result.transactionId);
             
-            // PERMISSION FIX: The onSnapshot listener now has a safe error callback
-            // to prevent the "Sync Failed" toast if permissions are momentarily unavailable.
             const unsubscribe = onSnapshot(txRef, 
                 (snap) => {
                     if (snap.exists()) {
@@ -340,8 +340,6 @@ function CheckoutFlow() {
                     }
                 },
                 (error) => {
-                    // SILENT CATCH: The security rules allow initial connection before doc exists.
-                    // If permissions are denied during this handshake, we wait for the doc to be created.
                     console.debug("FCM: Transaction handshake wait...", error.message);
                 }
             );

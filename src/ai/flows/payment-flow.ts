@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * MeSomb Production Payment Flow:
@@ -13,11 +14,15 @@ export async function processPayment({
   payer,
   amount,
   service,
+  serviceType = 'Wallet Top-Up',
+  details,
 }: {
   userId: string;
   payer: string;
   amount: number;
   service: 'MTN' | 'ORANGE';
+  serviceType?: string;
+  details?: string;
 }) {
   const db = getDb();
   
@@ -72,8 +77,8 @@ export async function processPayment({
         status: 'pending',
         method: 'mesomb',
         service: service,
-        serviceType: 'Wallet Top-Up',
-        details: `Wallet top-up via ${service} (${payer})`,
+        serviceType: serviceType,
+        details: details || `Wallet top-up via ${service} (${payer})`,
         transactionDate: Timestamp.now(),
         mesombRef: result.transaction?.pk || null,
         metadata: { payer, nonce }
