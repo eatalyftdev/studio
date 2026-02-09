@@ -413,20 +413,20 @@ export default function AgenciesManagementPage() {
                         <p className="text-xs font-bold uppercase tracking-widest mt-1 opacity-60">National Transport Hub Administration</p>
                     </div>
                 </div>
-                <Button onClick={() => setIsCreateOpen(true)} className="h-12 px-8 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20 gap-3">
-                    <Plus size={18} />
-                    Register New Hub
-                </Button>
+                <div className="flex items-center gap-3">
+                    <Badge variant="outline" className="h-10 px-5 rounded-xl font-black text-[9px] uppercase tracking-[0.3em] bg-background/50 border-primary/20 text-primary hidden md:flex">
+                        <Activity className="size-3.5 mr-2 animate-pulse" /> Live Cluster Sync
+                    </Badge>
+                    <Button onClick={() => setIsCreateOpen(true)} className="h-12 px-8 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 gap-3 transition-all active:scale-[0.98]">
+                        <Plus size={18} />
+                        Register New Hub
+                    </Button>
+                </div>
             </div>
 
             <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
                 <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 px-8">
-                    <div className="flex items-center justify-between">
-                        <CardTitle className="text-xl font-black uppercase tracking-tight">Authorized Carriers</CardTitle>
-                        <Badge variant="outline" className="h-8 px-4 rounded-xl font-black text-[9px] uppercase tracking-widest bg-background/50 border-primary/20 text-primary">
-                            <Activity className="size-3 mr-2 animate-pulse" /> Live Cluster Sync
-                        </Badge>
-                    </div>
+                    <CardTitle className="text-xl font-black uppercase tracking-tight">Authorized Carriers</CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
                     {isLoading ? <div className="p-20 flex justify-center"><LoadingSpinner /></div> : (
