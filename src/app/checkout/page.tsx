@@ -28,11 +28,13 @@ import {
     Info,
     ChevronRight,
     Star,
-    Truck
+    Truck,
+    Car,
+    Bus
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { doc, collection, writeBatch, serverTimestamp, increment, getDoc, arrayUnion, onSnapshot } from 'firebase/firestore';
+import { doc, collection, writeBatch, serverTimestamp, increment, getDoc, arrayUnion, onSnapshot, WriteBatch } from 'firebase/firestore';
 import { getDatabase, ref, set } from 'firebase/database';
 import { useToast } from '@/hooks/use-toast';
 import { validatePromoCode } from '@/lib/promo-engine';
@@ -41,6 +43,8 @@ import { useCart } from '@/context/cart-context';
 import { processPayment } from '@/ai/flows/payment-flow';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import BottomNav from '@/components/bottom-nav';
+import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
+import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 
 type UserWallet = {
     balance: number;
@@ -166,10 +170,9 @@ function CheckoutFlow() {
     }
   };
 
-  const finalizeMissionRegistration = async () => {
-    if (!user || !firestore || !firebaseApp) return;
+  const applyMissionSettlementToBatch = async (batch: WriteBatch) => {
+    if (!user || !firestore || !firebaseApp) return '';
     
-    const batch = writeBatch(firestore);
     const accrualRate = loyaltyConfig?.accrualRate || 1;
     const starPoints = Math.floor(totalAmount * accrualRate);
 
@@ -194,10 +197,9 @@ function CheckoutFlow() {
             };
             batch.set(orderRef, orderData);
             
-            // Push to Realtime DB for instant Vendor Alert
+            // Push to Realtime DB for instant Vendor Alert (Done outside batch since RTDB)
             const rtdb = getDatabase(firebaseApp);
-            await set(ref(rtdb, `pending_orders/${vendorId}/${generatedOrderId}`), { ...orderData, orderDate: Date.now() });
-            clearCart();
+            set(ref(rtdb, `pending_orders/${vendorId}/${generatedOrderId}`), { ...orderData, orderDate: Date.now() });
         }
     }
 
@@ -210,14 +212,14 @@ function CheckoutFlow() {
         type: 'payment',
         status: 'completed',
         serviceType: serviceType || 'Service',
-        details: `${serviceType} Mission Settlement (#${generatedOrderId.substring(0,6)})`,
+        details: `${serviceType} Mission Settlement`,
         transactionDate: serverTimestamp(),
         promoApplied: appliedPromo ? appliedPromo.promo.code : null,
         discount: discount,
         loyaltyEarned: starPoints,
         taxPaid: platformTax,
         taxRate: taxConfig?.enabled ? taxConfig.rate : 0,
-        orderId: generatedOrderId || null,
+        orderId: generatedOrderId || searchParams.get('rideId') || searchParams.get('parcelId') || null,
         method: paymentMethod
     });
 
@@ -228,8 +230,6 @@ function CheckoutFlow() {
             updatedAt: serverTimestamp() 
         });
     }
-
-    let redirectUrl = '/dashboard';
 
     if (serviceType === 'Bus') {
         const tripId = searchParams.get('tripId');
@@ -259,21 +259,45 @@ function CheckoutFlow() {
                 bookedSeats: arrayUnion(...seats),
                 updatedAt: serverTimestamp()
             });
-            redirectUrl = `/bus/success/${bookingRef.id}`;
+            generatedOrderId = bookingRef.id;
         }
     } else if (serviceType === 'Ride') {
         const rideId = searchParams.get('rideId');
         if (rideId) {
             const rideRef = doc(firestore, 'rides', rideId);
-            batch.update(rideRef, { status: 'searching', updatedAt: serverTimestamp() });
-            redirectUrl = `/ride/${rideId}`;
+            batch.update(rideRef, { 
+                status: 'searching', 
+                paymentStatus: 'paid',
+                paymentMethod: 'wallet',
+                publicToDrivers: true,
+                updatedAt: serverTimestamp() 
+            });
+            
+            // Sync to RTDB for drivers
+            const rtdb = getDatabase(firebaseApp);
+            const rideSnap = await getDoc(rideRef);
+            if (rideSnap.exists()) {
+                set(ref(rtdb, `pending_rides/${rideId}`), { ...rideSnap.data(), status: 'searching' });
+            }
         }
     } else if (serviceType === 'Parcel') {
         const parcelId = searchParams.get('parcelId');
         if (parcelId) {
             const parcelRef = doc(firestore, 'parcels', parcelId);
-            batch.update(parcelRef, { status: 'requested', updatedAt: serverTimestamp() });
-            redirectUrl = `/parcel/${parcelId}`;
+            batch.update(parcelRef, { 
+                status: 'requested', 
+                paymentStatus: 'paid',
+                paymentMethod: 'wallet',
+                publicToAgents: true,
+                updatedAt: serverTimestamp() 
+            });
+
+            // Sync to RTDB for agents
+            const rtdb = getDatabase(firebaseApp);
+            const parcelSnap = await getDoc(parcelRef);
+            if (parcelSnap.exists()) {
+                set(ref(rtdb, `pending_parcels/${parcelId}`), { ...parcelSnap.data(), status: 'requested' });
+            }
         }
     }
 
@@ -289,12 +313,7 @@ function CheckoutFlow() {
         }, { merge: true });
     }
 
-    try {
-        await batch.commit();
-        router.push(redirectUrl);
-    } catch (err: any) {
-        toast({ variant: 'destructive', title: 'Mission Sync Failure', description: err.message });
-    }
+    return generatedOrderId;
   };
 
   const handleWalletPayment = async () => {
@@ -303,16 +322,39 @@ function CheckoutFlow() {
     setPaymentStatus('finalizing');
     try {
         const batch = writeBatch(firestore);
-        // Deduct balance node
+        
+        // 1. Deduct balance
         batch.update(walletRef, { 
             balance: increment(-totalAmount), 
             updatedAt: serverTimestamp() 
         });
         
-        // Finalize order registration nodes
+        // 2. Apply all mission registration nodes to this atomic batch
+        const orderId = await applyMissionSettlementToBatch(batch);
+        
+        // 3. Commit ATOMICALLY
         await batch.commit();
-        await finalizeMissionRegistration();
-        toast({ title: "Settlement Confirmed", description: "Payment deducted from EataPay wallet." });
+
+        // 4. Trigger background assignment flows
+        if (serviceType === 'Ride') {
+            const rideId = searchParams.get('rideId');
+            if (rideId) assignRideToNearestDriver({ rideId }).catch(console.error);
+        } else if (serviceType === 'Parcel') {
+            const parcelId = searchParams.get('parcelId');
+            if (parcelId) autoAssignParcel({ parcelId }).catch(console.error);
+        }
+
+        // 5. Navigate to appropriate feedback node
+        let redirectUrl = '/dashboard';
+        if (serviceType === 'Bus' && orderId) redirectUrl = `/bus/success/${orderId}`;
+        else if (serviceType === 'Ride') redirectUrl = `/ride/${searchParams.get('rideId')}`;
+        else if (serviceType === 'Parcel') redirectUrl = `/parcel/${searchParams.get('parcelId')}`;
+        
+        if (serviceType === 'Food') clearCart();
+        
+        toast({ title: "Settlement Confirmed", description: "Mission intelligence synchronized." });
+        router.push(redirectUrl);
+
     } catch (error: any) {
         toast({ title: "Settlement Failed", description: error.message, variant: 'destructive' });
         setPaymentStatus('idle');
@@ -332,25 +374,46 @@ function CheckoutFlow() {
             amount: totalAmount,
             service: momoService,
             serviceType: serviceType || 'Mission Settlement',
-            details: `Direct payment for ${serviceType} Mission`
+            details: `${serviceType} Direct Settlement`
         });
+
         if (result.success && result.transactionId) {
-            toast({ title: "USSD Prompt Dispatched", description: "Please approve the payment on your phone." });
+            toast({ title: "USSD Prompt Dispatched", description: "Verify on your primary handset." });
             const txRef = doc(firestore, 'transactions', result.transactionId);
             
             const unsubscribe = onSnapshot(txRef, 
-                (snap) => {
+                async (snap) => {
                     if (snap.exists()) {
                         const data = snap.data();
                         if (data?.status === 'completed') {
                             setPaymentStatus('finalizing');
                             unsubscribe();
-                            finalizeMissionRegistration();
+                            
+                            // For MeSomb, we run the mission provisioning in a new batch
+                            const batch = writeBatch(firestore);
+                            const orderId = await applyMissionSettlementToBatch(batch);
+                            await batch.commit();
+
+                            if (serviceType === 'Ride') {
+                                const rideId = searchParams.get('rideId');
+                                if (rideId) assignRideToNearestDriver({ rideId }).catch(console.error);
+                            } else if (serviceType === 'Parcel') {
+                                const parcelId = searchParams.get('parcelId');
+                                if (parcelId) autoAssignParcel({ parcelId }).catch(console.error);
+                            }
+
+                            let redirectUrl = '/dashboard';
+                            if (serviceType === 'Bus' && orderId) redirectUrl = `/bus/success/${orderId}`;
+                            else if (serviceType === 'Ride') redirectUrl = `/ride/${searchParams.get('rideId')}`;
+                            else if (serviceType === 'Parcel') redirectUrl = `/parcel/${searchParams.get('parcelId')}`;
+                            
+                            if (serviceType === 'Food') clearCart();
+                            router.push(redirectUrl);
                         } else if (data?.status === 'failed') {
                             setPaymentStatus('idle');
                             setIsProcessing(false);
                             unsubscribe();
-                            toast({ variant: 'destructive', title: 'Payment Failed', description: 'Transaction declined.' });
+                            toast({ variant: 'destructive', title: 'Payment Failed', description: 'Handshake rejected by network.' });
                         }
                     }
                 },
@@ -359,7 +422,7 @@ function CheckoutFlow() {
                 }
             );
         } else {
-            throw new Error(result.error || "Gateway initialization failed.");
+            throw new Error(result.error || "Gateway failure.");
         }
     } catch (error: any) {
         toast({ variant: 'destructive', title: "Sync Failed", description: error.message });
@@ -378,6 +441,16 @@ function CheckoutFlow() {
 
   if (isUserLoading || isWalletLoading || isLoyaltyLoading || isTaxLoading) return <LoadingSpinner />;
   if (!user) { router.push('/login'); return null; }
+
+  const getServiceIcon = () => {
+      switch(serviceType) {
+          case 'Ride': return <Car size={20} />;
+          case 'Food': return <Utensils size={20} />;
+          case 'Parcel': return <Truck size={20} />;
+          case 'Bus': return <Bus size={20} />;
+          default: return <Activity size={20} />;
+      }
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-display selection:bg-primary selection:text-white">
@@ -510,7 +583,7 @@ function CheckoutFlow() {
                                         <Smartphone className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                         <Input className="h-16 pl-12 rounded-2xl bg-background border-border/50 font-black text-2xl tracking-[0.3em] shadow-inner focus:ring-1 focus:ring-primary transition-all" placeholder="6XX XXX XXX" value={momoNumber} onChange={(e) => setMomoNumber(e.target.value)} />
                                     </div>
-                                    <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest ml-1 opacity-60 italic">USSD push notification will be sent to this number.</p>
+                                    <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest ml-1 opacity-60 italic">USSD prompt will be sent to this mobile node.</p>
                                 </div>
                             </div>
                         )}
@@ -546,7 +619,7 @@ function CheckoutFlow() {
                                 <div className="space-y-6">
                                     <div className="flex justify-between items-center text-sm">
                                         <div className="flex items-center gap-3">
-                                            <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground"><Activity size={16}/></div>
+                                            <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground">{getServiceIcon()}</div>
                                             <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{serviceType} Base Ledger</span>
                                         </div>
                                         <span className="font-black text-foreground">₣{subtotal.toLocaleString()}</span>

@@ -3,11 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFirestore, useUser, useFirebaseApp } from '@/firebase';
-import { collection, doc, serverTimestamp, writeBatch, increment, getDoc, getDocs, query, where } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, writeBatch, increment, getDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
-import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
-import { sendNotification } from '@/ai/flows/send-notification-flow';
 import { getDatabase, ref, set } from 'firebase/database';
 
 interface RideRequestData {
@@ -19,6 +16,7 @@ interface RideRequestData {
     distanceKm: number;
     etaMinutes: number;
     paymentMethod: string;
+    serviceClass: string;
     promoId?: string;
     promoCode?: string;
     discount?: number;
@@ -71,28 +69,16 @@ export function useBooking() {
             ...rideData,
             id: newRideRef.id,
             userId: user.uid,
-            status: 'searching',
-            publicToDrivers: true,
+            status: 'pending_payment',
+            publicToDrivers: false, // Don't show to drivers until paid
             createdAt: serverTimestamp(),
             chatId: chatRef.id,
         };
         batch.set(newRideRef, fullRideData);
         
-        if (rideData.promoId) {
-            const promoRef = doc(firestore, 'promo_codes', rideData.promoId);
-            batch.update(promoRef, { usedCount: increment(1) });
-            const usageRef = doc(firestore, 'promo_usage', `${rideData.promoId}_${user.uid}`);
-            batch.set(usageRef, { promoId: rideData.promoId, userId: user.uid, usedCount: increment(1), lastUsedAt: serverTimestamp() }, { merge: true });
-        }
-
-        const rtdb = getDatabase(firebaseApp);
-        const pendingRideRtdbRef = ref(rtdb, `pending_rides/${newRideRef.id}`);
-        await set(pendingRideRtdbRef, fullRideData);
-
         await batch.commit();
 
-        assignRideToNearestDriver({ rideId: newRideRef.id }).catch(console.error);
-        router.push(`/ride/${newRideRef.id}`);
+        router.push(`/checkout?type=Ride&rideId=${newRideRef.id}&fare=${rideData.fare}`);
 
     } catch (error: any) {
         console.error('Error requesting ride:', error);
@@ -111,17 +97,6 @@ export function useBooking() {
       setIsBooking(true);
 
       try {
-        const walletRef = doc(firestore, 'wallets', user.uid);
-        const walletSnap = await getDoc(walletRef);
-        const balance = walletSnap.exists() ? walletSnap.data().balance : 0;
-
-        if (balance < parcelData.price) {
-            toast({ variant: 'destructive', title: 'Insufficient Balance', description: 'Please top up your wallet to dispatch this parcel.' });
-            setIsBooking(false);
-            return;
-        }
-
-        const batch = writeBatch(firestore);
         const trackingId = `EAT${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
         const newParcelRef = doc(collection(firestore, 'parcels'));
 
@@ -130,31 +105,17 @@ export function useBooking() {
             id: newParcelRef.id,
             trackingId,
             userId: user.uid,
-            status: 'requested',
-            publicToAgents: true,
+            status: 'pending_payment',
+            publicToAgents: false,
             createdAt: serverTimestamp(),
             orderType: 'parcel',
         };
 
-        batch.update(walletRef, { 
-            balance: increment(-parcelData.price),
-            updatedAt: serverTimestamp()
-        });
-
+        const batch = writeBatch(firestore);
         batch.set(newParcelRef, fullParcelData);
-
-        const rtdb = getDatabase(firebaseApp);
-        const pendingParcelRtdbRef = ref(rtdb, `pending_parcels/${newParcelRef.id}`);
-        await set(pendingParcelRtdbRef, {
-            ...fullParcelData,
-            userName: user.displayName || 'Customer',
-            createdAt: Date.now()
-        });
-
         await batch.commit();
         
-        autoAssignParcel({ parcelId: newParcelRef.id }).catch(console.error);
-        router.push(`/parcel/${newParcelRef.id}`);
+        router.push(`/checkout?type=Parcel&parcelId=${newParcelRef.id}&fare=${parcelData.price}`);
 
       } catch (error: any) {
         console.error("Error creating parcel request:", error);
