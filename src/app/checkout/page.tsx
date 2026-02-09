@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useFirebaseApp } from '@/firebase';
@@ -22,19 +22,24 @@ import {
     ArrowRight, 
     Tag,
     SmartphoneNfc,
-    CreditCard
+    CreditCard,
+    Shield,
+    Activity,
+    Info,
+    ChevronRight,
+    Star
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { doc, collection, writeBatch, serverTimestamp, increment, getDoc, arrayUnion, onSnapshot } from 'firebase/firestore';
 import { getDatabase, ref, set } from 'firebase/database';
 import { useToast } from '@/hooks/use-toast';
-import { Suspense } from 'react';
 import { validatePromoCode } from '@/lib/promo-engine';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useCart } from '@/context/cart-context';
 import { processPayment } from '@/ai/flows/payment-flow';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 type UserWallet = {
     balance: number;
@@ -52,7 +57,7 @@ type TaxConfig = {
     rate: number;
 };
 
-export function CheckoutFlow() {
+function CheckoutFlow() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, isUserLoading } = useUser();
@@ -131,7 +136,6 @@ export function CheckoutFlow() {
 
   const hasBalance = (walletData?.balance ?? 0) >= totalAmount;
 
-  // Auto-selection logic based on balance
   useEffect(() => {
       if (!isWalletLoading && walletData) {
           if (hasBalance) {
@@ -338,185 +342,264 @@ export function CheckoutFlow() {
     }
   };
 
-  const handleProcessTotal = () => {
-      if (paymentMethod === 'wallet') {
-          handleWalletPayment();
-      } else {
-          handleDirectMeSombPay();
-      }
-  };
-
   if (isUserLoading || isWalletLoading || isLoyaltyLoading || isTaxLoading) return <LoadingSpinner />;
   if (!user) { router.push('/login'); return null; }
 
   return (
-     <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-background font-display max-w-md mx-auto border-x shadow-2xl animate-in fade-in duration-700">
-      <header className="flex items-center justify-between p-4 sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b">
-        <Button variant="ghost" size="icon" className="rounded-full h-10 w-10 bg-secondary/50" onClick={() => router.back()}>
-          <ArrowLeft size={20} />
-        </Button>
-        <h2 className="text-sm font-black uppercase tracking-[0.3em]">Settlement</h2>
-        <div className="size-10" />
+    <div className="flex min-h-screen flex-col bg-background font-display selection:bg-primary selection:text-white">
+      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
+                <ArrowLeft size={20} />
+            </Button>
+            <div>
+                <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Settlement Hub</span>
+                <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Checkout</h1>
+            </div>
+        </div>
+        <div className="flex items-center gap-3">
+            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-500/5 border border-green-500/20 text-green-500 text-[10px] font-black uppercase tracking-widest animate-pulse shadow-sm">
+                <div className="size-2 bg-green-500 rounded-full"></div>
+                Secure Node
+            </div>
+        </div>
       </header>
 
-      <main className="flex-1 pb-40 px-6">
+      <main className="flex-1 max-w-7xl mx-auto w-full p-6 md:p-10 lg:p-12">
         {paymentStatus !== 'idle' ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center animate-in zoom-in-95 duration-700">
-                <div className="relative mb-8">
-                    <div className="absolute inset-0 bg-primary/20 rounded-full blur-2xl animate-pulse"></div>
-                    <div className="relative size-24 rounded-[2rem] bg-secondary flex items-center justify-center border border-primary/20 shadow-2xl">
-                        {paymentStatus === 'waiting_ussd' ? <Smartphone className="size-10 text-primary animate-bounce" /> : <Loader2 className="size-10 text-primary animate-spin" />}
+            <div className="max-w-md mx-auto py-20 text-center animate-in zoom-in-95 duration-700">
+                <div className="relative mb-10 mx-auto w-fit">
+                    <div className="absolute inset-0 bg-primary/20 rounded-full blur-[60px] animate-pulse"></div>
+                    <div className="relative size-32 rounded-[2.5rem] bg-secondary flex items-center justify-center border border-primary/20 shadow-2xl">
+                        {paymentStatus === 'waiting_ussd' ? (
+                            <Smartphone className="size-14 text-primary animate-bounce" />
+                        ) : (
+                            <Loader2 className="size-14 text-primary animate-spin" />
+                        )}
                     </div>
                 </div>
-                <h2 className="text-2xl font-black uppercase tracking-tighter">
-                    {paymentStatus === 'waiting_ussd' ? 'USSD Sync Active' : 'Finalizing Mission'}
+                <h2 className="text-3xl font-black uppercase tracking-tighter">
+                    {paymentStatus === 'waiting_ussd' ? 'USSD Sync Active' : 'Commiting Mission'}
                 </h2>
-                <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest mt-2 max-w-[200px] leading-relaxed">
+                <p className="text-sm text-muted-foreground font-bold uppercase tracking-widest mt-4 max-w-[280px] mx-auto leading-relaxed opacity-60">
                     {paymentStatus === 'waiting_ussd' 
-                        ? 'Check your handset to authorize the ₣' + totalAmount.toLocaleString() + ' transaction.' 
-                        : 'Synchronizing manifest with the hub...'}
+                        ? 'Authorize the ₣' + totalAmount.toLocaleString() + ' transaction on your primary handset.' 
+                        : 'Finalizing mission manifests across the node cluster...'}
                 </p>
+                <div className="mt-12 flex justify-center gap-4 opacity-30 grayscale">
+                    <ShieldCheck size={20} />
+                    <Activity size={20} />
+                    <CheckCircle2 size={20} />
+                </div>
             </div>
         ) : (
-            <>
-                <section className="flex flex-col items-center justify-center py-10 text-center">
-                    <span className="text-[10px] font-black text-muted-foreground mb-2 uppercase tracking-[0.3em] opacity-60">Final Settlement</span>
-                    <h1 className="text-5xl font-black tracking-tighter text-primary">₣{totalAmount.toLocaleString()}</h1>
-                    <div className="mt-4 flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 shadow-sm">
-                        <Sparkles className="size-3 text-amber-500 animate-pulse" />
-                        <span className="text-[10px] font-black text-amber-600 uppercase tracking-widest">Rewards Node: +{Math.floor(totalAmount * (loyaltyConfig?.accrualRate || 1))} Pts</span>
-                    </div>
-                </section>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+                
+                {/* Left Section: Payment and Details */}
+                <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
+                    
+                    <section className="flex flex-col items-center justify-center py-10 md:py-16 bg-secondary/30 rounded-[3rem] border border-border/50 shadow-inner relative overflow-hidden group">
+                        <div className="absolute -right-10 -top-10 size-48 bg-primary/5 rounded-full blur-[80px]"></div>
+                        <span className="text-[10px] font-black text-muted-foreground mb-3 uppercase tracking-[0.4em] opacity-60 relative z-10">Balance Required</span>
+                        <h1 className="text-6xl md:text-7xl font-black tracking-tighter text-primary relative z-10">₣{totalAmount.toLocaleString()}</h1>
+                        <div className="mt-6 flex items-center gap-2 px-5 py-2 rounded-full bg-amber-500/10 border border-amber-500/20 shadow-sm relative z-10 group-hover:scale-105 transition-transform duration-500">
+                            <Sparkles className="size-4 text-amber-500 animate-pulse" />
+                            <span className="text-[10px] font-black text-amber-600 uppercase tracking-[0.2em]">Rewards Accrual: +{Math.floor(totalAmount * (loyaltyConfig?.accrualRate || 1))} Pts</span>
+                        </div>
+                    </section>
 
-                <section className="mb-10">
-                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1 mb-4">Payment Protocol</h3>
-                    <RadioGroup value={paymentMethod} onValueChange={(val: any) => setPaymentMethod(val)} className="grid grid-cols-1 gap-3">
-                        <Label className={cn(
-                            "flex items-center justify-between p-5 rounded-3xl border-2 transition-all cursor-pointer group",
-                            paymentMethod === 'wallet' ? "border-primary bg-primary/5 shadow-xl shadow-primary/5" : "border-border/50 bg-card opacity-60 grayscale-[0.5]",
-                            !hasBalance && "opacity-40"
-                        )}>
-                            <div className="flex items-center gap-4">
-                                <RadioGroupItem value="wallet" disabled={!hasBalance} />
-                                <div className={cn("size-10 rounded-2xl flex items-center justify-center transition-colors", paymentMethod === 'wallet' ? "bg-primary text-white" : "bg-secondary")}>
-                                    <Wallet size={20} />
+                    <section className="space-y-6">
+                        <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Payment Protocol</h3>
+                        <RadioGroup value={paymentMethod} onValueChange={(val: any) => setPaymentMethod(val)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <Label className={cn(
+                                "flex flex-col items-start gap-6 p-8 rounded-[2.5rem] border-2 transition-all duration-500 cursor-pointer group relative overflow-hidden",
+                                paymentMethod === 'wallet' ? "border-primary bg-primary/5 shadow-2xl shadow-primary/5" : "border-border/50 bg-card hover:bg-secondary/50",
+                                !hasBalance && "opacity-40 cursor-not-allowed"
+                            )}>
+                                <div className="flex justify-between items-start w-full relative z-10">
+                                    <div className={cn("size-12 rounded-2xl flex items-center justify-center transition-all duration-500", paymentMethod === 'wallet' ? "bg-primary text-white shadow-lg shadow-primary/30" : "bg-secondary")}>
+                                        <Wallet size={24} />
+                                    </div>
+                                    <RadioGroupItem value="wallet" disabled={!hasBalance} className="mt-1" />
                                 </div>
-                                <div className="flex flex-col">
-                                    <span className="text-sm font-black uppercase tracking-tighter">EataPay Wallet</span>
-                                    <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Balance: ₣{walletData?.balance?.toLocaleString() || '0.00'}</span>
+                                <div className="space-y-1 relative z-10">
+                                    <span className="text-lg font-black uppercase tracking-tighter text-foreground">EataPay Wallet</span>
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
+                                        Current: ₣{walletData?.balance?.toLocaleString() || '0.00'}
+                                    </p>
+                                </div>
+                                {!hasBalance && <Badge variant="destructive" className="absolute top-8 right-8 text-[8px] font-black uppercase tracking-widest px-2">Insufficent</Badge>}
+                                <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            </Label>
+
+                            <Label className={cn(
+                                "flex flex-col items-start gap-6 p-8 rounded-[2.5rem] border-2 transition-all duration-500 cursor-pointer group relative overflow-hidden",
+                                paymentMethod === 'momo' ? "border-primary bg-primary/5 shadow-2xl shadow-primary/5" : "border-border/50 bg-card hover:bg-secondary/50"
+                            )}>
+                                <div className="flex justify-between items-start w-full relative z-10">
+                                    <div className={cn("size-12 rounded-2xl flex items-center justify-center transition-all duration-500", paymentMethod === 'momo' ? "bg-primary text-white shadow-lg shadow-primary/30" : "bg-secondary")}>
+                                        <SmartphoneNfc size={24} />
+                                    </div>
+                                    <RadioGroupItem value="momo" className="mt-1" />
+                                </div>
+                                <div className="space-y-1 relative z-10">
+                                    <span className="text-lg font-black uppercase tracking-tighter text-foreground">Direct MoMo</span>
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">MTN / Orange Money</p>
+                                </div>
+                                <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            </Label>
+                        </RadioGroup>
+
+                        {paymentMethod === 'momo' && (
+                            <div className="mt-8 p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 space-y-8 animate-in slide-in-from-top-4 duration-700">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <Label className={cn(
+                                        "flex items-center justify-center gap-4 p-5 rounded-2xl border-2 cursor-pointer transition-all duration-500 font-black text-xs uppercase tracking-widest shadow-sm",
+                                        momoService === 'MTN' ? "border-primary bg-background shadow-lg shadow-primary/5" : "border-border/50 bg-secondary/20 opacity-60 hover:opacity-100"
+                                    )}>
+                                        <input type="radio" className="sr-only" checked={momoService === 'MTN'} onChange={() => setMomoService('MTN')} />
+                                        <Image src="/logos/mtn.svg" alt="MTN" width={28} height={28} />
+                                        MTN
+                                    </Label>
+                                    <Label className={cn(
+                                        "flex items-center justify-center gap-4 p-5 rounded-2xl border-2 cursor-pointer transition-all duration-500 font-black text-xs uppercase tracking-widest shadow-sm",
+                                        momoService === 'ORANGE' ? "border-primary bg-background shadow-lg shadow-primary/5" : "border-border/50 bg-secondary/20 opacity-60 hover:opacity-100"
+                                    )}>
+                                        <input type="radio" className="sr-only" checked={momoService === 'ORANGE'} onChange={() => setMomoService('ORANGE')} />
+                                        <Image src="/logos/orange.svg" alt="Orange" width={28} height={28} />
+                                        Orange
+                                    </Label>
+                                </div>
+                                <div className="space-y-3">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Payer Terminal Number</Label>
+                                    <div className="relative group">
+                                        <Smartphone className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                                        <Input className="h-16 pl-12 rounded-2xl bg-background border-border/50 font-black text-2xl tracking-[0.3em] shadow-inner focus:ring-1 focus:ring-primary transition-all" placeholder="6XX XXX XXX" value={momoNumber} onChange={(e) => setMomoNumber(e.target.value)} />
+                                    </div>
+                                    <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest ml-1 opacity-60 italic">USSD push notification will be sent to this number.</p>
                                 </div>
                             </div>
-                            {!hasBalance && <Badge variant="outline" className="text-[8px] font-black uppercase border-destructive text-destructive">Low Funds</Badge>}
-                        </Label>
+                        )}
+                    </section>
 
-                        <Label className={cn(
-                            "flex items-center justify-between p-5 rounded-3xl border-2 transition-all cursor-pointer group",
-                            paymentMethod === 'momo' ? "border-primary bg-primary/5 shadow-xl shadow-primary/5" : "border-border/50 bg-card opacity-60 grayscale-[0.5]"
-                        )}>
-                            <div className="flex items-center gap-4">
-                                <RadioGroupItem value="momo" />
-                                <div className={cn("size-10 rounded-2xl flex items-center justify-center transition-colors", paymentMethod === 'momo' ? "bg-primary text-white" : "bg-secondary")}>
-                                    <SmartphoneNfc size={20} />
+                    <section className="space-y-6">
+                        <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Voucher Interface</h3>
+                        <div className="bg-card rounded-[2.5rem] p-2 border border-border/50 shadow-sm flex gap-3 group focus-within:border-primary/30 transition-all duration-500">
+                            <div className="relative flex-1 group/input">
+                                <Tag className="absolute left-5 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within/input:text-primary transition-colors" />
+                                <Input className="pl-14 h-14 bg-secondary/50 border-none rounded-2xl font-black uppercase tracking-[0.3em] text-xs focus-visible:ring-0" placeholder="ENTER CAMPAIGN CODE" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} disabled={!!appliedPromo || isValidatingPromo}/>
+                            </div>
+                            {appliedPromo ? (
+                                <Button variant="destructive" size="icon" className="h-14 w-14 rounded-2xl shadow-lg shadow-destructive/20 active:scale-95" onClick={() => { setAppliedPromo(null); setPromoCode(''); }}><X /></Button>
+                            ) : (
+                                <Button className={cn("h-14 px-10 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20 active:scale-95 transition-all", !promoCode && "opacity-50")} onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>
+                                    {isValidatingPromo ? 'Syncing...' : 'Authorize'}
+                                </Button>
+                            )}
+                        </div>
+                    </section>
+                </div>
+
+                {/* Right Section: Audit Summary */}
+                <div className="lg:col-span-5 space-y-8 animate-in fade-in slide-in-from-right-4 duration-1000">
+                    <div className="sticky top-28 space-y-8">
+                        <section className="space-y-6">
+                            <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Mission Intelligence</h3>
+                            <div className="rounded-[3rem] bg-card p-10 space-y-8 border border-border/50 shadow-2xl relative overflow-hidden group">
+                                <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
+                                <div className="absolute -right-10 -bottom-10 size-48 bg-primary/5 rounded-full blur-[80px]"></div>
+                                
+                                <div className="space-y-6">
+                                    <div className="flex justify-between items-center text-sm">
+                                        <div className="flex items-center gap-3">
+                                            <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground"><Activity size={16}/></div>
+                                            <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{serviceType} Base Ledger</span>
+                                        </div>
+                                        <span className="font-black text-foreground">₣{subtotal.toLocaleString()}</span>
+                                    </div>
+                                    {deliveryFee > 0 && (
+                                        <div className="flex justify-between items-center text-sm">
+                                            <div className="flex items-center gap-3">
+                                                <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground"><Truck size={16}/></div>
+                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">E-send Fare Node</span>
+                                            </div>
+                                            <span className="font-black text-foreground">₣{deliveryFee.toLocaleString()}</span>
+                                        </div>
+                                    )}
+                                    {taxConfig?.enabled && (
+                                        <div className="flex justify-between items-center text-sm">
+                                            <div className="flex items-center gap-3">
+                                                <div className="size-8 rounded-xl bg-primary/5 flex items-center justify-center text-primary"><Receipt size={16}/></div>
+                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Platform Tax ({taxConfig.rate}%)</span>
+                                            </div>
+                                            <span className="font-black text-primary">₣{platformTax.toLocaleString()}</span>
+                                        </div>
+                                    )}
+                                    {appliedPromo && (
+                                        <div className="flex justify-between items-center text-green-500 font-black animate-in zoom-in-95 duration-500">
+                                            <div className="flex items-center gap-3">
+                                                <div className="size-8 rounded-xl bg-green-500/10 flex items-center justify-center"><Tag size={16}/></div>
+                                                <span className="text-[10px] uppercase tracking-widest">Voucher Applied</span>
+                                            </div>
+                                            <span className="text-base tracking-tighter">-₣{discount.toLocaleString()}</span>
+                                        </div>
+                                    )}
                                 </div>
-                                <div className="flex flex-col">
-                                    <span className="text-sm font-black uppercase tracking-tighter">Direct Mobile Money</span>
-                                    <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">MTN MoMo / Orange Money</span>
+
+                                <div className="h-px bg-border/50 my-8 border-dashed"></div>
+                                
+                                <div className="flex justify-between items-end px-1 relative z-10">
+                                    <div className="space-y-1">
+                                        <span className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Final Settlement</span>
+                                        <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest opacity-40">Network Authorized</p>
+                                    </div>
+                                    <span className="text-5xl font-black text-foreground tracking-tighter leading-none">₣{totalAmount.toLocaleString()}</span>
+                                </div>
+
+                                <div className="pt-10 flex flex-col gap-4 relative z-10">
+                                    <Button 
+                                        onClick={handleProcessTotal} 
+                                        disabled={isProcessing || totalAmount <= 0 || (paymentMethod === 'momo' && !momoNumber)}
+                                        className="w-full h-20 bg-primary hover:bg-red-600 text-white font-black rounded-3xl flex items-center justify-between px-8 shadow-2xl shadow-primary/40 active:scale-[0.98] transition-all group overflow-hidden border border-white/10"
+                                    >
+                                        <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
+                                        <div className="flex flex-col items-start relative z-10">
+                                            <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isProcessing ? "Synchronizing Hub" : "Confirm Mission"}</span>
+                                            <span className="text-lg uppercase tracking-[0.2em]">{paymentMethod === 'wallet' ? "Authorize Wallet" : "Initialize USSD Sync"}</span>
+                                        </div>
+                                        <div className="p-2.5 rounded-2xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10 relative z-10">
+                                            <ArrowRight size={24} />
+                                        </div>
+                                    </Button>
+                                    
+                                    <div className="flex items-center justify-center gap-3 py-2 opacity-40 grayscale group-hover:grayscale-0 group-hover:opacity-100 transition-all duration-700">
+                                        <ShieldCheck size={16} className="text-primary" />
+                                        <span className="text-[9px] font-black uppercase tracking-[0.4em] text-muted-foreground">End-to-End Secure Nodes Active</span>
+                                    </div>
                                 </div>
                             </div>
-                        </Label>
-                    </RadioGroup>
+                        </section>
 
-                    {paymentMethod === 'momo' && (
-                        <div className="mt-6 space-y-4 animate-in slide-in-from-top-2 duration-500">
-                            <div className="grid grid-cols-2 gap-3">
-                                <Label className={cn("flex items-center gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-all", momoService === 'MTN' ? "border-primary bg-primary/5" : "border-border/50 bg-secondary/30 opacity-60")}>
-                                    <input type="radio" className="sr-only" checked={momoService === 'MTN'} onChange={() => setMomoService('MTN')} />
-                                    <Image src="/logos/mtn.svg" alt="MTN" width={24} height={24} />
-                                    <span className="font-black text-xs uppercase tracking-widest">MTN</span>
-                                </Label>
-                                <Label className={cn("flex items-center gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-all", momoService === 'ORANGE' ? "border-primary bg-primary/5" : "border-border/50 bg-secondary/30 opacity-60")}>
-                                    <input type="radio" className="sr-only" checked={momoService === 'ORANGE'} onChange={() => setMomoService('ORANGE')} />
-                                    <Image src="/logos/orange.svg" alt="Orange" width={24} height={24} />
-                                    <span className="font-black text-xs uppercase tracking-widest">Orange</span>
-                                </Label>
+                        <section className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 flex items-start gap-5 group hover:border-primary/20 transition-all duration-500">
+                            <div className="size-12 rounded-2xl bg-background flex items-center justify-center border border-border/50 text-primary shrink-0 transition-transform group-hover:rotate-12">
+                                <Info size={24} />
                             </div>
                             <div className="space-y-2">
-                                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Payer Account Number</Label>
-                                <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-black text-xl tracking-[0.2em] shadow-inner focus:ring-1 focus:ring-primary" placeholder="6XX XXX XXX" value={momoNumber} onChange={(e) => setMomoNumber(e.target.value)} />
+                                <h4 className="text-sm font-black uppercase tracking-tighter text-foreground">Operational Note</h4>
+                                <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
+                                    Settlements are processed via encrypted gateways. Funds are instantly synchronized with the mission cluster. 10% of fees contribute to the regional infrastructure pool.
+                                </p>
                             </div>
-                        </div>
-                    )}
-                </section>
-
-                <section className="mb-10">
-                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-4 ml-1">Audit Summary</h3>
-                    <div className="rounded-[2.5rem] bg-card p-6 space-y-4 border border-border/50 shadow-sm relative overflow-hidden">
-                        <div className="flex justify-between items-center text-sm">
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{serviceType} Subtotal</span>
-                            <span className="font-black text-foreground">₣{subtotal.toLocaleString()}</span>
-                        </div>
-                        {deliveryFee > 0 && (
-                            <div className="flex justify-between items-center text-sm">
-                                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Logistics Fare</span>
-                                <span className="font-black text-foreground">₣{deliveryFee.toLocaleString()}</span>
-                            </div>
-                        )}
-                        {taxConfig?.enabled && (
-                            <div className="flex justify-between items-center text-sm">
-                                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Platform Tax ({taxConfig.rate}%)</span>
-                                <span className="font-black text-foreground">₣{platformTax.toLocaleString()}</span>
-                            </div>
-                        )}
-                        {appliedPromo && (
-                            <div className="flex justify-between items-center text-green-500 font-black">
-                                <span className="text-[10px] uppercase tracking-widest">Voucher Applied</span>
-                                <span>-₣{discount.toLocaleString()}</span>
-                            </div>
-                        )}
-                        <div className="h-px bg-border/50 my-4 border-dashed"></div>
-                        <div className="flex justify-between items-end px-1">
-                            <span className="text-xs font-black uppercase tracking-[0.2em] text-primary">Total Settlement</span>
-                            <span className="text-3xl font-black text-primary tracking-tighter text-right leading-none">₣{totalAmount.toLocaleString()}</span>
-                        </div>
+                        </section>
                     </div>
-                </section>
-
-                <section className="mb-10">
-                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1 mb-4">Voucher Interface</h3>
-                    <div className="flex gap-3">
-                        <div className="relative flex-1 group">
-                            <Tag className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                            <Input className="pl-11 h-14 rounded-2xl bg-secondary/50 border-none font-black uppercase tracking-widest text-xs" placeholder="CAMPAIGN CODE" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} disabled={!!appliedPromo || isValidatingPromo}/>
-                        </div>
-                        {appliedPromo ? (
-                            <Button variant="destructive" size="icon" className="h-14 w-14 rounded-2xl" onClick={() => { setAppliedPromo(null); setPromoCode(''); }}><X /></Button>
-                        ) : (
-                            <Button className="h-14 px-8 rounded-2xl font-black uppercase tracking-widest text-[10px]" onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>{isValidatingPromo ? '...' : 'Verify'}</Button>
-                        )}
-                    </div>
-                </section>
-            </>
+                </div>
+            </div>
         )}
       </main>
 
-       <footer className="fixed bottom-0 left-0 right-0 z-50 p-6 bg-background/90 backdrop-blur-xl border-t border-border/50 shadow-2xl">
-            <div className="max-w-md mx-auto space-y-6">
-                <Button 
-                    onClick={handleProcessTotal} 
-                    disabled={isProcessing || totalAmount <= 0 || (paymentMethod === 'momo' && !momoNumber)}
-                    className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl flex items-center justify-between px-8 shadow-2xl shadow-primary/40 active:scale-[0.98] transition-all group overflow-hidden"
-                >
-                    <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
-                    <div className="flex flex-col items-start relative z-10">
-                        <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isProcessing ? "Synchronizing" : "Authorize"}</span>
-                        <span className="text-lg font-black uppercase tracking-[0.2em]">{paymentMethod === 'wallet' ? "Confirm Wallet" : "MoMo Pay Sync"}</span>
-                    </div>
-                    <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10 relative z-10">
-                        <ArrowRight size={20} />
-                    </div>
-                </Button>
-            </div>
-       </footer>
+      <div className="lg:hidden">
+        <BottomNav />
+      </div>
     </div>
   );
 }
