@@ -4,7 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /* =====================================================
-       🔧 SECURITY PROTOCOL v3.0.0 - HARDENED PRODUCTION
+       🔧 SECURITY PROTOCOL v3.1.0 - HARDENED PRODUCTION
     ===================================================== */
 
     function isSignedIn() {
@@ -19,9 +19,12 @@ service cloud.firestore {
       return isSignedIn() && uid() == userId;
     }
 
+    function isSuperAdmin() {
+      return request.auth.uid == 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+    }
+
     function isAdmin() {
-      return (isSignedIn() && uid() == 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2') || 
-             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+      return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
     /* =====================================================
@@ -42,7 +45,13 @@ service cloud.firestore {
     match /faqs/{id} { allow read, list: if true; }
     match /vendors/{id} { allow read, list: if true; }
     match /menu/{id} { allow read, list: if true; }
-    match /promo_codes/{id} { allow read, list: if true; }
+    
+    // Promo codes are publicly viewable for the validation engine
+    match /promo_codes/{id} { 
+      allow read, list: if true; 
+      // Allow users to increment the usedCount atomically if it's a valid increment
+      allow update: if isSignedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedCount']) && request.resource.data.usedCount == resource.data.usedCount + 1;
+    }
 
     match /system/settings/{doc=**} { 
       allow read: if isSignedIn();
@@ -71,6 +80,7 @@ service cloud.firestore {
     }
 
     match /promo_usage/{usageId} {
+        // usageId format: promoId_userId
         allow read, create, update: if isSignedIn() && (usageId.split('_')[1] == uid());
     }
 
@@ -78,6 +88,7 @@ service cloud.firestore {
        💼 3. MISSIONS & LOGISTICS
     ===================================================== */
 
+    // Handshake Rule: Permits UI to wait for server-side initialization
     match /transactions/{id} {
         allow get: if (resource == null && isSignedIn()) || (resource.data.userId == uid());
         allow list: if isSignedIn() && (resource.data.userId == uid());
