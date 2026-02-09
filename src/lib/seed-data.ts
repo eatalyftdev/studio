@@ -89,6 +89,13 @@ export const systemSettingsData = {
             pointsName: 'Stars',
             updatedAt: SEED_TS,
         }
+    },
+    tax: {
+        config: {
+            enabled: true,
+            rate: 5,
+            updatedAt: SEED_TS,
+        }
     }
 }
 

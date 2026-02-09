@@ -13,7 +13,7 @@ import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase
 import { doc, serverTimestamp, collection, query } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
-import { AlertTriangle, Power, Settings, Globe, Sparkles, Database } from 'lucide-react';
+import { AlertTriangle, Power, Settings, Globe, Sparkles, Database, Percent, ShieldCheck } from 'lucide-react';
 
 type MaintenanceConfig = {
     enabled: boolean;
@@ -31,19 +31,27 @@ type FeatureFlag = {
     description: string;
 }
 
+type TaxConfig = {
+    enabled: boolean;
+    rate: number;
+}
+
 export default function SystemSettingsPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
 
   const maintenanceRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/maintenance', 'main') : null, [firestore]);
   const frontendRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/frontend', 'config') : null, [firestore]);
+  const taxRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/tax', 'config') : null, [firestore]);
   const featuresQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'system/settings/features')) : null, [firestore]);
 
   const { data: maintenance, isLoading: isMainLoading } = useDoc<MaintenanceConfig>(maintenanceRef);
   const { data: frontend, isLoading: isFrontLoading } = useDoc<FrontendConfig>(frontendRef);
+  const { data: tax, isLoading: isTaxLoading } = useDoc<TaxConfig>(taxRef);
   const { data: features, isLoading: isFeatLoading } = useCollection<FeatureFlag>(featuresQuery);
 
   const [localAppName, setLocalAppName] = useState('');
+  const [localTaxRate, setLocalTaxRate] = useState<number>(5);
 
   const handleMaintenanceToggle = (checked: boolean) => {
     if (!maintenanceRef) return;
@@ -56,6 +64,18 @@ export default function SystemSettingsPage() {
     setDocumentNonBlocking(frontendRef, { appName: localAppName, updatedAt: serverTimestamp() }, { merge: true });
     toast({ title: "Frontend Updated", description: "Application branding has been synchronized." });
   };
+
+  const handleTaxToggle = (enabled: boolean) => {
+    if (!taxRef) return;
+    setDocumentNonBlocking(taxRef, { enabled, updatedAt: serverTimestamp() }, { merge: true });
+    toast({ title: "Taxation Synced", description: `Platform charges are now ${enabled ? 'ACTIVE' : 'INACTIVE'}.` });
+  };
+
+  const handleSaveTaxRate = () => {
+    if (!taxRef) return;
+    setDocumentNonBlocking(taxRef, { rate: Number(localTaxRate), updatedAt: serverTimestamp() }, { merge: true });
+    toast({ title: "Tax Rate Adjusted", description: `Global platform charge set to ${localTaxRate}%.` });
+  };
   
   const handleFeatureToggle = (flagId: string, enabled: boolean) => {
     if (!firestore) return;
@@ -64,7 +84,7 @@ export default function SystemSettingsPage() {
     toast({ title: "Protocol Adjusted", description: `Feature node ${flagId} has been updated.` });
   };
 
-  if (isMainLoading || isFrontLoading || isFeatLoading) return <LoadingSpinner />;
+  if (isMainLoading || isFrontLoading || isFeatLoading || isTaxLoading) return <LoadingSpinner />;
 
   return (
     <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 animate-in fade-in duration-700">
@@ -97,6 +117,45 @@ export default function SystemSettingsPage() {
                         <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest">Enabling this locks all non-admin access.</p>
                     </div>
                     <Switch id="maintenance-mode" checked={maintenance?.enabled} onCheckedChange={handleMaintenanceToggle} />
+                </CardContent>
+            </Card>
+
+            <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2rem]">
+                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
+                    <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
+                            <Percent size={20} />
+                        </div>
+                        <div>
+                            <CardTitle className="text-lg font-black uppercase tracking-tight">Platform Taxation</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Global service charges and fees</CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-8 space-y-8">
+                    <div className="flex items-center justify-between p-4 rounded-2xl bg-secondary/30 border border-border/50">
+                        <div className="space-y-1">
+                            <p className="text-sm font-black uppercase tracking-tighter text-foreground">Tax Status</p>
+                            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Toggle charges across all services</p>
+                        </div>
+                        <Switch checked={tax?.enabled} onCheckedChange={handleTaxToggle} />
+                    </div>
+
+                    <div className="space-y-3">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Percentage Rate (%)</Label>
+                        <div className="flex items-center gap-3">
+                            <Input 
+                                type="number"
+                                className="h-12 bg-secondary/50 border-none rounded-xl font-black text-xl" 
+                                defaultValue={tax?.rate} 
+                                onChange={(e) => setLocalTaxRate(Number(e.target.value))}
+                            />
+                            <Button variant="outline" className="h-12 px-6 rounded-xl font-black uppercase tracking-widest text-[10px]" onClick={handleSaveTaxRate}>Commit</Button>
+                        </div>
+                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed px-1">
+                            This rate applies to the subtotal of every Ride, Food, Parcel, and Travel mission.
+                        </p>
+                    </div>
                 </CardContent>
             </Card>
             

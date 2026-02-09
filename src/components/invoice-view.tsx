@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo } from 'react';
@@ -53,6 +54,7 @@ export type InvoiceData = {
   fees?: number;
   total: number;
   notes?: string;
+  taxRate?: number;
 };
 
 const getStatusStyles = (status: string) => {
@@ -173,7 +175,7 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
                             </div>
                             <div className={cn(
                                 "flex items-center gap-2 px-2 py-0.5 rounded-lg border text-[8px] font-black uppercase tracking-widest",
-                                data.busClass === 'vip' ? "bg-amber-500/10 text-amber-600 border-amber-500/20" : "bg-slate-500/10 text-slate-600 border-slate-500/20"
+                                data.busClass === 'vip' ? "bg-amber-50/10 text-amber-600 border-amber-500/20" : "bg-slate-500/10 text-slate-600 border-slate-500/20"
                             )}>
                                 <Shield size={10} /> {data.busClass || 'Classic'} Node
                             </div>
@@ -245,9 +247,9 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
                     <span className="font-bold text-sm text-foreground">₣{data.subtotal.toLocaleString()}</span>
                 </div>
                 {data.tax !== undefined && (
-                    <div className="flex justify-between items-center px-1">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Ecosystem Tax (5%)</span>
-                        <span className="font-bold text-sm text-foreground">₣{data.tax.toLocaleString()}</span>
+                    <div className="flex justify-between items-center px-1 text-primary">
+                        <span className="text-[10px] font-black uppercase tracking-widest">Platform Tax {data.taxRate ? `(${data.taxRate}%)` : ''}</span>
+                        <span className="font-black text-sm">₣{data.tax.toLocaleString()}</span>
                     </div>
                 )}
                 {data.fees !== undefined && (

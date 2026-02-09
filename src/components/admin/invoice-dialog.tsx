@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useRef, useMemo } from 'react';
@@ -41,6 +42,7 @@ export type InvoiceData = {
   fees?: number;
   total: number;
   notes?: string;
+  taxRate?: number;
 };
 
 const PLATFORM_QUOTES = [
@@ -232,9 +234,9 @@ export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDia
                 <span className="uppercase tracking-widest text-[10px]">Net Subtotal</span>
                 <span>₣{data.subtotal.toLocaleString()}</span>
               </div>
-              {data.tax && (
-                <div className="flex justify-between items-center text-sm font-bold text-slate-500">
-                  <span className="uppercase tracking-widest text-[10px]">Govt Tax (5%)</span>
+              {data.tax !== undefined && (
+                <div className="flex justify-between items-center text-sm font-bold text-primary">
+                  <span className="uppercase tracking-widest text-[10px]">Platform Tax {data.taxRate ? `(${data.taxRate}%)` : ''}</span>
                   <span>₣{data.tax.toLocaleString()}</span>
                 </div>
               )}

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -30,6 +31,11 @@ type LoyaltyConfig = {
     accrualRate: number;
     redemptionRate: number;
     pointsName: string;
+};
+
+type TaxConfig = {
+    enabled: boolean;
+    rate: number;
 };
 
 export function CheckoutFlow() {
@@ -68,8 +74,14 @@ export function CheckoutFlow() {
       return doc(firestore, 'system/settings/parcels', 'config');
   }, [firestore]);
 
+  const taxConfigRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/tax', 'config');
+  }, [firestore]);
+
   const { data: walletData, isLoading: isWalletLoading } = useDoc<UserWallet>(walletRef);
   const { data: loyaltyConfig, isLoading: isLoyaltyLoading } = useDoc<LoyaltyConfig>(loyaltyConfigRef);
+  const { data: taxConfig, isLoading: isTaxLoading } = useDoc<TaxConfig>(taxConfigRef);
   const { data: parcelConfig } = useDoc<any>(parcelConfigRef);
 
   useEffect(() => {
@@ -94,9 +106,13 @@ export function CheckoutFlow() {
       return parcelConfig.weightTiers[0].baseFare;
   }, [serviceType, parcelConfig]);
 
-  const serviceFee = subtotal * 0.05;
+  const platformTax = useMemo(() => {
+      if (!taxConfig?.enabled || !taxConfig?.rate) return 0;
+      return subtotal * (taxConfig.rate / 100);
+  }, [subtotal, taxConfig]);
+
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
-  const totalAmount = Math.max(0, subtotal + serviceFee + deliveryFee - discount);
+  const totalAmount = Math.max(0, subtotal + platformTax + deliveryFee - discount);
 
   const hasBalance = (walletData?.balance ?? 0) >= totalAmount;
 
@@ -138,7 +154,9 @@ export function CheckoutFlow() {
         transactionDate: serverTimestamp(),
         promoApplied: appliedPromo ? appliedPromo.promo.code : null,
         discount: discount,
-        loyaltyEarned: starPoints
+        loyaltyEarned: starPoints,
+        taxPaid: platformTax,
+        taxRate: taxConfig?.enabled ? taxConfig.rate : 0
     });
 
     if (walletRef) {
@@ -294,7 +312,7 @@ export function CheckoutFlow() {
     }
   };
 
-  if (isUserLoading || isWalletLoading || isLoyaltyLoading) return <LoadingSpinner />;
+  if (isUserLoading || isWalletLoading || isLoyaltyLoading || isTaxLoading) return <LoadingSpinner />;
   if (!user) { router.push('/login'); return null; }
 
   return (
@@ -358,10 +376,18 @@ export function CheckoutFlow() {
                             <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{serviceType} Subtotal</span>
                             <span className="font-black text-foreground">₣{subtotal.toLocaleString()}</span>
                         </div>
-                        <div className="flex justify-between items-center text-sm">
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Platform & Logistics</span>
-                            <span className="font-black text-foreground">₣{(serviceFee + deliveryFee).toLocaleString()}</span>
-                        </div>
+                        {deliveryFee > 0 && (
+                            <div className="flex justify-between items-center text-sm">
+                                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Logistics Fare</span>
+                                <span className="font-black text-foreground">₣{deliveryFee.toLocaleString()}</span>
+                            </div>
+                        )}
+                        {taxConfig?.enabled && (
+                            <div className="flex justify-between items-center text-sm">
+                                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Platform Tax ({taxConfig.rate}%)</span>
+                                <span className="font-black text-foreground">₣{platformTax.toLocaleString()}</span>
+                            </div>
+                        )}
                         {appliedPromo && (
                             <div className="flex justify-between items-center text-green-500 font-black">
                                 <span className="text-[10px] uppercase tracking-widest">Voucher Applied</span>

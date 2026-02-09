@@ -69,6 +69,8 @@ export default function SeedPage() {
       totalDocs++;
       batch.set(doc(firestore, 'system/settings/loyalty', 'config'), systemSettingsData.loyalty.config);
       totalDocs++;
+      batch.set(doc(firestore, 'system/settings/tax', 'config'), systemSettingsData.tax.config);
+      totalDocs++;
 
       // --- SYSTEM ADMINS ---
       adminsData.forEach(admin => {

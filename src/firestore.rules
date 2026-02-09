@@ -69,6 +69,10 @@ service cloud.firestore {
       allow read: if true;
     }
 
+    match /system/settings/tax/config {
+      allow read: if true;
+    }
+
     // Discovery Registries (Public for homepage and SEO)
     match /testimonials/{testimonialId} {
       allow read: if true;
@@ -227,7 +231,7 @@ service cloud.firestore {
           isAdmin()
         );
         allow create: if isSignedIn() && (request.resource.data.userId == uid() || isAdmin());
-        allow update: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
+        allow update: if isSignedIn() && (request.resource.data.userId == uid() || isAdmin());
     }
 
     match /promo_usage/{usageId} {
