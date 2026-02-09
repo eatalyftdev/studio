@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -241,7 +240,7 @@ export default function ParcelTrackingPage() {
   const currentStatusIndex = ['requested', 'pickup', 'in_transit', 'delivered'].findIndex(status => status === parcel.status);
 
   return (
-    <div className="bg-background-dark font-display text-white overflow-x-hidden min-h-screen flex flex-col relative max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-700">
+    <div className="bg-background-dark font-display text-white overflow-x-hidden min-h-screen flex flex-col relative max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-[length:700ms]">
         <header className="fixed top-0 left-0 right-0 z-50 bg-background-dark/90 backdrop-blur-md border-b border-white/5">
             <div className="flex items-center px-4 py-3 justify-between">
                 <Button variant="ghost" size="icon" className="rounded-full size-10 bg-white/5" onClick={() => router.back()}>
@@ -263,7 +262,7 @@ export default function ParcelTrackingPage() {
 
         <main className="relative z-20 -mt-16 px-6 pb-32 flex flex-col gap-6">
             <div className="rounded-[2rem] bg-card p-1 shadow-2xl border border-white/5 backdrop-blur-xl">
-                <div className="p-6 rounded-[1.8rem] bg-gradient-to-br from-[#2a1313] to-[#1a0c0c]">
+                <div className="p-4 rounded-[1.8rem] bg-gradient-to-br from-[#2a1313] to-[#1a0c0c]">
                     <div className="flex items-end justify-between mb-6">
                         <div>
                             <div className="flex items-center gap-2 mb-2">
@@ -342,7 +341,7 @@ export default function ParcelTrackingPage() {
                                 {index < timelineSteps.length - 1 && (
                                     <div className={cn("absolute left-5 top-8 bottom-[-20px] w-0.5 border-l-2 border-dashed z-0", isActive ? "border-primary" : "border-border/50")}></div>
                                 )}
-                                <div className={cn("relative z-10 size-10 rounded-xl flex items-center justify-center shrink-0 border-2 transition-all duration-500", isActive ? "bg-primary/10 border-primary text-primary shadow-[0_0_15px_rgba(242,13,13,0.3)]" : "bg-secondary border-border/50 text-muted-foreground")}>
+                                <div className={cn("relative z-10 size-10 rounded-xl flex items-center justify-center shrink-0 border-2 transition-all duration-[length:500ms]", isActive ? "bg-primary/10 border-primary text-primary shadow-[0_0_15px_rgba(242,13,13,0.3)]" : "bg-secondary border-border/50 text-muted-foreground")}>
                                     <StepIcon size={18} />
                                 </div>
                                 <div className="flex-1 min-w-0 pt-1">
