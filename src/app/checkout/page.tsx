@@ -237,7 +237,7 @@ export function CheckoutFlow() {
     } catch (err: any) {
         if (err.code === 'permission-denied') {
             errorEmitter.emit('permission-error', new FirestorePermissionError({
-                path: 'batch-mission-finalization',
+                path: 'settlement-batch-finalization',
                 operation: 'write',
                 requestResourceData: { serviceType, totalAmount }
             }));
@@ -296,9 +296,8 @@ export function CheckoutFlow() {
             
             const txRef = doc(firestore, 'transactions', result.transactionId);
             const unsubscribe = onSnapshot(txRef, (snap) => {
-                const data = snap.data();
-                // We handle potential resource=null in rules, but snap.exists() is the client check
                 if (snap.exists()) {
+                    const data = snap.data();
                     if (data?.status === 'completed') {
                         setPaymentStatus('finalizing');
                         unsubscribe();
@@ -311,7 +310,6 @@ export function CheckoutFlow() {
                     }
                 }
             }, async (err) => {
-                // If permission-denied, it might be a race condition. Log it contextualized.
                 if (err.code === 'permission-denied') {
                     errorEmitter.emit('permission-error', new FirestorePermissionError({
                         path: txRef.path,

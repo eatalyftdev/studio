@@ -50,16 +50,15 @@ service cloud.firestore {
     
     // Core App Config (Essential for startup and checkout)
     match /system/settings/maintenance/main {
-      allow get: if true;
+      allow read: if true;
     }
 
     match /system/settings/seo/config {
-      allow get: if true;
+      allow read: if true;
     }
 
     match /system/settings/loyalty/config {
-      allow get: if true;
-      allow read: if isSignedIn();
+      allow read: if true;
     }
 
     // Discovery Registries (Public for homepage and SEO)
@@ -81,8 +80,11 @@ service cloud.firestore {
 
     match /promo_codes/{promoId} {
       allow read: if true;
-      // Transform-safe update for usedCount increments
-      allow update: if isSignedIn() && request.resource.data.usedCount == resource.data.usedCount + 1;
+      // Allow atomic increments for usedCount during checkout
+      allow update: if isSignedIn() && (
+        request.resource.data.usedCount == resource.data.usedCount + 1 ||
+        isAdmin()
+      );
     }
 
     /* =====================================================
@@ -97,9 +99,7 @@ service cloud.firestore {
       allow delete: if isOwner(userId) || isAdmin();
       
       match /transactions/{transactionId} {
-        allow read: if isOwner(userId) || isAdmin();
-        allow create: if isOwner(userId);
-        allow update: if isOwner(userId);
+        allow read, write: if isOwner(userId) || isAdmin();
       }
     }
     
@@ -164,7 +164,7 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
         isAdmin() ||
-        // Use key verification to safely handle arrayUnion and increment transforms
+        // Support atomic occupancy increments and seat manifest updates (arrayUnion)
         request.resource.data.keys().hasOnly(resource.data.keys().concat(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
       );
     }
@@ -199,17 +199,19 @@ service cloud.firestore {
 
     /* =====================================================
        💸 4. FINANCIAL CORE (Restricted)
-    ===================================================== */
+    ==================================================== */
 
     match /wallets/{walletId} {
       allow read: if isOwner(walletId) || isAdmin();
+      // Allow atomic wallet adjustments during checkout
       allow write: if isOwner(walletId) || isAdmin();
     }
     
     match /transactions/{transactionId} {
-        allow create: if isSignedIn() && request.resource.data.userId == uid();
-        // Safe read allows the checkout listener to sync with the payment node
+        // Allows the real-time listener to handshake even before doc is created
         allow read: if isSignedIn() && (resource == null || resource.data.userId == uid() || isAdmin());
+        // Only owner can create or update their transactions
+        allow create: if isSignedIn() && request.resource.data.userId == uid();
         allow update: if isSignedIn() && resource.data.userId == uid();
     }
 
@@ -222,13 +224,6 @@ service cloud.firestore {
     ===================================================== */
     match /{path=**} {
       allow read, write: if isAdmin();
-    }
-
-    /* =====================================================
-       🚫 6. DENY ALL ELSE
-    ===================================================== */
-    match /{document=**} {
-      allow read, write: if false;
     }
   }
 }
