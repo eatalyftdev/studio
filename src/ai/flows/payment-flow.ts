@@ -78,7 +78,7 @@ export async function processPayment({
         method: 'mesomb',
         service: service,
         serviceType: serviceType,
-        details: details || `Wallet top-up via ${service} (${payer})`,
+        details: details || `${serviceType} via ${service} (${payer})`,
         transactionDate: Timestamp.now(),
         mesombRef: result.transaction?.pk || null,
         metadata: { payer, nonce }

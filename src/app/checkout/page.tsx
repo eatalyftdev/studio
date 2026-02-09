@@ -340,7 +340,8 @@ function CheckoutFlow() {
                     }
                 },
                 (error) => {
-                    console.debug("FCM: Transaction handshake wait...", error.message);
+                    // Fail silently during initial wait as rules might deny until doc is written
+                    console.debug("FCM: Handshake wait...");
                 }
             );
         } else {
@@ -368,7 +369,7 @@ function CheckoutFlow() {
     <div className="flex min-h-screen flex-col bg-background font-display selection:bg-primary selection:text-white">
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
+            <Button variant="ghost" size="icon" className="rounded-full size-11 bg-secondary/50" onClick={() => router.back()}>
                 <ArrowLeft size={20} />
             </Button>
             <div>
