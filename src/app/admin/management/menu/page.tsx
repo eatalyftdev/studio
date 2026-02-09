@@ -9,7 +9,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Utensils, Plus, Pencil, Trash, Store, Search, Image as ImageIcon } from 'lucide-react';
@@ -208,14 +208,19 @@ export default function AdminMenuManagement() {
                             </div>
                             <div className="space-y-2">
                                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Category</Label>
-                                <Select name="category" defaultValue={editingItem?.category || 'Main Course'}>
-                                    <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold">
+                                <Select name="category" defaultValue={editingItem?.category || 'African Delicacies'}>
+                                    <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold text-[10px] uppercase tracking-widest">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="Main Course">Main Course</SelectItem>
-                                        <SelectItem value="Starters">Starters</SelectItem>
+                                        <SelectItem value="African Delicacies">African Delicacies</SelectItem>
+                                        <SelectItem value="Western Delicacies">Western Delicacies</SelectItem>
+                                        <SelectItem value="Pizza">Pizza</SelectItem>
+                                        <SelectItem value="Burgers">Burgers</SelectItem>
                                         <SelectItem value="Beverages">Beverages</SelectItem>
+                                        <SelectItem value="Drinks">Drinks</SelectItem>
+                                        <SelectItem value="Packs">Packs</SelectItem>
+                                        <SelectItem value="Starters">Starters</SelectItem>
                                         <SelectItem value="Dessert">Dessert</SelectItem>
                                     </SelectContent>
                                 </Select>

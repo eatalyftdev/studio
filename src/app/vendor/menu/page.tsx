@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -55,7 +54,7 @@ function AddMenuItemForm({ onFormSubmit }: { onFormSubmit: () => void }) {
         defaultValues: {
             name: '',
             price: 0,
-            category: 'Main Course',
+            category: 'African Delicacies',
             description: '',
             inStock: true,
         }
@@ -102,14 +101,19 @@ function AddMenuItemForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                         control={form.control}
                         render={({ field }) => (
                             <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold">
+                                <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold text-xs uppercase tracking-widest">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="Main Course">Main Course</SelectItem>
+                                    <SelectItem value="African Delicacies">African Delicacies</SelectItem>
+                                    <SelectItem value="Western Delicacies">Western Delicacies</SelectItem>
+                                    <SelectItem value="Pizza">Pizza</SelectItem>
+                                    <SelectItem value="Burgers">Burgers</SelectItem>
+                                    <SelectItem value="Beverages">Beverages</SelectItem>
+                                    <SelectItem value="Drinks">Drinks</SelectItem>
+                                    <SelectItem value="Packs">Packs</SelectItem>
                                     <SelectItem value="Starters">Starters</SelectItem>
                                     <SelectItem value="Dessert">Dessert</SelectItem>
-                                    <SelectItem value="Beverages">Beverages</SelectItem>
                                 </SelectContent>
                             </Select>
                         )}
