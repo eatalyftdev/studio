@@ -31,7 +31,8 @@ service cloud.firestore {
     }
     
     function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(path) ? get(path).data : {};
     }
 
     // Returns true if the user is the primary agency manager OR a sub-agent assigned to this agency
@@ -39,7 +40,7 @@ service cloud.firestore {
       let user = getUserData();
       return isSignedIn() && (
         uid() == agencyId || 
-        user.managedAgencyId == agencyId
+        (user.keys().contains('managedAgencyId') && user.managedAgencyId == agencyId)
       );
     }
 
@@ -47,13 +48,29 @@ service cloud.firestore {
        🌍 1. PUBLIC DISCOVERY & SYSTEM CONFIG
     ===================================================== */
     
-    // Core App Config (Always public for initialization)
+    // Core App Config (Always public for initialization and mission settlement)
     match /system/settings/maintenance/main {
-      allow get: if true;
+      allow read: if true;
     }
 
     match /system/settings/seo/config {
-      allow get: if true;
+      allow read: if true;
+    }
+
+    match /system/settings/loyalty/config {
+      allow read: if true;
+    }
+
+    match /system/settings/rides/config {
+      allow read: if true;
+    }
+
+    match /system/settings/parcels/config {
+      allow read: if true;
+    }
+
+    match /system/settings/tax/config {
+      allow read: if true;
     }
 
     // Discovery Registries (Public for homepage and SEO)
@@ -75,6 +92,11 @@ service cloud.firestore {
 
     match /promo_codes/{promoId} {
       allow read: if true;
+      // Allow atomic increments for usedCount during checkout
+      allow update: if isSignedIn() && (
+        request.resource.data.usedCount == resource.data.usedCount + 1 ||
+        isAdmin()
+      );
     }
 
     /* =====================================================
@@ -82,58 +104,59 @@ service cloud.firestore {
     ===================================================== */
 
     match /users/{userId} {
-      allow get: if isOwner(userId);
+      allow get: if isOwner(userId) || isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
       // Protect sensitive role and agency assignment fields
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'managedAgencyId']));
-      allow delete: if isOwner(userId);
+      allow delete: if isOwner(userId) || isAdmin();
       
       match /transactions/{transactionId} {
-        allow read: if isOwner(userId);
+        allow read, write: if isOwner(userId) || isAdmin();
       }
     }
     
     match /support_tickets/{ticketId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
-      // List rules don't support 'resource.data' checks. Rely on query filtering.
+      allow get: if isSignedIn() && (request.resource.data.userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn(); 
-      allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && (request.resource.data.userId == request.auth.uid || isAdmin());
       
       match /replies/{replyId} {
-        allow read, create: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid);
+        allow read, create: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin());
       }
     }
 
     match /rides/{rideId} {
-      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.driverId));
+      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.driverId) || isAdmin());
       allow list: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.driverId));
+      allow update: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.driverId) || isAdmin());
     }
 
     match /parcels/{parcelId} {
-      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.agentId));
+      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.agentId) || isAdmin());
       allow list: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.agentId));
+      allow update: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.agentId) || isAdmin());
     }
 
     match /bus/{bookingId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAgencyStaff(resource.data.agencyId));
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAgencyStaff(resource.data.agencyId) || isAdmin());
+      allow list: if isSignedIn();
     }
 
     match /food_orders/{orderId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read, update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid);
+      allow read, update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn();
     }
 
     match /chats/{chatId} {
-      allow read, write: if isSignedIn() && (uid() in resource.data.participants);
+      allow read, write: if isSignedIn() && (uid() in resource.data.participants || isAdmin());
       
       match /messages/{messageId} {
-        allow read, write: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+        allow read, write: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
       }
     }
 
@@ -143,35 +166,38 @@ service cloud.firestore {
 
     match /agencies/{agencyId} {
       allow read: if true;
-      allow create: if isOwner(agencyId);
-      allow update: if isAgencyStaff(agencyId);
+      allow create: if isOwner(agencyId) || isAdmin();
+      allow update: if isAgencyStaff(agencyId) || isAdmin();
     }
 
     match /trips/{tripId} {
       allow read: if true;
-      allow create: if isSignedIn() && isAgencyStaff(request.resource.data.agencyId);
+      allow create: if isSignedIn() && (isAgencyStaff(request.resource.data.agencyId) || isAdmin());
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
-        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
+        isAdmin() ||
+        // Support atomic transforms (increment/arrayUnion)
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt'])
       );
     }
     
     match /drivers/{driverId} {
       allow read: if true;
-      allow create, update: if isOwner(driverId);
+      allow create, update: if isOwner(driverId) || isAdmin();
     }
     
     match /agents/{agentId} {
       allow read: if true;
-      allow create, update: if isOwner(agentId);
+      allow create, update: if isOwner(agentId) || isAdmin();
     }
     
     match /vendors/{vendorId} {
        allow read: if true;
-       allow create, update: if isSignedIn() && (request.resource.data.ownerId == uid() || vendorId == uid());
+       allow create, update: if (isSignedIn() && (request.resource.data.ownerId == uid() || vendorId == uid())) || isAdmin();
        
        match /{subcollection}/{docId=**} {
-         allow read, write: if isOwner(vendorId);
+         allow read, write: if isOwner(vendorId) || isAdmin();
        }
     }
 
@@ -179,26 +205,37 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isSignedIn() && (
         (request.method == 'create' && request.resource.data.vendorId == uid()) ||
-        (resource.data.vendorId == uid())
+        (resource.data.vendorId == uid()) ||
+        isAdmin()
       );
     }
 
     /* =====================================================
        💸 4. FINANCIAL CORE (Restricted)
-    ===================================================== */
+    ==================================================== */
 
     match /wallets/{walletId} {
-      allow read: if isOwner(walletId);
-      // Writes are strictly system-only or admin-only
+      allow read: if isOwner(walletId) || isAdmin();
+      allow create: if isOwner(walletId);
+      // Allow atomic wallet adjustments during checkout
+      allow update: if isOwner(walletId) && 
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['balance', 'points', 'updatedAt']);
     }
     
     match /transactions/{transactionId} {
-        allow read: if isSignedIn() && (resource.data.userId == uid());
-        // Strict structure for user-initiated pending transactions
-        allow create: if isSignedIn() && 
-          request.resource.data.userId == uid() &&
-          request.resource.data.amount >= 0 &&
-          request.resource.data.type in ['payment', 'credit', 'debit', 'redemption'];
+        // Safe read allows listener handshake before document is created by Admin SDK
+        allow read: if isSignedIn() && (
+          exists(/databases/$(database)/documents/transactions/$(transactionId)) == false || 
+          resource.data.userId == uid() || 
+          isAdmin()
+        );
+        allow create: if isSignedIn() && (request.resource.data.userId == uid() || isAdmin());
+        allow update: if isSignedIn() && (request.resource.data.userId == uid() || isAdmin());
+    }
+
+    match /promo_usage/{usageId} {
+      allow read, write: if isSignedIn() && (request.resource.data.userId == uid() || resource.data.userId == uid() || isAdmin());
     }
 
     /* =====================================================
@@ -206,13 +243,6 @@ service cloud.firestore {
     ===================================================== */
     match /{path=**} {
       allow read, write: if isAdmin();
-    }
-
-    /* =====================================================
-       🚫 6. DENY ALL ELSE
-    ===================================================== */
-    match /{document=**} {
-      allow read, write: if false;
     }
   }
 }

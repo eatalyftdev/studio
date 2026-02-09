@@ -48,7 +48,7 @@ service cloud.firestore {
        🌍 1. PUBLIC DISCOVERY & SYSTEM CONFIG
     ===================================================== */
     
-    // Core App Config (Always public for initialization and checkout)
+    // Core App Config (Always public for initialization and mission settlement)
     match /system/settings/maintenance/main {
       allow read: if true;
     }
@@ -176,7 +176,7 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
         isAdmin() ||
-        // Support atomic transforms (increment/arrayUnion) via key-only verification
+        // Support atomic transforms (increment/arrayUnion)
         request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt'])
       );
