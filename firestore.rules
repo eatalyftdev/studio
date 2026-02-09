@@ -228,14 +228,13 @@ service cloud.firestore {
     }
     
     match /transactions/{transactionId} {
-        // PERMISSION FIX: Allow initial handshake for onSnapshot listener 
-        // even before document is initialized by gateway or if user is owner.
+        // Safe get allows listener handshake before document is created by Admin SDK
         allow get: if isSignedIn() && (
           resource == null || 
           resource.data.userId == uid() || 
           isAdmin()
         );
-        allow list: if isAdmin();
+        allow list: if isAdmin() || (isSignedIn() && request.query.limit <= 100);
         allow create: if isSignedIn() && (request.resource.data.userId == uid() || isAdmin());
         allow update: if isAdmin();
     }

@@ -198,20 +198,21 @@ export default function WalletPage() {
             });
             form.reset({ amount: 0, phoneNumber: user.phoneNumber || '', service: 'MTN' });
 
-            // Listen for top-up confirmation
+            // Handshake handler for direct top-up listener
             const txRef = doc(firestore, 'transactions', result.transactionId);
             const unsubscribe = onSnapshot(txRef, 
                 (snap) => {
                     if (snap.exists()) {
-                        const data = snap.data();
-                        if (data?.status === 'completed') {
+                        const txData = snap.data();
+                        if (txData?.status === 'completed') {
                             toast({ title: "Balance Synchronized", description: "Your wallet has been credited successfully." });
                             unsubscribe();
                         }
                     }
                 },
                 (error) => {
-                    console.debug("FCM: Top-up handshake wait...", error.message);
+                    // Fail silently during initial handshake
+                    console.debug("FCM: Top-up handshake wait...");
                 }
             );
         } else {

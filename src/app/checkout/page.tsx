@@ -340,7 +340,7 @@ function CheckoutFlow() {
                     }
                 },
                 (error) => {
-                    // Fail silently during initial wait as rules might deny until doc is written
+                    // Handshake handler: do not propagate permission errors during wait
                     console.debug("FCM: Handshake wait...");
                 }
             );
