@@ -130,7 +130,6 @@ function CheckoutFlow() {
     if (!promoCode || !firestore || !user) return;
     setIsValidatingPromo(true);
     
-    // Map serviceType to promo engine expected strings
     const serviceMap: Record<string, string> = {
         'Ride': 'Rides',
         'Food': 'Food',
@@ -161,11 +160,22 @@ function CheckoutFlow() {
 
       const missionId = searchParams.get('rideId') || searchParams.get('parcelId') || searchParams.get('tripId') || `FOOD_${Date.now()}`;
       
+      // CRITICAL: Sanitize cart items to remove non-plain objects (Firestore Timestamps)
+      const sanitizedCart = serviceType === 'Food' 
+        ? cart.map(item => ({
+            id: item.id,
+            name: item.name,
+            price: item.price,
+            quantity: item.quantity,
+            vendorId: item.vendorId
+          }))
+        : null;
+
       const metadata = {
           seats: searchParams.get('seats')?.split(','),
           tripId: searchParams.get('tripId') || undefined,
           vendorId: searchParams.get('vendorId') || undefined,
-          cart: serviceType === 'Food' ? cart : null,
+          cart: sanitizedCart,
           promoId: appliedPromo?.promo?.id || undefined,
           discount: discount
       };
@@ -184,7 +194,6 @@ function CheckoutFlow() {
               toast({ title: "Settlement Confirmed" });
               if (serviceType === 'Food') clearCart();
               
-              // Success Navigation based on type
               if (serviceType === 'Bus') router.push(`/bus/success/${missionId}`);
               else if (serviceType === 'Ride') router.push(`/ride/${missionId}`);
               else if (serviceType === 'Parcel') router.push(`/parcel/${missionId}`);
@@ -422,7 +431,7 @@ function CheckoutFlow() {
                                     <div className="flex justify-between items-end">
                                         <div className="flex flex-col">
                                             <span className="text-primary font-black uppercase tracking-[0.2em] text-[10px]">Final Settlement</span>
-                                            <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest opacity-40">Admin SDK Authorized</span>
+                                            <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest opacity-40">Fully Authorized</span>
                                         </div>
                                         <span className="text-4xl font-black text-foreground tracking-tighter">₣{totalAmount.toLocaleString()}</span>
                                     </div>
