@@ -41,6 +41,7 @@ import { useCart } from '@/context/cart-context';
 import { processPayment } from '@/ai/flows/payment-flow';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import BottomNav from '@/components/bottom-nav';
 
 type UserWallet = {
     balance: number;
@@ -437,7 +438,7 @@ function CheckoutFlow() {
                                         Current: ₣{walletData?.balance?.toLocaleString() || '0.00'}
                                     </p>
                                 </div>
-                                {!hasBalance && <Badge variant="destructive" className="absolute top-8 right-8 text-[8px] font-black uppercase tracking-widest px-2">Insufficent</Badge>}
+                                {!hasBalance && <Badge variant="outline" className="absolute top-8 right-8 text-[8px] font-black uppercase border-destructive text-destructive">Low Funds</Badge>}
                                 <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                             </Label>
 
