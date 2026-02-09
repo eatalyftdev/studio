@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb, getRtdb } from '@/ai/firebase';
@@ -33,7 +32,7 @@ export async function POST(request: NextRequest) {
     }
 
     const txData = transactionDoc.data()!;
-    const { userId, rideId, parcelId, orderId, tripId, seats } = txData;
+    const { userId, rideId, parcelId, orderId, tripId, seats, promoId, vendorId, cart } = txData;
 
     await db.runTransaction(async (t) => {
         t.update(transactionRef, { 
@@ -45,12 +44,29 @@ export async function POST(request: NextRequest) {
             const walletRef = db.collection('wallets').doc(userId);
             const userRef = db.collection('users').doc(userId);
 
-            t.set(walletRef, { 
-                balance: FieldValue.increment(amount),
-                updatedAt: FieldValue.serverTimestamp() 
-            }, { merge: true });
+            // Handle Top-Up (No mission IDs)
+            if (!rideId && !parcelId && !orderId && !tripId) {
+                t.set(walletRef, { 
+                    balance: FieldValue.increment(amount),
+                    updatedAt: FieldValue.serverTimestamp() 
+                }, { merge: true });
 
-            t.set(userRef, { 'wallet.balance': FieldValue.increment(amount) }, { merge: true });
+                t.set(userRef, { 'wallet.balance': FieldValue.increment(amount) }, { merge: true });
+            }
+
+            // Handle Promo Usage
+            if (promoId) {
+                const promoRef = db.collection('promo_codes').doc(promoId);
+                t.update(promoRef, { usedCount: FieldValue.increment(1) });
+
+                const usageRef = db.collection('promo_usage').doc(`${promoId}_${userId}`);
+                t.set(usageRef, {
+                    promoId: promoId,
+                    userId,
+                    usedCount: FieldValue.increment(1),
+                    lastUsedAt: FieldValue.serverTimestamp()
+                }, { merge: true });
+            }
 
             // Activate Mission Specific Nodes
             if (rideId) {
@@ -72,7 +88,25 @@ export async function POST(request: NextRequest) {
             }
 
             if (orderId) {
-                t.update(db.collection('food_orders').doc(orderId), { status: 'pending' });
+                const orderRef = db.collection('food_orders').doc(orderId);
+                t.set(orderRef, {
+                    id: orderId,
+                    userId,
+                    vendorId: vendorId,
+                    totalAmount: amount,
+                    status: 'pending',
+                    orderDate: FieldValue.serverTimestamp(),
+                    items: cart || [],
+                    paymentMethod: 'momo',
+                    paymentStatus: 'paid'
+                });
+                // Broadcast to RTDB
+                await rtdb.ref(`pending_orders/${vendorId}/${orderId}`).set({
+                    id: orderId,
+                    totalAmount: amount,
+                    status: 'pending',
+                    orderDate: Date.now()
+                });
             }
 
             if (tripId && seats) {

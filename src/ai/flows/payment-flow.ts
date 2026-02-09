@@ -29,6 +29,8 @@ export async function processPayment({
       orderId?: string;
       tripId?: string;
       seats?: string[];
+      promoId?: string;
+      discount?: number;
   };
 }) {
   const db = getDb();
@@ -91,6 +93,8 @@ export async function processPayment({
         orderId: metadata.orderId || null,
         tripId: metadata.tripId || null,
         seats: metadata.seats || null,
+        promoId: metadata.promoId || null,
+        discount: metadata.discount || 0,
         metadata: { payer, nonce }
     });
 
@@ -151,28 +155,80 @@ export async function settleMissionWithWallet({
                 serviceType,
                 details: `${serviceType} Settlement`,
                 transactionDate: Timestamp.now(),
-                missionId
+                missionId,
+                promoId: metadata.promoId || null,
+                discount: metadata.discount || 0
             });
 
-            // 3. Activate Mission Node
+            // 3. Handle Promo Usage
+            if (metadata.promoId) {
+                const promoRef = db.collection('promo_codes').doc(metadata.promoId);
+                t.update(promoRef, { usedCount: FieldValue.increment(1) });
+
+                const usageRef = db.collection('promo_usage').doc(`${metadata.promoId}_${userId}`);
+                t.set(usageRef, {
+                    promoId: metadata.promoId,
+                    userId,
+                    usedCount: FieldValue.increment(1),
+                    lastUsedAt: Timestamp.now()
+                }, { merge: true });
+            }
+
+            // 4. Activate Mission Node
             if (serviceType === 'Ride') {
                 const rideRef = db.collection('rides').doc(missionId);
-                t.update(rideRef, { status: 'searching', paymentStatus: 'paid', publicToDrivers: true });
+                t.update(rideRef, { 
+                    status: 'searching', 
+                    paymentStatus: 'paid', 
+                    paymentMethod: 'wallet',
+                    publicToDrivers: true 
+                });
                 // Broadcast to RTDB for immediate driver awareness
                 const rideSnap = await t.get(rideRef);
                 await rtdb.ref(`pending_rides/${missionId}`).set({ ...rideSnap.data(), status: 'searching' });
             } else if (serviceType === 'Parcel') {
                 const parcelRef = db.collection('parcels').doc(missionId);
-                t.update(parcelRef, { status: 'requested', paymentStatus: 'paid', publicToAgents: true });
+                t.update(parcelRef, { 
+                    status: 'requested', 
+                    paymentStatus: 'paid', 
+                    paymentMethod: 'wallet',
+                    publicToAgents: true 
+                });
                 // Broadcast to RTDB for immediate agent awareness
                 const parcelSnap = await t.get(parcelRef);
                 await rtdb.ref(`pending_parcels/${missionId}`).set({ ...parcelSnap.data(), status: 'requested' });
             } else if (serviceType === 'Bus') {
                 const bookingRef = db.collection('bus').doc(missionId);
                 t.update(bookingRef, { status: 'confirmed' });
+                
+                // Update trip occupancy
+                if (metadata.tripId && metadata.seats) {
+                    const tripRef = db.collection('trips').doc(metadata.tripId);
+                    t.update(tripRef, {
+                        occupancy: FieldValue.increment(metadata.seats.length),
+                        bookedSeats: FieldValue.arrayUnion(...metadata.seats)
+                    });
+                }
             } else if (serviceType === 'Food') {
                 const orderRef = db.collection('food_orders').doc(missionId);
-                t.update(orderRef, { status: 'pending' });
+                t.set(orderRef, {
+                    id: missionId,
+                    userId,
+                    vendorId: metadata.vendorId,
+                    totalAmount: amount,
+                    status: 'pending',
+                    orderDate: Timestamp.now(),
+                    items: metadata.cart || [],
+                    paymentMethod: 'wallet',
+                    paymentStatus: 'paid'
+                });
+                // Broadcast to RTDB for immediate vendor awareness
+                await rtdb.ref(`pending_orders/${metadata.vendorId}/${missionId}`).set({
+                    id: missionId,
+                    totalAmount: amount,
+                    status: 'pending',
+                    orderDate: Date.now()
+                });
             }
         });
 

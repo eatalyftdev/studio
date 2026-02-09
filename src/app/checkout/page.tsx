@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -17,13 +16,10 @@ import {
     ShieldCheck, 
     Smartphone, 
     Loader2, 
-    CheckCircle2, 
     ArrowRight, 
     Tag,
     SmartphoneNfc,
     Activity,
-    Info,
-    ChevronRight,
     Star,
     Truck,
     Car,
@@ -133,7 +129,17 @@ function CheckoutFlow() {
   const handleApplyPromo = async () => {
     if (!promoCode || !firestore || !user) return;
     setIsValidatingPromo(true);
-    const normalizedType = serviceType === 'Bus' ? 'Bus' : (serviceType === 'Food' ? 'Food' : 'Rides');
+    
+    // Map serviceType to promo engine expected strings
+    const serviceMap: Record<string, string> = {
+        'Ride': 'Rides',
+        'Food': 'Food',
+        'Parcel': 'Parcels',
+        'Bus': 'Bus'
+    };
+    
+    const normalizedType = serviceMap[serviceType] || 'Rides';
+    
     try {
         const result = await validatePromoCode(firestore, promoCode, user.uid, normalizedType, subtotal);
         if (result.isValid) {
@@ -153,24 +159,36 @@ function CheckoutFlow() {
       if (!user || !firestore) return;
       setIsProcessing(true);
 
+      const missionId = searchParams.get('rideId') || searchParams.get('parcelId') || searchParams.get('tripId') || `FOOD_${Date.now()}`;
+      
+      const metadata = {
+          seats: searchParams.get('seats')?.split(','),
+          tripId: searchParams.get('tripId') || undefined,
+          vendorId: searchParams.get('vendorId') || undefined,
+          cart: serviceType === 'Food' ? cart : null,
+          promoId: appliedPromo?.promo?.id || undefined,
+          discount: discount
+      };
+
       if (paymentMethod === 'wallet') {
           setPaymentStatus('finalizing');
-          const missionId = searchParams.get('rideId') || searchParams.get('parcelId') || searchParams.get('tripId') || 'food_order';
           const result = await settleMissionWithWallet({
               userId: user.uid,
               amount: totalAmount,
               serviceType,
               missionId,
-              metadata: {
-                  seats: searchParams.get('seats')?.split(','),
-                  cart: serviceType === 'Food' ? cart : null
-              }
+              metadata
           });
 
           if (result.success) {
               toast({ title: "Settlement Confirmed" });
               if (serviceType === 'Food') clearCart();
-              router.push('/dashboard');
+              
+              // Success Navigation based on type
+              if (serviceType === 'Bus') router.push(`/bus/success/${missionId}`);
+              else if (serviceType === 'Ride') router.push(`/ride/${missionId}`);
+              else if (serviceType === 'Parcel') router.push(`/parcel/${missionId}`);
+              else router.push('/dashboard');
           } else {
               toast({ variant: 'destructive', title: "Settlement Failed", description: result.error });
               setPaymentStatus('idle');
@@ -186,10 +204,11 @@ function CheckoutFlow() {
               serviceType,
               details: `${serviceType} Mission Settlement`,
               metadata: {
-                  rideId: searchParams.get('rideId') || undefined,
-                  parcelId: searchParams.get('parcelId') || undefined,
-                  tripId: searchParams.get('tripId') || undefined,
-                  seats: searchParams.get('seats')?.split(','),
+                  ...metadata,
+                  rideId: serviceType === 'Ride' ? missionId : undefined,
+                  parcelId: serviceType === 'Parcel' ? missionId : undefined,
+                  orderId: serviceType === 'Food' ? missionId : undefined,
+                  tripId: serviceType === 'Bus' ? (metadata.tripId || missionId) : undefined,
               }
           });
 
@@ -200,7 +219,11 @@ function CheckoutFlow() {
                       toast({ title: "Payment Verified" });
                       if (serviceType === 'Food') clearCart();
                       unsubscribe();
-                      router.push('/dashboard');
+                      
+                      if (serviceType === 'Bus') router.push(`/bus/success/${missionId}`);
+                      else if (serviceType === 'Ride') router.push(`/ride/${missionId}`);
+                      else if (serviceType === 'Parcel') router.push(`/parcel/${missionId}`);
+                      else router.push('/dashboard');
                   } else if (snap.exists() && snap.data().status === 'failed') {
                       setPaymentStatus('idle');
                       setIsProcessing(false);
@@ -208,7 +231,7 @@ function CheckoutFlow() {
                       toast({ variant: 'destructive', title: 'Payment Failed' });
                   }
               }, (err) => {
-                  console.debug("Waiting for node initialization...");
+                  console.debug("FCM: USSD Handshake wait...");
               });
           } else {
               toast({ variant: 'destructive', title: "Gateway Failure", description: result.error });
@@ -377,10 +400,28 @@ function CheckoutFlow() {
                                             <span className="font-black">₣{deliveryFee.toLocaleString()}</span>
                                         </div>
                                     )}
+                                    {platformTax > 0 && (
+                                        <div className="flex justify-between items-center text-sm">
+                                            <div className="flex items-center gap-3">
+                                                <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground"><ShieldCheck size={16}/></div>
+                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Platform Fee ({taxConfig?.rate}%)</span>
+                                            </div>
+                                            <span className="font-black">₣{platformTax.toLocaleString()}</span>
+                                        </div>
+                                    )}
+                                    {discount > 0 && (
+                                        <div className="flex justify-between items-center text-sm text-green-500">
+                                            <div className="flex items-center gap-3">
+                                                <div className="size-8 rounded-xl bg-green-500/10 flex items-center justify-center"><Tag size={16}/></div>
+                                                <span className="text-[10px] font-black uppercase tracking-widest">Voucher Discount</span>
+                                            </div>
+                                            <span className="font-black">-₣{discount.toLocaleString()}</span>
+                                        </div>
+                                    )}
                                     <div className="h-px bg-border/50 border-dashed"></div>
                                     <div className="flex justify-between items-end">
                                         <div className="flex flex-col">
-                                            <span className="text-[10px] font-black uppercase text-primary">Final Settlement</span>
+                                            <span className="text-primary font-black uppercase tracking-[0.2em] text-[10px]">Final Settlement</span>
                                             <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest opacity-40">Admin SDK Authorized</span>
                                         </div>
                                         <span className="text-4xl font-black text-foreground tracking-tighter">₣{totalAmount.toLocaleString()}</span>
