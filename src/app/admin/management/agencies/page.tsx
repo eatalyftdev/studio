@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Building, ShieldCheck, Users, CheckCircle2, Clock, AlertTriangle, Activity, Plus, Globe, Bus, Image as ImageIcon } from 'lucide-react';
+import { MoreHorizontal, Building, ShieldCheck, CheckCircle2, Clock, AlertTriangle, Activity, Plus, Globe, Bus, Image as ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, query, updateDoc, where, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, query, updateDoc, where } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -31,6 +31,7 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Label } from '@/components/ui/label';
+import { createAgencyAction } from '../../admin-actions';
 
 const CAMEROON_CITIES = [
     'Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua', 
@@ -51,16 +52,6 @@ type Agency = {
   fleet: { bus75: number; bus65: number; bus50: number; bus30: number; bus18: number; };
 };
 
-type UserProfile = {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    role: string;
-    managedAgencyId?: string;
-    photoURL?: string;
-};
-
 const agencySchema = z.object({
   agencyName: z.string().min(2, "Agency name required"),
   managerName: z.string().min(3, "Manager name required"),
@@ -69,7 +60,8 @@ const agencySchema = z.object({
   headOffice: z.string().min(5, "Head office address required"),
   logoUrl: z.string().url("Invalid image URL").optional().or(z.literal('')),
   country: z.string().default('Cameroon'),
-  operatingCities: z.array(z.string()).min(1, "Select at least one city"),
+  cities: z.array(z.string()).min(1, "Select at least one city"),
+  password: z.string().min(8, "Security key required (8 chars)"),
   fleet: z.object({
     bus75: z.coerce.number().min(0).default(0),
     bus65: z.coerce.number().min(0).default(0),
@@ -83,7 +75,6 @@ type AgencyFormValue = z.infer<typeof agencySchema>;
 
 function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const { toast } = useToast();
-    const firestore = useFirestore();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     
     const form = useForm<AgencyFormValue>({
@@ -96,80 +87,24 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
             headOffice: '',
             logoUrl: '',
             country: 'Cameroon',
-            operatingCities: [],
+            cities: [],
+            password: '',
             fleet: { bus75: 0, bus65: 0, bus50: 0, bus30: 0, bus18: 0 },
         }
     });
 
     const onSubmit = async (data: AgencyFormValue) => {
-        if (!firestore) return;
         setIsSubmitting(true);
-        
         try {
-            const batch = writeBatch(firestore);
-            
-            // Generate a unique ID for the new agency/manager nodes
-            const newManagerId = doc(collection(firestore, 'users')).id;
-            const [firstName = 'Agency', ...lastNameParts] = data.managerName.split(' ');
-            const lastName = lastNameParts.join(' ') || 'Manager';
-
-            // 1. Initialize Identity Node
-            const userRef = doc(firestore, 'users', newManagerId);
-            batch.set(userRef, {
-                id: newManagerId,
-                uid: newManagerId,
-                firstName,
-                lastName,
-                email: data.email,
-                phoneNumber: data.phoneNumber,
-                role: 'agency_manager',
-                active: true,
-                managedAgencyId: newManagerId,
-                photoURL: data.logoUrl || null,
-                createdAt: serverTimestamp(),
-            });
-
-            // 2. Initialize Agency Hub Node
-            const agencyRef = doc(firestore, 'agencies', newManagerId);
-            batch.set(agencyRef, {
-                id: newManagerId,
-                name: data.agencyName,
-                managerId: newManagerId,
-                email: data.email,
-                phoneNumber: data.phoneNumber,
-                headOffice: data.headOffice,
-                logoUrl: data.logoUrl || null,
-                country: data.country,
-                operatingCities: data.operatingCities || [],
-                fleet: data.fleet || { bus75: 0, bus65: 0, bus50: 0, bus30: 0, bus18: 0 },
-                isVerified: true,
-                status: 'active',
-                createdAt: serverTimestamp(),
-            });
-
-            // 3. Initialize Financial Settlement Node
-            const walletRef = doc(firestore, 'wallets', newManagerId);
-            batch.set(walletRef, {
-                id: newManagerId,
-                uid: newManagerId,
-                role: "agency",
-                balance: 0,
-                points: 0,
-                currency: "XAF",
-                status: "active",
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-            });
-
-            await batch.commit();
-            
-            toast({ 
-                title: "Agency Nodes Active", 
-                description: "The transport hub and manager identity have been initialized via Security Rules." 
-            });
-            onFormSubmit();
+            const result = await createAgencyAction(data);
+            if (result.success) {
+                toast({ title: "Agency Nodes Active", description: "Transport hub and privileged manager identity initialized via Admin SDK." });
+                onFormSubmit();
+            } else {
+                throw new Error(result.error);
+            }
         } catch (error: any) {
-            toast({ variant: 'destructive', title: "Rule Denied", description: error.message });
+            toast({ variant: 'destructive', title: "Deployment Failure", description: error.message });
         } finally {
             setIsSubmitting(false);
         }
@@ -188,7 +123,7 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                     )} />
                     <FormField control={form.control} name="managerName" render={({ field }) => (
                         <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Primary Manager</FormLabel>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Chief Administrator</FormLabel>
                             <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Full Name" {...field} /></FormControl>
                             <FormMessage />
                         </FormItem>
@@ -198,35 +133,44 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <FormField control={form.control} name="email" render={({ field }) => (
                         <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Manager Contact Email</FormLabel>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Digital Terminal (Email)</FormLabel>
                             <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="manager@agency.cm" {...field} /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />
-                    <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                    <FormField control={form.control} name="password" render={({ field }) => (
                         <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Direct Proxy (Mobile)</FormLabel>
-                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="+237..." {...field} /></FormControl>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Master Access Key</FormLabel>
+                            <FormControl><Input type="password" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="••••••••" {...field} /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />
                 </div>
 
-                <FormField control={form.control} name="headOffice" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">HQ Terminal Address</FormLabel>
-                        <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Akwa, Douala" {...field} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )} />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Operational Mobile</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="+237..." {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="headOffice" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">HQ Terminal Node</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Akwa, Douala" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
 
                 <FormField control={form.control} name="logoUrl" render={({ field }) => (
                     <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Visual Brand Asset (Logo URL)</FormLabel>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Brand Asset URL</FormLabel>
                         <FormControl>
                             <div className="relative group">
                                 <ImageIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                                <Input className="h-12 bg-secondary/50 border-none rounded-xl font-mono text-xs pl-10" placeholder="https://images.unsplash.com/..." {...field} />
+                                <Input className="h-12 bg-secondary/50 border-none rounded-xl font-mono text-xs pl-10" placeholder="https://..." {...field} />
                             </div>
                         </FormControl>
                         <FormMessage />
@@ -235,18 +179,18 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
 
                 <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50">
                     <h3 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
-                        <Globe size={14} /> Operational Jurisdictions
+                        <Globe size={14} /> Network Jurisdiction
                     </h3>
                     <ScrollArea className="h-40 pt-2">
                         <div className="grid grid-cols-2 gap-3 pr-4">
                             {CAMEROON_CITIES.map(city => (
                                 <label key={city} className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all">
                                     <Checkbox 
-                                        checked={form.watch('operatingCities').includes(city)}
+                                        checked={form.watch('cities').includes(city)}
                                         onCheckedChange={(checked) => {
-                                            const current = form.getValues('operatingCities');
-                                            if (checked) form.setValue('operatingCities', [...current, city]);
-                                            else form.setValue('operatingCities', current.filter(c => c !== city));
+                                            const current = form.getValues('cities');
+                                            if (checked) form.setValue('cities', [...current, city]);
+                                            else form.setValue('cities', current.filter(c => c !== city));
                                         }}
                                     />
                                     <span className="text-[10px] font-black uppercase tracking-widest truncate">{city}</span>
@@ -258,7 +202,7 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
 
                 <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50">
                     <h3 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
-                        <Bus size={14} /> Asset Composition
+                        <Bus size={14} /> Fleet Configuration
                     </h3>
                     <div className="grid grid-cols-5 gap-4">
                         {['bus75', 'bus65', 'bus50', 'bus30', 'bus18'].map((bus) => (
@@ -273,12 +217,12 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3">
                     <AlertTriangle className="size-4 text-primary shrink-0 mt-0.5" />
                     <p className="text-[9px] font-bold text-muted-foreground leading-relaxed uppercase">
-                        Administrative Note: Firestore nodes will be created instantly. The manager must complete their account via the standard signup corridor.
+                        Admin SDK Protocol: This operation bypasses client rules to atomically create both database nodes and authentication credentials.
                     </p>
                 </div>
 
                 <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
-                    {isSubmitting ? 'Synchronizing Cluster...' : 'Deploy Agency Node'}
+                    {isSubmitting ? 'Syncing Network...' : 'Initialize Agency'}
                 </Button>
             </form>
         </Form>
@@ -292,7 +236,7 @@ const StaffCluster = ({ agencyId }: { agencyId: string }) => {
         return query(collection(firestore, 'users'), where('managedAgencyId', '==', agencyId));
     }, [firestore, agencyId]);
 
-    const { data: staff, isLoading } = useCollection<UserProfile>(staffQuery);
+    const { data: staff, isLoading } = useCollection<any>(staffQuery);
 
     if (isLoading) return <div className="h-6 w-20 bg-muted animate-pulse rounded-full"></div>;
 
@@ -317,7 +261,7 @@ const StaffCluster = ({ agencyId }: { agencyId: string }) => {
                         </TooltipTrigger>
                         <TooltipContent>
                             <p className="text-[10px] font-bold uppercase tracking-widest">{member.firstName} {member.lastName}</p>
-                            <p className="text-[8px] opacity-60 uppercase">{member.role.replace('_', ' ')}</p>
+                            <p className="text-[8px] opacity-60 uppercase">{member.role?.replace('_', ' ')}</p>
                         </TooltipContent>
                     </Tooltip>
                 ))}
@@ -359,10 +303,7 @@ export default function AgenciesManagementPage() {
         try {
             const agencyRef = doc(firestore, 'agencies', agencyId);
             await updateDoc(agencyRef, { status });
-            toast({ 
-                title: "Lifecycle Synchronized", 
-                description: `Agency status has been set to ${status.toUpperCase()}.` 
-            });
+            toast({ title: "Lifecycle Synchronized", description: `Agency status has been set to ${status.toUpperCase()}.` });
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Transition Failed", description: error.message });
         }
@@ -515,7 +456,7 @@ export default function AgenciesManagementPage() {
                         <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
                             <Plus className="text-primary size-6 animate-pulse" /> Agency Onboarding
                         </DialogTitle>
-                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Initialize a new transport node in the national fleet.</DialogDescription>
+                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Deploy a new transport node using the privileged Admin SDK.</DialogDescription>
                     </DialogHeader>
                     <div className="p-8">
                         <AddAgencyForm onFormSubmit={() => setIsCreateOpen(false)} />
