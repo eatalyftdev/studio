@@ -137,6 +137,7 @@ function FoodPageContent() {
     let result = vendors.filter(r => r.id !== '_init');
 
     // 1. Attach Distance Data & Proximity Filter (20km)
+    // Ensures compatibility with existing vendors as they get updated with location nodes
     if (location) {
       result = result.map(r => {
         if (r.location?.latitude && r.location?.longitude) {
@@ -147,10 +148,9 @@ function FoodPageContent() {
       }).filter(r => r.distance !== Infinity && r.distance <= 20);
     }
 
-    // 2. Search Filter (Vendor Name, Slogan, or matched Menu Items)
+    // 2. Multi-Node Search Filter (Vendor Name, Slogan, or matched Menu Items)
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      // Find vendors where the name matches or they have a trending item that matches
       const matchedVendorIdsFromItems = new Set(
           trendingItems?.filter(item => 
             item.name.toLowerCase().includes(q) || 
@@ -166,7 +166,7 @@ function FoodPageContent() {
       );
     }
 
-    // 3. Category / Taxonomy Logic
+    // 3. Taxonomy Logic
     if (activeCategory !== 'All') {
         if (activeCategory === 'Trending') {
             result = result.sort((a, b) => (b.rating || 0) - (a.rating || 0));
@@ -175,13 +175,11 @@ function FoodPageContent() {
         } else if (activeCategory === 'Offers') {
             result = result.filter(r => !!r.discount);
         } else {
-            // General taxonomy match (e.g. Burgers)
             result = result.filter(r => 
                 r.cuisine?.some(c => c.toLowerCase().includes(activeCategory.toLowerCase()))
             );
         }
     } else {
-        // Default sort by distance
         result = result.sort((a, b) => (a.distance || Infinity) - (b.distance || Infinity));
     }
 
@@ -203,7 +201,6 @@ function FoodPageContent() {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground font-display antialiased selection:bg-primary selection:text-white animate-in fade-in duration-1000 pb-32">
       
-      {/* Premium Sticky Header */}
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50">
         <div className="max-w-7xl mx-auto px-6 py-4 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center justify-between w-full md:w-auto gap-6">
@@ -212,7 +209,7 @@ function FoodPageContent() {
                     <ArrowLeft size={20} />
                 </Button>
                 <div className="flex flex-col">
-                    <span className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Culinary Node</span>
+                    <span className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Culinary Hub</span>
                     <div className="flex items-center gap-2 group cursor-pointer">
                         <MapPin size={12} className="text-primary" />
                         <h2 className="text-sm font-black uppercase tracking-tighter truncate max-w-[150px] md:max-w-[300px]">
@@ -271,11 +268,10 @@ function FoodPageContent() {
 
       <main className="max-w-7xl mx-auto w-full px-6 py-10 space-y-16">
         
-        {/* Category Protocol */}
         <section className="space-y-6">
             <div className="flex items-center justify-between px-1">
                 <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em]">Service Taxonomy</h3>
-                <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary">Live Taxonomy</Badge>
+                <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary">High Fidelity Filter</Badge>
             </div>
             <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
                 {categories.map((cat) => (
@@ -295,7 +291,6 @@ function FoodPageContent() {
             </div>
         </section>
 
-        {/* Global Cravings (Featured Assets) */}
         {filteredItems.length > 0 && (
             <section className="space-y-8">
                 <div className="flex items-center justify-between px-1">
@@ -303,7 +298,7 @@ function FoodPageContent() {
                         <h3 className="text-3xl font-black uppercase tracking-tighter">
                             {searchQuery ? 'Matched Cravings' : 'Global Cravings'}
                         </h3>
-                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">High-fidelity culinary assets</p>
+                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Curated high-fidelity assets</p>
                     </div>
                     <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-inner">
                         <Sparkles className="animate-pulse size-6" />
@@ -343,18 +338,17 @@ function FoodPageContent() {
             </section>
         )}
 
-        {/* Trending Kitchens (Vendor Cluster) */}
         <section className="space-y-8">
             <div className="flex items-center justify-between px-1">
                 <div className="flex flex-col gap-1">
                     <h3 className="text-3xl font-black uppercase tracking-tighter leading-none">
-                        {searchQuery ? 'Matched Kitchens' : 'Kitchen Nodes'}
+                        {searchQuery ? 'Matched Hubs' : 'Kitchen Clusters'}
                     </h3>
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Verified culinary partners within 20km</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Verified partners within 20km proximity</p>
                 </div>
                 {activeCategory !== 'All' && (
                     <Button variant="ghost" onClick={() => setActiveCategory('All')} className="text-[8px] font-black text-muted-foreground uppercase tracking-widest hover:text-primary">
-                        Clear Node Filter
+                        Reset Node Cluster
                     </Button>
                 )}
             </div>
@@ -410,7 +404,7 @@ function FoodPageContent() {
                                                 <MapPin size={16} />
                                             </div>
                                             <span className="text-[10px] font-black uppercase tracking-widest truncate max-w-[150px]">
-                                                {restaurant.distance ? `${restaurant.distance.toFixed(1)} km` : restaurant.address?.split(',')[0]}
+                                                {restaurant.distance ? `${restaurant.distance.toFixed(1)} km` : 'Local Node'}
                                             </span>
                                         </div>
                                         <div className="size-10 rounded-2xl bg-secondary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
@@ -425,9 +419,9 @@ function FoodPageContent() {
                 }) : (
                     <div className="col-span-full py-32 text-center flex flex-col items-center justify-center py-32 border-2 border-dashed border-border/50 rounded-[3.5rem] bg-secondary/10 opacity-40 grayscale">
                         <Utensils size={64} className="text-muted-foreground mb-6" />
-                        <h3 className="text-2xl font-black uppercase tracking-tighter text-foreground">No Local Kitchens</h3>
+                        <h3 className="text-2xl font-black uppercase tracking-tighter text-foreground">No Local Nodes</h3>
                         <p className="mt-2 text-xs font-bold text-muted-foreground uppercase tracking-widest max-w-xs text-center leading-relaxed px-8">
-                            No culinary partners found within 20km of your current node. Adjust your terminal search or category filter.
+                            No verified culinary hubs found within your 20km proximity. Adjust your terminal search or move closer to an urban cluster.
                         </p>
                     </div>
                 )}
