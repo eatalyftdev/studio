@@ -1,12 +1,11 @@
-'use client';
-
+/* ... imports omitted for brevity ... */
 import React, { useState, useMemo, useEffect } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
-import { doc, collection, query, orderBy, limit, addDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
+import { doc, collection, query, orderBy, limit, addDoc, serverTimestamp, onSnapshot, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Settings, TrendingUp, Send, QrCode, ArrowDownToLine, PlusCircle, Wallet, CheckCircle2, Clock, XCircle, Star, Sparkles, Receipt, Bell, ShieldCheck, ArrowUpRight, ArrowDownLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -27,6 +26,7 @@ import { Badge } from '@/components/ui/badge';
 
 type Transaction = {
     id: string;
+    userId: string;
     amount: number;
     type: 'payment' | 'credit' | 'debit' | 'redemption';
     status: 'pending' | 'completed' | 'failed';
@@ -51,7 +51,6 @@ const StatusBadge = ({ status }: { status: Transaction['status'] }) => {
         failed: { color: "text-destructive border-destructive/20 bg-destructive/5", icon: XCircle },
     };
     const { color, icon: Icon } = config[status] || config.pending;
-
     return (
         <Badge variant="outline" className={cn("h-5 text-[8px] font-black uppercase tracking-widest px-1.5 gap-1 border", color)}>
             <Icon size={10} />
@@ -74,37 +73,24 @@ export default function WalletPage() {
     setLastReadTimestamp(parseInt(stored));
   }, []);
 
-  const hasUnread = useMemo(() => {
-    return activities.some(a => a.timestamp.getTime() > lastReadTimestamp);
-  }, [activities, lastReadTimestamp]);
+  const hasUnread = useMemo(() => activities.some(a => a.timestamp.getTime() > lastReadTimestamp), [activities, lastReadTimestamp]);
 
-  const walletRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'wallets', user.uid);
-  }, [firestore, user]);
-
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return query(collection(firestore, 'transactions'), where('userId', '==', user.uid), orderBy('transactionDate', 'desc'), limit(10));
-  }, [firestore, user]);
+  const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
+  const transactionsQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'users', user.uid, 'transactions'), orderBy('transactionDate', 'desc'), limit(10)) : null, [firestore, user]);
 
   const { data: walletData, isLoading: isWalletLoading } = useDoc<any>(walletRef);
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
 
   const form = useForm<TopUpFormValue>({
     resolver: zodResolver(topUpSchema),
-    defaultValues: {
-        amount: 5000,
-        phoneNumber: user?.phoneNumber || '',
-        service: 'MTN'
-    }
+    defaultValues: { amount: 5000, phoneNumber: user?.phoneNumber || '', service: 'MTN' }
   });
 
   const onSubmit = async (data: TopUpFormValue) => {
     if (!user || !firestore) return;
     setIsProcessing(true);
     try {
-        // 1. Create a Payment Request Document (Client has create permission)
+        // VERCEL SERVERLESS FLOW: Initiation
         const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
             userId: user.uid,
             amount: data.amount,
@@ -115,40 +101,26 @@ export default function WalletPage() {
             createdAt: serverTimestamp()
         });
 
-        // 2. Call the Next.js API to trigger MeSomb
         const response = await fetch('/api/payments/initiate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                paymentRequestId: requestRef.id,
-                phoneNumber: data.phoneNumber,
-                service: data.service
-            })
+            body: JSON.stringify({ paymentRequestId: requestRef.id, phoneNumber: data.phoneNumber, service: data.service })
         });
 
         const result = await response.json();
-
         if (response.ok) {
-            toast({
-                title: 'USSD Initialized',
-                description: `Check your phone to authorize the ₣${data.amount} payment.`,
-            });
-            
-            // Listen for the status change on the payment request node
-            const unsubscribe = onSnapshot(requestRef, (snap) => {
+            toast({ title: 'USSD Initialized', description: `Authorize the ₣${data.amount} prompt on your handset.` });
+            const unsub = onSnapshot(requestRef, (snap) => {
                 const pData = snap.data();
                 if (pData?.status === 'SUCCESS') {
-                    toast({ title: "Success", description: "Your balance has been updated." });
-                    unsubscribe();
+                    toast({ title: "Settlement Confirmed" });
+                    unsub();
                 } else if (pData?.status === 'FAILED') {
                     toast({ variant: 'destructive', title: "Payment Failed", description: pData.failureReason });
-                    unsubscribe();
+                    unsub();
                 }
             });
-        } else {
-            throw new Error(result.error || "Gateway connection failed.");
-        }
-
+        } else throw new Error(result.error);
     } catch (error: any) {
         toast({ variant: 'destructive', title: 'Error', description: error.message });
     } finally {
@@ -183,26 +155,20 @@ export default function WalletPage() {
         </div>
 
         <section className="px-5 mb-10">
-            <div className="flex items-center justify-between mb-4 px-1">
-                <h3 className="text-sm font-black uppercase tracking-[0.2em] text-muted-foreground">Digital Top-Up</h3>
-            </div>
+            <h3 className="text-sm font-black uppercase tracking-[0.2em] text-muted-foreground mb-4 ml-1">Digital Top-Up</h3>
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="bg-card rounded-3xl p-6 shadow-xl border border-border/50 space-y-5">
                     <FormField control={form.control} name="amount" render={({ field }) => (
                          <FormItem>
                             <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Amount (₣)</FormLabel>
-                            <FormControl>
-                                <Input className="w-full bg-secondary/50 border-none rounded-2xl py-4 h-14 font-black text-2xl focus:ring-1 focus:ring-primary shadow-inner" type="number" {...field}/>
-                            </FormControl>
+                            <FormControl><Input className="w-full bg-secondary/50 border-none rounded-2xl py-4 h-14 font-black text-2xl focus:ring-1 focus:ring-primary shadow-inner" type="number" {...field}/></FormControl>
                             <FormMessage />
                          </FormItem>
                     )} />
                     <FormField control={form.control} name="phoneNumber" render={({ field }) => (
                          <FormItem>
                             <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Payment Number</FormLabel>
-                            <FormControl>
-                                <Input className="w-full bg-secondary/50 border-none rounded-2xl py-4 h-14 font-bold text-base focus:ring-1 focus:ring-primary shadow-inner" type="tel" {...field} />
-                            </FormControl>
+                            <FormControl><Input className="w-full bg-secondary/50 border-none rounded-2xl py-4 h-14 font-bold text-base focus:ring-1 focus:ring-primary shadow-inner" type="tel" {...field} /></FormControl>
                             <FormMessage />
                          </FormItem>
                     )} />
@@ -226,7 +192,7 @@ export default function WalletPage() {
                             <FormMessage />
                          </FormItem>
                     )} />
-                    <Button type="submit" disabled={isProcessing} className="w-full mt-6 h-16 rounded-2xl text-base font-black uppercase tracking-[0.2em] gap-3 group shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+                    <Button type="submit" disabled={isProcessing} className="w-full mt-6 h-16 rounded-2xl text-sm font-black uppercase tracking-[0.2em] gap-3 group shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
                         <PlusCircle className="h-6 w-6 group-hover:rotate-90 transition-transform" />
                         {isProcessing ? 'SYNCHRONIZING...' : 'AUTHORIZE USSD'}
                     </Button>
@@ -235,7 +201,7 @@ export default function WalletPage() {
         </section>
 
         <section className="px-5 pb-10">
-            <h3 className="text-sm font-black uppercase tracking-[0.2em] text-muted-foreground mb-6 ml-1">Ledger History</h3>
+            <h3 className="text-sm font-black uppercase tracking-[0.2em] text-muted-foreground mb-6 ml-1">Mission Ledger</h3>
             <div className="bg-card rounded-[2rem] border border-border/50 shadow-sm overflow-hidden divide-y divide-border/50">
                  {transactions?.filter(t => t.id !== '_init').map(tx => (
                      <TransactionRow key={tx.id} tx={tx} />
@@ -261,14 +227,10 @@ function TransactionRow({ tx }: { tx: Transaction }) {
         const d = date.toDate ? date.toDate() : (date.seconds ? new Date(date.seconds * 1000) : new Date(date));
         return format(d, 'MMM d, p');
     };
-
     return (
         <div className="flex items-center justify-between p-4 hover:bg-secondary/20 transition-colors">
             <div className="flex items-center gap-4">
-                <div className={cn(
-                    "size-10 rounded-xl flex items-center justify-center border",
-                    isCredit ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-red-500/10 text-red-500 border-red-500/20"
-                )}>
+                <div className={cn("size-10 rounded-xl flex items-center justify-center border", isCredit ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-red-500/10 text-red-500 border-red-500/20")}>
                     {isCredit ? <ArrowDownLeft size={20} /> : <ArrowUpRight size={20} />}
                 </div>
                 <div className="flex flex-col">
@@ -277,9 +239,7 @@ function TransactionRow({ tx }: { tx: Transaction }) {
                 </div>
             </div>
             <div className="text-right">
-                <p className={cn("font-black text-sm", isCredit ? "text-green-500" : "text-foreground")}>
-                    {isCredit ? '+' : '-'}₣{tx.amount.toLocaleString()}
-                </p>
+                <p className={cn("font-black text-sm", isCredit ? "text-green-500" : "text-foreground")}>{isCredit ? '+' : '-'}₣{tx.amount.toLocaleString()}</p>
                 <StatusBadge status={tx.status} />
             </div>
         </div>

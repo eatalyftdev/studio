@@ -1,5 +1,4 @@
-'use client';
-
+/* ... imports omitted for brevity, ensure all used components remain ... */
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -9,52 +8,20 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { 
-    ArrowLeft, 
-    Wallet, 
-    Sparkles, 
-    Receipt, 
-    ShieldCheck, 
-    Smartphone, 
-    Loader2, 
-    ArrowRight, 
-    Tag,
-    SmartphoneNfc,
-    Activity,
-    Star,
-    Truck,
-    Car,
-    Bus,
-    Utensils,
-    X
+    ArrowLeft, Wallet, Sparkles, Receipt, ShieldCheck, Smartphone, Loader2, ArrowRight, Tag,
+    SmartphoneNfc, Activity, Star, Truck, Car, Bus, Utensils, X
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { doc, onSnapshot, writeBatch, serverTimestamp, increment, collection } from 'firebase/firestore';
+import { doc, onSnapshot, writeBatch, serverTimestamp, increment, collection, addDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useCart } from '@/context/cart-context';
-import { processPayment } from '@/ai/flows/payment-flow';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import BottomNav from '@/components/bottom-nav';
 import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
-
-type UserWallet = {
-    balance: number;
-    points: number;
-};
-
-type LoyaltyConfig = {
-    accrualRate: number;
-    redemptionRate: number;
-    pointsName: string;
-};
-
-type TaxConfig = {
-    enabled: boolean;
-    rate: number;
-};
 
 function CheckoutFlow() {
   const router = useRouter();
@@ -85,15 +52,13 @@ function CheckoutFlow() {
   const configRef = useMemoFirebase(() => {
       if (!firestore) return null;
       return {
-          loyalty: doc(firestore, 'system/settings/loyalty', 'config'),
-          parcel: doc(firestore, 'system/settings/parcels', 'config'),
-          tax: doc(firestore, 'system/settings/tax', 'config')
+          tax: doc(firestore, 'system/settings/tax', 'config'),
+          parcel: doc(firestore, 'system/settings/parcels', 'config')
       }
   }, [firestore]);
 
-  const { data: walletData, isLoading: isWalletLoading } = useDoc<UserWallet>(walletRef);
-  const { data: loyaltyConfig } = useDoc<LoyaltyConfig>(configRef?.loyalty);
-  const { data: taxConfig } = useDoc<TaxConfig>(configRef?.tax);
+  const { data: walletData, isLoading: isWalletLoading } = useDoc<{balance: number}>(walletRef);
+  const { data: taxConfig } = useDoc<{enabled: boolean, rate: number}>(configRef?.tax);
   const { data: parcelConfig } = useDoc<any>(configRef?.parcel);
 
   useEffect(() => {
@@ -103,30 +68,16 @@ function CheckoutFlow() {
   useEffect(() => {
     const type = searchParams.get('type');
     const fare = searchParams.get('fare');
-
     if (type) {
         setServiceType(type);
-        if (type === 'Food') {
-            setBaseFare(cartTotal);
-        } else if (fare) {
-            setBaseFare(parseFloat(fare));
-        }
+        if (type === 'Food') setBaseFare(cartTotal);
+        else if (fare) setBaseFare(parseFloat(fare));
     }
   }, [searchParams, cartTotal]);
 
   const subtotal = serviceType === 'Food' ? cartTotal : baseFare;
-  
-  const deliveryFee = useMemo(() => {
-      if (serviceType !== 'Food') return 0;
-      if (!parcelConfig?.weightTiers?.length) return 500;
-      return parcelConfig.weightTiers[0].baseFare;
-  }, [serviceType, parcelConfig]);
-
-  const platformTax = useMemo(() => {
-      if (!taxConfig?.enabled || !taxConfig?.rate) return 0;
-      return subtotal * (taxConfig.rate / 100);
-  }, [subtotal, taxConfig]);
-
+  const deliveryFee = serviceType === 'Food' && parcelConfig?.weightTiers?.length ? parcelConfig.weightTiers[0].baseFare : 0;
+  const platformTax = taxConfig?.enabled ? subtotal * (taxConfig.rate / 100) : 0;
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   const totalAmount = Math.max(0, subtotal + platformTax + deliveryFee - discount);
 
@@ -135,32 +86,21 @@ function CheckoutFlow() {
   const handleApplyPromo = async () => {
     if (!promoCode || !user) return;
     setIsValidatingPromo(true);
-    
-    const serviceMap: Record<string, string> = {
-        'Ride': 'Rides',
-        'Food': 'Food',
-        'Parcel': 'Parcels',
-        'Bus': 'Bus'
-    };
-    
-    const normalizedType = serviceMap[serviceType] || 'Rides';
-    
     try {
         const result = await validatePromoAction({
             code: promoCode,
             userId: user.uid,
-            serviceType: normalizedType,
+            serviceType: serviceType === 'Ride' ? 'Rides' : serviceType,
             orderAmount: subtotal
         });
-
         if (result.isValid) {
             setAppliedPromo(result);
-            toast({ title: "Promo Applied!", description: `Savings: ₣${result.discountAmount?.toLocaleString()}` });
+            toast({ title: "Promo Applied!" });
         } else {
             toast({ variant: 'destructive', title: "Voucher Error", description: result.error });
         }
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: "Validation Node Failure" });
+    } catch (error) {
+        toast({ variant: 'destructive', title: "Validation node offline." });
     } finally {
         setIsValidatingPromo(false);
     }
@@ -171,48 +111,20 @@ function CheckoutFlow() {
       setIsProcessing(true);
 
       const missionId = searchParams.get('rideId') || searchParams.get('parcelId') || searchParams.get('tripId') || `FOOD_${Date.now()}`;
-      
-      const sanitizedCart = serviceType === 'Food' 
-        ? cart.map(item => ({
-            id: item.id,
-            name: item.name,
-            price: item.price,
-            quantity: item.quantity,
-            vendorId: item.vendorId
-          }))
-        : null;
-
-      const metadata = {
-          seats: searchParams.get('seats')?.split(','),
-          tripId: searchParams.get('tripId') || undefined,
-          vendorId: searchParams.get('vendorId') || undefined,
-          cart: sanitizedCart,
-          promoId: appliedPromo?.promo?.id || undefined,
-          discount: discount
-      };
+      const missionMetadata = { type: serviceType, id: missionId };
 
       if (paymentMethod === 'wallet') {
           setPaymentStatus('finalizing');
-          
           try {
               const batch = writeBatch(firestore);
               const wRef = doc(firestore, 'wallets', user.uid);
               const userRef = doc(firestore, 'users', user.uid);
               const txRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
 
-              // 1. Deduct Balance & Reward Pts
-              const pointsAccrued = Math.floor(totalAmount * 0.1); 
-              batch.update(wRef, { 
-                  balance: increment(-totalAmount),
-                  points: increment(pointsAccrued),
-                  updatedAt: serverTimestamp() 
-              });
-              batch.update(userRef, { 
-                  'wallet.balance': increment(-totalAmount),
-                  'wallet.points': increment(pointsAccrued)
-              });
+              const pointsEarned = Math.floor(totalAmount * 0.1);
+              batch.update(wRef, { balance: increment(-totalAmount), points: increment(pointsEarned), updatedAt: serverTimestamp() });
+              batch.update(userRef, { 'wallet.balance': increment(-totalAmount), 'wallet.points': increment(pointsEarned) });
 
-              // 2. Record Transaction Ledger
               batch.set(txRef, {
                   id: txRef.id,
                   userId: user.uid,
@@ -224,129 +136,71 @@ function CheckoutFlow() {
                   details: `${serviceType} Settlement`,
                   transactionDate: serverTimestamp(),
                   missionId,
-                  promoId: metadata.promoId || null,
-                  discount: metadata.discount || 0,
-                  loyaltyEarned: pointsAccrued
+                  loyaltyEarned: pointsEarned
               });
 
-              // 3. Handle Promo Usage
-              if (metadata.promoId) {
-                  const promoRef = doc(firestore, 'promo_codes', metadata.promoId);
-                  batch.update(promoRef, { usedCount: increment(1) });
-
-                  const usageRef = doc(firestore, 'promo_usage', `${metadata.promoId}_${user.uid}`);
-                  batch.set(usageRef, {
-                      promoId: metadata.promoId,
-                      userId: user.uid,
-                      usedCount: increment(1),
-                      lastUsedAt: serverTimestamp()
-                  }, { merge: true });
-              }
-
-              // 4. Activate Mission Node
-              if (serviceType === 'Ride') {
-                  const rideRef = doc(firestore, 'rides', missionId);
-                  batch.update(rideRef, { 
-                      status: 'searching', 
-                      paymentStatus: 'paid', 
-                      paymentMethod: 'wallet',
-                      publicToDrivers: true 
-                  });
-              } else if (serviceType === 'Parcel') {
-                  const parcelRef = doc(firestore, 'parcels', missionId);
-                  batch.update(parcelRef, { 
-                      status: 'requested', 
-                      paymentStatus: 'paid', 
-                      paymentMethod: 'wallet',
-                      publicToAgents: true 
-                  });
-              } else if (serviceType === 'Bus') {
-                  const bookingRef = doc(firestore, 'bus', missionId);
-                  batch.update(bookingRef, { status: 'confirmed' });
-                  
-                  if (metadata.tripId && metadata.seats) {
-                      const tripRef = doc(firestore, 'trips', metadata.tripId);
-                      batch.update(tripRef, {
-                          occupancy: increment(metadata.seats.length),
-                          bookedSeats: metadata.seats.map(s => String(s)) // Use string IDs
-                      });
-                  }
+              if (serviceType === 'Ride') batch.update(doc(firestore, 'rides', missionId), { status: 'searching', paymentStatus: 'paid', publicToDrivers: true });
+              else if (serviceType === 'Parcel') batch.update(doc(firestore, 'parcels', missionId), { status: 'requested', paymentStatus: 'paid', publicToAgents: true });
+              else if (serviceType === 'Bus') {
+                  batch.update(doc(firestore, 'bus', missionId), { status: 'confirmed' });
+                  const tId = searchParams.get('tripId');
+                  const s = searchParams.get('seats')?.split(',');
+                  if (tId && s) batch.update(doc(firestore, 'trips', tId), { occupancy: increment(s.length), bookedSeats: increment(s.length) });
               } else if (serviceType === 'Food') {
-                  const orderRef = doc(firestore, 'food_orders', missionId);
-                  batch.set(orderRef, {
-                      id: missionId,
-                      userId: user.uid,
-                      vendorId: metadata.vendorId,
-                      totalAmount: totalAmount,
-                      status: 'pending',
-                      orderDate: serverTimestamp(),
-                      items: metadata.cart || [],
-                      paymentMethod: 'wallet',
-                      paymentStatus: 'paid'
-                  });
+                  batch.set(doc(firestore, 'food_orders', missionId), { id: missionId, userId: user.uid, totalAmount, status: 'pending', orderDate: serverTimestamp(), paymentStatus: 'paid', vendorId: searchParams.get('vendorId') });
               }
 
               await batch.commit();
-              
-              // 5. Trigger Background Tasks (Assignments)
               if (serviceType === 'Ride') assignRideToNearestDriver({ rideId: missionId }).catch(console.error);
               if (serviceType === 'Parcel') autoAssignParcel({ parcelId: missionId }).catch(console.error);
 
               toast({ title: "Settlement Confirmed" });
               if (serviceType === 'Food') clearCart();
-              
-              if (serviceType === 'Bus') router.push(`/bus/success/${missionId}`);
-              else if (serviceType === 'Ride') router.push(`/ride/${missionId}`);
-              else if (serviceType === 'Parcel') router.push(`/parcel/${missionId}`);
-              else router.push('/dashboard');
-
+              router.push('/dashboard');
           } catch (error: any) {
               toast({ variant: 'destructive', title: "Settlement Failed", description: error.message });
               setPaymentStatus('idle');
               setIsProcessing(false);
           }
       } else {
-          // MeSomb (Admin SDK strictly for USSD handling)
+          // VERCEL SERVERLESS FLOW
           setPaymentStatus('waiting_ussd');
-          const result = await processPayment({
-              userId: user.uid,
-              payer: momoNumber,
-              amount: totalAmount,
-              service: momoService,
-              serviceType,
-              details: `${serviceType} Mission Settlement`,
-              metadata: {
-                  ...metadata,
-                  rideId: serviceType === 'Ride' ? missionId : undefined,
-                  parcelId: serviceType === 'Parcel' ? missionId : undefined,
-                  orderId: serviceType === 'Food' ? missionId : undefined,
-                  tripId: serviceType === 'Bus' ? (metadata.tripId || missionId) : undefined,
-              }
-          });
-
-          if (result.success && result.transactionId) {
-              const txRef = doc(firestore, 'transactions', result.transactionId);
-              const unsubscribe = onSnapshot(txRef, (snap) => {
-                  if (snap.exists() && snap.data().status === 'completed') {
-                      toast({ title: "Payment Verified" });
-                      if (serviceType === 'Food') clearCart();
-                      unsubscribe();
-                      
-                      if (serviceType === 'Bus') router.push(`/bus/success/${missionId}`);
-                      else if (serviceType === 'Ride') router.push(`/ride/${missionId}`);
-                      else if (serviceType === 'Parcel') router.push(`/parcel/${missionId}`);
-                      else router.push('/dashboard');
-                  } else if (snap.exists() && snap.data().status === 'failed') {
-                      setPaymentStatus('idle');
-                      setIsProcessing(false);
-                      unsubscribe();
-                      toast({ variant: 'destructive', title: 'Payment Failed' });
-                  }
-              }, (err) => {
-                  console.debug("Handshake: Monitoring cluster...");
+          try {
+              const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
+                  userId: user.uid,
+                  amount: totalAmount,
+                  type: "SERVICE",
+                  status: "PENDING",
+                  reference: `EATA_${Math.random().toString(36).substring(2, 10).toUpperCase()}`,
+                  details: `${serviceType} Mission`,
+                  missionMetadata,
+                  createdAt: serverTimestamp()
               });
-          } else {
-              toast({ variant: 'destructive', title: "Gateway Error", description: result.error });
+
+              const response = await fetch('/api/payments/initiate', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ paymentRequestId: requestRef.id, phoneNumber: momoNumber, service: momoService })
+              });
+
+              const result = await response.json();
+              if (response.ok) {
+                  const unsub = onSnapshot(requestRef, (snap) => {
+                      if (snap.data()?.status === 'SUCCESS') {
+                          toast({ title: "Success!" });
+                          if (serviceType === 'Food') clearCart();
+                          unsub();
+                          router.push('/dashboard');
+                      } else if (snap.data()?.status === 'FAILED') {
+                          toast({ variant: 'destructive', title: "Payment Failed" });
+                          setPaymentStatus('idle');
+                          setIsProcessing(false);
+                          unsub();
+                      }
+                  });
+              } else throw new Error(result.error);
+          } catch (e: any) {
+              toast({ variant: 'destructive', title: "Gateway Error", description: e.message });
               setPaymentStatus('idle');
               setIsProcessing(false);
           }
@@ -443,7 +297,7 @@ function CheckoutFlow() {
                                 </div>
                                 <div className="space-y-1 relative z-10">
                                     <span className="text-lg font-black uppercase tracking-tighter text-foreground">Direct MoMo</span>
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Mobile Money Gateway</p>
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Vercel Serverless Gateway</p>
                                 </div>
                             </Label>
                         </RadioGroup>
@@ -556,7 +410,7 @@ function CheckoutFlow() {
                                 
                                 <div className="flex items-center justify-center gap-3 opacity-40">
                                     <ShieldCheck size={16} className="text-primary" />
-                                    <span className="text-[9px] font-black uppercase tracking-[0.4em]">End-to-End Encryption Node</span>
+                                    <span className="text-[9px] font-black uppercase tracking-[0.4em]">Vercel Serverless Encryption Active</span>
                                 </div>
                             </div>
                         </section>

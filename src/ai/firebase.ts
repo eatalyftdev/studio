@@ -1,6 +1,6 @@
 /**
- * @fileOverview A centralized utility for initializing and accessing the Firebase Admin SDK.
- * Hardened for production with strict environment variable priority.
+ * @fileOverview Hardened Firebase Admin SDK initialization node.
+ * Bypasses Firestore Security Rules for server-side financial operations.
  */
 
 import * as admin from 'firebase-admin';
@@ -10,7 +10,7 @@ function initializeAdmin(): admin.app.App {
     return admin.apps[0]!;
   }
 
-  // 1. Production Priority: Individual Environment Variables
+  // Production Priority: Individual Environment Variables (Vercel/Render)
   const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
   const privateKey = process.env.FIREBASE_PRIVATE_KEY;
@@ -30,8 +30,8 @@ function initializeAdmin(): admin.app.App {
     }
   }
 
-  // 2. Secondary: JSON string handling
-  const saEnv = process.env.FIREBASE_SERVICE_ACCOUNT || process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+  // Fallback: Standard Service Account JSON
+  const saEnv = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (saEnv) {
     try {
       const sa = JSON.parse(saEnv);
@@ -47,24 +47,12 @@ function initializeAdmin(): admin.app.App {
     }
   }
 
-  // 3. TERTIARY: Development Fallback (Studio Local Manifest)
+  // Development Fallback: ADC
   try {
-    const sa = require('@/locales/studio-5970129460-290fb-firebase-adminsdk-fbsvc-39faa7e215.json');
-    if (sa.private_key) {
-        sa.private_key = sa.private_key.replace(/\\n/g, '\n');
-    }
-    return admin.initializeApp({
-      credential: admin.credential.cert(sa),
-      databaseURL: `https://${sa.project_id}-default-rtdb.firebaseio.com`
-    });
-  } catch (err) {
-    // 4. FINAL FALLBACK: Application Default Credentials (ADC)
-    try {
-        return admin.initializeApp();
-    } catch (finalError) {
-        if (admin.apps.length > 0) return admin.apps[0]!;
-        throw finalError;
-    }
+    return admin.initializeApp();
+  } catch (finalError) {
+    if (admin.apps.length > 0) return admin.apps[0]!;
+    throw finalError;
   }
 }
 

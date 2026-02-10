@@ -52,7 +52,11 @@ service cloud.firestore {
     match /travel_deals/{dealId} { allow read: if true; }
     match /partners/{partnerId} { allow read: if true; }
     match /faqs/{faqId} { allow read: if true; }
-    match /promo_codes/{promoId} { allow read: if true; }
+    match /promo_codes/{promoId} { 
+      allow read: if true; 
+      // Allow user to increment usedCount during checkout
+      allow update: if isSignedIn() && request.resource.data.usedCount == resource.data.usedCount + 1;
+    }
 
     /* =====================================================
        👤 2. IDENTITY & FINANCIAL LOCKDOWN
@@ -67,7 +71,7 @@ service cloud.firestore {
     
     match /wallets/{walletId} {
       allow read: if isOwner(walletId) || isAdmin();
-      // FINANCIAL SHIELD: No client-side writes. Balance updates strictly via Admin SDK / Server API.
+      // FINANCIAL SHIELD: No client-side writes. All balance updates via Admin SDK / Server API.
       allow write: if false;
     }
 
@@ -78,8 +82,9 @@ service cloud.firestore {
     }
 
     match /transactions/{transactionId} {
-        allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
-        allow write: if false; // Ledger is immutable from client
+        allow read: if isSignedIn() && (resource == null || resource.data.userId == uid() || isAdmin());
+        allow create: if isSignedIn() && request.resource.data.userId == uid() && request.resource.data.type == 'payment';
+        allow write: if false; 
     }
 
     /* =====================================================

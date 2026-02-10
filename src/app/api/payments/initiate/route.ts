@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
+export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
+/**
+ * @fileOverview Serverless Initiation Node.
+ * Bypasses client rules to trigger MeSomb USSD push.
+ */
 export async function POST(request: NextRequest) {
   try {
     const { paymentRequestId, phoneNumber, service } = await request.json();
@@ -25,7 +30,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Request already processed or invalid." }, { status: 400 });
     }
 
-    // 1. Fetch Gateway Credentials
+    // 1. Fetch Gateway Credentials via Admin SDK
     const settingsRef = db.doc('system/settings/payments/mesomb');
     const settingsSnap = await settingsRef.get();
     const config = settingsSnap.data();
@@ -61,7 +66,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: result.detail || "Gateway rejected the request." }, { status: response.status });
     }
 
-    // 3. Transition to Processing
+    // 3. Transition Request to PROCESSING
     await paymentRef.update({
       status: "PROCESSING",
       gatewayRef: result.id || null,
@@ -73,7 +78,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
 
   } catch (error: any) {
-    console.error("Payment Initiation Failure:", error.message);
+    console.error("Vercel: Payment Initiation Failure:", error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
