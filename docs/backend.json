@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "User": {
@@ -67,6 +66,13 @@
         "email": { "type": "string", "format": "email" },
         "phoneNumber": { "type": "string" },
         "address": { "type": "string" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "latitude": { "type": "number" },
+            "longitude": { "type": "number" }
+          }
+        },
         "isVerified": { "type": "boolean" },
         "isOpen": { "type": "boolean" },
         "photoUrl": { "type": "string", "format": "uri" },
