@@ -1,7 +1,6 @@
-
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp, getDoc, writeBatch } from 'firebase/firestore';
@@ -11,11 +10,31 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, User, ShieldCheck, Mail, Phone, Save, Lock, Key, AlertTriangle, Car, Truck, Store, Activity, Clock, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, User, ShieldCheck, Mail, Phone, Save, Lock, Key, AlertTriangle, Car, Truck, Store, Activity, Clock, Image as ImageIcon, LocateFixed, Map as MapIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
+import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
+
+const libraries: ("places")[] = ["places"];
+
+const mapContainerStyle = {
+  width: '100%',
+  height: '250px',
+  borderRadius: '1rem',
+};
+
+const mapOptions = {
+    disableDefaultUI: true,
+    zoomControl: true,
+    styles: [
+        { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+        { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+        { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+        { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
+    ],
+};
 
 export default function EditUserPage() {
     const params = useParams();
@@ -24,6 +43,11 @@ export default function EditUserPage() {
     const { toast } = useToast();
     const userId = params.userId as string;
 
+    const { isLoaded } = useLoadScript({
+        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+        libraries,
+    });
+
     const userRef = useMemoFirebase(() => firestore ? doc(firestore, 'users', userId) : null, [firestore, userId]);
     const { data: userProfile, isLoading } = useDoc(userRef);
 
@@ -31,6 +55,7 @@ export default function EditUserPage() {
     const [isRoleLoading, setIsRoleLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isResetting, setIsResetting] = useState(false);
+    const [autocomplete, setAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
 
     useEffect(() => {
         if (!firestore || !userProfile?.role || userProfile.role === 'user' || userProfile.role === 'admin') {
@@ -51,6 +76,43 @@ export default function EditUserPage() {
 
         fetchRoleData();
     }, [firestore, userProfile, userId]);
+
+    const onPlaceChanged = () => {
+        if (autocomplete !== null) {
+            const place = autocomplete.getPlace();
+            if (place.formatted_address) {
+                setRoleProfile((prev: any) => ({ ...prev, address: place.formatted_address }));
+            }
+            if (place.geometry?.location) {
+                setRoleProfile((prev: any) => ({ 
+                    ...prev, 
+                    location: { 
+                        latitude: place.geometry!.location.lat(), 
+                        longitude: place.geometry!.location.lng() 
+                    } 
+                }));
+            }
+        }
+    };
+
+    const onMapClick = useCallback((e: google.maps.MapMouseEvent) => {
+        if (e.latLng) {
+            const lat = e.latLng.lat();
+            const lng = e.latLng.lng();
+            
+            setRoleProfile((prev: any) => ({ 
+                ...prev, 
+                location: { latitude: lat, longitude: lng } 
+            }));
+            
+            const geocoder = new window.google.maps.Geocoder();
+            geocoder.geocode({ location: e.latLng }, (results, status) => {
+                if (status === 'OK' && results?.[0]) {
+                    setRoleProfile((prev: any) => ({ ...prev, address: results[0].formatted_address }));
+                }
+            });
+        }
+    }, []);
 
     const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -95,6 +157,11 @@ export default function EditUserPage() {
                         updates.name = `${firstName} ${lastName}`;
                         updates.estimatedPrepTime = Number(formData.get('estimatedPrepTime'));
                         updates.photoUrl = formData.get('photoUrl') as string || null;
+                        updates.address = roleProfile.address;
+                        updates.location = {
+                            latitude: Number(roleProfile.location?.latitude),
+                            longitude: Number(roleProfile.location?.longitude)
+                        };
                     } else {
                         updates.accountStatus = systemStatus;
                     }
@@ -130,7 +197,7 @@ export default function EditUserPage() {
         }
     };
 
-    if (isLoading || isRoleLoading) return <LoadingSpinner />;
+    if (isLoading || isRoleLoading || !isLoaded) return <LoadingSpinner />;
     if (!userProfile) return <div className="p-8 text-center uppercase font-black text-muted-foreground">Identity Link Severed</div>;
 
     const getRoleIcon = () => {
@@ -219,22 +286,72 @@ export default function EditUserPage() {
 
                             {/* Vendor Specific Intelligence */}
                             {userProfile.role === 'vendor' && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 rounded-2xl bg-primary/5 border border-primary/10">
-                                    <div className="space-y-2">
-                                        <Label className="text-[10px] font-black uppercase tracking-widest text-primary ml-1">Prep Time (Mins)</Label>
-                                        <div className="relative group">
-                                            <Clock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-primary" />
-                                            <Input name="estimatedPrepTime" type="number" defaultValue={roleProfile?.estimatedPrepTime || 25} className="h-12 bg-background border-border rounded-xl font-black pl-10" />
+                                <>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 rounded-2xl bg-primary/5 border border-primary/10">
+                                        <div className="space-y-2">
+                                            <Label className="text-[10px] font-black uppercase tracking-widest text-primary ml-1">Prep Time (Mins)</Label>
+                                            <div className="relative group">
+                                                <Clock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-primary" />
+                                                <Input name="estimatedPrepTime" type="number" defaultValue={roleProfile?.estimatedPrepTime || 25} className="h-12 bg-background border-border rounded-xl font-black pl-10" />
+                                            </div>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label className="text-[10px] font-black uppercase tracking-widest text-primary ml-1">Visual Node URL</Label>
+                                            <div className="relative group">
+                                                <ImageIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-primary" />
+                                                <Input name="photoUrl" defaultValue={roleProfile?.photoUrl || ''} className="h-12 bg-background border-border rounded-xl font-mono text-[10px] pl-10" placeholder="https://..." />
+                                            </div>
                                         </div>
                                     </div>
-                                    <div className="space-y-2">
-                                        <Label className="text-[10px] font-black uppercase tracking-widest text-primary ml-1">Visual Node URL</Label>
-                                        <div className="relative group">
-                                            <ImageIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-primary" />
-                                            <Input name="photoUrl" defaultValue={roleProfile?.photoUrl || ''} className="h-12 bg-background border-border rounded-xl font-mono text-[10px] pl-10" placeholder="https://..." />
+
+                                    <section className="space-y-4">
+                                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1 flex items-center gap-2">
+                                            <MapIcon size={14} /> Kitchen Node Location
+                                        </h3>
+                                        <div className="bg-secondary/30 rounded-[2rem] p-5 border border-border/50 shadow-inner space-y-6">
+                                            <div className="space-y-2">
+                                                <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Search Address</Label>
+                                                <div className="relative group">
+                                                    <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary" />
+                                                    <Autocomplete 
+                                                        onLoad={setAutocomplete} 
+                                                        onPlaceChanged={onPlaceChanged}
+                                                        fields={['formatted_address', 'geometry']}
+                                                    >
+                                                        <Input 
+                                                            className="h-14 pl-12 rounded-2xl bg-background border-border/50 font-bold text-sm shadow-sm" 
+                                                            placeholder="Search for kitchen address..." 
+                                                            value={roleProfile?.address || ''}
+                                                            onChange={(e) => setRoleProfile((prev: any) => ({ ...prev, address: e.target.value }))}
+                                                        />
+                                                    </Autocomplete>
+                                                </div>
+                                            </div>
+
+                                            <div className="relative overflow-hidden rounded-[1.5rem] border border-border/50 shadow-lg">
+                                                <GoogleMap
+                                                    mapContainerStyle={mapContainerStyle}
+                                                    center={{ 
+                                                        lat: roleProfile?.location?.latitude || defaultCenter.lat, 
+                                                        lng: roleProfile?.location?.longitude || defaultCenter.lng 
+                                                    }}
+                                                    zoom={15}
+                                                    options={mapOptions}
+                                                    onClick={onMapClick}
+                                                >
+                                                    {roleProfile?.location && (
+                                                        <MarkerF 
+                                                            position={{ 
+                                                                lat: roleProfile.location.latitude, 
+                                                                lng: roleProfile.location.longitude 
+                                                            }}
+                                                        />
+                                                    )}
+                                                </GoogleMap>
+                                            </div>
                                         </div>
-                                    </div>
-                                </div>
+                                    </section>
+                                </>
                             )}
 
                             {/* Partner Status Control */}
@@ -292,5 +409,3 @@ export default function EditUserPage() {
         </div>
     );
 }
-
-    

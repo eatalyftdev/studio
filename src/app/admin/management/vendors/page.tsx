@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Utensils, ShieldCheck, Wallet, Edit, Trash, Store, User, BadgeCheck, UserCheck, UserX, Plus, Camera, MapPin, Phone, Mail, Lock, Clock, Sparkles } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Utensils, ShieldCheck, Wallet, Edit, Trash, Store, User, BadgeCheck, UserCheck, UserX, Plus, Camera, MapPin, Phone, Mail, Lock, Clock, Sparkles, Map as MapIcon, LocateFixed } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -35,6 +35,31 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { cn } from '@/lib/utils';
 import { createVendorAction } from './vendor-actions';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
+import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
+
+const libraries: ("places")[] = ["places"];
+
+const mapContainerStyle = {
+  width: '100%',
+  height: '200px',
+  borderRadius: '1rem',
+};
+
+const defaultCenter = {
+  lat: 4.04827,
+  lng: 9.70428,
+};
+
+const mapOptions = {
+    disableDefaultUI: true,
+    zoomControl: true,
+    styles: [
+        { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+        { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+        { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+        { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
+    ],
+};
 
 type Vendor = {
   id: string;
@@ -54,10 +79,12 @@ const vendorSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
   phoneNumber: z.string().min(9, "Valid phone required"),
   address: z.string().min(5, "Address required"),
+  latitude: z.number(),
+  longitude: z.number(),
   photoUrl: z.string().url("Invalid photo URL").optional().or(z.literal('')),
   slogan: z.string().optional(),
   estimatedPrepTime: z.coerce.number().min(1).default(25),
-  cuisine: z.string().optional(), // Comma separated for admin convenience
+  cuisine: z.string().optional(),
 });
 
 type VendorFormValue = z.infer<typeof vendorSchema>;
@@ -65,6 +92,7 @@ type VendorFormValue = z.infer<typeof vendorSchema>;
 function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const [autocomplete, setAutocomplete] = React.useState<google.maps.places.Autocomplete | null>(null);
     
     const form = useForm<VendorFormValue>({
         resolver: zodResolver(vendorSchema),
@@ -74,12 +102,41 @@ function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
             password: '',
             phoneNumber: '',
             address: '',
+            latitude: defaultCenter.lat,
+            longitude: defaultCenter.lng,
             photoUrl: '',
             slogan: '',
             estimatedPrepTime: 25,
             cuisine: 'African, Gourmet',
         }
     });
+
+    const onPlaceChanged = () => {
+        if (autocomplete !== null) {
+            const place = autocomplete.getPlace();
+            if (place.formatted_address) {
+                form.setValue('address', place.formatted_address);
+            }
+            if (place.geometry?.location) {
+                form.setValue('latitude', place.geometry.location.lat());
+                form.setValue('longitude', place.geometry.location.lng());
+            }
+        }
+    };
+
+    const onMapClick = React.useCallback((e: google.maps.MapMouseEvent) => {
+        if (e.latLng) {
+            form.setValue('latitude', e.latLng.lat());
+            form.setValue('longitude', e.latLng.lng());
+            
+            const geocoder = new window.google.maps.Geocoder();
+            geocoder.geocode({ location: e.latLng }, (results, status) => {
+                if (status === 'OK' && results?.[0]) {
+                    form.setValue('address', results[0].formatted_address);
+                }
+            });
+        }
+    }, [form]);
 
     const onSubmit = async (data: VendorFormValue) => {
         setIsSubmitting(true);
@@ -139,13 +196,44 @@ function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                     )} />
                 </div>
 
-                <FormField control={form.control} name="address" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Operational Node Location</FormLabel>
-                        <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Akwa, Douala" {...field} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )} />
+                <section className="space-y-4">
+                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1 flex items-center gap-2">
+                        <MapIcon size={14} /> Kitchen Node Location
+                    </h3>
+                    <div className="bg-secondary/30 rounded-[2rem] p-5 border border-border/50 shadow-inner space-y-6">
+                        <div className="space-y-2">
+                            <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Search Address</Label>
+                            <div className="relative group">
+                                <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary" />
+                                <Autocomplete 
+                                    onLoad={setAutocomplete} 
+                                    onPlaceChanged={onPlaceChanged}
+                                    fields={['formatted_address', 'geometry']}
+                                >
+                                    <Input 
+                                        className="h-14 pl-12 rounded-2xl bg-background border-border/50 font-bold text-sm shadow-sm" 
+                                        placeholder="Search for your kitchen address..." 
+                                        {...form.register('address')}
+                                    />
+                                </Autocomplete>
+                            </div>
+                        </div>
+
+                        <div className="relative overflow-hidden rounded-[1.5rem] border border-border/50 shadow-lg">
+                            <GoogleMap
+                                mapContainerStyle={mapContainerStyle}
+                                center={{ lat: form.watch('latitude'), lng: form.watch('longitude') }}
+                                zoom={15}
+                                options={mapOptions}
+                                onClick={onMapClick}
+                            >
+                                <MarkerF 
+                                    position={{ lat: form.watch('latitude'), lng: form.watch('longitude') }}
+                                />
+                            </GoogleMap>
+                        </div>
+                    </div>
+                </section>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <FormField control={form.control} name="photoUrl" render={({ field }) => (
@@ -311,6 +399,11 @@ export default function VendorsPage() {
   const [vendorToDelete, setVendorToDelete] = React.useState<{id: string, name: string} | null>(null);
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
 
+  const { isLoaded } = useLoadScript({
+    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+    libraries,
+  });
+
   const vendorsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'vendors'));
@@ -392,6 +485,8 @@ export default function VendorsPage() {
   
   const columns = React.useMemo(() => getColumns((id, name) => setVendorToDelete({id, name}), toggleVerification, handleUpdateStatus), [toggleVerification]);
   const filteredVendors = vendors?.filter(v => v.id !== '_init') || [];
+
+  if (!isLoaded) return <LoadingSpinner />;
 
   return (
     <div className="w-full space-y-6 animate-in fade-in duration-700">

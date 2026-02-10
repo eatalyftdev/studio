@@ -13,7 +13,6 @@ export async function createVendorAction(data: any) {
 
   try {
     // 1. Create Auth User in Firebase Auth
-    // This allows admins to create vendors without being signed out themselves.
     const userRecord = await auth.createUser({
       email: data.email,
       password: data.password,
@@ -38,7 +37,7 @@ export async function createVendorAction(data: any) {
       createdAt: Timestamp.now(),
     });
 
-    // 3. Initialize Culinary Partner Node
+    // 3. Initialize Culinary Partner Node with Geospatial Intelligence
     const vendorRef = db.collection('vendors').doc(uid);
     batch.set(vendorRef, {
       id: uid,
@@ -47,7 +46,11 @@ export async function createVendorAction(data: any) {
       email: data.email,
       phoneNumber: data.phoneNumber,
       address: data.address,
-      isVerified: true, // Admin created vendors are verified by default
+      location: {
+          latitude: Number(data.latitude),
+          longitude: Number(data.longitude)
+      },
+      isVerified: true,
       isOpen: true,
       photoUrl: data.photoUrl || null,
       estimatedPrepTime: Number(data.estimatedPrepTime) || 25,
