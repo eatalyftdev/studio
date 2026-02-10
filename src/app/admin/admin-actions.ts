@@ -2,7 +2,7 @@
 /**
  * @fileOverview Privileged Administrative Operations Manifest.
  * Uses the Firebase Admin SDK to perform high-authority operations
- * that bypass client-side security rules.
+ * that bypass client-side security rules for all system functions.
  */
 
 import { getAuth, getDb } from '@/ai/firebase';
@@ -38,7 +38,7 @@ export async function getAdminDashboardStats() {
 }
 
 /**
- * Initializes a new Agency node and creates the Manager's account.
+ * Initializes a new Agency node and creates the Manager's account atomically.
  */
 export async function createAgencyAction(data: any) {
     const auth = getAuth();
@@ -83,6 +83,7 @@ export async function createAgencyAction(data: any) {
             country: data.country,
             operatingCities: data.cities,
             fleet: data.fleet,
+            logoUrl: data.logoUrl || null,
             status: 'active',
             isVerified: true,
             createdAt: Timestamp.now(),
@@ -109,7 +110,7 @@ export async function createAgencyAction(data: any) {
 }
 
 /**
- * Terminal deletion of a user account and all associated data.
+ * Terminal deletion of a user account and all associated data clusters.
  */
 export async function deleteUserAction(userId: string) {
     const auth = getAuth();
@@ -120,7 +121,7 @@ export async function deleteUserAction(userId: string) {
         batch.delete(db.collection('users').doc(userId));
         batch.delete(db.collection('wallets').doc(userId));
         
-        // Also scrub role-specific profiles
+        // Scrub role-specific profiles
         batch.delete(db.collection('drivers').doc(userId));
         batch.delete(db.collection('agents').doc(userId));
         batch.delete(db.collection('vendors').doc(userId));
@@ -136,7 +137,7 @@ export async function deleteUserAction(userId: string) {
 }
 
 /**
- * Forces a status update on any mission node.
+ * Forces a status update on any mission node via privileged override.
  */
 export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food', id: string, status: string) {
     const db = getDb();
@@ -147,6 +148,58 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
             status,
             updatedAt: Timestamp.now(),
             statusLastChangedBy: 'admin_terminal'
+        });
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Confirm cash collection and initialize partner payouts.
+ */
+export async function collectCashPaymentAction(type: 'ride' | 'parcel', id: string, collectedBy: string) {
+    const db = getDb();
+    const collectionName = type === 'ride' ? 'rides' : 'parcels';
+    const docRef = db.collection(collectionName).doc(id);
+
+    try {
+        await db.runTransaction(async (t) => {
+            const docSnap = await t.get(docRef);
+            if (!docSnap.exists) throw new Error(`${type} node not found.`);
+            const data = docSnap.data()!;
+            
+            t.update(docRef, { paymentStatus: 'paid', paidAt: Timestamp.now() });
+
+            const transactionRef = db.collection('transactions').doc();
+            t.set(transactionRef, {
+                id: transactionRef.id,
+                userId: data.userId,
+                [`${type}Id`]: id,
+                amount: data.fare || data.price,
+                method: 'cash',
+                status: 'completed',
+                type: 'payment',
+                transactionDate: Timestamp.now(),
+                metadata: { reason: `Cash payment collected by admin: ${collectedBy}` }
+            });
+            
+            const partnerId = data.driverId || data.agentId;
+            if(partnerId) {
+                const payoutRef = db.collection('payouts').doc();
+                const gross = data.fare || data.price;
+                const commission = gross * 0.2;
+                t.set(payoutRef, {
+                    id: payoutRef.id,
+                    partnerId: partnerId,
+                    [`${type}Id`]: id,
+                    grossAmount: gross,
+                    commission: commission,
+                    netAmount: gross - commission,
+                    status: 'pending',
+                    createdAt: Timestamp.now()
+                });
+            }
         });
         return { success: true };
     } catch (error: any) {

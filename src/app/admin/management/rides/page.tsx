@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Receipt, MapPin, User, Car, Clock, ShieldCheck, Activity, Eye, Trash2 } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Receipt, MapPin, User, Car, Clock, ShieldCheck, Activity, Eye, Trash2, Banknote } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -19,7 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { format } from 'date-fns';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, doc, getDoc, query, orderBy, where, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, query, orderBy, where } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -28,6 +28,7 @@ import { GoogleMap, useLoadScript, DirectionsRenderer } from '@react-google-maps
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
+import { updateMissionStatusAction, collectCashPaymentAction } from '../../admin-actions';
 
 type Ride = {
   id: string;
@@ -145,190 +146,6 @@ const ProfileDisplay = ({ id, type }: { id?: string, type: 'user' | 'driver' }) 
     );
 }
 
-function AssignDriverDialog({ ride, onAssign, onOpenChange }: { ride: Ride, onAssign: () => void, onOpenChange: (open: boolean) => void }) {
-    const { toast } = useToast();
-    const [selectedDriver, setSelectedDriver] = React.useState<string | null>(null);
-    const firestore = useFirestore();
-    const [isAssigning, setIsAssigning] = React.useState(false);
-
-    const driversQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'drivers'), where('availability', '==', 'available'));
-    }, [firestore]);
-    const { data: availableDrivers } = useCollection<Driver>(driversQuery);
-
-    const handleAssign = async () => {
-        if (!selectedDriver || !firestore) {
-            toast({ title: "Please select a driver.", variant: "destructive" });
-            return;
-        }
-
-        setIsAssigning(true);
-        const rideRef = doc(firestore, 'rides', ride.id);
-        const driverRef = doc(firestore, 'drivers', selectedDriver);
-
-        try {
-            await runTransaction(firestore, async (tx) => {
-                const rideSnap = await tx.get(rideRef);
-                const driverSnap = await tx.get(driverRef);
-
-                if (!rideSnap.exists() || rideSnap.data()?.status !== 'searching') {
-                    throw new Error("Ride is no longer available for assignment.");
-                }
-                if (!driverSnap.exists() || driverSnap.data()?.availability !== 'available') {
-                    throw new Error("Selected driver is no longer available.");
-                }
-
-                tx.update(rideRef, { 
-                    driverId: selectedDriver, 
-                    status: 'matched',
-                    assignedBy: 'dispatch',
-                    publicToDrivers: false,
-                });
-                tx.update(driverRef, { 
-                    availability: 'busy', 
-                    currentJobId: ride.id 
-                });
-            });
-
-            toast({ title: "Success", description: `Ride assigned to pilot.` });
-            onAssign();
-
-        } catch (error: any) {
-            toast({ title: "Assignment Failed", description: error.message, variant: "destructive" });
-        } finally {
-            setIsAssigning(false);
-            onOpenChange(false);
-        }
-    };
-
-    return (
-        <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">Select an available pilot to assign this ride request.</p>
-            <Select onValueChange={setSelectedDriver}>
-                <SelectTrigger>
-                    <SelectValue placeholder="Choose a pilot..." />
-                </SelectTrigger>
-                <SelectContent>
-                    {availableDrivers?.filter(d => d.id !== '_init').map(driver => (
-                        <SelectItem key={driver.id} value={driver.id}>
-                            {driver.firstName} {driver.lastName}
-                        </SelectItem>
-                    ))}
-                    {availableDrivers?.filter(d => d.id !== '_init').length === 0 && <p className="p-4 text-sm text-muted-foreground text-center">No online pilots.</p>}
-                </SelectContent>
-            </Select>
-            <Button onClick={handleAssign} disabled={!selectedDriver || isAssigning} className="w-full h-12 font-black uppercase tracking-widest text-xs">
-                {isAssigning ? 'Assigning...' : 'Confirm Assignment'}
-            </Button>
-        </div>
-    );
-}
-
-const getColumns = (
-    openAssignDialog: (ride: Ride) => void,
-    handleStatusUpdate: (rideId: string, status: Ride['status']) => void,
-    handleViewInvoice: (ride: Ride) => void,
-    openDetailsDialog: (ride: Ride) => void,
-    onViewDetail: (ride: Ride) => void
-): ColumnDef<Ride>[] => [
-  {
-    accessorKey: 'id',
-    header: 'Ride ID',
-    cell: ({ row }) => <span className="font-mono text-[10px] font-black uppercase text-muted-foreground">#{row.original.id.substring(0, 8)}</span>
-  },
-  {
-    accessorKey: 'userId',
-    header: 'Passenger',
-    cell: ({ row }) => <ProfileDisplay id={row.original.userId} type="user" />
-  },
-  {
-    accessorKey: 'driverId',
-    header: 'Pilot',
-    cell: ({ row }) => <ProfileDisplay id={row.original.driverId} type="driver" />
-  },
-  {
-    accessorKey: 'createdAt',
-    header: 'Booked At',
-    cell: ({ row }) => {
-        const { createdAt } = row.original;
-        if (!createdAt) return 'N/A';
-        const date = createdAt.toDate ? createdAt.toDate() : (createdAt.seconds ? new Date(createdAt.seconds * 1000) : new Date(createdAt));
-        
-        if (isNaN(date.getTime())) {
-            return <span className="text-[10px] font-bold text-muted-foreground uppercase">Invalid</span>;
-        }
-        
-        return (
-            <div className="flex flex-col">
-                <span className="text-[10px] font-black text-foreground uppercase whitespace-nowrap">{format(date, 'p')}</span>
-                <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter">{format(date, 'MMM d, yyyy')}</span>
-            </div>
-        );
-    }
-  },
-   {
-    accessorKey: 'status',
-    header: 'Status',
-    cell: ({ row }) => {
-        const status = row.original.status;
-        const variant = status === 'completed' ? 'default' : (status === 'cancelled' ? 'destructive' : 'secondary');
-        return <Badge variant={variant} className="capitalize h-5 text-[9px] font-black px-2 tracking-tighter">{status.replace('_', ' ')}</Badge>
-    },
-  },
-   {
-    accessorKey: 'fare',
-    header: ({ column }) => (
-        <div className="text-right">
-             <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} className="text-[10px] font-bold uppercase tracking-widest">
-                Fare <ArrowUpDown className="ml-2 h-3 w-3" />
-            </Button>
-        </div>
-    ),
-    cell: ({ row }) => <div className="text-right font-black text-primary">₣{row.original.fare.toLocaleString()}</div>
-  },
-  {
-    id: 'actions',
-    cell: ({ row }) => {
-      const ride = row.original;
-      return (
-        <div className="flex justify-end">
-            <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-secondary rounded-full">
-                <span className="sr-only">Open menu</span>
-                <MoreHorizontal className="h-4 w-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 rounded-xl">
-                <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Management</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={() => onViewDetail(ride)}>
-                    <Eye className="mr-2 h-4 w-4" /> View Detail Receipt
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => handleViewInvoice(ride)}>
-                    <Receipt className="mr-2 h-4 w-4" /> Export Invoice
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={!!ride.driverId} onClick={() => openAssignDialog(ride)}>
-                    Assign to Pilot
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => openDetailsDialog(ride)}>Operational Intel</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">System Actions</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'driver_arriving')}>Mark Driver Arriving</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'in_progress')}>Mark In Progress</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'completed')} className="text-green-500">Mark Completed</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'cancelled')} className="text-destructive font-bold">
-                    <Trash2 size={16} className="mr-2" /> Terminate & Refund
-                </DropdownMenuItem>
-            </DropdownMenuContent>
-            </DropdownMenu>
-        </div>
-      );
-    },
-  },
-];
-
 export default function RidesPage() {
     const firestore = useFirestore();
     const router = useRouter();
@@ -345,8 +162,6 @@ export default function RidesPage() {
     const { data: rides, isLoading } = useCollection<Ride>(ridesQuery);
 
     const handleStatusUpdate = async (rideId: string, status: Ride['status']) => {
-        if (!firestore) return;
-
         if (status === 'cancelled') {
             try {
                 const result = await cancelMissionAndRefund({
@@ -365,14 +180,30 @@ export default function RidesPage() {
             return;
         }
 
-        const rideRef = doc(firestore, 'rides', rideId);
         try {
-            await updateDoc(rideRef, { status });
-            toast({ title: 'Status Updated', description: `Ride marked as ${status.replace('_', ' ')}.` });
+            const result = await updateMissionStatusAction('ride', rideId, status);
+            if (result.success) {
+                toast({ title: 'Status Synchronized', description: `Mission marked as ${status.replace('_', ' ')}.` });
+            } else {
+                throw new Error(result.error);
+            }
         } catch (error: any) {
             toast({ title: 'Update Failed', description: error.message, variant: 'destructive' });
         }
     };
+
+    const handleCollectCash = async (ride: Ride) => {
+        try {
+            const result = await collectCashPaymentAction('ride', ride.id, 'System Administrator');
+            if (result.success) {
+                toast({ title: "Settlement Confirmed", description: "Cash payment verified and pilot payout nodes initialized." });
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: "Settlement Error", description: error.message });
+        }
+    }
 
     const handleViewInvoice = async (ride: Ride) => {
         if (!firestore) return;
@@ -426,7 +257,84 @@ export default function RidesPage() {
         router.push(`/history/ride/${ride.id}`);
     };
 
-    const columns = React.useMemo(() => getColumns(setAssigningRide, handleStatusUpdate, handleViewInvoice, setDetailsRide, handleDetailNavigate), []);
+    const columns: ColumnDef<Ride>[] = [
+      {
+        accessorKey: 'id',
+        header: 'Ride ID',
+        cell: ({ row }) => <span className="font-mono text-[10px] font-black uppercase text-muted-foreground">#{row.original.id.substring(0, 8)}</span>
+      },
+      {
+        accessorKey: 'userId',
+        header: 'Passenger',
+        cell: ({ row }) => <ProfileDisplay id={row.original.userId} type="user" />
+      },
+      {
+        accessorKey: 'driverId',
+        header: 'Pilot',
+        cell: ({ row }) => <ProfileDisplay id={row.original.driverId} type="driver" />
+      },
+      {
+        accessorKey: 'status',
+        header: 'Status',
+        cell: ({ row }) => {
+            const status = row.original.status;
+            const variant = status === 'completed' ? 'default' : (status === 'cancelled' ? 'destructive' : 'secondary');
+            return <Badge variant={variant} className="capitalize h-5 text-[9px] font-black px-2 tracking-tighter">{status.replace('_', ' ')}</Badge>
+        },
+      },
+       {
+        accessorKey: 'fare',
+        header: ({ column }) => (
+            <div className="text-right">
+                 <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} className="text-[10px] font-bold uppercase tracking-widest">
+                    Fare <ArrowUpDown className="ml-2 h-3 w-3" />
+                </Button>
+            </div>
+        ),
+        cell: ({ row }) => <div className="text-right font-black text-primary">₣{row.original.fare.toLocaleString()}</div>
+      },
+      {
+        id: 'actions',
+        cell: ({ row }) => {
+          const ride = row.original;
+          return (
+            <div className="flex justify-end">
+                <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="h-8 w-8 p-0 hover:bg-secondary rounded-full">
+                    <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56 rounded-xl">
+                    <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Management</DropdownMenuLabel>
+                    <DropdownMenuItem onSelect={() => handleDetailNavigate(ride)}>
+                        <Eye className="mr-2 h-4 w-4" /> View Detail Receipt
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => handleViewInvoice(ride)}>
+                        <Receipt className="mr-2 h-4 w-4" /> Export Invoice
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">System Actions</DropdownMenuLabel>
+                    {ride.paymentStatus !== 'paid' && (
+                        <DropdownMenuItem onSelect={() => handleCollectCash(ride)} className="text-green-500 font-bold">
+                            <Banknote size={16} className="mr-2" /> Confirm Cash
+                        </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'driver_arriving')}>Mark Driver Arriving</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'in_progress')}>Mark In Progress</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'completed')} className="text-green-500">Mark Completed</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => handleStatusUpdate(ride.id, 'cancelled')} className="text-destructive font-bold">
+                        <Trash2 size={16} className="mr-2" /> Terminate & Refund
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+          );
+        },
+      },
+    ];
+
     const filteredRides = rides?.filter(p => p.id !== '_init') || [];
 
   return (
@@ -435,12 +343,12 @@ export default function RidesPage() {
             <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                     <CardTitle className="text-xl font-black uppercase tracking-tight">Mobility Archive</CardTitle>
-                    <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Global ride history and session auditing</CardDescription>
+                    <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Global ride history and privileged SDK auditing</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" className="h-9 rounded-lg font-bold text-xs uppercase tracking-widest shadow-sm">
-                        <Car className="size-3 mr-2" /> Live Fleet
-                    </Button>
+                    <Badge variant="outline" className="h-9 px-4 rounded-lg font-black text-[10px] uppercase tracking-widest bg-background/50 border-primary/20 text-primary">
+                        <Activity className="size-3 mr-2 animate-pulse" /> SDK Command Active
+                    </Badge>
                 </div>
             </CardHeader>
             <CardContent className="p-0">
@@ -451,24 +359,6 @@ export default function RidesPage() {
                 )}
             </CardContent>
         </Card>
-
-        <Dialog open={!!assigningRide} onOpenChange={(open) => !open && setAssigningRide(null)}>
-            <DialogContent className="max-w-md rounded-2xl p-6">
-                <DialogHeader className="mb-4">
-                    <DialogTitle className="font-black text-xl uppercase tracking-tighter flex items-center gap-2">
-                        <Activity className="text-primary size-5" /> Pilot Dispatch
-                    </DialogTitle>
-                    <DialogDescription className="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">RIDE AUDIT #{assigningRide?.id.substring(0,8).toUpperCase()}</DialogDescription>
-                </DialogHeader>
-                {assigningRide && (
-                    <AssignDriverDialog 
-                        ride={assigningRide} 
-                        onAssign={() => setAssigningRide(null)}
-                        onOpenChange={(open) => !open && setAssigningRide(null)}
-                    />
-                )}
-            </DialogContent>
-        </Dialog>
 
         <Dialog open={!!detailsRide} onOpenChange={(open) => !open && setDetailsRide(null)}>
             <DialogContent className="max-w-xl rounded-2xl p-0 overflow-hidden border-none shadow-2xl">
@@ -488,16 +378,6 @@ export default function RidesPage() {
                                 <div className="space-y-1 text-right">
                                     <p className="text-[10px] font-bold text-muted-foreground uppercase">Dropoff Address</p>
                                     <p className="text-sm font-medium">{detailsRide.dropoffAddress}</p>
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-2 gap-4 border-t border-border/50 pt-3">
-                                <div className="space-y-1">
-                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Service Class</p>
-                                    <Badge variant="outline" className="uppercase text-[10px]">{detailsRide.rideClass || 'Standard'}</Badge>
-                                </div>
-                                <div className="space-y-1 text-right">
-                                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Distance Estimate</p>
-                                    <p className="text-sm font-black">{detailsRide.distanceKm?.toFixed(1) || 'N/A'} KM</p>
                                 </div>
                             </div>
                         </>

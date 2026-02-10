@@ -15,7 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, doc, writeBatch } from 'firebase/firestore';
-import { deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { deleteUserAction } from '../../admin-actions';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Users, UserPlus } from 'lucide-react';
 
@@ -44,7 +44,8 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
 
     const onSubmit = async (data: UserFormValue) => {
         setIsSubmitting(true);
-        toast({ title: "Action Restricted", description: "User creation is managed via the secure onboarding flow.", variant: "destructive" });
+        // Note: Full creation via Admin SDK also possible, but here we prioritize existing signup logic
+        toast({ title: "Action Restricted", description: "Standard user accounts should be created via the public onboarding node for security reasons.", variant: "destructive" });
         setTimeout(() => {
             setIsSubmitting(false);
             onFormSubmit();
@@ -91,30 +92,24 @@ export default function UsersPage() {
     const { data: users, isLoading } = useCollection<User>(usersQuery);
 
     const handleDeleteUser = useCallback(async () => {
-        if (!userToDelete || !firestore) return;
-
-        const batch = writeBatch(firestore);
-        
-        // 1. Delete main user doc
-        const userRef = doc(firestore, 'users', userToDelete.id);
-        batch.delete(userRef);
-
-        // 2. Delete wallet doc
-        const walletRef = doc(firestore, 'wallets', userToDelete.id);
-        batch.delete(walletRef);
+        if (!userToDelete) return;
 
         try {
-            await batch.commit();
-            toast({
-                title: 'User Nuclear Wipe Complete',
-                description: `${userToDelete.name} has been scrubbed from the ecosystem.`,
-            });
+            const result = await deleteUserAction(userToDelete.id);
+            if (result.success) {
+                toast({
+                    title: 'User Nuclear Wipe Complete',
+                    description: `${userToDelete.name} has been scrubbed from the ecosystem via Admin SDK.`,
+                });
+            } else {
+                throw new Error(result.error);
+            }
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Deletion Error', description: error.message });
         } finally {
             setUserToDelete(null);
         }
-    }, [firestore, userToDelete, toast]);
+    }, [userToDelete, toast]);
 
     const openDeleteDialog = useCallback((id: string, name: string) => {
         setUserToDelete({ id, name });
@@ -172,9 +167,9 @@ export default function UsersPage() {
         <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
             <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
                 <AlertDialogHeader>
-                    <AlertDialogTitle className="font-black uppercase tracking-tighter text-xl text-destructive text-center">Nuclear Deletion Confirm</AlertDialogTitle>
+                    <AlertDialogTitle className="font-black uppercase tracking-tighter text-xl text-destructive text-center">Execute Nuclear Wipe</AlertDialogTitle>
                     <AlertDialogDescription className="text-center font-medium leading-relaxed">
-                        This will permanently erase <strong>{userToDelete?.name}</strong> and their associated <strong>EataPay Wallet</strong>. This action is terminal and cannot be reversed.
+                        This will permanently erase <strong>{userToDelete?.name}</strong> and all associated data from the cluster using privileged Admin SDK credentials.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter className="gap-2 sm:gap-0">

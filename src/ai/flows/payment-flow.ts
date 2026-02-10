@@ -2,6 +2,7 @@
 /**
  * MeSomb Production Payment Flow & Refund Protocol:
  * Restricted to privileged operations using Admin SDK.
+ * All DB operations here bypass client rules.
  */
 
 import { getDb } from '@/ai/firebase';
@@ -90,6 +91,7 @@ export async function processPayment(payload: {
 
 /**
  * Executes a terminal cancellation and atomically refunds the user's wallet.
+ * Powered by privileged Admin SDK to ensure financial integrity.
  */
 export async function cancelMissionAndRefund({
   missionId,
