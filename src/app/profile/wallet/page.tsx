@@ -1,9 +1,10 @@
-/* ... imports omitted for brevity ... */
+'use client';
+
 import React, { useState, useMemo, useEffect } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
-import { doc, collection, query, orderBy, limit, addDoc, serverTimestamp, onSnapshot, where } from 'firebase/firestore';
+import { doc, collection, query, orderBy, limit, addDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
@@ -90,7 +91,6 @@ export default function WalletPage() {
     if (!user || !firestore) return;
     setIsProcessing(true);
     try {
-        // VERCEL SERVERLESS FLOW: Initiation
         const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
             userId: user.uid,
             amount: data.amount,

@@ -1,4 +1,5 @@
-/* ... imports omitted for brevity, ensure all used components remain ... */
+'use client';
+
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -163,7 +164,6 @@ function CheckoutFlow() {
               setIsProcessing(false);
           }
       } else {
-          // VERCEL SERVERLESS FLOW
           setPaymentStatus('waiting_ussd');
           try {
               const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
@@ -260,7 +260,7 @@ function CheckoutFlow() {
                         <span className="text-[10px] font-black text-muted-foreground mb-3 uppercase tracking-[0.4em] opacity-60">Final Total</span>
                         <h1 className="text-6xl md:text-7xl font-black tracking-tighter text-foreground">₣{totalAmount.toLocaleString()}</h1>
                         <div className="mt-6 flex items-center gap-2 px-5 py-2 rounded-full bg-amber-500/10 border border-amber-500/20 shadow-sm">
-                            <Sparkles className="size-4 text-amber-500" />
+                            <Star className="size-4 text-amber-500" />
                             <span className="text-[10px] font-black text-amber-600 uppercase tracking-[0.2em]">Accrual: +{Math.floor(totalAmount * 0.1)} Pts</span>
                         </div>
                     </section>
