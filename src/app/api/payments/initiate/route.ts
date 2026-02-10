@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb } from '@/ai/firebase';
+import { adminDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
 export const runtime = "nodejs";
@@ -17,8 +17,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing required parameters." }, { status: 400 });
     }
 
-    const db = getDb();
-    const paymentRef = db.collection('payment_requests').doc(paymentRequestId);
+    const paymentRef = adminDb.collection('payment_requests').doc(paymentRequestId);
     const snap = await paymentRef.get();
 
     if (!snap.exists) {
@@ -31,7 +30,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. Fetch Gateway Credentials via Admin SDK
-    const settingsRef = db.doc('system/settings/payments/mesomb');
+    const settingsRef = adminDb.doc('system/settings/payments/mesomb');
     const settingsSnap = await settingsRef.get();
     const config = settingsSnap.data();
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb } from '@/ai/firebase';
+import { adminDb } from '@/ai/firebase';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 export const runtime = "nodejs";

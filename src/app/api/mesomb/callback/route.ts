@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { FieldValue } from 'firebase-admin/firestore';
-import { getDb } from '@/ai/firebase';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { adminDb } from '@/ai/firebase';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
 
 export const runtime = "nodejs";
@@ -19,21 +19,19 @@ export async function POST(request: NextRequest) {
     const success = body.status === 'SUCCESS';
     const amount = Number(body.amount);
 
-    const db = getDb();
-
     // 1. Resolve Payment Request Node
     const paymentRequestId = reference.startsWith('EATA_') ? reference.replace('EATA_', '') : null;
     let paymentRef;
     let paymentData;
 
     if (paymentRequestId) {
-        paymentRef = db.collection('payment_requests').doc(paymentRequestId);
+        paymentRef = adminDb.collection('payment_requests').doc(paymentRequestId);
         const pSnap = await paymentRef.get();
         if (pSnap.exists) paymentData = pSnap.data();
     }
 
     if (!paymentData) {
-        const query = await db.collection('payment_requests').where('reference', '==', body.reference).limit(1).get();
+        const query = await adminDb.collection('payment_requests').where('reference', '==', body.reference).limit(1).get();
         if (!query.empty) {
             paymentRef = query.docs[0].ref;
             paymentData = query.docs[0].data();
@@ -56,10 +54,10 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. ATOMIC SETTLEMENT TRANSACTION (Bypasses all client rules)
-    await db.runTransaction(async (tx) => {
-        const walletRef = db.collection('wallets').doc(paymentData.userId);
-        const userRef = db.collection('users').doc(paymentData.userId);
-        const transactionRef = db.collection('transactions').doc();
+    await adminDb.runTransaction(async (tx) => {
+        const walletRef = adminDb.collection('wallets').doc(paymentData.userId);
+        const userRef = adminDb.collection('users').doc(paymentData.userId);
+        const transactionRef = adminDb.collection('transactions').doc();
 
         // Update Wallet & User Summary
         tx.set(walletRef, { 
@@ -86,7 +84,7 @@ export async function POST(request: NextRequest) {
         // Handle Automatic Mission Activation
         if (paymentData.missionMetadata) {
             const { type, id } = paymentData.missionMetadata;
-            const missionRef = db.collection(type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders')).doc(id);
+            const missionRef = adminDb.collection(type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders')).doc(id);
             tx.update(missionRef, { 
                 status: type === 'Ride' ? 'searching' : (type === 'Parcel' ? 'requested' : 'pending'),
                 paymentStatus: 'paid' 
@@ -101,7 +99,7 @@ export async function POST(request: NextRequest) {
     });
 
     // 3. Dispatch Push Confirmation
-    const userSnap = await db.collection('users').doc(paymentData.userId).get();
+    const userSnap = await adminDb.collection('users').doc(paymentData.userId).get();
     const fcmToken = userSnap.data()?.fcmToken;
     if (fcmToken) {
         await sendNotification({
