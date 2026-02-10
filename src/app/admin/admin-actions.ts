@@ -7,6 +7,7 @@
 
 import { getAuth, getDb } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
+import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 /**
  * Retrieves global platform metrics using the Admin SDK.
@@ -134,6 +135,13 @@ export async function deleteUserAction(userId: string) {
     } catch (error: any) {
         return { success: false, error: error.message };
     }
+}
+
+/**
+ * Wrapper for the universal refund protocol.
+ */
+export async function refundMissionAction(missionId: string, type: 'Ride' | 'Parcel' | 'Food', reason: string) {
+    return cancelMissionAndRefund({ missionId, missionType: type, reason });
 }
 
 /**
