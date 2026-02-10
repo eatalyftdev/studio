@@ -3,140 +3,117 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getDb, getRtdb } from '@/ai/firebase';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
 
-/**
- * Hardened MeSomb Webhook Handler (Enterprise Admin SDK).
- * Bypasses Firestore security rules to atomically activate missions and settle funds.
- */
-
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
-    const data = await request.json();
+    const body = await request.json();
     
-    const status = data.status || (data.success ? 'SUCCESS' : 'FAILED');
-    const amount = Number(data.amount);
-    const trxID = data.trxID || data.id;
-
-    if (!trxID) return NextResponse.json({ success: false, message: "Invalid ID" });
+    // MeSomb sends 'id' as the internal transaction ref and 'status'
+    const reference = body.reference || body.nonce; 
+    const success = body.status === 'SUCCESS';
+    const amount = Number(body.amount);
 
     const db = getDb();
     const rtdb = getRtdb();
-    
-    const transactionRef = db.collection('transactions').doc(trxID);
-    const transactionDoc = await transactionRef.get();
 
-    if (!transactionDoc.exists) {
-        console.error(`Webhook: No matching record found for ${trxID}`);
-        return NextResponse.json({ success: true, message: "Orphan handled" });
+    // 1. Identify the Payment Request
+    // Extract ID from nonce (EATA_paymentRequestId)
+    const paymentRequestId = reference.startsWith('EATA_') ? reference.replace('EATA_', '') : null;
+    
+    let paymentRef;
+    let paymentData;
+
+    if (paymentRequestId) {
+        paymentRef = db.collection('payment_requests').doc(paymentRequestId);
+        const pSnap = await paymentRef.get();
+        if (pSnap.exists) paymentData = pSnap.data();
     }
 
-    const txData = transactionDoc.data()!;
-    const { userId, rideId, parcelId, orderId, tripId, seats, promoId, vendorId, cart } = txData;
+    // Fallback: Query by reference if nonce logic differs
+    if (!paymentData) {
+        const query = await db.collection('payment_requests').where('reference', '==', body.reference).limit(1).get();
+        if (!query.empty) {
+            paymentRef = query.docs[0].ref;
+            paymentData = query.docs[0].data();
+        }
+    }
 
-    await db.runTransaction(async (t) => {
-        t.update(transactionRef, { 
-            status: status === 'SUCCESS' ? 'completed' : 'failed', 
-            updatedAt: FieldValue.serverTimestamp()
+    if (!paymentRef || !paymentData) {
+        console.error(`Webhook: Orphaned transaction received. Ref: ${reference}`);
+        return NextResponse.json({ ok: true }); // Acknowledge to gateway
+    }
+
+    if (paymentData.status === 'SUCCESS') {
+        return NextResponse.json({ ok: true }); // Idempotency
+    }
+
+    if (!success) {
+        await paymentRef.update({ status: 'FAILED', failureReason: body.message });
+        return NextResponse.json({ ok: true });
+    }
+
+    // 2. ATOMIC SETTLEMENT TRANSACTION
+    await db.runTransaction(async (tx) => {
+        const walletRef = db.collection('wallets').doc(paymentData.userId);
+        const userRef = db.collection('users').doc(paymentData.userId);
+        const transactionRef = db.collection('transactions').doc();
+
+        // Credit Wallet
+        tx.set(walletRef, { 
+            balance: FieldValue.increment(amount),
+            updatedAt: FieldValue.serverTimestamp() 
+        }, { merge: true });
+
+        tx.set(userRef, { 'wallet.balance': FieldValue.increment(amount) }, { merge: true });
+
+        // Update Request Node
+        tx.update(paymentRef, {
+            status: "SUCCESS",
+            completedAt: FieldValue.serverTimestamp(),
         });
 
-        if (status === 'SUCCESS') {
-            const walletRef = db.collection('wallets').doc(userId);
-            const userRef = db.collection('users').doc(userId);
+        // Record Permanent Ledger
+        tx.set(transactionRef, {
+            id: transactionRef.id,
+            userId: paymentData.userId,
+            amount: amount,
+            type: 'credit',
+            status: 'completed',
+            details: paymentData.details || 'Wallet Top-Up',
+            serviceType: 'Payment',
+            method: 'momo',
+            transactionDate: FieldValue.serverTimestamp(),
+            reference: reference
+        });
 
-            // Handle Top-Up (No mission IDs)
-            if (!rideId && !parcelId && !orderId && !tripId) {
-                t.set(walletRef, { 
-                    balance: FieldValue.increment(amount),
-                    updatedAt: FieldValue.serverTimestamp() 
-                }, { merge: true });
-
-                t.set(userRef, { 'wallet.balance': FieldValue.increment(amount) }, { merge: true });
-            }
-
-            // Handle Promo Usage
-            if (promoId) {
-                const promoRef = db.collection('promo_codes').doc(promoId);
-                t.update(promoRef, { usedCount: FieldValue.increment(1) });
-
-                const usageRef = db.collection('promo_usage').doc(`${promoId}_${userId}`);
-                t.set(usageRef, {
-                    promoId: promoId,
-                    userId,
-                    usedCount: FieldValue.increment(1),
-                    lastUsedAt: FieldValue.serverTimestamp()
-                }, { merge: true });
-            }
-
-            // Activate Mission Specific Nodes
-            if (rideId) {
-                const rideRef = db.collection('rides').doc(rideId);
-                t.update(rideRef, { status: 'searching', paymentStatus: 'paid', paymentMethod: 'momo', publicToDrivers: true });
-                const rideSnap = await rideRef.get();
-                if (rideSnap.exists) {
-                    await rtdb.ref(`pending_rides/${rideId}`).set({ ...rideSnap.data(), status: 'searching' });
-                }
-            }
-
-            if (parcelId) {
-                const parcelRef = db.collection('parcels').doc(parcelId);
-                t.update(parcelRef, { status: 'requested', paymentStatus: 'paid', paymentMethod: 'momo', publicToAgents: true });
-                const parcelSnap = await parcelRef.get();
-                if (parcelSnap.exists) {
-                    await rtdb.ref(`pending_parcels/${parcelId}`).set({ ...parcelSnap.data(), status: 'requested' });
-                }
-            }
-
-            if (orderId) {
-                const orderRef = db.collection('food_orders').doc(orderId);
-                t.set(orderRef, {
-                    id: orderId,
-                    userId,
-                    vendorId: vendorId,
-                    totalAmount: amount,
-                    status: 'pending',
-                    orderDate: FieldValue.serverTimestamp(),
-                    items: cart || [],
-                    paymentMethod: 'momo',
-                    paymentStatus: 'paid'
-                });
-                // Broadcast to RTDB
-                await rtdb.ref(`pending_orders/${vendorId}/${orderId}`).set({
-                    id: orderId,
-                    totalAmount: amount,
-                    status: 'pending',
-                    orderDate: Date.now()
-                });
-            }
-
-            if (tripId && seats) {
-                const tripRef = db.collection('trips').doc(tripId);
-                t.update(tripRef, {
-                    occupancy: FieldValue.increment(seats.length),
-                    bookedSeats: FieldValue.arrayUnion(...seats)
-                });
+        // Handle Activation if mission metadata exists
+        if (paymentData.missionMetadata) {
+            const { type, id, metadata } = paymentData.missionMetadata;
+            if (type === 'Ride') {
+                tx.update(db.collection('rides').doc(id), { status: 'searching', paymentStatus: 'paid' });
+            } else if (type === 'Parcel') {
+                tx.update(db.collection('parcels').doc(id), { status: 'requested', paymentStatus: 'paid' });
             }
         }
     });
 
-    // Notify User
-    if (status === 'SUCCESS') {
-        const userDoc = await db.collection('users').doc(userId).get();
-        const fcmToken = userDoc.data()?.fcmToken;
-        if (fcmToken) {
-            sendNotification({
-                fcmToken,
-                title: 'Mission Authorized! ✅',
-                body: `Your payment of ₣${amount.toLocaleString()} is confirmed.`,
-                data: { type: 'payment_success' }
-            }).catch(console.error);
-        }
+    // 3. User Notification
+    const userSnap = await db.collection('users').doc(paymentData.userId).get();
+    const fcmToken = userSnap.data()?.fcmToken;
+    if (fcmToken) {
+        await sendNotification({
+            fcmToken,
+            title: 'Top-Up Confirmed! ✅',
+            body: `Your wallet has been credited with ₣${amount.toLocaleString()}.`,
+            data: { type: 'payment_success' }
+        }).catch(console.error);
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ ok: true });
 
   } catch (error: any) {
-    console.error("Webhook Error:", error.message);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    console.error("Webhook Internal Failure:", error.message);
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
