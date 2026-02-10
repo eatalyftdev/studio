@@ -8,14 +8,13 @@ export const dynamic = 'force-dynamic';
 
 /**
  * @fileOverview Universal Settlement Webhook (Admin SDK Powered).
- * Handles financial finality across Vercel and Firestore by bypassing
- * client-side security rules.
+ * Handles financial finality by bypassing client-side security rules.
  */
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    console.log("[Webhook] MeSomb Callback Received:", body);
     
-    // MeSomb Payload Extraction
     const reference = body.reference || body.nonce; 
     const success = body.status === 'SUCCESS';
     const amount = Number(body.amount);
@@ -37,8 +36,8 @@ export async function POST(request: NextRequest) {
         }
     }
 
-    // Fallback search if ID matching fails
-    if (!paymentData) {
+    // Fallback: Search by reference
+    if (!paymentData && reference) {
         const query = await adminDb.collection('payment_requests').where('reference', '==', reference).limit(1).get();
         if (!query.empty) {
             paymentRef = query.docs[0].ref;
@@ -47,7 +46,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!paymentRef || !paymentData) {
-        console.warn(`Webhook: Orphaned transaction reference: ${reference}`);
+        console.warn(`[Webhook] Orphaned reference ignored: ${reference}`);
         return NextResponse.json({ ok: true }); 
     }
 
@@ -57,7 +56,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!success) {
-        await paymentRef.update({ status: 'FAILED', failureReason: body.message });
+        await paymentRef.update({ status: 'FAILED', failureReason: body.message || 'Gateway rejected' });
         return NextResponse.json({ ok: true });
     }
 
@@ -66,6 +65,7 @@ export async function POST(request: NextRequest) {
         const walletRef = adminDb.collection('wallets').doc(paymentData.userId);
         const userRef = adminDb.collection('users').doc(paymentData.userId);
         const transactionRef = adminDb.collection('transactions').doc();
+        // Record in user sub-ledger for visibility
         const subTxRef = adminDb.collection('users').doc(paymentData.userId).collection('transactions').doc(transactionRef.id);
 
         const pointsEarned = Math.floor(amount * 0.1);
@@ -135,7 +135,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true });
 
   } catch (error: any) {
-    console.error("Vercel Webhook Failure:", error.message);
+    console.error("[Webhook] Vercel Settlement Failure:", error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

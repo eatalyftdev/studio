@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -46,21 +45,22 @@ export default function SeedPage() {
       const batch = writeBatch(firestore);
       let totalDocs = 0;
 
-      // --- SYSTEM SETTINGS ---
+      // --- SYSTEM SETTINGS (Hierarchical Sync) ---
+      // system (coll) -> settings (doc) -> payments (subcoll) -> mesomb (doc)
       batch.set(doc(firestore, 'system/settings/payments', 'mesomb'), systemSettingsData.payments.mesomb);
       totalDocs++;
+
+      // system (coll) -> settings (doc) -> features (subcoll) -> {featureId} (doc)
       Object.entries(systemSettingsData.features).forEach(([featureId, data]) => {
           batch.set(doc(firestore, 'system/settings/features', featureId), data);
           totalDocs++;
       });
+
+      // Standard Config Nodes
       batch.set(doc(firestore, 'system/settings/maintenance', 'main'), systemSettingsData.maintenance.main);
       totalDocs++;
       batch.set(doc(firestore, 'system/settings/email', 'config'), systemSettingsData.email.config);
       totalDocs++;
-      Object.entries(systemSettingsData.email_templates).forEach(([templateId, data]) => {
-          batch.set(doc(firestore, 'system/settings/email_templates', templateId), data);
-          totalDocs++;
-      });
       batch.set(doc(firestore, 'system/settings/fcm', 'config'), systemSettingsData.fcm.config);
       totalDocs++;
       batch.set(doc(firestore, 'system/settings/frontend', 'config'), systemSettingsData.frontend.config);
@@ -70,6 +70,10 @@ export default function SeedPage() {
       batch.set(doc(firestore, 'system/settings/loyalty', 'config'), systemSettingsData.loyalty.config);
       totalDocs++;
       batch.set(doc(firestore, 'system/settings/tax', 'config'), systemSettingsData.tax.config);
+      totalDocs++;
+      batch.set(doc(firestore, 'system/settings/rides', 'config'), systemSettingsData.rides.config);
+      totalDocs++;
+      batch.set(doc(firestore, 'system/settings/parcels', 'config'), systemSettingsData.parcels.config);
       totalDocs++;
 
       // --- SYSTEM ADMINS ---
@@ -88,7 +92,6 @@ export default function SeedPage() {
           totalDocs++;
       });
       
-      // Testimonials Initialization
       testimonialsData.forEach(test => {
           batch.set(doc(firestore, 'testimonials', test.id), { 
               ...test, 
@@ -98,7 +101,6 @@ export default function SeedPage() {
           totalDocs++;
       });
 
-      // Travel Deals Initialization
       travelDealsData.forEach(deal => {
           batch.set(doc(firestore, 'travel_deals', deal.id), { 
               ...deal, 
@@ -108,7 +110,6 @@ export default function SeedPage() {
           totalDocs++;
       });
 
-      // Promo Codes Initialization
       promoCodesData.forEach(promo => {
           batch.set(doc(firestore, 'promo_codes', promo.id), { 
               ...promo, 
@@ -134,15 +135,15 @@ export default function SeedPage() {
       await batch.commit();
 
       toast({
-        title: "System Initialized!",
-        description: `Successfully synchronized ${totalDocs} manifest nodes. Refresh the hub to view updated assets.`,
+        title: "Ecosystem Initialized!",
+        description: `Successfully synchronized ${totalDocs} manifest nodes.`,
       });
     } catch (error: any) {
-      console.error("Error seeding database: ", error);
+      console.error("Initialization Failure:", error);
       toast({
         variant: "destructive",
-        title: "Hub Initialization Failure",
-        description: error.message || "Could not sync ecosystem data.",
+        title: "Hub Sync Failure",
+        description: error.message || "Could not deploy ecosystem data.",
       });
     } finally {
       setIsSeeding(false);

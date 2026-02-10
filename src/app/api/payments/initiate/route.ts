@@ -17,29 +17,38 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing required parameters." }, { status: 400 });
     }
 
+    // SANITIZE: Cameroon numbers must be 9 digits (e.g. 677123456)
+    const sanitizedPhone = phoneNumber.replace(/\D/g, '').slice(-9);
+    
+    console.log(`[Payment] Initiating request: ${paymentRequestId} for ${sanitizedPhone} via ${service}`);
+
     const paymentRef = adminDb.collection('payment_requests').doc(paymentRequestId);
     const snap = await paymentRef.get();
 
     if (!snap.exists) {
-      return NextResponse.json({ error: "Payment request not found." }, { status: 404 });
+      return NextResponse.json({ error: "Payment request not found in cluster." }, { status: 404 });
     }
 
     const data = snap.data();
     if (data?.status !== "PENDING") {
-      return NextResponse.json({ error: "Request already processed or invalid." }, { status: 400 });
+      return NextResponse.json({ error: "Request already processed." }, { status: 400 });
     }
 
-    // 1. Fetch Gateway Credentials via Admin SDK
+    // 1. Fetch Gateway Credentials via Admin SDK (Bypass rules)
     const settingsRef = adminDb.doc('system/settings/payments/mesomb');
     const settingsSnap = await settingsRef.get();
-    const config = settingsSnap.data();
+    
+    if (!settingsSnap.exists) {
+        console.error("[Payment] Critical Error: MeSomb configuration document missing at system/settings/payments/mesomb");
+        return NextResponse.json({ error: "Gateway node uninitialized. Contact support." }, { status: 500 });
+    }
 
+    const config = settingsSnap.data();
     if (!config || !config.applicationKey || !config.accessKey) {
-      return NextResponse.json({ error: "Payment gateway not configured." }, { status: 500 });
+      return NextResponse.json({ error: "Payment gateway keys missing." }, { status: 500 });
     }
 
     // 2. Initiate MeSomb Collection
-    // CRITICAL: We use the full paymentRequestId as the nonce for reliable webhook matching
     const nonce = `EATA_${paymentRequestId}`;
     
     const response = await fetch('https://mesomb.com/api/v1.1/payment/collect/', {
@@ -53,7 +62,7 @@ export async function POST(request: NextRequest) {
         body: JSON.stringify({
             amount: data.amount,
             service: service,
-            payer: phoneNumber,
+            payer: sanitizedPhone,
             country: 'CM',
             currency: 'XAF',
             nonce: nonce,
@@ -62,9 +71,10 @@ export async function POST(request: NextRequest) {
     });
 
     const result = await response.json();
+    console.log("[Payment] MeSomb Response:", result);
 
     if (response.status !== 200) {
-        return NextResponse.json({ error: result.detail || "Gateway rejected the request." }, { status: response.status });
+        return NextResponse.json({ error: result.detail || result.message || "Gateway rejected the request." }, { status: response.status });
     }
 
     // 3. Transition Request to PROCESSING
@@ -72,14 +82,14 @@ export async function POST(request: NextRequest) {
       status: "PROCESSING",
       gatewayRef: result.id || null,
       serviceProvider: service,
-      payerNumber: phoneNumber,
+      payerNumber: sanitizedPhone,
       updatedAt: Timestamp.now()
     });
 
     return NextResponse.json({ success: true });
 
   } catch (error: any) {
-    console.error("Vercel: Payment Initiation Failure:", error.message);
+    console.error("[Payment] Vercel Initiation Node Failure:", error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
