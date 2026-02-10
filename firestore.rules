@@ -223,7 +223,8 @@ service cloud.firestore {
     }
 
     match /promo_usage/{usageId} {
-      allow read, write: if isSignedIn() && (request.resource.data.userId == uid() || resource.data.userId == uid() || isAdmin());
+      allow read: if isSignedIn() && (usageId.split('_')[1] == uid());
+      allow write: if isSignedIn();
     }
 
     /* =====================================================

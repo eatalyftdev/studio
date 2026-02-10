@@ -112,7 +112,7 @@ const TransactionRow = ({ tx }: { tx: Transaction }) => {
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60 truncate max-w-[150px]">
                         {tx.details || (tx.type === 'debit' ? 'Payment Settlement' : 'Wallet Credit')}
                     </p>
-                    <p className="text-[9px] font-medium text-muted-foreground uppercase tracking-tighter mt-0.5 opacity-40">
+                    <p className="text-[9px] font-medium text-muted-foreground uppercase tracking-tighter mt-0.5 opacity(40)">
                         {formatDate(tx.transactionDate)} • Ref: {tx.id.substring(0,8).toUpperCase()}
                     </p>
                 </div>
@@ -197,8 +197,8 @@ export default function WalletPage() {
             });
             form.reset({ amount: 0, phoneNumber: user.phoneNumber || '', service: 'MTN' });
 
-            // Handshake listener for real-time balance sync
-            const txRef = doc(firestore, 'transactions', result.transactionId);
+            // Handshake listener for real-time balance sync using subcollection node
+            const txRef = doc(firestore, 'users', user.uid, 'transactions', result.transactionId);
             const unsubscribe = onSnapshot(txRef, 
                 (snap) => {
                     if (snap.exists()) {
@@ -211,7 +211,9 @@ export default function WalletPage() {
                         }
                     }
                 },
-                () => { /* Handshake handling */ }
+                (err) => {
+                    console.debug("Handshake Node: Document propagation pending...");
+                }
             );
         } else {
              toast({

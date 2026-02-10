@@ -10,6 +10,7 @@ import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 
 /**
  * Initiates a real-time USSD push via direct Admin SDK access.
+ * Transactions are written to both root and user subcollections for ledger visibility.
  */
 export async function processPayment(payload: {
   userId: string;
@@ -32,6 +33,7 @@ export async function processPayment(payload: {
     }
 
     const transactionRef = db.collection('transactions').doc();
+    const subTxRef = db.collection('users').doc(payload.userId).collection('transactions').doc(transactionRef.id);
     const txId = transactionRef.id;
     const nonce = `EATA_${txId}`;
 
@@ -60,7 +62,7 @@ export async function processPayment(payload: {
         throw new Error(result.detail || result.message || "Gateway rejected the request.");
     }
 
-    await transactionRef.set({
+    const transactionData = {
         id: txId,
         userId: payload.userId,
         amount: payload.amount,
@@ -79,7 +81,13 @@ export async function processPayment(payload: {
         promoId: payload.metadata?.promoId || null,
         discount: payload.metadata?.discount || 0,
         metadata: { payer: payload.payer, nonce }
-    });
+    };
+
+    // Atomic sync to both ledger nodes
+    const batch = db.batch();
+    batch.set(transactionRef, transactionData);
+    batch.set(subTxRef, transactionData);
+    await batch.commit();
 
     return { success: true, transactionId: txId };
 
@@ -130,6 +138,7 @@ export async function cancelMissionAndRefund({
           const walletRef = db.collection('wallets').doc(userId);
           const userRef = db.collection('users').doc(userId);
           const transactionRef = db.collection('transactions').doc();
+          const subTxRef = db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id);
 
           tx.set(walletRef, { 
             balance: FieldValue.increment(amount),
@@ -140,7 +149,7 @@ export async function cancelMissionAndRefund({
             'wallet.balance': FieldValue.increment(amount) 
           }, { merge: true });
 
-          tx.set(transactionRef, {
+          const refundTx = {
             id: transactionRef.id,
             userId,
             amount,
@@ -150,7 +159,10 @@ export async function cancelMissionAndRefund({
             serviceType: 'Refund',
             transactionDate: Timestamp.now(),
             metadata: { missionId, reason }
-          });
+          };
+
+          tx.set(transactionRef, refundTx);
+          tx.set(subTxRef, refundTx);
         }
       }
 
