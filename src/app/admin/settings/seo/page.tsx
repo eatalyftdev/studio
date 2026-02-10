@@ -1,4 +1,3 @@
-
 'use client';
 
 import React from 'react';
@@ -45,7 +44,7 @@ export default function SeoSettingsPage() {
         title: seoSettings?.title || 'Eatalyft Horizon | One App, Infinite Moves',
         description: seoSettings?.description || 'The all-in-one ecosystem for ride-hailing, food delivery, and smart services.',
         keywords: seoSettings?.keywords || 'ride-hailing, food delivery, cameroon, logistics',
-        ogImage: seoSettings?.ogImage || '',
+        ogImage: seoSettings?.ogImage || '/favicon.png',
         twitterHandle: seoSettings?.twitterHandle || '@eatalyft',
     },
   });

@@ -46,9 +46,9 @@ export const metadata: Metadata = {
     description: 'Rides, food, and logistics unified in one smart ecosystem.',
     images: [
       {
-        url: '/og-image.png',
-        width: 1200,
-        height: 630,
+        url: '/favicon.png',
+        width: 512,
+        height: 512,
         alt: 'Eatalyft Horizon - One App, Infinite Moves',
       },
     ],
@@ -57,14 +57,14 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Eatalyft Horizon | One App, Infinite Moves',
     description: 'Your world of convenience in a single tap.',
-    images: ['/og-image.png'],
+    images: ['/favicon.png'],
     creator: '@eatalyft',
   },
   manifest: '/manifest.json',
   icons: {
     icon: '/favicon.ico',
     shortcut: '/favicon.ico',
-    apple: '/icons/apple-touch-icon.png',
+    apple: '/favicon.png',
   },
 };
 

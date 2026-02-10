@@ -10,18 +10,7 @@
   "scope": "/",
   "icons": [
     {
-      "src": "/favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
-    },
-    {
-      "src": "/icons/icon-192x192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icons/icon-512x512.png",
+      "src": "/favicon.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
@@ -31,12 +20,12 @@
     {
       "name": "Book a Ride",
       "url": "/ride",
-      "icons": [{ "src": "/icons/ride-shortcut.png", "sizes": "96x96" }]
+      "icons": [{ "src": "/favicon.png", "sizes": "96x96" }]
     },
     {
       "name": "Order Food",
       "url": "/food",
-      "icons": [{ "src": "/icons/food-shortcut.png", "sizes": "96x96" }]
+      "icons": [{ "src": "/favicon.png", "sizes": "96x96" }]
     }
   ]
 }
