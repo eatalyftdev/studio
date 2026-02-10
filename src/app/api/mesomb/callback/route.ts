@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
 import { adminDb } from '@/ai/firebase';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
 
@@ -7,15 +7,15 @@ export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 /**
- * @fileOverview Universal Settlement Webhook.
- * Handles financial finality across Vercel and Firestore.
+ * @fileOverview Universal Settlement Webhook (Admin SDK Powered).
+ * Handles financial finality across Vercel and Firestore by bypassing
+ * client-side security rules.
  */
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     
     // MeSomb Payload Extraction
-    // Nonce is EATA_PAYMENT_REQUEST_ID
     const reference = body.reference || body.nonce; 
     const success = body.status === 'SUCCESS';
     const amount = Number(body.amount);
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true });
     }
 
-    // 2. ATOMIC SETTLEMENT TRANSACTION
+    // 2. ATOMIC SETTLEMENT TRANSACTION (Bypassing Client Rules)
     await adminDb.runTransaction(async (tx) => {
         const walletRef = adminDb.collection('wallets').doc(paymentData.userId);
         const userRef = adminDb.collection('users').doc(paymentData.userId);
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
             'wallet.points': FieldValue.increment(pointsEarned)
         }, { merge: true });
 
-        // Record Permanent Ledger Entry (Root and User Subcollection)
+        // Record Permanent Ledger Entry
         const txRecord = {
             id: transactionRef.id,
             userId: paymentData.userId,
@@ -103,9 +103,8 @@ export async function POST(request: NextRequest) {
         // Handle Automatic Mission Activation
         if (paymentData.missionMetadata) {
             const { type, id } = paymentData.missionMetadata;
-            const missionRef = adminDb.collection(
-                type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders')
-            ).doc(id);
+            const collectionName = type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders');
+            const missionRef = adminDb.collection(collectionName).doc(id);
 
             tx.update(missionRef, { 
                 status: type === 'Ride' ? 'searching' : (type === 'Parcel' ? 'requested' : 'pending'),

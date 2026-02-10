@@ -47,43 +47,25 @@ service cloud.firestore {
        🌍 1. PUBLIC DISCOVERY & SYSTEM CONFIG
     ===================================================== */
     
-    // Core App Config (Essential for startup and checkout)
-    match /system/settings/maintenance/main {
-      allow read: if true;
-    }
+    // Core App Config
+    match /system/settings/maintenance/main { allow read: if true; }
+    match /system/settings/seo/config { allow read: if true; }
+    match /system/settings/loyalty/config { allow read: if true; }
+    match /system/settings/rides/config { allow read: if true; }
+    match /system/settings/parcels/config { allow read: if true; }
+    match /system/settings/tax/config { allow read: if true; }
 
-    match /system/settings/seo/config {
-      allow read: if true;
-    }
-
-    match /system/settings/loyalty/config {
-      allow read: if true;
-    }
-
-    match /system/settings/rides/config {
-      allow read: if true;
-    }
-
-    match /system/settings/parcels/config {
-      allow read: if true;
-    }
-
-    match /system/settings/tax/config {
-      allow read: if true;
-    }
-
-    // Discovery Registries (Public for discovery carousels and SEO)
-    match /testimonials/{id} { allow read: if true; }
-    match /travel_deals/{id} { allow read: if true; }
-    match /partners/{id} { allow read: if true; }
-    match /faqs/{id} { allow read: if true; }
-    match /vendors/{id} { allow read: if true; }
-    match /menu/{id} { allow read: if true; }
-    match /trips/{id} { allow read: if true; }
+    // Discovery Registries (Public for homepage and SEO)
+    match /testimonials/{testimonialId} { allow read: if true; }
+    match /travel_deals/{dealId} { allow read: if true; }
+    match /partners/{partnerId} { allow read: if true; }
+    match /faqs/{faqId} { allow read: if true; }
+    match /vendors/{vendorId} { allow read: if true; }
+    match /menu/{itemId} { allow read: if true; }
+    match /trips/{tripId} { allow read: if true; }
 
     match /promo_codes/{promoId} {
       allow read: if true;
-      // Allow atomic increments for usedCount during checkout
       allow update: if isSignedIn() && (
         request.resource.data.usedCount == resource.data.usedCount + 1 ||
         isAdmin()
@@ -97,12 +79,13 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
-      // Protect sensitive role and agency assignment fields
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'managedAgencyId']));
       allow delete: if isOwner(userId) || isAdmin();
       
       match /transactions/{transactionId} {
-        allow read, write: if isOwner(userId) || isAdmin();
+        allow read: if isOwner(userId) || isAdmin();
+        // Writes strictly reserved for Admin SDK
+        allow write: if isAdmin();
       }
     }
     
@@ -162,12 +145,10 @@ service cloud.firestore {
     }
 
     match /trips/{tripId} {
-      allow read: if true;
       allow create: if isSignedIn() && (isAgencyStaff(request.resource.data.agencyId) || isAdmin());
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
         isAdmin() ||
-        // Support atomic occupancy increments and seat manifest updates (arrayUnion)
         request.resource.data.keys().hasOnly(resource.data.keys().concat(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
       );
     }
@@ -183,16 +164,13 @@ service cloud.firestore {
     }
     
     match /vendors/{vendorId} {
-       allow read: if true;
        allow create, update: if (isSignedIn() && (request.resource.data.ownerId == uid() || vendorId == uid())) || isAdmin();
-       
        match /{subcollection}/{docId=**} {
          allow read, write: if isOwner(vendorId) || isAdmin();
        }
     }
 
     match /menu/{itemId} {
-      allow read: if true;
       allow write: if isSignedIn() && (
         (request.method == 'create' && request.resource.data.vendorId == uid()) ||
         (resource.data.vendorId == uid()) ||
@@ -206,22 +184,22 @@ service cloud.firestore {
 
     match /wallets/{walletId} {
       allow read: if isOwner(walletId) || isAdmin();
-      // Allow atomic wallet adjustments during checkout
-      allow write: if isOwner(walletId) || isAdmin();
+      // Only Admin SDK / Manual Admin override can write to balance
+      allow write: if isAdmin();
     }
     
     match /transactions/{transactionId} {
-        // Allows the real-time listener to handshake even before doc is created
         allow read: if isSignedIn() && (resource == null || resource.data.userId == uid() || isAdmin());
-        // Only owner can create or update their transactions
-        allow create: if isSignedIn() && request.resource.data.userId == uid();
-        allow update: if isSignedIn() && resource.data.userId == uid();
+        // Writes strictly reserved for Admin SDK
+        allow write: if isAdmin();
     }
 
     match /payment_requests/{id} {
-      allow create: if isSignedIn() && request.resource.data.userId == uid();
-      allow read: if isSignedIn() && resource.data.userId == uid();
-      allow update, delete: if false;
+      // Users initiate
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      // Admin SDK finalizes
+      allow update, delete: if isAdmin();
     }
 
     match /promo_usage/{usageId} {

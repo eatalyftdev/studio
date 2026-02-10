@@ -74,9 +74,8 @@ export async function processWalletPayment({
 
       // 3. Activate Mission Node
       const { type, id } = missionMetadata;
-      const missionRef = db.collection(
-        type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders')
-      ).doc(id);
+      const collectionName = type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders');
+      const missionRef = db.collection(collectionName).doc(id);
 
       tx.update(missionRef, { 
         status: type === 'Ride' ? 'searching' : (type === 'Parcel' ? 'requested' : 'pending'),
@@ -158,9 +157,8 @@ export async function processPayment(payload: {
         metadata: { payer: payload.payer, nonce }
     };
 
-    const batch = db.batch();
-    batch.set(transactionRef, transactionData);
-    await batch.commit();
+    // User is prohibited from creating transactions, so we use Admin SDK here
+    await transactionRef.set(transactionData);
 
     return { success: true, transactionId: txId };
 
