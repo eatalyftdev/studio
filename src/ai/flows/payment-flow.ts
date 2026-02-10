@@ -9,8 +9,91 @@ import { getDb } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 
 /**
+ * Atomic Wallet Payment Node.
+ * Deducts funds from user wallet and activates mission server-side.
+ * Bypasses client rules to ensure financial integrity.
+ */
+export async function processWalletPayment({
+  userId,
+  amount,
+  serviceType,
+  missionMetadata
+}: {
+  userId: string;
+  amount: number;
+  serviceType: string;
+  missionMetadata: { type: string; id: string };
+}) {
+  const db = getDb();
+  
+  try {
+    return await db.runTransaction(async (tx) => {
+      const walletRef = db.collection('wallets').doc(userId);
+      const userRef = db.collection('users').doc(userId);
+      const transactionRef = db.collection('transactions').doc();
+      const subTxRef = db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id);
+
+      const walletSnap = await tx.get(walletRef);
+      const balance = walletSnap.exists ? (walletSnap.data()?.balance || 0) : 0;
+
+      if (balance < amount) {
+        throw new Error("INSUFFICIENT_FUNDS: Wallet node has insufficient credits.");
+      }
+
+      const pointsEarned = Math.floor(amount * 0.1);
+
+      // 1. Deduct Balance & Increment Points
+      tx.update(walletRef, { 
+        balance: FieldValue.increment(-amount),
+        points: FieldValue.increment(pointsEarned),
+        updatedAt: Timestamp.now() 
+      });
+
+      tx.update(userRef, {
+        'wallet.balance': FieldValue.increment(-amount),
+        'wallet.points': FieldValue.increment(pointsEarned)
+      });
+
+      // 2. Record Ledger Entry
+      const txData = {
+        id: transactionRef.id,
+        userId,
+        amount,
+        type: 'payment',
+        status: 'completed',
+        method: 'wallet',
+        serviceType,
+        details: `${serviceType} Settlement`,
+        transactionDate: Timestamp.now(),
+        missionId: missionMetadata.id,
+        loyaltyEarned: pointsEarned
+      };
+
+      tx.set(transactionRef, txData);
+      tx.set(subTxRef, txData);
+
+      // 3. Activate Mission Node
+      const { type, id } = missionMetadata;
+      const missionRef = db.collection(
+        type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders')
+      ).doc(id);
+
+      tx.update(missionRef, { 
+        status: type === 'Ride' ? 'searching' : (type === 'Parcel' ? 'requested' : 'pending'),
+        paymentStatus: 'paid',
+        updatedAt: Timestamp.now()
+      });
+
+      return { success: true };
+    });
+  } catch (error: any) {
+    console.error("Wallet Payment Protocol Failure:", error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+/**
  * Initiates a real-time USSD push via direct Admin SDK access.
- * Transactions are written to both root and user subcollections for ledger visibility.
  */
 export async function processPayment(payload: {
   userId: string;
@@ -33,7 +116,6 @@ export async function processPayment(payload: {
     }
 
     const transactionRef = db.collection('transactions').doc();
-    const subTxRef = db.collection('users').doc(payload.userId).collection('transactions').doc(transactionRef.id);
     const txId = transactionRef.id;
     const nonce = `EATA_${txId}`;
 
@@ -73,20 +155,11 @@ export async function processPayment(payload: {
         serviceType: payload.serviceType || 'Wallet Settlement',
         details: payload.details || `${payload.serviceType} via ${payload.service}`,
         transactionDate: Timestamp.now(),
-        rideId: payload.metadata?.rideId || null,
-        parcelId: payload.metadata?.parcelId || null,
-        orderId: payload.metadata?.orderId || null,
-        tripId: payload.metadata?.tripId || null,
-        seats: payload.metadata?.seats || null,
-        promoId: payload.metadata?.promoId || null,
-        discount: payload.metadata?.discount || 0,
         metadata: { payer: payload.payer, nonce }
     };
 
-    // Atomic sync to both ledger nodes
     const batch = db.batch();
     batch.set(transactionRef, transactionData);
-    batch.set(subTxRef, transactionData);
     await batch.commit();
 
     return { success: true, transactionId: txId };
@@ -99,7 +172,6 @@ export async function processPayment(payload: {
 
 /**
  * Executes a terminal cancellation and atomically refunds the user's wallet.
- * Powered by privileged Admin SDK to ensure financial integrity.
  */
 export async function cancelMissionAndRefund({
   missionId,

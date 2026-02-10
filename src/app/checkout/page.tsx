@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { doc, onSnapshot, writeBatch, serverTimestamp, increment, collection, addDoc } from 'firebase/firestore';
+import { doc, onSnapshot, serverTimestamp, collection, addDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -23,6 +23,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import BottomNav from '@/components/bottom-nav';
 import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
+import { processWalletPayment } from '@/ai/flows/payment-flow';
 
 function CheckoutFlow() {
   const router = useRouter();
@@ -91,7 +92,7 @@ function CheckoutFlow() {
         const result = await validatePromoAction({
             code: promoCode,
             userId: user.uid,
-            serviceType: serviceType === 'Ride' ? 'Rides' : serviceType,
+            serviceType: serviceType,
             orderAmount: subtotal
         });
         if (result.isValid) {
@@ -117,47 +118,25 @@ function CheckoutFlow() {
       if (paymentMethod === 'wallet') {
           setPaymentStatus('finalizing');
           try {
-              const batch = writeBatch(firestore);
-              const wRef = doc(firestore, 'wallets', user.uid);
-              const userRef = doc(firestore, 'users', user.uid);
-              const txRef = doc(collection(firestore, 'users', user.uid, 'transactions'));
-
-              const pointsEarned = Math.floor(totalAmount * 0.1);
-              batch.update(wRef, { balance: increment(-totalAmount), points: increment(pointsEarned), updatedAt: serverTimestamp() });
-              batch.update(userRef, { 'wallet.balance': increment(-totalAmount), 'wallet.points': increment(pointsEarned) });
-
-              batch.set(txRef, {
-                  id: txRef.id,
+              // Call Privileged Server Action to process wallet payment
+              const result = await processWalletPayment({
                   userId: user.uid,
                   amount: totalAmount,
-                  type: 'payment',
-                  status: 'completed',
-                  method: 'wallet',
                   serviceType,
-                  details: `${serviceType} Settlement`,
-                  transactionDate: serverTimestamp(),
-                  missionId,
-                  loyaltyEarned: pointsEarned
+                  missionMetadata
               });
 
-              if (serviceType === 'Ride') batch.update(doc(firestore, 'rides', missionId), { status: 'searching', paymentStatus: 'paid', publicToDrivers: true });
-              else if (serviceType === 'Parcel') batch.update(doc(firestore, 'parcels', missionId), { status: 'requested', paymentStatus: 'paid', publicToAgents: true });
-              else if (serviceType === 'Bus') {
-                  batch.update(doc(firestore, 'bus', missionId), { status: 'confirmed' });
-                  const tId = searchParams.get('tripId');
-                  const s = searchParams.get('seats')?.split(',');
-                  if (tId && s) batch.update(doc(firestore, 'trips', tId), { occupancy: increment(s.length), bookedSeats: increment(s.length) });
-              } else if (serviceType === 'Food') {
-                  batch.set(doc(firestore, 'food_orders', missionId), { id: missionId, userId: user.uid, totalAmount, status: 'pending', orderDate: serverTimestamp(), paymentStatus: 'paid', vendorId: searchParams.get('vendorId') });
+              if (result.success) {
+                  // Post-settlement background logic
+                  if (serviceType === 'Ride') assignRideToNearestDriver({ rideId: missionId }).catch(console.error);
+                  if (serviceType === 'Parcel') autoAssignParcel({ parcelId: missionId }).catch(console.error);
+                  if (serviceType === 'Food') clearCart();
+
+                  toast({ title: "Settlement Confirmed" });
+                  router.push('/dashboard');
+              } else {
+                  throw new Error(result.error);
               }
-
-              await batch.commit();
-              if (serviceType === 'Ride') assignRideToNearestDriver({ rideId: missionId }).catch(console.error);
-              if (serviceType === 'Parcel') autoAssignParcel({ parcelId: missionId }).catch(console.error);
-
-              toast({ title: "Settlement Confirmed" });
-              if (serviceType === 'Food') clearCart();
-              router.push('/dashboard');
           } catch (error: any) {
               toast({ variant: 'destructive', title: "Settlement Failed", description: error.message });
               setPaymentStatus('idle');

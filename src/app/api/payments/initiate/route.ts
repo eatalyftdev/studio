@@ -39,7 +39,9 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. Initiate MeSomb Collection
-    const nonce = `EATA_${paymentRequestId.substring(0, 8)}`;
+    // CRITICAL: We use the full paymentRequestId as the nonce for reliable webhook matching
+    const nonce = `EATA_${paymentRequestId}`;
+    
     const response = await fetch('https://mesomb.com/api/v1.1/payment/collect/', {
         method: 'POST',
         headers: {

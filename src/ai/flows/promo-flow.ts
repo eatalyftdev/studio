@@ -20,6 +20,18 @@ export type PromoValidationResult = {
 };
 
 /**
+ * Normalizes service names to handle pluralization and variations.
+ */
+function normalizeServiceType(type: string): string[] {
+    const t = type.toLowerCase().trim();
+    if (t === 'ride' || t === 'rides' || t === 'mobility') return ['Rides', 'Ride'];
+    if (t === 'food' || t === 'eatz') return ['Food', 'Foods'];
+    if (t === 'parcel' || t === 'parcels' || t === 'logistics') return ['Parcels', 'Parcel'];
+    if (t === 'bus' || t === 'travey' || t === 'travel') return ['Bus', 'Travey'];
+    return [type];
+}
+
+/**
  * Validates a promo code for any service vertical via direct Admin SDK.
  * This resolves "Node Offline" errors by operating in a privileged environment.
  */
@@ -31,11 +43,12 @@ export async function validatePromoAction({
 }: {
     code: string;
     userId: string;
-    serviceType: 'Rides' | 'Food' | 'Parcels' | 'Bus' | string;
+    serviceType: string;
     orderAmount: number;
 }): Promise<PromoValidationResult> {
     const db = getDb();
     const cleanCode = code.trim().toUpperCase();
+    const normalizedTypes = normalizeServiceType(serviceType);
 
     try {
         // 1. Fetch Active Promo Node (Bypass Rules)
@@ -58,8 +71,12 @@ export async function validatePromoAction({
             return { isValid: false, error: 'This campaign has ended.' };
         }
 
-        // 3. Service Scope Audit
-        if (promo.applicableServices && !promo.applicableServices.includes(serviceType)) {
+        // 3. Service Scope Audit (Intelligent Matching)
+        const isCompatible = promo.applicableServices?.some((s: string) => 
+            normalizedTypes.includes(s)
+        );
+
+        if (!isCompatible) {
             return { isValid: false, error: `Voucher is not valid for ${serviceType} missions.` };
         }
 
@@ -69,7 +86,7 @@ export async function validatePromoAction({
         }
 
         // 5. Global Quota Audit
-        if (promo.maxUses && promo.usedCount >= promo.maxUses) {
+        if (promo.maxUses && (promo.usedCount || 0) >= promo.maxUses) {
             return { isValid: false, error: 'Global claim quota reached.' };
         }
 
