@@ -16,7 +16,8 @@ function initializeAdmin(): admin.app.App {
   const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
   
-  // CRITICAL: Vercel/Render escape newline handling
+  // CRITICAL: Handle Vercel/Render newline escaping automatically.
+  // This allows the user to copy-paste the private key directly from the JSON.
   const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
 
   if (projectId && clientEmail && privateKey) {
@@ -31,11 +32,11 @@ function initializeAdmin(): admin.app.App {
         databaseURL: `https://${projectId}-default-rtdb.firebaseio.com`
       });
     } catch (err) {
-      console.error("[Admin SDK] Individual Env Init Failed", err);
+      console.error("[Admin SDK] Individual Env Init Failed. Checking fallback...", err);
     }
   }
 
-  // Fallback: Standard Service Account JSON (if provided as string)
+  // Fallback: Standard Service Account JSON (if provided as a single string)
   const saEnv = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (saEnv) {
     try {
@@ -59,7 +60,7 @@ function initializeAdmin(): admin.app.App {
     return admin.initializeApp();
   } catch (finalError) {
     if (admin.apps.length > 0) return admin.apps[0]!;
-    throw finalError;
+    throw new Error("[Admin SDK] Critical Failure: No valid credentials found in environment.");
   }
 }
 
@@ -70,9 +71,6 @@ export const adminDb = admin.firestore(app);
 export const adminAuth = admin.auth(app);
 export const adminMessaging = admin.messaging(app);
 export const adminRtdb = admin.database(app);
-
-// Verify initialization status
-console.log(`[Admin SDK] Hub Active: ${!!adminDb}`);
 
 export function getDb() { return adminDb; }
 export function getAuth() { return adminAuth; }

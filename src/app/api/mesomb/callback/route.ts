@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
-import { adminDb } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
 
 export const runtime = "nodejs";
@@ -9,9 +9,11 @@ export const dynamic = 'force-dynamic';
 /**
  * @fileOverview Universal Settlement Webhook (Admin SDK Powered).
  * Orchestrates financial finality and mission activation server-side.
- * Implements idempotency and atomic transactions to prevent double-crediting.
+ * Idempotent and rule-bypassing.
  */
 export async function POST(request: NextRequest) {
+  const db = getDb();
+  
   try {
     const body = await request.json();
     console.log("[Webhook] MeSomb Callback Received:", body);
@@ -20,36 +22,21 @@ export async function POST(request: NextRequest) {
     const success = body.status === 'SUCCESS';
     const amount = Number(body.amount);
 
+    if (!reference) {
+        return NextResponse.json({ error: "Missing reference" }, { status: 400 });
+    }
+
     // 1. Resolve Payment Request Node
-    let paymentRequestId = null;
-    if (reference && reference.startsWith('EATA_')) {
-        paymentRequestId = reference.replace('EATA_', '');
-    }
+    const paymentRequestId = reference.startsWith('EATA_') ? reference.replace('EATA_', '') : reference;
+    const paymentRef = db.collection('payment_requests').doc(paymentRequestId);
+    const pSnap = await paymentRef.get();
 
-    let paymentRef = null;
-    let paymentData = null;
-
-    if (paymentRequestId) {
-        paymentRef = adminDb.collection('payment_requests').doc(paymentRequestId);
-        const pSnap = await paymentRef.get();
-        if (pSnap.exists) {
-            paymentData = pSnap.data();
-        }
-    }
-
-    // Fallback: Search by reference index
-    if (!paymentData && reference) {
-        const query = await adminDb.collection('payment_requests').where('reference', '==', reference).limit(1).get();
-        if (!query.empty) {
-            paymentRef = query.docs[0].ref;
-            paymentData = query.docs[0].data();
-        }
-    }
-
-    if (!paymentRef || !paymentData) {
+    if (!pSnap.exists) {
         console.warn(`[Webhook] Orphaned reference ignored: ${reference}`);
         return NextResponse.json({ ok: true }); 
     }
+
+    const paymentData = pSnap.data()!;
 
     // IDEMPOTENCY: Prevent double settlement
     if (paymentData.status === 'SUCCESS') {
@@ -57,16 +44,20 @@ export async function POST(request: NextRequest) {
     }
 
     if (!success) {
-        await paymentRef.update({ status: 'FAILED', failureReason: body.message || 'Gateway rejected' });
+        await paymentRef.update({ 
+            status: 'FAILED', 
+            failureReason: body.message || 'Gateway rejected',
+            updatedAt: FieldValue.serverTimestamp()
+        });
         return NextResponse.json({ ok: true });
     }
 
     // 2. ATOMIC SETTLEMENT TRANSACTION (Bypassing Client Rules)
-    await adminDb.runTransaction(async (tx) => {
-        const walletRef = adminDb.collection('wallets').doc(paymentData.userId);
-        const userRef = adminDb.collection('users').doc(paymentData.userId);
-        const transactionRef = adminDb.collection('transactions').doc();
-        const subTxRef = adminDb.collection('users').doc(paymentData.userId).collection('transactions').doc(transactionRef.id);
+    await db.runTransaction(async (tx) => {
+        const walletRef = db.collection('wallets').doc(paymentData.userId);
+        const userRef = db.collection('users').doc(paymentData.userId);
+        const transactionRef = db.collection('transactions').doc();
+        const subTxRef = db.collection('users').doc(paymentData.userId).collection('transactions').doc(transactionRef.id);
 
         const pointsEarned = Math.floor(amount * 0.1);
 
@@ -104,7 +95,7 @@ export async function POST(request: NextRequest) {
         if (paymentData.missionMetadata) {
             const { type, id } = paymentData.missionMetadata;
             const collectionName = type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders');
-            const missionRef = adminDb.collection(collectionName).doc(id);
+            const missionRef = db.collection(collectionName).doc(id);
 
             tx.update(missionRef, { 
                 status: type === 'Ride' ? 'searching' : (type === 'Parcel' ? 'requested' : 'pending'),
@@ -121,8 +112,8 @@ export async function POST(request: NextRequest) {
     });
 
     // 3. Dispatch Push Confirmation
-    const userSnap = await adminDb.collection('users').doc(paymentData.userId).get();
-    const fcmToken = userSnap.data()?.fcmToken;
+    const userDoc = await db.collection('users').doc(paymentData.userId).get();
+    const fcmToken = userDoc.data()?.fcmToken;
     if (fcmToken) {
         await sendNotification({
             fcmToken,

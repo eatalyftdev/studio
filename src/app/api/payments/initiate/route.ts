@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminDb } from '@/ai/firebase';
+import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
 export const runtime = "nodejs";
@@ -8,9 +8,10 @@ export const dynamic = 'force-dynamic';
 /**
  * @fileOverview Secure Payment Initiation Node.
  * Bypasses client rules to trigger MeSomb USSD push requests.
- * Standardizes payer phone format for Cameroon.
  */
 export async function POST(request: NextRequest) {
+  const db = getDb();
+  
   try {
     const { paymentRequestId, phoneNumber, service } = await request.json();
 
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
     
     console.log(`[Payment] Initiating request: ${paymentRequestId} for ${sanitizedPhone} via ${service}`);
 
-    const paymentRef = adminDb.collection('payment_requests').doc(paymentRequestId);
+    const paymentRef = db.collection('payment_requests').doc(paymentRequestId);
     const snap = await paymentRef.get();
 
     if (!snap.exists) {
@@ -35,13 +36,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Request already processed." }, { status: 400 });
     }
 
-    // 2. Fetch Gateway Credentials via Admin SDK (Bypassing Hierarchy Rules)
-    const settingsRef = adminDb.doc('system/settings/payments/mesomb');
+    // 2. Fetch Gateway Credentials via Admin SDK
+    const settingsRef = db.doc('system/settings/payments/mesomb');
     const settingsSnap = await settingsRef.get();
     const config = settingsSnap.data();
 
     if (!config || !config.applicationKey || !config.accessKey) {
-      console.error("[Payment] Critical Error: MeSomb configuration missing at system/settings/payments/mesomb");
       return NextResponse.json({ error: "Gateway node uninitialized. Contact support." }, { status: 500 });
     }
 
@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
             country: 'CM',
             currency: 'XAF',
             nonce: nonce,
-            reference: `EataPay_${paymentRequestId.substring(0, 5)}`
+            reference: nonce
         })
     });
 
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
 
   } catch (error: any) {
-    console.error("[Payment] Vercel Initiation Node Failure:", error.message);
+    console.error("[Payment] Initiation Node Failure:", error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
