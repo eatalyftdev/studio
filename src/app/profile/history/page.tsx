@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
@@ -116,44 +115,49 @@ export default function UnifiedHistoryPage() {
 
   const filteredRides = useMemo(() => {
     if (!rides) return [];
+    const q = (searchQuery || '').toLowerCase();
     return rides.filter(r => r.id !== '_init' && (
-        r.pickupAddress?.toLowerCase().includes(searchQuery.toLowerCase()) || 
-        r.dropoffAddress?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.status?.toLowerCase().includes(searchQuery.toLowerCase())
+        (r.pickupAddress || '').toLowerCase().includes(q) || 
+        (r.dropoffAddress || '').toLowerCase().includes(q) ||
+        (r.status || '').toLowerCase().includes(q)
     ));
   }, [rides, searchQuery]);
 
   const filteredOrders = useMemo(() => {
     if (!foodOrders) return [];
+    const q = (searchQuery || '').toLowerCase();
     return foodOrders.filter(o => o.id !== '_init' && (
-        o.status?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        o.items?.some(i => i.name.toLowerCase().includes(searchQuery.toLowerCase()))
+        (o.status || '').toLowerCase().includes(q) ||
+        o.items?.some(i => (i.name || '').toLowerCase().includes(q))
     ));
   }, [foodOrders, searchQuery]);
 
   const filteredParcels = useMemo(() => {
     if (!parcels) return [];
+    const q = (searchQuery || '').toLowerCase();
     return parcels.filter(p => p.id !== '_init' && (
-        p.trackingId?.toLowerCase().includes(searchQuery.toLowerCase()) || 
-        p.dropoffLocation?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.status?.toLowerCase().includes(searchQuery.toLowerCase())
+        (p.trackingId || '').toLowerCase().includes(q) || 
+        (p.dropoffLocation || '').toLowerCase().includes(q) ||
+        (p.status || '').toLowerCase().includes(q)
     ));
   }, [parcels, searchQuery]);
 
   const filteredBookings = useMemo(() => {
     if (!busBookings) return [];
+    const q = (searchQuery || '').toLowerCase();
     return busBookings.filter(b => b.id !== '_init' && (
-        b.from?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        b.to?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        b.status?.toLowerCase().includes(searchQuery.toLowerCase())
+        (b.from || '').toLowerCase().includes(q) ||
+        (b.to || '').toLowerCase().includes(q) ||
+        (b.status || '').toLowerCase().includes(q)
     ));
   }, [busBookings, searchQuery]);
 
   const filteredTickets = useMemo(() => {
     if (!tickets) return [];
+    const q = (searchQuery || '').toLowerCase();
     return tickets.filter(t => t.id !== '_init' && (
-        t.subject?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.status?.toLowerCase().includes(searchQuery.toLowerCase())
+        (t.subject || '').toLowerCase().includes(q) ||
+        (t.status || '').toLowerCase().includes(q)
     ));
   }, [tickets, searchQuery]);
 
@@ -169,7 +173,6 @@ export default function UnifiedHistoryPage() {
   );
 
   const handleNavigateToDetail = (type: string, id: string) => {
-      // Support Protocol: Bypasses global history detail and goes directly to Chat Hub
       if (type === 'support') {
           router.push(`/profile/support/${id}`);
       } else {
@@ -243,7 +246,7 @@ export default function UnifiedHistoryPage() {
                                 </div>
                             </div>
                             <div className="flex items-center justify-between pt-2 border-t border-border/10">
-                                <Badge className="bg-secondary text-foreground text-[9px] font-black uppercase px-2 h-5">{ride.status.replace('_', ' ')}</Badge>
+                                <Badge className="bg-secondary text-foreground text-[9px] font-black uppercase px-2 h-5">{(ride.status || 'LOGGED').replace('_', ' ')}</Badge>
                                 <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 transition-all" />
                             </div>
                         </div>
@@ -268,7 +271,7 @@ export default function UnifiedHistoryPage() {
                                 <span className="text-lg font-black text-emerald-600">₣{order.totalAmount.toLocaleString()}</span>
                             </div>
                             <div className="flex items-center justify-between pt-2 border-t border-border/10">
-                                <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[9px] font-black uppercase px-2 h-5">{order.status.replace('_', ' ')}</Badge>
+                                <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[9px] font-black uppercase px-2 h-5">{(order.status || 'LOGGED').replace('_', ' ')}</Badge>
                                 <ChevronRight className="size-4 text-muted-foreground opacity-30" />
                             </div>
                         </div>
@@ -291,7 +294,7 @@ export default function UnifiedHistoryPage() {
                                 <span className="text-lg font-black text-orange-600">₣{parcel.price.toLocaleString()}</span>
                             </div>
                             <div className="flex items-center justify-between pt-2 border-t border-border/10">
-                                <Badge className="bg-orange-500/10 text-orange-600 border-orange-500/20 text-[9px] font-black uppercase px-2 h-5">{parcel.status.replace('_', ' ')}</Badge>
+                                <Badge className="bg-orange-500/10 text-orange-600 border-orange-500/20 text-[9px] font-black uppercase px-2 h-5">{(parcel.status || 'LOGGED').replace('_', ' ')}</Badge>
                                 <ChevronRight className="size-4 text-muted-foreground opacity-30" />
                             </div>
                         </div>
@@ -317,7 +320,7 @@ export default function UnifiedHistoryPage() {
                                 <p className="text-[10px] font-black uppercase tracking-widest text-foreground">Seat: {booking.seatNumber}</p>
                             </div>
                             <div className="flex items-center justify-between pt-2 border-t border-border/10">
-                                <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20 text-[9px] font-black uppercase px-2 h-5">{booking.status}</Badge>
+                                <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20 text-[9px] font-black uppercase px-2 h-5">{(booking.status || 'LOGGED')}</Badge>
                                 <ChevronRight className="size-4 text-muted-foreground opacity-30" />
                             </div>
                         </div>
@@ -346,7 +349,7 @@ export default function UnifiedHistoryPage() {
                                 )}>
                                     {ticket.status === 'open' && <span className="size-1.5 rounded-full bg-orange-500 animate-pulse mr-0.5"></span>}
                                     {ticket.status === 'resolved' ? <CheckCircle2 size={10} /> : <AlertCircle size={10} />}
-                                    {ticket.status.replace('_', ' ')}
+                                    {(ticket.status || 'LOGGED').replace('_', ' ')}
                                 </div>
                                 <ChevronRight className="size-4 text-muted-foreground opacity-30" />
                             </div>

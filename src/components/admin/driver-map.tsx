@@ -24,7 +24,8 @@ const defaultCenter = {
   lng: 9.70428,
 };
 
-// Removed manual darkMapStyle to allow cloud-based mapId styling to function
+// Fixed: A Map's styles property cannot be set when a mapId is present.
+// Styles are now managed via the Google Cloud Console for the specific mapId.
 const mapOptions = {
   disableDefaultUI: true,
   zoomControl: true,

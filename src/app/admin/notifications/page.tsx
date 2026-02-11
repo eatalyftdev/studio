@@ -45,12 +45,15 @@ export default function AdminNotificationsPage() {
     };
 
     const filteredActivities = useMemo(() => {
-        const query = searchQuery.toLowerCase();
+        const query = (searchQuery || '').toLowerCase();
         return activities.filter(a => {
-            const titleMatch = a.title?.toLowerCase().includes(query) || false;
-            const subtitleMatch = a.subtitle?.toLowerCase().includes(query) || false;
-            const statusMatch = a.status?.toLowerCase().includes(query) || false;
-            return titleMatch || subtitleMatch || statusMatch;
+            if (!a) return false;
+            // High-fidelity defensive filtering to prevent toLowerCase() on undefined nodes
+            const title = (a.title || '').toLowerCase();
+            const subtitle = (a.subtitle || '').toLowerCase();
+            const status = (a.status || '').toLowerCase();
+            
+            return title.includes(query) || subtitle.includes(query) || status.includes(query);
         });
     }, [activities, searchQuery]);
 
@@ -133,7 +136,7 @@ export default function AdminNotificationsPage() {
                                             <p className="text-sm text-muted-foreground font-medium leading-relaxed">{activity.subtitle}</p>
                                             <div className="mt-3 flex items-center gap-4">
                                                 <Badge variant="outline" className={cn("text-[9px] h-5 font-black uppercase tracking-widest px-2 rounded-md border", color, color.replace('text-', 'border-'))}>
-                                                    {activity.status?.replace('_', ' ') || 'LOGGED'}
+                                                    {(activity.status || 'LOGGED').replace('_', ' ')}
                                                 </Badge>
                                                 {activity.amount && (
                                                     <span className="text-xs font-black text-primary uppercase tracking-widest">

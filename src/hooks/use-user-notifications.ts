@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -67,8 +66,8 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
                 id: r.id, 
                 type: 'ride', 
                 title: 'Ride Update', 
-                subtitle: `Your trip to ${r.dropoffAddress || 'Destination'} is ${r.status}`, 
-                status: r.status, 
+                subtitle: `Your trip to ${(r.dropoffAddress || 'Destination')} is ${(r.status || 'active')}`, 
+                status: r.status || 'active', 
                 timestamp: date, 
                 amount: r.fare,
                 relatedId: r.id
@@ -81,8 +80,8 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
                 id: p.id, 
                 type: 'parcel', 
                 title: 'Parcel Logistics', 
-                subtitle: `Package to ${p.dropoffLocation?.split(',')[0]} is ${p.status}`, 
-                status: p.status, 
+                subtitle: `Package to ${(p.dropoffLocation || 'Destination').split(',')[0]} is ${(p.status || 'active')}`, 
+                status: p.status || 'active', 
                 timestamp: date, 
                 amount: p.price,
                 relatedId: p.id
@@ -95,8 +94,8 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
                 id: o.id, 
                 type: 'food', 
                 title: 'Culinary Order', 
-                subtitle: `Your Eatz order is ${o.status}`, 
-                status: o.status, 
+                subtitle: `Your Eatz order is ${(o.status || 'processing')}`, 
+                status: o.status || 'processing', 
                 timestamp: date, 
                 amount: o.totalAmount,
                 relatedId: o.id
@@ -110,7 +109,7 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
                 type: 'transaction', 
                 title: t.serviceType || 'Payment', 
                 subtitle: t.details || 'Financial Transaction', 
-                status: t.status, 
+                status: t.status || 'completed', 
                 timestamp: date, 
                 amount: t.amount,
                 relatedId: t.id
