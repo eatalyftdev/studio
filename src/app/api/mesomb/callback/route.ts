@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
@@ -6,7 +7,6 @@ import { sendNotification } from '@/ai/flows/send-notification-flow';
 /**
  * @fileOverview Universal Settlement Webhook (Admin SDK Powered).
  * Orchestrates financial finality and mission activation server-side.
- * Standardized to Node.js runtime for Admin SDK reliability on Vercel.
  */
 
 export const runtime = "nodejs";
@@ -56,15 +56,15 @@ export async function POST(request: NextRequest) {
 
     // 2. ATOMIC SETTLEMENT TRANSACTION (Bypassing Rules)
     await db.runTransaction(async (tx) => {
-        const walletRef = db.collection('wallets').doc(paymentData.userId);
-        const userRef = db.collection('users').doc(paymentData.userId);
+        const userId = paymentData.userId;
+        const walletRef = db.collection('wallets').doc(userId);
+        const userRef = db.collection('users').doc(userId);
         const transactionRef = db.collection('transactions').doc();
-        const subTxRef = db.collection('users').doc(paymentData.userId).collection('transactions').doc(transactionRef.id);
+        const subTxRef = db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id);
 
         const pointsEarned = Math.floor(amount * 0.1);
 
-        console.log(`[Webhook] Settling Account: ${paymentData.userId} | Amount: ${amount}`);
-
+        // Update balances
         tx.set(walletRef, { 
             balance: FieldValue.increment(amount),
             points: FieldValue.increment(pointsEarned),
@@ -76,9 +76,22 @@ export async function POST(request: NextRequest) {
             'wallet.points': FieldValue.increment(pointsEarned)
         }, { merge: true });
 
+        // Record usage if promo was applied
+        if (paymentData.promoId) {
+            const promoRef = db.collection('promo_codes').doc(paymentData.promoId);
+            const usageRef = db.collection('promo_usage').doc(`${paymentData.promoId}_${userId}`);
+            tx.update(promoRef, { usedCount: FieldValue.increment(1) });
+            tx.set(usageRef, {
+                promoId: paymentData.promoId,
+                userId,
+                usedCount: FieldValue.increment(1),
+                lastUsedAt: FieldValue.serverTimestamp()
+            }, { merge: true });
+        }
+
         const txRecord = {
             id: transactionRef.id,
-            userId: paymentData.userId,
+            userId: userId,
             amount: amount,
             type: 'credit',
             status: 'completed',
@@ -87,12 +100,14 @@ export async function POST(request: NextRequest) {
             method: 'momo',
             transactionDate: FieldValue.serverTimestamp(),
             reference: reference,
-            loyaltyEarned: pointsEarned
+            loyaltyEarned: pointsEarned,
+            promoId: paymentData.promoId || null
         };
 
         tx.set(transactionRef, txRecord);
         tx.set(subTxRef, txRecord);
 
+        // Activate Mission if linked
         if (paymentData.missionMetadata) {
             const { type, id } = paymentData.missionMetadata;
             const collectionName = type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders');
@@ -101,7 +116,9 @@ export async function POST(request: NextRequest) {
             tx.update(missionRef, { 
                 status: type === 'Ride' ? 'searching' : (type === 'Parcel' ? 'requested' : 'pending'),
                 paymentStatus: 'paid',
-                updatedAt: FieldValue.serverTimestamp()
+                updatedAt: FieldValue.serverTimestamp(),
+                promoId: paymentData.promoId || null,
+                discount: paymentData.discountAmount || 0
             });
         }
 
@@ -118,7 +135,7 @@ export async function POST(request: NextRequest) {
         await sendNotification({
             fcmToken,
             title: 'Settlement Confirmed ✅',
-            body: `Your EataPay wallet has been credited with ₣${amount.toLocaleString()}.`,
+            body: `Your account has been credited with ₣${amount.toLocaleString()}.`,
             data: { type: 'payment_success' }
         }).catch(() => {});
     }
@@ -126,7 +143,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, status: "Handshake Complete" });
 
   } catch (error: any) {
-    console.error("[Webhook] Webhook Protocol Failure:", error.message);
+    console.error("[Webhook] Protocol Failure:", error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "User": {
@@ -82,26 +83,6 @@
         "rating": { "type": "number" }
       }
     },
-    "Trip": {
-      "title": "Trip",
-      "description": "Represents an inter-city bus trip mission.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "agencyId": { "type": "string" },
-        "origin": { "type": "string" },
-        "destination": { "type": "string" },
-        "departureAt": { "type": "string", "format": "date-time" },
-        "price": { "type": "number" },
-        "totalSeats": { "type": "number" },
-        "occupancy": { "type": "number" },
-        "status": { "type": "string", "enum": ["scheduled", "boarding", "departed", "completed", "cancelled"] },
-        "busNumber": { "type": "string" },
-        "busClass": { "type": "string" },
-        "bookedSeats": { "type": "array", "items": { "type": "string" } }
-      },
-      "required": ["id", "agencyId", "origin", "destination", "departureAt", "price", "totalSeats", "status"]
-    },
     "PromoCode": {
       "title": "Promo Code",
       "description": "Represents a promotional discount campaign.",
@@ -114,24 +95,15 @@
         "discountValue": { "type": "number" },
         "applicableServices": { "type": "array", "items": { "type": "string" } },
         "isActive": { "type": "boolean" },
+        "maxUses": { "type": "number" },
+        "maxUsesPerUser": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "minimumOrderAmount": { "type": "number" },
+        "maximumDiscountAmount": { "type": "number" },
+        "validUntil": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "code", "discountType", "discountValue", "isActive"]
-    },
-    "Testimonial": {
-      "title": "Testimonial",
-      "description": "Represents verified customer feedback.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "userName": { "type": "string" },
-        "userRole": { "type": "string" },
-        "content": { "type": "string" },
-        "rating": { "type": "number" },
-        "isActive": { "type": "boolean" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["id", "userName", "content", "rating", "isActive"]
     },
     "LoyaltyConfig": {
       "title": "Loyalty Config",
@@ -145,84 +117,6 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["accrualRate", "redemptionRate", "minRedemption", "pointsName"]
-    },
-    "RideConfig": {
-      "title": "Ride Config",
-      "description": "Global parameters for mobility fare calculations.",
-      "type": "object",
-      "properties": {
-        "tiers": { "type": "array", "items": { "type": "object" } },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["tiers"]
-    },
-    "ParcelConfig": {
-      "title": "Parcel Config",
-      "description": "Global parameters for logistics fare calculations.",
-      "type": "object",
-      "properties": {
-        "perKmCost": { "type": "number" },
-        "weightTiers": { "type": "array", "items": { "type": "object" } },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["perKmCost", "weightTiers"]
-    },
-    "TaxConfig": {
-      "title": "Tax Config",
-      "description": "Platform-wide service charges and taxation settings.",
-      "type": "object",
-      "properties": {
-        "enabled": { "type": "boolean" },
-        "rate": { "type": "number", "description": "Tax percentage rate." },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["enabled", "rate"]
-    },
-    "PaymentConfig": {
-      "title": "Payment Config",
-      "description": "Configuration for financial gateways.",
-      "type": "object",
-      "properties": {
-        "applicationKey": { "type": "string" },
-        "accessKey": { "type": "string" },
-        "secretKey": { "type": "string" },
-        "mode": { "type": "string" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      }
-    },
-    "SEOConfig": {
-      "title": "SEO Config",
-      "description": "Global metadata and search parameters.",
-      "type": "object",
-      "properties": {
-        "title": { "type": "string" },
-        "description": { "type": "string" },
-        "keywords": { "type": "string" },
-        "ogImage": { "type": "string" },
-        "twitterHandle": { "type": "string" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      }
-    },
-    "MaintenanceConfig": {
-      "title": "Maintenance Config",
-      "description": "System availability state.",
-      "type": "object",
-      "properties": {
-        "enabled": { "type": "boolean" },
-        "message": { "type": "string" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      }
-    },
-    "FrontendConfig": {
-      "title": "Frontend Config",
-      "description": "UI and branding parameters.",
-      "type": "object",
-      "properties": {
-        "appName": { "type": "string" },
-        "logoUrl": { "type": "string" },
-        "supportEmail": { "type": "string" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      }
     }
   },
   "auth": {
@@ -241,53 +135,13 @@
       "schema": { "$ref": "#/entities/Vendor" },
       "description": "Stores culinary business partner profiles."
     },
-    "/travel_deals/{dealId}": {
-      "schema": { "$ref": "#/entities/TravelDeal" },
-      "description": "Global directory for travel ads and deals."
+    "/promo_codes/{promoId}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Central registry for discount vouchers."
     },
-    "/rides/{rideId}": {
-      "schema": { "$ref": "#/entities/Ride" },
-      "description": "Global mobility mission registry."
-    },
-    "/parcels/{parcelId}": {
-      "schema": { "$ref": "#/entities/Parcel" },
-      "description": "Global logistics mission registry."
-    },
-    "/support_tickets/{ticketId}": {
-      "schema": { "$ref": "#/entities/SupportTicket" },
-      "description": "Global support ticket hub."
-    },
-    "/system/settings/loyalty/config": {
-      "schema": { "$ref": "#/entities/LoyaltyConfig" },
-      "description": "Global parameters for the Star Rewards engine."
-    },
-    "/system/settings/rides/config": {
-      "schema": { "$ref": "#/entities/RideConfig" },
-      "description": "Mobility fare parameters."
-    },
-    "/system/settings/parcels/config": {
-      "schema": { "$ref": "#/entities/ParcelConfig" },
-      "description": "Logistics fare parameters."
-    },
-    "/system/settings/tax/config": {
-      "schema": { "$ref": "#/entities/TaxConfig" },
-      "description": "Global taxation and platform charge settings."
-    },
-    "/system/settings/payments/mesomb": {
-      "schema": { "$ref": "#/entities/PaymentConfig" },
-      "description": "Financial gateway parameters."
-    },
-    "/system/settings/seo/config": {
-      "schema": { "$ref": "#/entities/SEOConfig" },
-      "description": "Global metadata parameters."
-    },
-    "/system/settings/maintenance/main": {
-      "schema": { "$ref": "#/entities/MaintenanceConfig" },
-      "description": "Platform availability state."
-    },
-    "/system/settings/frontend/config": {
-      "schema": { "$ref": "#/entities/FrontendConfig" },
-      "description": "Branding and UI parameters."
+    "/promo_usage/{usageId}": {
+      "schema": { "type": "object" },
+      "description": "Tracks per-user promo consumption."
     }
   }
 }

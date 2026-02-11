@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * MeSomb Production Payment Flow & Refund Protocol:
@@ -17,12 +18,14 @@ export async function processWalletPayment({
   userId,
   amount,
   serviceType,
-  missionMetadata
+  missionMetadata,
+  promoDetails
 }: {
   userId: string;
   amount: number;
   serviceType: string;
   missionMetadata: { type: string; id: string };
+  promoDetails?: { id: string; discount: number };
 }) {
   const db = getDb();
   
@@ -40,9 +43,8 @@ export async function processWalletPayment({
         throw new Error("INSUFFICIENT_FUNDS: Wallet node has insufficient credits.");
       }
 
-      const pointsEarned = Math.floor(amount * 0.1);
-
       // 1. Deduct Balance & Increment Points
+      const pointsEarned = Math.floor(amount * 0.1);
       tx.update(walletRef, { 
         balance: FieldValue.increment(-amount),
         points: FieldValue.increment(pointsEarned),
@@ -54,7 +56,21 @@ export async function processWalletPayment({
         'wallet.points': FieldValue.increment(pointsEarned)
       });
 
-      // 2. Record Ledger Entry
+      // 2. Handle Promo Usage if applicable
+      if (promoDetails?.id) {
+          const promoRef = db.collection('promo_codes').doc(promoDetails.id);
+          const usageRef = db.collection('promo_usage').doc(`${promoDetails.id}_${userId}`);
+          
+          tx.update(promoRef, { usedCount: FieldValue.increment(1) });
+          tx.set(usageRef, {
+              promoId: promoDetails.id,
+              userId,
+              usedCount: FieldValue.increment(1),
+              lastUsedAt: Timestamp.now()
+          }, { merge: true });
+      }
+
+      // 3. Record Ledger Entry
       const txData = {
         id: transactionRef.id,
         userId,
@@ -66,13 +82,15 @@ export async function processWalletPayment({
         details: `${serviceType} Settlement`,
         transactionDate: Timestamp.now(),
         missionId: missionMetadata.id,
-        loyaltyEarned: pointsEarned
+        loyaltyEarned: pointsEarned,
+        promoId: promoDetails?.id || null,
+        discountApplied: promoDetails?.discount || 0
       };
 
       tx.set(transactionRef, txData);
       tx.set(subTxRef, txData);
 
-      // 3. Activate Mission Node
+      // 4. Activate Mission Node
       const { type, id } = missionMetadata;
       const collectionName = type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders');
       const missionRef = db.collection(collectionName).doc(id);
@@ -80,100 +98,15 @@ export async function processWalletPayment({
       tx.update(missionRef, { 
         status: type === 'Ride' ? 'searching' : (type === 'Parcel' ? 'requested' : 'pending'),
         paymentStatus: 'paid',
-        updatedAt: Timestamp.now()
+        updatedAt: Timestamp.now(),
+        promoId: promoDetails?.id || null,
+        discount: promoDetails?.discount || 0
       });
 
       return { success: true };
     });
   } catch (error: any) {
     console.error("Wallet Payment Protocol Failure:", error.message);
-    return { success: false, error: error.message };
-  }
-}
-
-/**
- * Initiates a real-time USSD push via direct Admin SDK access.
- */
-export async function processPayment(payload: {
-  userId: string;
-  payer: string;
-  amount: number;
-  service: 'MTN' | 'ORANGE';
-  serviceType?: string;
-  details?: string;
-  metadata?: any;
-}) {
-  const db = getDb();
-  
-  try {
-    const settingsRef = db.doc('system/settings/payments/mesomb');
-    const settingsSnap = await settingsRef.get();
-    const config = settingsSnap.data();
-
-    if (!config || !config.applicationKey || !config.accessKey) {
-      throw new Error("GATEWAY_NODE_OFFLINE: Payment configuration missing.");
-    }
-
-    const transactionRef = db.collection('transactions').doc();
-    const txId = transactionRef.id;
-    const nonce = `EATA_${txId}`;
-    const sanitizedPhone = payload.payer.replace(/\D/g, '').slice(-9);
-
-    // API Engine Subdomain (Bypasses WordPress Site)
-    const endpoint = 'https://api.mesomb.com/api/v1.1/payment/collect/';
-
-    const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'X-MeSomb-Application': config.applicationKey,
-            'X-MeSomb-Merchant': config.accessKey,
-            'Authorization': `Token ${config.secretKey}` 
-        },
-        body: JSON.stringify({
-            amount: payload.amount,
-            service: payload.service,
-            payer: sanitizedPhone,
-            country: 'CM',
-            currency: 'XAF',
-            nonce: nonce,
-            reference: `EataPay_${txId.substring(0, 5)}`
-        })
-    });
-
-    const responseText = await response.text();
-    let result;
-    try {
-        result = JSON.parse(responseText);
-    } catch (e) {
-        throw new Error(`Gateway returned non-JSON response. Check subdomain routing.`);
-    }
-
-    if (!response.ok) {
-        throw new Error(result.detail || result.message || "Gateway rejected the request.");
-    }
-
-    const transactionData = {
-        id: txId,
-        userId: payload.userId,
-        amount: payload.amount,
-        type: 'payment',
-        status: 'pending',
-        method: 'momo',
-        service: payload.service,
-        serviceType: payload.serviceType || 'Wallet Settlement',
-        details: payload.details || `${payload.serviceType} via ${payload.service}`,
-        transactionDate: Timestamp.now(),
-        metadata: { payer: sanitizedPhone, nonce }
-    };
-
-    await transactionRef.set(transactionData);
-
-    return { success: true, transactionId: txId };
-
-  } catch (error: any) {
-    console.error("Payment Protocol Failure:", error.message);
     return { success: false, error: error.message };
   }
 }
@@ -221,7 +154,6 @@ export async function cancelMissionAndRefund({
           const transactionRef = db.collection('transactions').doc();
           const subTxRef = db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id);
 
-          // Atomic Credit via Admin SDK (Bypasses rules)
           tx.set(walletRef, { 
             balance: FieldValue.increment(amount),
             updatedAt: Timestamp.now() 
