@@ -267,8 +267,6 @@ function RidePageContent() {
       }
   };
 
-  if (isUserLoading || isConfigLoading || isWalletLoading) return <LoadingSpinner />;
-
   return (
     <div className="relative h-svh w-full overflow-hidden bg-background-dark text-white font-display">
         {/* Fullscreen Map Background */}

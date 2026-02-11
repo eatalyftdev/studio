@@ -20,6 +20,8 @@ import { useDoc } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 
+const SUPER_ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+
 type Wallet = {
   balance: number;
   points: number;
@@ -50,6 +52,12 @@ export default function DashboardPage() {
       return;
     }
     
+    // Immediate Super Admin Redirection Node
+    if (user.uid === SUPER_ADMIN_UID) {
+        router.replace('/admin/dashboard');
+        return;
+    }
+    
     const checkUserRole = async () => {
         if (!firestore) {
           setIsCheckingRole(false);
@@ -57,7 +65,6 @@ export default function DashboardPage() {
         };
 
         try {
-            // Use the indexed role field for high-speed redirection
             const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
             
             if (userDocSnap.exists()) {
@@ -82,7 +89,6 @@ export default function DashboardPage() {
                         router.replace('/agency/dashboard');
                         break;
                     default:
-                        // Standard users stay here
                         if (!user.emailVerified && user.providerData.some(p => p.providerId === 'password')) {
                             router.replace('/verify-email');
                         } else {
@@ -94,7 +100,7 @@ export default function DashboardPage() {
                         }
                 }
             } else {
-                // If user doc is missing, this is a ghost account. Terminate session.
+                // For non-super admins, a missing identity node is critical.
                 console.error(`Dashboard Integrity Failure: Identity node missing for UID ${user.uid}`);
                 if (auth) {
                     await signOut(auth);
