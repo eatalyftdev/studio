@@ -18,14 +18,14 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: 'Eatalyft Horizon | One App, Infinite Moves',
-    template: '%s | Eatalyft Horizon',
+    default: 'Eatalyft Technologies | One App, Infinite Moves',
+    template: '%s | Eatalyft Technologies',
   },
   description: 'The all-in-one ecosystem for ride-hailing, food delivery, parcel logistics, and smart services in Cameroon. One tap to unlock your world.',
   keywords: ['ride hailing cameroon', 'food delivery douala', 'parcel delivery africa', 'logistics management', 'eatalyft', 'smart mobility', 'on-demand services'],
   authors: [{ name: 'Eatalyft Technologies' }],
   metadataBase: new URL('https://eatalyft.cm'),
-  applicationName: 'Eatalyft',
+  applicationName: 'Eatalyft Technologies',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
@@ -42,20 +42,20 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: 'https://eatalyft.cm',
     siteName: 'Eatalyft Horizon',
-    title: 'Eatalyft Horizon | One App, Infinite Moves',
+    title: 'Eatalyft Technologies | One App, Infinite Moves',
     description: 'Rides, food, and logistics unified in one smart ecosystem.',
     images: [
       {
         url: '/favicon.png',
         width: 512,
         height: 512,
-        alt: 'Eatalyft Horizon - One App, Infinite Moves',
+        alt: 'Eatalyft Technologies - One App, Infinite Moves',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Eatalyft Horizon | One App, Infinite Moves',
+    title: 'Eatalyft Technologies | One App, Infinite Moves',
     description: 'Your world of convenience in a single tap.',
     images: ['/favicon.png'],
     creator: '@eatalyft',

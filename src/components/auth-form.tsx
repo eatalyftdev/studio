@@ -42,7 +42,7 @@ export function AuthForm({
   handleFacebookSignIn,
   title,
   subtitle,
-  heroTitle = "EATALYFT HORIZON",
+  heroTitle = "EATALYFT TECHNOLOGIES",
   heroSubtitle = "One App, Infinite Moves.",
   loginUrl = "/login",
   signupUrl = "/signup"
@@ -201,7 +201,7 @@ export function AuthForm({
         </div>
         
         <div className="absolute bottom-10 left-1/2 -translate-x-1/2 text-slate-600 text-[10px] font-black uppercase tracking-[0.5em] opacity-40 whitespace-nowrap">
-            © {new Date().getFullYear()} EATALYFT HORIZON TECHNOLOGIES
+            © {new Date().getFullYear()} EATALYFT TECHNOLOGIES
         </div>
       </div>
     </div>

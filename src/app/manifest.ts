@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Eatalyft Horizon',
+    name: 'Eatalyft Technologies',
     short_name: 'Eatalyft',
     description: 'One App, Infinite Moves. Ride-hailing, food delivery, and smart logistics.',
     start_url: '/',
