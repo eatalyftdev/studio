@@ -26,7 +26,8 @@ import {
   CheckCircle2,
   Clock,
   Navigation,
-  Star
+  Star,
+  Zap
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -56,16 +57,19 @@ const paymentMethods = [
     { id: 'cash', name: 'Cash', icon: CircleDollarSign, desc: 'Pay Pilot directly' },
 ];
 
-const mapOptions: google.maps.MapOptions = {
-    disableDefaultUI: true,
-    zoomControl: false,
-    styles: [
-        { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
-        { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
-        { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
-        { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
-        { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#212a37" }] },
-    ],
+const darkMapStyle = [
+  { elementType: 'geometry', stylers: [{ color: '#242f3e' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#242f3e' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#746855' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#38414e' }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#212a37' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#17263c' }] },
+];
+
+const mapOptions = {
+  disableDefaultUI: true,
+  zoomControl: false,
+  styles: darkMapStyle,
 };
 
 const libraries: ('places')[] = ['places'];
@@ -134,7 +138,7 @@ function RidePageContent() {
     }
   }, [location, form]);
 
- const calculateRoute = React.useCallback(() => {
+  const calculateRoute = React.useCallback(() => {
     if (!window.google || !pickupPosition || !dropoffPosition) {
       setDirectionsResponse(null);
       return;
@@ -279,10 +283,10 @@ function RidePageContent() {
                     />
                 )}
           </GoogleMap>
-          <div className="absolute inset-0 bg-gradient-to-b from-[#221010]/80 via-transparent to-[#221010] pointer-events-none"></div>
+          <div className="absolute inset-0 bg-gradient-to-b from-background-dark/80 via-transparent to-background-dark pointer-events-none"></div>
         </div>
       
-        {/* Dynamic Header Overlay */}
+        {/* Header Overlay */}
         <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-6 flex items-center justify-between">
             <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-black/40 backdrop-blur-md border border-white/10 text-white" onClick={() => router.back()}>
                 <ArrowLeft size={20} />
@@ -294,19 +298,18 @@ function RidePageContent() {
             <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-black/40 backdrop-blur-md border border-white/10 text-white" asChild>
                 <Link href="/notifications">
                     <Bell size={20} />
-                    {hasUnread && <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-[#221010]"></span>}
+                    {hasUnread && <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-background-dark"></span>}
                 </Link>
             </Button>
         </header>
 
         {/* Action Panel */}
-        <div className="absolute bottom-0 left-0 right-0 z-20 bg-[#221010]/95 backdrop-blur-2xl rounded-t-[2.5rem] border-t border-white/10 shadow-[0_-15px_50px_rgba(0,0,0,0.8)] pb-10 flex flex-col animate-in slide-in-from-bottom-full duration-700">
-            {/* Grab Handle */}
+        <div className="absolute bottom-0 left-0 right-0 z-20 bg-background-dark/95 backdrop-blur-2xl rounded-t-[2.5rem] border-t border-white/10 shadow-[0_-15px_50px_rgba(0,0,0,0.8)] pb-10 flex flex-col animate-in slide-in-from-bottom-full duration-700">
             <div className="w-12 h-1 bg-white/10 rounded-full mx-auto mt-3 mb-2"></div>
 
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col">
-                    {/* Route Specification */}
+                    {/* Route Inputs */}
                     <div className="px-6 py-4 space-y-4">
                         <div className="relative group">
                             <div className="absolute left-6 top-1/2 -translate-y-1/2 w-0.5 h-12 border-l border-dashed border-white/20 z-0"></div>
@@ -331,7 +334,7 @@ function RidePageContent() {
                         </div>
                     </div>
 
-                    {/* Service Class Selection */}
+                    {/* Tier Switcher */}
                     <div className="px-6 py-4">
                         <FormField
                             control={form.control}
@@ -361,10 +364,9 @@ function RidePageContent() {
                         />
                     </div>
 
-                    {/* Payment & Promo Dashboard */}
+                    {/* Settlement & Dispatch */}
                     <div className="px-6 py-4 border-t border-white/5">
                         <div className="flex flex-col gap-6">
-                            {/* Payment Method Switcher */}
                             <div className="flex items-center justify-between">
                                 <Controller
                                     name="paymentMethod"
@@ -395,7 +397,7 @@ function RidePageContent() {
                                             <span className="text-[10px] font-black uppercase tracking-widest">{appliedPromo ? 'Applied' : 'Voucher'}</span>
                                         </button>
                                     </DialogTrigger>
-                                    <DialogContent className="max-w-xs rounded-3xl p-6 border-none shadow-2xl bg-[#221010]">
+                                    <DialogContent className="max-w-xs rounded-3xl p-6 border-none shadow-2xl bg-background-dark">
                                         <DialogHeader>
                                             <DialogTitle className="font-black uppercase tracking-tighter text-xl text-primary">Apply Reward</DialogTitle>
                                             <DialogDescription className="text-[10px] font-bold uppercase tracking-widest opacity-60">Enter your campaign code below</DialogDescription>
@@ -418,7 +420,6 @@ function RidePageContent() {
                                 </Dialog>
                             </div>
 
-                            {/* Summary & Confirm */}
                             <div className="space-y-4">
                                 <div className="flex justify-between items-end px-1">
                                     <div className="space-y-1">
@@ -465,7 +466,6 @@ export default function RidePage() {
   const { isLoaded, loadError } = useLoadScript({ 
     googleMapsApiKey: apiKey ?? '', 
     libraries,
-    mapIds: ['eatalyft_dark_map']
   });
 
   if (loadError) return <div className="flex min-h-screen items-center justify-center p-8 uppercase font-black text-primary animate-pulse">Critical Map Node Failure</div>;
