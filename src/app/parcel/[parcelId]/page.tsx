@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -167,7 +168,6 @@ export default function AuthenticatedTrackingPage() {
   }, [firestore, parcelId, agent, router]);
 
   const handleShare = async () => {
-    // Generate public link regardless of current authenticated context
     const publicUrl = `${window.location.origin}/track/${parcelId}`;
     try {
       if (navigator.share) {
@@ -276,7 +276,7 @@ export default function AuthenticatedTrackingPage() {
                                                 <div className="flex flex-col min-w-0">
                                                     <p className="text-foreground font-black text-lg uppercase tracking-tighter truncate leading-none">{agent.firstName} {agent.lastName[0]}.</p>
                                                     <div className="flex items-center gap-2 text-muted-foreground mt-2">
-                                                        <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[10px] font-black border border-amber-500/20">
+                                                        <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black border border-amber-500/20">
                                                             <Star className="size-3 fill-current" />
                                                             <span>{agent.rating}</span>
                                                         </div>

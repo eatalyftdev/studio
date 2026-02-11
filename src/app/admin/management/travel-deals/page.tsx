@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Plane, Plus, Pencil, Trash, MapPin, DollarSign, Image as ImageIcon, Globe, SwitchCamera } from 'lucide-react';
+import { Plane, Plus, Pencil, Trash, MapPin, DollarSign, Image as ImageIcon, Globe, SwitchCamera, PlaneTakeoff } from 'lucide-react';
 import { DataTable } from '../users/data-table';
 import { ColumnDef } from '@tanstack/react-table';
 import { Switch } from '@/components/ui/switch';
@@ -61,7 +61,7 @@ export default function AdminTravelDealsPage() {
             originalPrice: Number(formData.get('originalPrice')) || null,
             discountedPrice: Number(formData.get('discountedPrice')),
             discountTag: formData.get('discountTag') as string,
-            imageUrl: formData.get('imageUrl') as string,
+            imageUrl: formData.get('imageUrl') as string || '',
             order: Number(formData.get('order')) || 0,
             isActive: true,
             updatedAt: serverTimestamp(),
@@ -95,7 +95,13 @@ export default function AdminTravelDealsPage() {
             header: 'Visual',
             cell: ({ row }) => (
                 <div className="size-12 rounded-xl bg-secondary overflow-hidden border border-border/50 relative shadow-inner">
-                    <img src={row.original.imageUrl} alt={row.original.title} className="object-cover w-full h-full" />
+                    {row.original.imageUrl ? (
+                        <img src={row.original.imageUrl} alt={row.original.title} className="object-cover w-full h-full" />
+                    ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-secondary">
+                            <PlaneTakeoff className="size-5 text-muted-foreground opacity-20" />
+                        </div>
+                    )}
                 </div>
             )
         },
@@ -237,7 +243,7 @@ export default function AdminTravelDealsPage() {
                         <div className="space-y-2">
                             <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Campaign Visual (Image URL)</Label>
                             <div className="relative group">
-                                <Input name="imageUrl" defaultValue={editingDeal?.imageUrl} required placeholder="https://..." className="h-12 bg-secondary/50 border-none rounded-xl font-mono text-xs pl-10" />
+                                <Input name="imageUrl" defaultValue={editingDeal?.imageUrl} placeholder="https://..." className="h-12 bg-secondary/50 border-none rounded-xl font-mono text-xs pl-10" />
                                 <ImageIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             </div>
                         </div>

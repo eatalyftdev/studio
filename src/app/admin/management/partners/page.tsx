@@ -47,8 +47,8 @@ export default function AdminPartnerManager() {
         const formData = new FormData(e.currentTarget);
         const data = {
             name: formData.get('name') as string,
-            logoUrl: formData.get('logoUrl') as string,
-            websiteUrl: formData.get('websiteUrl') as string,
+            logoUrl: formData.get('logoUrl') as string || '',
+            websiteUrl: formData.get('websiteUrl') as string || '',
             order: Number(formData.get('order')),
             isActive: true,
             updatedAt: serverTimestamp(),
@@ -82,7 +82,11 @@ export default function AdminPartnerManager() {
             header: 'Identity',
             cell: ({ row }) => (
                 <div className="size-10 rounded-lg bg-secondary flex items-center justify-center p-1 border border-border/50 overflow-hidden">
-                    <img src={row.original.logoUrl} alt={row.original.name} className="object-contain max-h-full max-w-full grayscale opacity-60" />
+                    {row.original.logoUrl ? (
+                        <img src={row.original.logoUrl} alt={row.original.name} className="object-contain max-h-full max-w-full grayscale opacity-60" />
+                    ) : (
+                        <Handshake className="size-5 text-muted-foreground opacity-20" />
+                    )}
                 </div>
             )
         },
@@ -143,7 +147,7 @@ export default function AdminPartnerManager() {
                         <div className="space-y-2">
                             <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Logo SVG/PNG URL</Label>
                             <div className="relative group">
-                                <Input name="logoUrl" defaultValue={editingPartner?.logoUrl} required placeholder="https://..." className="h-12 bg-secondary/50 border-none rounded-xl font-mono text-xs pl-10" />
+                                <Input name="logoUrl" defaultValue={editingPartner?.logoUrl} placeholder="https://..." className="h-12 bg-secondary/50 border-none rounded-xl font-mono text-xs pl-10" />
                                 <ImageIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             </div>
                         </div>

@@ -18,6 +18,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 type Testimonial = {
   id: string;
@@ -52,7 +53,7 @@ export default function AdminTestimonialManager() {
             userRole: formData.get('userRole') as string,
             content: formData.get('content') as string,
             rating: Number(formData.get('rating')),
-            avatarUrl: formData.get('avatarUrl') as string,
+            avatarUrl: formData.get('avatarUrl') as string || '',
             isActive: true,
             updatedAt: serverTimestamp(),
         };
@@ -85,7 +86,12 @@ export default function AdminTestimonialManager() {
             header: 'Customer',
             cell: ({ row }) => (
                 <div className="flex items-center gap-3">
-                    <img src={row.original.avatarUrl} alt={row.original.userName} className="size-8 rounded-full border border-border/50 object-cover" />
+                    <Avatar className="size-8 border border-border/50">
+                        <AvatarImage src={row.original.avatarUrl || undefined} alt={row.original.userName} />
+                        <AvatarFallback className="text-[10px] font-black uppercase bg-secondary text-primary">
+                            {row.original.userName?.[0] || 'U'}
+                        </AvatarFallback>
+                    </Avatar>
                     <div className="flex flex-col">
                         <span className="font-bold text-sm">{row.original.userName}</span>
                         <span className="text-[9px] text-muted-foreground uppercase tracking-widest">{row.original.userRole}</span>
