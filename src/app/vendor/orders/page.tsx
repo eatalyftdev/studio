@@ -164,12 +164,9 @@ export default function VendorOrdersPage() {
 
     useEffect(() => {
         if (pendingOrdersCount > 0 && !isMuted) {
-            const playSound = () => {
+            const interval = setInterval(() => {
                 playNotificationSound();
-            };
-
-            playSound();
-            const interval = setInterval(playSound, 5000);
+            }, 5000);
             return () => clearInterval(interval);
         }
     }, [pendingOrdersCount, isMuted]);

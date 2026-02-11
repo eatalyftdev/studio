@@ -11,13 +11,59 @@ import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 /**
  * Validates if the current session belongs to an authorized administrator.
- * Note: While Admin SDK bypasses rules, we still check the admin collection
- * for the calling UID to prevent unauthorized server-side calls.
  */
 async function verifyAdminAuth(uid: string) {
     const db = getDb();
     const adminDoc = await db.collection('admins').doc(uid).get();
     return adminDoc.exists || uid === 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+}
+
+/**
+ * Creates a standard user account atomically.
+ */
+export async function createUserAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: `${data.firstName} ${data.lastName}`,
+        });
+
+        const uid = userRecord.uid;
+        const batch = db.batch();
+
+        batch.set(db.collection('users').doc(uid), {
+            id: uid,
+            uid: uid,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email,
+            phoneNumber: data.phoneNumber || '',
+            role: 'user',
+            active: true,
+            createdAt: Timestamp.now(),
+        });
+
+        batch.set(db.collection('wallets').doc(uid), {
+            id: uid,
+            uid: uid,
+            role: "user",
+            balance: 0,
+            points: 0,
+            currency: "XAF",
+            status: "active",
+            createdAt: Timestamp.now(),
+            updatedAt: Timestamp.now(),
+        });
+
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
 }
 
 /**
@@ -222,7 +268,6 @@ export async function deleteUserAction(userId: string) {
 
 /**
  * Terminal reversal protocol.
- * MARK AS CANCELLED and atomically refund paid amount back to user wallet.
  */
 export async function refundMissionAction(missionId: string, type: 'Ride' | 'Parcel' | 'Food', reason: string) {
     return cancelMissionAndRefund({ missionId, missionType: type, reason });

@@ -85,7 +85,7 @@ export default function ChatPage() {
     if (lastMessage.senderId !== user?.uid && lastMessage.id !== '_init') {
         playNotificationSound();
     }
-  }, [messages?.length]);
+  }, [messages?.length, user?.uid]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

@@ -6,7 +6,7 @@ import { columns } from './columns';
 import { DataTable } from './data-table';
 import { User } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,16 +14,17 @@ import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, doc, writeBatch } from 'firebase/firestore';
-import { deleteUserAction } from '../../admin-actions';
+import { collection, query } from 'firebase/firestore';
+import { deleteUserAction, createUserAction } from '../../admin-actions';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Users, UserPlus } from 'lucide-react';
+import { Users, UserPlus, Lock, Mail, ShieldCheck } from 'lucide-react';
 
 const userSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
   lastName: z.string().min(1, 'Last name is required'),
   email: z.string().email('Invalid email address'),
   phoneNumber: z.string().optional(),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
 type UserFormValue = z.infer<typeof userSchema>;
@@ -39,38 +40,87 @@ function AddUserForm({ onFormSubmit }: { onFormSubmit: () => void }) {
             lastName: '',
             email: '',
             phoneNumber: '',
+            password: '',
         }
     });
 
     const onSubmit = async (data: UserFormValue) => {
         setIsSubmitting(true);
-        // Note: Full creation via Admin SDK also possible, but here we prioritize existing signup logic
-        toast({ title: "Action Restricted", description: "Standard user accounts should be created via the public onboarding node for security reasons.", variant: "destructive" });
-        setTimeout(() => {
+        try {
+            const result = await createUserAction(data);
+            if (result.success) {
+                toast({ title: "Identity Node Active", description: `${data.firstName} has been initialized in the ecosystem.` });
+                onFormSubmit();
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: "Creation Failed", description: error.message });
+        } finally {
             setIsSubmitting(false);
-            onFormSubmit();
-        }, 1000);
+        }
     };
     
     return (
        <Form {...form}>
-           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pt-4">
+           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5 pt-4">
                 <div className="grid grid-cols-2 gap-4">
                     <FormField control={form.control} name="firstName" render={({ field }) => (
-                        <FormItem><FormLabel className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">First Name</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="John" {...field} /></FormControl><FormMessage /></FormItem>
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">First Name</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="John" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
                     )}/>
                     <FormField control={form.control} name="lastName" render={({ field }) => (
-                        <FormItem><FormLabel className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">Last Name</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Doe" {...field} /></FormControl><FormMessage /></FormItem>
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">Last Name</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="Doe" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
                     )}/>
                 </div>
                  <FormField control={form.control} name="email" render={({ field }) => (
-                    <FormItem><FormLabel className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">Email Address</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="user@example.com" type="email" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">Email Terminal</FormLabel>
+                        <FormControl>
+                            <div className="relative group">
+                                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                                <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold pl-10" placeholder="user@example.com" type="email" {...field} />
+                            </div>
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
                 )}/>
                  <FormField control={form.control} name="phoneNumber" render={({ field }) => (
-                    <FormItem><FormLabel className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">Phone Number</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="+237..." type="tel" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground ml-1">Mobile Contact</FormLabel>
+                        <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="+237..." type="tel" {...field} /></FormControl>
+                        <FormMessage />
+                    </FormItem>
                 )}/>
-                <Button type="submit" disabled={isSubmitting} className="w-full h-12 mt-2 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
-                   {isSubmitting ? 'Syncing...' : 'Request Creation'}
+                <FormField control={form.control} name="password" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Master Access Key</FormLabel>
+                        <FormControl>
+                            <div className="relative group">
+                                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                                <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold pl-10" placeholder="••••••••" type="password" {...field} />
+                            </div>
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )}/>
+
+                <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3">
+                    <ShieldCheck className="size-4 text-primary shrink-0 mt-0.5" />
+                    <p className="text-[9px] font-bold text-muted-foreground leading-relaxed uppercase">
+                        Admin SDK Protocol: This operation bypasses client rules to atomically create both database nodes and authentication credentials.
+                    </p>
+                </div>
+
+                <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+                   {isSubmitting ? 'Synchronizing Cluster...' : 'Initialize Identity'}
                 </Button>
             </form>
        </Form>
@@ -130,7 +180,7 @@ export default function UsersPage() {
             </Button>
         </div>
 
-        <Card className="border-none shadow-sm bg-card overflow-hidden">
+        <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
             <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
                 <div className="flex items-center gap-3">
                     <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
@@ -156,11 +206,14 @@ export default function UsersPage() {
         </Card>
 
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-            <DialogContent className="max-w-md rounded-2xl">
-                <DialogHeader>
-                    <DialogTitle className="font-black uppercase tracking-tighter text-xl text-primary text-center">Register New Identity</DialogTitle>
+            <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                    <DialogTitle className="font-black uppercase tracking-tighter text-2xl text-primary text-center">Register New Identity</DialogTitle>
+                    <DialogDescription className="text-center text-[10px] font-bold uppercase tracking-widest text-muted-foreground mt-2">Deploy a new standard user node via the privileged Admin SDK.</DialogDescription>
                 </DialogHeader>
-                <AddUserForm onFormSubmit={() => setIsCreateOpen(false)} />
+                <div className="p-8 pt-4">
+                    <AddUserForm onFormSubmit={() => setIsCreateOpen(false)} />
+                </div>
             </DialogContent>
         </Dialog>
 
