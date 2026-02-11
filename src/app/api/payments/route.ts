@@ -55,7 +55,19 @@ export async function POST(request: NextRequest) {
         })
     });
 
-    const result = await response.json();
+    const responseText = await response.text();
+    console.log("[Payment] MeSomb Raw Response (Direct):", responseText);
+
+    let result;
+    try {
+        result = JSON.parse(responseText);
+    } catch (e) {
+        return NextResponse.json({ 
+            success: false, 
+            error: "Gateway returned HTML error page instead of JSON.", 
+            detail: responseText.substring(0, 200) 
+        }, { status: 502 });
+    }
 
     if (response.status !== 200) {
         throw new Error(result.detail || result.message || "Gateway handshake rejected.");

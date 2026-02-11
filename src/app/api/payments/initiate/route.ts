@@ -24,21 +24,6 @@ export async function POST(request: NextRequest) {
         throw new Error("Firestore Admin SDK failed to initialize.");
     }
 
-    // --- ADMIN PRIVILEGE DIAGNOSTIC PING ---
-    // If this fails with PERMISSION_DENIED, then the SDK is not properly configured as Admin.
-    try {
-        console.log("[Admin SDK] Diagnostic: Attempting rule-bypass write...");
-        await db.collection("admin_test").doc("ping").set({
-            works: true,
-            timestamp: Timestamp.now(),
-            route: "payments/initiate"
-        });
-        console.log("[Admin SDK] Diagnostic: SUCCESS. SDK is operating with privileged authority.");
-    } catch (e: any) {
-        console.error("[Admin SDK] Diagnostic: FAILURE. Missing or insufficient permissions. Error:", e.message);
-        // We continue anyway, but the read will likely fail
-    }
-
     // 1. Sanitize Phone Format (Must be 9 digits: 6xxxxxxxx for MeSomb)
     const sanitizedPhone = phoneNumber.replace(/\D/g, '').slice(-9);
     
@@ -68,8 +53,12 @@ export async function POST(request: NextRequest) {
 
     // 3. Trigger MeSomb Collection Protocol
     const nonce = `EATA_${paymentRequestId}`;
-    
-    const response = await fetch('https://mesomb.com/api/v1.1/payment/collect/', {
+    const baseUrl = config.mode === 'live' ? 'https://mesomb.com' : 'https://mesomb.com'; // Some versions use sandbox.mesomb.com
+    const endpoint = `${baseUrl}/api/v1.1/payment/collect/`;
+
+    console.log(`[Payment] Dialing Gateway Endpoint: ${endpoint} (Mode: ${config.mode || 'default'})`);
+
+    const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -88,8 +77,19 @@ export async function POST(request: NextRequest) {
         })
     });
 
-    const result = await response.json();
-    console.log("[Payment] MeSomb Response Node:", result);
+    const responseText = await response.text();
+    console.log("[Payment] MeSomb Raw Response:", responseText);
+
+    let result;
+    try {
+        result = JSON.parse(responseText);
+    } catch (e) {
+        console.error("[Payment] Gateway returned non-JSON response. Check logs above.");
+        return NextResponse.json({ 
+            error: "Gateway protocol mismatch", 
+            detail: responseText.substring(0, 500) 
+        }, { status: 502 });
+    }
 
     if (response.status !== 200) {
         return NextResponse.json({ 
