@@ -46,10 +46,10 @@ export async function POST(request: NextRequest) {
     const sanitizedPhone = phoneNumber.replace(/\D/g, '').slice(-9);
     const nonce = `EATA_${paymentRequestId}`;
     
-    // Production Endpoint Unification
-    const endpoint = "https://mesomb.com/api/v1.1/payment/collect/";
+    // API Engine Subdomain (Bypasses WordPress Site)
+    const endpoint = "https://api.mesomb.com/api/v1.1/payment/collect/";
     
-    console.log(`[Payment] Dialing Gateway Endpoint: ${endpoint}`);
+    console.log(`[Payment] Dialing Gateway Endpoint: ${endpoint} (Mode: ${config.mode || 'live'})`);
     console.log(`[Payment] Process ID: ${paymentRequestId} | Target: ${sanitizedPhone} | Via: ${service}`);
 
     // 4. Execute Handshake
@@ -82,8 +82,9 @@ export async function POST(request: NextRequest) {
         result = JSON.parse(responseText);
     } catch (e) {
         console.error("[Payment] Gateway returned non-JSON response.");
+        const isWP = responseText.includes('<!doctype') || responseText.includes('Page non trouvée');
         return NextResponse.json({ 
-            error: "Gateway protocol mismatch (HTML returned instead of JSON)", 
+            error: isWP ? "Handshake failed: Hit marketing site instead of API engine." : "Gateway protocol mismatch", 
             status: response.status,
             detail: responseText.substring(0, 200) 
         }, { status: 502 });

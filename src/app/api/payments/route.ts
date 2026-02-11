@@ -34,8 +34,8 @@ export async function POST(request: NextRequest) {
     const nonce = `EATA_${txId}`;
     const sanitizedPhone = payer.replace(/\D/g, '').slice(-9);
 
-    // Reverted to main domain with slash to avoid redirects
-    const endpoint = 'https://mesomb.com/api/v1.1/payment/collect/';
+    // API Engine Subdomain (Bypasses WordPress Site)
+    const endpoint = 'https://api.mesomb.com/api/v1.1/payment/collect/';
     
     console.log(`[Direct Payment] Initiating ${amount} XAF via ${service} for ${sanitizedPhone}`);
 
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
         console.error("[Direct Payment] Gateway returned non-JSON response.");
         return NextResponse.json({ 
             success: false, 
-            error: "Non-JSON response from gateway. (WordPress 404 usually)", 
+            error: "Gateway returned HTML instead of API response. Verify endpoint subdomain.", 
             status: response.status
         }, { status: 502 });
     }

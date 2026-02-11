@@ -119,7 +119,10 @@ export async function processPayment(payload: {
     const nonce = `EATA_${txId}`;
     const sanitizedPhone = payload.payer.replace(/\D/g, '').slice(-9);
 
-    const response = await fetch('https://mesomb.com/api/v1.1/payment/collect/', {
+    // API Engine Subdomain (Bypasses WordPress Site)
+    const endpoint = 'https://api.mesomb.com/api/v1.1/payment/collect/';
+
+    const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -144,7 +147,7 @@ export async function processPayment(payload: {
     try {
         result = JSON.parse(responseText);
     } catch (e) {
-        throw new Error(`Gateway returned non-JSON response: ${responseText.substring(0, 100)}`);
+        throw new Error(`Gateway returned non-JSON response. Check subdomain routing.`);
     }
 
     if (!response.ok) {
