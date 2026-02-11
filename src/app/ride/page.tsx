@@ -25,7 +25,8 @@ import {
   Gem,
   Star,
   Zap,
-  Navigation
+  Navigation,
+  ShieldCheck
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -91,6 +92,7 @@ function RidePageContent() {
   const [promoCode, setPromoCode] = useState<string>('');
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
+  const [isPromoDialogOpen, setIsPromoDialogOpen] = useState(false);
 
   const [pickupPosition, setPickupPosition] = useState<{latitude: number, longitude: number} | null>(null);
   const [dropoffPosition, setDropoffPosition] = useState<{latitude: number, longitude: number} | null>(null);
@@ -219,6 +221,10 @@ function RidePageContent() {
   
   const handleApplyPromo = async () => {
     if (!promoCode || !user) return;
+    if (baseFare <= 0) {
+        toast({ variant: 'destructive', title: "Route Required", description: "Set your destination node first." });
+        return;
+    }
     setIsValidatingPromo(true);
     try {
         const result = await validatePromoAction({
@@ -229,7 +235,8 @@ function RidePageContent() {
         });
         if (result.isValid) {
             setAppliedPromo(result);
-            toast({ title: "Promo Applied!", description: `Discount verified.` });
+            setIsPromoDialogOpen(false);
+            toast({ title: "Promo Applied!", description: `₣${result.discountAmount?.toLocaleString()} saved.` });
         } else {
             toast({ variant: 'destructive', title: "Voucher Error", description: result.error });
         }
@@ -259,6 +266,8 @@ function RidePageContent() {
           }
       }
   };
+
+  if (isUserLoading || isConfigLoading || isWalletLoading) return <LoadingSpinner />;
 
   return (
     <div className="relative h-svh w-full overflow-hidden bg-background-dark text-white font-display">
@@ -296,19 +305,19 @@ function RidePageContent() {
           <div className="absolute inset-0 bg-gradient-to-b from-background-dark/60 via-transparent to-background-dark pointer-events-none"></div>
         </div>
       
-        {/* Responsive Header Overlay */}
-        <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-6 flex items-center justify-between">
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-black/40 backdrop-blur-md border border-white/10 text-white" onClick={() => router.back()}>
+        {/* Header Overlay */}
+        <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-6 flex items-center justify-between pointer-events-none">
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-black/40 backdrop-blur-md border border-white/10 text-white pointer-events-auto" onClick={() => router.back()}>
                 <ArrowLeft size={20} />
             </Button>
             <div className="flex flex-col items-center">
                 <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Horizon Mobility</span>
                 <h1 className="text-sm font-black uppercase tracking-widest mt-0.5">Mission Deck</h1>
             </div>
-            <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-black/40 backdrop-blur-md border border-white/10 text-white" asChild>
+            <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-black/40 backdrop-blur-md border border-white/10 text-white pointer-events-auto" asChild>
                 <Link href="/notifications">
                     <Bell size={20} />
-                    {hasUnread && <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-background-dark"></span>}
+                    {hasUnread && <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-background-dark shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>}
                 </Link>
             </Button>
         </header>
@@ -327,7 +336,7 @@ function RidePageContent() {
                     <section className="space-y-4">
                         <div className="flex items-center gap-2 mb-2">
                             <Navigation className="text-primary size-4" />
-                            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Intelligence Input</h3>
+                            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Route Planning</h3>
                         </div>
                         
                         <Form {...form}>
@@ -336,7 +345,7 @@ function RidePageContent() {
                                     <div className="absolute left-[1.15rem] top-1/2 -translate-y-1/2 w-0.5 h-12 border-l-2 border-dashed border-white/10 z-0"></div>
                                     
                                     <div className="relative z-10 flex items-center gap-3 bg-white/5 p-1 rounded-2xl border border-white/5 focus-within:border-primary/30 transition-all">
-                                        <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><LocateFixed size={14}/></div>
+                                        <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 border border-primary/20 shadow-sm"><LocateFixed size={14}/></div>
                                         <Autocomplete className="flex-1" onLoad={setPickupAutocomplete} onPlaceChanged={handlePickupPlaceChanged} fields={['formatted_address', 'geometry']}>
                                             <FormField control={form.control} name="pickupLocation" render={({ field }) => (
                                                 <FormControl><Input className="bg-transparent border-none p-0 h-10 font-bold text-xs focus-visible:ring-0 placeholder:text-white/20" {...field} /></FormControl>
@@ -345,10 +354,10 @@ function RidePageContent() {
                                     </div>
 
                                     <div className="relative z-10 flex items-center gap-3 bg-white/5 p-1 rounded-2xl border border-white/5 focus-within:border-primary/30 transition-all">
-                                        <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-foreground shrink-0"><MapPin size={14} /></div>
+                                        <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-foreground shrink-0 border border-border/50 shadow-sm"><MapPin size={14} /></div>
                                         <Autocomplete className="flex-1" onLoad={setDropoffAutocomplete} onPlaceChanged={handleDropoffPlaceChanged} fields={['formatted_address', 'geometry']}>
                                             <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
-                                                <FormControl><Input className="bg-transparent border-none p-0 h-10 font-bold text-xs focus-visible:ring-0 placeholder:text-white/20" placeholder="Set Destination Node" {...field} /></FormControl>
+                                                <FormControl><Input className="bg-transparent border-none p-0 h-10 font-bold text-xs focus-visible:ring-0 placeholder:text-white/20" placeholder="Where to?" {...field} /></FormControl>
                                             )} />
                                         </Autocomplete>
                                     </div>
@@ -361,58 +370,63 @@ function RidePageContent() {
                                         name="serviceClass"
                                         render={({ field }) => (
                                             <RadioGroup onValueChange={field.onChange} value={field.value} className="grid grid-cols-2 gap-3">
-                                                {rideConfig?.tiers.map(tier => (
-                                                    <Label key={tier.id} className={cn(
-                                                        "flex flex-col items-start p-4 rounded-3xl border-2 transition-all duration-500 cursor-pointer relative overflow-hidden group",
-                                                        field.value === tier.id ? "bg-primary border-primary shadow-xl shadow-primary/20" : "bg-white/5 border-white/5 opacity-60"
-                                                    )}>
-                                                        <RadioGroupItem value={tier.id} className="sr-only" />
-                                                        <div className={cn("size-8 rounded-xl flex items-center justify-center mb-3 transition-colors", field.value === tier.id ? "bg-white/20" : "bg-white/5")}>
-                                                            {tier.id === 'premium' ? <Gem size={16} /> : <Car size={16} />}
-                                                        </div>
-                                                        <span className="text-[8px] font-black uppercase tracking-[0.2em]">{tier.name}</span>
-                                                        <div className="mt-1">
-                                                            <span className="text-xl font-black tracking-tighter leading-none">
-                                                                ₣{calculateRideFare({ distanceMeters: distanceInKm * 1000, durationMinutes: parseInt(duration) || 0, config: tier }).toLocaleString()}
-                                                            </span>
-                                                        </div>
-                                                    </Label>
-                                                ))}
+                                                {rideConfig?.tiers.map(tier => {
+                                                    const tierFare = calculateRideFare({ distanceMeters: distanceInKm * 1000, durationMinutes: parseInt(duration) || 0, config: tier });
+                                                    return (
+                                                        <Label key={tier.id} className={cn(
+                                                            "flex flex-col items-start p-4 rounded-3xl border-2 transition-all duration-500 cursor-pointer relative overflow-hidden group",
+                                                            field.value === tier.id ? "bg-primary border-primary shadow-xl shadow-primary/20" : "bg-white/5 border-white/5 opacity-60 hover:opacity-100"
+                                                        )}>
+                                                            <RadioGroupItem value={tier.id} className="sr-only" />
+                                                            <div className={cn("size-8 rounded-xl flex items-center justify-center mb-3 transition-colors", field.value === tier.id ? "bg-white/20" : "bg-white/10 group-hover:bg-primary/10")}>
+                                                                {tier.id === 'premium' ? <Gem size={16} /> : <Car size={16} />}
+                                                            </div>
+                                                            <span className="text-[8px] font-black uppercase tracking-[0.2em]">{tier.name}</span>
+                                                            <div className="mt-1">
+                                                                <span className="text-xl font-black tracking-tighter leading-none">
+                                                                    ₣{tierFare.toLocaleString()}
+                                                                </span>
+                                                            </div>
+                                                        </Label>
+                                                    );
+                                                })}
                                             </RadioGroup>
                                         )}
                                     />
                                 </section>
 
                                 <section className="space-y-4 pt-4">
-                                    <div className="flex items-center justify-between">
-                                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Settlement</h3>
-                                        <Dialog>
+                                    <div className="flex items-center justify-between mb-2">
+                                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Settlement Node</h3>
+                                        <Dialog open={isPromoDialogOpen} onOpenChange={setIsPromoDialogOpen}>
                                             <DialogTrigger asChild>
                                                 <button className={cn(
-                                                    "flex items-center gap-2 px-3 py-1 rounded-full border transition-all",
-                                                    appliedPromo ? "bg-green-500/10 border-green-500 text-green-500" : "bg-white/5 border-white/5 text-primary"
+                                                    "flex items-center gap-2 px-3 py-1.5 rounded-full border transition-all active:scale-95 shadow-sm",
+                                                    appliedPromo ? "bg-green-500 border-green-500 text-white" : "bg-white/5 border-white/10 text-primary hover:bg-white/10"
                                                 )}>
-                                                    <Tag size={12} />
-                                                    <span className="text-[9px] font-black uppercase tracking-widest">{appliedPromo ? 'Applied' : 'Voucher'}</span>
+                                                    {appliedPromo ? <Star size={12} className="fill-current" /> : <Tag size={12} />}
+                                                    <span className="text-[9px] font-black uppercase tracking-widest">
+                                                        {appliedPromo ? 'Promo Active' : 'Voucher'}
+                                                    </span>
                                                 </button>
                                             </DialogTrigger>
-                                            <DialogContent className="max-w-xs rounded-[2rem] p-6 border-none shadow-2xl bg-background-dark text-white">
+                                            <DialogContent className="max-w-xs rounded-[2.5rem] p-8 border-none shadow-2xl bg-background-dark text-white">
                                                 <DialogHeader>
-                                                    <DialogTitle className="font-black uppercase tracking-tighter text-xl text-primary text-center">Reward Node</DialogTitle>
-                                                    <DialogDescription className="text-[10px] font-bold uppercase tracking-widest opacity-60 text-center">Synchronize Campaign Code</DialogDescription>
+                                                    <DialogTitle className="font-black uppercase tracking-tighter text-2xl text-primary text-center">Rewards Vault</DialogTitle>
+                                                    <DialogDescription className="text-[10px] font-bold uppercase tracking-widest opacity-60 text-center mt-2">Synchronize campaign nodes</DialogDescription>
                                                 </DialogHeader>
-                                                <div className="space-y-4 pt-4">
+                                                <div className="space-y-6 pt-6">
                                                     <div className="relative group">
-                                                        <Tag className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                                                        <Tag className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                                         <Input 
-                                                            className="h-14 pl-12 rounded-2xl bg-white/5 border-none font-black uppercase tracking-widest text-center text-lg" 
-                                                            placeholder="CODE" 
+                                                            className="h-16 pl-12 rounded-2xl bg-white/5 border-none font-black uppercase tracking-[0.3em] text-center text-xl focus:ring-1 focus:ring-primary shadow-inner" 
+                                                            placeholder="VOUCHER" 
                                                             value={promoCode} 
                                                             onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
                                                         />
                                                     </div>
-                                                    <Button onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo} className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs">
-                                                        {isValidatingPromo ? 'Syncing...' : 'Verify Node'}
+                                                    <Button onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo} className="w-full h-16 rounded-2xl font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20">
+                                                        {isValidatingPromo ? 'Verifying...' : 'Unlock Discount'}
                                                     </Button>
                                                 </div>
                                             </DialogContent>
@@ -426,11 +440,11 @@ function RidePageContent() {
                                         <RadioGroup onValueChange={field.onChange} value={field.value} className="grid grid-cols-2 gap-3">
                                             {paymentMethods.map(method => (
                                                 <Label key={method.id} className={cn(
-                                                    "flex items-center gap-3 cursor-pointer p-4 rounded-2xl border-2 transition-all",
-                                                    field.value === method.id ? "bg-white/5 border-primary text-primary" : "bg-white/5 border-transparent text-white/40"
+                                                    "flex items-center justify-center gap-3 cursor-pointer p-4 h-14 rounded-2xl border-2 transition-all duration-500",
+                                                    field.value === method.id ? "bg-white/5 border-primary text-primary" : "bg-white/5 border-transparent text-white/40 hover:bg-white/10"
                                                 )}>
                                                     <RadioGroupItem value={method.id} className="sr-only" />
-                                                    <method.icon size={16} />
+                                                    <method.icon size={18} />
                                                     <span className="text-[10px] font-black uppercase tracking-widest">{method.name}</span>
                                                 </Label>
                                             ))}
@@ -443,27 +457,27 @@ function RidePageContent() {
                     </section>
                 </div>
 
-                {/* Fixed Bottom Dispatch for All Screen Sizes */}
-                <div className="p-6 md:p-8 bg-background-dark/95 border-t border-white/10 shrink-0">
-                    <div className="flex justify-between items-center bg-white/5 p-5 rounded-[2rem] border border-white/5 shadow-inner">
+                {/* Final Dispatch Control */}
+                <div className="p-6 md:p-8 bg-background-dark/95 border-t border-white/10 shrink-0 shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
+                    <div className="flex justify-between items-center bg-white/5 p-5 rounded-[2.5rem] border border-white/5 shadow-inner">
                         <div className="flex flex-col">
-                            <span className="text-[9px] font-black text-white/40 uppercase tracking-[0.2em] block mb-1">Final Settlement</span>
+                            <span className="text-[9px] font-black text-white/40 uppercase tracking-[0.2em] block mb-1">Final Total</span>
                             <div className="flex items-center gap-3">
                                 <h2 className="text-3xl font-black tracking-tighter text-foreground leading-none">₣{finalFare.toLocaleString()}</h2>
-                                {appliedPromo && <Badge variant="outline" className="border-green-500/20 text-green-500 bg-green-500/5 text-[8px] font-black uppercase">Saved ₣{discount.toLocaleString()}</Badge>}
+                                {appliedPromo && <Badge variant="outline" className="border-green-500/20 text-green-500 bg-green-500/5 text-[8px] font-black uppercase shadow-sm">Saved ₣{discount.toLocaleString()}</Badge>}
                             </div>
                         </div>
                         <Button 
                             onClick={form.handleSubmit(onSubmit)} 
                             disabled={isBooking || finalFare <= 0} 
-                            className="h-16 px-10 rounded-[1.5rem] bg-primary hover:bg-red-600 active:scale-[0.98] transition-all shadow-2xl shadow-primary/40 flex items-center gap-4 group overflow-hidden relative"
+                            className="h-16 px-10 rounded-3xl bg-primary hover:bg-red-600 active:scale-[0.98] transition-all shadow-2xl shadow-primary/40 flex items-center gap-4 group overflow-hidden relative"
                         >
                             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                             <span className="text-[11px] font-black uppercase tracking-[0.2em] relative z-10">{isBooking ? 'LOCKING' : 'INITIALIZE'}</span>
-                            <ArrowRight size={20} className="relative z-10 group-hover:translate-x-1 transition-transform" />
+                            <Zap size={20} className="relative z-10 group-hover:scale-110 group-hover:rotate-12 transition-transform" />
                         </Button>
                     </div>
-                    <div className="mt-6 flex items-center justify-center gap-3 opacity-20">
+                    <div className="mt-6 flex items-center justify-center gap-3 opacity-20 hover:opacity-40 transition-opacity">
                         <ShieldCheck size={14} className="text-primary" />
                         <span className="text-[9px] font-black uppercase tracking-[0.4em]">Node Cluster Sync Active</span>
                     </div>
@@ -481,7 +495,7 @@ export default function RidePage() {
     libraries,
   });
 
-  if (loadError) return <div className="flex min-h-screen items-center justify-center uppercase font-black text-primary animate-pulse">Critical Map Node Failure</div>;
+  if (loadError) return <div className="flex min-h-screen items-center justify-center uppercase font-black text-primary animate-pulse bg-background-dark p-8 text-center">Critical Map Node Failure. Verify API Key.</div>;
   if (!isLoaded) return <LoadingSpinner />;
   return <RidePageContent />;
 }
