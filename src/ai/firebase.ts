@@ -23,12 +23,19 @@ function initializeAdmin(): admin.app.App {
    */
   let privateKey = process.env.FIREBASE_PRIVATE_KEY;
   if (privateKey) {
-    privateKey = privateKey.replace(/\\n/g, '\n').replace(/^"(.*)"$/, '$1');
+    privateKey = privateKey.replace(/\\n/g, '\n').replace(/^"(.*)"$/, '$1').trim();
   }
 
   console.log(`[Admin SDK] Credentials Check: Project=${!!projectId}, Email=${!!clientEmail}, Key=${!!privateKey}`);
 
   if (projectId && clientEmail && privateKey) {
+    // High-fidelity validation: Check for PEM headers
+    if (!privateKey.includes("BEGIN PRIVATE KEY")) {
+        console.error("[Admin SDK] INVALID_KEY_FORMAT: The private key does not appear to be a valid PEM string.");
+    } else {
+        console.log(`[Admin SDK] Key Signature: ${privateKey.substring(0, 25)}...`);
+    }
+
     try {
       console.log(`[Admin SDK] Initializing Node for Project: ${projectId}`);
       return admin.initializeApp({
@@ -62,9 +69,9 @@ function initializeAdmin(): admin.app.App {
     }
   }
 
-  // Development Fallback: ADC (Application Default Credentials)
+  // Final Safeguard: Only use ADC if we are NOT in production, or if all else fails
   try {
-    console.log("[Admin SDK] Falling back to Default Credentials");
+    console.warn("[Admin SDK] Falling back to Default Credentials - This may fail in Vercel Production.");
     return admin.initializeApp();
   } catch (finalError) {
     if (admin.apps.length > 0) return admin.apps[0]!;

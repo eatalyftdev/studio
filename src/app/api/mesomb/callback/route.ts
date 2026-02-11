@@ -3,14 +3,15 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
 
-export const runtime = "nodejs";
-export const dynamic = 'force-dynamic';
-
 /**
  * @fileOverview Universal Settlement Webhook (Admin SDK Powered).
  * Orchestrates financial finality and mission activation server-side.
- * Idempotent and rule-bypassing.
+ * Standardized to Node.js runtime for Admin SDK reliability on Vercel.
  */
+
+export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+
 export async function POST(request: NextRequest) {
   const db = getDb();
   
@@ -18,58 +19,52 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     console.log("[Webhook] MeSomb Callback Received:", body);
     
-    // MeSomb uses 'reference' or 'nonce' based on version
     const reference = body.reference || body.nonce; 
     const success = body.status === 'SUCCESS';
     const amount = Number(body.amount);
 
     if (!reference) {
-        console.error("[Webhook] Received callback with no reference ID.");
-        return NextResponse.json({ error: "Missing reference" }, { status: 400 });
+        return NextResponse.json({ error: "Missing reference node" }, { status: 400 });
     }
 
     // 1. Resolve Payment Request Node
-    // Our logic uses EATA_{requestId} as the reference
     const paymentRequestId = reference.startsWith('EATA_') ? reference.replace('EATA_', '') : reference;
     const paymentRef = db.collection('payment_requests').doc(paymentRequestId);
     const pSnap = await paymentRef.get();
 
     if (!pSnap.exists) {
-        console.warn(`[Webhook] Orphaned reference ignored: ${reference}. Document not found in payment_requests.`);
+        console.warn(`[Webhook] Orphaned reference ignored: ${reference}`);
         return NextResponse.json({ ok: true, message: "Ignored" }); 
     }
 
     const paymentData = pSnap.data()!;
 
-    // IDEMPOTENCY: Prevent double settlement
+    // Idempotency check
     if (paymentData.status === 'SUCCESS') {
-        console.log(`[Webhook] Already processed reference: ${reference}`);
-        return NextResponse.json({ ok: true, message: "Already processed" });
+        return NextResponse.json({ ok: true, message: "Already settled" });
     }
 
     if (!success) {
-        console.log(`[Webhook] Payment FAILED for reference: ${reference}`);
+        console.log(`[Webhook] Payment FAILED: ${reference}`);
         await paymentRef.update({ 
             status: 'FAILED', 
-            failureReason: body.message || 'Gateway reported failure.',
+            failureReason: body.message || 'Gateway rejection.',
             updatedAt: FieldValue.serverTimestamp()
         });
         return NextResponse.json({ ok: true });
     }
 
-    // 2. ATOMIC SETTLEMENT TRANSACTION (Bypassing Client Rules)
+    // 2. ATOMIC SETTLEMENT TRANSACTION (Bypassing Rules)
     await db.runTransaction(async (tx) => {
         const walletRef = db.collection('wallets').doc(paymentData.userId);
         const userRef = db.collection('users').doc(paymentData.userId);
         const transactionRef = db.collection('transactions').doc();
         const subTxRef = db.collection('users').doc(paymentData.userId).collection('transactions').doc(transactionRef.id);
 
-        // Loyalty: Earn 1 Star for every 10₣ spent
         const pointsEarned = Math.floor(amount * 0.1);
 
-        console.log(`[Webhook] Crediting Wallet: ${paymentData.userId} | Amount: ${amount}`);
+        console.log(`[Webhook] Settling Account: ${paymentData.userId} | Amount: ${amount}`);
 
-        // Update Wallet & User Summary Atomically
         tx.set(walletRef, { 
             balance: FieldValue.increment(amount),
             points: FieldValue.increment(pointsEarned),
@@ -81,7 +76,6 @@ export async function POST(request: NextRequest) {
             'wallet.points': FieldValue.increment(pointsEarned)
         }, { merge: true });
 
-        // Record Permanent Ledger Entry
         const txRecord = {
             id: transactionRef.id,
             userId: paymentData.userId,
@@ -99,13 +93,10 @@ export async function POST(request: NextRequest) {
         tx.set(transactionRef, txRecord);
         tx.set(subTxRef, txRecord);
 
-        // Handle Automatic Mission Activation if metadata exists
         if (paymentData.missionMetadata) {
             const { type, id } = paymentData.missionMetadata;
             const collectionName = type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders');
             const missionRef = db.collection(collectionName).doc(id);
-
-            console.log(`[Webhook] Activating Mission: ${type} #${id}`);
 
             tx.update(missionRef, { 
                 status: type === 'Ride' ? 'searching' : (type === 'Parcel' ? 'requested' : 'pending'),
@@ -114,29 +105,28 @@ export async function POST(request: NextRequest) {
             });
         }
 
-        // Finalize Request State
         tx.update(paymentRef, {
             status: "SUCCESS",
             completedAt: FieldValue.serverTimestamp(),
         });
     });
 
-    // 3. Dispatch Push Confirmation to User
+    // 3. Dispatch Push Alert
     const userDoc = await db.collection('users').doc(paymentData.userId).get();
     const fcmToken = userDoc.data()?.fcmToken;
     if (fcmToken) {
         await sendNotification({
             fcmToken,
-            title: 'Payment Successful! ✅',
-            body: `Your wallet has been credited with ₣${amount.toLocaleString()}.`,
+            title: 'Settlement Confirmed ✅',
+            body: `Your EataPay wallet has been credited with ₣${amount.toLocaleString()}.`,
             data: { type: 'payment_success' }
-        }).catch(err => console.error("[Webhook] Notification failed:", err.message));
+        }).catch(() => {});
     }
 
-    return NextResponse.json({ ok: true, status: "Settled" });
+    return NextResponse.json({ ok: true, status: "Handshake Complete" });
 
   } catch (error: any) {
-    console.error("[Webhook] Fatal Failure:", error.message);
+    console.error("[Webhook] Webhook Protocol Failure:", error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

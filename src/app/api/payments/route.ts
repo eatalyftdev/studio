@@ -3,11 +3,12 @@ import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
 /**
- * @fileOverview Secure payment initiation node.
- * Uses Admin SDK to fetch gateway credentials and record pending transactions
- * without exposing sensitive keys to the client or rules.
+ * @fileOverview Standard Payment Lifecycle Node.
+ * Bypasses client rules to record pending transactions via Admin SDK.
+ * Standardized to Node.js runtime for Vercel production stability.
  */
 
+export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
@@ -19,22 +20,22 @@ export async function POST(request: NextRequest) {
     }
 
     const db = getDb();
+    if (!db) throw new Error("Admin SDK Offline.");
     
-    // 1. Fetch MeSomb Credentials via privileged Admin SDK
+    // 1. Fetch Credentials via privileged layer
     const settingsRef = db.doc('system/settings/payments/mesomb');
     const settingsSnap = await settingsRef.get();
     const config = settingsSnap.data();
 
     if (!config || !config.applicationKey || !config.accessKey) {
-      console.error("MeSomb: Payment gateway node not found or uninitialized.");
-      return NextResponse.json({ success: false, error: "Payment gateway not configured." }, { status: 500 });
+      return NextResponse.json({ success: false, error: "Gateway node offline." }, { status: 500 });
     }
 
     const transactionRef = db.collection('transactions').doc();
     const txId = transactionRef.id;
     const nonce = `EATA_${txId}`;
 
-    // 2. Initiate MeSomb Collection
+    // 2. Initiate MeSomb Handshake
     const response = await fetch('https://mesomb.com/api/v1.1/payment/collect/', {
         method: 'POST',
         headers: {
@@ -57,10 +58,10 @@ export async function POST(request: NextRequest) {
     const result = await response.json();
 
     if (response.status !== 200) {
-        throw new Error(result.detail || result.message || "Gateway rejected the request.");
+        throw new Error(result.detail || result.message || "Gateway handshake rejected.");
     }
 
-    // 3. Record Pending Transaction in Ledger
+    // 3. Commit Pending Ledger Entry
     await transactionRef.set({
         id: txId,
         userId: userId,
@@ -72,21 +73,13 @@ export async function POST(request: NextRequest) {
         serviceType: serviceType || 'Wallet Top-Up',
         details: details || `${serviceType} via ${service}`,
         transactionDate: Timestamp.now(),
-        // Embed mission IDs for the webhook activator
-        rideId: metadata?.rideId || null,
-        parcelId: metadata?.parcelId || null,
-        orderId: metadata?.orderId || null,
-        tripId: metadata?.tripId || null,
-        seats: metadata?.seats || null,
-        promoId: metadata?.promoId || null,
-        discount: metadata?.discount || 0,
         metadata: { payer, nonce }
     });
 
     return NextResponse.json({ success: true, transactionId: txId });
 
   } catch (error: any) {
-    console.error("Payment Initiation Failure:", error.message);
+    console.error("[Payment] Initiation Node Failure:", error.message);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
