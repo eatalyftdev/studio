@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Car, ShieldCheck, Wallet, Edit, Trash, User, BadgeCheck, UserCheck, UserX } from 'lucide-react';
+import { MoreHorizontal, Car, Wallet, Edit, Trash, User, UserCheck, UserX, Activity } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -20,11 +20,12 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, query, doc, writeBatch, updateDoc } from 'firebase/firestore';
+import { collection, query, doc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
+import { adminUpdateDocument, deleteUserAction } from '../../admin-actions';
 
 type Driver = {
   id: string;
@@ -70,8 +71,8 @@ const getColumns = (
                     {driver.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 h-4 w-4"/>}
                 </div>
                 <div className="flex flex-col">
-                    <span className="font-bold text-sm text-foreground">{`${driver.firstName} ${driver.lastName}`}</span>
-                    <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">{driver.vehicleDetails?.model || 'Standard Fleet'}</span>
+                    <span className="font-bold text-sm text-foreground uppercase tracking-tighter">{`${driver.firstName} ${driver.lastName}`}</span>
+                    <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">{driver.vehicleDetails?.model || 'Fleet Asset'}</span>
                 </div>
             </div>
         )
@@ -110,14 +111,6 @@ const getColumns = (
     cell: ({ row }) => <div className="text-right"><WalletCell userId={row.original.id} /></div>
   },
   {
-    accessorKey: 'availability',
-    header: 'Presence',
-    cell: ({ row }) => {
-        const availability = row.original.availability || 'offline';
-        return <Badge variant={availability === 'available' ? 'default' : 'secondary'} className="capitalize h-5 text-[9px] font-black px-2">{availability}</Badge>;
-    },
-  },
-  {
     id: 'actions',
     cell: ({ row }) => {
       const driver = row.original;
@@ -130,9 +123,9 @@ const getColumns = (
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 rounded-xl">
-                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Governance</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Admin Command</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => toggleVerification(driver)}>
-                    {driver.isVerified ? 'Revoke Verification' : 'Verify Pilot'}
+                    {driver.isVerified ? 'Revoke Protocol' : 'Verify Pilot'}
                 </DropdownMenuItem>
                 
                 {driver.accountStatus !== 'active' && (
@@ -154,12 +147,8 @@ const getColumns = (
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                     <Link href={`/admin/management/users/${driver.id}/wallet`} className="flex items-center gap-2 cursor-pointer">
-                        <Wallet className="size-4" /> Management Wallet
+                        <Wallet className="size-4" /> Manage Wallet
                     </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => navigator.clipboard.writeText(driver.id)} className="gap-2">
-                    <User className="size-4" /> Copy Pilot ID
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-destructive font-bold gap-2" onSelect={() => openDeleteDialog(driver.id, `${driver.firstName} ${driver.lastName}`)}>
@@ -186,46 +175,35 @@ export default function DriversPage() {
   const { data: drivers, isLoading } = useCollection<Driver>(driversQuery);
 
   const toggleVerification = async (driver: Driver) => {
-    if (!firestore) return;
-    try {
-        const driverRef = doc(firestore, 'drivers', driver.id);
-        await updateDoc(driverRef, { isVerified: !driver.isVerified });
-        toast({ title: 'Pilot Synchronized', description: `${driver.firstName} verification status updated.` });
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
+    const result = await adminUpdateDocument('drivers', driver.id, { isVerified: !driver.isVerified });
+    if (result.success) {
+        toast({ title: 'Pilot Synchronized', description: `${driver.firstName} status updated via Admin SDK.` });
+    } else {
+        toast({ variant: 'destructive', title: 'Update Failed', description: result.error });
     }
   };
 
-  const handleUpdateStatus = async (driverId: string, accountStatus: Driver['accountStatus']) => {
-    if (!firestore) return;
-    try {
-        const driverRef = doc(firestore, 'drivers', driverId);
-        await updateDoc(driverRef, { accountStatus });
-        toast({ title: 'Account Synchronized', description: `Pilot status updated to ${accountStatus.replace('_', ' ')}.` });
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
+  const handleUpdateStatus = async (driverId: string, status: Driver['accountStatus']) => {
+    const result = await adminUpdateDocument('drivers', driverId, { accountStatus: status });
+    if (result.success) {
+        toast({ title: 'Lifecycle Adjusted', description: `Pilot status synchronized to ${status.toUpperCase()}.` });
+    } else {
+        toast({ variant: 'destructive', title: 'Update Failed', description: result.error });
     }
   }
 
   const handleDeleteDriver = async () => {
-    if (!driverToDelete || !firestore) return;
-    const batch = writeBatch(firestore);
-    
-    batch.delete(doc(firestore, 'drivers', driverToDelete.id));
-    batch.delete(doc(firestore, 'users', driverToDelete.id));
-    batch.delete(doc(firestore, 'wallets', driverToDelete.id));
-
-    try {
-        await batch.commit();
-        toast({ title: 'Pilot Nuclear Wipe Complete', description: `${driverToDelete.name} has been scrubbed from the mobility core.` });
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Deletion Error', description: error.message });
-    } finally {
-        setDriverToDelete(null);
+    if (!driverToDelete) return;
+    const result = await deleteUserAction(driverToDelete.id);
+    if (result.success) {
+        toast({ title: 'Pilot Node Scrubbed', description: `${driverToDelete.name} erased from core.` });
+    } else {
+        toast({ variant: 'destructive', title: 'Deletion Error', description: result.error });
     }
+    setDriverToDelete(null);
   };
   
-  const columns = React.useMemo(() => getColumns((id, name) => setDriverToDelete({id, name}), toggleVerification, handleUpdateStatus), [toggleVerification]);
+  const columns = React.useMemo(() => getColumns((id, name) => setDriverToDelete({id, name}), toggleVerification, handleUpdateStatus), []);
   const filteredDrivers = drivers?.filter(d => d.id !== '_init') || [];
 
   return (
@@ -233,8 +211,11 @@ export default function DriversPage() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
                 <h2 className="text-3xl font-black uppercase tracking-tight text-foreground">Mobility Fleet</h2>
-                <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Manage and audit global pilot partners</p>
+                <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Manage global mobility partners</p>
             </div>
+            <Badge variant="outline" className="h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
+                <Activity className="size-3 mr-2 animate-pulse" /> Admin SDK Control
+            </Badge>
         </div>
 
         <Card className="border-none shadow-sm bg-card overflow-hidden">
@@ -245,7 +226,7 @@ export default function DriversPage() {
                     </div>
                     <div>
                         <CardTitle className="text-xl font-black uppercase tracking-tight">Pilot Registry</CardTitle>
-                        <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Authorized mobility personnel</CardDescription>
+                        <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">High-authority fleet node management</CardDescription>
                     </div>
                 </div>
             </CardHeader>
@@ -257,16 +238,16 @@ export default function DriversPage() {
         </Card>
 
         <AlertDialog open={!!driverToDelete} onOpenChange={(open) => !open && setDriverToDelete(null)}>
-            <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
+            <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
                 <AlertDialogHeader>
                     <AlertDialogTitle className="font-black uppercase tracking-tighter text-xl text-destructive text-center">Execute Nuclear Wipe</AlertDialogTitle>
-                    <AlertDialogDescription className="text-center font-medium leading-relaxed">
-                        This will permanently erase <strong>{driverToDelete?.name}</strong> and all associated mobility records. This action is terminal.
+                    <AlertDialogDescription className="text-center font-medium leading-relaxed mt-2">
+                        Permanently erase <strong>{driverToDelete?.name}</strong> from the mobility core via Admin SDK. Terminal action.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
-                <AlertDialogFooter className="gap-2 sm:gap-0">
-                    <AlertDialogCancel className="rounded-xl h-12 font-bold uppercase tracking-widest text-xs">Abort</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleDeleteDriver} className="bg-destructive hover:bg-destructive/90 rounded-xl h-12 font-black uppercase tracking-widest text-xs shadow-lg shadow-destructive/20">Execute Wipe</AlertDialogAction>
+                <AlertDialogFooter className="flex-col gap-2">
+                    <AlertDialogAction onClick={handleDeleteDriver} className="w-full h-14 rounded-2xl bg-destructive hover:bg-red-700 font-black uppercase tracking-widest text-xs shadow-xl shadow-destructive/20">Execute Wipe</AlertDialogAction>
+                    <AlertDialogCancel className="w-full h-14 rounded-2xl font-bold uppercase tracking-widest text-xs">Abort</AlertDialogCancel>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>

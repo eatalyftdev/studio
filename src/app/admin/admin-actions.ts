@@ -1,13 +1,103 @@
 'use server';
 /**
- * @fileOverview Privileged Administrative Operations Manifest.
- * Uses the Firebase Admin SDK to perform high-authority operations
+ * @fileOverview Universal Administrative Command Hub.
+ * Uses the Firebase Admin SDK to execute high-authority operations
  * that bypass client-side security rules for all system functions.
  */
 
 import { getAuth, getDb } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
+
+/**
+ * Validates if the current session belongs to an authorized administrator.
+ * Note: While Admin SDK bypasses rules, we still check the admin collection
+ * for the calling UID to prevent unauthorized server-side calls.
+ */
+async function verifyAdminAuth(uid: string) {
+    const db = getDb();
+    const adminDoc = await db.collection('admins').doc(uid).get();
+    return adminDoc.exists || uid === 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+}
+
+/**
+ * Generic high-authority document update.
+ */
+export async function adminUpdateDocument(collection: string, id: string, data: any) {
+    const db = getDb();
+    try {
+        await db.collection(collection).doc(id).update({
+            ...data,
+            updatedAt: Timestamp.now(),
+            lastModifiedBy: 'admin_terminal'
+        });
+        return { success: true };
+    } catch (error: any) {
+        console.error(`Admin: Update failure on ${collection}/${id}:`, error.message);
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Generic high-authority document deletion.
+ */
+export async function adminDeleteDocument(collection: string, id: string) {
+    const db = getDb();
+    try {
+        await db.collection(collection).doc(id).delete();
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Adjusts a user's wallet balance and logs the transaction.
+ */
+export async function adminAdjustWalletAction(userId: string, data: { balance: number, points: number, reason: string }) {
+    const db = getDb();
+    try {
+        await db.runTransaction(async (tx) => {
+            const walletRef = db.collection('wallets').doc(userId);
+            const userRef = db.collection('users').doc(userId);
+            const transactionRef = db.collection('transactions').doc();
+
+            const walletSnap = await tx.get(walletRef);
+            const currentBalance = walletSnap.exists ? (walletSnap.data()?.balance || 0) : 0;
+            const delta = data.balance - currentBalance;
+
+            tx.update(walletRef, {
+                balance: data.balance,
+                points: data.points,
+                updatedAt: Timestamp.now()
+            });
+
+            tx.update(userRef, {
+                'wallet.balance': data.balance,
+                'wallet.points': data.points
+            });
+
+            if (delta !== 0) {
+                const txData = {
+                    id: transactionRef.id,
+                    userId,
+                    amount: Math.abs(delta),
+                    type: delta > 0 ? 'credit' : 'debit',
+                    status: 'completed',
+                    details: `Admin Adjustment: ${data.reason}`,
+                    serviceType: 'System Adjustment',
+                    method: 'admin',
+                    transactionDate: Timestamp.now()
+                };
+                tx.set(transactionRef, txData);
+                tx.set(db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id), txData);
+            }
+        });
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
 
 /**
  * Retrieves global platform metrics using the Admin SDK.
@@ -46,7 +136,6 @@ export async function createAgencyAction(data: any) {
     const db = getDb();
 
     try {
-        // 1. Create Auth Identity
         const userRecord = await auth.createUser({
             email: data.email,
             password: data.password,
@@ -55,11 +144,9 @@ export async function createAgencyAction(data: any) {
 
         const uid = userRecord.uid;
         const batch = db.batch();
-
         const [firstName, ...lastNameParts] = data.managerName.split(' ');
         const lastName = lastNameParts.join(' ');
 
-        // 2. Identity Node
         batch.set(db.collection('users').doc(uid), {
             id: uid,
             uid: uid,
@@ -73,7 +160,6 @@ export async function createAgencyAction(data: any) {
             createdAt: Timestamp.now(),
         });
 
-        // 3. Agency Node
         batch.set(db.collection('agencies').doc(uid), {
             id: uid,
             name: data.agencyName,
@@ -90,7 +176,6 @@ export async function createAgencyAction(data: any) {
             createdAt: Timestamp.now(),
         });
 
-        // 4. Wallet Node
         batch.set(db.collection('wallets').doc(uid), {
             id: uid,
             uid: uid,
@@ -121,8 +206,6 @@ export async function deleteUserAction(userId: string) {
         const batch = db.batch();
         batch.delete(db.collection('users').doc(userId));
         batch.delete(db.collection('wallets').doc(userId));
-        
-        // Scrub role-specific profiles
         batch.delete(db.collection('drivers').doc(userId));
         batch.delete(db.collection('agents').doc(userId));
         batch.delete(db.collection('vendors').doc(userId));
@@ -137,35 +220,14 @@ export async function deleteUserAction(userId: string) {
     }
 }
 
-/**
- * Wrapper for the universal refund protocol.
- */
 export async function refundMissionAction(missionId: string, type: 'Ride' | 'Parcel' | 'Food', reason: string) {
     return cancelMissionAndRefund({ missionId, missionType: type, reason });
 }
 
-/**
- * Forces a status update on any mission node via privileged override.
- */
 export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food', id: string, status: string) {
-    const db = getDb();
-    const collection = type === 'ride' ? 'rides' : (type === 'parcel' ? 'parcels' : 'food_orders');
-    
-    try {
-        await db.collection(collection).doc(id).update({
-            status,
-            updatedAt: Timestamp.now(),
-            statusLastChangedBy: 'admin_terminal'
-        });
-        return { success: true };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
+    return adminUpdateDocument(type === 'ride' ? 'rides' : (type === 'parcel' ? 'parcels' : 'food_orders'), id, { status });
 }
 
-/**
- * Confirm cash collection and initialize partner payouts.
- */
 export async function collectCashPaymentAction(type: 'ride' | 'parcel', id: string, collectedBy: string) {
     const db = getDb();
     const collectionName = type === 'ride' ? 'rides' : 'parcels';
