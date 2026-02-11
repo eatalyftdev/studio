@@ -34,8 +34,8 @@ export async function POST(request: NextRequest) {
     const nonce = `EATA_${txId}`;
     const sanitizedPhone = payer.replace(/\D/g, '').slice(-9);
 
-    // CRITICAL: Use the API subdomain to avoid WordPress HTML 404s
-    const endpoint = 'https://api.mesomb.com/api/v1.1/payment/collect/';
+    // Reverted to main domain with slash to avoid redirects
+    const endpoint = 'https://mesomb.com/api/v1.1/payment/collect/';
     
     console.log(`[Direct Payment] Initiating ${amount} XAF via ${service} for ${sanitizedPhone}`);
 
@@ -61,16 +61,16 @@ export async function POST(request: NextRequest) {
 
     console.log("[Direct Payment] Gateway HTTP Status:", response.status);
     const responseText = await response.text();
+    console.log("[Direct Payment] MeSomb Raw Response:", responseText.substring(0, 500));
 
     let result;
     try {
         result = JSON.parse(responseText);
     } catch (e) {
         console.error("[Direct Payment] Gateway returned non-JSON response.");
-        console.log("[Direct Payment] Raw Text:", responseText.substring(0, 500));
         return NextResponse.json({ 
             success: false, 
-            error: "Non-JSON response from gateway.", 
+            error: "Non-JSON response from gateway. (WordPress 404 usually)", 
             status: response.status
         }, { status: 502 });
     }

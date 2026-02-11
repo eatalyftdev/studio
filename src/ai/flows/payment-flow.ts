@@ -117,11 +117,13 @@ export async function processPayment(payload: {
     const transactionRef = db.collection('transactions').doc();
     const txId = transactionRef.id;
     const nonce = `EATA_${txId}`;
+    const sanitizedPhone = payload.payer.replace(/\D/g, '').slice(-9);
 
     const response = await fetch('https://mesomb.com/api/v1.1/payment/collect/', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
+            'Accept': 'application/json',
             'X-MeSomb-Application': config.applicationKey,
             'X-MeSomb-Merchant': config.accessKey,
             'Authorization': `Token ${config.secretKey}` 
@@ -129,7 +131,7 @@ export async function processPayment(payload: {
         body: JSON.stringify({
             amount: payload.amount,
             service: payload.service,
-            payer: payload.payer,
+            payer: sanitizedPhone,
             country: 'CM',
             currency: 'XAF',
             nonce: nonce,
@@ -137,9 +139,15 @@ export async function processPayment(payload: {
         })
     });
 
-    const result = await response.json();
+    const responseText = await response.text();
+    let result;
+    try {
+        result = JSON.parse(responseText);
+    } catch (e) {
+        throw new Error(`Gateway returned non-JSON response: ${responseText.substring(0, 100)}`);
+    }
 
-    if (response.status !== 200) {
+    if (!response.ok) {
         throw new Error(result.detail || result.message || "Gateway rejected the request.");
     }
 
@@ -154,10 +162,9 @@ export async function processPayment(payload: {
         serviceType: payload.serviceType || 'Wallet Settlement',
         details: payload.details || `${payload.serviceType} via ${payload.service}`,
         transactionDate: Timestamp.now(),
-        metadata: { payer: payload.payer, nonce }
+        metadata: { payer: sanitizedPhone, nonce }
     };
 
-    // User is prohibited from creating transactions, so we use Admin SDK here
     await transactionRef.set(transactionData);
 
     return { success: true, transactionId: txId };

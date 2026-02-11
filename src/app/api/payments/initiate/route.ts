@@ -46,11 +46,10 @@ export async function POST(request: NextRequest) {
     const sanitizedPhone = phoneNumber.replace(/\D/g, '').slice(-9);
     const nonce = `EATA_${paymentRequestId}`;
     
-    // CRITICAL: MeSomb API is on the 'api' subdomain. Main domain returns HTML 404s.
-    const mode = config.mode || 'live';
-    const endpoint = "https://api.mesomb.com/api/v1.1/payment/collect/";
+    // Production Endpoint Unification
+    const endpoint = "https://mesomb.com/api/v1.1/payment/collect/";
     
-    console.log(`[Payment] Dialing Gateway Endpoint: ${endpoint} (Mode: ${mode})`);
+    console.log(`[Payment] Dialing Gateway Endpoint: ${endpoint}`);
     console.log(`[Payment] Process ID: ${paymentRequestId} | Target: ${sanitizedPhone} | Via: ${service}`);
 
     // 4. Execute Handshake
@@ -58,7 +57,7 @@ export async function POST(request: NextRequest) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'Accept': 'application/json', // Force JSON response
+            'Accept': 'application/json',
             'X-MeSomb-Application': config.applicationKey,
             'X-MeSomb-Merchant': config.accessKey,
             'Authorization': `Token ${config.secretKey}` 
@@ -76,16 +75,15 @@ export async function POST(request: NextRequest) {
 
     console.log("[Payment] Gateway HTTP Status:", response.status);
     const responseText = await response.text();
+    console.log("[Payment] MeSomb Raw Response:", responseText.substring(0, 500));
     
     let result;
     try {
         result = JSON.parse(responseText);
-        console.log("[Payment] Gateway JSON Response:", JSON.stringify(result, null, 2));
     } catch (e) {
-        console.error("[Payment] Gateway returned non-JSON response. Check logs above.");
-        console.log("[Payment] MeSomb Raw Response:", responseText.substring(0, 1000));
+        console.error("[Payment] Gateway returned non-JSON response.");
         return NextResponse.json({ 
-            error: "Gateway protocol mismatch", 
+            error: "Gateway protocol mismatch (HTML returned instead of JSON)", 
             status: response.status,
             detail: responseText.substring(0, 200) 
         }, { status: 502 });
