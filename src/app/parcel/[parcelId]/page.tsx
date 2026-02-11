@@ -5,9 +5,9 @@
  * Synchronized with the Global Manifest UI for consistent mission telemetry.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useDoc, useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -65,6 +65,7 @@ type Agent = {
 };
 
 const mapContainerStyle = { width: '100%', height: '100%' };
+
 const darkMapStyle = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
@@ -72,12 +73,17 @@ const darkMapStyle = [
   { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
 ];
 
-const mapOptions = { disableDefaultUI: true, zoomControl: false, styles: darkMapStyle };
 const libraries: ('places')[] = ['places'];
 
-function TrackingMap({ parcel, agent }: { parcel: Parcel, agent: Agent | null }) {
+function TrackingMap({ parcel, agent, isDark }: { parcel: Parcel, agent: Agent | null, isDark: boolean }) {
     const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
-    const mapRef = React.useRef<google.maps.Map | null>(null);
+    const mapRef = useRef<google.maps.Map | null>(null);
+
+    const mapOptions = useMemo(() => ({
+        disableDefaultUI: true,
+        zoomControl: false,
+        styles: isDark ? darkMapStyle : [],
+    }), [isDark]);
 
     useEffect(() => {
         if (!window.google || !parcel.pickupCoords || !parcel.dropoffCoords) return;
@@ -87,7 +93,15 @@ function TrackingMap({ parcel, agent }: { parcel: Parcel, agent: Agent | null })
             destination: parcel.dropoffCoords,
             travelMode: google.maps.TravelMode.DRIVING,
         }, (res, stat) => {
-            if (stat === 'OK' && res) setDirections(res);
+            if (stat === 'OK' && res) {
+                setDirections(res);
+                if (mapRef.current) {
+                    const bounds = new google.maps.LatLngBounds();
+                    bounds.extend(parcel.pickupCoords!);
+                    bounds.extend(parcel.dropoffCoords!);
+                    mapRef.current.fitBounds(bounds, 100);
+                }
+            }
         });
     }, [parcel.pickupCoords, parcel.dropoffCoords]);
 
@@ -117,6 +131,7 @@ export default function AuthenticatedTrackingPage() {
   const [parcel, setParcel] = useState<Parcel | null>(null);
   const [agent, setAgent] = useState<Agent | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isDark, setIsDark] = useState(false);
 
   const { isLoaded, loadError } = useLoadScript({
     googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
@@ -124,6 +139,7 @@ export default function AuthenticatedTrackingPage() {
   });
 
   useEffect(() => {
+    setIsDark(document.documentElement.classList.contains('dark'));
     if (!firestore || !parcelId) return;
     const unsubParcel = onSnapshot(doc(firestore, 'parcels', parcelId), (snap) => {
         if (snap.exists()) {
@@ -169,45 +185,49 @@ export default function AuthenticatedTrackingPage() {
 
   const timeline = [
     { status: 'requested', label: 'Manifest Created', icon: CheckCircle2 },
+    { status: 'assigned', label: 'Agent Assigned', icon: ShieldCheck },
     { status: 'pickup', label: 'Asset Secured', icon: Clock },
     { status: 'in_transit', label: 'In Corridor', icon: Navigation },
     { status: 'delivered', label: 'Arrived', icon: MapPin },
   ];
 
-  const currentIdx = ['requested', 'pickup', 'in_transit', 'delivered'].findIndex(s => s === parcel.status);
+  const currentIdx = ['requested', 'assigned', 'pickup', 'in_transit', 'delivered'].findIndex(s => s === parcel.status);
   const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
-  const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
 
   return (
-    <div className="relative h-svh w-full overflow-hidden bg-background text-foreground font-display transition-colors duration-700 antialiased selection:bg-primary selection:text-white">
+    <div className="relative h-screen w-full overflow-hidden bg-background text-foreground font-display transition-colors duration-700 antialiased selection:bg-primary selection:text-white flex flex-col">
+        {/* Dynamic Background Layer */}
         <div className="absolute inset-0 z-0">
-            <TrackingMap parcel={parcel} agent={agent} />
-            <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background pointer-events-none"></div>
+            <TrackingMap parcel={parcel} agent={agent} isDark={isDark} />
+            <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background/20 pointer-events-none"></div>
         </div>
 
-        <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-6 flex items-center justify-between pointer-events-none">
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm active:scale-95 transition-all" onClick={() => router.back()}>
+        {/* Global Floating Header */}
+        <header className="fixed top-0 left-0 right-0 z-50 pt-12 px-6 flex items-center justify-between pointer-events-none">
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-xl active:scale-95 transition-all" onClick={() => router.back()}>
                 <ArrowLeft size={20} />
             </Button>
-            <div className="flex flex-col items-center">
-                <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Active Mission</span>
-                <h2 className="text-sm font-black uppercase tracking-widest mt-0.5">#{parcel.trackingId}</h2>
+            <div className="flex flex-col items-center pointer-events-auto bg-card/40 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-border/50 shadow-xl">
+                <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Active Mission</span>
+                <h2 className="text-xs font-black uppercase tracking-widest mt-0.5">#{parcel.trackingId}</h2>
             </div>
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm active:scale-95 transition-all" onClick={handleShare}>
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-xl active:scale-95 transition-all" onClick={handleShare}>
                 <Share size={18} />
             </Button>
         </header>
 
-        <div className="absolute inset-0 z-10 flex flex-col md:flex-row pointer-events-none">
+        {/* Flexible Content Interface */}
+        <div className="flex-1 flex flex-col md:flex-row pointer-events-none relative z-10">
             <div className={cn(
-                "pointer-events-auto w-full md:w-[400px] h-fit md:h-full mt-auto md:mt-0 transition-all duration-700 bg-background/95 md:bg-background/80 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col",
+                "pointer-events-auto w-full md:w-[400px] mt-auto md:mt-0 transition-all duration-700 bg-background/90 md:bg-background/80 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col",
+                "max-h-[65vh] md:max-h-full", // Dynamic height on mobile
                 "animate-in slide-in-from-bottom-full md:slide-in-from-left-full"
             )}>
-                <div className="md:hidden w-12 h-1.5 bg-muted rounded-full mx-auto mt-4 mb-2"></div>
+                <div className="md:hidden w-12 h-1.5 bg-border/50 rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
 
                 <div className="flex-1 overflow-y-auto no-scrollbar pt-4 md:pt-24 px-6 space-y-10">
                     
-                    {/* Synchronized Manifest Intelligence Card */}
+                    {/* Manifest Intelligence Card */}
                     <section className="bg-card/50 rounded-[2.5rem] p-1 border border-border/50 shadow-inner group">
                         <div className="p-8 rounded-[2.2rem] bg-secondary/30 relative overflow-hidden">
                             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useFirestore } from '@/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -31,6 +31,7 @@ import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
+import BottomNav from '@/components/bottom-nav';
 
 type Parcel = {
   id: string;
@@ -60,6 +61,7 @@ type Agent = {
 };
 
 const mapContainerStyle = { width: '100%', height: '100%' };
+
 const darkMapStyle = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
@@ -67,12 +69,17 @@ const darkMapStyle = [
   { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
 ];
 
-const mapOptions = { disableDefaultUI: true, zoomControl: false, styles: darkMapStyle };
 const libraries: ('places')[] = ['places'];
 
-function TrackingMap({ parcel, agent }: { parcel: Parcel, agent: Agent | null }) {
+function TrackingMap({ parcel, agent, isDark }: { parcel: Parcel, agent: Agent | null, isDark: boolean }) {
     const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
-    const mapRef = React.useRef<google.maps.Map | null>(null);
+    const mapRef = useRef<google.maps.Map | null>(null);
+
+    const mapOptions = useMemo(() => ({
+        disableDefaultUI: true,
+        zoomControl: false,
+        styles: isDark ? darkMapStyle : [],
+    }), [isDark]);
 
     useEffect(() => {
         if (!window.google || !parcel.pickupCoords || !parcel.dropoffCoords) return;
@@ -82,7 +89,15 @@ function TrackingMap({ parcel, agent }: { parcel: Parcel, agent: Agent | null })
             destination: parcel.dropoffCoords,
             travelMode: google.maps.TravelMode.DRIVING,
         }, (res, stat) => {
-            if (stat === 'OK' && res) setDirections(res);
+            if (stat === 'OK' && res) {
+                setDirections(res);
+                if (mapRef.current) {
+                    const bounds = new google.maps.LatLngBounds();
+                    bounds.extend(parcel.pickupCoords!);
+                    bounds.extend(parcel.dropoffCoords!);
+                    mapRef.current.fitBounds(bounds, 100);
+                }
+            }
         });
     }, [parcel.pickupCoords, parcel.dropoffCoords]);
 
@@ -111,6 +126,7 @@ export default function PublicTrackingPage() {
   const [parcel, setParcel] = useState<Parcel | null>(null);
   const [agent, setAgent] = useState<Agent | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isDark, setIsDark] = useState(false);
 
   const { isLoaded, loadError } = useLoadScript({
     googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
@@ -118,6 +134,7 @@ export default function PublicTrackingPage() {
   });
 
   useEffect(() => {
+    setIsDark(document.documentElement.classList.contains('dark'));
     if (!firestore || !parcelId) return;
     const unsubParcel = onSnapshot(doc(firestore, 'parcels', parcelId), (snap) => {
         if (snap.exists()) {
@@ -162,49 +179,50 @@ export default function PublicTrackingPage() {
 
   const timeline = [
     { status: 'requested', label: 'Manifest Created', icon: CheckCircle2 },
+    { status: 'assigned', label: 'Agent Assigned', icon: ShieldCheck },
     { status: 'pickup', label: 'Asset Secured', icon: Clock },
     { status: 'in_transit', label: 'In Corridor', icon: Navigation },
     { status: 'delivered', label: 'Arrived', icon: MapPin },
   ];
 
-  const currentIdx = ['requested', 'pickup', 'in_transit', 'delivered'].findIndex(s => s === parcel.status);
+  const currentIdx = ['requested', 'assigned', 'pickup', 'in_transit', 'delivered'].findIndex(s => s === parcel.status);
   const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
-  const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
 
   return (
-    <div className="relative h-svh w-full overflow-hidden bg-background text-foreground font-display transition-colors duration-700 antialiased selection:bg-primary selection:text-white">
-        {/* Universal Map Background */}
+    <div className="relative h-screen w-full overflow-hidden bg-background text-foreground font-display transition-colors duration-700 antialiased selection:bg-primary selection:text-white flex flex-col">
+        {/* Universal Map Background Layer */}
         <div className="absolute inset-0 z-0">
-            <TrackingMap parcel={parcel} agent={agent} />
-            <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background pointer-events-none"></div>
+            <TrackingMap parcel={parcel} agent={agent} isDark={isDark} />
+            <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background/20 pointer-events-none"></div>
         </div>
 
         {/* Floating Global Header */}
-        <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-6 flex items-center justify-between pointer-events-none">
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm active:scale-95 transition-all" onClick={() => router.back()}>
+        <header className="fixed top-0 left-0 right-0 z-50 pt-12 px-6 flex items-center justify-between pointer-events-none">
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-xl active:scale-95 transition-all" onClick={() => router.back()}>
                 <ArrowLeft size={20} />
             </Button>
-            <div className="flex flex-col items-center">
-                <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Mission Protocol</span>
-                <h2 className="text-sm font-black uppercase tracking-widest mt-0.5">#{parcel.trackingId}</h2>
+            <div className="flex flex-col items-center pointer-events-auto bg-card/40 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-border/50 shadow-xl">
+                <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Mission Protocol</span>
+                <h2 className="text-xs font-black uppercase tracking-widest mt-0.5">#{parcel.trackingId}</h2>
             </div>
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm active:scale-95 transition-all" onClick={handleShare}>
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-xl active:scale-95 transition-all" onClick={handleShare}>
                 <Share size={18} />
             </Button>
         </header>
 
-        {/* Reactive Manifest Panel */}
-        <div className="absolute inset-0 z-10 flex flex-col md:flex-row pointer-events-none">
+        {/* Reactive Manifest Panel / Bottom Sheet */}
+        <div className="flex-1 flex flex-col md:flex-row pointer-events-none relative z-10">
             <div className={cn(
-                "pointer-events-auto w-full md:w-[400px] h-fit md:h-full mt-auto md:mt-0 transition-all duration-700 bg-background/95 md:bg-background/80 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col",
+                "pointer-events-auto w-full md:w-[400px] mt-auto md:mt-0 transition-all duration-700 bg-background/90 md:bg-background/80 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col",
+                "max-h-[65vh] md:max-h-full", // Adaptive height on mobile
                 "animate-in slide-in-from-bottom-full md:slide-in-from-left-full"
             )}>
                 {/* Mobile Drag Handle */}
-                <div className="md:hidden w-12 h-1.5 bg-muted rounded-full mx-auto mt-4 mb-2"></div>
+                <div className="md:hidden w-12 h-1.5 bg-border/50 rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
 
                 <div className="flex-1 overflow-y-auto no-scrollbar pt-4 md:pt-24 px-6 space-y-10">
                     
-                    {/* IMAGE SYNCED: Manifest Intelligence Card */}
+                    {/* Manifest Intelligence Card */}
                     <section className="bg-card/50 rounded-[2.5rem] p-1 border border-border/50 shadow-inner group">
                         <div className="p-8 rounded-[2.2rem] bg-secondary/30 relative overflow-hidden">
                             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
@@ -277,7 +295,7 @@ export default function PublicTrackingPage() {
                         </div>
                     </section>
 
-                    {/* Mission Timeline Node */}
+                    {/* Mission Timeline */}
                     <section className="space-y-6">
                         <div className="flex items-center justify-between px-1">
                             <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground">Mission Timeline</h3>
@@ -308,7 +326,7 @@ export default function PublicTrackingPage() {
                         </div>
                     </section>
 
-                    {/* Asset Specs Node */}
+                    {/* Asset Control */}
                     <section className="bg-card rounded-[2.5rem] p-6 border border-border/50 shadow-sm flex items-center gap-6 group hover:border-primary/30 transition-all cursor-pointer overflow-hidden relative active:scale-[0.98]">
                         <div className="size-16 rounded-[1.5rem] bg-secondary flex items-center justify-center shrink-0 border border-border/50 group-hover:bg-primary group-hover:text-white transition-all duration-700 shadow-inner">
                             <Box size={32} strokeWidth={1.5} className="group-hover:scale-110 transition-transform duration-700" />
@@ -327,7 +345,6 @@ export default function PublicTrackingPage() {
                     </div>
                 </div>
 
-                {/* Footer Redirection Node */}
                 <div className="p-6 md:p-8 bg-background/95 border-t border-border/50 shrink-0 shadow-[0_-10px_40px_rgba(0,0,0,0.1)]">
                     <Button className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl text-xs uppercase tracking-[0.3em] shadow-2xl shadow-primary/40 flex items-center justify-center gap-3 active:scale-[0.98] transition-all group" asChild>
                         <Link href="/signup">
@@ -339,7 +356,7 @@ export default function PublicTrackingPage() {
             </div>
         </div>
         
-        {/* Auth users get BottomNav for easier hub navigation */}
+        {/* Auth-style nav for easier context switching if available */}
         <BottomNav />
     </div>
   );
