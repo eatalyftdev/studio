@@ -24,6 +24,7 @@ import BottomNav from '@/components/bottom-nav';
 import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 import { processWalletPayment } from '@/ai/flows/payment-flow';
+import { initiateRailwayPayment } from '@/lib/payment';
 
 function CheckoutFlow() {
   const router = useRouter();
@@ -118,7 +119,6 @@ function CheckoutFlow() {
       if (paymentMethod === 'wallet') {
           setPaymentStatus('finalizing');
           try {
-              // Call Privileged Server Action to process wallet payment
               const result = await processWalletPayment({
                   userId: user.uid,
                   amount: totalAmount,
@@ -127,7 +127,6 @@ function CheckoutFlow() {
               });
 
               if (result.success) {
-                  // Post-settlement background logic
                   if (serviceType === 'Ride') assignRideToNearestDriver({ rideId: missionId }).catch(console.error);
                   if (serviceType === 'Parcel') autoAssignParcel({ parcelId: missionId }).catch(console.error);
                   if (serviceType === 'Food') clearCart();
@@ -145,41 +144,46 @@ function CheckoutFlow() {
       } else {
           setPaymentStatus('waiting_ussd');
           try {
+              // 1. Create Pending Request Node locally
               const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
                   userId: user.uid,
                   amount: totalAmount,
                   type: "SERVICE",
                   status: "PENDING",
-                  reference: `EATA_${Math.random().toString(36).substring(2, 10).toUpperCase()}`,
-                  details: `${serviceType} Mission`,
+                  details: `${serviceType} Mission Settlement`,
                   missionMetadata,
-                  createdAt: serverTimestamp()
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp()
               });
 
-              const response = await fetch('/api/payments/initiate', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ paymentRequestId: requestRef.id, phoneNumber: momoNumber, service: momoService })
+              // 2. Dispatch to Railway Microservice
+              await initiateRailwayPayment({
+                  paymentRequestId: requestRef.id,
+                  userId: user.uid,
+                  amount: totalAmount,
+                  phoneNumber: momoNumber,
+                  service: momoService,
+                  serviceType: serviceType,
+                  missionId: missionId
               });
 
-              const result = await response.json();
-              if (response.ok) {
-                  const unsub = onSnapshot(requestRef, (snap) => {
-                      if (snap.data()?.status === 'SUCCESS') {
-                          toast({ title: "Success!" });
-                          if (serviceType === 'Food') clearCart();
-                          unsub();
-                          router.push('/dashboard');
-                      } else if (snap.data()?.status === 'FAILED') {
-                          toast({ variant: 'destructive', title: "Payment Failed" });
-                          setPaymentStatus('idle');
-                          setIsProcessing(false);
-                          unsub();
-                      }
-                  });
-              } else throw new Error(result.error);
+              // 3. Listen for Railway Admin SDK update
+              const unsub = onSnapshot(requestRef, (snap) => {
+                  const state = snap.data();
+                  if (state?.status === 'SUCCESS') {
+                      toast({ title: "Ecosystem Sync Complete", description: "Payment verified and mission activated." });
+                      if (serviceType === 'Food') clearCart();
+                      unsub();
+                      router.push('/dashboard');
+                  } else if (state?.status === 'FAILED') {
+                      toast({ variant: 'destructive', title: "Settlement Failed", description: state.failureReason || "Gateway rejected the USSD prompt." });
+                      setPaymentStatus('idle');
+                      setIsProcessing(false);
+                      unsub();
+                  }
+              });
           } catch (e: any) {
-              toast({ variant: 'destructive', title: "Gateway Error", description: e.message });
+              toast({ variant: 'destructive', title: "Network Error", description: e.message });
               setPaymentStatus('idle');
               setIsProcessing(false);
           }
@@ -276,7 +280,7 @@ function CheckoutFlow() {
                                 </div>
                                 <div className="space-y-1 relative z-10">
                                     <span className="text-lg font-black uppercase tracking-tighter text-foreground">Direct MoMo</span>
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Vercel Serverless Gateway</p>
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Railway Payment Service</p>
                                 </div>
                             </Label>
                         </RadioGroup>
@@ -382,14 +386,14 @@ function CheckoutFlow() {
                                 >
                                     <div className="flex flex-col items-start">
                                         <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isProcessing ? "Finalizing" : "Authorize"}</span>
-                                        <span className="text-lg uppercase tracking-[0.2em]">{paymentMethod === 'wallet' ? "Use Wallet" : "M-Money Sync"}</span>
+                                        <span className="text-lg uppercase tracking-[0.2em]">{paymentMethod === 'wallet' ? "Use Wallet" : "Railway Sync"}</span>
                                     </div>
                                     <ArrowRight size={24} className="group-hover:translate-x-1 transition-transform" />
                                 </Button>
                                 
                                 <div className="flex items-center justify-center gap-3 opacity-40">
                                     <ShieldCheck size={16} className="text-primary" />
-                                    <span className="text-[9px] font-black uppercase tracking-[0.4em]">Vercel Serverless Encryption Active</span>
+                                    <span className="text-[9px] font-black uppercase tracking-[0.4em]">Railway Integrated Proxy</span>
                                 </div>
                             </div>
                         </section>

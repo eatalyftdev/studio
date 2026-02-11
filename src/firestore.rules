@@ -53,6 +53,7 @@ service cloud.firestore {
     match /system/settings/loyalty/config { allow read: if true; }
     match /system/settings/rides/config { allow read: if true; }
     match /system/settings/parcels/config { allow read: if true; }
+    match /system/settings/tax/config { allow read: if true; }
 
     // Discovery Registries (Public for discovery carousels and SEO)
     match /testimonials/{id} { allow read: if true; }
@@ -84,7 +85,9 @@ service cloud.firestore {
       allow delete: if isOwner(userId) || isAdmin();
       
       match /transactions/{transactionId} {
-        allow read, write: if isOwner(userId) || isAdmin();
+        // FINANCIAL LOCKDOWN: All writes must happen via Railway Admin SDK
+        allow read: if isOwner(userId) || isAdmin();
+        allow write: if isAdmin();
       }
     }
     
@@ -144,7 +147,6 @@ service cloud.firestore {
     }
 
     match /trips/{tripId} {
-      // allow read is already handled in Section 1
       allow create: if isSignedIn() && (isAgencyStaff(request.resource.data.agencyId) || isAdmin());
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
@@ -165,16 +167,13 @@ service cloud.firestore {
     }
     
     match /vendors/{vendorId} {
-       // allow read is already handled in Section 1
        allow create, update: if (isSignedIn() && (request.resource.data.ownerId == uid() || vendorId == uid())) || isAdmin();
-       
        match /{subcollection}/{docId=**} {
          allow read, write: if isOwner(vendorId) || isAdmin();
        }
     }
 
     match /menu/{itemId} {
-      // allow read is already handled in Section 1
       allow write: if isSignedIn() && (
         (request.method == 'create' && request.resource.data.vendorId == uid()) ||
         (resource.data.vendorId == uid()) ||
@@ -188,16 +187,22 @@ service cloud.firestore {
 
     match /wallets/{walletId} {
       allow read: if isOwner(walletId) || isAdmin();
-      // Allow atomic wallet adjustments during checkout
-      allow write: if isOwner(walletId) || isAdmin();
+      // FINANCIAL LOCKDOWN: All balance writes must happen via Railway Admin SDK
+      allow write: if isAdmin();
     }
     
     match /transactions/{transactionId} {
-        // Allows the real-time listener to handshake even before doc is created
         allow read: if isSignedIn() && (resource == null || resource.data.userId == uid() || isAdmin());
-        // Only owner can create or update their transactions
-        allow create: if isSignedIn() && request.resource.data.userId == uid();
-        allow update: if isSignedIn() && resource.data.userId == uid();
+        // Writes strictly reserved for Admin SDK / Railway Webhook
+        allow write: if isAdmin();
+    }
+
+    match /payment_requests/{id} {
+      // Users initiate requests
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      // Admin SDK finalizes success/fail states
+      allow update, delete: if isAdmin();
     }
 
     match /promo_usage/{usageId} {
