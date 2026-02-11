@@ -17,6 +17,7 @@ import {
     MapPin, 
     Clock, 
     ShieldCheck, 
+    CheckCircle2,
     Navigation, 
     Phone, 
     MessageSquare, 
