@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * @fileOverview Universal Public Tracking Node.
+ * Accessible to guests and recipients via shared public links.
+ * Synchronized with the Horizon Global Manifest UI.
+ */
+
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useFirestore } from '@/firebase';
@@ -21,7 +27,8 @@ import {
     Maximize,
     Box,
     Activity,
-    ArrowRight
+    ArrowRight,
+    Zap
 } from 'lucide-react';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';
@@ -157,16 +164,16 @@ export default function PublicTrackingPage() {
   }, [firestore, parcelId, toast]);
 
   const handleShare = async () => {
-    const shareUrl = window.location.href;
+    const publicUrl = window.location.href;
     try {
       if (navigator.share) {
         await navigator.share({
           title: 'Track Eatalyft Delivery',
           text: `Mission: #${parcel?.trackingId}`,
-          url: shareUrl,
+          url: publicUrl,
         });
       } else {
-        await navigator.clipboard.writeText(shareUrl);
+        await navigator.clipboard.writeText(publicUrl);
         toast({ title: 'Link Copied' });
       }
     } catch (e) {
@@ -214,10 +221,9 @@ export default function PublicTrackingPage() {
         <div className="flex-1 flex flex-col md:flex-row pointer-events-none relative z-10">
             <div className={cn(
                 "pointer-events-auto w-full md:w-[400px] mt-auto md:mt-0 transition-all duration-700 bg-background/90 md:bg-background/80 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col",
-                "max-h-[65vh] md:max-h-full", // Adaptive height on mobile
+                "max-h-[65vh] md:max-h-full",
                 "animate-in slide-in-from-bottom-full md:slide-in-from-left-full"
             )}>
-                {/* Mobile Drag Handle */}
                 <div className="md:hidden w-12 h-1.5 bg-border/50 rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
 
                 <div className="flex-1 overflow-y-auto no-scrollbar pt-4 md:pt-24 px-6 space-y-10">
@@ -356,8 +362,29 @@ export default function PublicTrackingPage() {
             </div>
         </div>
         
-        {/* Auth-style nav for easier context switching if available */}
-        <BottomNav />
+        {/* Guest nav simplified */}
+        <div className="fixed bottom-6 left-6 right-6 z-[60] md:hidden">
+            <div className="bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
+                <Button variant="ghost" className="flex-1 flex flex-col items-center gap-1 opacity-60" asChild>
+                    <Link href="/">
+                        <Activity size={20} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">Horizon</span>
+                    </Link>
+                </Button>
+                <div className="relative -top-10 group">
+                    <div className="absolute inset-0 bg-primary/40 rounded-full blur-2xl"></div>
+                    <div className="relative bg-primary text-white rounded-[1.5rem] size-16 flex items-center justify-center shadow-2xl shadow-primary/40 border-4 border-background">
+                        <Zap size={28} className="animate-pulse" />
+                    </div>
+                </div>
+                <Button variant="ghost" className="flex-1 flex flex-col items-center gap-1 opacity-60" asChild>
+                    <Link href="/login">
+                        <ShieldCheck size={20} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">Login</span>
+                    </Link>
+                </Button>
+            </div>
+        </div>
     </div>
   );
 }

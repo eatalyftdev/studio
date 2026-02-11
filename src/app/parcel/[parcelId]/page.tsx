@@ -1,8 +1,11 @@
 'use client';
 
 /**
- * Authenticated Parcel Tracking Page.
- * Synchronized with the Global Manifest UI for consistent mission telemetry.
+ * @fileOverview Authenticated Parcel Tracking Page.
+ * Synchronized with the Horizon Global Manifest UI.
+ * 
+ * - Features adaptive side-panel/bottom-sheet layout.
+ * - Generates public tracking links for external sharing.
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
@@ -25,7 +28,8 @@ import {
     ChevronRight,
     Box,
     Activity,
-    ArrowRight
+    ArrowRight,
+    Zap
 } from 'lucide-react';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';
@@ -163,20 +167,21 @@ export default function AuthenticatedTrackingPage() {
   }, [firestore, parcelId, agent, router]);
 
   const handleShare = async () => {
-    const shareUrl = `${window.location.origin}/track/${parcelId}`;
+    // Generate public link regardless of current authenticated context
+    const publicUrl = `${window.location.origin}/track/${parcelId}`;
     try {
       if (navigator.share) {
         await navigator.share({
           title: 'Track My Eatalyft Delivery',
           text: `Mission: #${parcel?.trackingId}`,
-          url: shareUrl,
+          url: publicUrl,
         });
       } else {
-        await navigator.clipboard.writeText(shareUrl);
-        toast({ title: 'Tracking Link Copied' });
+        await navigator.clipboard.writeText(publicUrl);
+        toast({ title: 'Public Link Copied' });
       }
     } catch (e) {
-       toast({ title: 'Link Copied' });
+       toast({ title: 'Link Secured' });
     }
   };
   
