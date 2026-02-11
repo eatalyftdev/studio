@@ -24,24 +24,10 @@ const defaultCenter = {
   lng: 9.70428,
 };
 
-const darkMapStyle = [
-  { elementType: 'geometry', stylers: [{ color: '#242f3e' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#242f3e' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#746855' }] },
-  { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
-  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
-  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#263c3f' }] },
-  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#38414e' }] },
-  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#212a37' }] },
-  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#9ca5b3' }] },
-  { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#2f3948' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#17263c' }] },
-];
-
+// Removed manual darkMapStyle to allow cloud-based mapId styling to function
 const mapOptions = {
   disableDefaultUI: true,
   zoomControl: true,
-  styles: darkMapStyle,
   mapId: "eatalyft_admin_map"
 };
 
@@ -75,7 +61,6 @@ export default function DriverMap() {
     mapIds: ['eatalyft_admin_map']
   });
 
-  // Real-time queries for both drivers and agents who are currently marked as online in Firestore
   const driversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers'), where('isOnline', '==', true)) : null, [firestore]);
   const agentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents'), where('isOnline', '==', true)) : null, [firestore]);
 
@@ -88,10 +73,6 @@ export default function DriverMap() {
           ...(agents?.filter(a => a.id !== '_init').map(a => ({ ...a, role: 'agent' as const })) || [])
       ];
       return all.filter(p => {
-          // A partner is only visible on the map if:
-          // 1. Their Firestore 'isOnline' toggle is true
-          // 2. Their RTDB presence state is 'online' (actually connected)
-          // 3. They have valid GPS coordinates
           const rtdbState = presence[p.role]?.[p.id]?.state;
           return p.isOnline === true && rtdbState === 'online' && p.currentLocation?.latitude;
       });
@@ -155,7 +136,7 @@ export default function DriverMap() {
             <div className="p-3 min-w-[200px] bg-background text-foreground">
               <div className="flex items-center gap-3 mb-2">
                  <Avatar className="size-10 border-2 border-primary/20">
-                    <AvatarImage src={partner.photoUrl} />
+                    <AvatarImage src={selectedPartner.photoUrl} />
                     <AvatarFallback className="font-black text-xs">{selectedPartner.firstName[0]}</AvatarFallback>
                  </Avatar>
                  <div>
@@ -181,7 +162,7 @@ export default function DriverMap() {
                     </span>
                 </div>
                 <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
-                    <span>Last Ping</span>
+                    <span>Last seen</span>
                     <span>{selectedPartner.lastSeen ? formatDistanceToNow(selectedPartner.lastSeen.toDate(), { addSuffix: true }) : 'Live'}</span>
                 </div>
               </div>

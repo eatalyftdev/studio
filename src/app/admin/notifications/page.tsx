@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -46,11 +45,13 @@ export default function AdminNotificationsPage() {
     };
 
     const filteredActivities = useMemo(() => {
-        return activities.filter(a => 
-            a.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            a.subtitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            a.status.toLowerCase().includes(searchQuery.toLowerCase())
-        );
+        const query = searchQuery.toLowerCase();
+        return activities.filter(a => {
+            const titleMatch = a.title?.toLowerCase().includes(query) || false;
+            const subtitleMatch = a.subtitle?.toLowerCase().includes(query) || false;
+            const statusMatch = a.status?.toLowerCase().includes(query) || false;
+            return titleMatch || subtitleMatch || statusMatch;
+        });
     }, [activities, searchQuery]);
 
     const getIcon = (type: string) => {
@@ -132,7 +133,7 @@ export default function AdminNotificationsPage() {
                                             <p className="text-sm text-muted-foreground font-medium leading-relaxed">{activity.subtitle}</p>
                                             <div className="mt-3 flex items-center gap-4">
                                                 <Badge variant="outline" className={cn("text-[9px] h-5 font-black uppercase tracking-widest px-2 rounded-md border", color, color.replace('text-', 'border-'))}>
-                                                    {activity.status.replace('_', ' ')}
+                                                    {activity.status?.replace('_', ' ') || 'LOGGED'}
                                                 </Badge>
                                                 {activity.amount && (
                                                     <span className="text-xs font-black text-primary uppercase tracking-widest">
