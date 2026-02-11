@@ -5,7 +5,7 @@
  * Synchronized with the Global Manifest UI for consistent mission telemetry.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
@@ -220,7 +220,7 @@ export default function AuthenticatedTrackingPage() {
         <div className="flex-1 flex flex-col md:flex-row pointer-events-none relative z-10">
             <div className={cn(
                 "pointer-events-auto w-full md:w-[400px] mt-auto md:mt-0 transition-all duration-700 bg-background/90 md:bg-background/80 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col",
-                "max-h-[65vh] md:max-h-full", // Dynamic height on mobile
+                "max-h-[65vh] md:max-h-full",
                 "animate-in slide-in-from-bottom-full md:slide-in-from-left-full"
             )}>
                 <div className="md:hidden w-12 h-1.5 bg-border/50 rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
