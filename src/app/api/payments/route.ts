@@ -3,9 +3,8 @@ import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
 /**
- * @fileOverview Standard Payment Lifecycle Node.
- * Bypasses client rules to record pending transactions via Admin SDK.
- * Standardized to Node.js runtime for Vercel production stability.
+ * @fileOverview Universal Payment Processing Node.
+ * Handles direct payments and credits via MeSomb.
  */
 
 export const runtime = "nodejs";
@@ -13,33 +12,34 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
-    const { userId, payer, amount, service, serviceType, details, metadata } = await request.json();
+    const payload = await request.json();
+    const { userId, payer, amount, service, serviceType, details } = payload;
 
     if (!userId || !payer || !amount || !service) {
-      return NextResponse.json({ success: false, error: "Missing required parameters." }, { status: 400 });
+      return NextResponse.json({ success: false, error: "Missing parameters." }, { status: 400 });
     }
 
     const db = getDb();
-    if (!db) throw new Error("Admin SDK Offline.");
-    
-    // 1. Fetch Credentials via privileged layer
     const settingsRef = db.doc('system/settings/payments/mesomb');
     const settingsSnap = await settingsRef.get();
     const config = settingsSnap.data();
 
-    if (!config || !config.applicationKey || !config.accessKey) {
-      return NextResponse.json({ success: false, error: "Gateway node offline." }, { status: 500 });
+    if (!config || !config.applicationKey || !config.accessKey || !config.secretKey) {
+      return NextResponse.json({ success: false, error: "Gateway credentials incomplete." }, { status: 503 });
     }
 
     const transactionRef = db.collection('transactions').doc();
     const txId = transactionRef.id;
     const nonce = `EATA_${txId}`;
+    const sanitizedPhone = payer.replace(/\D/g, '').slice(-9);
 
-    // 2. Initiate MeSomb Handshake
+    console.log(`[Direct Payment] Initiating ${amount} XAF via ${service} for ${sanitizedPhone}`);
+
     const response = await fetch('https://mesomb.com/api/v1.1/payment/collect/', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
+            'Accept': 'application/json',
             'X-MeSomb-Application': config.applicationKey,
             'X-MeSomb-Merchant': config.accessKey,
             'Authorization': `Token ${config.secretKey}` 
@@ -47,16 +47,16 @@ export async function POST(request: NextRequest) {
         body: JSON.stringify({
             amount: amount,
             service: service,
-            payer: payer,
+            payer: sanitizedPhone,
             country: 'CM',
             currency: 'XAF',
             nonce: nonce,
-            reference: `EataPay_${txId.substring(0, 5)}`
+            reference: txId
         })
     });
 
     const responseText = await response.text();
-    console.log("[Payment] MeSomb Raw Response (Direct):", responseText);
+    console.log("[Direct Payment] Raw Gateway Response:", responseText);
 
     let result;
     try {
@@ -64,16 +64,19 @@ export async function POST(request: NextRequest) {
     } catch (e) {
         return NextResponse.json({ 
             success: false, 
-            error: "Gateway returned HTML error page instead of JSON.", 
+            error: "Non-JSON response from gateway.", 
             detail: responseText.substring(0, 200) 
         }, { status: 502 });
     }
 
-    if (response.status !== 200) {
-        throw new Error(result.detail || result.message || "Gateway handshake rejected.");
+    if (!response.ok) {
+        return NextResponse.json({ 
+            success: false, 
+            error: result.detail || result.message || "Gateway handshake rejected." 
+        }, { status: response.status });
     }
 
-    // 3. Commit Pending Ledger Entry
+    // Record pending transaction via Admin SDK
     await transactionRef.set({
         id: txId,
         userId: userId,
@@ -85,13 +88,13 @@ export async function POST(request: NextRequest) {
         serviceType: serviceType || 'Wallet Top-Up',
         details: details || `${serviceType} via ${service}`,
         transactionDate: Timestamp.now(),
-        metadata: { payer, nonce }
+        metadata: { payer: sanitizedPhone, nonce, gatewayId: result.id }
     });
 
-    return NextResponse.json({ success: true, transactionId: txId });
+    return NextResponse.json({ success: true, transactionId: txId, gatewayId: result.id });
 
   } catch (error: any) {
-    console.error("[Payment] Initiation Node Failure:", error.message);
+    console.error("[Direct Payment] Internal Failure:", error.message);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
