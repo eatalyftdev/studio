@@ -134,11 +134,11 @@ export default function DashboardPage() {
     <div className="flex min-h-dvh flex-col bg-background text-foreground font-display pb-32 max-w-md mx-auto w-full shadow-2xl border-x border-border/50 animate-in fade-in duration-700 transition-colors">
         <DashboardHeader user={user} />
         
-        <main className="flex flex-col gap-8 px-6 pt-4 flex-1">
+        <main className="flex flex-col gap-10 px-6 pt-4 flex-1 overflow-y-auto no-scrollbar">
             {welcomeQuote && (
-                <div className="relative py-4 group animate-in fade-in slide-in-from-top-4 duration-700">
-                    <div className="absolute inset-0 bg-primary/5 rounded-2xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <p className="text-xl font-black tracking-tight text-foreground leading-tight italic relative z-10">
+                <div className="relative py-2 group animate-in fade-in slide-in-from-top-4 duration-[length:1000ms]">
+                    <div className="absolute inset-0 bg-primary/5 rounded-[2.5rem] blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    <p className="text-2xl font-black tracking-tight text-foreground leading-[1.1] italic relative z-10 border-l-4 border-primary pl-4">
                         "{welcomeQuote}"
                     </p>
                 </div>
@@ -149,6 +149,11 @@ export default function DashboardPage() {
             <LiveMissions />
             <PromoBanner />
             <RecentActivity />
+            
+            <div className="pt-4 pb-10 text-center space-y-2 opacity-20">
+                <p className="text-[10px] font-black uppercase tracking-[0.4em]">EATALYFT HORIZON v2.0.4</p>
+                <p className="text-[8px] font-bold uppercase tracking-widest">Cluster Node AM-04-CM</p>
+            </div>
         </main>
         
         <BottomNav />
