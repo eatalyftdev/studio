@@ -27,8 +27,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { GoogleMap, useLoadScript, DirectionsRenderer } from '@react-google-maps/api';
 import InvoiceDialog, { type InvoiceData } from '@/components/admin/invoice-dialog';
-import { updateMissionStatusAction, collectCashPaymentAction } from '../../admin-actions';
-import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
+import { updateMissionStatusAction, collectCashPaymentAction, refundMissionAction } from '../../admin-actions';
 
 type Parcel = {
   id: string;
@@ -72,7 +71,6 @@ function ParcelRouteMap({ parcel }: { parcel: Parcel }) {
 const UserDisplay = ({ userId }: { userId: string }) => {
     const firestore = useFirestore();
     const [customer, setCustomer] = React.useState<{ name: string; avatar: string } | null>(null);
-
     React.useEffect(() => {
         if (!firestore || !userId) return;
         getDoc(doc(firestore, 'users', userId)).then(snap => {
@@ -82,14 +80,8 @@ const UserDisplay = ({ userId }: { userId: string }) => {
             }
         });
     }, [firestore, userId]);
-
     if (!customer) return <span className="text-xs opacity-50 animate-pulse">Syncing...</span>;
-    return (
-         <div className="flex items-center gap-2">
-            <Avatar className="h-6 w-6 border border-border/50"><AvatarImage src={customer.avatar} /><AvatarFallback>{customer.name[0]}</AvatarFallback></Avatar>
-            <span className="text-xs font-bold text-foreground">{customer.name}</span>
-        </div>
-    );
+    return <div className="flex items-center gap-2"><Avatar className="h-6 w-6 border border-border/50"><AvatarImage src={customer.avatar} /><AvatarFallback>{customer.name[0]}</AvatarFallback></Avatar><span className="text-xs font-bold text-foreground">{customer.name}</span></div>;
 };
 
 export default function ParcelsPage() {
@@ -103,25 +95,19 @@ export default function ParcelsPage() {
     const { data: parcels, isLoading } = useCollection<Parcel>(parcelsQuery);
 
     const handleStatusUpdate = async (parcelId: string, status: Parcel['status']) => {
-        if (status === 'cancelled') {
-            try {
-                const res = await cancelMissionAndRefund({ missionId: parcelId, missionType: 'Parcel', reason: 'Admin override' });
-                if (res.success) toast({ title: 'Parcel Cancelled', description: 'Settlement refunded to user wallet.' });
-            } catch (e: any) { toast({ variant: 'destructive', title: 'Cancellation Failed', description: e.message }); }
-            return;
-        }
+        const res = await updateMissionStatusAction('parcel', parcelId, status);
+        if (res.success) toast({ title: 'Status Synchronized', description: `Parcel marked as ${status}.` });
+    };
 
-        try {
-            const res = await updateMissionStatusAction('parcel', parcelId, status);
-            if (res.success) toast({ title: 'Status Synchronized', description: `Parcel marked as ${status}.` });
-        } catch (e: any) { toast({ variant: 'destructive', title: 'Update Failed', description: e.message }); }
+    const handleRefund = async (parcel: Parcel) => {
+        const result = await refundMissionAction(parcel.id, 'Parcel', 'Administrative termination');
+        if (result.success) toast({ title: 'Mission Terminated', description: 'Paid amount returned to user wallet.' });
+        else toast({ variant: 'destructive', title: 'Refund Failed', description: result.error });
     };
 
     const handleCollectCash = async (parcel: Parcel) => {
-        try {
-            const result = await collectCashPaymentAction('parcel', parcel.id, 'Admin Node');
-            if (result.success) toast({ title: "Cash Verified", description: "Ledger updated and payout queued." });
-        } catch (e: any) { toast({ variant: 'destructive', title: "Error", description: e.message }); }
+        const result = await collectCashPaymentAction('parcel', parcel.id, 'Admin Node');
+        if (result.success) toast({ title: "Cash Verified", description: "Ledger updated via Admin SDK." });
     };
 
     const handleViewInvoice = async (parcel: Parcel) => {
@@ -158,11 +144,11 @@ export default function ParcelsPage() {
                 <DropdownMenuItem onClick={() => setDetailsParcel(row.original)}><Eye className="mr-2 h-4" /> Intel</DropdownMenuItem>
                 {row.original.paymentStatus !== 'paid' && <DropdownMenuItem onSelect={() => handleCollectCash(row.original)} className="text-green-500 font-bold"><Banknote className="mr-2 h-4" /> Confirm Cash</DropdownMenuItem>}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => handleStatusUpdate(row.original.id, 'pickup')}>Set Picked Up</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleStatusUpdate(row.original.id, 'in_transit')}>Set In Transit</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleStatusUpdate(row.original.id, 'delivered')} className="text-green-500">Set Delivered</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleStatusUpdate(row.original.id, 'pickup')}>Force Pickup</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleStatusUpdate(row.original.id, 'in_transit')}>Force Transit</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleStatusUpdate(row.original.id, 'delivered')} className="text-green-500">Force Deliver</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => handleStatusUpdate(row.original.id, 'cancelled')} className="text-destructive font-bold"><Trash2 className="mr-2 h-4" /> Terminate</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleRefund(row.original)} className="text-destructive font-bold"><Trash2 className="mr-2 h-4" /> Terminate & Refund</DropdownMenuItem>
             </DropdownMenuContent>
             </DropdownMenu>
         </div>
@@ -173,10 +159,7 @@ export default function ParcelsPage() {
     <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
         <Card className="border-none shadow-sm bg-card overflow-hidden">
             <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 flex justify-between items-center flex-row">
-                <div>
-                    <CardTitle className="text-xl font-black uppercase tracking-tight">Logistics Ledger</CardTitle>
-                    <CardDescription className="text-xs font-bold uppercase tracking-widest mt-1">Audit of global parcel nodes</CardDescription>
-                </div>
+                <CardTitle className="text-xl font-black uppercase tracking-tight">Logistics Ledger</CardTitle>
                 <Badge variant="outline" className="h-9 px-4 font-black text-[10px] uppercase bg-background border-primary/20 text-primary">Admin SDK Hub</Badge>
             </CardHeader>
             <CardContent className="p-0">

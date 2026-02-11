@@ -180,6 +180,7 @@ export async function processPayment(payload: {
 
 /**
  * Executes a terminal cancellation and atomically refunds the user's wallet.
+ * This is restricted to Admin SDK to ensure financial integrity.
  */
 export async function cancelMissionAndRefund({
   missionId,
@@ -220,6 +221,7 @@ export async function cancelMissionAndRefund({
           const transactionRef = db.collection('transactions').doc();
           const subTxRef = db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id);
 
+          // Atomic Credit via Admin SDK (Bypasses rules)
           tx.set(walletRef, { 
             balance: FieldValue.increment(amount),
             updatedAt: Timestamp.now() 
@@ -237,6 +239,7 @@ export async function cancelMissionAndRefund({
             status: 'completed',
             details: `Refunded: ${missionType}`,
             serviceType: 'Refund',
+            method: 'admin_reversal',
             transactionDate: Timestamp.now(),
             metadata: { missionId, reason }
           };

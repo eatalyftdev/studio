@@ -66,11 +66,11 @@ export async function adminAdjustWalletAction(userId: string, data: { balance: n
             const currentBalance = walletSnap.exists ? (walletSnap.data()?.balance || 0) : 0;
             const delta = data.balance - currentBalance;
 
-            tx.update(walletRef, {
+            tx.set(walletRef, {
                 balance: data.balance,
                 points: data.points,
                 updatedAt: Timestamp.now()
-            });
+            }, { merge: true });
 
             tx.update(userRef, {
                 'wallet.balance': data.balance,
@@ -220,6 +220,10 @@ export async function deleteUserAction(userId: string) {
     }
 }
 
+/**
+ * Terminal reversal protocol.
+ * MARK AS CANCELLED and atomically refund paid amount back to user wallet.
+ */
 export async function refundMissionAction(missionId: string, type: 'Ride' | 'Parcel' | 'Food', reason: string) {
     return cancelMissionAndRefund({ missionId, missionType: type, reason });
 }
