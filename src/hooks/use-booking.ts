@@ -6,6 +6,8 @@ import { useFirestore, useUser, useFirebaseApp } from '@/firebase';
 import { collection, doc, serverTimestamp, writeBatch, increment, getDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { getDatabase, ref, set } from 'firebase/database';
+import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
+import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 
 interface RideRequestData {
     pickupCoords: { latitude: number; longitude: number };
@@ -58,19 +60,25 @@ export function useBooking() {
         const newRideRef = doc(collection(firestore, 'rides'));
         const chatRef = doc(collection(firestore, 'chats'));
         
+        // 1. Initialize Communication Node
         batch.set(chatRef, {
             id: chatRef.id,
-            participants: { [user.uid]: { name: user.displayName || 'User', avatarUrl: user.photoURL || '' } },
+            participants: [user.uid], // Start with user, driver added on match
             lastMessage: null,
             createdAt: serverTimestamp(),
         });
+        
+        // 2. Define Initial Status Node
+        // If cash, go straight to searching. If wallet, checkout first.
+        const isCash = rideData.paymentMethod === 'cash';
         
         const fullRideData = {
             ...rideData,
             id: newRideRef.id,
             userId: user.uid,
-            status: 'pending_payment',
-            publicToDrivers: false, // Don't show to drivers until paid
+            status: isCash ? 'searching' : 'pending_payment',
+            paymentStatus: 'pending',
+            publicToDrivers: isCash, 
             createdAt: serverTimestamp(),
             chatId: chatRef.id,
         };
@@ -78,7 +86,19 @@ export function useBooking() {
         
         await batch.commit();
 
-        router.push(`/checkout?type=Ride&rideId=${newRideRef.id}&fare=${rideData.fare}`);
+        if (isCash) {
+            // Write to RTDB for immediate driver discovery
+            const rtdb = getDatabase(firebaseApp);
+            await set(ref(rtdb, `pending_rides/${newRideRef.id}`), fullRideData);
+            
+            // Trigger background auto-assignment
+            assignRideToNearestDriver({ rideId: newRideRef.id }).catch(console.error);
+            
+            toast({ title: "Mission Active", description: "Finding your pilot..." });
+            router.push(`/ride/${newRideRef.id}`);
+        } else {
+            router.push(`/checkout?type=Ride&rideId=${newRideRef.id}&fare=${rideData.fare}`);
+        }
 
     } catch (error: any) {
         console.error('Error requesting ride:', error);

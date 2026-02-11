@@ -23,7 +23,10 @@ import {
   Tag,
   X,
   Car,
-  Gem
+  Gem,
+  CheckCircle2,
+  Clock,
+  Navigation
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -31,32 +34,37 @@ import { cn } from '@/lib/utils';
 import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { calculateRideFare, type RideTierConfig } from '@/lib/fare';
 import { useBooking } from '@/hooks/use-booking';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { validatePromoCode } from '@/lib/promo-engine';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
+import { Badge } from '@/components/ui/badge';
 
 const formSchema = z.object({
-  pickupLocation: z.string().min(1, 'Pickup location is required.'),
-  dropoffLocation: z.string().min(1, 'Dropoff location is required.'),
-  paymentMethod: z.string(),
+  pickupLocation: z.string().min(1, 'Pickup node required.'),
+  dropoffLocation: z.string().min(1, 'Destination node required.'),
+  paymentMethod: z.enum(['wallet', 'cash']),
   serviceClass: z.string(),
 });
 
 type RideFormValue = z.infer<typeof formSchema>;
 
 const paymentMethods = [
-    { id: 'wallet', name: 'Wallet', icon: Wallet },
-    { id: 'card', name: 'Card', icon: CreditCard },
-    { id: 'cash', name: 'Cash', icon: CircleDollarSign },
+    { id: 'wallet', name: 'EataPay', icon: Wallet, desc: 'Instant Settlement' },
+    { id: 'cash', name: 'Cash', icon: CircleDollarSign, desc: 'Pay Pilot directly' },
 ];
 
 const mapOptions: google.maps.MapOptions = {
     disableDefaultUI: true,
-    zoomControl: true,
-    mapId: 'eatalyft_dark_map',
+    zoomControl: false,
+    styles: [
+        { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+        { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+        { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+        { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
+        { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#212a37" }] },
+    ],
 };
 
 const libraries: ('places')[] = ['places'];
@@ -66,8 +74,6 @@ function RidePageContent() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
-  const [currentTime, setCurrentTime] = useState('');
-  const [greeting, setGreeting] = useState('Good evening');
   const { location } = useGeolocation();
   const { activities } = useUserNotifications(user?.uid);
   const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
@@ -88,15 +94,8 @@ function RidePageContent() {
 
   const mapRef = useRef<google.maps.Map | null>(null);
 
-  const walletRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'wallets', user.uid);
-  }, [firestore, user]);
-
-  const configRef = useMemoFirebase(() => {
-      if (!firestore) return null;
-      return doc(firestore, 'system/settings/rides', 'config');
-  }, [firestore]);
+  const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
+  const configRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/rides', 'config') : null, [firestore]);
 
   const { data: walletData, isLoading: isWalletLoading } = useDoc<{balance: number}>(walletRef);
   const { data: rideConfig, isLoading: isConfigLoading } = useDoc<{tiers: RideTierConfig[]}>(configRef);
@@ -112,52 +111,27 @@ function RidePageContent() {
     },
   });
 
-  const onMapLoad = React.useCallback((map: google.maps.Map) => {
-    mapRef.current = map;
-  }, []);
-
-  const panTo = React.useCallback(({ latitude, longitude }: { latitude: number; longitude: number }) => {
-    mapRef.current?.panTo({ lat: latitude, lng: longitude });
-    mapRef.current?.setZoom(15);
-  }, []);
-
   useEffect(() => {
     const stored = localStorage.getItem('user_last_read_notif') || '0';
     setLastReadTimestamp(parseInt(stored));
-
-    const updateTimeAndGreeting = () => {
-        const now = new Date();
-        const hour = now.getHours();
-        setCurrentTime(now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-        if (hour < 12) setGreeting('Good morning');
-        else if (hour < 18) setGreeting('Good afternoon');
-        else setGreeting('Good evening');
-    }
-    
-    updateTimeAndGreeting();
-    const timer = setInterval(updateTimeAndGreeting, 60000);
-    return () => clearInterval(timer);
   }, []);
 
-  const hasUnread = useMemo(() => {
-    return activities.some(a => a.timestamp.getTime() > lastReadTimestamp);
-  }, [activities, lastReadTimestamp]);
+  const hasUnread = useMemo(() => activities.some(a => a.timestamp.getTime() > lastReadTimestamp), [activities, lastReadTimestamp]);
 
   useEffect(() => {
     if (location && window.google && form.getValues('pickupLocation') === 'Locating...') {
       const latlng = { latitude: location.latitude, longitude: location.longitude };
       setPickupPosition(latlng);
-      panTo(latlng);
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location: { lat: latlng.latitude, lng: latlng.longitude } }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
           form.setValue('pickupLocation', results[0].formatted_address);
         } else {
-            form.setValue('pickupLocation', 'Current Location');
+            form.setValue('pickupLocation', 'Current Position');
         }
       });
     }
-  }, [location, form, panTo]);
+  }, [location, form]);
 
  const calculateRoute = React.useCallback(() => {
     if (!window.google || !pickupPosition || !dropoffPosition) {
@@ -166,7 +140,6 @@ function RidePageContent() {
     }
   
     const directionsService = new google.maps.DirectionsService();
-  
     directionsService.route(
       {
         origin: { lat: pickupPosition.latitude, lng: pickupPosition.longitude },
@@ -189,11 +162,11 @@ function RidePageContent() {
   }, [pickupPosition, dropoffPosition, calculateRoute]);
   
   const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
-  
   const selectedClassId = form.watch('serviceClass');
   const selectedTier = rideConfig?.tiers.find(t => t.id === selectedClassId) || (rideConfig?.tiers[0]);
 
   const baseFare = useMemo(() => {
+    if (!selectedTier || distanceInKm === 0) return 0;
     return calculateRideFare({
         distanceMeters: distanceInKm * 1000,
         durationMinutes: duration ? parseInt(duration) : 0,
@@ -204,16 +177,15 @@ function RidePageContent() {
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   const finalFare = Math.max(0, baseFare - discount);
 
-  const onSubmit = async () => {
-    const data = form.getValues();
+  const onSubmit = async (data: RideFormValue) => {
     if (isBooking) return;
     if (!pickupPosition || !dropoffPosition) {
-      toast({ variant: 'destructive', title: 'Route invalid' });
+      toast({ variant: 'destructive', title: 'Invalid Route', description: 'Please set both pickup and destination nodes.' });
       return;
     }
 
     if (data.paymentMethod === 'wallet' && (walletData?.balance ?? 0) < finalFare) {
-        toast({ variant: 'destructive', title: 'Insufficient Balance' });
+        toast({ variant: 'destructive', title: 'Insufficient Balance', description: 'Please top-up your wallet or select Cash payment.' });
         return;
     }
   
@@ -242,54 +214,47 @@ function RidePageContent() {
         const result = await validatePromoCode(firestore, promoCode, user.uid, 'Rides', baseFare);
         if (result.isValid) {
             setAppliedPromo(result);
-            toast({ title: "Promo Applied!" });
+            toast({ title: "Promo Applied!", description: `Discount of ₣${result.discountAmount?.toLocaleString()} verified.` });
         } else {
-            toast({ variant: 'destructive', title: "Promo Rejected", description: result.error });
+            toast({ variant: 'destructive', title: "Voucher Error", description: result.error });
         }
     } catch (error: any) {
-        toast({ variant: 'destructive', title: "Validation Error" });
+        toast({ variant: 'destructive', title: "Validation Node Offline" });
     } finally {
         setIsValidatingPromo(false);
     }
-  }
-
-  const center = useMemo(() => location ? { lat: location.latitude, lng: location.longitude } : { lat: 3.8480, lng: 11.5021 }, [location]);
+  };
 
   const handlePickupPlaceChanged = () => {
     if (pickupAutocomplete) {
         const place = pickupAutocomplete.getPlace();
         if (place.formatted_address) form.setValue('pickupLocation', place.formatted_address);
         if (place.geometry?.location) {
-            const latLng = { latitude: place.geometry.location.lat(), longitude: place.geometry.location.lng() };
-            setPickupPosition(latLng);
-            panTo(latLng);
+            setPickupPosition({ latitude: place.geometry.location.lat(), longitude: place.geometry.location.lng() });
         }
     }
-  }
+  };
   
   const handleDropoffPlaceChanged = () => {
       if (dropoffAutocomplete) {
           const place = dropoffAutocomplete.getPlace();
           if (place.formatted_address) form.setValue('dropoffLocation', place.formatted_address);
           if (place.geometry?.location) {
-              const latLng = { latitude: place.geometry.location.lat(), longitude: place.geometry.location.lng() };
-              setDropoffPosition(latLng);
-              panTo(latLng);
+              setDropoffPosition({ latitude: place.geometry.location.lat(), longitude: place.geometry.location.lng() });
           }
       }
-  }
+  };
 
-  if (isUserLoading || isWalletLoading || isConfigLoading || !user) {
-    return <LoadingSpinner />;
-  }
+  if (isUserLoading || isWalletLoading || isConfigLoading || !user) return <LoadingSpinner />;
 
   return (
-    <div className="relative h-screen w-full max-w-md mx-auto overflow-hidden bg-background-dark text-white font-display">
-      <div className="absolute inset-0 z-0">
+    <div className="relative h-screen w-full max-w-md mx-auto overflow-hidden bg-background-dark text-white font-display shadow-2xl border-x border-white/5">
+        {/* Fullscreen Map Background */}
+        <div className="absolute inset-0 z-0">
            <GoogleMap
-              onLoad={onMapLoad}
+              onLoad={(map) => { mapRef.current = map; }}
               mapContainerStyle={{ width: '100%', height: '100%' }}
-              center={center}
+              center={pickupPosition ? { lat: pickupPosition.latitude, lng: pickupPosition.longitude } : { lat: 4.04, lng: 9.7 }}
               zoom={14}
               options={mapOptions}
           >
@@ -302,85 +267,94 @@ function RidePageContent() {
                       }}
                   />
                 )}
-                {pickupPosition && <MarkerF position={{ lat: pickupPosition.latitude, lng: pickupPosition.longitude }} title="Pickup" />}
-                {dropoffPosition && <MarkerF position={{ lat: dropoffPosition.latitude, lng: dropoffPosition.longitude }} title="Dropoff" />}
+                {pickupPosition && (
+                    <MarkerF 
+                        position={{ lat: pickupPosition.latitude, lng: pickupPosition.longitude }} 
+                        icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }}
+                    />
+                )}
+                {dropoffPosition && (
+                    <MarkerF 
+                        position={{ lat: dropoffPosition.latitude, lng: dropoffPosition.longitude }} 
+                        icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }}
+                    />
+                )}
           </GoogleMap>
-          <div className="absolute inset-0 map-overlay-gradient pointer-events-none"></div>
-      </div>
+          <div className="absolute inset-0 bg-gradient-to-b from-[#221010]/80 via-transparent to-[#221010] pointer-events-none"></div>
+        </div>
       
-        <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-4 pb-4">
-            <div className="flex items-center justify-between p-2 rounded-full bg-[#231010]/90 backdrop-blur-md shadow-lg border border-[#683131]/30">
-                <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white" onClick={() => router.back()}>
-                    <ArrowLeft />
-                </Button>
-                <div className="flex flex-col items-center">
-                    <span className="text-xs font-bold text-primary tracking-widest uppercase">EATALYFT RIDE</span>
-                    <span className="text-[10px] text-white/60 uppercase">{currentTime}</span>
-                </div>
-                <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white relative" asChild>
-                    <Link href="/notifications">
-                        <Bell />
-                        {hasUnread && <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-primary rounded-full animate-pulse"></span>}
-                    </Link>
-                </Button>
+        {/* Dynamic Header Overlay */}
+        <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-6 flex items-center justify-between">
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-black/40 backdrop-blur-md border border-white/10 text-white" onClick={() => router.back()}>
+                <ArrowLeft size={20} />
+            </Button>
+            <div className="flex flex-col items-center">
+                <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Horizon Mobility</span>
+                <h1 className="text-sm font-black uppercase tracking-widest mt-0.5">Initialize Ride</h1>
             </div>
+            <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-black/40 backdrop-blur-md border border-white/10 text-white" asChild>
+                <Link href="/notifications">
+                    <Bell size={20} />
+                    {hasUnread && <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-[#221010]"></span>}
+                </Link>
+            </Button>
         </header>
 
-        {isBooking ? (
-             <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm">
-                <div className="w-full max-w-md flex flex-col items-center space-y-4 text-center p-4">
-                    <div className="w-24 h-24 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-                    <h2 className="text-3xl font-bold text-white mt-6 uppercase tracking-tighter">Connecting Pilot</h2>
-                    <p className="text-muted-foreground uppercase text-[10px] font-bold tracking-widest">Scanning Horizon Nodes...</p>
-                </div>
-            </div>
-        ) : (
-            <div className="absolute bottom-0 left-0 right-0 z-20 glass-panel rounded-t-3xl pt-2 pb-8 flex flex-col shadow-[0_-10px_40px_rgba(0,0,0,0.5)] border-t border-white/5">
-                <Form {...form}>
+        {/* Action Panel */}
+        <div className="absolute bottom-0 left-0 right-0 z-20 bg-[#221010]/95 backdrop-blur-2xl rounded-t-[2.5rem] border-t border-white/10 shadow-[0_-15px_50px_rgba(0,0,0,0.8)] pb-10 flex flex-col animate-in slide-in-from-bottom-full duration-700">
+            {/* Grab Handle */}
+            <div className="w-12 h-1 bg-white/10 rounded-full mx-auto mt-3 mb-2"></div>
+
+            <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col">
-                    <div className="px-5 py-3">
-                        <div className="flex flex-col gap-3 relative">
-                            <div className="absolute left-[11px] top-6 bottom-6 w-0.5 border-l-2 border-dotted border-gray-600 z-0"></div>
-                            <div className="flex items-center gap-3 relative z-10">
-                                <div className="size-6 rounded-full bg-primary/20 border border-primary text-primary flex items-center justify-center shrink-0"><LocateFixed className="h-3 w-3"/></div>
+                    {/* Route Specification */}
+                    <div className="px-6 py-4 space-y-4">
+                        <div className="relative group">
+                            <div className="absolute left-6 top-1/2 -translate-y-1/2 w-0.5 h-12 border-l border-dashed border-white/20 z-0"></div>
+                            
+                            <div className="relative z-10 flex items-center gap-4 bg-white/5 p-1 rounded-2xl border border-white/5 focus-within:border-primary/30 transition-all mb-3">
+                                <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><LocateFixed size={18}/></div>
                                 <Autocomplete onLoad={setPickupAutocomplete} onPlaceChanged={handlePickupPlaceChanged} fields={['formatted_address', 'geometry']}>
                                     <FormField control={form.control} name="pickupLocation" render={({ field }) => (
-                                        <FormControl><Input className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-black/40 h-12 placeholder:text-gray-500 px-4 text-sm font-medium" {...field} /></FormControl>
+                                        <FormControl><Input className="bg-transparent border-none p-0 h-12 font-bold text-sm focus-visible:ring-0 placeholder:text-white/20" {...field} /></FormControl>
                                     )} />
                                 </Autocomplete>
                             </div>
-                            <div className="flex items-center gap-3 relative z-10">
-                                <div className="size-6 rounded-full bg-white text-black flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(255,255,255,0.5)]"><MapPin className="h-4 w-4" /></div>
+
+                            <div className="relative z-10 flex items-center gap-4 bg-white/5 p-1 rounded-2xl border border-white/5 focus-within:border-primary/30 transition-all">
+                                <div className="size-10 rounded-xl bg-secondary flex items-center justify-center text-foreground shrink-0"><MapPin size={18} /></div>
                                 <Autocomplete onLoad={setDropoffAutocomplete} onPlaceChanged={handleDropoffPlaceChanged} fields={['formatted_address', 'geometry']}>
                                     <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
-                                        <FormControl><Input className="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-xl text-white focus:outline-0 focus:ring-1 focus:ring-primary/50 border border-white/5 bg-surface-dark h-12 placeholder:text-gray-500 px-4 text-sm font-medium" placeholder="Where to?" {...field} /></FormControl>
+                                        <FormControl><Input className="bg-transparent border-none p-0 h-12 font-bold text-sm focus-visible:ring-0 placeholder:text-white/20" placeholder="Set Destination Node" {...field} /></FormControl>
                                     )} />
                                 </Autocomplete>
                             </div>
                         </div>
                     </div>
 
-                    <div className="px-5 py-4">
+                    {/* Service Class Selection */}
+                    <div className="px-6 py-4">
                         <FormField
                             control={form.control}
                             name="serviceClass"
                             render={({ field }) => (
-                                <RadioGroup onValueChange={field.onChange} value={field.value} className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
+                                <RadioGroup onValueChange={field.onChange} value={field.value} className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
                                     {rideConfig?.tiers.map(tier => (
                                         <Label key={tier.id} className={cn(
-                                            "min-w-[140px] flex flex-col items-start p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group",
-                                            field.value === tier.id ? "bg-primary border-primary shadow-xl shadow-primary/20" : "bg-card border-border/50 opacity-70"
+                                            "min-w-[150px] flex flex-col items-start p-5 rounded-[2rem] border-2 transition-all duration-500 cursor-pointer relative overflow-hidden group",
+                                            field.value === tier.id ? "bg-primary border-primary shadow-2xl shadow-primary/20" : "bg-white/5 border-white/5 opacity-60"
                                         )}>
                                             <RadioGroupItem value={tier.id} className="sr-only" />
-                                            <div className={cn("size-9 rounded-xl flex items-center justify-center mb-4", field.value === tier.id ? "bg-white/20" : "bg-secondary")}>
-                                                {tier.id === 'premium' ? <Gem className="size-5" /> : <Car className="size-5" />}
+                                            <div className={cn("size-10 rounded-xl flex items-center justify-center mb-4 transition-colors", field.value === tier.id ? "bg-white/20" : "bg-white/5")}>
+                                                {tier.id === 'premium' ? <Gem size={20} className={cn(field.value === 'premium' && "animate-pulse")} /> : <Car size={20} />}
                                             </div>
-                                            <span className={cn("text-[10px] font-black uppercase tracking-widest", field.value === tier.id ? "text-white" : "text-muted-foreground")}>{tier.name}</span>
-                                            <div className="flex flex-col mt-1">
-                                                <span className={cn("text-base font-black tracking-tighter", field.value === tier.id ? "text-white" : "text-foreground")}>
-                                                    ₣{calculateRideFare({ distanceMeters: distanceInKm * 1000, durationMinutes: duration ? parseInt(duration) : 0, config: tier }).toLocaleString()}
+                                            <span className="text-[10px] font-black uppercase tracking-widest">{tier.name}</span>
+                                            <div className="mt-1">
+                                                <span className="text-xl font-black tracking-tighter">
+                                                    ₣{calculateRideFare({ distanceMeters: distanceInKm * 1000, durationMinutes: parseInt(duration) || 0, config: tier }).toLocaleString()}
                                                 </span>
                                             </div>
+                                            <div className="absolute -right-2 -bottom-2 size-12 bg-white/5 rounded-full blur-xl"></div>
                                         </Label>
                                     ))}
                                 </RadioGroup>
@@ -388,40 +362,97 @@ function RidePageContent() {
                         />
                     </div>
 
-                    <div className="mt-auto px-5">
-                        <div className="flex items-center justify-between mb-4">
-                            <Controller
-                                name="paymentMethod"
-                                control={form.control}
-                                render={({ field }) => (
-                                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex items-center gap-2">
-                                    {paymentMethods.map(method => (
-                                        <FormItem key={method.id}>
-                                            <FormControl><RadioGroupItem value={method.id} className="sr-only" /></FormControl>
-                                            <Label className={cn("flex items-center gap-2 cursor-pointer p-2 rounded-lg border-2 border-transparent transition-all", field.value === method.id && "bg-primary/10 border-primary/50")}>
-                                                <method.icon className={cn("h-4 w-4", field.value === method.id ? "text-primary" : "text-white/60")} />
+                    {/* Payment & Promo Dashboard */}
+                    <div className="px-6 py-4 border-t border-white/5">
+                        <div className="flex flex-col gap-6">
+                            {/* Payment Method Switcher */}
+                            <div className="flex items-center justify-between">
+                                <Controller
+                                    name="paymentMethod"
+                                    control={form.control}
+                                    render={({ field }) => (
+                                    <RadioGroup onValueChange={field.onChange} value={field.value} className="flex items-center gap-3">
+                                        {paymentMethods.map(method => (
+                                            <Label key={method.id} className={cn(
+                                                "flex items-center gap-2 cursor-pointer p-2 px-4 rounded-xl border transition-all",
+                                                field.value === method.id ? "bg-primary/10 border-primary text-primary" : "bg-white/5 border-transparent text-white/40"
+                                            )}>
+                                                <RadioGroupItem value={method.id} className="sr-only" />
+                                                <method.icon size={14} />
                                                 <span className="text-[10px] font-black uppercase tracking-widest">{method.name}</span>
                                             </Label>
-                                        </FormItem>
-                                    ))}
-                                </RadioGroup>
-                                )}
-                            />
-                            <div className="flex items-center gap-2 text-primary cursor-pointer group" onClick={() => handleApplyPromo()}>
-                                <Tag className="h-4 w-4 group-hover:scale-110 transition-transform" />
-                                <span className="text-[10px] font-black uppercase tracking-widest">Promo</span>
+                                        ))}
+                                    </RadioGroup>
+                                    )}
+                                />
+                                
+                                <Dialog>
+                                    <DialogTrigger asChild>
+                                        <button className={cn(
+                                            "flex items-center gap-2 px-4 py-2 rounded-xl border transition-all",
+                                            appliedPromo ? "bg-green-500/10 border-green-500 text-green-500" : "bg-white/5 border-transparent text-primary"
+                                        )}>
+                                            <Tag size={14} />
+                                            <span className="text-[10px] font-black uppercase tracking-widest">{appliedPromo ? 'Applied' : 'Voucher'}</span>
+                                        </button>
+                                    </DialogTrigger>
+                                    <DialogContent className="max-w-xs rounded-3xl p-6 border-none shadow-2xl bg-[#221010]">
+                                        <DialogHeader>
+                                            <DialogTitle className="font-black uppercase tracking-tighter text-xl text-primary">Apply Reward</DialogTitle>
+                                            <DialogDescription className="text-[10px] font-bold uppercase tracking-widest opacity-60">Enter your campaign code below</DialogDescription>
+                                        </DialogHeader>
+                                        <div className="space-y-4 pt-4">
+                                            <div className="relative group">
+                                                <Tag className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                                                <Input 
+                                                    className="pl-10 h-14 bg-white/5 border-none rounded-2xl font-black uppercase tracking-widest" 
+                                                    placeholder="CODE" 
+                                                    value={promoCode} 
+                                                    onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                                                />
+                                            </div>
+                                            <Button onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo} className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs">
+                                                {isValidatingPromo ? 'Validating...' : 'Verify Node'}
+                                            </Button>
+                                        </div>
+                                    </DialogContent>
+                                </Dialog>
+                            </div>
+
+                            {/* Summary & Confirm */}
+                            <div className="space-y-4">
+                                <div className="flex justify-between items-end px-1">
+                                    <div className="space-y-1">
+                                        <p className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Settlement Pool</p>
+                                        <div className="flex items-center gap-3">
+                                            {appliedPromo && <span className="text-sm font-bold text-white/30 line-through">₣{baseFare.toLocaleString()}</span>}
+                                            <h2 className="text-4xl font-black tracking-tighter text-foreground">₣{finalFare.toLocaleString()}</h2>
+                                        </div>
+                                    </div>
+                                    <div className="text-right flex flex-col items-end gap-1.5">
+                                        {appliedPromo && <Badge className="bg-green-500 text-white font-black text-[8px] h-4 px-1.5 uppercase">SAVED ₣{discount.toLocaleString()}</Badge>}
+                                        <p className="text-[9px] font-black text-amber-500 uppercase tracking-widest flex items-center gap-1">
+                                            <Star size={10} className="fill-current" /> +{Math.floor(finalFare * 0.1)} STARS
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <Button 
+                                    type="submit" 
+                                    disabled={isBooking || finalFare <= 0} 
+                                    className="w-full h-20 rounded-[2rem] bg-primary hover:bg-red-600 active:scale-[0.98] transition-all shadow-2xl shadow-primary/40 flex items-center justify-between px-8 group relative overflow-hidden"
+                                >
+                                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+                                    <div className="flex flex-col items-start leading-none relative z-10">
+                                        <span className="text-[10px] font-black text-white/60 uppercase tracking-widest mb-1">{isBooking ? 'LOCKING HUB' : 'PROCESS MISSION'}</span>
+                                        <span className="text-sm font-black uppercase tracking-[0.2em]">Confirm {selectedTier?.name}</span>
+                                    </div>
+                                    <div className="p-3 rounded-2xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10 relative z-10">
+                                        <ArrowRight size={24} />
+                                    </div>
+                                </Button>
                             </div>
                         </div>
-                        
-                        <Button type="submit" disabled={isBooking || finalFare <= 0} className="relative w-full overflow-hidden rounded-2xl bg-primary py-4 group active:scale-[0.98] transition-all shadow-neon h-16">
-                            <div className="relative flex items-center justify-between w-full px-4">
-                                <span className="text-white text-sm font-black uppercase tracking-[0.2em]">{isBooking ? 'LOCKING HUB...' : 'CONFIRM PILOT'}</span>
-                                <div className="flex items-center gap-3">
-                                    <span className="text-white text-xl font-black tracking-tighter">₣{finalFare.toLocaleString()}</span>
-                                    <ArrowRight className="group-hover:translate-x-1 transition-transform" />
-                                </div>
-                            </div>
-                        </Button>
                     </div>
                 </form>
                 </Form>
@@ -433,8 +464,13 @@ function RidePageContent() {
 
 export default function RidePage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-  const { isLoaded, loadError } = useLoadScript({ googleMapsApiKey: apiKey ?? '', libraries, mapIds: ['eatalyft_dark_map'] });
-  if (loadError) return <div className="flex min-h-screen items-center justify-center">Error loading maps.</div>;
+  const { isLoaded, loadError } = useLoadScript({ 
+    googleMapsApiKey: apiKey ?? '', 
+    libraries,
+    mapIds: ['eatalyft_dark_map']
+  });
+
+  if (loadError) return <div className="flex min-h-screen items-center justify-center p-8 uppercase font-black text-primary animate-pulse">Critical Map Node Failure</div>;
   if (!isLoaded) return <LoadingSpinner />;
   return <RidePageContent />;
 }
