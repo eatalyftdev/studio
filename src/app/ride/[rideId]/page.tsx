@@ -1,19 +1,19 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { doc, onSnapshot, getDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Bell, CheckCircle, Clock, MessageSquare, Phone, X, Share, Star } from 'lucide-react';
+import { ArrowLeft, Bell, CheckCircle, Clock, MessageSquare, Phone, X, Share, Star, Navigation, Zap, MapPin, ShieldCheck, Car } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
+import { cn } from '@/lib/utils';
 
-// Define types based on your data structure
 type Ride = {
     id: string;
     userId: string;
@@ -23,7 +23,6 @@ type Ride = {
     status: string;
     chatId: string;
     fare: number;
-    paymentStatus?: string;
 };
 
 type Driver = {
@@ -40,10 +39,6 @@ type Driver = {
     phoneNumber?: string;
 };
 
-type Wallet = {
-    balance: number;
-};
-
 export default function RideStatusPage() {
     const { user, isUserLoading } = useUser();
     const router = useRouter();
@@ -55,269 +50,220 @@ export default function RideStatusPage() {
     const [ride, setRide] = useState<Ride | null>(null);
     const [driver, setDriver] = useState<Driver | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [showCancel, setShowCancel] = useState(false);
     const [isCancelling, setIsCancelling] = useState(false);
-    
-    const walletRef = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return doc(firestore, 'wallets', user.uid);
-    }, [firestore, user]);
 
-    const { data: walletData, isLoading: isWalletLoading } = useDoc<Wallet>(walletRef);
-
-    const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
     const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
+    const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
 
     useEffect(() => {
         if (!user || !firestore || !rideId) return;
 
-        setIsLoading(true);
-
-        const rideRef = doc(firestore, `rides`, rideId);
+        const rideRef = doc(firestore, 'rides', rideId);
         
         const unsubscribe = onSnapshot(rideRef, async (rideSnap) => {
             if (rideSnap.exists()) {
-                handleRideUpdate(rideSnap.data() as Ride);
-            } else {
-                setIsLoading(false);
-            }
-        }, (error) => {
-            console.error("Error listening to ride document:", error);
-            setIsLoading(false);
-        });
-        
-        const handleRideUpdate = async (rideData: Ride) => {
-             setRide(rideData);
+                const rideData = rideSnap.data() as Ride;
+                setRide(rideData);
 
-            if (rideData.driverId && (!driver || driver.id !== rideData.driverId)) {
-                const driverRef = doc(firestore, 'drivers', rideData.driverId);
-                const driverSnap = await getDoc(driverRef);
-                if (driverSnap.exists()) {
-                    setDriver(driverSnap.data() as Driver);
+                if (rideData.status === 'completed' || rideData.status === 'cancelled') {
+                    router.push(`/ride/${rideId}/complete`);
+                    return;
                 }
-            } else if (!rideData.driverId) {
-                setDriver(null);
+
+                if (rideData.driverId && (!driver || driver.id !== rideData.driverId)) {
+                    const dRef = doc(firestore, 'drivers', rideData.driverId);
+                    const dSnap = await getDoc(dRef);
+                    if (dSnap.exists()) {
+                        setDriver({ id: dSnap.id, ...dSnap.data() } as Driver);
+                    }
+                } else if (!rideData.driverId) {
+                    setDriver(null);
+                }
+                setIsLoading(false);
+            } else {
+                router.replace('/dashboard');
             }
-            
-            if (rideData.status === 'completed' || rideData.status === 'cancelled') {
-                router.push(`/ride/${rideId}/complete`);
-            }
-            
-            setIsLoading(false);
-        };
+        }, () => setIsLoading(false));
 
         return () => unsubscribe();
+    }, [user, firestore, rideId, router]);
 
-    }, [user, firestore, rideId, driver, router]);
-
-    useEffect(() => {
-        let timeout: NodeJS.Timeout;
-        if (!driver && !isLoading) {
-            timeout = setTimeout(() => {
-                setShowCancel(true);
-            }, 120000); 
-        }
-        return () => clearTimeout(timeout);
-    }, [driver, isLoading]);
-    
-    const handleCancelSearch = async () => {
+    const handleCancel = async () => {
         if (!ride) return;
         setIsCancelling(true);
         try {
-            const result = await cancelMissionAndRefund({
-                missionId: ride.id,
-                missionType: 'Ride',
-                reason: 'User cancelled search'
-            });
-
+            const result = await cancelMissionAndRefund({ missionId: ride.id, missionType: 'Ride' });
             if (result.success) {
-                toast({ title: "Mission Terminated", description: "Your fare has been returned to your wallet." });
+                toast({ title: "Mission Terminated", description: "Funds returned to wallet node." });
                 router.push('/dashboard');
-            } else {
-                throw new Error(result.error);
             }
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Cancellation Failed", description: error.message });
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: "Protocol Failure", description: e.message });
         } finally {
             setIsCancelling(false);
         }
     };
 
-    const handleWhatsAppBooking = async () => {
-        if (!ride || !firestore || !user) return;
-    
-        try {
-            const rideRef = doc(firestore, 'rides', ride.id);
-            await updateDoc(rideRef, { status: 'booked_via_whatsapp' });
-    
-            toast({
-                title: 'Opening WhatsApp',
-                description: `Please send the pre-filled message to confirm your booking.`,
-            });
-            
-            const companyPhone = '237676998732';
-            const message = encodeURIComponent(
-                `Hello Eatalyft, I'd like to confirm a ride booking.\n\nFrom: ${ride.pickupAddress}\nTo: ${ride.dropoffAddress}\nFare: ₣${ride.fare.toFixed(2)}\nRide ID: ${ride.id}`
-            );
-            const whatsappUrl = `https://wa.me/${companyPhone}?text=${message}`;
-            window.open(whatsappUrl, '_blank');
-            router.push('/dashboard');
-    
-        } catch (error) {
-            console.error('WhatsApp booking update failed:', error);
-            toast({
-                variant: 'destructive',
-                title: 'Booking Failed',
-                description: 'Could not update ride status. Please try again.',
-            });
-        }
-    };
-    
+    if (isUserLoading || isLoading) return <LoadingSpinner />;
+    if (!ride) return null;
 
-    if (isUserLoading || isLoading || isWalletLoading) {
-        return <LoadingSpinner />;
-    }
-    
-    if (!ride || !driver) {
-         return (
-            <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background/90 backdrop-blur-sm">
-                <div className="w-full max-w-md flex flex-col items-center space-y-4 text-center p-4">
-                    <div className="w-24 h-24 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-                    <h2 className="text-3xl font-bold text-white mt-6 uppercase tracking-tighter">Connecting Pilot</h2>
-                    <p className="text-muted-foreground uppercase text-[10px] font-bold tracking-widest">Scanning Horizon Nodes...</p>
-                     {(showCancel || ride?.status === 'searching' || ride?.status === 'pending_payment') && (
-                        <div className="mt-8 flex flex-col gap-2 w-full max-w-xs">
-                             <p className="text-[10px] text-amber-400 font-bold uppercase tracking-widest mb-2">High demand in your cluster</p>
-                             <Button onClick={handleWhatsAppBooking} variant="secondary" className="h-14 rounded-xl bg-green-500 hover:bg-green-600 text-white font-black uppercase tracking-widest text-xs">
-                                Book via WhatsApp
-                             </Button>
-                             <Button onClick={handleCancelSearch} disabled={isCancelling} variant="destructive" className="h-14 rounded-xl font-black uppercase tracking-widest text-xs">
-                                {isCancelling ? 'Processing Refund...' : 'Cancel & Refund'}
-                            </Button>
-                        </div>
-                    )}
-                </div>
-            </div>
-        )
-    }
-
-    const displayDriverName = driver ? `${driver.firstName} ${driver.lastName?.charAt(0)}.` : "Assigning...";
-    const displayVehicle = driver ? `${driver.vehicleDetails.color} ${driver.vehicleDetails.model}` : 'Finding match...';
-    
-    return (
-        <div className="bg-background-dark font-display antialiased min-h-screen flex flex-col overflow-hidden relative group/design-root">
-            <div className="absolute top-0 left-0 right-0 z-20 pt-12 px-4 pb-4">
-                <div className="flex items-center justify-between p-2 rounded-full bg-[#231010]/90 backdrop-blur-md shadow-lg border border-[#683131]/30">
-                    <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white" onClick={() => router.back()}>
+    // --- STATE 1: SEARCHING ---
+    if (!driver || ride.status === 'searching') {
+        return (
+            <div className="flex h-screen flex-col bg-background-dark text-white font-display overflow-hidden animate-in fade-in duration-1000">
+                <header className="p-6 pt-12 flex justify-between items-center bg-gradient-to-b from-background-dark via-background-dark to-transparent relative z-20">
+                    <Button variant="ghost" size="icon" className="rounded-full bg-white/5" onClick={() => router.push('/dashboard')}>
                         <ArrowLeft />
                     </Button>
-                    <h2 className="text-white text-lg font-bold tracking-[-0.015em] uppercase">LyftGo</h2>
-                    <Button variant="ghost" className="flex items-center justify-center px-4 h-10 rounded-full hover:bg-white/10 transition">
-                        <p className="text-[#cb9090] text-sm font-bold tracking-[0.015em]">Help</p>
-                    </Button>
-                </div>
-            </div>
-
-            <div className="relative w-full h-[45vh] shrink-0">
-                {mapBgImage && (
-                    <div className="w-full h-full bg-[#1a0c0c] bg-center bg-cover opacity-80" style={{backgroundImage: `url('${mapBgImage.imageUrl}')`}} data-ai-hint={mapBgImage.imageHint}></div>
-                )}
-                <div className="absolute inset-0 bg-gradient-to-b from-[#231010]/30 via-transparent to-[#231010]"></div>
-                <div className="absolute bottom-1/3 left-1/2 -translate-x-1/2 flex flex-col items-center">
-                    <div className="bg-primary text-white px-3 py-1 rounded-full text-xs font-bold shadow-[0_0_15px_rgba(242,13,13,0.5)] mb-2 animate-[bounce_2s_infinite]">
-                        4 min
+                    <div className="flex flex-col items-center">
+                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Horizon Cluster</span>
+                        <h1 className="text-sm font-black uppercase tracking-tighter">Searching for Pilot</h1>
                     </div>
-                     <div className="bg-white p-1 rounded-full shadow-xl relative">
-                        <Avatar className="size-12 border-2 border-background">
-                            <AvatarImage src={driver?.photoUrl || driverPortrait?.imageUrl} />
-                            <AvatarFallback>{displayDriverName.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-primary rotate-45 transform origin-center"></div>
-                    </div>
-                </div>
-            </div>
+                    <div className="size-10" />
+                </header>
 
-            <div className="flex-1 bg-[#231010] relative z-10 -mt-10 rounded-t-[32px] border-t border-[#683131] shadow-[0_-8px_30px_rgba(0,0,0,0.6)] flex flex-col">
-                <div className="w-full flex justify-center pt-4 pb-2">
-                    <div className="w-12 h-1 bg-[#683131] rounded-full"></div>
-                </div>
-                <div className="px-5 pt-2 pb-6 flex flex-col h-full justify-between">
-                    <div className="text-center mb-5">
-                        <div className="inline-flex items-center justify-center gap-2 mb-1">
-                            <CheckCircle className="text-primary text-[28px] animate-pulse" />
-                            <h1 className="text-white tracking-tight text-2xl font-bold uppercase leading-tight">
-                                Driver en route
-                            </h1>
+                <main className="flex-1 flex flex-col items-center justify-center p-8 relative">
+                    <div className="absolute inset-0 z-0">
+                        {mapBgImage && <Image src={mapBgImage.imageUrl} alt="" fill className="object-cover opacity-20 grayscale" />}
+                        <div className="absolute inset-0 bg-radial-gradient(circle, transparent 0%, rgba(34,16,16,1) 80%)"></div>
+                    </div>
+
+                    <div className="relative z-10 flex flex-col items-center gap-12">
+                        {/* Radar Animation */}
+                        <div className="relative size-48">
+                            <div className="absolute inset-0 rounded-full border-2 border-primary/20 animate-ping"></div>
+                            <div className="absolute inset-4 rounded-full border-2 border-primary/40 animate-ping [animation-delay:0.5s]"></div>
+                            <div className="absolute inset-8 rounded-full border-2 border-primary/60 animate-ping [animation-delay:1s]"></div>
+                            <div className="absolute inset-0 flex items-center justify-center">
+                                <div className="size-20 rounded-[1.5rem] bg-primary flex items-center justify-center shadow-[0_0_40px_rgba(242,13,13,0.6)] border-4 border-background-dark relative overflow-hidden">
+                                    <Car className="text-white size-10" />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>
+                                </div>
+                            </div>
                         </div>
-                        <p className="text-[#cb9090] text-sm font-medium">Your pilot is on the way</p>
-                    </div>
 
-                    <div className="flex flex-col gap-4 rounded-xl border border-[#683131] bg-[#2a1313] p-4 shadow-lg mb-6">
+                        <div className="text-center space-y-3">
+                            <h2 className="text-3xl font-black uppercase tracking-tighter">Syncing Protocol</h2>
+                            <p className="text-xs font-bold text-[#cb9090] uppercase tracking-widest max-w-[200px] leading-relaxed">Connecting your mission to the nearest available pilot...</p>
+                        </div>
+                    </div>
+                </main>
+
+                <footer className="p-8 bg-background-dark/90 backdrop-blur-xl border-t border-white/5 relative z-20 space-y-6">
+                    <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-white/5 border border-white/10 shadow-inner">
                         <div className="flex items-center gap-4">
-                             <Avatar className="h-16 w-16 rounded-full border-2 border-[#683131]">
-                                <AvatarImage src={driver?.photoUrl || driverPortrait?.imageUrl} />
-                                <AvatarFallback>{displayDriverName.charAt(0)}</AvatarFallback>
-                             </Avatar>
-                            <div className="flex flex-col flex-1 justify-center overflow-hidden">
-                                <div className="flex justify-between items-start">
-                                    <p className="text-white text-lg font-bold leading-tight tracking-[-0.015em] truncate">{displayDriverName}</p>
-                                     <div className="flex items-center text-xs font-bold text-yellow-500 bg-yellow-500/10 px-1.5 py-0.5 rounded">
-                                        <Star className="text-yellow-500 text-[14px] mr-1 fill-current" />
+                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><Navigation size={20}/></div>
+                            <div className="flex flex-col">
+                                <span className="text-[10px] font-black text-white/40 uppercase">Destination Hub</span>
+                                <p className="text-xs font-bold uppercase truncate max-w-[180px]">{ride.dropoffAddress}</p>
+                            </div>
+                        </div>
+                        <div className="text-right">
+                            <span className="text-[10px] font-black text-white/40 uppercase">Reserved</span>
+                            <p className="text-lg font-black text-primary">₣{ride.fare.toLocaleString()}</p>
+                        </div>
+                    </div>
+                    <Button onClick={handleCancel} disabled={isCancelling} variant="outline" className="w-full h-14 rounded-2xl border-white/10 bg-white/5 text-muted-foreground font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white transition-all">
+                        {isCancelling ? 'ABORTING...' : 'ABORT MISSION'}
+                    </Button>
+                </footer>
+            </div>
+        );
+    }
+
+    // --- STATE 2: MATCHED / EN ROUTE ---
+    return (
+        <div className="flex h-screen flex-col bg-background-dark text-white font-display overflow-hidden animate-in fade-in duration-1000">
+            <header className="absolute top-0 left-0 right-0 z-50 p-6 pt-12 flex justify-between items-center pointer-events-none">
+                <Button variant="ghost" size="icon" className="rounded-full size-11 bg-black/40 backdrop-blur-md border border-white/10 pointer-events-auto" onClick={() => router.push('/dashboard')}>
+                    <ArrowLeft size={20} />
+                </Button>
+                <div className="flex flex-col items-center">
+                    <Badge className="bg-primary text-white border-none font-black text-[9px] uppercase px-3 py-1 shadow-2xl animate-pulse">Pilot Synchronized</Badge>
+                </div>
+                <Button variant="ghost" size="icon" className="rounded-full size-11 bg-black/40 backdrop-blur-md border border-white/10 pointer-events-auto">
+                    <Share size={18} />
+                </Button>
+            </header>
+
+            <div className="flex-1 relative">
+                {mapBgImage && <Image src={mapBgImage.imageUrl} alt="" fill className="object-cover opacity-40 grayscale-[0.5]" />}
+                <div className="absolute inset-0 bg-gradient-to-b from-background-dark/60 via-transparent to-background-dark"></div>
+                
+                {/* Visual Position Node */}
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+                    <div className="bg-primary text-white px-3 py-1 rounded-full text-[9px] font-black uppercase shadow-2xl mb-3 border border-white/20">4 MINS TO NODE</div>
+                    <div className="relative">
+                        <div className="absolute inset-0 bg-primary/20 rounded-full blur-2xl animate-pulse"></div>
+                        <Avatar className="size-16 border-4 border-background-dark shadow-2xl relative z-10">
+                            <AvatarImage src={driver.photoUrl || driverPortrait?.imageUrl} className="object-cover" />
+                            <AvatarFallback className="font-black bg-secondary text-primary">{driver.firstName[0]}</AvatarFallback>
+                        </Avatar>
+                    </div>
+                </div>
+            </div>
+
+            <div className="relative z-30 bg-background-dark border-t border-white/5 rounded-t-[3rem] shadow-[0_-20px_50px_rgba(0,0,0,0.8)] pb-10">
+                <div className="w-12 h-1.5 bg-white/10 rounded-full mx-auto mt-4 mb-6"></div>
+                
+                <div className="px-8 space-y-8">
+                    <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-5">
+                            <div className="relative">
+                                <Avatar className="size-16 border-2 border-primary/20 p-0.5 shadow-xl">
+                                    <AvatarImage src={driver.photoUrl || driverPortrait?.imageUrl} className="object-cover" />
+                                    <AvatarFallback className="font-black text-xl bg-secondary text-primary">{driver.firstName[0]}</AvatarFallback>
+                                </Avatar>
+                                <div className="absolute -bottom-1 -right-1 size-6 bg-primary rounded-full border-4 border-background-dark flex items-center justify-center shadow-lg">
+                                    <ShieldCheck size={12} className="text-white" />
+                                </div>
+                            </div>
+                            <div className="flex flex-col">
+                                <div className="flex items-center gap-2">
+                                    <h3 className="text-xl font-black uppercase tracking-tighter">{driver.firstName}</h3>
+                                    <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-1.5 py-0.5 rounded-lg text-[9px] font-black border border-amber-500/20">
+                                        <Star size={10} className="fill-current" />
                                         {driver.rating}
                                     </div>
                                 </div>
-                                <p className="text-[#cb9090] text-sm font-normal leading-normal mt-0.5">{displayVehicle}</p>
+                                <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em] mt-1">{driver.vehicleDetails.color} {driver.vehicleDetails.model}</p>
+                                <p className="text-[9px] font-bold text-white/40 uppercase tracking-widest mt-0.5">{driver.vehicleDetails.licensePlate}</p>
                             </div>
                         </div>
-                        <div className="h-px bg-[#683131]/50 w-full"></div>
-                        <div className="flex justify-between items-center px-1">
-                            <div className="flex items-center gap-2">
-                                <Clock className="text-[#cb9090] text-xl" />
-                                <p className="text-white text-sm font-bold">Arriving in <span className="text-primary text-base">4 min</span></p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <MapPin className="text-[#cb9090] text-xl" />
-                                <p className="text-[#cb9090] text-sm truncate max-w-[120px]">2.4 km away</p>
-                            </div>
+                        <div className="text-right">
+                            <Badge variant="outline" className="border-white/10 text-white/60 bg-white/5 text-[8px] font-black uppercase tracking-widest h-6 px-2">Node Assigned</Badge>
                         </div>
                     </div>
-                    
-                    <div className="grid grid-cols-2 gap-3 mt-auto">
-                        <Button asChild variant="outline" className="relative flex flex-col items-center justify-center gap-1 h-[72px] rounded-xl border-[#683131] bg-[#231010] hover:bg-[#2f1616] transition active:scale-95 group">
-                           <Link href={`/chat/${ride.chatId}`}>
-                             <MessageSquare className="text-white group-hover:text-primary transition-colors" />
-                             <span className="text-white text-xs font-bold uppercase tracking-wider">Chat</span>
-                           </Link>
+
+                    <div className="grid grid-cols-2 gap-4">
+                        <Button variant="outline" className="h-16 rounded-2xl border-white/5 bg-white/5 hover:bg-white/10 flex flex-col gap-1 active:scale-95 group transition-all" asChild>
+                            <Link href={`/chat/${ride.chatId}`}>
+                                <MessageSquare className="size-5 text-primary group-hover:scale-110 transition-transform" />
+                                <span className="text-[10px] font-black uppercase tracking-widest text-white">Secure Chat</span>
+                            </Link>
                         </Button>
-                        <Button asChild className="flex flex-col items-center justify-center gap-1 h-[72px] rounded-xl">
-                            <a href={`tel:${driver?.phoneNumber || ''}`}>
-                                <Phone className="text-[28px]" />
-                                <span className="text-xs font-bold uppercase tracking-wider leading-none">Call Pilot</span>
+                        <Button className="h-16 rounded-2xl bg-primary hover:bg-red-600 shadow-xl shadow-primary/20 flex flex-col gap-1 active:scale-95 group transition-all" asChild>
+                            <a href={`tel:${driver.phoneNumber || ''}`}>
+                                <Phone className="size-5 text-white group-hover:scale-110 transition-transform" />
+                                <span className="text-[10px] font-black uppercase tracking-widest text-white">Direct Proxy</span>
                             </a>
                         </Button>
                     </div>
 
-                    <div className="flex justify-center gap-6 mt-5 opacity-60">
-                        <Button variant="ghost" className="text-[#cb9090] text-xs font-bold hover:text-white transition flex items-center gap-1.5" onClick={handleShare}>
-                            <Share className="h-4 w-4"/> Share Status
-                        </Button>
-                        <div className="w-px h-4 bg-[#683131]"></div>
-                        <Button onClick={handleCancelSearch} disabled={isCancelling} variant="ghost" className="text-[#cb9090] text-xs font-bold hover:text-white transition flex items-center gap-1.5">
-                            <X className="h-4 w-4"/> {isCancelling ? 'Processing...' : 'Cancel Ride'}
-                        </Button>
+                    <div className="p-6 rounded-[2rem] bg-secondary/20 border border-white/5 flex items-center justify-between group cursor-pointer hover:bg-secondary/30 transition-all">
+                        <div className="flex items-center gap-4">
+                            <div className="size-10 rounded-xl bg-background flex items-center justify-center border border-white/10 text-primary">
+                                <MapPin size={20} />
+                            </div>
+                            <div>
+                                <p className="text-[9px] font-black text-white/40 uppercase tracking-widest leading-none mb-1">Pick-Up Corridor</p>
+                                <p className="text-xs font-bold uppercase truncate max-w-[180px]">{ride.pickupAddress}</p>
+                            </div>
+                        </div>
+                        <ChevronRight className="size-4 text-white/20 group-hover:translate-x-1 transition-transform" />
                     </div>
                 </div>
             </div>
         </div>
     );
-}
-
-function handleShare() {
-    if (typeof window !== 'undefined' && navigator.share) {
-        navigator.share({
-            title: 'My Eatalyft Ride',
-            text: 'Track my ride live on Eatalyft.',
-            url: window.location.href,
-        }).catch(console.error);
-    }
 }

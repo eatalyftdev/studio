@@ -1,3 +1,10 @@
+'use server';
+/**
+ * @fileOverview Premium Support Chat Node.
+ * Synchronizes user inquiries with the administrative terminal via 
+ * real-time replies collection.
+ */
+
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -9,11 +16,12 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ArrowLeft, Send, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Send, CheckCircle2, Clock, AlertCircle, ShieldCheck, MessageSquare, Phone } from 'lucide-react';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { playNotificationSound } from '@/lib/sound';
 
 type SupportTicket = {
   id: string;
@@ -60,88 +68,87 @@ export default function TicketConversationPage() {
     const { data: replies, isLoading: areRepliesLoading } = useCollection<SupportReply>(repliesQuery);
 
     useEffect(() => {
+        if (!areRepliesLoading && replies && replies.length > 0) {
+            const lastReply = replies[replies.length - 1];
+            if (lastReply.senderRole === 'admin' && lastReply.id !== '_init') {
+                playNotificationSound();
+            }
+        }
         scrollRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [replies]);
+    }, [replies, areRepliesLoading]);
 
     const handleSendReply = async () => {
         if (!replyText.trim() || !user || !ticketRef) return;
+        const msg = replyText.trim();
         setIsSubmitting(true);
+        setReplyText('');
 
         try {
             const repliesCol = collection(firestore!, 'support_tickets', ticketId, 'replies');
             await addDocumentNonBlocking(repliesCol, {
                 senderId: user.uid,
                 senderRole: 'user',
-                message: replyText,
+                message: msg,
                 createdAt: serverTimestamp(),
             });
 
-            // Update status if it was closed
             if (ticket?.status === 'resolved' || ticket?.status === 'closed') {
                 setDocumentNonBlocking(ticketRef, { status: 'in_progress', updatedAt: serverTimestamp() }, { merge: true });
             }
-
-            setReplyText('');
-            toast({ title: 'Message Dispatched' });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Dispatch Failed', description: error.message });
+            setReplyText(msg);
         } finally {
             setIsSubmitting(false);
         }
     };
 
     if (isTicketLoading) return <LoadingSpinner />;
-    if (!ticket) return <div className="p-8 text-center text-muted-foreground uppercase font-black">Inquiry Node Terminated</div>;
+    if (!ticket) return <div className="flex h-screen items-center justify-center p-8 uppercase font-black opacity-20">Inquiry Terminated</div>;
 
     return (
-        <div className="flex flex-col h-screen w-full max-w-md mx-auto bg-background animate-in fade-in duration-700 overflow-hidden">
-            <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-md px-4 py-4 flex items-center justify-between border-b border-border/50">
-                <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>
-                    <ArrowLeft className="size-5" />
+        <div className="flex flex-col h-screen w-full max-w-md mx-auto bg-background-dark text-white animate-in fade-in duration-700 overflow-hidden">
+            <header className="sticky top-0 z-50 bg-background-dark/90 backdrop-blur-xl border-b border-white/5 px-6 py-4 flex items-center justify-between">
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-white/5" onClick={() => router.back()}>
+                    <ArrowLeft size={20} />
                 </Button>
                 <div className="flex flex-col items-center">
-                    <h1 className="text-sm font-black uppercase tracking-[0.2em]">Inquiry Thread</h1>
-                    <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">REF: #{ticket.id.substring(0,8)}</span>
+                    <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Support Node</span>
+                    <h1 className="text-sm font-black uppercase tracking-tighter">#{ticket.id.substring(0,8).toUpperCase()}</h1>
                 </div>
-                <div className="size-10" />
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-white/5">
+                    <Phone size={18} className="text-primary" />
+                </Button>
             </header>
 
-            <main className="flex-1 overflow-y-auto no-scrollbar p-6 space-y-8 bg-secondary/10">
-                {/* Original Message */}
+            <main className="flex-1 overflow-y-auto no-scrollbar p-6 space-y-8">
+                {/* Original Inquiry Node */}
                 <div className="space-y-4">
-                    <div className="flex items-center gap-3">
-                        <Avatar className="size-10 border-2 border-primary/20">
-                            <AvatarImage src={user?.photoURL || ''} />
-                            <AvatarFallback className="font-black bg-secondary text-primary">{user?.displayName?.[0]}</AvatarFallback>
-                        </Avatar>
-                        <div className="flex flex-col">
-                            <span className="text-xs font-black uppercase tracking-tighter">Mission Start</span>
-                            <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">{ticket.createdAt ? format(ticket.createdAt.toDate(), 'MMM d, p') : ''}</span>
+                    <div className="p-6 rounded-[2rem] bg-card border border-white/5 shadow-2xl relative overflow-hidden group">
+                        <div className="absolute top-0 left-0 w-full h-1 bg-primary/20"></div>
+                        <h3 className="text-lg font-black uppercase tracking-tighter text-primary mb-2 leading-none">{ticket.subject}</h3>
+                        <p className="text-xs font-medium text-[#cb9090] leading-relaxed opacity-80">{ticket.message}</p>
+                        <div className="mt-4 flex items-center justify-between">
+                            <span className="text-[8px] font-black uppercase tracking-[0.3em] opacity-40">Mission Initialized</span>
+                            <Badge variant="outline" className="text-[8px] h-4 font-black uppercase border-primary/20 text-primary">{format(ticket.createdAt?.toDate() || new Date(), 'MMM d, p')}</Badge>
                         </div>
                     </div>
-                    <div className="p-5 rounded-2xl bg-card border border-border shadow-sm">
-                        <h3 className="text-sm font-black text-primary uppercase tracking-tight mb-2">{ticket.subject}</h3>
-                        <p className="text-xs font-medium text-slate-600 leading-relaxed">{ticket.message}</p>
-                    </div>
                 </div>
 
-                <div className="h-px w-full bg-border/50 flex items-center justify-center">
-                    <span className="bg-background px-4 text-[8px] font-black uppercase tracking-[0.3em] text-muted-foreground">Intelligence Stream</span>
-                </div>
-
-                {/* Conversation */}
                 <div className="space-y-6">
                     {replies?.filter(r => r.id !== '_init').map((reply) => {
                         const isAdmin = reply.senderRole === 'admin';
                         return (
                             <div key={reply.id} className={cn("flex flex-col gap-2 max-w-[85%]", isAdmin ? "mr-auto" : "ml-auto items-end")}>
                                 <div className="flex items-center gap-2 mb-1 px-1">
-                                    <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">{isAdmin ? 'Admin Response' : 'My Reply'}</span>
-                                    <span className="text-[8px] font-bold text-muted-foreground opacity-40">{reply.createdAt ? format(reply.createdAt.toDate(), 'p') : ''}</span>
+                                    <span className="text-[9px] font-black uppercase tracking-widest opacity-40">{isAdmin ? 'Support Pilot' : 'Client Node'}</span>
+                                    <span className="text-[8px] font-bold opacity-20">{reply.createdAt ? format(reply.createdAt.toDate(), 'p') : ''}</span>
                                 </div>
                                 <div className={cn(
-                                    "p-4 rounded-2xl text-xs font-medium leading-relaxed shadow-sm",
-                                    isAdmin ? "bg-secondary border border-border text-foreground rounded-tl-none" : "bg-primary text-white rounded-tr-none shadow-primary/20"
+                                    "p-4 rounded-[1.5rem] text-sm font-medium leading-relaxed shadow-lg border backdrop-blur-md",
+                                    isAdmin 
+                                        ? "bg-secondary border-white/5 text-white rounded-tl-none" 
+                                        : "bg-primary border-primary/20 text-white rounded-tr-none shadow-primary/10"
                                 )}>
                                     {reply.message}
                                 </div>
@@ -152,13 +159,13 @@ export default function TicketConversationPage() {
                 </div>
             </main>
 
-            <footer className="p-4 bg-background border-t border-border/50 pb-safe">
+            <footer className="p-6 bg-background-dark/90 backdrop-blur-xl border-t border-white/5 pb-safe">
                 <div className="relative group">
                     <Textarea 
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
-                        placeholder="Add intelligence to thread..." 
-                        className="min-h-[100px] rounded-2xl bg-secondary/50 border-none p-4 text-xs font-medium focus:ring-primary/20 resize-none pr-12 shadow-inner"
+                        placeholder="Transmit intelligence..." 
+                        className="min-h-[80px] rounded-2xl bg-white/5 border-none p-4 text-sm font-medium focus:ring-1 focus:ring-primary/30 resize-none pr-14 shadow-inner"
                         onKeyDown={(e) => {
                             if (e.key === 'Enter' && !e.shiftKey) {
                                 e.preventDefault();
@@ -170,10 +177,14 @@ export default function TicketConversationPage() {
                         size="icon" 
                         onClick={handleSendReply}
                         disabled={isSubmitting || !replyText.trim()}
-                        className="absolute bottom-3 right-3 size-10 rounded-xl shadow-lg shadow-primary/20"
+                        className="absolute bottom-3 right-3 size-11 rounded-xl shadow-2xl shadow-primary/30 active:scale-90 transition-all"
                     >
-                        <Send size={16} />
+                        <Send size={18} />
                     </Button>
+                </div>
+                <div className="mt-4 flex justify-center items-center gap-3 opacity-20">
+                    <ShieldCheck size={12} className="text-primary" />
+                    <span className="text-[8px] font-black uppercase tracking-[0.4em]">Node Cluster Sync Active</span>
                 </div>
             </footer>
         </div>
