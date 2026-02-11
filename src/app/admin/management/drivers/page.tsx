@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Car, Wallet, Edit, Trash, User, UserCheck, UserX, Activity } from 'lucide-react';
+import { MoreHorizontal, Car, Wallet, Edit, Trash, User, UserCheck, UserX, Activity, Plus, Mail, Phone, Lock, Pin, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -24,8 +24,15 @@ import { collection, query, doc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
-import { adminUpdateDocument, deleteUserAction } from '../../admin-actions';
+import { adminUpdateDocument, deleteUserAction, createDriverAction } from '../../admin-actions';
 
 type Driver = {
   id: string;
@@ -41,9 +48,131 @@ type Driver = {
   vehicleDetails?: { model: string; licensePlate: string };
 };
 
+const driverSchema = z.object({
+  firstName: z.string().min(1, "First name required"),
+  lastName: z.string().min(1, "Last name required"),
+  email: z.string().email("Invalid email"),
+  phoneNumber: z.string().min(9, "Valid phone required"),
+  password: z.string().min(8, "Security key required (8 chars)"),
+  vehicleModel: z.string().min(1, "Model required"),
+  licensePlate: z.string().min(1, "Plate required"),
+});
+
+type DriverFormValue = z.infer<typeof driverSchema>;
+
+function AddDriverForm({ onFormSubmit }: { onFormSubmit: () => void }) {
+    const { toast } = useToast();
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+    
+    const form = useForm<DriverFormValue>({
+        resolver: zodResolver(driverSchema),
+        defaultValues: {
+            firstName: '',
+            lastName: '',
+            email: '',
+            phoneNumber: '',
+            password: '',
+            vehicleModel: '',
+            licensePlate: '',
+        }
+    });
+
+    const onSubmit = async (data: DriverFormValue) => {
+        setIsSubmitting(true);
+        try {
+            const result = await createDriverAction({
+                ...data,
+                vehicleDetails: {
+                    type: 'car',
+                    model: data.vehicleModel,
+                    licensePlate: data.licensePlate,
+                }
+            });
+            if (result.success) {
+                toast({ title: "Pilot Node Deployed", description: "Mobility professional initialized via Admin SDK." });
+                onFormSubmit();
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: "Deployment Failure", description: error.message });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField control={form.control} name="firstName" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">First Name</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="lastName" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Last Name</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField control={form.control} name="email" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Email</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="password" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Access Key</FormLabel>
+                            <FormControl><Input type="password" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField control={form.control} name="vehicleModel" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Vehicle Model</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="licensePlate" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Plate ID</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold uppercase" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
+
+                <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3">
+                    <ShieldCheck className="size-4 text-primary shrink-0 mt-0.5" />
+                    <p className="text-[9px] font-bold text-muted-foreground leading-relaxed uppercase">
+                        Admin SDK Protocol: This operation bypasses client rules to atomically create both database nodes and authentication credentials.
+                    </p>
+                </div>
+
+                <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+                    {isSubmitting ? 'Syncing Network...' : 'Initialize Pilot'}
+                </Button>
+            </form>
+        </Form>
+    );
+}
+
 const WalletCell = ({ userId }: { userId: string }) => {
     const firestore = useFirestore();
-    const walletRef = useMemoFirebase(() => firestore ? doc(firestore, 'wallets', userId) : null, [firestore, userId]);
+    const walletRef = React.useMemo(() => firestore ? doc(firestore, 'wallets', userId) : null, [firestore, userId]);
     const { data: wallet, isLoading } = useDoc(walletRef);
 
     if (isLoading) return <div className="h-4 w-12 bg-muted animate-pulse rounded ml-auto"></div>;
@@ -166,6 +295,7 @@ export default function DriversPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
   const [driverToDelete, setDriverToDelete] = React.useState<{id: string, name: string} | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = React.useState(false);
 
   const driversQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -203,7 +333,7 @@ export default function DriversPage() {
     setDriverToDelete(null);
   };
   
-  const columns = React.useMemo(() => getColumns((id, name) => setDriverToDelete({id, name}), toggleVerification, handleUpdateStatus), []);
+  const columns = React.useMemo(() => getColumns((id, name) => setDriverToDelete({id, name}), toggleVerification, handleUpdateStatus), [toggleVerification]);
   const filteredDrivers = drivers?.filter(d => d.id !== '_init') || [];
 
   return (
@@ -213,9 +343,14 @@ export default function DriversPage() {
                 <h2 className="text-3xl font-black uppercase tracking-tight text-foreground">Mobility Fleet</h2>
                 <p className="text-sm text-muted-foreground font-medium uppercase tracking-widest mt-1">Manage global mobility partners</p>
             </div>
-            <Badge variant="outline" className="h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
-                <Activity className="size-3 mr-2 animate-pulse" /> Admin SDK Control
-            </Badge>
+            <div className="flex items-center gap-3">
+                <Badge variant="outline" className="h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
+                    <Activity className="size-3 mr-2 animate-pulse" /> Admin SDK Control
+                </Badge>
+                <Button onClick={() => setIsCreateOpen(true)} className="h-9 px-4 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2">
+                    <Plus size={14} /> Register New Pilot
+                </Button>
+            </div>
         </div>
 
         <Card className="border-none shadow-sm bg-card overflow-hidden">
@@ -236,6 +371,20 @@ export default function DriversPage() {
                 )}
             </CardContent>
         </Card>
+
+        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <DialogContent className="max-w-md rounded-[2rem] p-0 overflow-hidden border-none shadow-2xl">
+                <DialogHeader className="p-6 bg-secondary/30 border-b border-border/10">
+                    <DialogTitle className="text-xl font-black uppercase tracking-tighter flex items-center gap-2">
+                        <Plus className="text-primary size-5" /> Pilot Onboarding
+                    </DialogTitle>
+                    <DialogDescription className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mt-1">Deploy a new mobility professional.</DialogDescription>
+                </DialogHeader>
+                <div className="p-6">
+                    <AddDriverForm onFormSubmit={() => setIsCreateOpen(false)} />
+                </div>
+            </DialogContent>
+        </Dialog>
 
         <AlertDialog open={!!driverToDelete} onOpenChange={(open) => !open && setDriverToDelete(null)}>
             <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">

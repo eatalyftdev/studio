@@ -10,15 +10,6 @@ import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 /**
- * Validates if the current session belongs to an authorized administrator.
- */
-async function verifyAdminAuth(uid: string) {
-    const db = getDb();
-    const adminDoc = await db.collection('admins').doc(uid).get();
-    return adminDoc.exists || uid === 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
-}
-
-/**
  * Creates a standard user account atomically.
  */
 export async function createUserAction(data: any) {
@@ -42,7 +33,7 @@ export async function createUserAction(data: any) {
             lastName: data.lastName,
             email: data.email,
             phoneNumber: data.phoneNumber || '',
-            role: 'user',
+            role: data.role || 'user',
             active: true,
             createdAt: Timestamp.now(),
         });
@@ -50,7 +41,135 @@ export async function createUserAction(data: any) {
         batch.set(db.collection('wallets').doc(uid), {
             id: uid,
             uid: uid,
-            role: "user",
+            role: data.role || "user",
+            balance: 0,
+            points: 0,
+            currency: "XAF",
+            status: "active",
+            createdAt: Timestamp.now(),
+            updatedAt: Timestamp.now(),
+        });
+
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Creates a Mobility Pilot account atomically.
+ */
+export async function createDriverAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: `${data.firstName} ${data.lastName}`,
+        });
+
+        const uid = userRecord.uid;
+        const batch = db.batch();
+
+        batch.set(db.collection('users').doc(uid), {
+            id: uid,
+            uid: uid,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email,
+            phoneNumber: data.phoneNumber,
+            role: 'driver',
+            active: true,
+            createdAt: Timestamp.now(),
+        });
+
+        batch.set(db.collection('drivers').doc(uid), {
+            id: uid,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email,
+            phoneNumber: data.phoneNumber,
+            vehicleDetails: data.vehicleDetails,
+            isOnline: false,
+            isVerified: true,
+            availability: 'offline',
+            accountStatus: 'active',
+            rating: 5.0,
+            totalTrips: 0,
+            createdAt: Timestamp.now(),
+        });
+
+        batch.set(db.collection('wallets').doc(uid), {
+            id: uid,
+            uid: uid,
+            role: "driver",
+            balance: 0,
+            points: 0,
+            currency: "XAF",
+            status: "active",
+            createdAt: Timestamp.now(),
+            updatedAt: Timestamp.now(),
+        });
+
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Creates a Logistics Agent account atomically.
+ */
+export async function createAgentAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: `${data.firstName} ${data.lastName}`,
+        });
+
+        const uid = userRecord.uid;
+        const batch = db.batch();
+
+        batch.set(db.collection('users').doc(uid), {
+            id: uid,
+            uid: uid,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email,
+            phoneNumber: data.phoneNumber,
+            role: 'agent',
+            active: true,
+            createdAt: Timestamp.now(),
+        });
+
+        batch.set(db.collection('agents').doc(uid), {
+            id: uid,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email,
+            phoneNumber: data.phoneNumber,
+            vehicleDetails: data.vehicleDetails,
+            isOnline: false,
+            isVerified: true,
+            availability: 'offline',
+            accountStatus: 'active',
+            rating: 5.0,
+            totalTrips: 0,
+            createdAt: Timestamp.now(),
+        });
+
+        batch.set(db.collection('wallets').doc(uid), {
+            id: uid,
+            uid: uid,
+            role: "agent",
             balance: 0,
             points: 0,
             currency: "XAF",

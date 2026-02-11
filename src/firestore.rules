@@ -25,7 +25,6 @@ service cloud.firestore {
     }
 
     // Check if the user is listed in the /admins collection OR is the Super Admin
-    // Optimized to prevent recursion by avoiding isAdmin() inside admin-related matches.
     function isAdmin() {
       return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
@@ -57,7 +56,14 @@ service cloud.firestore {
     match /system/settings/tax/config { allow read: if true; }
 
     // Discovery Registries (Public for discovery carousels and SEO)
-    match /testimonials/{id} { allow read: if true; }
+    match /testimonials/{id} { 
+      allow read: if true; 
+      allow create: if isSignedIn();
+    }
+    match /reviews/{id} {
+      allow read: if true;
+      allow create: if isSignedIn();
+    }
     match /travel_deals/{id} { allow read: if true; }
     match /partners/{id} { allow read: if true; }
     match /faqs/{id} { allow read: if true; }
@@ -102,7 +108,6 @@ service cloud.firestore {
     
     match /support_tickets/{ticketId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      // Read allows both get and list. Users can see their own, admins see all.
       allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
       allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
       
@@ -119,7 +124,6 @@ service cloud.firestore {
 
     match /parcels/{parcelId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      // PUBLIC TRACKING PROTOCOL: Allow anyone with the ID to fetch the status. List remains restricted.
       allow get: if true;
       allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
       allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
