@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
 
     const db = getDb();
     
-    // 1. Diagnostic Privilege Ping (Rules Bypass Verification)
+    // 1. Diagnostic Privilege Ping
     try {
         await db.collection("admin_test").doc("ping").set({
             lastPing: Timestamp.now(),
@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
         });
         console.log("[Admin SDK] Diagnostic: SUCCESS. SDK is operating with privileged authority.");
     } catch (e: any) {
-        console.error("[Admin SDK] Diagnostic: FAILED. Check Vercel Env Vars and IAM roles.", e.message);
+        console.error("[Admin SDK] Diagnostic: FAILED.", e.message);
     }
 
     // 2. Fetch Gateway Credentials
@@ -46,22 +46,25 @@ export async function POST(request: NextRequest) {
     const sanitizedPhone = phoneNumber.replace(/\D/g, '').slice(-9);
     const nonce = `EATA_${paymentRequestId}`;
     
-    console.log(`[Payment] Dialing MeSomb: ${sanitizedPhone} | Service: ${service} | Nonce: ${nonce}`);
-    console.log(`[Payment] Headers: App=${config.applicationKey.substring(0,5)}... Merch=${config.accessKey.substring(0,5)}... Token=${config.secretKey.substring(0,5)}...`);
+    // CRITICAL: MeSomb API is on the 'api' subdomain. Main domain returns HTML 404s.
+    const mode = config.mode || 'live';
+    const endpoint = "https://api.mesomb.com/api/v1.1/payment/collect/";
+    
+    console.log(`[Payment] Dialing Gateway Endpoint: ${endpoint} (Mode: ${mode})`);
+    console.log(`[Payment] Process ID: ${paymentRequestId} | Target: ${sanitizedPhone} | Via: ${service}`);
 
-    // 4. Execute Handshake with JSON Enforcement
-    const endpoint = "https://mesomb.com/api/v1.1/payment/collect/";
+    // 4. Execute Handshake
     const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'Accept': 'application/json', // CRITICAL: Forces MeSomb to return JSON instead of HTML 404s
+            'Accept': 'application/json', // Force JSON response
             'X-MeSomb-Application': config.applicationKey,
             'X-MeSomb-Merchant': config.accessKey,
             'Authorization': `Token ${config.secretKey}` 
         },
         body: JSON.stringify({
-            amount: 100, // For test, or use data.amount if available in snap
+            amount: 100, // Minimal amount for initiation testing
             service: service,
             payer: sanitizedPhone,
             country: 'CM',
@@ -71,24 +74,28 @@ export async function POST(request: NextRequest) {
         })
     });
 
+    console.log("[Payment] Gateway HTTP Status:", response.status);
     const responseText = await response.text();
-    console.log("[Payment] MeSomb Raw Response:", responseText);
-
+    
     let result;
     try {
         result = JSON.parse(responseText);
+        console.log("[Payment] Gateway JSON Response:", JSON.stringify(result, null, 2));
     } catch (e) {
-        console.error("[Payment] Gateway protocol failure. Non-JSON received.");
+        console.error("[Payment] Gateway returned non-JSON response. Check logs above.");
+        console.log("[Payment] MeSomb Raw Response:", responseText.substring(0, 1000));
         return NextResponse.json({ 
             error: "Gateway protocol mismatch", 
-            detail: responseText.substring(0, 500) 
+            status: response.status,
+            detail: responseText.substring(0, 200) 
         }, { status: 502 });
     }
 
     if (!response.ok) {
         return NextResponse.json({ 
             error: result.detail || result.message || "Gateway handshake rejected.",
-            code: result.code || "UNKNOWN_GATEWAY_ERROR"
+            code: result.code || "UNKNOWN_GATEWAY_ERROR",
+            status: response.status
         }, { status: response.status });
     }
 
@@ -104,7 +111,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, gatewayData: result });
 
   } catch (error: any) {
-    console.error("[Payment] Fatal Node Failure:", error.message);
+    console.error("[Payment] Fatal Gateway Node Failure:", error.message);
     return NextResponse.json({ error: "Internal Core Failure", detail: error.message }, { status: 500 });
   }
 }

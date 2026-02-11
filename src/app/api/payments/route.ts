@@ -5,6 +5,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 /**
  * @fileOverview Universal Payment Processing Node.
  * Handles direct payments and credits via MeSomb.
+ * Standardized to Node.js runtime for Admin SDK reliability.
  */
 
 export const runtime = "nodejs";
@@ -33,9 +34,12 @@ export async function POST(request: NextRequest) {
     const nonce = `EATA_${txId}`;
     const sanitizedPhone = payer.replace(/\D/g, '').slice(-9);
 
+    // CRITICAL: Use the API subdomain to avoid WordPress HTML 404s
+    const endpoint = 'https://api.mesomb.com/api/v1.1/payment/collect/';
+    
     console.log(`[Direct Payment] Initiating ${amount} XAF via ${service} for ${sanitizedPhone}`);
 
-    const response = await fetch('https://mesomb.com/api/v1.1/payment/collect/', {
+    const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -55,24 +59,27 @@ export async function POST(request: NextRequest) {
         })
     });
 
+    console.log("[Direct Payment] Gateway HTTP Status:", response.status);
     const responseText = await response.text();
-    console.log("[Direct Payment] Raw Gateway Response:", responseText);
 
     let result;
     try {
         result = JSON.parse(responseText);
     } catch (e) {
+        console.error("[Direct Payment] Gateway returned non-JSON response.");
+        console.log("[Direct Payment] Raw Text:", responseText.substring(0, 500));
         return NextResponse.json({ 
             success: false, 
             error: "Non-JSON response from gateway.", 
-            detail: responseText.substring(0, 200) 
+            status: response.status
         }, { status: 502 });
     }
 
     if (!response.ok) {
         return NextResponse.json({ 
             success: false, 
-            error: result.detail || result.message || "Gateway handshake rejected." 
+            error: result.detail || result.message || "Gateway handshake rejected.",
+            status: response.status
         }, { status: response.status });
     }
 
