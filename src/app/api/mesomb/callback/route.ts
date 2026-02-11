@@ -101,7 +101,9 @@ export async function POST(request: NextRequest) {
             transactionDate: FieldValue.serverTimestamp(),
             reference: reference,
             loyaltyEarned: pointsEarned,
-            promoId: paymentData.promoId || null
+            promoId: paymentData.promoId || null,
+            taxApplied: paymentData.taxAmount || 0,
+            taxRate: paymentData.taxRate || 0
         };
 
         tx.set(transactionRef, txRecord);
@@ -118,7 +120,8 @@ export async function POST(request: NextRequest) {
                 paymentStatus: 'paid',
                 updatedAt: FieldValue.serverTimestamp(),
                 promoId: paymentData.promoId || null,
-                discount: paymentData.discountAmount || 0
+                discount: paymentData.discountAmount || 0,
+                taxAmount: paymentData.taxAmount || 0
             });
         }
 

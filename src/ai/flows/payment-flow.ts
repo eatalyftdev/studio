@@ -19,13 +19,15 @@ export async function processWalletPayment({
   amount,
   serviceType,
   missionMetadata,
-  promoDetails
+  promoDetails,
+  taxAmount = 0
 }: {
   userId: string;
   amount: number;
   serviceType: string;
   missionMetadata: { type: string; id: string };
   promoDetails?: { id: string; discount: number };
+  taxAmount?: number;
 }) {
   const db = getDb();
   
@@ -70,7 +72,7 @@ export async function processWalletPayment({
           }, { merge: true });
       }
 
-      // 3. Record Ledger Entry
+      // 3. Record Ledger Entry with Tax context
       const txData = {
         id: transactionRef.id,
         userId,
@@ -84,7 +86,8 @@ export async function processWalletPayment({
         missionId: missionMetadata.id,
         loyaltyEarned: pointsEarned,
         promoId: promoDetails?.id || null,
-        discountApplied: promoDetails?.discount || 0
+        discountApplied: promoDetails?.discount || 0,
+        taxApplied: taxAmount
       };
 
       tx.set(transactionRef, txData);
@@ -100,7 +103,8 @@ export async function processWalletPayment({
         paymentStatus: 'paid',
         updatedAt: Timestamp.now(),
         promoId: promoDetails?.id || null,
-        discount: promoDetails?.discount || 0
+        discount: promoDetails?.discount || 0,
+        taxAmount: taxAmount
       });
 
       return { success: true };

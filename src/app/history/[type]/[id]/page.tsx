@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -119,21 +120,23 @@ export default function MissionDetailPage() {
                 }
 
                 const items: InvoiceItem[] = [];
+                const total = data.fare || data.price || data.amount || data.totalAmount || 0;
+                const tax = data.taxAmount || 0;
+                const netAmount = total - tax;
+
                 if (data.items && Array.isArray(data.items)) {
                     data.items.forEach((i: any) => items.push({ 
                         description: i.name || 'Service Asset', 
                         quantity: i.quantity || 1, 
-                        price: i.price || (data.totalAmount / (data.items.length || 1)) 
+                        price: i.price || (netAmount / (data.items.length || 1)) 
                     }));
                 } else {
                     items.push({ 
                         description: data.details || data.subject || `${normalizedType} Mission execution`, 
                         quantity: 1, 
-                        price: data.fare || data.price || data.amount || data.totalAmount || 0 
+                        price: netAmount 
                     });
                 }
-
-                const total = data.fare || data.price || data.amount || data.totalAmount || 0;
                 
                 setInvoiceData({
                     ...data,
@@ -151,10 +154,11 @@ export default function MissionDetailPage() {
                         details: data.trackingId ? `Tracking ID: ${data.trackingId}` : (data.rideClass || 'Standard Service Tier')
                     },
                     items,
-                    subtotal: total * 0.9,
-                    tax: total * 0.05,
-                    fees: total * 0.05,
+                    subtotal: netAmount,
+                    tax: tax,
+                    fees: 0, // Consolidated into subtotal or tax for transparency
                     total: total,
+                    taxRate: data.taxRate || undefined,
                     notes: data.message || `Securely processed via Cluster Node-AM-04. GPS Tracking verified.`
                 });
 

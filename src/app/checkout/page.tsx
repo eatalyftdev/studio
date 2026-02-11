@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -124,7 +125,8 @@ function CheckoutFlow() {
                   amount: totalAmount,
                   serviceType,
                   missionMetadata,
-                  promoDetails: appliedPromo ? { id: appliedPromo.promo.id, discount: appliedPromo.discountAmount } : undefined
+                  promoDetails: appliedPromo ? { id: appliedPromo.promo.id, discount: appliedPromo.discountAmount } : undefined,
+                  taxAmount: platformTax
               });
 
               if (result.success) {
@@ -153,7 +155,7 @@ function CheckoutFlow() {
       } else {
           setPaymentStatus('waiting_ussd');
           try {
-              // 1. Create Pending Request Node locally with Promo context
+              // 1. Create Pending Request Node locally with Promo and Tax context
               const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
                   userId: user.uid,
                   amount: totalAmount,
@@ -163,6 +165,8 @@ function CheckoutFlow() {
                   missionMetadata,
                   promoId: appliedPromo?.promo?.id || null,
                   discountAmount: discount,
+                  taxAmount: platformTax,
+                  taxRate: taxConfig?.rate || 0,
                   createdAt: serverTimestamp(),
                   updatedAt: serverTimestamp()
               });
