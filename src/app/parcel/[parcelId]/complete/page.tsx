@@ -4,8 +4,8 @@
  * @fileOverview Horizon Premium Parcel Completion Node.
  * Synchronized with the Global Design System and Theme Engine.
  * 
- * - Agent Missions: Saves feedback to Agent Rating node.
- * - System Missions: Saves feedback to Global Testimonials node.
+ * - Features conditional "pop-in" submission button.
+ * - Routes feedback to either Agent Ratings or Global Testimonials.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -67,7 +67,7 @@ export default function ParcelCompletePage() {
     const [agent, setAgent] = useState<Agent | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     
-    const [rating, setRating] = useState(5);
+    const [rating, setRating] = useState(0);
     const [comment, setComment] = useState('');
     const [selectedFeedback, setSelectedFeedback] = useState<string[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -125,7 +125,7 @@ export default function ParcelCompletePage() {
                     relatedId: parcel.id,
                     createdAt: serverTimestamp(),
                 });
-                toast({ title: "Pilot Rating Synced", description: "Your feedback has been added to the pilot's ledger." });
+                toast({ title: "Pilot Rating Synced" });
             } else {
                 // PLATFORM PROTOCOL: Save to Global Testimonials
                 const testimonialRef = doc(collection(firestore, 'testimonials'));
@@ -139,7 +139,7 @@ export default function ParcelCompletePage() {
                     isActive: true,
                     createdAt: serverTimestamp(),
                 });
-                toast({ title: "Testimonial Published", description: "Your experience has been logged in our global community voices." });
+                toast({ title: "Testimonial Published" });
             }
 
             await batch.commit();
@@ -172,7 +172,7 @@ export default function ParcelCompletePage() {
     const agentPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 
     return (
-        <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 pb-32">
+        <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-md mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000">
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
                 <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.push('/dashboard')}>
                     <X className="size-5" />
@@ -184,7 +184,7 @@ export default function ParcelCompletePage() {
                 <div className="size-11" />
             </header>
             
-            <main className="flex-1 px-6 pt-10 space-y-10 overflow-y-auto no-scrollbar">
+            <main className="flex-1 px-6 pt-10 space-y-10 overflow-y-auto no-scrollbar pb-40">
                 <section className="flex flex-col items-center text-center gap-4">
                     <div className="relative">
                         <div className="absolute inset-0 bg-primary/20 rounded-[2.5rem] blur-2xl animate-pulse"></div>
@@ -215,7 +215,6 @@ export default function ParcelCompletePage() {
                     </div>
                 </section>
 
-                {/* Identity Node: Agent or System */}
                 <section className="bg-card rounded-[2.5rem] p-8 border border-border/50 shadow-xl flex flex-col items-center gap-8 relative overflow-hidden group">
                     <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary to-transparent opacity-40"></div>
                     
@@ -277,24 +276,24 @@ export default function ParcelCompletePage() {
                     <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                 </section>
 
+                {rating > 0 && (
+                    <div className="animate-in zoom-in fade-in duration-500">
+                        <Button onClick={handleSubmitFeedback} disabled={isSubmitting} className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl text-xs uppercase tracking-[0.3em] shadow-2xl shadow-primary/30 flex items-center justify-between px-8 transition-all active:scale-[0.98] group overflow-hidden relative">
+                            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+                            <span className="relative z-10">{isSubmitting ? 'SYNCHRONIZING...' : 'COMMIT INTELLIGENCE'}</span>
+                            <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10 relative z-10">
+                                <ArrowRight size={20} />
+                            </div>
+                        </Button>
+                    </div>
+                )}
+
                 <div className="pt-4 flex flex-col items-center gap-4 text-center opacity-40 grayscale">
                     <p className="text-[9px] font-black uppercase tracking-[0.4em] leading-relaxed">
                         Horizon Logistics Protocol • AM-04-CM
                     </p>
                 </div>
             </main>
-            
-            <footer className="fixed bottom-0 left-0 right-0 p-6 bg-background/90 backdrop-blur-xl border-t border-border/50 z-50 shadow-2xl">
-                <div className="max-w-md mx-auto">
-                    <Button onClick={handleSubmitFeedback} disabled={isSubmitting} className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl text-xs uppercase tracking-[0.3em] shadow-2xl shadow-primary/30 flex items-center justify-between px-8 transition-all active:scale-[0.98] group overflow-hidden relative">
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-                        <span className="relative z-10">{isSubmitting ? 'SYNCHRONIZING...' : 'COMMIT INTELLIGENCE'}</span>
-                        <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10 relative z-10">
-                            <ArrowRight size={20} />
-                        </div>
-                    </Button>
-                </div>
-            </footer>
             
             <BottomNav />
         </div>
