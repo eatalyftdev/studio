@@ -246,8 +246,6 @@ function RidePageContent() {
       }
   };
 
-  if (isUserLoading || isWalletLoading || isConfigLoading || !user) return <LoadingSpinner />;
-
   return (
     <div className="relative h-screen w-full max-w-md mx-auto overflow-hidden bg-background-dark text-white font-display shadow-2xl border-x border-white/5">
         {/* Fullscreen Map Background */}
