@@ -62,7 +62,6 @@ export default function MissionDetailPage() {
                     const busSnap = await getDoc(doc(firestore, 'bus', id));
                     if (busSnap.exists()) {
                         data = { id: busSnap.id, ...busSnap.data() };
-                        
                         if (data.tripId) {
                             const tripSnap = await getDoc(doc(firestore, 'trips', data.tripId));
                             if (tripSnap.exists()) {
@@ -75,9 +74,15 @@ export default function MissionDetailPage() {
                     }
                     normalizedType = 'Bus';
                 } else if (type === 'food') {
-                    const q = query(collectionGroup(firestore, 'food_orders'), where('id', '==', id));
-                    const foodSnap = await getDocs(q);
-                    if (!foodSnap.empty) data = foodSnap.docs[0].data();
+                    const foodSnap = await getDoc(doc(firestore, 'food_orders', id));
+                    if (foodSnap.exists()) {
+                        data = foodSnap.data();
+                    } else {
+                        // Fallback query for collection group if needed
+                        const q = query(collectionGroup(firestore, 'food_orders'), where('id', '==', id));
+                        const qSnap = await getDocs(q);
+                        if (!qSnap.empty) data = qSnap.docs[0].data();
+                    }
                     normalizedType = 'Food';
                 } else if (type === 'transaction') {
                     const q = query(collectionGroup(firestore, 'transactions'), where('id', '==', id));
@@ -86,12 +91,14 @@ export default function MissionDetailPage() {
                     normalizedType = 'Transaction';
                 }
 
-                if (!data) throw new Error("Mission record not found in ecosystem.");
+                if (!data) throw new Error("Mission record not found in ecosystem cluster.");
 
-                const status = data.status?.toLowerCase() || '';
-                const activeStates = ['searching', 'matched', 'driver_arriving', 'in_progress', 'requested', 'assigned', 'pickup', 'in_transit', 'pending', 'preparing', 'ready', 'out_for_delivery'];
-                
-                if (activeStates.includes(status) && !isAdmin) {
+                // --- STATE AUDIT PROTOCOL ---
+                const status = (data.status || '').toLowerCase();
+                const terminalStates = ['completed', 'delivered', 'used', 'paid', 'resolved', 'cancelled', 'failed', 'expired'];
+                const isActive = !terminalStates.includes(status);
+
+                if (isActive && !isAdmin) {
                     if (type === 'parcel') {
                         router.replace(`/parcel/${id}`);
                         return;
@@ -100,16 +107,21 @@ export default function MissionDetailPage() {
                         router.replace(`/ride/${id}`);
                         return;
                     }
+                    if (type === 'food') {
+                        // If food is active, redirect to dashboard or orders
+                        router.replace('/dashboard');
+                        return;
+                    }
                 }
 
                 if (!isAdmin && data.userId && data.userId !== user.uid) {
-                    throw new Error("Access denied to this mission ledger.");
+                    throw new Error("Security Violation: Access denied to this mission ledger.");
                 }
 
                 const items: InvoiceItem[] = [];
                 if (data.items && Array.isArray(data.items)) {
                     data.items.forEach((i: any) => items.push({ 
-                        description: i.name || 'Service Item', 
+                        description: i.name || 'Service Asset', 
                         quantity: i.quantity || 1, 
                         price: i.price || (data.totalAmount / (data.items.length || 1)) 
                     }));
@@ -130,9 +142,9 @@ export default function MissionDetailPage() {
                     status: data.status || 'Verified',
                     type: normalizedType,
                     customer: {
-                        name: data.customerName || (user.displayName || 'Eatalyft User'),
+                        name: data.customerName || (user.displayName || 'Horizon User'),
                         email: data.userEmail || user.email || '',
-                        address: data.pickupLocation || data.pickupAddress || data.deliveryAddress || 'Verified Node'
+                        address: data.pickupLocation || data.pickupAddress || data.deliveryAddress || 'Verified Corridor'
                     },
                     provider: {
                         name: data.vendorId ? 'Eatz Partner' : (data.driverId ? 'Mobility Pilot' : 'Eatalyft Ecosystem'),
@@ -143,7 +155,7 @@ export default function MissionDetailPage() {
                     tax: total * 0.05,
                     fees: total * 0.05,
                     total: total,
-                    notes: data.message || `Securely processed via Node-AM-04. GPS Tracking enabled.`
+                    notes: data.message || `Securely processed via Cluster Node-AM-04. GPS Tracking verified.`
                 });
 
             } catch (err: any) {
