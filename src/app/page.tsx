@@ -18,7 +18,7 @@ export default function Home() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "name": "Eatalyft Technologies",
+    "name": "EataLyft Technologies Ltd",
     "operatingSystem": "iOS, Android, Web",
     "applicationCategory": "LifestyleApplication, TravelApplication",
     "offers": {

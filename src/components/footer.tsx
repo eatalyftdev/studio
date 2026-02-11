@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -20,7 +19,7 @@ export default function Footer() {
         <div className="flex flex-col gap-4">
           <Link href="#" className="flex items-center gap-2" prefetch={false}>
             <span className="text-2xl font-bold font-headline text-primary">
-              Eatalyft
+              EataLyft
             </span>
           </Link>
           <p className="text-sm">

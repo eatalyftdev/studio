@@ -18,18 +18,18 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    default: 'Eatalyft Technologies | One App, Infinite Moves',
-    template: '%s | Eatalyft Technologies',
+    default: 'EataLyft Technologies Ltd | One App, Infinite Moves',
+    template: '%s | EataLyft Technologies Ltd',
   },
   description: 'The all-in-one ecosystem for ride-hailing, food delivery, parcel logistics, and smart services in Cameroon. One tap to unlock your world.',
   keywords: ['ride hailing cameroon', 'food delivery douala', 'parcel delivery africa', 'logistics management', 'eatalyft', 'smart mobility', 'on-demand services'],
-  authors: [{ name: 'Eatalyft Technologies' }],
+  authors: [{ name: 'EataLyft Technologies Ltd' }],
   metadataBase: new URL('https://eatalyft.cm'),
-  applicationName: 'Eatalyft Technologies',
+  applicationName: 'EataLyft Technologies Ltd',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Eatalyft',
+    title: 'EataLyft',
   },
   formatDetection: {
     telephone: false,
@@ -41,21 +41,21 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
     url: 'https://eatalyft.cm',
-    siteName: 'Eatalyft Horizon',
-    title: 'Eatalyft Technologies | One App, Infinite Moves',
+    siteName: 'EataLyft Horizon',
+    title: 'EataLyft Technologies Ltd | One App, Infinite Moves',
     description: 'Rides, food, and logistics unified in one smart ecosystem.',
     images: [
       {
         url: '/favicon.png',
         width: 512,
         height: 512,
-        alt: 'Eatalyft Technologies - One App, Infinite Moves',
+        alt: 'EataLyft Technologies Ltd - One App, Infinite Moves',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Eatalyft Technologies | One App, Infinite Moves',
+    title: 'EataLyft Technologies Ltd | One App, Infinite Moves',
     description: 'Your world of convenience in a single tap.',
     images: ['/favicon.png'],
     creator: '@eatalyft',

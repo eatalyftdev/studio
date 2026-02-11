@@ -1,4 +1,3 @@
-
 {
   "nav_home": "Home",
   "nav_services": "Services",
@@ -20,5 +19,5 @@
   "footer_privacy": "Privacy Policy",
   "footer_cookie": "Cookie Policy",
   "footer_contact": "Contact",
-  "footer_copyright": "© {{year}} Eatalyft Technologies. All rights reserved."
+  "footer_copyright": "© {{year}} EataLyft Technologies Ltd. All rights reserved."
 }

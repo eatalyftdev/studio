@@ -1,4 +1,3 @@
-
 import { Timestamp } from "firebase/firestore";
 
 // Using a static reference for seeding, but components should rely on serverTimestamp() during live writes
@@ -47,13 +46,13 @@ export const systemSettingsData = {
     },
     email_templates: {
         welcome: {
-            subject: "Welcome to Eatalyft!",
-            htmlContent: "<h1>Welcome!</h1><p>Thanks for joining.</p>",
+            subject: "Welcome to EataLyft!",
+            htmlContent: "<h1>Welcome!</h1><p>Thanks for joining EataLyft Technologies Ltd.</p>",
             updatedAt: SEED_TS,
         },
         password_reset: {
             subject: "Your Password Reset Request",
-            htmlContent: "<h1>Password Reset</h1><p>Click here to reset.</p>",
+            htmlContent: "<h1>Password Reset</h1><p>Click here to reset your EataLyft account password.</p>",
             updatedAt: SEED_TS,
         }
     },
@@ -67,7 +66,7 @@ export const systemSettingsData = {
     },
     frontend: {
       config: {
-        appName: "Eatalyft Horizon",
+        appName: "EataLyft Technologies Ltd",
         logoUrl: "/logo-color.png",
         supportEmail: "support@eatalyft.cm",
         updatedAt: SEED_TS,
@@ -75,9 +74,9 @@ export const systemSettingsData = {
     },
     seo: {
       config: {
-        title: "Eatalyft",
-        description: "One App, Infinite Moves.",
-        keywords: ["ride hailing", "food delivery", "parcel", "cameroon"],
+        title: "EataLyft Technologies Ltd | One App, Infinite Moves",
+        description: "One App, Infinite Moves. Cameroon's premier integrated mobility ecosystem.",
+        keywords: ["ride hailing", "food delivery", "parcel", "cameroon", "logistics"],
         updatedAt: SEED_TS,
       }
     },
@@ -142,7 +141,7 @@ export const testimonialsData = [
         id: "test-1",
         userName: "Marc-Andre T.",
         userRole: "Logistics Manager",
-        content: "Eatalyft has completely transformed our supply chain logistics in Douala. The real-time tracking is unparalleled.",
+        content: "EataLyft has completely transformed our supply chain logistics in Douala. The real-time tracking is unparalleled.",
         rating: 5,
         isActive: true,
         createdAt: SEED_TS
@@ -230,73 +229,6 @@ export const promoCodesData = [
         discountValue: 10,
         applicableServices: ["Bus"],
         isActive: true,
-        createdAt: SEED_TS
-    }
-];
-
-export const vendorsData = [
-    {
-        id: "vendor-1",
-        name: "La Table de Douala",
-        rating: 4.9,
-        address: "Akwa, Douala",
-        slogan: "Exquisite Cameroonian Cuisine",
-        cuisine: ["African", "Gourmet"],
-        isVerified: true,
-        isOpen: true,
-        photoUrl: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?q=80&w=1000&auto=format&fit=crop",
-        location: { latitude: 4.04827, longitude: 9.70428 },
-        createdAt: SEED_TS
-    },
-    {
-        id: "vendor-2",
-        name: "Bastos Grill & Chill",
-        rating: 4.7,
-        address: "Bastos, Yaoundé",
-        slogan: "The Heart of Yaoundé Grilling",
-        cuisine: ["Grill", "Continental"],
-        isVerified: true,
-        isOpen: true,
-        photoUrl: "https://images.unsplash.com/photo-1514933651103-005eec06c04b?q=80&w=1000&auto=format&fit=crop",
-        location: { latitude: 3.8480, longitude: 11.5021 },
-        createdAt: SEED_TS
-    },
-    {
-        id: "vendor-3",
-        name: "Kribi Sea Fresh",
-        rating: 4.8,
-        address: "Landing, Kribi",
-        slogan: "Ocean to Table Excellence",
-        cuisine: ["Seafood", "Local"],
-        isVerified: true,
-        isOpen: true,
-        photoUrl: "https://images.unsplash.com/photo-1552566626-52f8b828add9?q=80&w=1000&auto=format&fit=crop",
-        location: { latitude: 2.9392, longitude: 9.9083 },
-        createdAt: SEED_TS
-    }
-];
-
-export const menuData = [
-    {
-        id: "menu-1",
-        vendorId: "vendor-1",
-        name: "Grilled Ndole Supreme",
-        price: 4500,
-        category: "Main Course",
-        description: "Traditional Ndole served with grilled plantains and premium prawns.",
-        imageUrl: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?q=80&w=1000&auto=format&fit=crop",
-        inStock: true,
-        createdAt: SEED_TS
-    },
-    {
-        id: "menu-2",
-        vendorId: "vendor-2",
-        name: "Bastos Master Burger",
-        price: 3500,
-        category: "Main Course",
-        description: "Double beef patty, aged cheddar, and our secret Bastos sauce.",
-        imageUrl: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?q=80&w=1000&auto=format&fit=crop",
-        inStock: true,
         createdAt: SEED_TS
     }
 ];
