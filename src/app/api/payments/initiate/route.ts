@@ -10,30 +10,33 @@ export const dynamic = 'force-dynamic';
  * Bypasses client rules to trigger MeSomb USSD push requests.
  */
 export async function POST(request: NextRequest) {
-  const db = getDb();
-  
   try {
     const { paymentRequestId, phoneNumber, service } = await request.json();
 
     if (!paymentRequestId || !phoneNumber || !service) {
-      return NextResponse.json({ error: "Missing required parameters." }, { status: 400 });
+      return NextResponse.json({ error: "Missing required parameters: requestId, phone, or service." }, { status: 400 });
+    }
+
+    const db = getDb();
+    if (!db) {
+        throw new Error("Firestore Admin SDK failed to initialize.");
     }
 
     // 1. Sanitize Phone Format (Must be 9 digits: 6xxxxxxxx)
     const sanitizedPhone = phoneNumber.replace(/\D/g, '').slice(-9);
     
-    console.log(`[Payment] Initiating request: ${paymentRequestId} for ${sanitizedPhone} via ${service}`);
+    console.log(`[Payment] Process ID: ${paymentRequestId} | Target: ${sanitizedPhone} | Via: ${service}`);
 
     const paymentRef = db.collection('payment_requests').doc(paymentRequestId);
     const snap = await paymentRef.get();
 
     if (!snap.exists) {
-      return NextResponse.json({ error: "Payment request not found in cluster." }, { status: 404 });
+      return NextResponse.json({ error: "Payment request node not found." }, { status: 404 });
     }
 
     const data = snap.data();
     if (data?.status !== "PENDING") {
-      return NextResponse.json({ error: "Request already processed." }, { status: 400 });
+      return NextResponse.json({ error: `Request already processed (Status: ${data?.status})` }, { status: 400 });
     }
 
     // 2. Fetch Gateway Credentials via Admin SDK
@@ -41,8 +44,9 @@ export async function POST(request: NextRequest) {
     const settingsSnap = await settingsRef.get();
     const config = settingsSnap.data();
 
-    if (!config || !config.applicationKey || !config.accessKey) {
-      return NextResponse.json({ error: "Gateway node uninitialized. Contact support." }, { status: 500 });
+    if (!settingsSnap.exists || !config || !config.applicationKey || !config.accessKey) {
+      console.error("[Payment] MeSomb Config missing at system/settings/payments/mesomb");
+      return NextResponse.json({ error: "Gateway node offline. Please initialize system via Admin Seed." }, { status: 503 });
     }
 
     // 3. Trigger MeSomb Collection Protocol
@@ -71,7 +75,10 @@ export async function POST(request: NextRequest) {
     console.log("[Payment] MeSomb Gateway Response:", result);
 
     if (response.status !== 200) {
-        return NextResponse.json({ error: result.detail || result.message || "Gateway rejected the request." }, { status: response.status });
+        return NextResponse.json({ 
+            error: result.detail || result.message || "Gateway rejected the handshake.",
+            gatewayStatus: response.status 
+        }, { status: response.status });
     }
 
     // 4. Transition Request to PROCESSING
@@ -86,7 +93,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
 
   } catch (error: any) {
-    console.error("[Payment] Initiation Node Failure:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("[Payment] Initiation Node Fatal Error:", error.message);
+    return NextResponse.json({ 
+        error: "Internal Processing Failure", 
+        detail: error.message,
+        hint: "Check Vercel logs for Admin SDK status."
+    }, { status: 500 });
   }
 }

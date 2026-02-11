@@ -18,35 +18,40 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     console.log("[Webhook] MeSomb Callback Received:", body);
     
+    // MeSomb uses 'reference' or 'nonce' based on version
     const reference = body.reference || body.nonce; 
     const success = body.status === 'SUCCESS';
     const amount = Number(body.amount);
 
     if (!reference) {
+        console.error("[Webhook] Received callback with no reference ID.");
         return NextResponse.json({ error: "Missing reference" }, { status: 400 });
     }
 
     // 1. Resolve Payment Request Node
+    // Our logic uses EATA_{requestId} as the reference
     const paymentRequestId = reference.startsWith('EATA_') ? reference.replace('EATA_', '') : reference;
     const paymentRef = db.collection('payment_requests').doc(paymentRequestId);
     const pSnap = await paymentRef.get();
 
     if (!pSnap.exists) {
-        console.warn(`[Webhook] Orphaned reference ignored: ${reference}`);
-        return NextResponse.json({ ok: true }); 
+        console.warn(`[Webhook] Orphaned reference ignored: ${reference}. Document not found in payment_requests.`);
+        return NextResponse.json({ ok: true, message: "Ignored" }); 
     }
 
     const paymentData = pSnap.data()!;
 
     // IDEMPOTENCY: Prevent double settlement
     if (paymentData.status === 'SUCCESS') {
-        return NextResponse.json({ ok: true });
+        console.log(`[Webhook] Already processed reference: ${reference}`);
+        return NextResponse.json({ ok: true, message: "Already processed" });
     }
 
     if (!success) {
+        console.log(`[Webhook] Payment FAILED for reference: ${reference}`);
         await paymentRef.update({ 
             status: 'FAILED', 
-            failureReason: body.message || 'Gateway rejected',
+            failureReason: body.message || 'Gateway reported failure.',
             updatedAt: FieldValue.serverTimestamp()
         });
         return NextResponse.json({ ok: true });
@@ -59,7 +64,10 @@ export async function POST(request: NextRequest) {
         const transactionRef = db.collection('transactions').doc();
         const subTxRef = db.collection('users').doc(paymentData.userId).collection('transactions').doc(transactionRef.id);
 
+        // Loyalty: Earn 1 Star for every 10₣ spent
         const pointsEarned = Math.floor(amount * 0.1);
+
+        console.log(`[Webhook] Crediting Wallet: ${paymentData.userId} | Amount: ${amount}`);
 
         // Update Wallet & User Summary Atomically
         tx.set(walletRef, { 
@@ -80,7 +88,7 @@ export async function POST(request: NextRequest) {
             amount: amount,
             type: 'credit',
             status: 'completed',
-            details: paymentData.details || 'Wallet Top-Up',
+            details: paymentData.details || 'Digital Wallet Top-Up',
             serviceType: 'Payment',
             method: 'momo',
             transactionDate: FieldValue.serverTimestamp(),
@@ -91,11 +99,13 @@ export async function POST(request: NextRequest) {
         tx.set(transactionRef, txRecord);
         tx.set(subTxRef, txRecord);
 
-        // Handle Automatic Mission Activation
+        // Handle Automatic Mission Activation if metadata exists
         if (paymentData.missionMetadata) {
             const { type, id } = paymentData.missionMetadata;
             const collectionName = type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders');
             const missionRef = db.collection(collectionName).doc(id);
+
+            console.log(`[Webhook] Activating Mission: ${type} #${id}`);
 
             tx.update(missionRef, { 
                 status: type === 'Ride' ? 'searching' : (type === 'Parcel' ? 'requested' : 'pending'),
@@ -111,22 +121,22 @@ export async function POST(request: NextRequest) {
         });
     });
 
-    // 3. Dispatch Push Confirmation
+    // 3. Dispatch Push Confirmation to User
     const userDoc = await db.collection('users').doc(paymentData.userId).get();
     const fcmToken = userDoc.data()?.fcmToken;
     if (fcmToken) {
         await sendNotification({
             fcmToken,
-            title: 'Settlement Confirmed! ✅',
-            body: `Your EataPay wallet has been credited with ₣${amount.toLocaleString()}.`,
+            title: 'Payment Successful! ✅',
+            body: `Your wallet has been credited with ₣${amount.toLocaleString()}.`,
             data: { type: 'payment_success' }
-        }).catch(console.error);
+        }).catch(err => console.error("[Webhook] Notification failed:", err.message));
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, status: "Settled" });
 
   } catch (error: any) {
-    console.error("[Webhook] Vercel Settlement Failure:", error.message);
+    console.error("[Webhook] Fatal Failure:", error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

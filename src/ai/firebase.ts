@@ -16,9 +16,17 @@ function initializeAdmin(): admin.app.App {
   const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
   
-  // CRITICAL: Handle Vercel/Render newline escaping automatically.
-  // This allows the user to copy-paste the private key directly from the JSON.
-  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
+  /**
+   * CRITICAL: Handle Vercel/Render newline escaping automatically.
+   * Vercel often escapes newlines as literal '\n' strings. 
+   * We also strip surrounding quotes in case of accidental pasting.
+   */
+  let privateKey = process.env.FIREBASE_PRIVATE_KEY;
+  if (privateKey) {
+    privateKey = privateKey.replace(/\\n/g, '\n').replace(/^"(.*)"$/, '$1');
+  }
+
+  console.log(`[Admin SDK] Credentials Check: Project=${!!projectId}, Email=${!!clientEmail}, Key=${!!privateKey}`);
 
   if (projectId && clientEmail && privateKey) {
     try {
@@ -31,8 +39,8 @@ function initializeAdmin(): admin.app.App {
         }),
         databaseURL: `https://${projectId}-default-rtdb.firebaseio.com`
       });
-    } catch (err) {
-      console.error("[Admin SDK] Individual Env Init Failed. Checking fallback...", err);
+    } catch (err: any) {
+      console.error("[Admin SDK] Initialization Error:", err.message);
     }
   }
 
