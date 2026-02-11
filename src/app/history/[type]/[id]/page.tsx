@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -41,6 +42,12 @@ export default function MissionDetailPage() {
         const fetchData = async () => {
             setIsLoading(true);
             try {
+                // Support Protocol: Bypasses Invoice System and redirects to Chat Node
+                if (type === 'support') {
+                    router.replace(`/profile/support/${id}`);
+                    return;
+                }
+
                 let data: any = null;
                 let normalizedType: InvoiceData['type'] = 'Ride';
 
@@ -57,12 +64,10 @@ export default function MissionDetailPage() {
                     if (busSnap.exists()) {
                         data = { id: busSnap.id, ...busSnap.data() };
                         
-                        // User Request: Fetch associated trip to update state if completed or cancelled
                         if (data.tripId) {
                             const tripSnap = await getDoc(doc(firestore, 'trips', data.tripId));
                             if (tripSnap.exists()) {
                                 const tripData = tripSnap.data();
-                                // Override ticket status if trip is terminal
                                 if (tripData.status === 'completed' || tripData.status === 'cancelled') {
                                     data.status = tripData.status;
                                 }
@@ -80,10 +85,6 @@ export default function MissionDetailPage() {
                     const txSnap = await getDocs(q);
                     if (!txSnap.empty) data = txSnap.docs[0].data();
                     normalizedType = 'Transaction';
-                } else if (type === 'support') {
-                    const ticketSnap = await getDoc(doc(firestore, 'support_tickets', id));
-                    if (ticketSnap.exists()) data = ticketSnap.data();
-                    normalizedType = 'Support';
                 }
 
                 if (!data) throw new Error("Mission record not found in ecosystem.");

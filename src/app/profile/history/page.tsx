@@ -169,7 +169,12 @@ export default function UnifiedHistoryPage() {
   );
 
   const handleNavigateToDetail = (type: string, id: string) => {
-      router.push(`/history/${type}/${id}`);
+      // Support Protocol: Bypasses global history detail and goes directly to Chat Hub
+      if (type === 'support') {
+          router.push(`/profile/support/${id}`);
+      } else {
+          router.push(`/history/${type}/${id}`);
+      }
   };
 
   return (
