@@ -77,8 +77,8 @@ service cloud.firestore {
        👤 2. USER IDENTITY & MISSIONS
     ===================================================== */
 
+    // Explicitly handle admins collection to prevent recursion in isAdmin()
     match /admins/{adminId} {
-      // Explicitly allow users to check their own admin doc to prevent recursion
       allow get: if isSignedIn() && (request.auth.uid == adminId || isSuperAdmin());
       allow list: if isAdmin();
       allow write: if isAdmin();
@@ -86,6 +86,7 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
       // Protect sensitive role and agency assignment fields
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'managedAgencyId']));
@@ -100,9 +101,8 @@ service cloud.firestore {
     
     match /support_tickets/{ticketId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      // Explicitly allow listing for owners or admins
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Users can get/list their own tickets, admins can see all
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       
       match /replies/{replyId} {
@@ -113,14 +113,16 @@ service cloud.firestore {
 
     match /rides/{rideId} {
       allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn();
+      // Enforce query filtering for users, open for admins
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid || isAdmin());
     }
 
     match /parcels/{parcelId} {
       allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn();
+      // Enforce query filtering for users, open for admins
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
     }
@@ -128,13 +130,13 @@ service cloud.firestore {
     match /bus/{bookingId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAgencyStaff(resource.data.agencyId) || isAdmin());
-      allow list: if isSignedIn();
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAgencyStaff(resource.data.agencyId) || isAdmin());
     }
 
     match /food_orders/{orderId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow read, update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn();
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
     }
 
     match /chats/{chatId} {
@@ -177,6 +179,8 @@ service cloud.firestore {
     }
     
     match /vendors/{vendorId} {
+       allow read: if true;
+       allow list: if isAdmin();
        allow create, update: if (isSignedIn() && (request.resource.data.ownerId == uid() || vendorId == uid())) || isAdmin();
        match /{subcollection}/{docId=**} {
          allow read, write: if isOwner(vendorId) || isAdmin();
@@ -198,6 +202,7 @@ service cloud.firestore {
 
     match /wallets/{walletId} {
       allow read: if isOwner(walletId) || isAdmin();
+      allow list: if isAdmin();
       // FINANCIAL LOCKDOWN: All balance writes must happen via Railway Admin SDK
       allow write: if isAdmin();
     }
