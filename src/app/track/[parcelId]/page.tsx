@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useFirestore } from '@/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -23,7 +23,9 @@ import {
     Search,
     Zap,
     Maximize,
-    Box
+    Box,
+    Activity,
+    ArrowRight
 } from 'lucide-react';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';
@@ -90,7 +92,7 @@ function TrackingMap({ parcel, agent }: { parcel: Parcel, agent: Agent | null })
 
     useEffect(() => {
         if (mapRef.current && agent?.currentLocation && parcel.dropoffCoords) {
-            const bounds = new google.maps.LatLngBounds();
+            const bounds = new window.google.maps.LatLngBounds();
             bounds.extend({ lat: agent.currentLocation.latitude, lng: agent.currentLocation.longitude });
             bounds.extend(parcel.dropoffCoords);
             mapRef.current.fitBounds(bounds, 100);
@@ -131,27 +133,45 @@ export default function PublicTrackingPage() {
   useEffect(() => {
     if (!firestore || !parcelId) return;
     const unsubParcel = onSnapshot(doc(firestore, 'parcels', parcelId), (snap) => {
-        if (doc(firestore, 'parcels', parcelId)) {
-            if (snap.exists()) {
-                const data = { id: snap.id, ...snap.data() } as Parcel;
-                setParcel(data);
-                if (data.agentId) {
-                    onSnapshot(doc(firestore, 'agents', data.agentId), (aSnap) => {
-                        if (aSnap.exists()) setAgent({ id: aSnap.id, ...aSnap.data() } as Agent);
-                        setIsLoading(false);
-                    });
-                } else setIsLoading(false);
+        if (snap.exists()) {
+            const data = { id: snap.id, ...snap.data() } as Parcel;
+            setParcel(data);
+            if (data.agentId) {
+                onSnapshot(doc(firestore, 'agents', data.agentId), (aSnap) => {
+                    if (aSnap.exists()) setAgent({ id: aSnap.id, ...aSnap.data() } as Agent);
+                    setIsLoading(false);
+                });
             } else {
                 setIsLoading(false);
-                toast({ variant: 'destructive', title: 'Mission Record Severed' });
             }
+        } else {
+            setIsLoading(false);
+            toast({ variant: 'destructive', title: 'Mission Record Missing' });
         }
     });
     return () => unsubParcel();
   }, [firestore, parcelId]);
+
+  const handleShare = async () => {
+    const shareUrl = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: 'Track Eatalyft Delivery',
+          text: `Mission: #${parcel?.trackingId}`,
+          url: shareUrl,
+        });
+      } else {
+        await navigator.clipboard.writeText(shareUrl);
+        toast({ title: 'Link Copied' });
+      }
+    } catch (e) {
+       toast({ title: 'Link Copied' });
+    }
+  };
   
   if (isLoading || !isLoaded) return <LoadingSpinner />;
-  if (!parcel) return <div className="flex h-screen flex-col items-center justify-center p-8 bg-background-dark text-white text-center uppercase font-black opacity-20">Record Node Missing</div>;
+  if (!parcel) return <div className="flex h-screen flex-col items-center justify-center p-8 text-center uppercase font-black opacity-20">Node Missing</div>;
 
   const timeline = [
     { status: 'requested', label: 'Manifest Created', icon: CheckCircle2 },
@@ -163,151 +183,153 @@ export default function PublicTrackingPage() {
   const currentIdx = ['requested', 'pickup', 'in_transit', 'delivered'].findIndex(s => s === parcel.status);
 
   return (
-    <div className="bg-background-dark font-display text-white overflow-x-hidden min-h-screen flex flex-col relative max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-1000 antialiased selection:bg-primary">
-        <header className="fixed top-0 left-0 right-0 z-50 bg-background-dark/90 backdrop-blur-md border-b border-white/5">
-            <div className="flex items-center px-6 py-4 justify-between">
-                <Button variant="ghost" size="icon" className="rounded-full size-11 bg-white/5" onClick={() => router.back()}>
-                    <ArrowLeft size={20} />
-                </Button>
-                <div className="flex flex-col items-center">
-                    <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Protocol Tracking</span>
-                    <h2 className="text-sm font-black uppercase tracking-widest mt-0.5">#{parcel.trackingId}</h2>
-                </div>
-                <Button variant="ghost" size="icon" className="rounded-full size-11 bg-white/5">
-                    <Share size={18} />
-                </Button>
-            </div>
-        </header>
-
-        <div className="relative w-full h-[45vh] mt-0 overflow-hidden">
+    <div className="relative h-svh w-full overflow-hidden bg-background text-foreground font-display transition-colors duration-700 antialiased selection:bg-primary selection:text-white">
+        <div className="absolute inset-0 z-0">
             <TrackingMap parcel={parcel} agent={agent} />
-            <div className="absolute bottom-0 left-0 w-full h-32 bg-gradient-to-t from-background-dark via-background-dark/40 to-transparent z-10"></div>
+            <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background pointer-events-none"></div>
         </div>
 
-        <main className="relative z-20 -mt-20 px-6 pb-32 space-y-8 overflow-y-auto no-scrollbar">
-            <div className="bg-card rounded-[2.5rem] p-1 border border-white/5 shadow-2xl backdrop-blur-xl">
-                <div className="p-6 rounded-[2.2rem] bg-gradient-to-br from-[#2a1313] to-[#1a0c0c]">
-                    <div className="flex items-end justify-between mb-8">
-                        <div>
-                            <div className="flex items-center gap-2 mb-2">
-                                <span className="relative flex h-2.5 w-2.5">
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
-                                </span>
-                                <p className="text-primary font-black text-[10px] uppercase tracking-[0.3em]">{parcel.status.replace('_', ' ')}</p>
-                            </div>
-                            <h2 className="text-4xl font-black tracking-tighter">12 mins</h2>
-                            <p className="text-[9px] font-bold text-white/40 uppercase tracking-widest mt-1">Estimating distance to node</p>
-                        </div>
-                        <div className="text-right">
-                            <p className="text-white font-black text-xl leading-none">11:42 AM</p>
-                            <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest mt-1.5">Est. Arrival</p>
-                        </div>
-                    </div>
-                    
-                    <div className="h-px w-full bg-white/5 mb-8"></div>
-                    
-                    <div className="flex items-center justify-between gap-4">
-                        {agent ? (
-                            <>
-                                <div className="flex items-center gap-4 min-w-0">
-                                     <div className="relative shrink-0">
-                                        <Avatar className="size-16 border-2 border-primary p-0.5 shadow-xl">
-                                            <AvatarImage src={agent.photoUrl} className="object-cover" />
-                                            <AvatarFallback className="font-black bg-secondary text-primary uppercase text-lg">{agent.firstName[0]}</AvatarFallback>
-                                        </Avatar>
-                                        {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 size-6 border-4 border-background-dark shadow-lg" />}
+        <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-6 flex items-center justify-between pointer-events-none">
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm" onClick={() => router.back()}>
+                <ArrowLeft size={20} />
+            </Button>
+            <div className="flex flex-col items-center">
+                <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Mission Protocol</span>
+                <h2 className="text-sm font-black uppercase tracking-widest mt-0.5">#{parcel.trackingId}</h2>
+            </div>
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm" onClick={handleShare}>
+                <Share size={18} />
+            </Button>
+        </header>
+
+        <div className="absolute inset-0 z-10 flex flex-col md:flex-row pointer-events-none">
+            <div className={cn(
+                "pointer-events-auto w-full md:w-[400px] h-fit md:h-full mt-auto md:mt-0 transition-all duration-700 bg-background/95 md:bg-background/80 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col",
+                "animate-in slide-in-from-bottom-full md:slide-in-from-left-full"
+            )}>
+                <div className="md:hidden w-12 h-1.5 bg-muted rounded-full mx-auto mt-4 mb-2"></div>
+
+                <div className="flex-1 overflow-y-auto no-scrollbar pt-4 md:pt-24 px-6 space-y-10">
+                    <section className="bg-card/50 rounded-[2.5rem] p-1 border border-border/50 shadow-inner">
+                        <div className="p-6 rounded-[2.2rem] bg-secondary/30">
+                            <div className="flex items-end justify-between mb-8">
+                                <div>
+                                    <div className="flex items-center gap-2 mb-2">
+                                        <span className="relative flex h-2 w-2">
+                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                                            <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                                        </span>
+                                        <p className="text-primary font-black text-[9px] uppercase tracking-[0.2em]">{parcel.status.replace('_', ' ')}</p>
                                     </div>
-                                    <div className="flex flex-col min-w-0">
-                                        <p className="text-white font-black text-base uppercase tracking-tighter truncate leading-none">{agent.firstName} {agent.lastName[0]}.</p>
-                                        <div className="flex items-center gap-2 text-white/40 mt-2">
-                                            <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[10px] font-black border border-amber-500/20">
-                                                <Star className="size-3 fill-current" />
-                                                <span>{agent.rating}</span>
+                                    <h2 className="text-4xl font-black tracking-tighter text-foreground">12 mins</h2>
+                                    <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Estimating distance to node</p>
+                                </div>
+                                <div className="text-right">
+                                    <p className="text-foreground font-black text-xl leading-none">11:42 AM</p>
+                                    <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-widest mt-1.5">Est. Arrival</p>
+                                </div>
+                            </div>
+                            
+                            <div className="h-px w-full bg-border/50 mb-8"></div>
+                            
+                            <div className="flex items-center justify-between gap-4">
+                                {agent ? (
+                                    <>
+                                        <div className="flex items-center gap-4 min-w-0">
+                                             <div className="relative shrink-0">
+                                                <Avatar className="size-14 border-2 border-primary/20 p-0.5 shadow-xl">
+                                                    <AvatarImage src={agent.photoUrl} className="object-cover" />
+                                                    <AvatarFallback className="font-black bg-secondary text-primary uppercase text-lg">{agent.firstName[0]}</AvatarFallback>
+                                                </Avatar>
+                                                {agent.isVerified && <div className="absolute -bottom-1 -right-1 bg-primary text-white rounded-full size-5 flex items-center justify-center border-2 border-background shadow-lg"><ShieldCheck size={12}/></div>}
                                             </div>
-                                            <span className="text-[9px] font-black uppercase tracking-widest opacity-60">Elite Pilot</span>
+                                            <div className="flex flex-col min-w-0">
+                                                <p className="text-foreground font-black text-base uppercase tracking-tighter truncate leading-none">{agent.firstName} {agent.lastName[0]}.</p>
+                                                <div className="flex items-center gap-2 text-muted-foreground mt-2">
+                                                    <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[10px] font-black border border-amber-500/20">
+                                                        <Star className="size-3 fill-current" />
+                                                        <span>{agent.rating}</span>
+                                                    </div>
+                                                    <span className="text-[9px] font-black uppercase tracking-widest opacity-60">Elite Pilot</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <Button size="icon" variant="outline" className="size-12 rounded-2xl bg-background border-border/50 hover:bg-primary hover:text-white transition-all"><MessageSquare size={20}/></Button>
+                                            <Button size="icon" className="size-12 rounded-2xl shadow-xl shadow-primary/30"><Phone size={20}/></Button>
+                                        </div>
+                                    </>
+                                ) : (
+                                   <div className="flex items-center gap-4 animate-pulse opacity-40 py-2">
+                                       <div className="size-14 rounded-2xl bg-secondary"></div>
+                                       <div className="space-y-2">
+                                           <div className="h-4 w-32 bg-secondary rounded"></div>
+                                           <div className="h-2 w-20 bg-secondary rounded"></div>
+                                       </div>
+                                   </div>
+                                )}
+                            </div>
+                        </div>
+                    </section>
+
+                    <section className="space-y-6">
+                        <div className="flex items-center justify-between px-1">
+                            <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground">Mission Timeline</h3>
+                            <Activity size={14} className="text-primary animate-pulse" />
+                        </div>
+                        
+                        <div className="bg-card rounded-[2.5rem] p-8 border border-border/50 shadow-sm space-y-10 relative overflow-hidden">
+                            {timeline.map((step, index) => {
+                                const isActive = index <= currentIdx;
+                                const StepIcon = step.icon;
+                                return (
+                                    <div key={step.status} className={cn("flex gap-6 relative transition-all duration-700", !isActive && "opacity-20 grayscale-[0.5]")}>
+                                        {index < timeline.length - 1 && (
+                                            <div className={cn("absolute left-[1.25rem] top-10 bottom-[-20px] w-px border-l-2 border-dashed z-0 transition-colors duration-1000", isActive ? "border-primary" : "border-border/50")}></div>
+                                        )}
+                                        <div className={cn("relative z-10 size-10 rounded-2xl flex items-center justify-center shrink-0 border-2 transition-all duration-700", isActive ? "bg-primary/10 border-primary text-primary shadow-xl shadow-primary/20 scale-110" : "bg-secondary border-border/50 text-muted-foreground")}>
+                                            <StepIcon size={20} />
+                                        </div>
+                                        <div className="flex flex-1 min-w-0 pt-1">
+                                            <div className="space-y-1">
+                                                <p className={cn("text-base font-black uppercase tracking-tight leading-none", isActive ? "text-foreground" : "text-muted-foreground")}>{step.label}</p>
+                                                <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground opacity-60">{isActive ? 'Synchronized with Hub' : 'System Pending'}</p>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <Button size="icon" variant="outline" className="size-12 rounded-2xl bg-white/5 border-white/10 hover:bg-primary transition-all"><MessageSquare size={20}/></Button>
-                                    <Button size="icon" className="size-12 rounded-2xl shadow-xl shadow-primary/30"><Phone size={20}/></Button>
-                                </div>
-                            </>
-                        ) : (
-                           <div className="flex items-center gap-4 animate-pulse opacity-40 py-2">
-                               <div className="size-14 rounded-2xl bg-secondary"></div>
-                               <div className="space-y-2">
-                                   <div className="h-4 w-32 bg-secondary rounded"></div>
-                                   <div className="h-2 w-20 bg-secondary rounded"></div>
-                               </div>
-                           </div>
-                        )}
+                                )
+                            })}
+                        </div>
+                    </section>
+
+                    <section className="bg-card rounded-[2rem] p-6 border border-border/50 shadow-sm flex items-center gap-6 group hover:border-primary/30 transition-all cursor-pointer overflow-hidden relative active:scale-[0.98]">
+                        <div className="size-16 rounded-[1.5rem] bg-secondary flex items-center justify-center shrink-0 border border-border/50 group-hover:bg-primary group-hover:text-white transition-all duration-700 shadow-inner">
+                            <Box size={32} strokeWidth={1.5} className="group-hover:scale-110 transition-transform duration-700" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                            <h4 className="font-black text-lg uppercase tracking-tighter truncate leading-none text-foreground">{parcel.itemName || 'Standard Asset'}</h4>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-2">Weight: {parcel.packageWeight || 'N/A'} KG • Integrity Verified</p>
+                        </div>
+                        <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                    </section>
+
+                    <div className="pt-4 flex flex-col items-center gap-4 text-center opacity-40">
+                        <p className="text-[10px] font-black uppercase tracking-[0.4em] leading-relaxed">
+                            Horizon Cluster Node: AM-04-LOG
+                        </p>
                     </div>
                 </div>
-            </div>
-            
-            <section className="space-y-6">
-                <div className="flex items-center justify-between px-1">
-                    <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground">Mission Timeline</h3>
-                    <ShieldCheck size={16} className="text-primary" />
-                </div>
-                
-                <div className="bg-card rounded-[2.5rem] p-8 border border-white/5 shadow-2xl space-y-10 relative overflow-hidden">
-                    {timeline.map((step, index) => {
-                        const isActive = index <= currentIdx;
-                        const StepIcon = step.icon;
-                        return (
-                            <div key={step.status} className={cn("flex gap-6 relative transition-all duration-700", !isActive && "opacity-20 grayscale-[0.5]")}>
-                                {index < timeline.length - 1 && (
-                                    <div className={cn("absolute left-[1.25rem] top-10 bottom-[-20px] w-px border-l-2 border-dashed z-0 transition-colors duration-1000", isActive ? "border-primary" : "border-white/10")}></div>
-                                )}
-                                <div className={cn("relative z-10 size-10 rounded-2xl flex items-center justify-center shrink-0 border-2 transition-all duration-700", isActive ? "bg-primary/10 border-primary text-primary shadow-xl shadow-primary/20 scale-110" : "bg-secondary border-white/10 text-muted-foreground")}>
-                                    <StepIcon size={20} />
-                                </div>
-                                <div className="flex flex-1 min-w-0 pt-1">
-                                    <div className="space-y-1">
-                                        <p className={cn("text-base font-black uppercase tracking-tight leading-none", isActive ? "text-white" : "text-muted-foreground")}>{step.label}</p>
-                                        <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground opacity-60">{isActive ? 'Synchronized with Hub' : 'System Pending'}</p>
-                                    </div>
-                                </div>
-                            </div>
-                        )
-                    })}
-                </div>
-            </section>
 
-            <section className="bg-card rounded-[2rem] p-6 border border-white/5 shadow-sm flex items-center gap-6 group hover:border-primary/30 transition-all cursor-pointer overflow-hidden relative active:scale-[0.98]">
-                <div className="size-16 rounded-[1.5rem] bg-secondary flex items-center justify-center shrink-0 border border-white/5 group-hover:bg-primary group-hover:text-white transition-all duration-700 shadow-inner">
-                    <Box size={32} strokeWidth={1.5} className="group-hover:scale-110 transition-transform duration-700" />
-                </div>
-                <div className="flex-1 min-w-0">
-                    <h4 className="font-black text-lg uppercase tracking-tighter truncate leading-none text-white">{parcel.itemName || 'Standard Asset'}</h4>
-                    <p className="text-[10px] font-bold text-white/40 uppercase tracking-widest mt-2">Weight: {parcel.packageWeight || 'N/A'} KG • Integrity Verified</p>
-                </div>
-                <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-            </section>
-
-            <div className="pt-4 flex flex-col items-center gap-4 text-center opacity-40">
-                <p className="text-[10px] font-black uppercase tracking-[0.4em] leading-relaxed">
-                    Eatalyft Horizon Cluster Node: AM-04-LOG
-                </p>
-                <div className="flex items-center gap-6 grayscale">
-                    <ShieldCheck size={16} />
-                    <Activity size={16} />
-                    <Zap size={16} />
+                <div className="p-6 md:p-8 bg-background/95 border-t border-border/50 shrink-0 shadow-[0_-10px_40px_rgba(0,0,0,0.1)]">
+                    <Button className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl text-xs uppercase tracking-[0.3em] shadow-2xl shadow-primary/30 flex items-center justify-center gap-3 active:scale-[0.98] transition-all group" asChild>
+                        <Link href="/signup">
+                            <span>Join the Network</span>
+                            <ArrowRight className="size-5 group-hover:translate-x-1 transition-transform" />
+                        </Link>
+                    </Button>
                 </div>
             </div>
-        </main>
-        
-        <footer className="fixed bottom-0 left-0 right-0 w-full max-w-md mx-auto bg-background-dark/90 backdrop-blur-xl border-t border-white/5 p-6 z-50 shadow-[0_-20px_50px_rgba(0,0,0,0.5)]">
-            <Button className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl text-xs uppercase tracking-[0.3em] shadow-2xl shadow-primary/30 flex items-center justify-center gap-3 active:scale-[0.98] transition-all group" asChild>
-                <Link href="/signup">
-                    <span>Initialize Your Account</span>
-                    <ArrowRight className="size-5 group-hover:translate-x-1 transition-transform" />
-                </Link>
-            </Button>
-        </footer>
+        </div>
     </div>
   );
 }
