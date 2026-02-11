@@ -77,6 +77,13 @@ service cloud.firestore {
        👤 2. USER IDENTITY & MISSIONS
     ===================================================== */
 
+    match /admins/{adminId} {
+      // Explicitly allow users to check their own admin doc to prevent recursion
+      allow get: if isSignedIn() && (request.auth.uid == adminId || isSuperAdmin());
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
@@ -94,26 +101,28 @@ service cloud.firestore {
     match /support_tickets/{ticketId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn(); 
+      // Explicitly allow listing for owners or admins
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       
       match /replies/{replyId} {
+        // Inherit permissions from parent ticket owner or admin
         allow read, create: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin());
       }
     }
 
     match /rides/{rideId} {
-      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.driverId) || isAdmin());
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid || isAdmin());
       allow list: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.driverId) || isAdmin());
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid || isAdmin());
     }
 
     match /parcels/{parcelId} {
-      allow get: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.agentId) || isAdmin());
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
       allow list: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && (isOwner(resource.data.userId) || isOwner(resource.data.agentId) || isAdmin());
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
     }
 
     match /bus/{bookingId} {
@@ -147,6 +156,7 @@ service cloud.firestore {
     }
 
     match /trips/{tripId} {
+      allow read: if true;
       allow create: if isSignedIn() && (isAgencyStaff(request.resource.data.agencyId) || isAdmin());
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
@@ -174,6 +184,7 @@ service cloud.firestore {
     }
 
     match /menu/{itemId} {
+      allow read: if true;
       allow write: if isSignedIn() && (
         (request.method == 'create' && request.resource.data.vendorId == uid()) ||
         (resource.data.vendorId == uid()) ||

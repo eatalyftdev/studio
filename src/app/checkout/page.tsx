@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -129,12 +128,20 @@ function CheckoutFlow() {
               });
 
               if (result.success) {
-                  if (serviceType === 'Ride') assignRideToNearestDriver({ rideId: missionId }).catch(console.error);
-                  if (serviceType === 'Parcel') autoAssignParcel({ parcelId: missionId }).catch(console.error);
-                  if (serviceType === 'Food') clearCart();
+                  if (serviceType === 'Ride') {
+                      assignRideToNearestDriver({ rideId: missionId }).catch(console.error);
+                      router.push(`/ride/${missionId}`);
+                  } else if (serviceType === 'Parcel') {
+                      autoAssignParcel({ parcelId: missionId }).catch(console.error);
+                      router.push(`/parcel/${missionId}`);
+                  } else if (serviceType === 'Food') {
+                      clearCart();
+                      router.push('/dashboard');
+                  } else if (serviceType === 'Bus') {
+                      router.push(`/bus/success/${missionId}`);
+                  }
 
                   toast({ title: "Settlement Confirmed" });
-                  router.push('/dashboard');
               } else {
                   throw new Error(result.error);
               }
@@ -178,7 +185,11 @@ function CheckoutFlow() {
                       toast({ title: "Ecosystem Sync Complete", description: "Payment verified and mission activated." });
                       if (serviceType === 'Food') clearCart();
                       unsub();
-                      router.push('/dashboard');
+                      
+                      if (serviceType === 'Ride') router.push(`/ride/${missionId}`);
+                      else if (serviceType === 'Parcel') router.push(`/parcel/${missionId}`);
+                      else if (serviceType === 'Bus') router.push(`/bus/success/${missionId}`);
+                      else router.push('/dashboard');
                   } else if (state?.status === 'FAILED') {
                       toast({ variant: 'destructive', title: "Settlement Failed", description: state.failureReason || "Gateway rejected the USSD prompt." });
                       setPaymentStatus('idle');
