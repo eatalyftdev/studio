@@ -1,22 +1,15 @@
-'use server';
-/**
- * @fileOverview Premium Support Chat Node.
- * Synchronizes user inquiries with the administrative terminal via 
- * real-time replies collection.
- */
-
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc, collection, query, orderBy, serverTimestamp, getDoc } from 'firebase/firestore';
+import { doc, collection, query, orderBy, serverTimestamp } from 'firebase/firestore';
 import { addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ArrowLeft, Send, CheckCircle2, Clock, AlertCircle, ShieldCheck, MessageSquare, Phone } from 'lucide-react';
+import { ArrowLeft, Send, CheckCircle2, Clock, ShieldCheck, Phone } from 'lucide-react';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -70,6 +63,7 @@ export default function TicketConversationPage() {
     useEffect(() => {
         if (!areRepliesLoading && replies && replies.length > 0) {
             const lastReply = replies[replies.length - 1];
+            // Play notification sound for incoming administrative replies
             if (lastReply.senderRole === 'admin' && lastReply.id !== '_init') {
                 playNotificationSound();
             }
@@ -78,13 +72,14 @@ export default function TicketConversationPage() {
     }, [replies, areRepliesLoading]);
 
     const handleSendReply = async () => {
-        if (!replyText.trim() || !user || !ticketRef) return;
+        if (!replyText.trim() || !user || !ticketRef || !firestore) return;
+        
         const msg = replyText.trim();
         setIsSubmitting(true);
         setReplyText('');
 
         try {
-            const repliesCol = collection(firestore!, 'support_tickets', ticketId, 'replies');
+            const repliesCol = collection(firestore, 'support_tickets', ticketId, 'replies');
             await addDocumentNonBlocking(repliesCol, {
                 senderId: user.uid,
                 senderRole: 'user',
@@ -92,6 +87,7 @@ export default function TicketConversationPage() {
                 createdAt: serverTimestamp(),
             });
 
+            // Re-open ticket if it was resolved
             if (ticket?.status === 'resolved' || ticket?.status === 'closed') {
                 setDocumentNonBlocking(ticketRef, { status: 'in_progress', updatedAt: serverTimestamp() }, { merge: true });
             }
@@ -107,16 +103,16 @@ export default function TicketConversationPage() {
     if (!ticket) return <div className="flex h-screen items-center justify-center p-8 uppercase font-black opacity-20">Inquiry Terminated</div>;
 
     return (
-        <div className="flex flex-col h-screen w-full max-w-md mx-auto bg-background-dark text-white animate-in fade-in duration-700 overflow-hidden">
+        <div className="flex flex-col h-screen w-full max-w-md mx-auto bg-background-dark text-white animate-in fade-in duration-700 overflow-hidden shadow-2xl">
             <header className="sticky top-0 z-50 bg-background-dark/90 backdrop-blur-xl border-b border-white/5 px-6 py-4 flex items-center justify-between">
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-white/5" onClick={() => router.back()}>
+                <Button variant="ghost" size="icon" className="rounded-full size-11 bg-white/5" onClick={() => router.back()}>
                     <ArrowLeft size={20} />
                 </Button>
                 <div className="flex flex-col items-center">
                     <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Support Node</span>
                     <h1 className="text-sm font-black uppercase tracking-tighter">#{ticket.id.substring(0,8).toUpperCase()}</h1>
                 </div>
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-white/5">
+                <Button variant="ghost" size="icon" className="rounded-full size-11 bg-white/5">
                     <Phone size={18} className="text-primary" />
                 </Button>
             </header>
@@ -130,12 +126,14 @@ export default function TicketConversationPage() {
                         <p className="text-xs font-medium text-[#cb9090] leading-relaxed opacity-80">{ticket.message}</p>
                         <div className="mt-4 flex items-center justify-between">
                             <span className="text-[8px] font-black uppercase tracking-[0.3em] opacity-40">Mission Initialized</span>
-                            <Badge variant="outline" className="text-[8px] h-4 font-black uppercase border-primary/20 text-primary">{format(ticket.createdAt?.toDate() || new Date(), 'MMM d, p')}</Badge>
+                            <Badge variant="outline" className="text-[8px] h-4 font-black uppercase border-primary/20 text-primary">
+                                {ticket.createdAt ? format(ticket.createdAt.toDate(), 'MMM d, p') : 'Syncing...'}
+                            </Badge>
                         </div>
                     </div>
                 </div>
 
-                <div className="space-y-6">
+                <div className="space-y-6 pb-4">
                     {replies?.filter(r => r.id !== '_init').map((reply) => {
                         const isAdmin = reply.senderRole === 'admin';
                         return (
@@ -165,7 +163,7 @@ export default function TicketConversationPage() {
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
                         placeholder="Transmit intelligence..." 
-                        className="min-h-[80px] rounded-2xl bg-white/5 border-none p-4 text-sm font-medium focus:ring-1 focus:ring-primary/30 resize-none pr-14 shadow-inner"
+                        className="min-h-[80px] rounded-2xl bg-white/5 border-none p-4 text-sm font-medium focus:ring-1 focus:ring-primary/30 resize-none pr-14 shadow-inner text-white placeholder:text-white/20"
                         onKeyDown={(e) => {
                             if (e.key === 'Enter' && !e.shiftKey) {
                                 e.preventDefault();
