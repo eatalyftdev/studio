@@ -131,7 +131,7 @@ export default function DashboardPage() {
   if (!user) return null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background font-display pb-32 max-w-md mx-auto w-full shadow-2xl border-x border-border/50 animate-in fade-in duration-700">
+    <div className="flex min-h-dvh flex-col bg-background text-foreground font-display pb-32 max-w-md mx-auto w-full shadow-2xl border-x border-border/50 animate-in fade-in duration-700 transition-colors">
         <DashboardHeader user={user} />
         
         <main className="flex flex-col gap-8 px-6 pt-4 flex-1">

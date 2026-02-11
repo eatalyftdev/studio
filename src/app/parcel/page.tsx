@@ -17,6 +17,7 @@ import { doc } from 'firebase/firestore';
 import { validatePromoCode } from '@/lib/promo-engine';
 import BottomNav from '@/components/bottom-nav';
 import { useBooking } from '@/hooks/use-booking';
+import { Badge } from '@/components/ui/badge';
 
 const packageSizes = [
     { id: 'small', label: 'Small', description: 'Documents', icon: Mail },
@@ -35,17 +36,20 @@ const mapContainerStyle = {
   width: '100%',
   height: '100%',
 };
+const darkMapStyle = [
+  { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
+  { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#212a37" }] },
+];
+
 const mapOptions = {
     disableDefaultUI: true,
     zoomControl: false,
-    styles: [
-        { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
-        { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
-        { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
-        { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
-        { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#212a37" }] },
-    ],
+    styles: darkMapStyle,
 };
+
 type MarkerPosition = { lat: number; lng: number } | null;
 
 type ParcelConfig = {
@@ -161,7 +165,6 @@ function ParcelPageContent() {
   const basePrice = useMemo(() => {
     if (distanceInKm <= 0 || !config) return 0;
     
-    // Find the matching weight tier from Admin config
     const tier = config.weightTiers.find(t => weight >= t.minWeight && weight <= t.maxWeight) || config.weightTiers[0];
     if (!tier) return 0;
 
@@ -170,7 +173,6 @@ function ParcelPageContent() {
         fare += (distanceInKm - tier.baseKm) * (config.perKmCost || 500);
     }
 
-    // Apply speed multiplier
     const speed = deliverySpeeds.find(s => s.id === selectedSpeed);
     if (speed) {
         fare *= speed.priceMultiplier;
@@ -227,14 +229,14 @@ function ParcelPageContent() {
   if (isUserLoading || isConfigLoading || !user) return <LoadingSpinner />;
 
   return (
-     <div className="flex min-h-screen flex-col bg-background font-display max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-700">
+     <div className="flex min-h-screen flex-col bg-background text-foreground font-display max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-700 transition-colors">
       <header className="sticky top-0 z-50 flex items-center justify-between p-4 bg-background/90 backdrop-blur-md border-b border-border/50">
         <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.back()}>
-          <ArrowLeft className="size-5" />
+          <ArrowLeft size={20} />
         </Button>
         <h1 className="text-base font-black uppercase tracking-[0.2em]">Logistics Hub</h1>
         <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50 relative" onClick={() => router.push('/parcel/history')}>
-          <History className="size-5" />
+          <History size={20} />
         </Button>
       </header>
 
@@ -260,7 +262,7 @@ function ParcelPageContent() {
                         </div>
                     </div>
                     <div className="flex items-center gap-4 relative z-10">
-                        <div className="size-8 rounded-xl bg-secondary flex items-center justify-center shrink-0 text-foreground border border-border/50 shadow-sm"><MapPin className="size-4" /></div>
+                        <div className="size-8 rounded-xl bg-background flex items-center justify-center shrink-0 text-foreground border border-border/50 shadow-sm"><MapPin className="size-4" /></div>
                         <div className="flex-1 min-w-0">
                             <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground mb-1">Destination Node</Label>
                             <Autocomplete onLoad={setDropoffAutocomplete} onPlaceChanged={handleDropoffPlaceChanged} fields={['formatted_address', 'geometry']}>
@@ -302,7 +304,7 @@ function ParcelPageContent() {
             <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
                 {deliverySpeeds.map(speed => (
                      <div key={speed.id} onClick={() => speed.enabled && setSelectedSpeed(speed.id)} className={cn("min-w-[160px] p-5 rounded-[1.5rem] border bg-card transition-all cursor-pointer relative overflow-hidden group", selectedSpeed === speed.id ? "border-primary shadow-xl shadow-primary/10" : "border-border/50 opacity-60", !speed.enabled && "opacity-30 grayscale cursor-not-allowed")}>
-                        <div className={cn("size-10 rounded-xl flex items-center justify-center mb-4", selectedSpeed === speed.id ? "bg-primary text-white" : "bg-secondary")}><speed.icon size={20} /></div>
+                        <div className={cn("size-10 rounded-xl flex items-center justify-center mb-4 transition-colors", selectedSpeed === speed.id ? "bg-primary text-white" : "bg-secondary")}><speed.icon size={20} /></div>
                         <h4 className="font-black text-sm uppercase tracking-tighter mb-1">{speed.label}</h4>
                         <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-4">± {speed.time}</p>
                         <p className="text-lg font-black text-foreground">₣{(basePrice * speed.priceMultiplier / (deliverySpeeds.find(s => s.id === selectedSpeed)?.priceMultiplier || 1)).toLocaleString()}</p>
@@ -314,7 +316,7 @@ function ParcelPageContent() {
 
         <section className="space-y-4">
             <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Promotional Vault</h3>
-            <div className="bg-card rounded-[1.5rem] p-5 border border-border/50 shadow-sm flex gap-3">
+            <div className="bg-card rounded-[1.5rem] p-2 border border-border/50 shadow-sm flex gap-3">
                 <div className="relative flex-1 group">
                     <Tag className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                     <Input className="pl-10 h-12 bg-secondary/50 border-none rounded-xl font-black uppercase tracking-widest" placeholder="VOUCHER CODE" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} disabled={!!appliedPromo || isValidatingPromo}/>
@@ -349,7 +351,7 @@ function ParcelPageContent() {
                 </div>
                 <Button onClick={handleConfirmRequest} disabled={!canConfirm || isBooking} className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl flex items-center justify-between px-6 shadow-xl shadow-primary/20 active:scale-[0.98] transition-all group">
                     <span className="text-sm tracking-widest uppercase">{isBooking ? 'Synchronizing...' : (wallet && wallet.balance < estimatedPrice ? 'Insufficient Balance' : 'Initialize Dispatch')}</span>
-                    <div className="bg-white/20 p-2 rounded-xl group-hover:translate-x-1 transition-transform"><ArrowRight className="size-5" /></div>
+                    <div className="bg-white/20 p-2 rounded-xl group-hover:translate-x-1 transition-transform border border-white/10"><ArrowRight size={5} className="text-white" /></div>
                 </Button>
             </div>
         </div>
@@ -362,7 +364,7 @@ function ParcelPageContent() {
 export default function ParcelPage() {
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     const { isLoaded, loadError } = useLoadScript({ googleMapsApiKey: apiKey ?? '', libraries: ['places'] });
-    if (loadError) return <div className="flex h-screen items-center justify-center p-8 text-center text-destructive font-bold uppercase">Critical Map Protocol Failure</div>;
+    if (loadError) return <div className="flex h-screen items-center justify-center p-8 text-center text-destructive font-bold uppercase bg-background">Critical Map Protocol Failure</div>;
     if (!isLoaded) return <LoadingSpinner />;
     return <ParcelPageContent />;
 }

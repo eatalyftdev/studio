@@ -77,11 +77,11 @@ type MenuItem = {
 };
 
 const categories = [
-  { id: 'All', label: 'All Eatz', icon: Utensils, color: 'text-gray-500', bg: 'bg-secondary/50' },
+  { id: 'All', label: 'All Eatz', icon: Utensils, color: 'text-primary', bg: 'bg-primary/10' },
   { id: 'Trending', label: 'Trending', icon: Flame, color: 'text-orange-500', bg: 'bg-orange-500/10' },
   { id: 'Fastest', label: 'Fastest', icon: Clock, color: 'text-blue-500', bg: 'bg-blue-500/10' },
-  { id: 'Offers', label: 'Offers', icon: Tag, color: 'text-primary', bg: 'bg-primary/10' },
-  { id: 'Burger', label: 'Burgers', icon: Bike, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+  { id: 'Offers', label: 'Offers', icon: Tag, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+  { id: 'Burger', label: 'Burgers', icon: Bike, color: 'text-red-500', bg: 'bg-red-500/10' },
   { id: 'African', label: 'African', icon: Sparkles, color: 'text-amber-500', bg: 'bg-amber-500/10' },
 ];
 
@@ -136,8 +136,6 @@ function FoodPageContent() {
     if (!vendors) return [];
     let result = vendors.filter(r => r.id !== '_init');
 
-    // 1. Attach Distance Data & Proximity Filter (20km)
-    // Ensures compatibility with existing vendors as they get updated with location nodes
     if (location) {
       result = result.map(r => {
         if (r.location?.latitude && r.location?.longitude) {
@@ -148,7 +146,6 @@ function FoodPageContent() {
       }).filter(r => r.distance !== Infinity && r.distance <= 20);
     }
 
-    // 2. Multi-Node Search Filter (Vendor Name, Slogan, or matched Menu Items)
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchedVendorIdsFromItems = new Set(
@@ -166,7 +163,6 @@ function FoodPageContent() {
       );
     }
 
-    // 3. Taxonomy Logic
     if (activeCategory !== 'All') {
         if (activeCategory === 'Trending') {
             result = result.sort((a, b) => (b.rating || 0) - (a.rating || 0));
@@ -199,7 +195,7 @@ function FoodPageContent() {
   }, [trendingItems, searchQuery]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground font-display antialiased selection:bg-primary selection:text-white animate-in fade-in duration-1000 pb-32">
+    <div className="flex min-h-screen flex-col bg-background text-foreground font-display antialiased selection:bg-primary selection:text-white animate-in fade-in duration-700 pb-32 transition-colors">
       
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50">
         <div className="max-w-7xl mx-auto px-6 py-4 flex flex-col md:flex-row items-center justify-between gap-6">

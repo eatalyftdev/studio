@@ -120,8 +120,9 @@ service cloud.firestore {
 
     match /parcels/{parcelId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      // Read covers both 'get' and 'list'. Enforce owner checks for users.
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
+      // PUBLIC TRACKING: Allow public get by ID, but restrict list to participants/admin
+      allow get: if true; 
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
       allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
     }
 
