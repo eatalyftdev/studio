@@ -15,7 +15,6 @@ import {
   ArrowLeft,
   Bell,
   Wallet,
-  CreditCard,
   CircleDollarSign,
   ArrowRight,
   LocateFixed,
@@ -26,7 +25,8 @@ import {
   Gem,
   CheckCircle2,
   Clock,
-  Navigation
+  Navigation,
+  Star
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -40,6 +40,7 @@ import { useGeolocation } from '@/hooks/use-geolocation';
 import { validatePromoCode } from '@/lib/promo-engine';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup node required.'),
@@ -289,7 +290,7 @@ function RidePageContent() {
                 <ArrowLeft size={20} />
             </Button>
             <div className="flex flex-col items-center">
-                <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Horizon Mobility</span>
+                <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Horizon Mobility</span>
                 <h1 className="text-sm font-black uppercase tracking-widest mt-0.5">Initialize Ride</h1>
             </div>
             <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-black/40 backdrop-blur-md border border-white/10 text-white" asChild>
@@ -455,9 +456,8 @@ function RidePageContent() {
                         </div>
                     </div>
                 </form>
-                </Form>
-            </div>
-        )}
+            </Form>
+        </div>
     </div>
   );
 }
