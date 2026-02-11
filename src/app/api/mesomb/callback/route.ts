@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
 
 /**
  * @fileOverview Universal Settlement Webhook (Admin SDK Powered).
- * Handles financial finality by bypassing client-side security rules.
+ * Orchestrates financial finality and mission activation server-side.
+ * Implements idempotency and atomic transactions to prevent double-crediting.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
         }
     }
 
-    // Fallback: Search by reference
+    // Fallback: Search by reference index
     if (!paymentData && reference) {
         const query = await adminDb.collection('payment_requests').where('reference', '==', reference).limit(1).get();
         if (!query.empty) {
@@ -65,12 +66,11 @@ export async function POST(request: NextRequest) {
         const walletRef = adminDb.collection('wallets').doc(paymentData.userId);
         const userRef = adminDb.collection('users').doc(paymentData.userId);
         const transactionRef = adminDb.collection('transactions').doc();
-        // Record in user sub-ledger for visibility
         const subTxRef = adminDb.collection('users').doc(paymentData.userId).collection('transactions').doc(transactionRef.id);
 
         const pointsEarned = Math.floor(amount * 0.1);
 
-        // Update Wallet & User Summary
+        // Update Wallet & User Summary Atomically
         tx.set(walletRef, { 
             balance: FieldValue.increment(amount),
             points: FieldValue.increment(pointsEarned),

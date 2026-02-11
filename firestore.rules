@@ -84,7 +84,7 @@ service cloud.firestore {
       
       match /transactions/{transactionId} {
         allow read: if isOwner(userId) || isAdmin();
-        // Writes strictly reserved for Admin SDK
+        // FINANCIAL LOCKDOWN: All writes must happen via Admin SDK (Vercel)
         allow write: if isAdmin();
       }
     }
@@ -184,21 +184,21 @@ service cloud.firestore {
 
     match /wallets/{walletId} {
       allow read: if isOwner(walletId) || isAdmin();
-      // Only Admin SDK / Manual Admin override can write to balance
+      // FINANCIAL LOCKDOWN: All balance writes must happen via Vercel Admin SDK
       allow write: if isAdmin();
     }
     
     match /transactions/{transactionId} {
         allow read: if isSignedIn() && (resource == null || resource.data.userId == uid() || isAdmin());
-        // Writes strictly reserved for Admin SDK
+        // Writes strictly reserved for Admin SDK / Vercel Webhook
         allow write: if isAdmin();
     }
 
     match /payment_requests/{id} {
-      // Users initiate
+      // Users initiate requests
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
-      // Admin SDK finalizes
+      // Admin SDK finalizes success/fail states
       allow update, delete: if isAdmin();
     }
 

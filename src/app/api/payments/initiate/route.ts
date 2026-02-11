@@ -6,8 +6,9 @@ export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 /**
- * @fileOverview Serverless Initiation Node.
- * Bypasses client rules to trigger MeSomb USSD push.
+ * @fileOverview Secure Payment Initiation Node.
+ * Bypasses client rules to trigger MeSomb USSD push requests.
+ * Standardizes payer phone format for Cameroon.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -17,7 +18,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing required parameters." }, { status: 400 });
     }
 
-    // SANITIZE: Cameroon numbers must be 9 digits (e.g. 677123456)
+    // 1. Sanitize Phone Format (Must be 9 digits: 6xxxxxxxx)
     const sanitizedPhone = phoneNumber.replace(/\D/g, '').slice(-9);
     
     console.log(`[Payment] Initiating request: ${paymentRequestId} for ${sanitizedPhone} via ${service}`);
@@ -34,21 +35,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Request already processed." }, { status: 400 });
     }
 
-    // 1. Fetch Gateway Credentials via Admin SDK (Bypass rules)
+    // 2. Fetch Gateway Credentials via Admin SDK (Bypassing Hierarchy Rules)
     const settingsRef = adminDb.doc('system/settings/payments/mesomb');
     const settingsSnap = await settingsRef.get();
-    
-    if (!settingsSnap.exists) {
-        console.error("[Payment] Critical Error: MeSomb configuration document missing at system/settings/payments/mesomb");
-        return NextResponse.json({ error: "Gateway node uninitialized. Contact support." }, { status: 500 });
-    }
-
     const config = settingsSnap.data();
+
     if (!config || !config.applicationKey || !config.accessKey) {
-      return NextResponse.json({ error: "Payment gateway keys missing." }, { status: 500 });
+      console.error("[Payment] Critical Error: MeSomb configuration missing at system/settings/payments/mesomb");
+      return NextResponse.json({ error: "Gateway node uninitialized. Contact support." }, { status: 500 });
     }
 
-    // 2. Initiate MeSomb Collection
+    // 3. Trigger MeSomb Collection Protocol
     const nonce = `EATA_${paymentRequestId}`;
     
     const response = await fetch('https://mesomb.com/api/v1.1/payment/collect/', {
@@ -71,13 +68,13 @@ export async function POST(request: NextRequest) {
     });
 
     const result = await response.json();
-    console.log("[Payment] MeSomb Response:", result);
+    console.log("[Payment] MeSomb Gateway Response:", result);
 
     if (response.status !== 200) {
         return NextResponse.json({ error: result.detail || result.message || "Gateway rejected the request." }, { status: response.status });
     }
 
-    // 3. Transition Request to PROCESSING
+    // 4. Transition Request to PROCESSING
     await paymentRef.update({
       status: "PROCESSING",
       gatewayRef: result.id || null,

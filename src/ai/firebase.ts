@@ -1,20 +1,22 @@
 /**
  * @fileOverview Hardened Firebase Admin SDK initialization node.
  * Bypasses Firestore Security Rules for server-side financial operations.
- * Optimized for Vercel/Render multiline private keys.
+ * Optimized for Vercel/Render serverless environments using a singleton pattern.
  */
 
 import * as admin from 'firebase-admin';
 
 function initializeAdmin(): admin.app.App {
+  // Singleton Pattern: Check if an app instance already exists
   if (admin.apps.length > 0) {
     return admin.apps[0]!;
   }
 
-  // Production Priority: Individual Environment Variables
+  // 1. Resolve Environment Variables
   const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-  // CRITICAL: Handle both escaped \n and raw newlines
+  
+  // CRITICAL: Vercel/Render escape newline handling
   const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n');
 
   if (projectId && clientEmail && privateKey) {
@@ -33,7 +35,7 @@ function initializeAdmin(): admin.app.App {
     }
   }
 
-  // Fallback: Standard Service Account JSON
+  // Fallback: Standard Service Account JSON (if provided as string)
   const saEnv = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (saEnv) {
     try {
@@ -51,7 +53,7 @@ function initializeAdmin(): admin.app.App {
     }
   }
 
-  // Development Fallback: ADC
+  // Development Fallback: ADC (Application Default Credentials)
   try {
     console.log("[Admin SDK] Falling back to Default Credentials");
     return admin.initializeApp();
@@ -70,7 +72,7 @@ export const adminMessaging = admin.messaging(app);
 export const adminRtdb = admin.database(app);
 
 // Verify initialization status
-console.log(`[Admin SDK] Firestore Instance Active: ${!!adminDb}`);
+console.log(`[Admin SDK] Hub Active: ${!!adminDb}`);
 
 export function getDb() { return adminDb; }
 export function getAuth() { return adminAuth; }
