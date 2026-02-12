@@ -6,6 +6,7 @@ import { LanguageProvider } from '@/lib/i18n.tsx';
 import { CartProvider } from '@/context/cart-context';
 import AppInitializer from '@/components/AppInitializer';
 import CookieConsent from '@/components/CookieConsent';
+import { Analytics } from '@vercel/analytics/next';
 
 export const viewport: Viewport = {
   themeColor: '#221010',
@@ -96,6 +97,7 @@ export default function RootLayout({
           </LanguageProvider>
         </FirebaseClientProvider>
         <Toaster />
+        <Analytics />
       </body>
     </html>
   );
