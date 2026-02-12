@@ -4,16 +4,15 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { MessageSquare } from 'lucide-react';
-import LoadingSpinner from '@/components/loading-spinner';
 import { useUser } from '@/firebase';
 
 export default function ClientHomePage() {
   const { isUserLoading } = useUser();
-  const [showLoader, setShowLoader] = useState(true);
+  const [showBubble, setShowBubble] = useState(false);
 
   useEffect(() => {
     if (!isUserLoading) {
-      setShowLoader(false);
+      setShowBubble(true);
     }
   }, [isUserLoading]);
 
@@ -21,8 +20,8 @@ export default function ClientHomePage() {
   const whatsappMessage = encodeURIComponent("Hello Eatalyft! I have a question.");
   const whatsappLink = `https://wa.me/${phoneNumber}?text=${whatsappMessage}`;
 
-  if (showLoader) {
-    return <LoadingSpinner />;
+  if (!showBubble) {
+    return null; // Optimized for Verification: Do not return a full-page loader on the home page
   }
 
   return (

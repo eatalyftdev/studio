@@ -1,5 +1,6 @@
 import Header from '@/components/header';
 import HeroSection from '@/components/sections/hero';
+import AboutSection from '@/components/sections/about';
 import ServicesSection from '@/components/sections/services';
 import RestaurantsSection from '@/components/sections/restaurants';
 import OffersSection from '@/components/sections/offers';
@@ -21,6 +22,7 @@ export default function Home() {
     "name": "EataLyft Technologies Ltd",
     "operatingSystem": "iOS, Android, Web",
     "applicationCategory": "LifestyleApplication, TravelApplication",
+    "description": "The all-in-one ecosystem for ride-hailing, food delivery, parcel logistics, and smart services in Cameroon. One app, infinite moves.",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -42,6 +44,7 @@ export default function Home() {
       <Header />
       <main className="flex-1">
         <HeroSection />
+        <AboutSection />
         <ServicesSection />
         <TripsSection />
         <RestaurantsSection />

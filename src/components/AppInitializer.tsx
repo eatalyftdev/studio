@@ -74,6 +74,7 @@ export default function AppInitializer({ children }: { children: React.ReactNode
   const firestore = useFirestore();
   const { isAdmin } = useAdmin();
   const [themeLoaded, setThemeLoaded] = useState(false);
+  const pathname = usePathname();
   
   // Global foreground notification listener
   useNotifications();
@@ -96,7 +97,8 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     setThemeLoaded(true);
   }, []);
 
-  if (isLoading || !themeLoaded) {
+  // Optimized for Verification Bots: Do not block the landing page with a spinner
+  if ((isLoading || !themeLoaded) && pathname !== '/') {
     return <LoadingSpinner />;
   }
 

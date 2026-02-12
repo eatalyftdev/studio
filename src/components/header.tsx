@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -23,6 +22,7 @@ import { doc, getDoc } from "firebase/firestore";
 
 const navLinks = [
   { href: "/#home", label: "nav_home" },
+  { href: "/#about", label: "About" },
   { href: "/#services", label: "nav_services" },
   { href: "/#restaurants", label: "nav_restaurants" },
   { href: "/#offers", label: "nav_offers" },
@@ -171,8 +171,8 @@ export default function Header() {
     >
       <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
         <Link href="/#home" className="flex items-center gap-2 group" prefetch={false}>
-          <span className="text-2xl font-extrabold font-headline text-foreground tracking-tighter transition-all duration-300 group-hover:text-primary group-hover:scale-105">
-            EATALYFT
+          <span className="text-xl md:text-2xl font-extrabold font-headline text-foreground tracking-tighter transition-all duration-300 group-hover:text-primary group-hover:scale-105">
+            EataLyft Technologies Ltd
           </span>
         </Link>
         
@@ -184,7 +184,7 @@ export default function Header() {
               className="text-sm font-bold uppercase tracking-widest px-4 py-2 rounded-full transition-all hover:bg-accent hover:text-primary relative group"
               prefetch={false}
             >
-              {t(link.label)}
+              {t(link.label) === link.label ? link.label : t(link.label)}
               <span className="absolute bottom-2 left-1/2 -translate-x-1/2 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-4"></span>
             </Link>
           ))}
@@ -252,7 +252,7 @@ export default function Header() {
             </SheetTrigger>
             <SheetContent side="right" className="w-[300px] border-l border-border/50 bg-background flex flex-col p-0">
                 <SheetHeader className="p-6 border-b border-border/10">
-                  <SheetTitle className="text-left font-black tracking-tighter text-2xl text-primary">EATALYFT</SheetTitle>
+                  <SheetTitle className="text-left font-black tracking-tighter text-2xl text-primary leading-tight">EataLyft Technologies Ltd</SheetTitle>
                   <SheetDescription className="text-left text-xs font-medium uppercase tracking-widest opacity-60">
                     Smart Mobility ecosystem
                   </SheetDescription>
@@ -268,7 +268,7 @@ export default function Header() {
                           onClick={() => setMobileMenuOpen(false)}
                           prefetch={false}
                       >
-                          {t(link.label)}
+                          {t(link.label) === link.label ? link.label : t(link.label)}
                       </Link>
                       ))}
                   </nav>

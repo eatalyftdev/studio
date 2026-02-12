@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Facebook, Twitter, Instagram, Linkedin, Phone, MapPin, ExternalLink } from "lucide-react";
+import { Facebook, Twitter, Instagram, Linkedin, Phone, MapPin, ExternalLink, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/lib/i18n.tsx";
@@ -18,72 +18,72 @@ export default function Footer() {
       <div className="container mx-auto grid grid-cols-1 gap-8 px-4 md:grid-cols-2 lg:grid-cols-4 md:px-6">
         <div className="flex flex-col gap-4">
           <Link href="#" className="flex items-center gap-2" prefetch={false}>
-            <span className="text-2xl font-bold font-headline text-primary">
-              EataLyft
+            <span className="text-xl md:text-2xl font-bold font-headline text-primary">
+              EataLyft Technologies Ltd
             </span>
           </Link>
-          <p className="text-sm">
-            {t('footer_tagline')}
+          <p className="text-sm leading-relaxed">
+            Revolutionizing urban living in Cameroon. The all-in-one ecosystem for ride-hailing, food delivery, parcel logistics, and smart services.
           </p>
           <div className="flex gap-4">
-            <Link href="https://twitter.com/eatalyft" target="_blank" rel="noopener noreferrer" className="hover:text-primary" prefetch={false}>
+            <Link href="https://twitter.com/eatalyft" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors" prefetch={false}>
               <Twitter className="h-5 w-5" />
             </Link>
-            <Link href="https://www.facebook.com/Eatalyft/" target="_blank" rel="noopener noreferrer" className="hover:text-primary" prefetch={false}>
+            <Link href="https://www.facebook.com/Eatalyft/" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors" prefetch={false}>
               <Facebook className="h-5 w-5" />
             </Link>
-            <Link href="https://www.linkedin.com/company/eatalyft" target="_blank" rel="noopener noreferrer" className="hover:text-primary" prefetch={false}>
+            <Link href="https://www.linkedin.com/company/eatalyft" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors" prefetch={false}>
               <Linkedin className="h-5 w-5" />
             </Link>
-            <Link href="https://www.instagram.com/eatalyft/" target="_blank" rel="noopener noreferrer" className="hover:text-primary" prefetch={false}>
+            <Link href="https://www.instagram.com/eatalyft/" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors" prefetch={false}>
               <Instagram className="h-5 w-5" />
             </Link>
           </div>
         </div>
         <div className="grid gap-2">
-          <h3 className="text-lg font-semibold font-headline">{t('footer_company')}</h3>
-          <Link href="#services" className="text-sm hover:text-primary" prefetch={false}>
+          <h3 className="text-lg font-bold font-headline uppercase tracking-tighter">{t('footer_company')}</h3>
+          <Link href="#about" className="text-sm hover:text-primary transition-colors" prefetch={false}>
+            Mission & Purpose
+          </Link>
+          <Link href="#services" className="text-sm hover:text-primary transition-colors" prefetch={false}>
             {t('footer_services')}
           </Link>
-          <Link href="/faq" className="text-sm hover:text-primary flex items-center gap-1" prefetch={false}>
+          <Link href="/faq" className="text-sm hover:text-primary flex items-center gap-1 transition-colors" prefetch={false}>
             FAQ Hub <ExternalLink size={12} />
           </Link>
-          <Link href="/blog" className="text-sm hover:text-primary" prefetch={false}>
-            Platform Blog
-          </Link>
-          <Link href="/contact" className="text-sm hover:text-primary" prefetch={false}>
+          <Link href="/contact" className="text-sm hover:text-primary transition-colors" prefetch={false}>
             {t('footer_contact_us')}
           </Link>
         </div>
         <div className="grid gap-2">
-          <h3 className="text-lg font-semibold font-headline">{t('footer_legal')}</h3>
-          <Link href="/terms" className="text-sm hover:text-primary" prefetch={false}>
+          <h3 className="text-lg font-bold font-headline uppercase tracking-tighter">{t('footer_legal')}</h3>
+          <Link href="/privacy" className="text-sm text-primary font-bold hover:underline flex items-center gap-2" prefetch={false}>
+            <ShieldCheck size={14} /> {t('footer_privacy')}
+          </Link>
+          <Link href="/terms" className="text-sm hover:text-primary transition-colors" prefetch={false}>
             {t('footer_terms')}
           </Link>
-          <Link href="/privacy" className="text-sm hover:text-primary" prefetch={false}>
-            {t('footer_privacy')}
-          </Link>
-          <Link href="/cookie-policy" className="text-sm hover:text-primary" prefetch={false}>
+          <Link href="/cookie-policy" className="text-sm hover:text-primary transition-colors" prefetch={false}>
             {t('footer_cookie')}
           </Link>
-           <Link href="/track" className="text-sm hover:text-primary" prefetch={false}>
+           <Link href="/track" className="text-sm hover:text-primary transition-colors" prefetch={false}>
             Track Your Order
           </Link>
         </div>
         <div className="grid gap-2">
-          <h3 className="text-lg font-semibold font-headline">{t('footer_contact')}</h3>
-           <a href={phoneLink} className="text-sm hover:text-primary flex items-center gap-2">
+          <h3 className="text-lg font-bold font-headline uppercase tracking-tighter">{t('footer_contact')}</h3>
+           <a href={phoneLink} className="text-sm hover:text-primary flex items-center gap-2 transition-colors">
              <Phone className="h-4 w-4" />
              <span>+{phoneNumber}</span>
            </a>
-           <a href={googleMapsLink} target="_blank" rel="noopener noreferrer" className="text-sm hover:text-primary flex items-center gap-2">
+           <a href={googleMapsLink} target="_blank" rel="noopener noreferrer" className="text-sm hover:text-primary flex items-center gap-2 transition-colors">
               <MapPin className="h-4 w-4" />
              <span>{companyLocation}</span>
            </a>
         </div>
       </div>
-      <div className="container mx-auto mt-8 border-t border-muted pt-6 text-center text-sm">
-        {t('footer_copyright', { year: new Date().getFullYear() })}
+      <div className="container mx-auto mt-8 border-t border-muted pt-6 text-center text-sm font-bold uppercase tracking-widest opacity-60">
+        {t('footer_copyright', { year: new Date().getFullYear() }).replace('EataLyft Technologies Ltd', 'EataLyft Technologies Ltd')}
       </div>
     </footer>
   );
