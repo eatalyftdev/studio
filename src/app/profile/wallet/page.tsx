@@ -6,7 +6,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit, addDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, ChevronRight, Sparkles, Zap, ShieldCheck, Activity } from 'lucide-react';
+import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, Sparkles, Zap, ShieldCheck, Activity } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -154,10 +154,8 @@ export default function WalletPage() {
       <main className="max-w-7xl mx-auto w-full p-6 md:p-10 lg:p-12 pb-40">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
             
-            {/* Left Pane: Financial Control */}
             <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
                 
-                {/* Balance Display Node */}
                 <section className="relative flex flex-col items-center justify-center py-12 md:py-20 bg-secondary/30 rounded-[3rem] border border-border/50 shadow-inner overflow-hidden group">
                     <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full bg-primary/5 rounded-full blur-[100px] pointer-events-none"></div>
                     <span className="text-muted-foreground text-[10px] font-black uppercase tracking-[0.4em] mb-3 opacity-60">Settlement Pool</span>
@@ -170,12 +168,8 @@ export default function WalletPage() {
                     </div>
                 </section>
 
-                {/* New Loyalty Stars Card: Dash Design */}
                 <section className="relative overflow-hidden rounded-[2.5rem] bg-card border border-primary/20 shadow-2xl group transition-all duration-700 hover:shadow-primary/10">
-                    {/* High-End Gradient Background */}
                     <div className="absolute inset-0 bg-gradient-to-br from-[#1c2434] via-[#221010] to-black z-0"></div>
-                    
-                    {/* Decorative Elements */}
                     <div className="absolute -right-10 -top-10 size-64 bg-primary/10 rounded-full blur-[80px] group-hover:bg-primary/20 transition-colors duration-700"></div>
                     <div className="absolute -left-10 -bottom-10 size-48 bg-primary/5 rounded-full blur-[60px]"></div>
 
@@ -193,7 +187,7 @@ export default function WalletPage() {
                                 </div>
                             </div>
                             <Badge className="bg-primary/20 text-primary border-primary/30 text-[10px] font-black uppercase tracking-widest px-3 py-1">
-                                <Sparkles size={12} className="mr-2 animate-pulse" /> Elite Accrual Active
+                                <Sparkles className="size-2.5 mr-1 animate-pulse" /> Elite Accrual Active
                             </Badge>
                         </div>
 
@@ -220,7 +214,6 @@ export default function WalletPage() {
                     </div>
                 </section>
 
-                {/* Top-Up Interface */}
                 <section className="space-y-6">
                     <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">EataPay Protocol</h3>
                     <Form {...form}>
@@ -230,7 +223,7 @@ export default function WalletPage() {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                 <FormField control={form.control} name="amount" render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Settlement Amount (₣)</Label>
+                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Settlement Amount (₣)</FormLabel>
                                         <FormControl>
                                             <Input className="w-full bg-secondary/50 border-none rounded-2xl h-16 font-black text-3xl focus:ring-1 focus:ring-primary shadow-inner px-6" type="number" {...field}/>
                                         </FormControl>
@@ -264,7 +257,8 @@ export default function WalletPage() {
                                                 <RadioGroupItem value="ORANGE" className="sr-only" />
                                                 <div className="size-10 rounded-xl bg-background flex items-center justify-center border border-border/50 p-1.5 shadow-sm">
                                                     <Image src="/logos/orange.svg" alt="Orange" width={28} height={28} />
-                                                </div>                                                <span className="font-black text-xs uppercase tracking-widest">ORANGE MONEY</span>
+                                                </div>
+                                                <span className="font-black text-xs uppercase tracking-widest">ORANGE MONEY</span>
                                             </Label>
                                         </RadioGroup>
                                     </FormControl>
@@ -282,8 +276,7 @@ export default function WalletPage() {
                 </section>
             </div>
 
-            {/* Right Pane: Transaction Audit */}
-            <div className="lg:col-span-5 space-y-8 animate-in fade-in slide-in-from-right-4 duration-1000">
+            <div className="lg:col-span-5 space-y-12 animate-in fade-in slide-in-from-right-4 duration-1000">
                 <section className="space-y-6">
                     <div className="flex items-center justify-between px-1">
                         <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground">Mission Ledger</h3>
@@ -346,9 +339,7 @@ export default function WalletPage() {
         </div>
       </main>
       
-      <div className="md:hidden">
-        <BottomNav />
-      </div>
+      <BottomNav />
     </div>
   );
 }
