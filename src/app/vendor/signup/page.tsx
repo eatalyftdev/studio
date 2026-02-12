@@ -151,7 +151,7 @@ export default function VendorSignupPage() {
           role: "vendor",
           balance: 0,
           points: 0,
-          currency: "XAF",
+          currency: "₣",
           status: "active",
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),

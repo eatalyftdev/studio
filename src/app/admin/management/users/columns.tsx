@@ -26,11 +26,7 @@ const WalletBalanceCell = ({ userId }: { userId: string }) => {
     if (isLoading) return <div className="h-4 w-16 bg-muted animate-pulse rounded ml-auto"></div>;
 
     const amount = parseFloat(String(wallet?.balance || 0));
-    const formatted = new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: 'XAF',
-        currencyDisplay: 'code'
-    }).format(amount).replace('XAF', '₣');
+    const formatted = `₣${amount.toLocaleString()}`;
 
     return (
         <div className="text-right flex flex-col items-end">

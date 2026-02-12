@@ -117,7 +117,7 @@ export default function AgencySignupPage() {
           role: "agency",
           balance: 0,
           points: 0,
-          currency: "XAF",
+          currency: "₣",
           status: "active",
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
