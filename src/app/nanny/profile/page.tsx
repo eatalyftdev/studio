@@ -3,7 +3,7 @@
 
 /**
  * @fileOverview LyftCare Professional Profile Terminal.
- * High-fidelity identity node for caregivers and cleaning professionals.
+ igh-fidelity identity node for caregivers and cleaning professionals.
  * 
  * - Real-time Firestore Sync.
  * - Responsive Grid Architecture (Mobile/Tablet/Desktop).
