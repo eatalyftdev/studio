@@ -54,6 +54,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import HandymanNav from '@/components/handyman/handyman-nav';
 import Image from 'next/image';
@@ -214,7 +215,7 @@ export default function HandymanProfilePage() {
             isDark ? "bg-[#120808] text-slate-100" : "bg-slate-50 text-slate-900"
         )}>
             {/* Header Hub */}
-            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
+            <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
