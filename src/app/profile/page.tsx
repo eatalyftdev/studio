@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useAuth, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
@@ -187,7 +186,7 @@ export default function ProfilePage() {
                         <h2 className="text-4xl font-black tracking-tighter uppercase text-foreground leading-none">{user.displayName || 'Horizon User'}</h2>
                         <div className="flex items-center justify-center gap-3">
                             <Badge variant="outline" className="bg-primary/5 border-primary/20 text-primary font-black uppercase text-[10px] px-4 h-7 tracking-widest">
-                                {userProfile?.isVerified ? <Crown className="size-3 mr-2 fill-current" /> : <ShieldCheck className="size-3 mr-2" />}
+                                {userProfile?.isVerified ? <Crown className="size-3 mr-2 fill-current" /> : <ShieldCheck size={12} className="mr-2" />}
                                 {userProfile?.isVerified ? 'Elite Node' : 'Standard Node'}
                             </Badge>
                             <span className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-40">UID: {user.uid.substring(0,8).toUpperCase()}</span>

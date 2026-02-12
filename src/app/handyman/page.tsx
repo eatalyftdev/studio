@@ -189,7 +189,7 @@ function HandymanPageContent() {
         </div>
         <div className="flex items-center gap-3">
             <Badge variant="outline" className="hidden sm:flex h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
-                <ShieldCheck className="size-3 mr-2" /> Protocol Guard Active
+                <ShieldCheck size={12} className="mr-2" /> Protocol Guard Active
             </Badge>
         </div>
       </header>

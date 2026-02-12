@@ -186,7 +186,7 @@ function NannyPageContent() {
     const estimate = duration * (selectedProvider?.ratePerHour || 0);
 
     return (
-        <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 selection:bg-primary selection:text-white pb-32">
+        <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000">
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
@@ -199,7 +199,7 @@ function NannyPageContent() {
                 </div>
                 <div className="flex items-center gap-3">
                     <Badge variant="outline" className="hidden sm:flex h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
-                        <ShieldCheck size={3+3} mr-2 /> 100% Verified Nodes
+                        <ShieldCheck size={12} className="mr-2" /> 100% Verified Nodes
                     </Badge>
                 </div>
             </header>
