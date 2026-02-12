@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -42,6 +43,7 @@ import {
 import { cn } from '@/lib/utils';
 import { format, formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
+import HandymanNav from '@/components/handyman/handyman-nav';
 
 type HandymanProfile = {
     id: string;
@@ -188,7 +190,6 @@ export default function HandymanDashboard() {
     const { data: wallet, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
     const { data: jobs, isLoading: isJobsLoading } = useCollection<Job>(jobsQuery);
 
-    // Presence Logic Sync
     useEffect(() => {
         if (!rtdb || !firestore || !user || !pro) return;
         if (pro.isOnline && !presenceStopper) {
@@ -218,7 +219,6 @@ export default function HandymanDashboard() {
     return (
         <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
             
-            {/* Desktop Sidebar Navigation */}
             <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
                 <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/dashboard')}>
                     <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20 cursor-pointer">
@@ -229,11 +229,11 @@ export default function HandymanDashboard() {
 
                 <nav className="flex-1 space-y-2">
                     {[
-                        { icon: LayoutGrid, label: 'Overview', active: true, href: '/handyman/dashboard' },
+                        { icon: LayoutGrid, label: 'Overview', active: pathname === '/handyman/dashboard', href: '/handyman/dashboard' },
                         { icon: Calendar, label: 'Schedule', active: false, href: '#' },
                         { icon: Wallet, label: 'Earnings', active: false, href: '#' },
                         { icon: Activity, label: 'Analytics', active: false, href: '#' },
-                        { icon: Settings, label: 'Node Config', active: false, href: '/profile' },
+                        { icon: Settings, label: 'Node Config', active: pathname === '/handyman/profile', href: '/handyman/profile' },
                     ].map(item => (
                         <Link key={item.label} href={item.href} className={cn(
                             "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] transition-all",
@@ -247,19 +247,17 @@ export default function HandymanDashboard() {
             </aside>
 
             <main className="flex-1 flex flex-col relative overflow-x-hidden pb-32">
-                
-                {/* Header Interface */}
                 <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <div className="relative group active:scale-95 transition-transform">
-                            <div className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 group-hover:border-primary transition-all overflow-hidden">
+                        <Link href="/handyman/profile" className="relative group active:scale-95 transition-transform">
+                            <div className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 group-hover:border-primary transition-all overflow-hidden shadow-xl">
                                 <Avatar className="size-full rounded-xl">
                                     <AvatarImage src={pro.profileImageUrl || ''} className="object-cover" />
                                     <AvatarFallback className="font-black bg-secondary text-primary">{pro.firstName[0]}</AvatarFallback>
                                 </Avatar>
                             </div>
                             <div className={cn("absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background", pro.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
-                        </div>
+                        </Link>
                         <div className="flex flex-col">
                             <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.3em] opacity-60">Verified Technician</span>
                             <h1 className="text-lg font-black uppercase tracking-tighter leading-none">{pro.firstName} {pro.lastName[0]}.</h1>
@@ -279,8 +277,6 @@ export default function HandymanDashboard() {
                 </header>
 
                 <div className="p-6 md:p-10 lg:p-12 space-y-12 max-w-5xl mx-auto w-full">
-                    
-                    {/* Performance Metrics */}
                     <section className="animate-in fade-in slide-in-from-bottom-4 duration-700">
                         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
                             <div className="md:col-span-8 p-8 rounded-[2.5rem] bg-primary text-white shadow-2xl shadow-primary/20 relative overflow-hidden group">
@@ -337,7 +333,6 @@ export default function HandymanDashboard() {
                         </div>
                     </section>
 
-                    {/* Mission Terminal */}
                     <section className="space-y-8">
                         <div className="flex items-center justify-between px-1">
                             <div className="flex flex-col">
@@ -361,7 +356,6 @@ export default function HandymanDashboard() {
                                 <div className="hidden md:block sticky top-32 space-y-8">
                                     <div className="h-80 w-full rounded-[3rem] overflow-hidden border border-border/50 relative shadow-2xl group cursor-crosshair bg-secondary/30">
                                         <div className="absolute inset-0 bg-gradient-to-br from-background/40 via-transparent to-background/20 z-10 pointer-events-none"></div>
-                                        {/* Mock Map Visual */}
                                         <div className="absolute inset-0 grayscale dark:invert opacity-20 transition-all duration-1000 group-hover:opacity-40 group-hover:scale-110">
                                             <div className="w-full h-full bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-primary/20 via-transparent to-transparent"></div>
                                         </div>
@@ -411,35 +405,7 @@ export default function HandymanDashboard() {
                 </div>
             </main>
 
-            {/* Mobile Adaptive Bottom Navigation */}
-            <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2.5 flex items-center justify-around h-20 transition-all">
-                <button className="flex-1 flex flex-col items-center justify-center gap-1 text-primary scale-110">
-                    <LayoutGrid size={20} className="stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8" />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
-                </button>
-                <button className="flex-1 flex flex-col items-center justify-center gap-1 opacity-40 hover:opacity-100 transition-opacity">
-                    <Calendar size={20} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Missions</span>
-                </button>
-                
-                <div className="relative -top-10 group">
-                    <div className="absolute inset-0 bg-primary/40 rounded-full blur-2xl group-hover:bg-primary/60 transition-all duration-500"></div>
-                    <button className="relative bg-primary text-white rounded-[1.5rem] size-16 flex items-center justify-center shadow-2xl shadow-primary/40 border-4 border-background active:scale-90 transition-transform">
-                        <Plus size={28} />
-                    </button>
-                </div>
-
-                <button className="flex-1 flex flex-col items-center justify-center gap-1 opacity-40 hover:opacity-100 transition-opacity">
-                    <Wallet size={20} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Wallet</span>
-                </button>
-                <Link href="/profile" className="flex-1 flex flex-col items-center justify-center gap-1 opacity-40 hover:opacity-100 transition-opacity">
-                    <Settings size={20} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
-                </Link>
-            </nav>
-
-            <div className="lg:hidden fixed bottom-1.5 left-1/2 -translate-x-1/2 w-32 h-1 bg-black/20 dark:bg-white/20 rounded-full z-[60]"></div>
+            <HandymanNav />
         </div>
     );
 }
