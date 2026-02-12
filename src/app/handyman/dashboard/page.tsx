@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -37,12 +36,11 @@ import {
     Scissors,
     Sparkles,
     User,
-    TrendingUp
+    TrendingUp,
+    Maximize
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import Image from 'next/image';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useCollection } from '@/firebase';
 
 type HandymanProfile = {
@@ -371,7 +369,7 @@ export default function HandymanDashboard() {
                                         </div>
                                         <h4 className="text-sm font-black uppercase tracking-widest">Technical Shield Active</h4>
                                         <p className="text-[10px] text-muted-foreground font-medium px-4 leading-relaxed uppercase tracking-widest opacity-60">
-                                            Every shift is synchronized with the platform ledger. Mission insurance verified for node AM-04.
+                                            Every shift is synchronized with the platform ledger. Mission insurance included for node AM-04.
                                         </p>
                                     </div>
                                 </div>
@@ -422,8 +420,4 @@ export default function HandymanDashboard() {
             <div className="lg:hidden fixed bottom-1.5 left-1/2 -translate-x-1/2 w-32 h-1 bg-black/20 dark:bg-white/20 rounded-full z-[60]"></div>
         </div>
     );
-}
-
-function Maximize(props: any) {
-    return <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
 }

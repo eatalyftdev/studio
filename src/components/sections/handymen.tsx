@@ -19,6 +19,7 @@ import { useGeolocation } from "@/hooks/use-geolocation";
 import { haversineDistance } from "@/lib/utils";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 type Handyman = {
   id: string;
@@ -103,7 +104,7 @@ export default function HandymenSection() {
                                 </Avatar>
                                 {pro.isVerified && (
                                     <div className="absolute -bottom-1 -right-1 bg-primary text-white rounded-full p-1.5 border-4 border-card z-20 shadow-lg">
-                                        <ShieldCheck size={14} strokeWidth={3} />
+                                        <ShieldCheck className="size-14" strokeWidth={3} />
                                     </div>
                                 )}
                             </div>
