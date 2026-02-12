@@ -11,7 +11,7 @@
         "lastName": { "type": "string" },
         "email": { "type": "string", "format": "email" },
         "phoneNumber": { "type": "string" },
-        "role": { "type": "string", "enum": ["user", "admin", "driver", "agent", "vendor", "agency_manager", "sub_agent"] },
+        "role": { "type": "string", "enum": ["user", "admin", "driver", "agent", "vendor", "agency_manager", "sub_agent", "handyman", "nanny"] },
         "managedAgencyId": { "type": "string", "description": "The ID of the agency this user is assigned to (for sub_agents)." },
         "fcmToken": { "type": "string" }
       },
@@ -83,6 +83,51 @@
         "rating": { "type": "number" }
       }
     },
+    "Handyman": {
+      "title": "Handyman",
+      "description": "Represents a technical service professional.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "email": { "type": "string" },
+        "specialty": { "type": "string" },
+        "ratePerHour": { "type": "number" },
+        "isVerified": { "type": "boolean" },
+        "isOnline": { "type": "boolean" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "latitude": { "type": "number" },
+            "longitude": { "type": "number" }
+          }
+        }
+      },
+      "required": ["id", "firstName", "lastName", "specialty"]
+    },
+    "Nanny": {
+      "title": "Nanny",
+      "description": "Represents a professional caregiver.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "serviceType": { "type": "string" },
+        "ratePerHour": { "type": "number" },
+        "isVerified": { "type": "boolean" },
+        "isOnline": { "type": "boolean" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "latitude": { "type": "number" },
+            "longitude": { "type": "number" }
+          }
+        }
+      },
+      "required": ["id", "firstName", "lastName", "serviceType"]
+    },
     "PromoCode": {
       "title": "Promo Code",
       "description": "Represents a promotional discount campaign.",
@@ -104,19 +149,6 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "code", "discountType", "discountValue", "isActive"]
-    },
-    "LoyaltyConfig": {
-      "title": "Loyalty Config",
-      "description": "Global parameters for the loyalty rewards system.",
-      "type": "object",
-      "properties": {
-        "accrualRate": { "type": "number" },
-        "redemptionRate": { "type": "number" },
-        "minRedemption": { "type": "number" },
-        "pointsName": { "type": "string" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["accrualRate", "redemptionRate", "minRedemption", "pointsName"]
     }
   },
   "auth": {
@@ -134,6 +166,14 @@
     "/vendors/{vendorId}": {
       "schema": { "$ref": "#/entities/Vendor" },
       "description": "Stores culinary business partner profiles."
+    },
+    "/handymen/{proId}": {
+      "schema": { "$ref": "#/entities/Handyman" },
+      "description": "Stores technical service professional profiles."
+    },
+    "/nannies/{proId}": {
+      "schema": { "$ref": "#/entities/Nanny" },
+      "description": "Stores professional caregiver profiles."
     },
     "/promo_codes/{promoId}": {
       "schema": { "$ref": "#/entities/PromoCode" },

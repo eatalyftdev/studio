@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useCallback } from 'react';
@@ -13,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AuthForm } from '@/components/auth-form';
-import { User, Baby, Phone, Mail, Lock, ArrowRight, Sparkles, LocateFixed, MapPin } from 'lucide-react';
+import { User, Baby, Phone, Mail, Lock, ArrowRight, Sparkles, LocateFixed, MapPin, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
@@ -111,8 +112,10 @@ export default function NannySignupPage() {
       await updateProfile(user, { displayName: `${data.firstName} ${data.lastName}` });
 
       const batch = writeBatch(firestore);
+      
       const userRef = doc(firestore, 'users', user.uid);
       batch.set(userRef, {
+          id: user.uid,
           uid: user.uid,
           role: "nanny",
           active: true,
@@ -125,6 +128,7 @@ export default function NannySignupPage() {
       
       const walletRef = doc(firestore, 'wallets', user.uid);
       batch.set(walletRef, {
+          id: user.uid,
           uid: user.uid,
           role: "nanny",
           balance: 0,
@@ -154,7 +158,8 @@ export default function NannySignupPage() {
 
       await batch.commit();
       toast({ title: 'Identity Deployed', description: "Caregiver node initialized. Welcome to LyftCare." });
-      router.push('/dashboard');
+      
+      router.push('/nanny/dashboard');
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
     } finally {
@@ -217,6 +222,14 @@ export default function NannySignupPage() {
         <FormField control={form.control} name="password" render={({ field }) => (
             <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Access Key</FormLabel><FormControl><Input type="password" className="h-14 pl-12 rounded-xl border-border bg-card font-bold" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
+
+        <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3 mt-2">
+            <ShieldCheck className="size-4 text-primary shrink-0 mt-0.5" />
+            <p className="text-[9px] font-bold text-muted-foreground leading-relaxed uppercase">
+                End-to-end mission encryption active. Every care shift is recorded in the platform ledger.
+            </p>
+        </div>
+
         <Button onClick={form.handleSubmit(onSubmit)} className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-16 rounded-xl shadow-lg shadow-primary/20 transition-all active:scale-[0.98] mt-4">INITIALIZE CARE NODE</Button>
     </div>
   );

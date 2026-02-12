@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useCallback } from 'react';
@@ -111,8 +112,10 @@ export default function HandymanSignupPage() {
       await updateProfile(user, { displayName: `${data.firstName} ${data.lastName}` });
 
       const batch = writeBatch(firestore);
+      
       const userRef = doc(firestore, 'users', user.uid);
       batch.set(userRef, {
+          id: user.uid,
           uid: user.uid,
           role: "handyman",
           active: true,
@@ -125,6 +128,7 @@ export default function HandymanSignupPage() {
       
       const walletRef = doc(firestore, 'wallets', user.uid);
       batch.set(walletRef, {
+          id: user.uid,
           uid: user.uid,
           role: "handyman",
           balance: 0,
@@ -156,7 +160,6 @@ export default function HandymanSignupPage() {
       await batch.commit();
       toast({ title: 'Application Registered', description: "Professional node initialized. Welcome to FixHub." });
       
-      // Direct redirect to handyman dashboard
       router.push('/handyman/dashboard');
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
@@ -230,7 +233,7 @@ export default function HandymanSignupPage() {
             </p>
         </div>
 
-        <Button onClick={form.handleSubmit(onSubmit)} className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-16 rounded-xl shadow-xl shadow-primary/20 transition-all active:scale-[0.98] mt-4">INITIALIZE PRO NODE</Button>
+        <Button onClick={form.handleSubmit(onSubmit)} className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-16 rounded-xl shadow-lg shadow-primary/20 transition-all active:scale-[0.98] mt-4">INITIALIZE PRO NODE</Button>
     </div>
   );
 

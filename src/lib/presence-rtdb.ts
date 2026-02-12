@@ -1,3 +1,4 @@
+
 'use client';
 /**
  * Realtime Database presence helper.
@@ -21,7 +22,7 @@ type Opts = {
   rtdb: Database;
   firestore?: Firestore;
   userId: string;
-  role?: 'driver' | 'agent' | 'user';
+  role?: 'driver' | 'agent' | 'user' | 'handyman' | 'nanny';
   clientId?: string;
 };
 
@@ -59,7 +60,14 @@ export function startRtdbPresence({
 
   // Also write canonical Firestore fields non-blocking so Firestore-based listeners respond
   if (firestore) {
-    const coll = role === 'agent' ? 'agents' : role === 'driver' ? 'drivers' : 'users';
+    const collMap: Record<string, string> = {
+        agent: 'agents',
+        driver: 'drivers',
+        handyman: 'handymen',
+        nanny: 'nannies',
+        user: 'users'
+    };
+    const coll = collMap[role] || 'users';
     const fsRef = doc(firestore, `${coll}/${userId}`);
     setDocumentNonBlocking(fsRef, {
       isOnline: true,
@@ -74,7 +82,14 @@ export function startRtdbPresence({
     });
 
     if (firestore) {
-      const coll = role === 'agent' ? 'agents' : role === 'driver' ? 'drivers' : 'users';
+      const collMap: Record<string, string> = {
+          agent: 'agents',
+          driver: 'drivers',
+          handyman: 'handymen',
+          nanny: 'nannies',
+          user: 'users'
+      };
+      const coll = collMap[role] || 'users';
       const fsRef = doc(firestore, `${coll}/${userId}`);
       setDocumentNonBlocking(fsRef, {
         isOnline: false,
