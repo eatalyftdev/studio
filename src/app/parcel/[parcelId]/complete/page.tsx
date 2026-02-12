@@ -6,6 +6,7 @@
  * 
  * - Features conditional "pop-in" submission button.
  * - Routes feedback to either Agent Ratings or Global Testimonials.
+ * - Provides direct access to the mission invoice.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -21,7 +22,6 @@ import {
     ArrowRight, 
     ShieldCheck, 
     Receipt, 
-    ChevronRight,
     Activity,
     Quote,
     Cpu,
@@ -32,6 +32,7 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import BottomNav from '@/components/bottom-nav';
+import Link from 'next/link';
 
 type Parcel = {
     id: string;
@@ -143,7 +144,7 @@ export default function ParcelCompletePage() {
             }
 
             await batch.commit();
-            router.push('/dashboard');
+            router.replace('/dashboard');
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
         } finally {
@@ -276,8 +277,8 @@ export default function ParcelCompletePage() {
                     <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                 </section>
 
-                {rating > 0 && (
-                    <div className="animate-in zoom-in fade-in duration-500">
+                <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-700">
+                    {rating > 0 && (
                         <Button onClick={handleSubmitFeedback} disabled={isSubmitting} className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl text-xs uppercase tracking-[0.3em] shadow-2xl shadow-primary/30 flex items-center justify-between px-8 transition-all active:scale-[0.98] group overflow-hidden relative">
                             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                             <span className="relative z-10">{isSubmitting ? 'SYNCHRONIZING...' : 'COMMIT INTELLIGENCE'}</span>
@@ -285,8 +286,20 @@ export default function ParcelCompletePage() {
                                 <ArrowRight size={20} />
                             </div>
                         </Button>
-                    </div>
-                )}
+                    )}
+
+                    <Button variant="outline" asChild className="w-full h-16 rounded-2xl border-border bg-secondary/30 hover:bg-secondary flex items-center justify-between px-8 active:scale-[0.98] transition-all group">
+                        <Link href={`/history/parcel/${parcelId}`}>
+                            <div className="flex flex-col items-start leading-none">
+                                <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-1">Financial Finality</span>
+                                <span className="text-sm font-black uppercase tracking-widest text-foreground">View Official Invoice</span>
+                            </div>
+                            <div className="p-2 rounded-xl bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white transition-colors border border-primary/10">
+                                <Receipt size={20} />
+                            </div>
+                        </Link>
+                    </Button>
+                </div>
 
                 <div className="pt-4 flex flex-col items-center gap-4 text-center opacity-40 grayscale">
                     <p className="text-[9px] font-black uppercase tracking-[0.4em] leading-relaxed">
