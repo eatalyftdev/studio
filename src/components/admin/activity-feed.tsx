@@ -10,7 +10,7 @@ import { Badge } from '../ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, collectionGroup, query, orderBy, limit } from 'firebase/firestore';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
 import LoadingSpinner from '../loading-spinner';
 
 export type ActivityItem = {
@@ -26,11 +26,10 @@ export type ActivityItem = {
 export default function ActivityFeed() {
     const firestore = useFirestore();
 
-    // 1. Define real-time queries for various ecosystem events
     const usersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users'), orderBy('createdAt', 'desc'), limit(5)) : null, [firestore]);
     const ridesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rides'), orderBy('createdAt', 'desc'), limit(5)) : null, [firestore]);
     const parcelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'parcels'), orderBy('createdAt', 'desc'), limit(5)) : null, [firestore]);
-    const ordersQuery = useMemoFirebase(() => firestore ? query(collectionGroup(firestore, 'food_orders'), orderBy('orderDate', 'desc'), limit(5)) : null, [firestore]);
+    const ordersQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'food_orders'), orderBy('orderDate', 'desc'), limit(5)) : null, [firestore]);
     const transactionsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'transactions'), orderBy('transactionDate', 'desc'), limit(5)) : null, [firestore]);
 
     const { data: users, isLoading: usersLoading } = useCollection(usersQuery);
@@ -39,7 +38,6 @@ export default function ActivityFeed() {
     const { data: orders, isLoading: ordersLoading } = useCollection(ordersQuery);
     const { data: transactions, isLoading: transactionsLoading } = useCollection(transactionsQuery);
 
-    // 2. Merge and sort all activities by timestamp with validation
     const activities = useMemo(() => {
         const merged: ActivityItem[] = [];
 

@@ -30,7 +30,7 @@ import {
     TrendingUp
 } from 'lucide-react';
 import Link from 'next/link';
-import { doc, collection, query, where, orderBy, limit, collectionGroup } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { useState, useEffect, useMemo } from 'react';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
@@ -69,6 +69,19 @@ const StatNode = ({ title, value, icon: Icon, color }: { title: string, value: s
     </div>
 );
 
+const MenuNode = ({ icon: Icon, label, sub, href = "#" }: { icon: any, label: string, sub?: string, href?: string }) => (
+    <Link href={href} className="flex items-center justify-between p-6 border-b border-border/10 group hover:bg-secondary/50 transition-all">
+        <div className="flex items-center gap-5">
+            <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-foreground group-hover:bg-primary group-hover:text-white transition-all duration-500"><Icon size={22} /></div>
+            <div className="flex flex-col">
+                <span className="font-black text-sm uppercase tracking-tighter">{label}</span>
+                {sub && <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">{sub}</span>}
+            </div>
+        </div>
+        <ChevronRight className="text-muted-foreground size-5 transition-transform group-hover:translate-x-1" />
+    </Link>
+);
+
 export default function ProfilePage() {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
@@ -76,7 +89,6 @@ export default function ProfilePage() {
   const firestore = useFirestore();
   const [isDarkTheme, setIsDarkTheme] = useState(false);
 
-  // 1. Fetch User Data
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return doc(firestore, `users/${user.uid}`);
@@ -84,7 +96,6 @@ export default function ProfilePage() {
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
 
-  // 2. Fetch Latest Transaction for the Settlement Card
   const latestTxQuery = useMemoFirebase(() => {
       if (!firestore || !user) return null;
       return query(collection(firestore, 'users', user.uid, 'transactions'), orderBy('transactionDate', 'desc'), limit(1));
@@ -92,9 +103,8 @@ export default function ProfilePage() {
 
   const { data: latestTx, isLoading: isTxLoading } = useCollection<Transaction>(latestTxQuery);
 
-  // 3. Fetch Completed Missions (Rides, Food, Parcels, Bus)
   const ridesQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'rides'), where('userId', '==', user.uid), where('status', '==', 'completed')) : null, [firestore, user]);
-  const foodQuery = useMemoFirebase(() => (firestore && user) ? query(collectionGroup(firestore, 'food_orders'), where('userId', '==', user.uid), where('status', '==', 'delivered')) : null, [firestore, user]);
+  const foodQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'food_orders'), where('userId', '==', user.uid), where('status', '==', 'delivered')) : null, [firestore, user]);
   const parcelsQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'parcels'), where('userId', '==', user.uid), where('status', '==', 'delivered')) : null, [firestore, user]);
   const busQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'bus'), where('userId', '==', user.uid), where('status', '==', 'used')) : null, [firestore, user]);
 
@@ -158,7 +168,6 @@ export default function ProfilePage() {
       <main className="p-6 md:p-10 lg:p-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
             
-            {/* LEFT PANE: Identity & Stats */}
             <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
                 <section className="flex flex-col items-center gap-8 py-10 bg-secondary/30 rounded-[3rem] border border-border/50 relative overflow-hidden group">
                     <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full bg-primary/5 rounded-full blur-[100px] pointer-events-none"></div>
@@ -231,41 +240,13 @@ export default function ProfilePage() {
                 </section>
             </div>
 
-            {/* RIGHT PANE: Config & Security */}
             <div className="lg:col-span-5 space-y-12 animate-in fade-in slide-in-from-right-4 duration-1000">
                 <section className="space-y-6">
                     <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">System Configuration</h3>
                     <div className="flex flex-col rounded-[2.5rem] bg-card border border-border/50 overflow-hidden shadow-sm">
-                        <Link href="/profile/settings" className="flex items-center justify-between p-6 border-b border-border/10 group hover:bg-secondary/50 transition-all">
-                            <div className="flex items-center gap-5">
-                                <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-foreground group-hover:bg-primary group-hover:text-white transition-all duration-500"><Settings size={22} /></div>
-                                <div className="flex flex-col">
-                                    <span className="font-black text-sm uppercase tracking-tighter">Preferences</span>
-                                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Theme, Notifications, Lang</span>
-                                </div>
-                            </div>
-                            <ChevronRight className="text-muted-foreground size-5 transition-transform group-hover:translate-x-1" />
-                        </Link>
-                        <Link href="/profile/support" className="flex items-center justify-between p-6 border-b border-border/10 group hover:bg-secondary/50 transition-all">
-                            <div className="flex items-center gap-5">
-                                <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-foreground group-hover:bg-primary group-hover:text-white transition-all duration-500"><LifeBuoy size={22} /></div>
-                                <div className="flex flex-col">
-                                    <span className="font-black text-sm uppercase tracking-tighter">Support Nexus</span>
-                                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Administrative assistance</span>
-                                </div>
-                            </div>
-                            <ChevronRight className="text-muted-foreground size-5 transition-transform group-hover:translate-x-1" />
-                        </Link>
-                        <Link href="/faq" className="flex items-center justify-between p-6 group hover:bg-secondary/50 transition-all">
-                            <div className="flex items-center gap-5">
-                                <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-foreground group-hover:bg-primary group-hover:text-white transition-all duration-500"><BookOpen size={22} /></div>
-                                <div className="flex flex-col">
-                                    <span className="font-black text-sm uppercase tracking-tighter">Documentation</span>
-                                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Ecosystem knowledge base</span>
-                                </div>
-                            </div>
-                            <ChevronRight className="text-muted-foreground size-5 transition-transform group-hover:translate-x-1" />
-                        </Link>
+                        <MenuNode icon={Settings} label="Preferences" sub="Theme, Notifications, Lang" href="/profile/settings" />
+                        <MenuNode icon={LifeBuoy} label="Support Nexus" sub="Administrative assistance" href="/profile/support" />
+                        <MenuNode icon={BookOpen} label="Documentation" sub="Ecosystem knowledge base" href="/faq" />
                     </div>
                 </section>
 
