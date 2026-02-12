@@ -1,7 +1,6 @@
-
 'use client';
 import Link from 'next/link';
-import { Car, Package, Utensils, ShoppingBasket, ArrowRight, Zap, Bus, Sparkles, Wrench } from 'lucide-react';
+import { Car, Package, Utensils, ArrowRight, Zap, Bus, ChevronRight, Wrench, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const primaryServices = [
