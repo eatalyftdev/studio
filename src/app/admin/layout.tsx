@@ -47,7 +47,9 @@ import {
     Activity as ActivityIcon,
     Navigation,
     Bus,
-    QrCode
+    QrCode,
+    Wrench,
+    Baby
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
@@ -73,49 +75,24 @@ const AdminSidebar = () => {
         items: [
           { href: '/admin/management/users', label: 'Users', icon: Users },
           { href: '/admin/management/drivers', label: 'Pilots', icon: Car },
-          { href: '/admin/management/rides', label: 'Mobility Log', icon: HistoryIcon },
+          { href: '/admin/management/delivery-agents', label: 'Agents', icon: Truck },
           { href: '/admin/management/vendors', label: 'Vendors', icon: Utensils },
-          { href: '/admin/management/menu', label: 'Menu Assets', icon: ChefHat },
-          { href: '/admin/management/food-orders', label: 'Food Orders', icon: ShoppingCart },
+          { href: '/admin/management/handymen', label: 'Technicians', icon: Wrench },
+          { href: '/admin/management/nanny', label: 'Caregivers', icon: Baby },
           { href: '/admin/management/agencies', label: 'Agencies', icon: Building },
           { href: '/admin/management/trips', label: 'Inter-City Missions', icon: Bus },
-          { href: '/agency/scan', label: 'Ticket Scanner', icon: QrCode },
-          { href: '/admin/management/delivery-agents', label: 'Agents', icon: Truck },
+          { href: '/admin/management/rides', label: 'Mobility Log', icon: HistoryIcon },
+          { href: '/admin/management/food-orders', label: 'Food Orders', icon: ShoppingCart },
           { href: '/admin/management/parcels', label: 'Parcels', icon: Send },
-          { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket },
         ],
       },
       {
-        group: 'Marketing & Engagement',
+        group: 'Communication & Finance',
         items: [
           { href: '/admin/management/promotions', label: 'Promo Codes', icon: Tag },
-          { href: '/admin/management/travel-deals', label: 'Travel Ads', icon: Plane },
-          { href: '/admin/management/partners', label: 'Partners', icon: Handshake },
-          { href: '/admin/management/testimonials', label: 'Testimonials', icon: Quote },
-          { href: '/admin/settings/loyalty', label: 'Loyalty Config', icon: Coins },
           { href: '/admin/management/broadcasts', label: 'Push Hub', icon: Megaphone },
-        ],
-      },
-      {
-        group: 'Communication & Content',
-        items: [
-          { href: '/admin/management/messages', label: 'Messages', icon: MessageSquare },
-          { href: '/admin/management/tickets', label: 'Support Tickets', icon: LifeBuoy },
-          { href: '/admin/management/faqs', label: 'FAQ Manager', icon: FileQuestion },
-          { href: '/admin/management/blog', label: 'Blog Posts', icon: FileText },
-          { href: '/admin/management/system-updates', label: 'System Ledger', icon: Sparkles },
-        ],
-      },
-      {
-        group: 'Finance & Core',
-        items: [
-          { href: '/admin/management/transactions', label: 'Transactions', icon: ReceiptText },
-          { href: '/admin/settings/rides', label: 'Ride Config', icon: Navigation },
-          { href: '/admin/settings/parcels', label: 'Logistics Config', icon: Package },
-          { href: '/admin/settings/payments', label: 'Payment Config', icon: Wallet },
-          { href: '/admin/settings/third-party', label: 'Third Party', icon: Boxes },
-          { href: '/admin/settings/seo', label: 'SEO Config', icon: Shield },
-          { href: '/admin/settings/system', label: 'System', icon: Settings },
+          { href: '/admin/management/tickets', label: 'Support Nexus', icon: LifeBuoy },
+          { href: '/admin/management/transactions', label: 'Ledger Audit', icon: ReceiptText },
         ],
       },
     ], []);

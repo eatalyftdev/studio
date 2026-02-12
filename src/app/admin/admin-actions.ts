@@ -186,6 +186,131 @@ export async function createAgentAction(data: any) {
 }
 
 /**
+ * Creates a Handyman account atomically.
+ */
+export async function createHandymanAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: `${data.firstName} ${data.lastName}`,
+        });
+
+        const uid = userRecord.uid;
+        const batch = db.batch();
+
+        batch.set(db.collection('users').doc(uid), {
+            id: uid,
+            uid: uid,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email,
+            phoneNumber: data.phoneNumber,
+            role: 'handyman',
+            active: true,
+            createdAt: Timestamp.now(),
+        });
+
+        batch.set(db.collection('handymen').doc(uid), {
+            id: uid,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email,
+            phoneNumber: data.phoneNumber,
+            specialty: data.specialty,
+            ratePerHour: Number(data.ratePerHour),
+            isVerified: true,
+            isTopRated: false,
+            jobsCompleted: 0,
+            rating: 5.0,
+            createdAt: Timestamp.now(),
+        });
+
+        batch.set(db.collection('wallets').doc(uid), {
+            id: uid,
+            uid: uid,
+            role: "handyman",
+            balance: 0,
+            points: 0,
+            currency: "XAF",
+            status: "active",
+            createdAt: Timestamp.now(),
+            updatedAt: Timestamp.now(),
+        });
+
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Creates a Nanny account atomically.
+ */
+export async function createNannyAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: `${data.firstName} ${data.lastName}`,
+        });
+
+        const uid = userRecord.uid;
+        const batch = db.batch();
+
+        batch.set(db.collection('users').doc(uid), {
+            id: uid,
+            uid: uid,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email,
+            phoneNumber: data.phoneNumber,
+            role: 'nanny',
+            active: true,
+            createdAt: Timestamp.now(),
+        });
+
+        batch.set(db.collection('nannies').doc(uid), {
+            id: uid,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email,
+            phoneNumber: data.phoneNumber,
+            serviceType: data.serviceType, // nanny, cleaning, both
+            ratePerHour: Number(data.ratePerHour),
+            isVerified: true,
+            jobsCompleted: 0,
+            rating: 5.0,
+            createdAt: Timestamp.now(),
+        });
+
+        batch.set(db.collection('wallets').doc(uid), {
+            id: uid,
+            uid: uid,
+            role: "nanny",
+            balance: 0,
+            points: 0,
+            currency: "XAF",
+            status: "active",
+            createdAt: Timestamp.now(),
+            updatedAt: Timestamp.now(),
+        });
+
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+/**
  * Generic high-authority document update.
  */
 export async function adminUpdateDocument(collection: string, id: string, data: any) {
@@ -375,6 +500,8 @@ export async function deleteUserAction(userId: string) {
         batch.delete(db.collection('agents').doc(userId));
         batch.delete(db.collection('vendors').doc(userId));
         batch.delete(db.collection('agencies').doc(userId));
+        batch.delete(db.collection('handymen').doc(userId));
+        batch.delete(db.collection('nannies').doc(userId));
 
         await batch.commit();
         await auth.deleteUser(userId);
