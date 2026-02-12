@@ -6,7 +6,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit, addDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, ChevronRight, Sparkles, Zap, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, ChevronRight, Sparkles, Zap, ShieldCheck, Activity } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -198,10 +198,10 @@ export default function WalletPage() {
                         </div>
 
                         <div className="flex flex-col sm:flex-row items-center gap-4">
-                            <Button className="w-full sm:flex-1 h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-xl shadow-primary/30 group/btn">
+                            <button className="w-full sm:flex-1 h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-xl shadow-primary/30 group/btn flex items-center justify-center gap-2">
                                 <Zap className="size-5 group-hover:scale-110 transition-transform" />
                                 Redeem Rewards
-                            </Button>
+                            </button>
                             <div className="w-full sm:flex-1 p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md flex flex-col items-center justify-center text-center">
                                 <span className="text-white/40 text-[8px] font-black uppercase tracking-[0.2em] mb-1">Conversion Node</span>
                                 <p className="text-xs font-bold text-white uppercase tracking-widest">100 Stars = ₣1</p>
