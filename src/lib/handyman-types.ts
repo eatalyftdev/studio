@@ -11,6 +11,7 @@ export type Handyman = {
     location?: { latitude: number; longitude: number };
     address?: string;
     isVerified: boolean;
+    bio?: string;
 };
 
 export type ServiceCategory = {
