@@ -1,8 +1,7 @@
-
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit, where } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -49,7 +48,7 @@ const ChatItem = ({
     isSelected: boolean; 
     onClick: () => void 
 }) => {
-    const participants = Object.values(chat.participants);
+    const participants = Object.values(chat.participants || {});
     
     const lastMsgTime = chat.lastMessage?.timestamp?.toDate 
         ? formatDistanceToNow(chat.lastMessage.timestamp.toDate(), { addSuffix: false })
@@ -70,8 +69,8 @@ const ChatItem = ({
                 <div className="flex -space-x-3">
                     {participants.slice(0, 2).map((p, i) => (
                         <Avatar key={i} className="size-10 border-2 border-background ring-2 ring-primary/10">
-                            <AvatarImage src={p.avatarUrl} />
-                            <AvatarFallback>{p.name[0]}</AvatarFallback>
+                            <AvatarImage src={p.avatarUrl || undefined} />
+                            <AvatarFallback>{(p.name || 'U')[0]}</AvatarFallback>
                         </Avatar>
                     ))}
                 </div>
@@ -82,7 +81,7 @@ const ChatItem = ({
             <div className="flex-1 min-w-0 ml-2">
                 <div className="flex justify-between items-baseline mb-0.5">
                     <p className="font-bold text-sm text-foreground truncate pr-2">
-                        {participants.map(p => p.name).join(' & ')}
+                        {participants.map(p => p.name || 'Unknown').join(' & ')}
                     </p>
                     <span className="text-[9px] font-bold text-muted-foreground whitespace-nowrap uppercase tracking-tighter">
                         {lastMsgTime}
@@ -131,10 +130,13 @@ export default function AdminMessagesHub() {
 
     const filteredChats = useMemo(() => {
         if (!chats) return [];
+        const q = (searchQuery || '').toLowerCase();
         return chats.filter(chat => {
-            if (chat.id === '_init') return false;
-            const names = Object.values(chat.participants).map(p => p.name.toLowerCase()).join(' ');
-            return names.includes(searchQuery.toLowerCase());
+            if (chat.id === '_init' || !chat.participants) return false;
+            const names = Object.values(chat.participants)
+                .map(p => (p?.name || '').toLowerCase())
+                .join(' ');
+            return names.includes(q);
         });
     }, [chats, searchQuery]);
 
@@ -180,16 +182,16 @@ export default function AdminMessagesHub() {
                         <div className="h-20 flex items-center justify-between px-6 border-b border-border/50 shadow-sm z-10 bg-background">
                             <div className="flex items-center gap-4 min-w-0">
                                 <div className="flex -space-x-2 shrink-0">
-                                    {Object.values(selectedChat.participants).map((p, i) => (
+                                    {Object.values(selectedChat.participants || {}).map((p, i) => (
                                         <Avatar key={i} className="size-10 border-2 border-background">
-                                            <AvatarImage src={p.avatarUrl} />
-                                            <AvatarFallback>{p.name[0]}</AvatarFallback>
+                                            <AvatarImage src={p.avatarUrl || undefined} />
+                                            <AvatarFallback>{(p.name || 'U')[0]}</AvatarFallback>
                                         </Avatar>
                                     ))}
                                 </div>
                                 <div className="flex flex-col min-w-0">
                                     <h3 className="font-bold text-sm truncate pr-4">
-                                        {Object.values(selectedChat.participants).map(p => p.name).join(' & ')}
+                                        {Object.values(selectedChat.participants || {}).map(p => p.name || 'Unknown').join(' & ')}
                                     </h3>
                                     <div className="flex items-center gap-2">
                                         <span className="size-2 rounded-full bg-green-500 animate-pulse"></span>
@@ -205,7 +207,7 @@ export default function AdminMessagesHub() {
                         <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-grid-pattern">
                             {areMessagesLoading ? <div className="flex items-center justify-center h-full"><LoadingSpinner /></div> : (
                                 messages?.filter(m => m.id !== '_init').map((msg, index) => {
-                                    const participant = selectedChat.participants[msg.senderId] || { name: 'Unknown' };
+                                    const participant = selectedChat.participants?.[msg.senderId] || { name: 'Unknown' };
                                     const isLeft = index % 2 === 0;
 
                                     return (

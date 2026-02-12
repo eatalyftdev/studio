@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -53,7 +52,7 @@ export default function AdminTestimonialManager() {
             userRole: formData.get('userRole') as string,
             content: formData.get('content') as string,
             rating: Number(formData.get('rating')),
-            avatarUrl: formData.get('avatarUrl') as string || '',
+            avatarUrl: (formData.get('avatarUrl') as string) || null,
             isActive: true,
             updatedAt: serverTimestamp(),
         };
@@ -87,13 +86,13 @@ export default function AdminTestimonialManager() {
             cell: ({ row }) => (
                 <div className="flex items-center gap-3">
                     <Avatar className="size-8 border border-border/50">
-                        <AvatarImage src={row.original.avatarUrl || undefined} alt={row.original.userName} />
+                        {row.original.avatarUrl && <AvatarImage src={row.original.avatarUrl} alt={row.original.userName} />}
                         <AvatarFallback className="text-[10px] font-black uppercase bg-secondary text-primary">
-                            {row.original.userName?.[0] || 'U'}
+                            {(row.original.userName || 'U')[0]}
                         </AvatarFallback>
                     </Avatar>
                     <div className="flex flex-col">
-                        <span className="font-bold text-sm">{row.original.userName}</span>
+                        <span className="font-bold text-sm">{row.original.userName || 'Anonymous'}</span>
                         <span className="text-[9px] text-muted-foreground uppercase tracking-widest">{row.original.userRole}</span>
                     </div>
                 </div>
