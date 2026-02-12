@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useUser, useDoc, useFirestore, useMemoFirebase, useFirebaseApp } from '@/firebase';
+import { useRouter, usePathname } from 'next/navigation';
+import { useUser, useDoc, useFirestore, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
 import { collection, query, where, orderBy, limit, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { getDatabase, ref } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
@@ -14,7 +14,6 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { 
     Bell, 
-    Power, 
     Star, 
     MapPin, 
     Wrench, 
@@ -30,18 +29,18 @@ import {
     CheckCircle2,
     Calendar,
     LayoutGrid,
-    QrCode,
     Settings,
     Plus,
     Scissors,
     Sparkles,
     User,
     TrendingUp,
-    Maximize
+    Maximize,
+    ShieldCheck,
+    MessageSquare
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
-import { useCollection } from '@/firebase';
+import { format, formatDistanceToNow } from 'date-fns';
 
 type HandymanProfile = {
     id: string;
@@ -57,15 +56,21 @@ type HandymanProfile = {
     profileImageUrl?: string;
 };
 
+type WalletData = {
+    balance: number;
+    points: number;
+};
+
 type Job = {
     id: string;
     userId: string;
     category: string;
     description: string;
     address: string;
-    status: string;
+    status: 'requested' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
     scheduledAt: any;
     estimatedCost: number;
+    chatId?: string;
 };
 
 const categoryIcons: Record<string, any> = {
@@ -132,9 +137,13 @@ const JobCard = ({ job, isNext = false }: { job: Job, isNext?: boolean }) => {
                         Start Service
                         <ArrowRight size={14} className="ml-2 transition-transform group-hover/btn:translate-x-1" />
                     </Button>
-                    <Button variant="outline" size="icon" className="size-14 rounded-2xl border-border bg-secondary/50 hover:bg-secondary transition-all">
-                        <Navigation size={20} className="text-muted-foreground" />
-                    </Button>
+                    {job.chatId && (
+                        <Button asChild variant="outline" size="icon" className="size-14 rounded-2xl border-border bg-secondary/50 hover:bg-secondary transition-all">
+                            <Link href={`/chat/${job.chatId}`}>
+                                <MessageSquare size={20} className="text-primary" />
+                            </Link>
+                        </Button>
+                    )}
                 </div>
             )}
             
@@ -149,6 +158,7 @@ export default function HandymanDashboard() {
     const firebaseApp = useFirebaseApp();
     const rtdb = firebaseApp ? getDatabase(firebaseApp) : null;
     const router = useRouter();
+    const pathname = usePathname();
     const { toast } = useToast();
     const [presenceStopper, setPresenceStopper] = useState<(() => void) | null>(null);
 
@@ -157,12 +167,24 @@ export default function HandymanDashboard() {
         return doc(firestore, 'handymen', user.uid);
     }, [user, firestore]);
 
+    const walletRef = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return doc(firestore, 'wallets', user.uid);
+    }, [user, firestore]);
+
     const jobsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'handyman_jobs'), where('handymanId', '==', user.uid), orderBy('scheduledAt', 'asc'), limit(10));
+        return query(
+            collection(firestore, 'handyman_jobs'), 
+            where('handymanId', '==', user.uid), 
+            where('status', 'in', ['requested', 'accepted', 'in_progress']),
+            orderBy('scheduledAt', 'asc'), 
+            limit(10)
+        );
     }, [user, firestore]);
 
     const { data: pro, isLoading: isProLoading } = useDoc<HandymanProfile>(proRef);
+    const { data: wallet, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
     const { data: jobs, isLoading: isJobsLoading } = useCollection<Job>(jobsQuery);
 
     // Presence Logic Sync
@@ -185,13 +207,12 @@ export default function HandymanDashboard() {
             .catch(e => toast({ variant: 'destructive', title: 'Sync Error', description: e.message }));
     };
 
-    if (isUserLoading || isProLoading || isJobsLoading) return <LoadingSpinner />;
+    if (isUserLoading || isProLoading || isJobsLoading || isWalletLoading) return <LoadingSpinner />;
     if (!pro) return <div className="p-20 text-center uppercase font-black opacity-20">Identity Severed</div>;
 
     const filteredJobs = jobs?.filter(j => j.id !== '_init') || [];
-    const upcomingJobs = filteredJobs.filter(j => j.status === 'requested' || j.status === 'accepted');
-    const nextJob = upcomingJobs[0];
-    const otherJobs = upcomingJobs.slice(1);
+    const nextJob = filteredJobs[0];
+    const otherJobs = filteredJobs.slice(1);
 
     return (
         <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
@@ -207,19 +228,19 @@ export default function HandymanDashboard() {
 
                 <nav className="flex-1 space-y-2">
                     {[
-                        { icon: LayoutGrid, label: 'Overview', active: true },
-                        { icon: Calendar, label: 'Schedule', active: false },
-                        { icon: Wallet, label: 'Earnings', active: false },
-                        { icon: Activity, label: 'Analytics', active: false },
-                        { icon: Settings, label: 'Node Config', active: false },
+                        { icon: LayoutGrid, label: 'Overview', active: true, href: '/handyman/dashboard' },
+                        { icon: Calendar, label: 'Schedule', active: false, href: '#' },
+                        { icon: Wallet, label: 'Earnings', active: false, href: '#' },
+                        { icon: Activity, label: 'Analytics', active: false, href: '#' },
+                        { icon: Settings, label: 'Node Config', active: false, href: '/profile' },
                     ].map(item => (
-                        <button key={item.label} className={cn(
+                        <Link key={item.label} href={item.href} className={cn(
                             "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] transition-all",
                             item.active ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                         )}>
                             <item.icon size={16} />
                             {item.label}
-                        </button>
+                        </Link>
                     ))}
                 </nav>
             </aside>
@@ -267,20 +288,20 @@ export default function HandymanDashboard() {
                                 </div>
                                 <div className="relative z-10 space-y-8">
                                     <div>
-                                        <p className="text-[10px] font-black uppercase tracking-[0.4em] opacity-60 mb-2">Today's Settlement</p>
-                                        <h2 className="text-5xl md:text-6xl font-black tracking-tighter">₣1,420.50</h2>
+                                        <p className="text-[10px] font-black uppercase tracking-[0.4em] opacity-60 mb-2">Current Liquid Assets</p>
+                                        <h2 className="text-5xl md:text-6xl font-black tracking-tighter">₣{wallet?.balance?.toLocaleString() || '0.00'}</h2>
                                     </div>
                                     <div className="flex flex-wrap gap-8">
                                         <div>
                                             <p className="text-[9px] font-black uppercase tracking-widest opacity-60 mb-1">Missions</p>
-                                            <p className="text-2xl font-black leading-none">08</p>
+                                            <p className="text-2xl font-black leading-none">{pro.jobsCompleted || 0}</p>
                                         </div>
                                         <div className="w-px h-8 bg-white/20"></div>
                                         <div>
-                                            <p className="text-[9px] font-black uppercase tracking-widest opacity-60 mb-1">Operational Hours</p>
-                                            <p className="text-2xl font-black leading-none">6.5</p>
+                                            <p className="text-[9px] font-black uppercase tracking-widest opacity-60 mb-1">Star Points</p>
+                                            <p className="text-2xl font-black leading-none">{wallet?.points || 0}</p>
                                         </div>
-                                        <Button variant="secondary" className="ml-auto h-12 px-6 rounded-xl bg-white text-primary font-black uppercase tracking-widest text-[10px] shadow-xl active:scale-95 transition-all">
+                                        <Button variant="secondary" className="ml-auto h-12 px-6 rounded-xl bg-white text-primary font-black uppercase tracking-widest text-[10px] shadow-xl active:scale-[0.98] transition-all">
                                             Execute Cashout
                                         </Button>
                                     </div>
@@ -307,8 +328,8 @@ export default function HandymanDashboard() {
                                         <div className="size-2 rounded-full bg-green-500 animate-pulse"></div>
                                     </div>
                                     <div>
-                                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Manifest Completion</p>
-                                        <p className="text-3xl font-black tracking-tighter">98%</p>
+                                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Node Latency</p>
+                                        <p className="text-3xl font-black tracking-tighter">Live</p>
                                     </div>
                                 </div>
                             </div>
@@ -356,7 +377,7 @@ export default function HandymanDashboard() {
                                             <div className="p-4 rounded-2xl bg-background/80 backdrop-blur-xl border border-border/50 flex items-center justify-between shadow-2xl">
                                                 <div className="flex items-center gap-3">
                                                     <div className="size-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary"><Navigation size={16}/></div>
-                                                    <span className="text-[10px] font-black uppercase tracking-widest">4.2 km to mission node</span>
+                                                    <span className="text-[10px] font-black uppercase tracking-widest">GPS Node Active</span>
                                                 </div>
                                                 <Button size="sm" variant="ghost" className="h-8 rounded-lg hover:bg-primary hover:text-white transition-all"><Maximize size={14}/></Button>
                                             </div>
@@ -365,7 +386,7 @@ export default function HandymanDashboard() {
 
                                     <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4">
                                         <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border/50 text-primary shadow-sm">
-                                            <Shield size={24} />
+                                            <ShieldCheck size={24} />
                                         </div>
                                         <h4 className="text-sm font-black uppercase tracking-widest">Technical Shield Active</h4>
                                         <p className="text-[10px] text-muted-foreground font-medium px-4 leading-relaxed uppercase tracking-widest opacity-60">
@@ -411,10 +432,10 @@ export default function HandymanDashboard() {
                     <Wallet size={20} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Wallet</span>
                 </button>
-                <button className="flex-1 flex flex-col items-center justify-center gap-1 opacity-40 hover:opacity-100 transition-opacity">
+                <Link href="/profile" className="flex-1 flex flex-col items-center justify-center gap-1 opacity-40 hover:opacity-100 transition-opacity">
                     <Settings size={20} />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
-                </button>
+                </Link>
             </nav>
 
             <div className="lg:hidden fixed bottom-1.5 left-1/2 -translate-x-1/2 w-32 h-1 bg-black/20 dark:bg-white/20 rounded-full z-[60]"></div>
