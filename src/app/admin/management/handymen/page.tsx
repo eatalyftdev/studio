@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Wrench, Star, Plus, ShieldCheck, Trash, User, Mail, Phone, Activity, MapPin, LocateFixed } from 'lucide-react';
+import { MoreHorizontal, Wrench, Star, Plus, ShieldCheck, Trash, Edit, Mail, Phone, Activity, MapPin, LocateFixed, Bolt, Hammer, Sparkles, Briefcase } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -19,10 +19,11 @@ import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Handyman } from '@/lib/handyman-types';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
+import { collection, query, doc } from 'firebase/firestore';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -30,29 +31,6 @@ import { useForm } from 'react-hook-form';
 import { createHandymanAction, deleteUserAction, adminUpdateDocument } from '../../admin-actions';
 import LoadingSpinner from '@/components/loading-spinner';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
-
-const libraries: ("places")[] = ["places"];
-
-const mapContainerStyle = {
-  width: '100%',
-  height: '200px',
-  borderRadius: '1rem',
-};
-
-const defaultCenter = {
-  lat: 4.04827,
-  lng: 9.70428,
-};
-
-const mapOptions = {
-    disableDefaultUI: true,
-    zoomControl: true,
-    styles: [
-        { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
-        { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
-    ],
-};
 
 const handymanSchema = z.object({
   firstName: z.string().min(1, 'First name required'),
@@ -61,139 +39,21 @@ const handymanSchema = z.object({
   phoneNumber: z.string().min(9, 'Valid phone required'),
   specialty: z.string().min(1, 'Specialty required'),
   ratePerHour: z.coerce.number().min(500, 'Min ₣500/hr'),
-  password: z.string().min(8, 'Min 8 chars'),
-  address: z.string().min(5, 'Address required'),
-  latitude: z.number(),
-  longitude: z.number(),
+  bio: z.string().optional(),
+  standardRate: z.coerce.number().optional(),
+  installRate: z.coerce.number().optional(),
+  emergencyRate: z.coerce.number().optional(),
+  consultationRate: z.coerce.number().optional(),
 });
 
 type HandymanFormValue = z.infer<typeof handymanSchema>;
-
-function AddHandymanForm({ onFormSubmit }: { onFormSubmit: () => void }) {
-    const { toast } = useToast();
-    const [isSubmitting, setIsSubmitting] = React.useState(false);
-    const [autocomplete, setAutocomplete] = React.useState<google.maps.places.Autocomplete | null>(null);
-    
-    const form = useForm<HandymanFormValue>({
-        resolver: zodResolver(handymanSchema),
-        defaultValues: { 
-            firstName: '', 
-            lastName: '', 
-            email: '', 
-            phoneNumber: '', 
-            specialty: 'repair', 
-            ratePerHour: 2000, 
-            password: '',
-            address: '',
-            latitude: defaultCenter.lat,
-            longitude: defaultCenter.lng
-        }
-    });
-
-    const onPlaceChanged = () => {
-        if (autocomplete !== null) {
-            const place = autocomplete.getPlace();
-            if (place.formatted_address) form.setValue('address', place.formatted_address);
-            if (place.geometry?.location) {
-                form.setValue('latitude', place.geometry.location.lat());
-                form.setValue('longitude', place.geometry.location.lng());
-            }
-        }
-    };
-
-    const onSubmit = async (data: HandymanFormValue) => {
-        setIsSubmitting(true);
-        try {
-            const result = await createHandymanAction(data);
-            if (result.success) {
-                toast({ title: "Technician Deployed", description: "Professional node initialized via Admin SDK." });
-                onFormSubmit();
-            } else throw new Error(result.error);
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Deployment Failure", description: error.message });
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
-    return (
-        <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4 max-h-[70vh] overflow-y-auto no-scrollbar px-1">
-                <div className="grid grid-cols-2 gap-4">
-                    <FormField control={form.control} name="firstName" render={({ field }) => (
-                        <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">First Name</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                    <FormField control={form.control} name="lastName" render={({ field }) => (
-                        <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Last Name</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                    <FormField control={form.control} name="email" render={({ field }) => (
-                        <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Terminal Email</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                    <FormField control={form.control} name="password" render={({ field }) => (
-                        <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Access Key</FormLabel><FormControl><Input type="password" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                </div>
-
-                <div className="space-y-4 p-5 rounded-[2rem] bg-secondary/30 border border-border/50">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-primary ml-1">Operational Node</Label>
-                    <div className="relative mb-4 group">
-                        <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary" />
-                        <Autocomplete onLoad={setAutocomplete} onPlaceChanged={onPlaceChanged} fields={['formatted_address', 'geometry']}>
-                            <Input className="h-12 pl-10 rounded-xl bg-background border-border/50 font-bold text-sm" placeholder="Search service address..." {...form.register('address')} />
-                        </Autocomplete>
-                    </div>
-                    <div className="relative overflow-hidden rounded-2xl border border-border/50 h-[200px]">
-                        <GoogleMap mapContainerStyle={mapContainerStyle} center={{ lat: form.watch('latitude'), lng: form.watch('longitude') }} zoom={15} options={mapOptions}>
-                            <MarkerF position={{ lat: form.watch('latitude'), lng: form.watch('longitude') }} draggable={true} onDragEnd={(e) => { if(e.latLng) { form.setValue('latitude', e.latLng.lat()); form.setValue('longitude', e.latLng.lng()); }}} />
-                        </GoogleMap>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                    <FormField control={form.control} name="specialty" render={({ field }) => (
-                        <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Technical Vertical</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                <FormControl><SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold"><SelectValue /></SelectTrigger></FormControl>
-                                <SelectContent>
-                                    <SelectItem value="plumbing">Plumbing</SelectItem>
-                                    <SelectItem value="electrical">Electrical</SelectItem>
-                                    <SelectItem value="carpentry">Carpentry</SelectItem>
-                                    <SelectItem value="repair">General Repair</SelectItem>
-                                    <SelectItem value="painting">Painting</SelectItem>
-                                    <SelectItem value="barber">Barber</SelectItem>
-                                    <SelectItem value="nailtech">Nail Tech</SelectItem>
-                                    <SelectItem value="hairstylist">Hair Stylist</SelectItem>
-                                    <SelectItem value="tailor">Tailor</SelectItem>
-                                    <SelectItem value="mechanic">Mechanic</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </FormItem>
-                    )} />
-                    <FormField control={form.control} name="ratePerHour" render={({ field }) => (
-                        <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Manifest Rate (₣/hr)</FormLabel><FormControl><Input type="number" className="h-12 bg-secondary/50 border-none rounded-xl font-black" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                </div>
-                <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
-                    {isSubmitting ? 'Syncing...' : 'Initialize Technician'}
-                </Button>
-            </form>
-        </Form>
-    );
-}
 
 export default function HandymenManagementPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
+  const [editingPro, setEditingPro] = React.useState<Handyman | null>(null);
   const [proToDelete, setProToDelete] = React.useState<{id: string, name: string} | null>(null);
-
-  const { isLoaded } = useLoadScript({
-    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-    libraries,
-  });
 
   const handymenQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -201,6 +61,49 @@ export default function HandymenManagementPage() {
   }, [firestore]);
 
   const { data: handymen, isLoading } = useCollection<Handyman>(handymenQuery);
+
+  const editForm = useForm<HandymanFormValue>({
+    resolver: zodResolver(handymanSchema),
+  });
+
+  React.useEffect(() => {
+    if (editingPro) {
+        editForm.reset({
+            firstName: editingPro.firstName,
+            lastName: editingPro.lastName,
+            email: editingPro.email || '',
+            phoneNumber: editingPro.phoneNumber || '',
+            specialty: editingPro.specialty,
+            ratePerHour: editingPro.ratePerHour,
+            bio: editingPro.bio || '',
+            standardRate: editingPro.rates?.standard || editingPro.ratePerHour,
+            installRate: editingPro.rates?.install || Math.round(editingPro.ratePerHour * 1.5),
+            emergencyRate: editingPro.rates?.emergency || Math.round(editingPro.ratePerHour * 2.5),
+            consultationRate: editingPro.rates?.consultation || Math.round(editingPro.ratePerHour * 0.5),
+        });
+    }
+  }, [editingPro, editForm]);
+
+  const handleUpdatePro = async (data: HandymanFormValue) => {
+    if (!editingPro) return;
+    try {
+        const result = await adminUpdateDocument('handymen', editingPro.id, {
+            ...data,
+            rates: {
+                standard: data.standardRate || data.ratePerHour,
+                install: data.installRate || Math.round(data.ratePerHour * 1.5),
+                emergency: data.emergencyRate || Math.round(data.ratePerHour * 2.5),
+                consultation: data.consultationRate || Math.round(data.ratePerHour * 0.5),
+            }
+        });
+        if (result.success) {
+            toast({ title: "Intelligence Updated", description: "Technician node synchronized via Admin SDK." });
+            setEditingPro(null);
+        } else throw new Error(result.error);
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: "Update Failed", description: error.message });
+    }
+  };
 
   const handleUpdateTopRated = async (id: string, current: boolean) => {
       const result = await adminUpdateDocument('handymen', id, { isTopRated: !current });
@@ -233,13 +136,17 @@ export default function HandymenManagementPage() {
     },
     {
       accessorKey: 'ratePerHour',
-      header: 'Rate Hub',
+      header: 'Base Rate',
       cell: ({ row }) => <span className="font-black text-primary">₣{row.original.ratePerHour.toLocaleString()}/hr</span>
     },
     {
-      accessorKey: 'address',
-      header: 'Location',
-      cell: ({ row }) => <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground truncate max-w-[150px]"><MapPin size={12}/>{row.original.address?.split(',')[0]}</div>
+      accessorKey: 'isVerified',
+      header: 'Audit Status',
+      cell: ({ row }) => row.original.isVerified ? (
+          <Badge className="bg-green-500/10 text-green-500 border-green-500/20 text-[8px] font-black uppercase">Verified</Badge>
+      ) : (
+          <Badge variant="secondary" className="text-[8px] font-black uppercase opacity-40">Pending</Badge>
+      )
     },
     {
       id: 'actions',
@@ -249,6 +156,9 @@ export default function HandymenManagementPage() {
                 <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="rounded-full"><MoreHorizontal className="h-4" /></Button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56 rounded-xl p-2 shadow-2xl">
                     <DropdownMenuLabel className="text-[10px] font-black uppercase opacity-60">Admin Override</DropdownMenuLabel>
+                    <DropdownMenuItem onSelect={() => setEditingPro(row.original)}>
+                        <Edit size={14} className="mr-2" /> Edit Manifest
+                    </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => handleUpdateTopRated(row.original.id, row.original.isTopRated)}>
                         {row.original.isTopRated ? 'Revoke Top Tier' : 'Grant Top Tier'}
                     </DropdownMenuItem>
@@ -263,8 +173,6 @@ export default function HandymenManagementPage() {
     }
   ];
 
-  if (!isLoaded) return <LoadingSpinner />;
-
   return (
     <div className="w-full space-y-6 animate-in fade-in duration-700">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -276,9 +184,6 @@ export default function HandymenManagementPage() {
                 <Badge variant="outline" className="h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
                     <Activity className="size-3 mr-2 animate-pulse" /> SDK Command Active
                 </Badge>
-                <Button onClick={() => setIsCreateOpen(true)} className="h-9 px-4 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2">
-                    <Plus size={14} /> Deploy Technician
-                </Button>
             </div>
         </div>
 
@@ -294,12 +199,53 @@ export default function HandymenManagementPage() {
             </CardContent>
         </Card>
 
-        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+        {/* Edit Professional Manifest Dialog */}
+        <Dialog open={!!editingPro} onOpenChange={(open) => !open && setEditingPro(null)}>
             <DialogContent className="max-w-2xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
                 <DialogHeader className="p-8 bg-secondary/30 border-b">
-                    <DialogTitle className="text-xl font-black uppercase tracking-tighter flex items-center gap-2"><Plus className="text-primary size-5" /> Node Initialization</DialogTitle>
+                    <DialogTitle className="text-xl font-black uppercase tracking-tighter flex items-center gap-2"><Edit className="text-primary size-5" /> Manifest Override</DialogTitle>
+                    <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">Update professional credentials and specialized settlement rates.</DialogDescription>
                 </DialogHeader>
-                <div className="p-8"><AddHandymanForm onFormSubmit={() => setIsCreateOpen(false)} /></div>
+                <div className="p-8">
+                    <Form {...editForm}>
+                        <form onSubmit={editForm.handleSubmit(handleUpdatePro)} className="space-y-6 max-h-[60vh] overflow-y-auto no-scrollbar px-1">
+                            <div className="grid grid-cols-2 gap-4">
+                                <FormField control={editForm.control} name="firstName" render={({ field }) => (
+                                    <FormItem><FormLabel className="text-[10px] font-black uppercase">First Name</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none font-bold" {...field} /></FormControl></FormItem>
+                                )} />
+                                <FormField control={editForm.control} name="lastName" render={({ field }) => (
+                                    <FormItem><FormLabel className="text-[10px] font-black uppercase">Last Name</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none font-bold" {...field} /></FormControl></FormItem>
+                                )} />
+                            </div>
+
+                            <FormField control={editForm.control} name="bio" render={({ field }) => (
+                                <FormItem><FormLabel className="text-[10px] font-black uppercase">Professional Bio</FormLabel><FormControl><Textarea className="bg-secondary/50 border-none font-medium text-sm leading-relaxed min-h-[100px]" {...field} /></FormControl></FormItem>
+                            )} />
+
+                            <div className="space-y-4">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Settlement Rate Manifest</h3>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <FormField control={editForm.control} name="standardRate" render={({ field }) => (
+                                        <FormItem><FormLabel className="text-[9px] font-black uppercase flex items-center gap-2"><Wrench size={12}/> Standard (₣/hr)</FormLabel><FormControl><Input type="number" className="h-12 bg-secondary/50 border-none font-black" {...field} /></FormControl></FormItem>
+                                    )} />
+                                    <FormField control={editForm.control} name="installRate" render={({ field }) => (
+                                        <FormItem><FormLabel className="text-[9px] font-black uppercase flex items-center gap-2"><Bolt size={12}/> Install (₣/hr)</FormLabel><FormControl><Input type="number" className="h-12 bg-secondary/50 border-none font-black" {...field} /></FormControl></FormItem>
+                                    )} />
+                                    <FormField control={editForm.control} name="emergencyRate" render={({ field }) => (
+                                        <FormItem><FormLabel className="text-[9px] font-black uppercase flex items-center gap-2"><Sparkles size={12}/> Emergency (₣/fix)</FormLabel><FormControl><Input type="number" className="h-12 bg-secondary/50 border-none font-black" {...field} /></FormControl></FormItem>
+                                    )} />
+                                    <FormField control={editForm.control} name="consultationRate" render={({ field }) => (
+                                        <FormItem><FormLabel className="text-[9px] font-black uppercase flex items-center gap-2"><Briefcase size={12}/> Consultation (₣/hr)</FormLabel><FormControl><Input type="number" className="h-12 bg-secondary/50 border-none font-black" {...field} /></FormControl></FormItem>
+                                    )} />
+                                </div>
+                            </div>
+
+                            <Button type="submit" className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl transition-all">
+                                Synchronize Node
+                            </Button>
+                        </form>
+                    </Form>
+                </div>
             </DialogContent>
         </Dialog>
 

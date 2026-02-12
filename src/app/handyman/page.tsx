@@ -36,7 +36,9 @@ import {
     Calendar as CalendarIcon,
     Shield,
     Scissors,
-    User
+    User,
+    Briefcase,
+    Quote
 } from 'lucide-react';
 import { addDays, format } from 'date-fns';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -46,6 +48,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
 import BottomNav from '@/components/bottom-nav';
 import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 
 const serviceCategories: ServiceCategory[] = [
   { id: 'plumbing', label: 'Plumbing', icon: Wrench },
@@ -76,6 +79,27 @@ const generateDates = () => {
 };
 
 const libraries: ('places')[] = ['places'];
+
+const SettlementRateNode = ({ label, rate, icon: Icon, per = 'HR' }: { label: string, rate: number, icon: any, per?: string }) => (
+    <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-card border border-border shadow-sm group hover:border-primary/30 transition-all duration-500">
+        <div className="flex items-center gap-4">
+            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
+                <Icon size={20} />
+            </div>
+            <div className="flex flex-col">
+                <span className="font-black text-[10px] uppercase tracking-tighter text-foreground leading-none">{label}</span>
+                <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">Verified Rate</span>
+            </div>
+        </div>
+        <div className="text-right flex items-center gap-2">
+            <span className="text-primary font-black text-xs">₣</span>
+            <div className="flex flex-col items-end">
+                <span className="text-lg font-black tracking-tighter leading-none">{rate.toLocaleString()}</span>
+                <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-1">PER {per}</span>
+            </div>
+        </div>
+    </div>
+);
 
 function HandymanPageContent() {
   const { user } = useUser();
@@ -166,7 +190,7 @@ function HandymanPageContent() {
             scheduledAt: scheduledDateTime,
             createdAt: serverTimestamp(),
             status: 'requested',
-            estimatedCost: selectedHandyman.ratePerHour * 2,
+            estimatedCost: selectedHandyman.rates?.standard || (selectedHandyman.ratePerHour * 2),
             chatId: chatRef.id
         };
 
@@ -181,11 +205,11 @@ function HandymanPageContent() {
     }
   }
 
-  const estimate = selectedHandyman ? (selectedHandyman.ratePerHour * 2) : 0;
+  const estimate = selectedHandyman ? (selectedHandyman.rates?.standard || selectedHandyman.ratePerHour * 2) : 0;
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 selection:bg-primary selection:text-white pb-32">
-      <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+      <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                 <ArrowLeft size={20} />
@@ -231,6 +255,34 @@ function HandymanPageContent() {
                         ))}
                     </div>
                 </section>
+
+                {selectedHandyman && (
+                    <section className="space-y-8 animate-in zoom-in-95 duration-700">
+                        <div className="flex flex-col gap-6">
+                            <div className="flex items-center justify-between px-1">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary leading-none">Settlement Rates</h3>
+                                <Badge variant="outline" className="text-[8px] font-black uppercase h-5 px-2 border-primary/20 text-primary">Manifest V2.0</Badge>
+                            </div>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <SettlementRateNode label="Standard Repair" rate={selectedHandyman.rates?.standard || selectedHandyman.ratePerHour} icon={Wrench} />
+                                <SettlementRateNode label="Install Protocol" rate={selectedHandyman.rates?.install || Math.round(selectedHandyman.ratePerHour * 1.5)} icon={Bolt} />
+                                <SettlementRateNode label="Emergency Dispatch" rate={selectedHandyman.rates?.emergency || Math.round(selectedHandyman.ratePerHour * 2.5)} icon={Sparkles} per="FIX" />
+                                <SettlementRateNode label="Consultation Node" rate={selectedHandyman.rates?.consultation || Math.round(selectedHandyman.ratePerHour * 0.5)} icon={Briefcase} />
+                            </div>
+
+                            {selectedHandyman.bio && (
+                                <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 relative overflow-hidden group">
+                                    <Quote className="absolute left-6 top-6 size-10 text-primary opacity-5" />
+                                    <p className="text-sm font-medium italic text-muted-foreground leading-relaxed relative z-10 pl-6">
+                                        "{selectedHandyman.bio}"
+                                    </p>
+                                    <div className="absolute -right-4 -bottom-4 size-20 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                )}
 
                 <section className="space-y-4">
                     <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] ml-1">Geospatial Data</h3>

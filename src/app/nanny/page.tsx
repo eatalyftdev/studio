@@ -33,7 +33,9 @@ import {
     Info,
     MapPin,
     Zap,
-    Shield
+    Shield,
+    Briefcase,
+    Quote
 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -77,6 +79,27 @@ const generateDates = () => {
   }
   return dates;
 };
+
+const SettlementRateNode = ({ label, rate, icon: Icon, per = 'HR' }: { label: string, rate: number, icon: any, per?: string }) => (
+    <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-card border border-border shadow-sm group hover:border-primary/30 transition-all duration-500">
+        <div className="flex items-center gap-4">
+            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
+                <Icon size={20} />
+            </div>
+            <div className="flex flex-col">
+                <span className="font-black text-[10px] uppercase tracking-tighter text-foreground leading-none">{label}</span>
+                <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">Verified Rate</span>
+            </div>
+        </div>
+        <div className="text-right flex items-center gap-2">
+            <span className="text-primary font-black text-xs">₣</span>
+            <div className="flex flex-col items-end">
+                <span className="text-lg font-black tracking-tighter leading-none">{rate.toLocaleString()}</span>
+                <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-1">PER {per}</span>
+            </div>
+        </div>
+    </div>
+);
 
 const libraries: ('places')[] = ['places'];
 
@@ -146,7 +169,8 @@ function NannyPageContent() {
             // 1. Initialize Communication Node
             const chatData = {
                 id: chatRef.id,
-                participants: {
+                participants: [user.uid, selectedProvider.id],
+                participantsData: {
                     [user.uid]: { name: user.displayName || 'User', avatarUrl: user.photoURL || '', role: 'user' },
                     [selectedProvider.id]: { name: `${selectedProvider.firstName} ${selectedProvider.lastName}`, avatarUrl: selectedProvider.profileImageUrl || '', role: 'nanny' }
                 },
@@ -167,7 +191,7 @@ function NannyPageContent() {
                 address: address,
                 scheduledAt: scheduledDateTime,
                 status: 'requested',
-                totalCost: duration * (selectedProvider?.ratePerHour || 0),
+                totalCost: duration * (selectedProvider?.rates?.standard || selectedProvider?.ratePerHour || 0),
                 createdAt: serverTimestamp(),
                 chatId: chatRef.id
             };
@@ -183,11 +207,11 @@ function NannyPageContent() {
         }
     }
 
-    const estimate = duration * (selectedProvider?.ratePerHour || 0);
+    const estimate = duration * (selectedProvider?.rates?.standard || selectedProvider?.ratePerHour || 0);
 
     return (
         <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000">
-            <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+            <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
@@ -231,6 +255,34 @@ function NannyPageContent() {
                             </RadioGroup>
                         </section>
 
+                        {selectedProvider && (
+                            <section className="space-y-8 animate-in zoom-in-95 duration-700">
+                                <div className="flex flex-col gap-6">
+                                    <div className="flex items-center justify-between px-1">
+                                        <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary leading-none">Settlement Rates</h3>
+                                        <Badge variant="outline" className="text-[8px] font-black uppercase h-5 px-2 border-primary/20 text-primary">Protocol V2.0</Badge>
+                                    </div>
+                                    
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <SettlementRateNode label="Standard Care" rate={selectedProvider.rates?.standard || selectedProvider.ratePerHour} icon={Baby} />
+                                        <SettlementRateNode label="Sanitization" rate={selectedProvider.rates?.install || Math.round(selectedProvider.ratePerHour * 1.2)} icon={Sparkles} />
+                                        <SettlementRateNode label="Emergency" rate={selectedProvider.rates?.emergency || Math.round(selectedProvider.ratePerHour * 2.5)} icon={Zap} per="FIX" />
+                                        <SettlementRateNode label="Consultation" rate={selectedProvider.rates?.consultation || Math.round(selectedProvider.ratePerHour * 0.5)} icon={Briefcase} />
+                                    </div>
+
+                                    {selectedProvider.bio && (
+                                        <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 relative overflow-hidden group">
+                                            <Quote className="absolute left-6 top-6 size-10 text-primary opacity-5" />
+                                            <p className="text-sm font-medium italic text-muted-foreground leading-relaxed relative z-10 pl-6">
+                                                "{selectedProvider.bio}"
+                                            </p>
+                                            <div className="absolute -right-4 -bottom-4 size-20 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                        </div>
+                                    )}
+                                </div>
+                            </section>
+                        )}
+
                         <section className="space-y-4">
                             <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] ml-1">Geospatial Sync</h3>
                             <div className="relative group">
@@ -266,31 +318,8 @@ function NannyPageContent() {
                         </section>
                         
                         <section className="space-y-6">
-                            <div className="flex items-center gap-2 px-1">
-                                <Zap size={14} className="text-primary" />
-                                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Special Protocols</h3>
-                            </div>
-                            <div className="flex gap-3 pb-2 overflow-x-auto no-scrollbar">
-                                {specialRequirements.filter(r => service === 'cleaning' ? ['deep-clean', 'ironing', 'laundry'].includes(r.id) : ['pet-friendly', 'cooking'].includes(r.id)).map(req => (
-                                    <Button 
-                                        key={req.id} 
-                                        variant={selectedReqs.includes(req.id) ? 'default' : 'secondary'} 
-                                        onClick={() => handleReqToggle(req.id)} 
-                                        className={cn(
-                                            "h-12 shrink-0 px-6 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 group",
-                                            selectedReqs.includes(req.id) ? "shadow-lg shadow-primary/20 border-none" : "bg-card border border-border/50 text-muted-foreground hover:bg-secondary"
-                                        )}
-                                    >
-                                    <req.icon className={cn("size-4 mr-2", !selectedReqs.includes(req.id) && "text-primary")} />
-                                    <span>{req.label}</span>
-                                    </Button>
-                                ))}
-                            </div>
-                        </section>
-                        
-                        <section className="space-y-6">
                             <div className="flex items-center justify-between px-1">
-                                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Temporal Hub</h3>
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground">Temporal Hub</h3>
                                 <Calendar className="text-primary size-4" />
                             </div>
                             
@@ -379,7 +408,7 @@ function NannyPageContent() {
                                                     </div>
                                                 </div>
                                                 <div className="text-right flex flex-col items-end gap-1">
-                                                    <p className="text-2xl font-black tracking-tighter">₣{provider.ratePerHour.toLocaleString()}</p>
+                                                    <p className="text-2xl font-black tracking-tighter">₣{(provider.rates?.standard || provider.ratePerHour).toLocaleString()}</p>
                                                     <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">PER HOUR</span>
                                                 </div>
                                             </div>

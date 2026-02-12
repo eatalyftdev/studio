@@ -1,3 +1,10 @@
+export type ProfessionalRates = {
+    standard: number;
+    install: number;
+    emergency: number;
+    consultation: number;
+};
+
 export type Handyman = {
     id: string;
     firstName: string;
@@ -6,11 +13,28 @@ export type Handyman = {
     rating: number;
     jobsCompleted: number;
     ratePerHour: number;
+    rates?: ProfessionalRates;
     profileImageUrl: string;
     isTopRated: boolean;
     location?: { latitude: number; longitude: number };
     address?: string;
     isVerified: boolean;
+    bio?: string;
+};
+
+export type Nanny = {
+    id: string;
+    firstName: string;
+    lastName: string;
+    serviceType: string;
+    rating: number;
+    jobsCompleted: number;
+    ratePerHour: number;
+    rates?: ProfessionalRates;
+    profileImageUrl: string;
+    isVerified: boolean;
+    location?: { latitude: number; longitude: number };
+    address?: string;
     bio?: string;
 };
 
