@@ -199,7 +199,7 @@ export default function WalletPage() {
 
                         <div className="flex flex-col sm:flex-row items-center gap-4">
                             <button className="w-full sm:flex-1 h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-xl shadow-primary/30 group/btn flex items-center justify-center gap-2">
-                                <Zap size={5} group-hover:scale-110 transition-transform className="size-5" />
+                                <Zap className="size-5 group-hover/btn:scale-110 transition-transform" />
                                 Redeem Rewards
                             </button>
                             <div className="w-full sm:flex-1 p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md flex flex-col items-center justify-center text-center">
@@ -230,7 +230,7 @@ export default function WalletPage() {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                 <FormField control={form.control} name="amount" render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Settlement Amount (₣)</FormLabel>
+                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Settlement Amount (₣)</Label>
                                         <FormControl>
                                             <Input className="w-full bg-secondary/50 border-none rounded-2xl h-16 font-black text-3xl focus:ring-1 focus:ring-primary shadow-inner px-6" type="number" {...field}/>
                                         </FormControl>
