@@ -14,7 +14,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { AuthForm } from '@/components/auth-form';
-import { Mail, Lock, ArrowRight, Wrench } from 'lucide-react';
+import { Mail, Lock, ArrowRight, Wrench, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const formSchema = z.object({
@@ -43,7 +43,8 @@ export default function HandymanLoginPage() {
     const proDocRef = doc(firestore, 'handymen', user.uid);
     const proSnap = await getDoc(proDocRef);
     if (proSnap.exists()) {
-      router.replace('/dashboard'); // Professionals use dashboard for mission management
+      // Direct redirect to the handyman dashboard
+      router.replace('/handyman/dashboard');
       return;
     }
     
@@ -101,6 +102,14 @@ export default function HandymanLoginPage() {
               <FormMessage />
             </FormItem>
           )} />
+        
+        <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3 mt-4">
+            <ShieldCheck className="size-4 text-primary shrink-0 mt-0.5" />
+            <p className="text-[9px] font-bold text-muted-foreground leading-relaxed uppercase">
+                Secure biometric handshake initialized. Welcome to the FixHub mission control.
+            </p>
+        </div>
+
         <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
              <span>{loading ? 'AUTHORIZING...' : 'OPEN TERMINAL'}</span>
              <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>

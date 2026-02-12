@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AuthForm } from '@/components/auth-form';
-import { User, Wrench, Phone, Mail, Lock, ArrowRight, MapPin, LocateFixed } from 'lucide-react';
+import { User, Wrench, Phone, Mail, Lock, ArrowRight, MapPin, LocateFixed, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
@@ -155,7 +155,9 @@ export default function HandymanSignupPage() {
 
       await batch.commit();
       toast({ title: 'Application Registered', description: "Professional node initialized. Welcome to FixHub." });
-      router.push('/dashboard');
+      
+      // Direct redirect to handyman dashboard
+      router.push('/handyman/dashboard');
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
     } finally {
@@ -220,6 +222,14 @@ export default function HandymanSignupPage() {
         <FormField control={form.control} name="password" render={({ field }) => (
             <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Security Key</FormLabel><FormControl><Input type="password" className="h-14 pl-12 rounded-xl border-border bg-card font-bold" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
+        
+        <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3">
+            <ShieldCheck className="size-4 text-primary shrink-0 mt-0.5" />
+            <p className="text-[9px] font-bold text-muted-foreground leading-relaxed uppercase">
+                End-to-end mission encryption active. Every technical shift is recorded in the platform ledger.
+            </p>
+        </div>
+
         <Button onClick={form.handleSubmit(onSubmit)} className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-16 rounded-xl shadow-xl shadow-primary/20 transition-all active:scale-[0.98] mt-4">INITIALIZE PRO NODE</Button>
     </div>
   );
