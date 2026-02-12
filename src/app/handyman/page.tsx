@@ -2,11 +2,7 @@
 
 /**
  * @fileOverview Horizon Premium Handyman Service Hub.
- * Fully responsive architecture optimized for all device nodes.
- * 
- * - Mobile: Single-column guided flow.
- * - Desktop: Dual-pane layout with sticky manifest.
- * - Proximity detection and high-fidelity manifest sync.
+ * Fully dynamic architecture synchronized with the live professional registry.
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -86,17 +82,22 @@ function HandymanPageContent() {
   const [description, setDescription] = useState('');
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedTime, setSelectedTime] = useState('10:00 - 12:00');
-  const [selectedHandyman, setSelectedHandyman] = useState<Handyman | null>(null);
+  const [selectedHandymanId, setSelectedHandymanId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const dates = useMemo(generateDates, []);
 
+  // --- REAL-TIME INTEL SYNC: Fetch Pros by Category ---
   const handymenQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'handymen'), where('specialty', '==', selectedCategory));
   }, [firestore, selectedCategory]);
 
   const { data: handymen, isLoading: handymenLoading } = useCollection<Handyman>(handymenQuery);
+
+  const selectedHandyman = useMemo(() => {
+      return handymen?.find(h => h.id === selectedHandymanId) || null;
+  }, [handymen, selectedHandymanId]);
 
   useEffect(() => {
     if (location && window.google) {
@@ -154,7 +155,7 @@ function HandymanPageContent() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 selection:bg-primary selection:text-white pb-32">
-      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+      <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                 <ArrowLeft size={20} />
@@ -174,7 +175,6 @@ function HandymanPageContent() {
       <main className="flex-1 w-full p-6 md:p-10 lg:p-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
             
-            {/* Input Node Column */}
             <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
                 <section className="space-y-6">
                     <div className="flex items-center justify-between px-1">
@@ -189,7 +189,7 @@ function HandymanPageContent() {
                         <Button
                             key={cat.id}
                             variant={selectedCategory === cat.id ? 'default' : 'secondary'}
-                            onClick={() => setSelectedCategory(cat.id)}
+                            onClick={() => { setSelectedCategory(cat.id); setSelectedHandymanId(null); }}
                             className={cn(
                                 "h-14 shrink-0 px-8 rounded-2xl font-black text-xs uppercase tracking-widest transition-all active:scale-95 group",
                                 selectedCategory === cat.id ? "shadow-xl shadow-primary/30 border-none" : "bg-card border border-border/50 hover:border-primary/30"
@@ -221,7 +221,7 @@ function HandymanPageContent() {
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
                             className="w-full resize-none rounded-[2.5rem] bg-secondary/50 border-none shadow-inner p-8 text-sm font-medium leading-relaxed min-h-[180px] focus:ring-1 focus:ring-primary/20 placeholder:text-muted-foreground/30 transition-all"
-                            placeholder="Detailed description of the technical shift required. Include complexity, urgency, and necessary parts if known..."
+                            placeholder="Detailed description of the technical shift required..."
                         />
                         <div className="absolute bottom-6 right-6 text-muted-foreground opacity-20">
                             <Edit size={24} />
@@ -271,7 +271,6 @@ function HandymanPageContent() {
                 </section>
             </div>
 
-            {/* Selection & Summary Column */}
             <div className="lg:col-span-5 space-y-12">
                 <div className="lg:sticky lg:top-28 space-y-12 animate-in fade-in slide-in-from-right-4 duration-1000">
                     <section className="space-y-6">
@@ -286,57 +285,58 @@ function HandymanPageContent() {
                         <div className="flex flex-col gap-4">
                             {handymenLoading ? (
                                 <div className="p-10 flex justify-center"><LoadingSpinner /></div>
-                            ) : handymen && handymen.filter(p => p.id !== '_init').map(pro => (
-                            <div
-                                key={pro.id}
-                                onClick={() => setSelectedHandyman(pro)}
-                                className={cn(
-                                    'relative group flex flex-col gap-6 p-6 rounded-[2.5rem] bg-card border-2 transition-all duration-700 cursor-pointer overflow-hidden active:scale-[0.98]',
-                                    selectedHandyman?.id === pro.id ? 'border-primary shadow-2xl shadow-primary/10' : 'border-border/50 hover:border-primary/30'
-                                )}
-                            >
-                                <div className="flex items-center gap-5 relative z-10">
-                                    <div className="relative shrink-0">
-                                        <Avatar className="size-20 border-2 border-primary/20 p-0.5 rounded-[1.5rem] shadow-xl">
-                                            <AvatarImage src={pro.profileImageUrl} className="object-cover" />
-                                            <AvatarFallback className="font-black bg-secondary text-primary text-xl uppercase">{pro.firstName[0]}</AvatarFallback>
-                                        </Avatar>
-                                        {pro.isTopRated && (
-                                            <div className="absolute -bottom-1 -right-1 bg-primary text-white rounded-full p-1.5 border-4 border-background shadow-lg">
-                                                <ShieldCheck size={14} strokeWidth={3} />
-                                            </div>
+                            ) : handymen && handymen.filter(p => p.id !== '_init').length > 0 ? (
+                                handymen.filter(p => p.id !== '_init').map(pro => (
+                                    <div
+                                        key={pro.id}
+                                        onClick={() => setSelectedHandymanId(pro.id)}
+                                        className={cn(
+                                            'relative group flex flex-col gap-6 p-6 rounded-[2.5rem] bg-card border-2 transition-all duration-700 cursor-pointer overflow-hidden active:scale-[0.98]',
+                                            selectedHandymanId === pro.id ? 'border-primary shadow-2xl shadow-primary/10' : 'border-border/50 hover:border-primary/30'
                                         )}
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <h4 className="text-xl font-black uppercase tracking-tighter truncate leading-none mb-2">{pro.firstName} {pro.lastName}</h4>
-                                        <div className="flex items-center gap-3">
-                                            <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black border border-amber-500/20">
-                                                <Star className="size-3 fill-current" />
-                                                <span>{pro.rating}</span>
+                                    >
+                                        <div className="flex items-center gap-5 relative z-10">
+                                            <div className="relative shrink-0">
+                                                <Avatar className="size-20 border-2 border-primary/20 p-0.5 rounded-[1.5rem] shadow-xl">
+                                                    <AvatarImage src={pro.profileImageUrl} className="object-cover" />
+                                                    <AvatarFallback className="font-black bg-secondary text-primary text-xl uppercase">{pro.firstName[0]}</AvatarFallback>
+                                                </Avatar>
+                                                {pro.isTopRated && (
+                                                    <div className="absolute -bottom-1 -right-1 bg-primary text-white rounded-full p-1.5 border-4 border-background shadow-lg">
+                                                        <ShieldCheck size={14} strokeWidth={3} />
+                                                    </div>
+                                                )}
                                             </div>
-                                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">({pro.jobsCompleted} Jobs)</span>
+                                            <div className="flex-1 min-w-0">
+                                                <h4 className="text-xl font-black uppercase tracking-tighter truncate leading-none mb-2">{pro.firstName} {pro.lastName}</h4>
+                                                <div className="flex items-center gap-3">
+                                                    <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black border border-amber-500/20">
+                                                        <Star className="size-3 fill-current" />
+                                                        <span>{pro.rating}</span>
+                                                    </div>
+                                                    <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">({pro.jobsCompleted} Jobs)</span>
+                                                </div>
+                                                <p className="text-[9px] font-black text-primary uppercase tracking-[0.2em] mt-3">Expert Hub Care Partner</p>
+                                            </div>
+                                            <div className="text-right flex flex-col items-end gap-1">
+                                                <p className="text-2xl font-black tracking-tighter">₣{pro.ratePerHour.toLocaleString()}</p>
+                                                <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">PER HOUR</span>
+                                            </div>
                                         </div>
-                                        <p className="text-[9px] font-black text-primary uppercase tracking-[0.2em] mt-3">Expert Hub Care Partner</p>
-                                    </div>
-                                    <div className="text-right flex flex-col items-end gap-1">
-                                        <p className="text-2xl font-black tracking-tighter">₣{pro.ratePerHour.toLocaleString()}</p>
-                                        <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">PER HOUR</span>
-                                    </div>
-                                </div>
 
-                                <div className="flex items-center justify-between pt-6 border-t border-border/10 relative z-10">
-                                    <Button variant="ghost" className="h-10 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary/5 hover:text-primary transition-all px-4">
-                                        View Portfolio
-                                    </Button>
-                                    <div className={cn('size-10 rounded-xl border-2 flex items-center justify-center transition-all', selectedHandyman?.id === pro.id ? 'border-primary bg-primary text-white shadow-lg' : 'border-border/50 text-transparent')}>
-                                        <Check size={20} strokeWidth={3} />
+                                        <div className="flex items-center justify-between pt-6 border-t border-border/10 relative z-10">
+                                            <Button variant="ghost" className="h-10 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary/5 hover:text-primary transition-all px-4">
+                                                View Portfolio
+                                            </Button>
+                                            <div className={cn('size-10 rounded-xl border-2 flex items-center justify-center transition-all', selectedHandymanId === pro.id ? 'border-primary bg-primary text-white shadow-lg' : 'border-border/50 text-transparent')}>
+                                                <Check size={20} strokeWidth={3} />
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                                     </div>
-                                </div>
-                                
-                                <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            </div>
-                            ))}
-                            {!handymenLoading && handymen?.filter(p => p.id !== '_init').length === 0 && (
+                                ))
+                            ) : (
                                 <div className="p-20 text-center flex flex-col items-center gap-4 opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[3rem]">
                                     <Activity size={40} className="text-muted-foreground" />
                                     <p className="text-[10px] font-black uppercase tracking-[0.3em]">No Pros Synchronized</p>

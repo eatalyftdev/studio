@@ -2,11 +2,7 @@
 
 /**
  * @fileOverview Horizon Premium Care Service Hub.
- * Fully responsive architecture optimized for all device viewports.
- * 
- * - Mobile: Guided single-column manifest collection.
- * - Desktop: Dual-pane interface with sticky settlement console.
- * - Multi-segment care selection with high-fidelity duration controls.
+ * Fully dynamic architecture synchronized with the live caregiver registry.
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -41,7 +37,6 @@ import {
 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { Input } from '@/components/ui/input';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -83,31 +78,6 @@ const generateDates = () => {
   return dates;
 };
 
-const mockProviders = [
-    {
-        id: 'nanny-1',
-        firstName: 'Maria',
-        lastName: 'Gonzalez',
-        specialty: 'Specializes in Deep Cleaning & Pet Care',
-        rating: 4.9,
-        jobsCompleted: 120,
-        ratePerHour: 2500,
-        profileImageUrl: PlaceHolderImages.find(p => p.id === 'driver-portrait')?.imageUrl,
-        isVerified: true,
-    },
-    {
-        id: 'nanny-2',
-        firstName: 'David',
-        lastName: 'Chen',
-        specialty: 'Expert in Organization & Moving Help',
-        rating: 4.8,
-        jobsCompleted: 85,
-        ratePerHour: 2800,
-        profileImageUrl: PlaceHolderImages.find(p => p.id === 'partner-driver')?.imageUrl,
-        isVerified: false,
-    }
-];
-
 const libraries: ('places')[] = ['places'];
 
 function NannyPageContent() {
@@ -120,12 +90,25 @@ function NannyPageContent() {
     const [service, setService] = useState('cleaning');
     const [duration, setDuration] = useState(4);
     const [selectedReqs, setSelectedReqs] = useState<string[]>(['deep-clean']);
-    const [selectedProvider, setSelectedProvider] = useState<any | null>(mockProviders[0]);
+    const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     
     const dates = useMemo(generateDates, []);
     const [selectedDate, setSelectedDate] = useState(dates[0].fullDate);
     const [selectedTime, setSelectedTime] = useState('10:00');
+
+    // --- REAL-TIME INTEL SYNC: Fetch Caregivers by Type ---
+    const nanniesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        // Search for specific service or "both" hybrid pros
+        return query(collection(firestore, 'nannies'), where('serviceType', 'in', [service, 'both']));
+    }, [firestore, service]);
+
+    const { data: providers, isLoading: nanniesLoading } = useCollection<any>(nanniesQuery);
+
+    const selectedProvider = useMemo(() => {
+        return providers?.find(p => p.id === selectedProviderId) || null;
+    }, [providers, selectedProviderId]);
 
     useEffect(() => {
         if (location && window.google) {
@@ -195,7 +178,7 @@ function NannyPageContent() {
                 </div>
                 <div className="flex items-center gap-3">
                     <Badge variant="outline" className="hidden sm:flex h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
-                        <ShieldCheck className="size-3 mr-2" /> 100% Verified Nodes
+                        <ShieldCheck size={3+3} mr-2 /> 100% Verified Nodes
                     </Badge>
                 </div>
             </header>
@@ -203,7 +186,6 @@ function NannyPageContent() {
             <main className="flex-1 w-full p-6 md:p-10 lg:p-12">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
                     
-                    {/* Input Flow Column */}
                     <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
                         <section className="space-y-6">
                             <div className="flex items-center justify-between px-1">
@@ -212,7 +194,7 @@ function NannyPageContent() {
                                     <Activity className="size-6 text-primary animate-pulse" />
                                 </div>
                             </div>
-                            <RadioGroup defaultValue={service} onValueChange={setService} className="flex h-16 w-full items-center justify-center rounded-[1.5rem] bg-secondary/30 border border-border/50 p-1.5 shadow-inner">
+                            <RadioGroup defaultValue={service} onValueChange={(val) => { setService(val); setSelectedProviderId(null); }} className="flex h-16 w-full items-center justify-center rounded-[1.5rem] bg-secondary/30 border border-border/50 p-1.5 shadow-inner">
                                 {serviceTypes.map(type => (
                                     <Label key={type.id} className={cn(
                                         "relative flex cursor-pointer h-full flex-1 items-center justify-center rounded-2xl transition-all duration-500 ease-in-out group",
@@ -326,7 +308,6 @@ function NannyPageContent() {
                         </section>
                     </div>
 
-                    {/* Selection & Action Column */}
                     <div className="lg:col-span-5 space-y-12">
                         <div className="lg:sticky lg:top-28 space-y-12 animate-in fade-in slide-in-from-right-4 duration-1000">
                             <section className="space-y-6">
@@ -339,13 +320,16 @@ function NannyPageContent() {
                                 </div>
                                 
                                 <div className="flex flex-col gap-4">
-                                {mockProviders.map(provider => (
+                                {nanniesLoading ? (
+                                    <div className="p-10 flex justify-center"><LoadingSpinner /></div>
+                                ) : providers && providers.filter(p => p.id !== '_init').length > 0 ? (
+                                    providers.filter(p => p.id !== '_init').map(provider => (
                                         <div 
                                             key={provider.id} 
-                                            onClick={() => setSelectedProvider(provider)} 
+                                            onClick={() => setSelectedProviderId(provider.id)} 
                                             className={cn(
                                                 "relative group flex flex-col gap-6 p-6 rounded-[2.5rem] bg-card border-2 transition-all duration-700 cursor-pointer overflow-hidden active:scale-[0.98]",
-                                                selectedProvider?.id === provider.id ? "border-primary shadow-2xl shadow-primary/10" : "border-border/50 hover:border-primary/30"
+                                                selectedProviderId === provider.id ? "border-primary shadow-2xl shadow-primary/10" : "border-border/50 hover:border-primary/30"
                                             )}
                                         >
                                             <div className="flex items-center gap-5 relative z-10">
@@ -380,13 +364,19 @@ function NannyPageContent() {
                                             </div>
                                             <div className="flex gap-3 pt-4 border-t border-border/10 relative z-10">
                                                 <Button variant="ghost" className="flex-1 h-12 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary/5 hover:text-primary transition-all">Node Resume</Button>
-                                                <div className={cn('size-12 rounded-xl border-2 flex items-center justify-center transition-all', selectedProvider?.id === provider.id ? 'border-primary bg-primary text-white shadow-lg' : 'border-border/50 text-transparent')}>
+                                                <div className={cn('size-12 rounded-xl border-2 flex items-center justify-center transition-all', selectedProviderId === provider.id ? 'border-primary bg-primary text-white shadow-lg' : 'border-border/50 text-transparent')}>
                                                     <Check size={20} strokeWidth={3} />
                                                 </div>
                                             </div>
                                             <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
                                         </div>
-                                ))}
+                                    ))
+                                ) : (
+                                    <div className="p-20 text-center flex flex-col items-center gap-4 opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[3rem]">
+                                        <Activity size={40} className="text-muted-foreground" />
+                                        <p className="text-[10px] font-black uppercase tracking-[0.3em]">No Caregivers Active</p>
+                                    </div>
+                                )}
                                 </div>
                             </section>
 
