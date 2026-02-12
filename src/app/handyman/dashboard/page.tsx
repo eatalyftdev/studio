@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -33,7 +32,10 @@ import {
     LayoutGrid,
     QrCode,
     Settings,
-    Plus
+    Plus,
+    Scissors,
+    Sparkles,
+    User
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -72,6 +74,11 @@ const categoryIcons: Record<string, any> = {
     carpentry: Hammer,
     repair: Wrench,
     painting: Paintbrush,
+    barber: Scissors,
+    nailtech: Sparkles,
+    hairstylist: User,
+    tailor: Scissors,
+    mechanic: Wrench,
 };
 
 const JobCard = ({ job, isNext = false }: { job: Job, isNext?: boolean }) => {

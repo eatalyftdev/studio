@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useCallback } from 'react';
@@ -208,6 +207,11 @@ export default function HandymanSignupPage() {
                             <SelectItem value="carpentry">Carpentry</SelectItem>
                             <SelectItem value="repair">General Repair</SelectItem>
                             <SelectItem value="painting">Painting</SelectItem>
+                            <SelectItem value="barber">Barber</SelectItem>
+                            <SelectItem value="nailtech">Nail Tech</SelectItem>
+                            <SelectItem value="hairstylist">Hair Stylist</SelectItem>
+                            <SelectItem value="tailor">Tailor</SelectItem>
+                            <SelectItem value="mechanic">Mechanic</SelectItem>
                         </SelectContent>
                     </Select>
                 </FormItem>

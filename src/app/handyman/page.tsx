@@ -34,7 +34,9 @@ import {
     Search,
     Sparkles,
     Calendar as CalendarIcon,
-    Shield
+    Shield,
+    Scissors,
+    User
 } from 'lucide-react';
 import { addDays, format } from 'date-fns';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -49,8 +51,13 @@ const serviceCategories: ServiceCategory[] = [
   { id: 'plumbing', label: 'Plumbing', icon: Wrench },
   { id: 'electrical', label: 'Electrical', icon: Bolt },
   { id: 'carpentry', label: 'Carpentry', icon: Hammer },
-  { id: 'repair', label: 'Repair', icon: Wrench },
+  { id: 'repair', label: 'General Repair', icon: Wrench },
   { id: 'painting', label: 'Painting', icon: Paintbrush },
+  { id: 'barber', label: 'Barber', icon: Scissors },
+  { id: 'nailtech', label: 'Nail Tech', icon: Sparkles },
+  { id: 'hairstylist', label: 'Hair Stylist', icon: User },
+  { id: 'tailor', label: 'Tailor', icon: Scissors },
+  { id: 'mechanic', label: 'Mechanic', icon: Wrench },
 ];
 
 const timeSlots = ['08:00 - 10:00', '10:00 - 12:00', '13:00 - 15:00', '15:00 - 17:00'];
@@ -78,7 +85,7 @@ function HandymanPageContent() {
   const { location } = useGeolocation();
   const [address, setAddress] = useState('Locating Terminal...');
   
-  const [selectedCategory, setSelectedCategory] = useState<ServiceCategory['id']>('plumbing');
+  const [selectedCategory, setSelectedCategory] = useState<ServiceCategory['id']>('repair');
   const [description, setDescription] = useState('');
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedTime, setSelectedTime] = useState('10:00 - 12:00');
@@ -137,7 +144,8 @@ function HandymanPageContent() {
         // 1. Initialize Communication Node
         const chatData = {
             id: chatRef.id,
-            participants: {
+            participants: [user.uid, selectedHandyman.id],
+            participantsData: {
                 [user.uid]: { name: user.displayName || 'User', avatarUrl: user.photoURL || '', role: 'user' },
                 [selectedHandyman.id]: { name: `${selectedHandyman.firstName} ${selectedHandyman.lastName}`, avatarUrl: selectedHandyman.profileImageUrl || '', role: 'handyman' }
             },
@@ -145,7 +153,7 @@ function HandymanPageContent() {
             lastMessage: null,
             createdAt: serverTimestamp(),
         };
-        await addDocumentNonBlocking(collection(firestore, 'chats'), chatData);
+        await setDocumentNonBlocking(chatRef, chatData, {});
 
         // 2. Register Technical Mission
         const jobData = {
@@ -183,7 +191,7 @@ function HandymanPageContent() {
                 <ArrowLeft size={20} />
             </Button>
             <div className="flex flex-col">
-                <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Horizon Services</span>
+                <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Horizon Services</span>
                 <h1 className="text-xl font-black uppercase tracking-tighter leading-none">FixHub Terminal</h1>
             </div>
         </div>
@@ -336,7 +344,7 @@ function HandymanPageContent() {
                                                         <Star className="size-3 fill-current" />
                                                         <span>{pro.rating}</span>
                                                     </div>
-                                                    <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">({pro.jobsCompleted} Jobs)</span>
+                                                    <span className="text-[9px] font-black uppercase tracking-widest opacity-60">({pro.jobsCompleted} Jobs)</span>
                                                 </div>
                                                 <p className="text-[9px] font-black text-primary uppercase tracking-[0.2em] mt-3">Expert Hub Care Partner</p>
                                             </div>

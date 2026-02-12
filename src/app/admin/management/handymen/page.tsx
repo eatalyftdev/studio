@@ -163,6 +163,11 @@ function AddHandymanForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                                     <SelectItem value="carpentry">Carpentry</SelectItem>
                                     <SelectItem value="repair">General Repair</SelectItem>
                                     <SelectItem value="painting">Painting</SelectItem>
+                                    <SelectItem value="barber">Barber</SelectItem>
+                                    <SelectItem value="nailtech">Nail Tech</SelectItem>
+                                    <SelectItem value="hairstylist">Hair Stylist</SelectItem>
+                                    <SelectItem value="tailor">Tailor</SelectItem>
+                                    <SelectItem value="mechanic">Mechanic</SelectItem>
                                 </SelectContent>
                             </Select>
                         </FormItem>
@@ -172,7 +177,7 @@ function AddHandymanForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                     )} />
                 </div>
                 <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
-                    {isSubmitting ? 'Syncing Network...' : 'Initialize Technician'}
+                    {isSubmitting ? 'Syncing...' : 'Initialize Technician'}
                 </Button>
             </form>
         </Form>

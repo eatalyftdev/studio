@@ -8,10 +8,13 @@ export type Handyman = {
     ratePerHour: number;
     profileImageUrl: string;
     isTopRated: boolean;
+    location?: { latitude: number; longitude: number };
+    address?: string;
+    isVerified: boolean;
 };
 
 export type ServiceCategory = {
-    id: 'plumbing' | 'electrical' | 'carpentry' | 'repair' | 'painting';
+    id: 'plumbing' | 'electrical' | 'carpentry' | 'repair' | 'painting' | 'barber' | 'nailtech' | 'hairstylist' | 'tailor' | 'mechanic';
     label: string;
     icon: any; // Lucide icon component
 };
