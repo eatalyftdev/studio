@@ -38,7 +38,8 @@ import {
     Scissors,
     User,
     Briefcase,
-    Quote
+    Quote,
+    Eye
 } from 'lucide-react';
 import { addDays, format } from 'date-fns';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -48,7 +49,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
 import BottomNav from '@/components/bottom-nav';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
+import Link from 'next/link';
 
 const serviceCategories: ServiceCategory[] = [
   { id: 'plumbing', label: 'Plumbing', icon: Wrench },
@@ -266,7 +267,7 @@ function HandymanPageContent() {
                             
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <SettlementRateNode label="Standard Repair" rate={selectedHandyman.rates?.standard || selectedHandyman.ratePerHour} icon={Wrench} />
-                                <SettlementRateNode label="Install Protocol" rate={selectedHandyman.rates?.install || Math.round(selectedHandyman.ratePerHour * 1.5)} icon={Bolt} />
+                                <SettlementRateNode label="Install Protocol" rate={selectedHandyman.rates?.install || Math.round(selectedHandyman.ratePerHour * 1.2)} icon={Bolt} />
                                 <SettlementRateNode label="Emergency Dispatch" rate={selectedHandyman.rates?.emergency || Math.round(selectedHandyman.ratePerHour * 2.5)} icon={Sparkles} per="FIX" />
                                 <SettlementRateNode label="Consultation Node" rate={selectedHandyman.rates?.consultation || Math.round(selectedHandyman.ratePerHour * 0.5)} icon={Briefcase} />
                             </div>
@@ -383,7 +384,7 @@ function HandymanPageContent() {
                                                     <AvatarImage src={pro.profileImageUrl} className="object-cover" />
                                                     <AvatarFallback className="font-black bg-secondary text-primary text-xl uppercase">{pro.firstName[0]}</AvatarFallback>
                                                 </Avatar>
-                                                {pro.isTopRated && (
+                                                {pro.isVerified && (
                                                     <div className="absolute -bottom-1 -right-1 bg-primary text-white rounded-full p-1.5 border-4 border-background shadow-lg">
                                                         <ShieldCheck size={14} strokeWidth={3} />
                                                     </div>
@@ -407,8 +408,15 @@ function HandymanPageContent() {
                                         </div>
 
                                         <div className="flex items-center justify-between pt-6 border-t border-border/10 relative z-10">
-                                            <Button variant="ghost" className="h-10 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary/5 hover:text-primary transition-all px-4">
-                                                View Portfolio
+                                            <Button 
+                                                variant="ghost" 
+                                                className="h-10 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary/5 hover:text-primary transition-all px-4"
+                                                asChild
+                                            >
+                                                <Link href={`/handyman/${pro.id}/portfolio`}>
+                                                    <Eye className="size-3.5 mr-2" />
+                                                    View Portfolio
+                                                </Link>
                                             </Button>
                                             <div className={cn('size-10 rounded-xl border-2 flex items-center justify-center transition-all', selectedHandymanId === pro.id ? 'border-primary bg-primary text-white shadow-lg' : 'border-border/50 text-transparent')}>
                                                 <Check size={20} strokeWidth={3} />
