@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview Universal Administrative Command Hub.
@@ -227,7 +228,7 @@ export async function createHandymanAction(data: any) {
                 longitude: Number(data.longitude)
             },
             address: data.address,
-            isVerified: true,
+            isVerified: false,
             isTopRated: false,
             jobsCompleted: 0,
             rating: 5.0,
@@ -295,7 +296,7 @@ export async function createNannyAction(data: any) {
                 longitude: Number(data.longitude)
             },
             address: data.address,
-            isVerified: true,
+            isVerified: false,
             jobsCompleted: 0,
             rating: 5.0,
             createdAt: Timestamp.now(),

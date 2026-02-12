@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useCallback } from 'react';
@@ -5,9 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
-import { useAuth, useFirestore } from '@/firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { useAuth } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
 import LoadingSpinner from '@/components/loading-spinner';
+import { createHandymanAction } from '@/app/admin/admin-actions';
 
 const libraries: ("places")[] = ["places"];
 
@@ -59,7 +60,6 @@ type HandymanFormValue = z.infer<typeof formSchema>;
 export default function HandymanSignupPage() {
   const router = useRouter();
   const auth = useAuth();
-  const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -99,67 +99,24 @@ export default function HandymanSignupPage() {
 
   const onSubmit = async (data: HandymanFormValue) => {
     setLoading(true);
-    if (!auth || !firestore) {
-      toast({ variant: 'destructive', title: 'Service Error', description: 'Firebase not initialized.' });
+    if (!auth) {
+      toast({ variant: 'destructive', title: 'Service Error', description: 'Auth not initialized.' });
       setLoading(false);
       return;
     }
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-      const user = userCredential.user;
-      await updateProfile(user, { displayName: `${data.firstName} ${data.lastName}` });
-
-      const batch = writeBatch(firestore);
+      // Use Privileged Server Action to initialize partner account and wallet
+      const result = await createHandymanAction(data);
       
-      const userRef = doc(firestore, 'users', user.uid);
-      batch.set(userRef, {
-          id: user.uid,
-          uid: user.uid,
-          role: "handyman",
-          active: true,
-          firstName: data.firstName,
-          lastName: data.lastName,
-          email: data.email,
-          phoneNumber: data.phoneNumber,
-          createdAt: serverTimestamp(),
-      });
-      
-      const walletRef = doc(firestore, 'wallets', user.uid);
-      batch.set(walletRef, {
-          id: user.uid,
-          uid: user.uid,
-          role: "handyman",
-          balance: 0,
-          points: 0,
-          currency: "₣",
-          status: "active",
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-      });
-
-      const proRef = doc(firestore, 'handymen', user.uid);
-      batch.set(proRef, {
-        id: user.uid,
-        firstName: data.firstName,
-        lastName: data.lastName,
-        email: data.email,
-        phoneNumber: data.phoneNumber,
-        specialty: data.specialty,
-        ratePerHour: data.ratePerHour,
-        location: { latitude: data.latitude, longitude: data.longitude },
-        address: data.address,
-        isVerified: false,
-        isTopRated: false,
-        jobsCompleted: 0,
-        rating: 5.0,
-        createdAt: serverTimestamp(),
-      });
-
-      await batch.commit();
-      toast({ title: 'Application Registered', description: "Professional node initialized. Welcome to FixHub." });
-      
-      router.push('/handyman/dashboard');
+      if (result.success) {
+          // Log the user in on the client side after server creation
+          await signInWithEmailAndPassword(auth, data.email, data.password);
+          toast({ title: 'Application Registered', description: "Professional node initialized. Welcome to FixHub." });
+          router.push('/handyman/dashboard');
+      } else {
+          throw new Error(result.error);
+      }
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
     } finally {
@@ -230,7 +187,7 @@ export default function HandymanSignupPage() {
             <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Security Key</FormLabel><FormControl><Input type="password" className="h-14 pl-12 rounded-xl border-border bg-card font-bold" {...field} /></FormControl><FormMessage /></FormItem>
         )} />
         
-        <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3">
+        <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3 mt-4">
             <ShieldCheck className="size-4 text-primary shrink-0 mt-0.5" />
             <p className="text-[9px] font-bold text-muted-foreground leading-relaxed uppercase">
                 End-to-end mission encryption active. Every technical shift is recorded in the platform ledger.

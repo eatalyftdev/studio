@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -64,6 +65,7 @@ service cloud.firestore {
     match /faqs/{id} { allow read: if true; }
     match /vendors/{id} { allow read: if true; }
     match /menu/{id} { allow read: if true; }
+    { allow read: if true; }
     match /trips/{id} { allow read: if true; }
     match /handymen/{id} { allow read: if true; }
     match /nannies/{id} { allow read: if true; }
@@ -137,11 +139,13 @@ service cloud.firestore {
     match /handyman_jobs/{id} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.handymanId == request.auth.uid);
+      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.handymanId == request.auth.uid);
     }
 
     match /nanny_jobs/{id} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.nannyId == request.auth.uid);
+      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.nannyId == request.auth.uid);
     }
 
     match /chats/{chatId} {
@@ -214,6 +218,7 @@ service cloud.firestore {
 
     match /wallets/{walletId} {
       allow read: if isSignedIn() && (uid() == walletId || isAdmin());
+      allow create: if isSignedIn() && uid() == walletId;
       allow write: if isAdmin();
     }
 

@@ -73,6 +73,22 @@
         { "fieldPath": "status", "order": "ASCENDING" },
         { "fieldPath": "departureAt", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "handyman_jobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "handymanId", "order": "ASCENDING" },
+        { "fieldPath": "scheduledAt", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "nanny_jobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "nannyId", "order": "ASCENDING" },
+        { "fieldPath": "scheduledAt", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

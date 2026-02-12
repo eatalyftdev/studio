@@ -6,9 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
-import { useAuth, useFirestore } from '@/firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { useAuth } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
 import LoadingSpinner from '@/components/loading-spinner';
+import { createNannyAction } from '@/app/admin/admin-actions';
 
 const libraries: ("places")[] = ["places"];
 
@@ -60,7 +60,6 @@ type NannyFormValue = z.infer<typeof formSchema>;
 export default function NannySignupPage() {
   const router = useRouter();
   const auth = useAuth();
-  const firestore = useFirestore();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -100,66 +99,24 @@ export default function NannySignupPage() {
 
   const onSubmit = async (data: NannyFormValue) => {
     setLoading(true);
-    if (!auth || !firestore) {
-      toast({ variant: 'destructive', title: 'Service Error', description: 'Firebase not initialized.' });
+    if (!auth) {
+      toast({ variant: 'destructive', title: 'Service Error', description: 'Auth not initialized.' });
       setLoading(false);
       return;
     }
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
-      const user = userCredential.user;
-      await updateProfile(user, { displayName: `${data.firstName} ${data.lastName}` });
-
-      const batch = writeBatch(firestore);
+      // Use Privileged Server Action to bypass rules and initialize wallet
+      const result = await createNannyAction(data);
       
-      const userRef = doc(firestore, 'users', user.uid);
-      batch.set(userRef, {
-          id: user.uid,
-          uid: user.uid,
-          role: "nanny",
-          active: true,
-          firstName: data.firstName,
-          lastName: data.lastName,
-          email: data.email,
-          phoneNumber: data.phoneNumber,
-          createdAt: serverTimestamp(),
-      });
-      
-      const walletRef = doc(firestore, 'wallets', user.uid);
-      batch.set(walletRef, {
-          id: user.uid,
-          uid: user.uid,
-          role: "nanny",
-          balance: 0,
-          points: 0,
-          currency: "₣",
-          status: "active",
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-      });
-
-      const proRef = doc(firestore, 'nannies', user.uid);
-      batch.set(proRef, {
-        id: user.uid,
-        firstName: data.firstName,
-        lastName: data.lastName,
-        email: data.email,
-        phoneNumber: data.phoneNumber,
-        serviceType: data.serviceType,
-        ratePerHour: data.ratePerHour,
-        location: { latitude: data.latitude, longitude: data.longitude },
-        address: data.address,
-        isVerified: false,
-        jobsCompleted: 0,
-        rating: 5.0,
-        createdAt: serverTimestamp(),
-      });
-
-      await batch.commit();
-      toast({ title: 'Identity Deployed', description: "Caregiver node initialized. Welcome to LyftCare." });
-      
-      router.push('/nanny/dashboard');
+      if (result.success) {
+          // Log the user in on the client side
+          await signInWithEmailAndPassword(auth, data.email, data.password);
+          toast({ title: 'Identity Deployed', description: "Caregiver node initialized. Welcome to LyftCare." });
+          router.push('/nanny/dashboard');
+      } else {
+          throw new Error(result.error);
+      }
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
     } finally {
