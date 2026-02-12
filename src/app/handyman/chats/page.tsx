@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -34,7 +33,8 @@ import {
     Paintbrush,
     Scissors,
     Sparkles,
-    User
+    User,
+    ShieldCheck
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
@@ -273,5 +273,3 @@ export default function HandymanInboxPage() {
         </div>
     );
 }
-
-    
