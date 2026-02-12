@@ -6,11 +6,10 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit, addDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, ChevronRight, Sparkles, Zap, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Input } from '@/components/ui/input';
 import Image from 'next/image';
 import { useForm } from 'react-hook-form';
@@ -77,7 +76,7 @@ export default function WalletPage() {
   const hasUnread = useMemo(() => activities.some(a => a.timestamp.getTime() > lastReadTimestamp), [activities, lastReadTimestamp]);
 
   const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
-  const transactionsQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'users', user.uid, 'transactions'), orderBy('transactionDate', 'desc'), limit(10)) : null, [firestore, user]);
+  const transactionsQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'users', user.uid, 'transactions'), orderBy('transactionDate', 'desc'), limit(15)) : null, [firestore, user]);
 
   const { data: walletData, isLoading: isWalletLoading } = useDoc<any>(walletRef);
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
@@ -131,117 +130,226 @@ export default function WalletPage() {
   if (isUserLoading || isWalletLoading) return <LoadingSpinner />;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background max-w-md mx-auto w-full border-x shadow-2xl">
-      <header className="sticky top-0 z-40 flex items-center justify-between p-4 pb-2 bg-background/90 backdrop-blur-md border-b border-border/50">
-          <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>
-            <ArrowLeft />
-          </Button>
-          <h2 className="text-lg font-black uppercase tracking-tighter flex-1 text-center">EATALYFT Pay</h2>
-          <div className="flex items-center gap-1">
-            <Button asChild variant="ghost" size="icon" className="rounded-full relative">
+    <div className="flex min-h-screen flex-col bg-background font-display animate-in fade-in duration-1000">
+      <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-md px-6 py-4 flex items-center justify-between border-b border-border/50">
+        <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" className="rounded-full size-11 bg-secondary/50" onClick={() => router.back()}>
+                <ArrowLeft size={20} />
+            </Button>
+            <div>
+                <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Financial Node</span>
+                <h1 className="text-xl font-black uppercase tracking-tighter leading-none text-foreground">EATALYFT Pay</h1>
+            </div>
+        </div>
+        <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 transition-all border border-border/50">
                 <Link href="/notifications">
                     <Bell className="size-5" />
-                    {hasUnread && <span className="absolute top-2 right-2 size-2 bg-primary rounded-full border-2 border-background animate-pulse"></span>}
+                    {hasUnread && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full border-2 border-background animate-pulse"></span>}
                 </Link>
             </Button>
-          </div>
+        </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto no-scrollbar pb-32">
-        <div className="relative flex flex-col items-center pt-8 pb-10 px-4">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-64 bg-primary/10 rounded-full blur-[80px] -z-10 pointer-events-none"></div>
-            <span className="text-muted-foreground text-[10px] font-black uppercase tracking-[0.3em] mb-2 opacity-60">Settlement Pool</span>
-            <h1 className="tracking-tighter text-5xl font-black leading-tight text-primary">₣{walletData?.balance?.toLocaleString(undefined, { minimumFractionDigits: 2 }) ?? '0.00'}</h1>
-        </div>
-
-        <section className="px-5 mb-10">
-            <h3 className="text-sm font-black uppercase tracking-[0.2em] text-muted-foreground mb-4 ml-1">Digital Top-Up</h3>
-            <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="bg-card rounded-3xl p-6 shadow-xl border border-border/50 space-y-5">
-                    <FormField control={form.control} name="amount" render={({ field }) => (
-                         <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Amount (₣)</FormLabel>
-                            <FormControl><Input className="w-full bg-secondary/50 border-none rounded-2xl py-4 h-14 font-black text-2xl focus:ring-1 focus:ring-primary shadow-inner" type="number" {...field}/></FormControl>
-                            <FormMessage />
-                         </FormItem>
-                    )} />
-                    <FormField control={form.control} name="phoneNumber" render={({ field }) => (
-                         <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Payment Number</FormLabel>
-                            <FormControl><Input className="w-full bg-secondary/50 border-none rounded-2xl py-4 h-14 font-bold text-base focus:ring-1 focus:ring-primary shadow-inner" type="tel" {...field} /></FormControl>
-                            <FormMessage />
-                         </FormItem>
-                    )} />
-                     <FormField control={form.control} name="service" render={({ field }) => (
-                         <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Service Provider</FormLabel>
-                            <FormControl>
-                                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="grid grid-cols-2 gap-3">
-                                    <Label className={cn("flex items-center gap-3 p-4 rounded-2xl border-2 bg-secondary/30 has-[:checked]:border-primary has-[:checked]:bg-primary/5 cursor-pointer transition-all", field.value === 'MTN' ? "border-primary bg-primary/5" : "border-transparent")}>
-                                         <RadioGroupItem value="MTN" />
-                                         <Image src="/logos/mtn.svg" alt="MTN" width={24} height={24} />
-                                         <span className="font-black text-xs uppercase tracking-widest">MTN</span>
-                                    </Label>
-                                    <Label className={cn("flex items-center gap-3 p-4 rounded-2xl border-2 bg-secondary/30 has-[:checked]:border-primary has-[:checked]:bg-primary/5 cursor-pointer transition-all", field.value === 'ORANGE' ? "border-primary bg-primary/5" : "border-transparent")}>
-                                         <RadioGroupItem value="ORANGE" />
-                                         <Image src="/logos/orange.svg" alt="Orange" width={24} height={24} />
-                                          <span className="font-black text-xs uppercase tracking-widest">Orange</span>
-                                    </Label>
-                                </RadioGroup>
-                            </FormControl>
-                            <FormMessage />
-                         </FormItem>
-                    )} />
-                    <Button type="submit" disabled={isProcessing} className="w-full mt-6 h-16 rounded-2xl text-sm font-black uppercase tracking-[0.2em] gap-3 group shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
-                        <PlusCircle className="h-6 w-6 group-hover:rotate-90 transition-transform" />
-                        {isProcessing ? 'SYNCHRONIZING...' : 'AUTHORIZE USSD'}
-                    </Button>
-                </form>
-            </Form>
-        </section>
-
-        <section className="px-5 pb-10">
-            <h3 className="text-sm font-black uppercase tracking-[0.2em] text-muted-foreground mb-6 ml-1">Mission Ledger</h3>
-            <div className="bg-card rounded-[2rem] border border-border/50 shadow-sm overflow-hidden divide-y divide-border/50">
-                 {transactions?.filter(t => t.id !== '_init').map(tx => (
-                     <TransactionRow key={tx.id} tx={tx} />
-                 ))}
-                 {!areTransactionsLoading && transactions?.filter(t => t.id !== '_init').length === 0 && (
-                    <div className="text-center py-16 flex flex-col items-center gap-3 opacity-30">
-                        <Receipt size={32} />
-                        <p className="text-[10px] font-black uppercase tracking-[0.3em]">No activity recorded</p>
+      <main className="max-w-7xl mx-auto w-full p-6 md:p-10 lg:p-12 pb-40">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+            
+            {/* Left Pane: Financial Control */}
+            <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
+                
+                {/* Balance Display Node */}
+                <section className="relative flex flex-col items-center justify-center py-12 md:py-20 bg-secondary/30 rounded-[3rem] border border-border/50 shadow-inner overflow-hidden group">
+                    <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full bg-primary/5 rounded-full blur-[100px] pointer-events-none"></div>
+                    <span className="text-muted-foreground text-[10px] font-black uppercase tracking-[0.4em] mb-3 opacity-60">Settlement Pool</span>
+                    <h1 className="tracking-tighter text-6xl md:text-7xl font-black leading-tight text-foreground relative z-10">
+                        <span className="text-3xl font-black mr-2 opacity-40">₣</span>
+                        {walletData?.balance?.toLocaleString(undefined, { minimumFractionDigits: 2 }) ?? '0.00'}
+                    </h1>
+                    <div className="mt-8 flex items-center gap-3 px-5 py-2 rounded-full bg-green-500/10 border border-green-500/20 text-green-500 text-[10px] font-black uppercase tracking-widest animate-pulse">
+                        <ShieldCheck size={14} /> Synchronized Core
                     </div>
-                 )}
+                </section>
+
+                {/* New Loyalty Stars Card: Dash Design */}
+                <section className="relative overflow-hidden rounded-[2.5rem] bg-card border border-primary/20 shadow-2xl group transition-all duration-700 hover:shadow-primary/10">
+                    {/* High-End Gradient Background */}
+                    <div className="absolute inset-0 bg-gradient-to-br from-[#1c2434] via-[#221010] to-black z-0"></div>
+                    
+                    {/* Decorative Elements */}
+                    <div className="absolute -right-10 -top-10 size-64 bg-primary/10 rounded-full blur-[80px] group-hover:bg-primary/20 transition-colors duration-700"></div>
+                    <div className="absolute -left-10 -bottom-10 size-48 bg-primary/5 rounded-full blur-[60px]"></div>
+
+                    <div className="relative z-10 p-8 md:p-10 flex flex-col gap-10">
+                        <div className="flex justify-between items-start">
+                            <div className="flex flex-col gap-2">
+                                <span className="text-white/40 text-[10px] font-black uppercase tracking-[0.3em]">Star Rewards Manifest</span>
+                                <div className="flex items-center gap-4 mt-2">
+                                    <div className="size-14 rounded-2xl bg-amber-500/20 flex items-center justify-center border border-amber-500/30 transition-transform group-hover:rotate-12 duration-700">
+                                        <Star className="size-8 text-amber-500 fill-current" />
+                                    </div>
+                                    <h3 className="text-white text-5xl font-black tracking-tighter">
+                                        {walletData?.points?.toLocaleString() || 0}
+                                    </h3>
+                                </div>
+                            </div>
+                            <Badge className="bg-primary/20 text-primary border-primary/30 text-[10px] font-black uppercase tracking-widest px-3 py-1">
+                                <Sparkles size={12} className="mr-2 animate-pulse" /> Elite Accrual Active
+                            </Badge>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row items-center gap-4">
+                            <Button className="w-full sm:flex-1 h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-xl shadow-primary/30 group/btn">
+                                <Zap className="size-5 group-hover:scale-110 transition-transform" />
+                                Redeem Rewards
+                            </Button>
+                            <div className="w-full sm:flex-1 p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md flex flex-col items-center justify-center text-center">
+                                <span className="text-white/40 text-[8px] font-black uppercase tracking-[0.2em] mb-1">Conversion Node</span>
+                                <p className="text-xs font-bold text-white uppercase tracking-widest">100 Stars = ₣1</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div className="relative z-10 bg-white/5 backdrop-blur-sm border-t border-white/5 py-4 px-8 flex justify-between items-center group-hover:bg-white/10 transition-colors">
+                        <div className="flex items-center gap-3">
+                            <Star size={14} className="text-amber-500" />
+                            <span className="text-[10px] font-black text-white/60 uppercase tracking-[0.3em]">Horizon Loyalty Integration</span>
+                        </div>
+                        <span className="text-[10px] font-black text-amber-500 uppercase tracking-widest flex items-center gap-2">
+                            Audit Secure <ArrowUpRight size={14} />
+                        </span>
+                    </div>
+                </section>
+
+                {/* Top-Up Interface */}
+                <section className="space-y-6">
+                    <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">EataPay Protocol</h3>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="bg-card rounded-[2.5rem] p-8 md:p-10 shadow-sm border border-border/50 space-y-8 relative overflow-hidden group">
+                            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary to-transparent opacity-20"></div>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                <FormField control={form.control} name="amount" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Settlement Amount (₣)</FormLabel>
+                                        <FormControl>
+                                            <Input className="w-full bg-secondary/50 border-none rounded-2xl h-16 font-black text-3xl focus:ring-1 focus:ring-primary shadow-inner px-6" type="number" {...field}/>
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )} />
+                                <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Payment Terminal</FormLabel>
+                                        <FormControl>
+                                            <Input className="w-full bg-secondary/50 border-none rounded-2xl h-16 font-bold text-base focus:ring-1 focus:ring-primary shadow-inner px-6" type="tel" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )} />
+                            </div>
+
+                            <FormField control={form.control} name="service" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Gateway Node</FormLabel>
+                                    <FormControl>
+                                        <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="grid grid-cols-2 gap-4">
+                                            <Label className={cn("flex items-center gap-4 p-5 rounded-2xl border-2 cursor-pointer transition-all duration-500", field.value === 'MTN' ? "border-primary bg-primary/5 shadow-lg shadow-primary/5" : "border-border/50 bg-background hover:border-primary/20")}>
+                                                <RadioGroupItem value="MTN" className="sr-only" />
+                                                <div className="size-10 rounded-xl bg-background flex items-center justify-center border border-border/50 p-1.5 shadow-sm">
+                                                    <Image src="/logos/mtn.svg" alt="MTN" width={28} height={28} />
+                                                </div>
+                                                <span className="font-black text-xs uppercase tracking-widest">MTN MOMO</span>
+                                            </Label>
+                                            <Label className={cn("flex items-center gap-4 p-5 rounded-2xl border-2 cursor-pointer transition-all duration-500", field.value === 'ORANGE' ? "border-primary bg-primary/5 shadow-lg shadow-primary/5" : "border-border/50 bg-background hover:border-primary/20")}>
+                                                <RadioGroupItem value="ORANGE" className="sr-only" />
+                                                <div className="size-10 rounded-xl bg-background flex items-center justify-center border border-border/50 p-1.5 shadow-sm">
+                                                    <Image src="/logos/orange.svg" alt="Orange" width={28} height={28} />
+                                                </div>
+                                                <span className="font-black text-xs uppercase tracking-widest">ORANGE MONEY</span>
+                                            </Label>
+                                        </RadioGroup>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )} />
+
+                            <Button type="submit" disabled={isProcessing} className="w-full h-16 rounded-[1.5rem] text-sm font-black uppercase tracking-[0.2em] gap-4 group shadow-2xl shadow-primary/30 transition-all active:scale-[0.98] relative overflow-hidden">
+                                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+                                <PlusCircle className="h-6 w-6 group-hover:rotate-90 transition-transform duration-500" />
+                                {isProcessing ? 'SYNCHRONIZING...' : 'INITIALIZE USSD PUSH'}
+                            </Button>
+                        </form>
+                    </Form>
+                </section>
             </div>
-        </section>
+
+            {/* Right Pane: Transaction Audit */}
+            <div className="lg:col-span-5 space-y-8 animate-in fade-in slide-in-from-right-4 duration-1000">
+                <section className="space-y-6">
+                    <div className="flex items-center justify-between px-1">
+                        <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground">Mission Ledger</h3>
+                        <div className="size-10 rounded-2xl bg-secondary flex items-center justify-center text-primary border border-border/50 shadow-sm">
+                            <Receipt size={20}/>
+                        </div>
+                    </div>
+                    
+                    <div className="bg-card rounded-[2.5rem] border border-border/50 shadow-sm overflow-hidden divide-y divide-border/50">
+                        {transactions && transactions.filter(t => t.id !== '_init').length > 0 ? (
+                            transactions.filter(t => t.id !== '_init').map(tx => (
+                                <div 
+                                    key={tx.id} 
+                                    onClick={() => router.push(`/history/transaction/${tx.id}`)}
+                                    className="flex items-center justify-between p-6 hover:bg-secondary/30 transition-all duration-500 group cursor-pointer active:bg-secondary/50"
+                                >
+                                    <div className="flex items-center gap-5">
+                                        <div className={cn(
+                                            "size-12 rounded-2xl flex items-center justify-center border transition-all duration-500 group-hover:scale-110",
+                                            (tx.type === 'credit' || tx.type === 'redemption') ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-red-500/10 text-red-500 border-red-500/20"
+                                        )}>
+                                            {(tx.type === 'credit' || tx.type === 'redemption') ? <ArrowDownLeft size={24} /> : <ArrowUpRight size={24} />}
+                                        </div>
+                                        <div className="flex flex-col min-w-0">
+                                            <span className="font-black text-sm uppercase tracking-tight text-foreground truncate max-w-[150px] group-hover:text-primary transition-colors">{tx.serviceType || tx.type}</span>
+                                            <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
+                                                {tx.transactionDate ? format(tx.transactionDate.toDate ? tx.transactionDate.toDate() : new Date(tx.transactionDate), 'MMM d, p') : 'Syncing...'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div className="text-right flex flex-col items-end gap-2">
+                                        <p className={cn("font-black text-lg tracking-tighter leading-none", (tx.type === 'credit' || tx.type === 'redemption') ? "text-green-500" : "text-foreground")}>
+                                            {(tx.type === 'credit' || tx.type === 'redemption') ? '+' : '-'}₣{tx.amount.toLocaleString()}
+                                        </p>
+                                        <StatusBadge status={tx.status} />
+                                    </div>
+                                </div>
+                            ))
+                        ) : (
+                            <div className="p-32 text-center flex flex-col items-center gap-6 opacity-30 grayscale">
+                                <Receipt size={64} className="text-muted-foreground" />
+                                <div className="space-y-2">
+                                    <h3 className="text-xl font-black uppercase tracking-tighter">Ledger Empty</h3>
+                                    <p className="text-[9px] font-bold uppercase tracking-widest">No recent financial nodes</p>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </section>
+
+                <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4">
+                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] opacity-40">System Node: EataPay Core AM-04</p>
+                    <div className="flex items-center justify-center gap-6 opacity-30 grayscale">
+                        <ShieldCheck size={20} />
+                        <Activity size={20} />
+                        <Zap size={20} />
+                    </div>
+                </div>
+            </div>
+        </div>
       </main>
-      <BottomNav />
+      
+      <div className="md:hidden">
+        <BottomNav />
+      </div>
     </div>
   );
-}
-
-function TransactionRow({ tx }: { tx: Transaction }) {
-    const isCredit = tx.type === 'credit' || tx.type === 'redemption';
-    const formatDate = (date: any) => {
-        if (!date) return 'N/A';
-        const d = date.toDate ? date.toDate() : (date.seconds ? new Date(date.seconds * 1000) : new Date(date));
-        return format(d, 'MMM d, p');
-    };
-    return (
-        <div className="flex items-center justify-between p-4 hover:bg-secondary/20 transition-colors">
-            <div className="flex items-center gap-4">
-                <div className={cn("size-10 rounded-xl flex items-center justify-center border", isCredit ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-red-500/10 text-red-500 border-red-500/20")}>
-                    {isCredit ? <ArrowDownLeft size={20} /> : <ArrowUpRight size={20} />}
-                </div>
-                <div className="flex flex-col">
-                    <span className="font-black text-xs uppercase tracking-tight">{tx.serviceType || tx.type}</span>
-                    <span className="text-[9px] font-bold text-muted-foreground uppercase">{formatDate(tx.transactionDate)}</span>
-                </div>
-            </div>
-            <div className="text-right">
-                <p className={cn("font-black text-sm", isCredit ? "text-green-500" : "text-foreground")}>{isCredit ? '+' : '-'}₣{tx.amount.toLocaleString()}</p>
-                <StatusBadge status={tx.status} />
-            </div>
-        </div>
-    );
 }
