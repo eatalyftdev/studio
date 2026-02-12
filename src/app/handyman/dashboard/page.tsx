@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -35,7 +36,8 @@ import {
     Plus,
     Scissors,
     Sparkles,
-    User
+    User,
+    TrendingUp
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -169,7 +171,7 @@ export default function HandymanDashboard() {
     useEffect(() => {
         if (!rtdb || !firestore || !user || !pro) return;
         if (pro.isOnline && !presenceStopper) {
-            const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'user' }); // Handymen mapped to users role in presence helper
+            const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'handyman' });
             setPresenceStopper(() => stop);
         } else if (!pro.isOnline && presenceStopper) {
             presenceStopper();
