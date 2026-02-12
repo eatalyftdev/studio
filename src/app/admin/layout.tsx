@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState, useRef } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarGroup, SidebarGroupLabel, SidebarFooter } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
@@ -49,7 +49,11 @@ import {
     Bus,
     QrCode,
     Wrench,
-    Baby
+    Baby,
+    LayoutGrid,
+    Weight,
+    Zap,
+    Globe
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
@@ -68,10 +72,9 @@ const AdminSidebar = () => {
     const pathname = usePathname();
     const { user } = useAdmin();
 
-    const menuItems = useMemo(() => [
-      { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    const menuGroups = useMemo(() => [
       {
-        group: 'Fleet & Commerce',
+        label: 'Fleet & Commerce',
         items: [
           { href: '/admin/management/users', label: 'Users', icon: Users },
           { href: '/admin/management/drivers', label: 'Pilots', icon: Car },
@@ -81,20 +84,51 @@ const AdminSidebar = () => {
           { href: '/admin/management/nanny', label: 'Caregivers', icon: Baby },
           { href: '/admin/management/agencies', label: 'Agencies', icon: Building },
           { href: '/admin/management/trips', label: 'Inter-City Missions', icon: Bus },
+          { href: '/admin/management/menu', label: 'Global Menu', icon: LayoutGrid },
+          { href: '/admin/management/bus-tickets', label: 'Bus Tickets', icon: Ticket },
+        ],
+      },
+      {
+        label: 'Mission History',
+        items: [
           { href: '/admin/management/rides', label: 'Mobility Log', icon: HistoryIcon },
           { href: '/admin/management/food-orders', label: 'Food Orders', icon: ShoppingCart },
           { href: '/admin/management/parcels', label: 'Parcels', icon: Send },
         ],
       },
       {
-        group: 'Communication & Finance',
+        label: 'Content & Engagement',
+        items: [
+          { href: '/admin/management/faqs', label: 'FAQ Hub', icon: FileQuestion },
+          { href: '/admin/management/blog', label: 'Editorial Hub', icon: FileText },
+          { href: '/admin/management/travel-deals', label: 'Corridor Ads', icon: Plane },
+          { href: '/admin/management/partners', label: 'Brand Partners', icon: Handshake },
+          { href: '/admin/management/testimonials', label: 'Feedback registry', icon: Quote },
+        ]
+      },
+      {
+        label: 'Communication & Finance',
         items: [
           { href: '/admin/management/promotions', label: 'Promo Codes', icon: Tag },
           { href: '/admin/management/broadcasts', label: 'Push Hub', icon: Megaphone },
           { href: '/admin/management/tickets', label: 'Support Nexus', icon: LifeBuoy },
+          { href: '/admin/management/messages', label: 'Inter-App Comms', icon: MessageSquare },
           { href: '/admin/management/transactions', label: 'Ledger Audit', icon: ReceiptText },
         ],
       },
+      {
+        label: 'Core Infrastructure',
+        items: [
+          { href: '/admin/settings/system', label: 'System Config', icon: Settings },
+          { href: '/admin/settings/rides', label: 'Mobility Fare', icon: Navigation },
+          { href: '/admin/settings/parcels', label: 'Logistics Fare', icon: Weight },
+          { href: '/admin/settings/payments', label: 'Payment Gateway', icon: Zap },
+          { href: '/admin/settings/loyalty', label: 'Star Rewards', icon: Coins },
+          { href: '/admin/settings/seo', label: 'SEO & Metadata', icon: Globe },
+          { href: '/admin/settings/third-party', label: 'Third-Party Hub', icon: Boxes },
+          { href: '/admin/management/system-updates', label: 'Update Ledger', icon: Sparkles },
+        ]
+      }
     ], []);
   
     return (
@@ -109,28 +143,26 @@ const AdminSidebar = () => {
         </SidebarHeader>
         <SidebarContent className="px-4">
           <SidebarMenu>
-            {menuItems.map((menu, index) => (
-              <React.Fragment key={index}>
-                {menu.href ? (
-                  <SidebarMenuItem>
-                    <Link href={menu.href} passHref>
-                      <SidebarMenuButton 
-                        isActive={pathname === menu.href} 
-                        tooltip={menu.label}
-                        className={cn(
-                            "h-11 rounded-lg px-4 font-medium transition-all mb-1",
-                            pathname === menu.href ? "bg-[#333a48] text-white" : "text-[#8a99af] hover:bg-[#333a48] hover:text-white"
-                        )}
-                      >
-                        <menu.icon className="size-5" />
-                        <span>{menu.label}</span>
-                      </SidebarMenuButton>
-                    </Link>
-                  </SidebarMenuItem>
-                ) : menu.group && (
-                  <SidebarGroup className="mt-4">
-                    <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a99af] mb-2">{menu.group}</SidebarGroupLabel>
-                    {menu.items.map(item => (
+            <SidebarMenuItem>
+                <Link href="/admin/dashboard" passHref>
+                    <SidebarMenuButton 
+                    isActive={pathname === '/admin/dashboard'} 
+                    tooltip="Dashboard"
+                    className={cn(
+                        "h-11 rounded-lg px-4 font-medium transition-all mb-4",
+                        pathname === '/admin/dashboard' ? "bg-[#333a48] text-white" : "text-[#8a99af] hover:bg-[#333a48] hover:text-white"
+                    )}
+                    >
+                    <LayoutDashboard className="size-5" />
+                    <span>Dashboard Overview</span>
+                    </SidebarMenuButton>
+                </Link>
+            </SidebarMenuItem>
+
+            {menuGroups.map((group, gIdx) => (
+                <SidebarGroup key={gIdx} className="mb-4">
+                    <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-[0.2em] text-[#8a99af] mb-2">{group.label}</SidebarGroupLabel>
+                    {group.items.map(item => (
                        <SidebarMenuItem key={item.href}>
                          <Link href={item.href} passHref>
                            <SidebarMenuButton 
@@ -147,16 +179,14 @@ const AdminSidebar = () => {
                          </Link>
                        </SidebarMenuItem>
                     ))}
-                  </SidebarGroup>
-                )}
-              </React.Fragment>
+                </SidebarGroup>
             ))}
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter className="p-4">
              <div className="rounded-xl bg-[#333a48] p-4 group-data-[collapsible=icon]:hidden">
                 <p className="text-xs font-bold text-white mb-1">Eatalyft Horizon</p>
-                <p className="text-[10px] text-[#8a99af] mb-3">One App, Infinite Moves.</p>
+                <p className="text-[10px] text-[#8a99af] mb-3">Core Administration Terminal</p>
                 <Button size="sm" variant="secondary" className="w-full text-[10px] font-bold h-8 bg-primary hover:bg-primary/90 text-white border-none">SUPPORT</Button>
              </div>
         </SidebarFooter>
@@ -183,7 +213,6 @@ const AdminTopHeader = () => {
         if (!isLoading && activities.length > 0) {
             const latestTimestamp = activities[0].timestamp.getTime();
             if (latestTimestamp > lastReadTimestamp) {
-                // Play global notification sound
                 playNotificationSound();
             }
         }
