@@ -25,12 +25,16 @@
         "id": { "type": "string" },
         "userId": { "type": "string" },
         "amount": { "type": "number" },
+        "fee": { "type": "number" },
+        "netAmount": { "type": "number" },
         "status": { "type": "string", "enum": ["pending", "approved", "rejected", "paid"] },
         "role": { "type": "string" },
+        "method": { "type": "string", "enum": ["eatapay", "bank", "momo"] },
+        "methodDetails": { "type": "string", "description": "Account number or phone number for settlement." },
         "requestedAt": { "type": "string", "format": "date-time" },
         "processedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "userId", "amount", "status"]
+      "required": ["id", "userId", "amount", "status", "method"]
     },
     "Agency": {
       "title": "Agency",
@@ -97,29 +101,6 @@
         "cuisine": { "type": "array", "items": { "type": "string" } },
         "rating": { "type": "number" }
       }
-    },
-    "Handyman": {
-      "title": "Handyman",
-      "description": "Represents a technical service professional.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "firstName": { "type": "string" },
-        "lastName": { "type": "string" },
-        "email": { "type": "string" },
-        "specialty": { "type": "string" },
-        "ratePerHour": { "type": "number" },
-        "isVerified": { "type": "boolean" },
-        "isOnline": { "type": "boolean" },
-        "location": {
-          "type": "object",
-          "properties": {
-            "latitude": { "type": "number" },
-            "longitude": { "type": "number" }
-          }
-        }
-      },
-      "required": ["id", "firstName", "lastName", "specialty"]
     }
   },
   "auth": {

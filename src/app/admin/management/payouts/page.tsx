@@ -28,7 +28,9 @@ import {
     Wallet,
     User as UserIcon,
     ChevronRight,
-    ArrowUpRight
+    ArrowUpRight,
+    Smartphone,
+    Building
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
@@ -41,8 +43,12 @@ type PayoutRequest = {
     id: string;
     userId: string;
     amount: number;
+    fee: number;
+    netAmount: number;
     status: 'pending' | 'approved' | 'rejected' | 'paid';
     role: string;
+    method: string;
+    methodDetails: string;
     requestedAt: any;
 };
 
@@ -97,14 +103,13 @@ export default function AdminPayoutsManagement() {
 
             if (res.success && action === 'approved') {
                 // 2. Adjust Partner Wallet (Deduct Balance) via Admin SDK
-                // In a real scenario, this would be triggered after actual bank confirmation
                 const walletSnap = await getDoc(doc(firestore, 'wallets', request.userId));
                 const currentBalance = walletSnap.data()?.balance || 0;
                 
                 await adminAdjustWalletAction(request.userId, {
                     balance: currentBalance - request.amount,
                     points: walletSnap.data()?.points || 0,
-                    reason: `Payout Sync: Ref #${request.id.substring(0,8)}`
+                    reason: `Payout Sync: Ref #${request.id.substring(0,8)} via ${request.method.toUpperCase()}`
                 });
                 
                 toast({ title: "Settlement Synchronized", description: "Funds deducted from partner node." });
@@ -130,9 +135,27 @@ export default function AdminPayoutsManagement() {
             cell: ({ row }) => <IdentityDisplay userId={row.original.userId} />
         },
         {
+            accessorKey: 'method',
+            header: 'Settlement Node',
+            cell: ({ row }) => (
+                <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                        {row.original.method === 'momo' ? <Smartphone size={12} className="text-primary"/> : (row.original.method === 'bank' ? <Building size={12} className="text-blue-500"/> : <Wallet size={12} className="text-green-500"/>)}
+                        <span className="text-[10px] font-black uppercase tracking-tighter">{row.original.method}</span>
+                    </div>
+                    <p className="text-[9px] font-mono font-bold text-muted-foreground opacity-60 max-w-[150px] truncate">{row.original.methodDetails}</p>
+                </div>
+            )
+        },
+        {
             accessorKey: 'amount',
-            header: 'Settlement Sum',
-            cell: ({ row }) => <span className="font-black text-primary text-lg">₣{row.original.amount.toLocaleString()}</span>
+            header: 'Value Matrix',
+            cell: ({ row }) => (
+                <div className="flex flex-col">
+                    <span className="font-black text-foreground text-base leading-none">₣{row.original.amount.toLocaleString()}</span>
+                    <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Fee: ₣{row.original.fee || 0} • Net: ₣{row.original.netAmount?.toLocaleString() || row.original.amount.toLocaleString()}</span>
+                </div>
+            )
         },
         {
             accessorKey: 'requestedAt',
@@ -160,7 +183,6 @@ export default function AdminPayoutsManagement() {
             id: 'actions',
             cell: ({ row }) => {
                 const req = row.original;
-                const processing = isProcessing === req.id;
                 if (req.status !== 'pending') return (
                     <Button variant="ghost" size="icon" className="rounded-xl opacity-20" asChild>
                         <Link href={`/admin/management/users/${req.userId}/wallet`}><ChevronRight size={16}/></Link>
