@@ -222,6 +222,11 @@ export async function createHandymanAction(data: any) {
             phoneNumber: data.phoneNumber,
             specialty: data.specialty,
             ratePerHour: Number(data.ratePerHour),
+            location: {
+                latitude: Number(data.latitude),
+                longitude: Number(data.longitude)
+            },
+            address: data.address,
             isVerified: true,
             isTopRated: false,
             jobsCompleted: 0,
@@ -285,6 +290,11 @@ export async function createNannyAction(data: any) {
             phoneNumber: data.phoneNumber,
             serviceType: data.serviceType, // nanny, cleaning, both
             ratePerHour: Number(data.ratePerHour),
+            location: {
+                latitude: Number(data.latitude),
+                longitude: Number(data.longitude)
+            },
+            address: data.address,
             isVerified: true,
             jobsCompleted: 0,
             rating: 5.0,

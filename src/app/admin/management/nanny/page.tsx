@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Sparkles, Baby, Plus, Trash, Star, Activity, User, Mail, Phone, ShieldCheck } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Sparkles, Baby, Plus, Trash, Star, Activity, User, Mail, Phone, ShieldCheck, MapPin, LocateFixed } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -29,6 +29,29 @@ import { useForm } from 'react-hook-form';
 import { createNannyAction, deleteUserAction, adminUpdateDocument } from '../../admin-actions';
 import LoadingSpinner from '@/components/loading-spinner';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
+
+const libraries: ("places")[] = ["places"];
+
+const mapContainerStyle = {
+  width: '100%',
+  height: '200px',
+  borderRadius: '1rem',
+};
+
+const defaultCenter = {
+  lat: 4.04827,
+  lng: 9.70428,
+};
+
+const mapOptions = {
+    disableDefaultUI: true,
+    zoomControl: true,
+    styles: [
+        { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+        { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
+    ],
+};
 
 const nannySchema = z.object({
   firstName: z.string().min(1, 'First name required'),
@@ -38,6 +61,9 @@ const nannySchema = z.object({
   serviceType: z.string().min(1, 'Service required'),
   ratePerHour: z.coerce.number().min(500, 'Min ₣500/hr'),
   password: z.string().min(8, 'Min 8 chars'),
+  address: z.string().min(5, 'Address required'),
+  latitude: z.number(),
+  longitude: z.number(),
 });
 
 type NannyFormValue = z.infer<typeof nannySchema>;
@@ -45,11 +71,34 @@ type NannyFormValue = z.infer<typeof nannySchema>;
 function AddNannyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const { toast } = useToast();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const [autocomplete, setAutocomplete] = React.useState<google.maps.places.Autocomplete | null>(null);
     
     const form = useForm<NannyFormValue>({
         resolver: zodResolver(nannySchema),
-        defaultValues: { firstName: '', lastName: '', email: '', phoneNumber: '', serviceType: 'nanny', ratePerHour: 2500, password: '' }
+        defaultValues: { 
+            firstName: '', 
+            lastName: '', 
+            email: '', 
+            phoneNumber: '', 
+            serviceType: 'nanny', 
+            ratePerHour: 2500, 
+            password: '',
+            address: '',
+            latitude: defaultCenter.lat,
+            longitude: defaultCenter.lng
+        }
     });
+
+    const onPlaceChanged = () => {
+        if (autocomplete !== null) {
+            const place = autocomplete.getPlace();
+            if (place.formatted_address) form.setValue('address', place.formatted_address);
+            if (place.geometry?.location) {
+                form.setValue('latitude', place.geometry.location.lat());
+                form.setValue('longitude', place.geometry.location.lng());
+            }
+        }
+    };
 
     const onSubmit = async (data: NannyFormValue) => {
         setIsSubmitting(true);
@@ -68,7 +117,7 @@ function AddNannyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
 
     return (
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4 max-h-[70vh] overflow-y-auto no-scrollbar px-1">
                 <div className="grid grid-cols-2 gap-4">
                     <FormField control={form.control} name="firstName" render={({ field }) => (
                         <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">First Name</FormLabel><FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl><FormMessage /></FormItem>
@@ -85,6 +134,22 @@ function AddNannyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                         <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Access Key</FormLabel><FormControl><Input type="password" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl><FormMessage /></FormItem>
                     )} />
                 </div>
+
+                <div className="space-y-4 p-5 rounded-[2rem] bg-secondary/30 border border-border/50">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-primary ml-1">Care Node Location</Label>
+                    <div className="relative mb-4 group">
+                        <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary" />
+                        <Autocomplete onLoad={setAutocomplete} onPlaceChanged={onPlaceChanged} fields={['formatted_address', 'geometry']}>
+                            <Input className="h-12 pl-10 rounded-xl bg-background border-border/50 font-bold text-sm" placeholder="Search care address..." {...form.register('address')} />
+                        </Autocomplete>
+                    </div>
+                    <div className="relative overflow-hidden rounded-2xl border border-border/50 h-[200px]">
+                        <GoogleMap mapContainerStyle={mapContainerStyle} center={{ lat: form.watch('latitude'), lng: form.watch('longitude') }} zoom={15} options={mapOptions}>
+                            <MarkerF position={{ lat: form.watch('latitude'), lng: form.watch('longitude') }} draggable={true} onDragEnd={(e) => { if(e.latLng) { form.setValue('latitude', e.latLng.lat()); form.setValue('longitude', e.latLng.lng()); }}} />
+                        </GoogleMap>
+                    </div>
+                </div>
+
                 <div className="grid grid-cols-2 gap-4">
                     <FormField control={form.control} name="serviceType" render={({ field }) => (
                         <FormItem>
@@ -116,6 +181,11 @@ export default function NanniesManagementPage() {
   const firestore = useFirestore();
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
   const [nannyToDelete, setNannyToDelete] = React.useState<{id: string, name: string} | null>(null);
+
+  const { isLoaded } = useLoadScript({
+    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+    libraries,
+  });
 
   const nanniesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -159,14 +229,9 @@ export default function NanniesManagementPage() {
       cell: ({ row }) => <span className="font-black text-primary">₣{row.original.ratePerHour?.toLocaleString()}/hr</span>
     },
     {
-      accessorKey: 'rating',
-      header: 'Audit Score',
-      cell: ({ row }) => (
-          <div className="flex items-center gap-1">
-              <Star className="size-3 text-amber-500 fill-current" />
-              <span className="text-xs font-bold">{row.original.rating}</span>
-          </div>
-      )
+      accessorKey: 'address',
+      header: 'Location',
+      cell: ({ row }) => <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground truncate max-w-[150px]"><MapPin size={12}/>{row.original.address?.split(',')[0]}</div>
     },
     {
       id: 'actions',
@@ -189,6 +254,8 @@ export default function NanniesManagementPage() {
       )
     }
   ];
+
+  if (!isLoaded) return <LoadingSpinner />;
 
   return (
     <div className="w-full space-y-6 animate-in fade-in duration-700">
@@ -220,11 +287,11 @@ export default function NanniesManagementPage() {
         </Card>
 
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-            <DialogContent className="max-w-md rounded-[2rem] p-0 overflow-hidden border-none shadow-2xl">
-                <DialogHeader className="p-6 bg-secondary/30 border-b">
+            <DialogContent className="max-w-2xl rounded-[2rem] p-0 overflow-hidden border-none shadow-2xl">
+                <DialogHeader className="p-8 bg-secondary/30 border-b">
                     <DialogTitle className="text-xl font-black uppercase tracking-tighter flex items-center gap-2"><Plus className="text-primary size-5" /> Node Initialization</DialogTitle>
                 </DialogHeader>
-                <div className="p-6"><AddNannyForm onFormSubmit={() => setIsCreateOpen(false)} /></div>
+                <div className="p-8"><AddNannyForm onFormSubmit={() => setIsCreateOpen(false)} /></div>
             </DialogContent>
         </Dialog>
 

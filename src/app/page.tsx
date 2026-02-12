@@ -14,6 +14,8 @@ import PartnerWithUsSection from '@/components/sections/partner-with-us';
 import ClientHomePage from '@/components/sections/ClientHomePage';
 import TripsSection from '@/components/sections/trips';
 import AgenciesSection from '@/components/sections/agencies';
+import HandymenSection from '@/components/sections/handymen';
+import NanniesSection from '@/components/sections/nannies';
 
 export default function Home() {
   const jsonLd = {
@@ -48,6 +50,8 @@ export default function Home() {
         <ServicesSection />
         <TripsSection />
         <RestaurantsSection />
+        <HandymenSection />
+        <NanniesSection />
         <WalletSection />
         <LogisticsSection />
         <AgenciesSection />
