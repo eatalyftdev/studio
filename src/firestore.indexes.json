@@ -79,6 +79,7 @@
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "handymanId", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
         { "fieldPath": "scheduledAt", "order": "ASCENDING" }
       ]
     },
@@ -87,6 +88,7 @@
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "nannyId", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
         { "fieldPath": "scheduledAt", "order": "ASCENDING" }
       ]
     }

@@ -41,6 +41,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format, formatDistanceToNow } from 'date-fns';
+import Link from 'next/link';
 
 type HandymanProfile = {
     id: string;
@@ -313,7 +314,7 @@ export default function HandymanDashboard() {
                                         <div className="size-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500 group-hover:bg-amber-500 group-hover:text-white transition-all">
                                             <Star size={20} className="fill-current" />
                                         </div>
-                                        <Badge className="bg-green-500/10 text-green-500 border-none font-black text-[8px]">+2.1%</Badge>
+                                        <Badge className="bg-green-500/10 text-green-400 border-none font-black text-[8px]">+2.1%</Badge>
                                     </div>
                                     <div>
                                         <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Global Score</p>
@@ -344,7 +345,7 @@ export default function HandymanDashboard() {
                                 <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Priority Deployment Queue</p>
                             </div>
                             <Badge variant="outline" className="h-8 px-4 rounded-xl border-primary/20 text-primary font-black uppercase tracking-widest text-[9px] bg-primary/5">
-                                {upcomingJobs.length} Active Nodes
+                                {filteredJobs.length} Active Nodes
                             </Badge>
                         </div>
 

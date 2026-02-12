@@ -104,7 +104,7 @@ export default function HandymenSection() {
                                 </Avatar>
                                 {pro.isVerified && (
                                     <div className="absolute -bottom-1 -right-1 bg-primary text-white rounded-full p-1.5 border-4 border-card z-20 shadow-lg">
-                                        <ShieldCheck className="size-14" strokeWidth={3} />
+                                        <ShieldCheck size={14} strokeWidth={3} />
                                     </div>
                                 )}
                             </div>
