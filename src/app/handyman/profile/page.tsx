@@ -40,7 +40,7 @@ import {
     CheckCircle2,
     Settings,
     Briefcase,
-    HammerIcon
+    MessageSquare
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -273,7 +273,7 @@ export default function HandymanProfilePage() {
                         {[
                             { label: 'Standard Repair', icon: Wrench, rate: pro.ratePerHour },
                             { label: 'Specialized Install', icon: Bolt, rate: Math.floor(pro.ratePerHour * 1.5) },
-                            { label: 'Emergency Fixed', icon: Sparkles, rate: Math.floor(pro.ratePerHour * 2.5), per: 'FIX' }
+                            { label: 'Emergency Callout', icon: Sparkles, rate: Math.floor(pro.ratePerHour * 2.5), per: 'FIX' }
                         ].map((item, i) => (
                             <div key={i} className={cn(
                                 "flex justify-between items-center p-5 rounded-[1.5rem] border transition-all group hover:border-primary/30",
