@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -57,42 +58,47 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
 
   return (
     <header className={cn(
-        "sticky top-0 z-50 transition-all duration-500 px-6 py-4",
-        isScrolled ? "bg-background/80 backdrop-blur-xl border-b border-border/50" : "bg-transparent"
+        "sticky top-0 z-50 transition-all duration-500 w-full",
+        isScrolled ? "bg-background/80 backdrop-blur-xl border-b border-border/50 py-4" : "bg-transparent py-6"
     )}>
-      <div className="flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Link href="/profile" className="relative group active:scale-95 transition-transform">
-            <div className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 group-hover:border-primary transition-all overflow-hidden">
+          <Link href="/profile" className="relative group active:scale-95 transition-transform shrink-0">
+            <div className="size-12 md:size-14 rounded-2xl p-0.5 border-2 border-primary/20 group-hover:border-primary transition-all overflow-hidden">
                 <Avatar className="size-full rounded-xl">
                     <AvatarImage src={user.photoURL || ''} alt={user.displayName || 'User'} />
                     <AvatarFallback className="font-black bg-secondary text-primary">{getInitials(user.displayName)}</AvatarFallback>
                 </Avatar>
             </div>
-            <div className="absolute -bottom-1 -right-1 size-4 bg-green-500 rounded-full border-4 border-background"></div>
+            <div className="absolute -bottom-1 -right-1 size-4 md:size-5 bg-green-500 rounded-full border-4 border-background"></div>
           </Link>
-          <div className="flex flex-col">
-            <span className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.2em] mb-0.5">Welcome Hub</span>
-            <div className="flex items-center gap-1.5 text-foreground">
-                <h2 className="text-lg font-black tracking-tighter uppercase leading-none">
+          <div className="flex flex-col min-w-0">
+            <span className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.2em] mb-0.5 opacity-60">Horizon Core Identity</span>
+            <div className="flex items-center gap-2.5 text-foreground">
+                <h2 className="text-xl md:text-2xl font-black tracking-tighter uppercase leading-none truncate">
                     {user.displayName?.split(' ')[0] || 'User'}
                 </h2>
                 {cityName && (
-                    <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary border border-border/50 scale-90 origin-left">
-                        <MapPin className="size-2.5 text-primary" />
-                        <span className="text-[8px] font-black uppercase tracking-widest">{cityName}</span>
+                    <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary border border-border/50">
+                        <MapPin className="size-3 text-primary" />
+                        <span className="text-[9px] font-black uppercase tracking-widest">{cityName}</span>
                     </div>
                 )}
             </div>
           </div>
         </div>
         
-        <div className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary text-foreground transition-all">
+        <div className="flex items-center gap-3">
+            <div className="hidden lg:flex items-center gap-6 mr-6">
+                {['Rides', 'Eatz', 'Send', 'Travey'].map(link => (
+                    <Link key={link} href={`/${link.toLowerCase()}`} className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground hover:text-primary transition-colors">{link}</Link>
+                ))}
+            </div>
+            <Button asChild variant="ghost" size="icon" className="relative size-11 md:size-12 rounded-2xl bg-secondary/50 hover:bg-secondary text-foreground transition-all border border-border/50">
                 <Link href="/notifications">
-                    <Bell className="size-5" />
+                    <Bell className="size-5 md:size-6" />
                     {hasUnread && (
-                        <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-background shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>
+                        <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>
                     )}
                 </Link>
             </Button>

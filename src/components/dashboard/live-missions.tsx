@@ -5,7 +5,7 @@ import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
-import { Bus, ArrowRight, ArrowRightLeft, Users } from 'lucide-react';
+import { Bus, ArrowRight, ArrowRightLeft, Users, Clock } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +22,7 @@ type Trip = {
     status: string;
     departureAt: any;
     busClass?: string;
+    busNumber?: string;
 };
 
 export function LiveMissions() {
@@ -44,7 +45,6 @@ export function LiveMissions() {
         if (!trips) return [];
         const filtered = trips.filter(t => t.id !== '_init');
         
-        // If we have a location, we could prioritize local hub departures
         if (location) {
             return [...filtered].sort((a, b) => {
                 const aInHub = a.origin.toLowerCase().includes('douala') || a.origin.toLowerCase().includes('yaounde');
@@ -63,11 +63,11 @@ export function LiveMissions() {
         <section className="animate-in fade-in slide-in-from-bottom-2 duration-1000">
             <div className="flex items-center justify-between mb-6 px-1">
                 <div className="flex flex-col">
-                    <h3 className="text-foreground text-xl font-black uppercase tracking-tighter">Live Corridors</h3>
-                    <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">National inter-city network</p>
+                    <h3 className="text-foreground text-2xl font-black uppercase tracking-tighter">Active Corridors</h3>
+                    <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified inter-city departures</p>
                 </div>
                 <Link href="/bus" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] flex items-center gap-1.5 group">
-                    Explore All <ArrowRight className="size-3 group-hover:translate-x-1 transition-transform" />
+                    Full Network <ArrowRight className="size-3 group-hover:translate-x-1 transition-transform" />
                 </Link>
             </div>
 
@@ -76,42 +76,60 @@ export function LiveMissions() {
                     {prioritizedTrips.map((trip) => {
                         const dateVal = trip.departureAt?.toDate ? trip.departureAt.toDate() : (trip.departureAt?.seconds ? new Date(trip.departureAt.seconds * 1000) : new Date());
                         const percent = (trip.occupancy / (trip.totalSeats || 1)) * 100;
+                        const isFull = percent >= 95;
 
                         return (
-                            <CarouselItem key={trip.id} className="pl-4 basis-[85%]">
-                                <Link href={`/bus/${trip.id}/book`} className="group block relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] p-6 shadow-sm hover:shadow-xl overflow-hidden active:scale-[0.98]">
-                                    <div className="flex justify-between items-start mb-6">
-                                        <div className="flex items-center gap-4">
-                                            <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
-                                                <Bus size={24} />
+                            <CarouselItem key={trip.id} className="pl-4 basis-[90%] md:basis-[45%] lg:basis-[48%]">
+                                <Link href={`/bus/${trip.id}/book`} className="group block relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[2.5rem] p-8 shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.98]">
+                                    <div className="flex justify-between items-start mb-10">
+                                        <div className="flex items-center gap-5">
+                                            <div className="size-16 rounded-3xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-700 shadow-sm">
+                                                <Bus size={32} />
                                             </div>
                                             <div className="min-w-0">
-                                                <div className="flex items-center gap-3">
-                                                    <span className="text-lg font-black uppercase tracking-tighter truncate">{trip.origin.split(' ')[0]}</span>
-                                                    <ArrowRightLeft className="size-4 text-muted-foreground opacity-40 shrink-0" />
-                                                    <span className="text-lg font-black uppercase tracking-tighter text-primary truncate">{trip.destination.split(' ')[0]}</span>
+                                                <div className="flex items-center gap-4">
+                                                    <span className="text-2xl font-black uppercase tracking-tighter truncate">{trip.origin.split(' ')[0]}</span>
+                                                    <ArrowRightLeft className="size-5 text-muted-foreground opacity-20 shrink-0" />
+                                                    <span className="text-2xl font-black uppercase tracking-tighter text-primary truncate">{trip.destination.split(' ')[0]}</span>
                                                 </div>
-                                                <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1">
-                                                    {format(dateVal, 'MMM dd • p')}
-                                                </p>
+                                                <div className="flex items-center gap-3 mt-2">
+                                                    <Badge variant="outline" className="text-[9px] font-black uppercase tracking-widest border-primary/20 text-primary px-2 h-5 bg-primary/5">
+                                                        #{trip.busNumber || 'TBD'}
+                                                    </Badge>
+                                                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">
+                                                        {format(dateVal, 'MMM dd • p')}
+                                                    </span>
+                                                </div>
                                             </div>
+                                        </div>
+                                        <div className="text-right flex flex-col items-end">
+                                            <p className="text-2xl font-black tracking-tighter text-foreground leading-none">₣{trip.price.toLocaleString()}</p>
+                                            <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground mt-1 opacity-60">Settlement</p>
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center justify-between pt-4 border-t border-border/10">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-xl font-black tracking-tighter text-foreground">₣{trip.price.toLocaleString()}</span>
+                                    <div className="space-y-4">
+                                        <div className="flex justify-between items-end px-1">
+                                            <div className="flex items-center gap-2">
+                                                <Users size={14} className="text-muted-foreground" />
+                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Load Factor ({percent.toFixed(0)}%)</span>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                {isFull && <Badge className="bg-emerald-500 text-white font-black text-[8px] h-4 uppercase border-none px-1.5">FULL</Badge>}
+                                                <span className="text-xs font-black uppercase tracking-tighter">{(trip.totalSeats || 75) - trip.occupancy} <span className="text-[9px] font-medium opacity-40">Left</span></span>
+                                            </div>
                                         </div>
-                                        <div className="flex flex-col items-end">
-                                            <div className="flex items-center gap-1 text-[9px] font-black uppercase tracking-widest text-muted-foreground mb-1">
-                                                <Users size={10} /> {(trip.totalSeats || 75) - trip.occupancy} Left
-                                            </div>
-                                            <div className="w-20 h-1 bg-secondary rounded-full overflow-hidden">
-                                                <div className={cn("h-full transition-all duration-1000", percent > 80 ? "bg-orange-500" : "bg-primary")} style={{ width: `${percent}%` }}></div>
-                                            </div>
+                                        <div className="w-full h-2.5 bg-secondary rounded-full overflow-hidden shadow-inner border border-border/20">
+                                            <div 
+                                                className={cn(
+                                                    "h-full rounded-full transition-all duration-[2000ms] ease-out",
+                                                    isFull ? "bg-emerald-500" : "bg-primary shadow-[0_0_15px_rgba(242,13,13,0.4)]"
+                                                )} 
+                                                style={{ width: `${percent}%` }}
+                                            ></div>
                                         </div>
                                     </div>
-                                    <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                    <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                                 </Link>
                             </CarouselItem>
                         );

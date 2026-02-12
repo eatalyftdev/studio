@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useUser, useAuth } from '@/firebase';
@@ -19,6 +20,7 @@ import { useFCM } from '@/hooks/use-fcm';
 import { useDoc } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 const SUPER_ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 
@@ -52,7 +54,6 @@ export default function DashboardPage() {
       return;
     }
     
-    // Immediate Super Admin Redirection Node
     if (user.uid === SUPER_ADMIN_UID) {
         router.replace('/admin/dashboard');
         return;
@@ -100,8 +101,6 @@ export default function DashboardPage() {
                         }
                 }
             } else {
-                // For non-super admins, a missing identity node is critical.
-                console.error(`Dashboard Integrity Failure: Identity node missing for UID ${user.uid}`);
                 if (auth) {
                     await signOut(auth);
                     toast({
@@ -131,28 +130,47 @@ export default function DashboardPage() {
   if (!user) return null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground font-display pb-32 max-w-md mx-auto w-full shadow-2xl border-x border-border/50 animate-in fade-in duration-700 transition-colors">
+    <div className="flex min-h-dvh flex-col bg-background text-foreground font-display transition-all duration-700">
         <DashboardHeader user={user} />
         
-        <main className="flex flex-col gap-10 px-6 pt-4 flex-1 overflow-y-auto no-scrollbar">
-            {welcomeQuote && (
-                <div className="relative py-2 group animate-in fade-in slide-in-from-top-4 duration-[length:1000ms]">
-                    <div className="absolute inset-0 bg-primary/5 rounded-[2.5rem] blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <p className="text-2xl font-black tracking-tight text-foreground leading-[1.1] italic relative z-10 border-l-4 border-primary pl-4">
-                        "{welcomeQuote}"
-                    </p>
-                </div>
-            )}
-
-            <WalletCard walletBalance={wallet?.balance} points={wallet?.points} />
-            <QuickAccess />
-            <LiveMissions />
-            <PromoBanner />
-            <RecentActivity />
+        <main className="max-w-7xl mx-auto w-full px-6 py-6 md:py-10 space-y-10 lg:space-y-12">
             
-            <div className="pt-4 pb-10 text-center space-y-2 opacity-20">
+            {/* Top Layout: Welcome & Primary Highlights */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+                
+                {/* Left Pane: Main Flow */}
+                <div className="lg:col-span-8 space-y-10 lg:space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
+                    {welcomeQuote && (
+                        <div className="relative py-2 group">
+                            <div className="absolute inset-0 bg-primary/5 rounded-[2.5rem] blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <p className="text-2xl md:text-4xl font-black tracking-tighter text-foreground leading-[1.1] italic relative z-10 border-l-4 border-primary pl-6">
+                                "{welcomeQuote}"
+                            </p>
+                        </div>
+                    )}
+
+                    <QuickAccess />
+                    <LiveMissions />
+                    <PromoBanner />
+                </div>
+
+                {/* Right Pane: Finance & History Sidebar */}
+                <div className="lg:col-span-4 space-y-10 lg:space-y-12 animate-in fade-in slide-in-from-right-4 duration-1000">
+                    <WalletCard walletBalance={wallet?.balance} points={wallet?.points} />
+                    <RecentActivity />
+                    
+                    <div className="hidden lg:block p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4">
+                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] opacity-40">System Node: Node-AM-04</p>
+                        <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed">
+                            Every mission is synchronized with the EataLyft national grid. Secured by Horizon Protocol.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div className="pt-10 pb-20 text-center space-y-2 opacity-20">
                 <p className="text-[10px] font-black uppercase tracking-[0.4em]">EATALYFT HORIZON v2.0.4</p>
-                <p className="text-[8px] font-bold uppercase tracking-widest">Cluster Node AM-04-CM</p>
+                <p className="text-[8px] font-bold uppercase tracking-widest">Global Operations Core</p>
             </div>
         </main>
         

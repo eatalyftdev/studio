@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -7,8 +8,8 @@ import { cn } from '@/lib/utils';
 
 const navItems = [
   { href: '/dashboard', label: 'Hub', icon: Home },
-  { href: '/services', label: 'Ecosystem', icon: CompassIcon },
-  { href: '/scan', label: 'Scan', icon: QrCode, isCentral: true },
+  { href: '/services', label: 'Nodes', icon: CompassIcon },
+  { href: '/scan', label: 'ID', icon: QrCode, isCentral: true },
   { href: '/profile/wallet', label: 'EataPay', icon: Wallet },
   { href: '/profile', label: 'Identity', icon: User },
 ];
@@ -17,8 +18,12 @@ export default function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-6 left-6 right-6 z-50">
-        <div className="bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
+    <nav className="fixed bottom-6 left-0 right-0 z-50 px-6 flex justify-center pointer-events-none">
+        <div className="bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2.5 flex items-center justify-around h-20 w-full max-w-md pointer-events-auto transition-all duration-700 group/nav">
+        
+        {/* Dynamic Nav Accent */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-[1px] bg-gradient-to-r from-transparent via-primary to-transparent opacity-20 group-hover/nav:opacity-100 transition-opacity duration-700"></div>
+
         {navItems.map((item) => {
           const isActive = !item.isCentral && pathname.startsWith(item.href);
 
@@ -38,19 +43,19 @@ export default function BottomNav() {
               key={item.label}
               href={item.href}
               className={cn(
-                'flex-1 flex flex-col items-center justify-center gap-1.5 h-full transition-all duration-300',
+                'flex-1 flex flex-col items-center justify-center gap-1.5 h-full transition-all duration-500',
                 isActive ? 'text-primary scale-110' : 'text-muted-foreground hover:text-foreground opacity-60 hover:opacity-100'
               )}
             >
               <div className={cn(
-                  "p-2 rounded-xl transition-colors",
-                  isActive ? "bg-primary/10" : "bg-transparent"
+                  "p-2.5 rounded-2xl transition-all duration-500",
+                  isActive ? "bg-primary/10 shadow-inner" : "bg-transparent"
               )}>
-                <item.icon className={cn("size-5", isActive && "stroke-[2.5px]")} />
+                <item.icon className={cn("size-5 transition-transform duration-500", isActive && "stroke-[2.5px] scale-110")} />
               </div>
               <span className={cn(
-                  "text-[8px] font-black uppercase tracking-[0.2em]",
-                  isActive ? "text-primary" : "text-muted-foreground"
+                  "text-[8px] font-black uppercase tracking-[0.2em] transition-all duration-500",
+                  isActive ? "text-primary opacity-100" : "text-muted-foreground"
               )}>
                 {item.label}
               </span>
