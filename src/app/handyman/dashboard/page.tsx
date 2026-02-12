@@ -27,9 +27,7 @@ import {
     Bolt, 
     Hammer, 
     Paintbrush,
-    CheckCircle2,
     Calendar,
-    LayoutGrid,
     Settings,
     Plus,
     Scissors,
@@ -38,10 +36,11 @@ import {
     TrendingUp,
     Maximize,
     ShieldCheck,
-    MessageSquare
+    MessageSquare,
+    LayoutDashboard
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { format, formatDistanceToNow } from 'date-fns';
+import { format } from 'date-fns';
 import Link from 'next/link';
 import HandymanNav from '@/components/handyman/handyman-nav';
 
@@ -229,11 +228,11 @@ export default function HandymanDashboard() {
 
                 <nav className="flex-1 space-y-2">
                     {[
-                        { icon: LayoutGrid, label: 'Overview', active: pathname === '/handyman/dashboard', href: '/handyman/dashboard' },
-                        { icon: Calendar, label: 'Schedule', active: false, href: '#' },
-                        { icon: Wallet, label: 'Earnings', active: false, href: '#' },
-                        { icon: Activity, label: 'Analytics', active: false, href: '#' },
-                        { icon: Settings, label: 'Node Config', active: pathname === '/handyman/profile', href: '/handyman/profile' },
+                        { icon: LayoutDashboard, label: 'Overview', active: pathname === '/handyman/dashboard', href: '/handyman/dashboard' },
+                        { icon: Calendar, label: 'Schedule', active: pathname === '/handyman/schedule', href: '/handyman/schedule' },
+                        { icon: Wallet, label: 'Earnings', active: pathname === '/handyman/wallet', href: '/handyman/wallet' },
+                        { icon: MessageSquare, label: 'Chats', active: pathname === '/handyman/chats', href: '/handyman/chats' },
+                        { icon: Settings, label: 'Identity', active: pathname === '/handyman/profile', href: '/handyman/profile' },
                     ].map(item => (
                         <Link key={item.label} href={item.href} className={cn(
                             "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] transition-all",
