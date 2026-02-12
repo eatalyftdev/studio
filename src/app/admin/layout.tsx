@@ -94,6 +94,8 @@ const AdminSidebar = () => {
           { href: '/admin/management/rides', label: 'Mobility Log', icon: HistoryIcon },
           { href: '/admin/management/food-orders', label: 'Food Orders', icon: ShoppingCart },
           { href: '/admin/management/parcels', label: 'Parcels', icon: Send },
+          { href: '/admin/management/handyman-jobs', label: 'FixHub Log', icon: Wrench },
+          { href: '/admin/management/nanny-jobs', label: 'LyftCare Log', icon: Baby },
         ],
       },
       {

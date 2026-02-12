@@ -525,12 +525,19 @@ export async function deleteUserAction(userId: string) {
 /**
  * Terminal reversal protocol.
  */
-export async function refundMissionAction(missionId: string, type: 'Ride' | 'Parcel' | 'Food', reason: string) {
-    return cancelMissionAndRefund({ missionId, missionType: type, reason });
+export async function refundMissionAction(missionId: string, type: 'Ride' | 'Parcel' | 'Food' | 'Handyman' | 'Nanny', reason: string) {
+    return cancelMissionAndRefund({ missionId, missionType: type as any, reason });
 }
 
-export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food', id: string, status: string) {
-    return adminUpdateDocument(type === 'ride' ? 'rides' : (type === 'parcel' ? 'parcels' : 'food_orders'), id, { status });
+export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food' | 'handyman' | 'nanny', id: string, status: string) {
+    const collMap = {
+        ride: 'rides',
+        parcel: 'parcels',
+        food: 'food_orders',
+        handyman: 'handyman_jobs',
+        nanny: 'nanny_jobs'
+    };
+    return adminUpdateDocument(collMap[type], id, { status });
 }
 
 export async function collectCashPaymentAction(type: 'ride' | 'parcel', id: string, collectedBy: string) {
