@@ -2,11 +2,11 @@
 
 /**
  * @fileOverview Horizon Premium Care Service Hub.
- * Optimized for nanny and cleaning service manifest collection.
+ * Fully responsive architecture optimized for all device viewports.
  * 
- * - Multi-segment service selection (Cleaning / Nanny).
- * - High-fidelity duration slider with cost sync.
- * - Glassmorphic design signature.
+ * - Mobile: Guided single-column manifest collection.
+ * - Desktop: Dual-pane interface with sticky settlement console.
+ * - Multi-segment care selection with high-fidelity duration controls.
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -23,7 +23,7 @@ import {
     ArrowLeft, 
     Sparkles, 
     Baby, 
-    CheckCircle, 
+    Check, 
     Star, 
     PawPrint, 
     ChefHat, 
@@ -36,7 +36,8 @@ import {
     ShieldCheck,
     Info,
     MapPin,
-    Zap
+    Zap,
+    Shield
 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -181,241 +182,264 @@ function NannyPageContent() {
     const estimate = duration * (selectedProvider?.ratePerHour || 0);
 
     return (
-        <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 selection:bg-primary selection:text-white">
-            <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 pt-12 pb-4">
-                <div className="max-w-xl mx-auto flex items-center justify-between">
-                    <Button variant="ghost" size="icon" className="rounded-full size-11 bg-secondary/50" onClick={() => router.back()}>
+        <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 selection:bg-primary selection:text-white pb-32">
+            <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
                     </Button>
-                    <div className="flex flex-col items-center">
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Horizon Care</span>
-                        <h1 className="text-sm font-black uppercase tracking-tighter">Support Terminal</h1>
+                    <div>
+                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Horizon Care</span>
+                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none">CareHub Terminal</h1>
                     </div>
-                    <div className="size-11" />
+                </div>
+                <div className="flex items-center gap-3">
+                    <Badge variant="outline" className="hidden sm:flex h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
+                        <ShieldCheck className="size-3 mr-2" /> 100% Verified Nodes
+                    </Badge>
                 </div>
             </header>
 
-            <main className="flex-1 max-w-xl mx-auto w-full p-6 space-y-12 pb-40">
-                
-                <section className="space-y-6">
-                    <div className="flex items-center justify-between px-1">
-                        <h2 className="text-3xl font-black uppercase tracking-tight leading-none">Service <br/> <span className="text-primary">Classification</span></h2>
-                        <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center border border-border/50">
-                            <Activity className="size-6 text-primary animate-pulse" />
-                        </div>
-                    </div>
-                    <RadioGroup defaultValue={service} onValueChange={setService} className="flex h-16 w-full items-center justify-center rounded-[1.5rem] bg-secondary/30 border border-border/50 p-1.5 shadow-inner">
-                        {serviceTypes.map(type => (
-                            <Label key={type.id} className={cn(
-                                "relative flex cursor-pointer h-full flex-1 items-center justify-center rounded-2xl transition-all duration-500 ease-in-out group",
-                                service === type.id ? "bg-primary text-white shadow-xl shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                            )}>
-                                <RadioGroupItem value={type.id} className="sr-only" />
-                                <span className="relative z-10 text-xs font-black uppercase tracking-widest flex items-center gap-3">
-                                    <type.icon className={cn("size-5", service === type.id ? "animate-pulse" : type.color)} />
-                                    {type.label}
-                                </span>
-                            </Label>
-                        ))}
-                    </RadioGroup>
-                </section>
-
-                <section className="space-y-4">
-                    <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] ml-1">Geospatial Sync</h3>
-                    <div className="relative group">
-                        <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-primary size-5" />
-                        <Input 
-                            className="h-16 pl-12 pr-6 rounded-[1.5rem] bg-secondary/50 border-none shadow-inner font-bold text-sm focus-visible:ring-1 focus-visible:ring-primary/20 transition-all"
-                            value={address}
-                            onChange={(e) => setAddress(e.target.value)}
-                        />
-                    </div>
-                </section>
-                
-                <section className="space-y-6">
-                    <div className="flex items-center justify-between px-1">
-                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Mission Velocity</h3>
-                        <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] font-black uppercase tracking-widest px-3 py-1">{duration} HOURS</Badge>
-                    </div>
-                    <div className="bg-card rounded-[2.5rem] p-10 border border-border/50 shadow-sm relative overflow-hidden group">
-                        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
-                        <Slider
-                            defaultValue={[duration]}
-                            max={8}
-                            min={2}
-                            step={1}
-                            onValueChange={(value) => setDuration(value[0])}
-                            className="mt-2"
-                        />
-                        <div className="flex justify-between mt-6 text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-40">
-                            <span>2H MIN</span>
-                            <span>8H MAX</span>
-                        </div>
-                    </div>
-                </section>
-                
-                <section className="space-y-6">
-                    <div className="flex items-center gap-2 px-1">
-                        <Zap size={14} className="text-primary" />
-                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Special Protocols</h3>
-                    </div>
-                    <div className="flex gap-3 pb-2 overflow-x-auto no-scrollbar">
-                        {specialRequirements.filter(r => service === 'cleaning' ? ['deep-clean', 'ironing', 'laundry'].includes(r.id) : ['pet-friendly', 'cooking'].includes(r.id)).map(req => (
-                            <Button 
-                                key={req.id} 
-                                variant={selectedReqs.includes(req.id) ? 'default' : 'secondary'} 
-                                onClick={() => handleReqToggle(req.id)} 
-                                className={cn(
-                                    "h-12 shrink-0 px-6 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 group",
-                                    selectedReqs.includes(req.id) ? "shadow-lg shadow-primary/20 border-none" : "bg-card border border-border/50 hover:border-primary/30"
-                                )}
-                            >
-                               <req.icon className={cn("size-4 mr-2", !selectedReqs.includes(req.id) && "text-primary")} />
-                               <span>{req.label}</span>
-                            </Button>
-                        ))}
-                    </div>
-                </section>
-                
-                <section className="space-y-6">
-                    <div className="flex items-center justify-between px-1">
-                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Temporal Hub</h3>
-                        <Calendar className="text-primary size-4" />
-                    </div>
+            <main className="flex-1 w-full p-6 md:p-10 lg:p-12">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
                     
-                    <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
-                        {dates.map((d) => (
-                            <div 
-                                key={d.date} 
-                                onClick={() => setSelectedDate(d.fullDate)} 
-                                className={cn(
-                                    "flex flex-col items-center justify-center min-w-[75px] h-[100px] rounded-[1.5rem] border-2 transition-all duration-500 cursor-pointer active:scale-95",
-                                    format(selectedDate, 'd') === d.date 
-                                        ? 'bg-primary border-primary text-white shadow-xl shadow-primary/30' 
-                                        : 'bg-card border-border/50 text-muted-foreground hover:border-primary/30'
-                                )}
-                            >
-                                <span className={cn("text-[9px] font-black uppercase tracking-widest mb-1", format(selectedDate, 'd') === d.date && 'opacity-80')}>{d.day}</span>
-                                <span className="text-2xl font-black tracking-tighter">{d.date}</span>
+                    {/* Input Flow Column */}
+                    <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
+                        <section className="space-y-6">
+                            <div className="flex items-center justify-between px-1">
+                                <h2 className="text-3xl font-black uppercase tracking-tight leading-none">Service <br/> <span className="text-primary">Classification</span></h2>
+                                <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center border border-border/50">
+                                    <Activity className="size-6 text-primary animate-pulse" />
+                                </div>
                             </div>
-                        ))}
-                    </div>
-                    <div className="grid grid-cols-4 gap-3">
-                        {timeSlots.map(time => (
-                             <Button 
-                                key={time} 
-                                variant={selectedTime === time ? 'default' : 'secondary'} 
-                                onClick={() => setSelectedTime(time)} 
-                                className={cn(
-                                    'h-12 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                                    selectedTime === time ? "shadow-lg shadow-primary/20" : "bg-card border border-border/50 text-muted-foreground"
-                                )}
-                             >
-                                {time}
-                             </Button>
-                        ))}
-                    </div>
-                </section>
+                            <RadioGroup defaultValue={service} onValueChange={setService} className="flex h-16 w-full items-center justify-center rounded-[1.5rem] bg-secondary/30 border border-border/50 p-1.5 shadow-inner">
+                                {serviceTypes.map(type => (
+                                    <Label key={type.id} className={cn(
+                                        "relative flex cursor-pointer h-full flex-1 items-center justify-center rounded-2xl transition-all duration-500 ease-in-out group",
+                                        service === type.id ? "bg-primary text-white shadow-xl shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                                    )}>
+                                        <RadioGroupItem value={type.id} className="sr-only" />
+                                        <span className="relative z-10 text-xs font-black uppercase tracking-widest flex items-center gap-3">
+                                            <type.icon className={cn("size-5", service === type.id ? "animate-pulse" : type.color)} />
+                                            {type.label}
+                                        </span>
+                                    </Label>
+                                ))}
+                            </RadioGroup>
+                        </section>
 
-                <section className="space-y-6">
-                    <div className="flex items-center justify-between px-1">
-                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Verified Professionals</h3>
-                        <div className="flex items-center gap-2">
-                            <span className="size-2 rounded-full bg-green-500 animate-pulse"></span>
-                            <span className="text-[9px] font-black uppercase tracking-widest text-green-500">Live Sync Active</span>
-                        </div>
-                    </div>
-                    
-                    <div className="flex flex-col gap-4">
-                    {mockProviders.map(provider => (
-                            <div 
-                                key={provider.id} 
-                                onClick={() => setSelectedProvider(provider)} 
-                                className={cn(
-                                    "relative group flex flex-col gap-6 p-6 rounded-[2.5rem] bg-card border-2 transition-all duration-700 cursor-pointer overflow-hidden active:scale-[0.98]",
-                                    selectedProvider?.id === provider.id ? "border-primary shadow-2xl shadow-primary/10" : "border-border/50 hover:border-primary/30"
-                                )}
-                            >
-                                <div className="flex items-center gap-5 relative z-10">
-                                    <div className="relative shrink-0">
-                                        <Avatar className="size-20 border-2 border-primary/20 p-0.5 rounded-[1.5rem] shadow-xl">
-                                            <AvatarImage src={provider.profileImageUrl} className="object-cover" />
-                                            <AvatarFallback className="font-black bg-secondary text-primary text-xl uppercase">{provider.firstName[0]}</AvatarFallback>
-                                        </Avatar>
-                                        {provider.isVerified && (
-                                            <div className="absolute -bottom-1 -right-1 bg-primary text-white rounded-full p-1.5 border-4 border-background shadow-lg">
-                                                <ShieldCheck size={14} strokeWidth={3} />
-                                            </div>
+                        <section className="space-y-4">
+                            <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] ml-1">Geospatial Sync</h3>
+                            <div className="relative group">
+                                <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-primary size-5" />
+                                <Input 
+                                    className="h-16 pl-12 pr-6 rounded-[1.5rem] bg-secondary/50 border-none shadow-inner font-bold text-sm focus-visible:ring-1 focus-visible:ring-primary/20 transition-all"
+                                    value={address}
+                                    onChange={(e) => setAddress(e.target.value)}
+                                />
+                            </div>
+                        </section>
+                        
+                        <section className="space-y-6">
+                            <div className="flex items-center justify-between px-1">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Mission Velocity</h3>
+                                <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] font-black uppercase tracking-widest px-3 py-1">{duration} HOURS</Badge>
+                            </div>
+                            <div className="bg-card rounded-[2.5rem] p-10 border border-border/50 shadow-sm relative overflow-hidden group">
+                                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
+                                <Slider
+                                    defaultValue={[duration]}
+                                    max={8}
+                                    min={2}
+                                    step={1}
+                                    onValueChange={(value) => setDuration(value[0])}
+                                    className="mt-2"
+                                />
+                                <div className="flex justify-between mt-6 text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-40">
+                                    <span>2H MIN SYNC</span>
+                                    <span>8H MAX MISSION</span>
+                                </div>
+                            </div>
+                        </section>
+                        
+                        <section className="space-y-6">
+                            <div className="flex items-center gap-2 px-1">
+                                <Zap size={14} className="text-primary" />
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Special Protocols</h3>
+                            </div>
+                            <div className="flex gap-3 pb-2 overflow-x-auto no-scrollbar">
+                                {specialRequirements.filter(r => service === 'cleaning' ? ['deep-clean', 'ironing', 'laundry'].includes(r.id) : ['pet-friendly', 'cooking'].includes(r.id)).map(req => (
+                                    <Button 
+                                        key={req.id} 
+                                        variant={selectedReqs.includes(req.id) ? 'default' : 'secondary'} 
+                                        onClick={() => handleReqToggle(req.id)} 
+                                        className={cn(
+                                            "h-12 shrink-0 px-6 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 group",
+                                            selectedReqs.includes(req.id) ? "shadow-lg shadow-primary/20 border-none" : "bg-card border border-border/50 hover:border-primary/30"
                                         )}
+                                    >
+                                    <req.icon className={cn("size-4 mr-2", !selectedReqs.includes(req.id) && "text-primary")} />
+                                    <span>{req.label}</span>
+                                    </Button>
+                                ))}
+                            </div>
+                        </section>
+                        
+                        <section className="space-y-6">
+                            <div className="flex items-center justify-between px-1">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Temporal Hub</h3>
+                                <Calendar className="text-primary size-4" />
+                            </div>
+                            
+                            <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
+                                {dates.map((d) => (
+                                    <div 
+                                        key={d.date} 
+                                        onClick={() => setSelectedDate(d.fullDate)} 
+                                        className={cn(
+                                            "flex flex-col items-center justify-center min-w-[85px] h-[110px] rounded-[2rem] border-2 transition-all duration-500 cursor-pointer active:scale-95",
+                                            format(selectedDate, 'd') === d.date 
+                                                ? 'bg-primary border-primary text-white shadow-xl shadow-primary/30' 
+                                                : 'bg-card border-border/50 text-muted-foreground hover:border-primary/30'
+                                        )}
+                                    >
+                                        <span className={cn("text-[9px] font-black uppercase tracking-widest mb-1", format(selectedDate, 'd') === d.date && 'opacity-80')}>{d.day}</span>
+                                        <span className="text-2xl font-black tracking-tighter">{d.date}</span>
                                     </div>
-                                    <div className="flex flex-1 min-w-0">
-                                        <div className="flex flex-col">
-                                            <h4 className="text-xl font-black uppercase tracking-tighter truncate leading-none mb-2">{provider.firstName} {provider.lastName}</h4>
-                                            <div className="flex items-center gap-3">
-                                                <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black border border-amber-500/20">
-                                                    <Star className="size-3 fill-current" />
-                                                    <span>{provider.rating}</span>
+                                ))}
+                            </div>
+                            <div className="grid grid-cols-4 gap-3">
+                                {timeSlots.map(time => (
+                                    <Button 
+                                        key={time} 
+                                        variant={selectedTime === time ? 'default' : 'secondary'} 
+                                        onClick={() => setSelectedTime(time)} 
+                                        className={cn(
+                                            'h-12 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
+                                            selectedTime === time ? "shadow-lg shadow-primary/20" : "bg-card border border-border/50 text-muted-foreground"
+                                        )}
+                                    >
+                                        {time}
+                                    </Button>
+                                ))}
+                            </div>
+                        </section>
+                    </div>
+
+                    {/* Selection & Action Column */}
+                    <div className="lg:col-span-5 space-y-12">
+                        <div className="lg:sticky lg:top-28 space-y-12 animate-in fade-in slide-in-from-right-4 duration-1000">
+                            <section className="space-y-6">
+                                <div className="flex items-center justify-between px-1">
+                                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Verified Professionals</h3>
+                                    <div className="flex items-center gap-2">
+                                        <span className="size-2 rounded-full bg-green-500 animate-pulse"></span>
+                                        <span className="text-[9px] font-black uppercase tracking-widest text-green-500">Live Sync</span>
+                                    </div>
+                                </div>
+                                
+                                <div className="flex flex-col gap-4">
+                                {mockProviders.map(provider => (
+                                        <div 
+                                            key={provider.id} 
+                                            onClick={() => setSelectedProvider(provider)} 
+                                            className={cn(
+                                                "relative group flex flex-col gap-6 p-6 rounded-[2.5rem] bg-card border-2 transition-all duration-700 cursor-pointer overflow-hidden active:scale-[0.98]",
+                                                selectedProvider?.id === provider.id ? "border-primary shadow-2xl shadow-primary/10" : "border-border/50 hover:border-primary/30"
+                                            )}
+                                        >
+                                            <div className="flex items-center gap-5 relative z-10">
+                                                <div className="relative shrink-0">
+                                                    <Avatar className="size-20 border-2 border-primary/20 p-0.5 rounded-[1.5rem] shadow-xl">
+                                                        <AvatarImage src={provider.profileImageUrl} className="object-cover" />
+                                                        <AvatarFallback className="font-black bg-secondary text-primary text-xl uppercase">{provider.firstName[0]}</AvatarFallback>
+                                                    </Avatar>
+                                                    {provider.isVerified && (
+                                                        <div className="absolute -bottom-1 -right-1 bg-primary text-white rounded-full p-1.5 border-4 border-background shadow-lg">
+                                                            <ShieldCheck size={14} strokeWidth={3} />
+                                                        </div>
+                                                    )}
                                                 </div>
-                                                <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">({provider.jobsCompleted} Jobs)</span>
+                                                <div className="flex flex-1 min-w-0">
+                                                    <div className="flex flex-col">
+                                                        <h4 className="text-xl font-black uppercase tracking-tighter truncate leading-none mb-2">{provider.firstName} {provider.lastName}</h4>
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black border border-amber-500/20">
+                                                                <Star className="size-3 fill-current" />
+                                                                <span>{provider.rating}</span>
+                                                            </div>
+                                                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">({provider.jobsCompleted} Jobs)</span>
+                                                        </div>
+                                                        <p className="text-[9px] font-black text-primary uppercase tracking-[0.2em] mt-3">Expert Hub Care Partner</p>
+                                                    </div>
+                                                </div>
+                                                <div className="text-right flex flex-col items-end gap-1">
+                                                    <p className="text-2xl font-black tracking-tighter">₣{provider.ratePerHour.toLocaleString()}</p>
+                                                    <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">PER HOUR</span>
+                                                </div>
                                             </div>
-                                            <p className="text-[9px] font-black text-primary uppercase tracking-[0.2em] mt-3">Expert Hub Care Partner</p>
+                                            <div className="flex gap-3 pt-4 border-t border-border/10 relative z-10">
+                                                <Button variant="ghost" className="flex-1 h-12 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary/5 hover:text-primary transition-all">Node Resume</Button>
+                                                <div className={cn('size-12 rounded-xl border-2 flex items-center justify-center transition-all', selectedProvider?.id === provider.id ? 'border-primary bg-primary text-white shadow-lg' : 'border-border/50 text-transparent')}>
+                                                    <Check size={20} strokeWidth={3} />
+                                                </div>
+                                            </div>
+                                            <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
+                                        </div>
+                                ))}
+                                </div>
+                            </section>
+
+                            <section className="bg-primary rounded-[2.5rem] p-8 text-white shadow-2xl shadow-primary/20 relative overflow-hidden group">
+                                <div className="relative z-10 space-y-8">
+                                    <div className="flex justify-between items-start">
+                                        <div className="size-12 rounded-2xl bg-white/20 flex items-center justify-center">
+                                            <Sparkles size={24} />
+                                        </div>
+                                        <div className="text-right">
+                                            <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Total Settlement</span>
+                                            <h2 className="text-4xl font-black tracking-tighter">₣{estimate.toLocaleString()}</h2>
                                         </div>
                                     </div>
-                                    <div className="text-right flex flex-col items-end gap-1">
-                                        <p className="text-2xl font-black tracking-tighter">₣{provider.ratePerHour.toLocaleString()}</p>
-                                        <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">PER HOUR</span>
+                                    
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="p-4 rounded-2xl bg-white/10 border border-white/10">
+                                            <span className="text-[8px] font-black uppercase tracking-widest opacity-60">Rewards Pool</span>
+                                            <p className="text-lg font-black tracking-tighter">+{Math.floor(estimate * 0.1)} Pts</p>
+                                        </div>
+                                        <div className="p-4 rounded-2xl bg-white/10 border border-white/10">
+                                            <span className="text-[8px] font-black uppercase tracking-widest opacity-60">Auth Node</span>
+                                            <p className="text-lg font-black tracking-tighter">AM-04</p>
+                                        </div>
                                     </div>
-                                </div>
-                                <div className="flex gap-3 pt-4 border-t border-border/10 relative z-10">
-                                    <Button variant="ghost" className="flex-1 h-12 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary/5 hover:text-primary transition-all">Node Resume</Button>
-                                    <div className={cn('size-12 rounded-xl border-2 flex items-center justify-center transition-all', selectedProvider?.id === provider.id ? 'border-primary bg-primary text-white shadow-lg' : 'border-border/50 text-transparent')}>
-                                        <Check size={20} strokeWidth={3} />
-                                    </div>
-                                </div>
-                                <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
-                            </div>
-                    ))}
-                    </div>
-                </section>
 
-                <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 flex items-start gap-4">
-                    <Info className="size-5 text-primary shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                        <h4 className="text-xs font-black uppercase tracking-widest text-foreground">Protocol Guide</h4>
-                        <p className="text-[10px] text-muted-foreground leading-relaxed font-medium">
-                            All caregivers undergo a high-fidelity biometric audit. Every mission is protected by the Eatalyft Security Core.
-                        </p>
+                                    <Button 
+                                        onClick={handleBooking} 
+                                        disabled={!selectedProvider || loading} 
+                                        className="w-full h-16 bg-white text-primary hover:bg-slate-100 font-black rounded-2xl shadow-xl flex items-center justify-between px-8 transition-all active:scale-[0.98] group/btn overflow-hidden relative"
+                                    >
+                                        <span className="relative z-10 tracking-[0.2em] uppercase text-xs">{loading ? 'SYNCING...' : 'COMMIT BOOKING'}</span>
+                                        <div className="p-2 rounded-xl bg-primary/10 group-hover/btn:translate-x-1 transition-transform border border-primary/5">
+                                            <ArrowRight size={20} />
+                                        </div>
+                                    </Button>
+                                </div>
+                                <div className="absolute -right-10 -bottom-10 size-48 bg-white/5 rounded-full blur-[80px]"></div>
+                            </section>
+
+                            <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 flex items-start gap-4">
+                                <Shield className="size-5 text-primary shrink-0 mt-0.5" />
+                                <div className="space-y-1">
+                                    <h4 className="text-xs font-black uppercase tracking-widest text-foreground">Protocol Guide</h4>
+                                    <p className="text-[9px] text-muted-foreground leading-relaxed font-medium uppercase tracking-widest opacity-60">
+                                        All caregivers undergo a high-fidelity biometric audit. Every mission is protected by the Eatalyft Security Core.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </main>
-
-            <div className="fixed bottom-10 left-6 right-6 md:left-auto md:right-12 md:w-[400px] z-[60] animate-in slide-in-from-bottom-10 duration-700">
-                <div className="bg-background/95 backdrop-blur-xl border border-border/50 rounded-[2.5rem] p-6 shadow-2xl shadow-black/50 space-y-4">
-                    <div className="flex items-center justify-between px-2">
-                        <div className="flex flex-col">
-                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-1 opacity-60">Total Settlement</span>
-                            <h2 className="text-3xl font-black tracking-tighter text-foreground leading-none">
-                                ₣{estimate.toLocaleString()}
-                            </h2>
-                        </div>
-                        <div className="text-right">
-                            <span className="text-[9px] font-black text-primary uppercase tracking-widest">Rewards Pool</span>
-                            <p className="text-sm font-black text-amber-600">+{Math.floor(estimate * 0.1)} Pts</p>
-                        </div>
-                    </div>
-                    <Button 
-                        onClick={handleBooking} 
-                        disabled={!selectedProvider || loading} 
-                        className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl shadow-xl shadow-primary/30 flex items-center justify-between px-8 transition-all active:scale-[0.98] group overflow-hidden relative"
-                    >
-                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-                        <span className="relative z-10 tracking-[0.2em] uppercase text-xs">{loading ? 'SYNCING...' : 'COMMIT BOOKING'}</span>
-                        <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10 relative z-10">
-                            <ArrowRight size={20} />
-                        </div>
-                    </Button>
-                </div>
-            </div>
 
             <div className="md:hidden">
                 <BottomNav />
