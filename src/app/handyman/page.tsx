@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection } from '@/firebase';
 import { collection, query, where, doc, serverTimestamp } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/provider';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -112,7 +112,7 @@ function HandymanPageContent() {
     }
   }, [location]);
 
-  const handleRequest = () => {
+  const handleRequest = async () => {
     if (!selectedHandyman) {
         toast({ variant: 'destructive', title: 'Asset Required', description: 'Please select a professional node.' });
         return;
@@ -125,30 +125,52 @@ function HandymanPageContent() {
 
     if (!firestore || !user) return;
 
-    const jobRef = doc(collection(firestore, 'handyman_jobs'));
-    const scheduledDateTime = new Date(selectedDate);
-    const [startTime] = selectedTime.split(' - ');
-    const [hours, minutes] = startTime.split(':');
-    scheduledDateTime.setHours(parseInt(hours, 10), parseInt(minutes, 10));
+    try {
+        const jobRef = doc(collection(firestore, 'handyman_jobs'));
+        const chatRef = doc(collection(firestore, 'chats'));
+        
+        const scheduledDateTime = new Date(selectedDate);
+        const [startTime] = selectedTime.split(' - ');
+        const [hours, minutes] = startTime.split(':');
+        scheduledDateTime.setHours(parseInt(hours, 10), parseInt(minutes, 10));
 
-    const jobData = {
-        id: jobRef.id,
-        userId: user.uid,
-        handymanId: selectedHandyman.id,
-        category: selectedCategory,
-        description: description,
-        address: address,
-        scheduledAt: scheduledDateTime,
-        createdAt: serverTimestamp(),
-        status: 'requested',
-        estimatedCost: selectedHandyman.ratePerHour * 2
-    };
+        // 1. Initialize Communication Node
+        const chatData = {
+            id: chatRef.id,
+            participants: {
+                [user.uid]: { name: user.displayName || 'User', avatarUrl: user.photoURL || '', role: 'user' },
+                [selectedHandyman.id]: { name: `${selectedHandyman.firstName} ${selectedHandyman.lastName}`, avatarUrl: selectedHandyman.profileImageUrl || '', role: 'handyman' }
+            },
+            handymanJobId: jobRef.id,
+            lastMessage: null,
+            createdAt: serverTimestamp(),
+        };
+        await addDocumentNonBlocking(collection(firestore, 'chats'), chatData);
 
-    setDocumentNonBlocking(jobRef, jobData, {});
+        // 2. Register Technical Mission
+        const jobData = {
+            id: jobRef.id,
+            userId: user.uid,
+            handymanId: selectedHandyman.id,
+            category: selectedCategory,
+            description: description,
+            address: address,
+            scheduledAt: scheduledDateTime,
+            createdAt: serverTimestamp(),
+            status: 'requested',
+            estimatedCost: selectedHandyman.ratePerHour * 2,
+            chatId: chatRef.id
+        };
 
-    toast({ title: 'Mission Initialized', description: `Notifying ${selectedHandyman.firstName} via Horizon Core.` });
-    setLoading(false);
-    router.push('/dashboard');
+        setDocumentNonBlocking(jobRef, jobData, {});
+
+        toast({ title: 'Mission Initialized', description: `Coordinating with ${selectedHandyman.firstName} via FixHub Core.` });
+        router.push('/dashboard');
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Sync Failure', description: error.message });
+    } finally {
+        setLoading(false);
+    }
   }
 
   const estimate = selectedHandyman ? (selectedHandyman.ratePerHour * 2) : 0;
@@ -374,7 +396,7 @@ function HandymanPageContent() {
                                 className="w-full h-16 bg-white text-primary hover:bg-slate-100 font-black rounded-2xl shadow-xl flex items-center justify-between px-8 transition-all active:scale-[0.98] group/btn overflow-hidden relative"
                             >
                                 <span className="tracking-[0.2em] uppercase text-xs">{loading ? 'LOCKING...' : 'INITIATE MISSION'}</span>
-                                <div className="p-2 rounded-xl bg-primary/10 group-hover/btn:translate-x-1 transition-transform border border-primary/5">
+                                <div className="p-2 rounded-xl bg-primary/10 group/btn:translate-x-1 transition-transform border border-primary/5">
                                     <ArrowRight size={20} />
                                 </div>
                             </Button>

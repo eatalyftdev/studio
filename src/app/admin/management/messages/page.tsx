@@ -6,7 +6,7 @@ import { collection, query, orderBy, limit, where } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { format, formatDistanceToNow } from 'date-fns';
-import { Search, MessageSquare, Phone, MoreHorizontal, Check, CheckCheck, Car, Truck, ArrowLeft } from 'lucide-react';
+import { Search, MessageSquare, Phone, MoreHorizontal, Check, CheckCheck, Car, Truck, ArrowLeft, Wrench, Baby, Activity } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -27,7 +27,10 @@ type ChatSession = {
         senderId: string;
     };
     rideId?: string;
+    parcelId?: string;
     orderId?: string;
+    handymanJobId?: string;
+    nannyJobId?: string;
     createdAt: any;
 };
 
@@ -54,8 +57,17 @@ const ChatItem = ({
         ? formatDistanceToNow(chat.lastMessage.timestamp.toDate(), { addSuffix: false })
         : 'now';
 
-    const serviceType = chat.rideId ? 'Ride' : (chat.orderId ? 'Order' : 'Support');
-    const ServiceIcon = chat.rideId ? Car : (chat.orderId ? Truck : MessageSquare);
+    // Mission Context Intelligence
+    const getContext = () => {
+        if (chat.rideId) return { label: 'Ride', icon: Car, color: 'text-primary' };
+        if (chat.parcelId || chat.orderId) return { label: 'Logistics', icon: Truck, color: 'text-orange-500' };
+        if (chat.handymanJobId) return { label: 'FixHub', icon: Wrench, color: 'text-purple-500' };
+        if (chat.nannyJobId) return { label: 'LyftCare', icon: Baby, color: 'text-pink-500' };
+        return { label: 'Generic', icon: MessageSquare, color: 'text-muted-foreground' };
+    };
+
+    const context = getContext();
+    const ServiceIcon = context.icon;
 
     return (
         <div 
@@ -68,31 +80,31 @@ const ChatItem = ({
             <div className="relative shrink-0">
                 <div className="flex -space-x-3">
                     {participants.slice(0, 2).map((p, i) => (
-                        <Avatar key={i} className="size-10 border-2 border-background ring-2 ring-primary/10">
+                        <Avatar key={i} className="size-10 border-2 border-background ring-2 ring-primary/10 shadow-sm">
                             <AvatarImage src={p.avatarUrl || undefined} />
-                            <AvatarFallback>{(p.name || 'U')[0]}</AvatarFallback>
+                            <AvatarFallback className="font-black text-xs bg-secondary text-primary">{(p.name || 'U')[0]}</AvatarFallback>
                         </Avatar>
                     ))}
                 </div>
                 <div className="absolute -bottom-1 -right-1 size-5 bg-background rounded-full flex items-center justify-center border border-border shadow-sm">
-                    <ServiceIcon size={10} className="text-primary" />
+                    <ServiceIcon size={10} className={context.color} />
                 </div>
             </div>
             <div className="flex-1 min-w-0 ml-2">
                 <div className="flex justify-between items-baseline mb-0.5">
-                    <p className="font-bold text-sm text-foreground truncate pr-2">
+                    <p className="font-black text-sm text-foreground truncate pr-2 uppercase tracking-tighter">
                         {participants.map(p => p.name || 'Unknown').join(' & ')}
                     </p>
-                    <span className="text-[9px] font-bold text-muted-foreground whitespace-nowrap uppercase tracking-tighter">
+                    <span className="text-[9px] font-black text-muted-foreground whitespace-nowrap uppercase tracking-tighter opacity-60">
                         {lastMsgTime}
                     </span>
                 </div>
-                <p className="text-xs text-muted-foreground truncate italic">
-                    {chat.lastMessage?.text || 'Monitoring session...'}
+                <p className="text-xs text-muted-foreground truncate italic font-medium">
+                    {chat.lastMessage?.text || 'Session monitoring active...'}
                 </p>
-                <div className="mt-2">
-                    <Badge variant="outline" className="text-[8px] h-4 font-black uppercase tracking-widest px-1 border-border/50 opacity-60">
-                        #{serviceType} Session
+                <div className="mt-2 flex items-center gap-2">
+                    <Badge variant="outline" className={cn("text-[8px] h-4 font-black uppercase tracking-widest px-1.5 border-border/50", context.color)}>
+                        #{context.label} Session
                     </Badge>
                 </div>
             </div>
@@ -140,18 +152,24 @@ export default function AdminMessagesHub() {
         });
     }, [chats, searchQuery]);
 
-    if (areChatsLoading) return <LoadingSpinner />;
+    if (areChatsLoading) return <div className="p-20"><LoadingSpinner /></div>;
 
     return (
-        <div className="flex h-[calc(100vh-160px)] w-full overflow-hidden bg-card rounded-2xl shadow-sm border border-border/50 animate-in fade-in duration-700">
+        <div className="flex h-[calc(100vh-160px)] w-full overflow-hidden bg-card rounded-[2.5rem] shadow-sm border border-border/50 animate-in fade-in duration-700">
+            {/* Sidebar List */}
             <div className="w-full md:w-80 lg:w-96 flex flex-col border-r border-border/50 shrink-0 bg-secondary/5">
-                <div className="p-6 border-b border-border/50 bg-background/50 backdrop-blur-sm">
-                    <h2 className="text-xl font-black uppercase tracking-tighter mb-4">Inter-App Comms</h2>
+                <div className="p-8 border-b border-border/50 bg-background/50 backdrop-blur-sm">
+                    <div className="flex items-center gap-3 mb-6">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
+                            <Activity size={20} />
+                        </div>
+                        <h2 className="text-xl font-black uppercase tracking-tighter">Inter-App Comms</h2>
+                    </div>
                     <div className="relative group">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Input 
-                            className="bg-secondary/50 border-none pl-10 rounded-xl h-11 text-sm focus-visible:ring-primary/20" 
-                            placeholder="Search participants..." 
+                            className="bg-secondary/50 border-none pl-10 rounded-xl h-11 text-[10px] font-black uppercase tracking-widest focus-visible:ring-primary/20 shadow-inner" 
+                            placeholder="Filter participants..." 
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
@@ -168,43 +186,44 @@ export default function AdminMessagesHub() {
                             />
                         ))
                     ) : (
-                        <div className="p-12 text-center">
-                            <MessageSquare className="mx-auto size-8 text-muted-foreground opacity-20 mb-2" />
-                            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">No sessions found</p>
+                        <div className="p-12 text-center opacity-30 grayscale flex flex-col items-center gap-4">
+                            <MessageSquare className="size-12 text-muted-foreground" />
+                            <p className="text-[10px] font-black uppercase tracking-[0.3em]">No live sessions</p>
                         </div>
                     )}
                 </div>
             </div>
 
+            {/* Chat Content */}
             <div className="flex-1 flex flex-col bg-background min-w-0">
                 {selectedChatId && selectedChat ? (
                     <>
-                        <div className="h-20 flex items-center justify-between px-6 border-b border-border/50 shadow-sm z-10 bg-background">
-                            <div className="flex items-center gap-4 min-w-0">
-                                <div className="flex -space-x-2 shrink-0">
+                        <div className="h-24 flex items-center justify-between px-8 border-b border-border/50 shadow-sm z-10 bg-background">
+                            <div className="flex items-center gap-5 min-w-0">
+                                <div className="flex -space-x-3 shrink-0">
                                     {Object.values(selectedChat.participants || {}).map((p, i) => (
-                                        <Avatar key={i} className="size-10 border-2 border-background">
+                                        <Avatar key={i} className="size-12 border-4 border-background shadow-lg">
                                             <AvatarImage src={p.avatarUrl || undefined} />
-                                            <AvatarFallback>{(p.name || 'U')[0]}</AvatarFallback>
+                                            <AvatarFallback className="font-black bg-secondary text-primary">{(p.name || 'U')[0]}</AvatarFallback>
                                         </Avatar>
                                     ))}
                                 </div>
                                 <div className="flex flex-col min-w-0">
-                                    <h3 className="font-bold text-sm truncate pr-4">
+                                    <h3 className="font-black text-lg uppercase tracking-tighter truncate text-foreground leading-none">
                                         {Object.values(selectedChat.participants || {}).map(p => p.name || 'Unknown').join(' & ')}
                                     </h3>
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-2 mt-2">
                                         <span className="size-2 rounded-full bg-green-500 animate-pulse"></span>
-                                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Admin Monitoring Active</span>
+                                        <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Administrative Audit Node Active</span>
                                     </div>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
-                                <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] font-black uppercase">God Mode</Badge>
+                                <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] font-black uppercase tracking-widest px-3 h-7 shadow-sm">Privileged Monitoring</Badge>
                             </div>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-grid-pattern">
+                        <div className="flex-1 overflow-y-auto p-8 space-y-8 bg-grid-pattern no-scrollbar">
                             {areMessagesLoading ? <div className="flex items-center justify-center h-full"><LoadingSpinner /></div> : (
                                 messages?.filter(m => m.id !== '_init').map((msg, index) => {
                                     const participant = selectedChat.participants?.[msg.senderId] || { name: 'Unknown' };
@@ -212,24 +231,25 @@ export default function AdminMessagesHub() {
 
                                     return (
                                         <div key={msg.id} className={cn(
-                                            "flex flex-col max-w-[80%]",
+                                            "flex flex-col max-w-[80%] animate-in slide-in-from-bottom-2 duration-500",
                                             isLeft ? "items-start" : "items-end ml-auto"
                                         )}>
-                                            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground mb-2 ml-1">
-                                                {participant.name}
-                                            </span>
+                                            <div className="flex items-center gap-2 mb-2 px-1">
+                                                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground opacity-60">
+                                                    {participant.name}
+                                                </span>
+                                                <span className="text-[8px] font-bold text-muted-foreground opacity-30">•</span>
+                                                <span className="text-[8px] font-bold text-muted-foreground opacity-30">
+                                                    {msg.timestamp?.toDate ? format(msg.timestamp.toDate(), 'p') : '...'}
+                                                </span>
+                                            </div>
                                             <div className={cn(
-                                                "p-4 rounded-2xl shadow-sm border border-border/10",
+                                                "p-5 rounded-[1.5rem] shadow-sm border border-border/10 transition-transform hover:scale-[1.01]",
                                                 isLeft 
-                                                    ? "bg-secondary/50 text-foreground rounded-tl-none" 
+                                                    ? "bg-secondary text-foreground rounded-tl-none" 
                                                     : "bg-primary text-white rounded-tr-none shadow-primary/10"
                                             )}>
                                                 <p className="text-sm font-medium leading-relaxed">{msg.text}</p>
-                                            </div>
-                                            <div className={cn("flex items-center gap-1.5 mt-2 px-1", !isLeft && "justify-end")}>
-                                                <span className="text-[9px] font-bold text-muted-foreground uppercase">
-                                                    {msg.timestamp?.toDate ? format(msg.timestamp.toDate(), 'p') : 'Just now'}
-                                                </span>
                                             </div>
                                         </div>
                                     )
@@ -238,20 +258,20 @@ export default function AdminMessagesHub() {
                             <div ref={messagesEndRef} />
                         </div>
 
-                        <div className="p-4 bg-secondary/30 border-t border-border/50 text-center">
-                            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">
-                                Audit Log: {selectedChat.rideId ? `Mobility ID ${selectedChat.rideId.substring(0,8)}` : `Order ID ${selectedChat.orderId?.substring(0,8)}`}
+                        <div className="p-6 bg-secondary/30 border-t border-border/50 text-center">
+                            <p className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-40">
+                                Transaction Audit: {selectedChat.rideId ? `Mobility ID ${selectedChat.rideId.substring(0,8)}` : (selectedChat.parcelId ? `Logistics ID ${selectedChat.parcelId.substring(0,8)}` : 'Operational Context Synchronized')}
                             </p>
                         </div>
                     </>
                 ) : (
-                    <div className="flex flex-col items-center justify-center h-full p-12 text-center opacity-40">
-                        <div className="size-24 rounded-3xl bg-secondary flex items-center justify-center mb-6">
+                    <div className="flex flex-col items-center justify-center h-full p-12 text-center opacity-30 grayscale">
+                        <div className="size-24 rounded-[2.5rem] bg-secondary flex items-center justify-center mb-8 shadow-inner border border-border/50">
                             <MessageSquare size={48} className="text-muted-foreground" />
                         </div>
                         <h3 className="text-2xl font-black uppercase tracking-tighter">Communication Gateway</h3>
-                        <p className="text-sm font-medium text-muted-foreground mt-2 max-w-xs uppercase tracking-widest">
-                            Select a live session to monitor platform-wide communications.
+                        <p className="text-sm font-bold text-muted-foreground mt-3 max-w-xs uppercase tracking-widest leading-relaxed">
+                            Select a synchronized session to monitor <br/> real-time mission coordinator.
                         </p>
                     </div>
                 )}

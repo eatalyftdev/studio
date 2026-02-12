@@ -39,7 +39,7 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { Input } from '@/components/ui/input';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
@@ -100,7 +100,6 @@ function NannyPageContent() {
     // --- REAL-TIME INTEL SYNC: Fetch Caregivers by Type ---
     const nanniesQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        // Search for specific service or "both" hybrid pros
         return query(collection(firestore, 'nannies'), where('serviceType', 'in', [service, 'both']));
     }, [firestore, service]);
 
@@ -127,7 +126,7 @@ function NannyPageContent() {
         setSelectedReqs(prev => prev.includes(id) ? prev.filter(r => r !== id) : [...prev, id]);
     };
     
-    const handleBooking = () => {
+    const handleBooking = async () => {
         if (!selectedProvider) {
             toast({ variant: 'destructive', title: 'Professional Node Required', description: 'Please select an available provider.' });
             return;
@@ -136,30 +135,52 @@ function NannyPageContent() {
     
         if (!firestore || !user) return;
 
-        const jobRef = doc(collection(firestore, 'nanny_jobs'));
-        const scheduledDateTime = new Date(selectedDate);
-        const [hours, minutes] = selectedTime.split(':');
-        scheduledDateTime.setHours(parseInt(hours, 10), parseInt(minutes, 10));
-    
-        const jobData = {
-            id: jobRef.id,
-            userId: user.uid,
-            nannyId: selectedProvider.id,
-            serviceType: service,
-            duration: duration,
-            specialRequirements: selectedReqs,
-            address: address,
-            scheduledAt: scheduledDateTime,
-            status: 'requested',
-            totalCost: duration * (selectedProvider?.ratePerHour || 0),
-            createdAt: serverTimestamp(),
-        };
-    
-        setDocumentNonBlocking(jobRef, jobData, {});
-    
-        toast({ title: 'Protocol Active', description: `Initializing mission with ${selectedProvider.firstName}.` });
-        setLoading(false);
-        router.push('/dashboard');
+        try {
+            const jobRef = doc(collection(firestore, 'nanny_jobs'));
+            const chatRef = doc(collection(firestore, 'chats'));
+            
+            const scheduledDateTime = new Date(selectedDate);
+            const [hours, minutes] = selectedTime.split(':');
+            scheduledDateTime.setHours(parseInt(hours, 10), parseInt(minutes, 10));
+        
+            // 1. Initialize Communication Node
+            const chatData = {
+                id: chatRef.id,
+                participants: {
+                    [user.uid]: { name: user.displayName || 'User', avatarUrl: user.photoURL || '', role: 'user' },
+                    [selectedProvider.id]: { name: `${selectedProvider.firstName} ${selectedProvider.lastName}`, avatarUrl: selectedProvider.profileImageUrl || '', role: 'nanny' }
+                },
+                nannyJobId: jobRef.id,
+                lastMessage: null,
+                createdAt: serverTimestamp(),
+            };
+            await addDocumentNonBlocking(collection(firestore, 'chats'), chatData);
+
+            // 2. Register Care Mission
+            const jobData = {
+                id: jobRef.id,
+                userId: user.uid,
+                nannyId: selectedProvider.id,
+                serviceType: service,
+                duration: duration,
+                specialRequirements: selectedReqs,
+                address: address,
+                scheduledAt: scheduledDateTime,
+                status: 'requested',
+                totalCost: duration * (selectedProvider?.ratePerHour || 0),
+                createdAt: serverTimestamp(),
+                chatId: chatRef.id
+            };
+        
+            setDocumentNonBlocking(jobRef, jobData, {});
+        
+            toast({ title: 'Protocol Active', description: `Initializing mission with ${selectedProvider.firstName}.` });
+            router.push('/dashboard');
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Sync Failure', description: error.message });
+        } finally {
+            setLoading(false);
+        }
     }
 
     const estimate = duration * (selectedProvider?.ratePerHour || 0);
@@ -257,7 +278,7 @@ function NannyPageContent() {
                                         onClick={() => handleReqToggle(req.id)} 
                                         className={cn(
                                             "h-12 shrink-0 px-6 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 group",
-                                            selectedReqs.includes(req.id) ? "shadow-lg shadow-primary/20 border-none" : "bg-card border border-border/50 hover:border-primary/30"
+                                            selectedReqs.includes(req.id) ? "shadow-lg shadow-primary/20 border-none" : "bg-card border border-border/50 text-muted-foreground hover:bg-secondary"
                                         )}
                                     >
                                     <req.icon className={cn("size-4 mr-2", !selectedReqs.includes(req.id) && "text-primary")} />
@@ -409,7 +430,7 @@ function NannyPageContent() {
                                         className="w-full h-16 bg-white text-primary hover:bg-slate-100 font-black rounded-2xl shadow-xl flex items-center justify-between px-8 transition-all active:scale-[0.98] group/btn overflow-hidden relative"
                                     >
                                         <span className="relative z-10 tracking-[0.2em] uppercase text-xs">{loading ? 'SYNCING...' : 'COMMIT BOOKING'}</span>
-                                        <div className="p-2 rounded-xl bg-primary/10 group-hover/btn:translate-x-1 transition-transform border border-primary/5">
+                                        <div className="p-2 rounded-xl bg-primary/10 group/btn:translate-x-1 transition-transform border border-primary/5">
                                             <ArrowRight size={20} />
                                         </div>
                                     </Button>
