@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -53,7 +54,8 @@ import {
     LayoutGrid,
     Weight,
     Zap,
-    Globe
+    Globe,
+    CreditCard
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
@@ -111,6 +113,7 @@ const AdminSidebar = () => {
       {
         label: 'Communication & Finance',
         items: [
+          { href: '/admin/management/payouts', label: 'Payout Hub', icon: CreditCard },
           { href: '/admin/management/promotions', label: 'Promo Codes', icon: Tag },
           { href: '/admin/management/broadcasts', label: 'Push Hub', icon: Megaphone },
           { href: '/admin/management/tickets', label: 'Support Nexus', icon: LifeBuoy },

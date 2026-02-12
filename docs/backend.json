@@ -17,6 +17,21 @@
       },
       "required": ["id", "firstName", "lastName", "email"]
     },
+    "PayoutRequest": {
+      "title": "Payout Request",
+      "description": "A financial withdrawal request from a partner node.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "paid"] },
+        "role": { "type": "string" },
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "processedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "amount", "status"]
+    },
     "Agency": {
       "title": "Agency",
       "description": "Represents a transport agency managing inter-city missions.",
@@ -105,50 +120,6 @@
         }
       },
       "required": ["id", "firstName", "lastName", "specialty"]
-    },
-    "Nanny": {
-      "title": "Nanny",
-      "description": "Represents a professional caregiver.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "firstName": { "type": "string" },
-        "lastName": { "type": "string" },
-        "serviceType": { "type": "string" },
-        "ratePerHour": { "type": "number" },
-        "isVerified": { "type": "boolean" },
-        "isOnline": { "type": "boolean" },
-        "location": {
-          "type": "object",
-          "properties": {
-            "latitude": { "type": "number" },
-            "longitude": { "type": "number" }
-          }
-        }
-      },
-      "required": ["id", "firstName", "lastName", "serviceType"]
-    },
-    "PromoCode": {
-      "title": "Promo Code",
-      "description": "Represents a promotional discount campaign.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "code": { "type": "string" },
-        "name": { "type": "string" },
-        "discountType": { "type": "string", "enum": ["percentage", "fixed"] },
-        "discountValue": { "type": "number" },
-        "applicableServices": { "type": "array", "items": { "type": "string" } },
-        "isActive": { "type": "boolean" },
-        "maxUses": { "type": "number" },
-        "maxUsesPerUser": { "type": "number" },
-        "usedCount": { "type": "number" },
-        "minimumOrderAmount": { "type": "number" },
-        "maximumDiscountAmount": { "type": "number" },
-        "validUntil": { "type": "string", "format": "date-time" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["id", "code", "discountType", "discountValue", "isActive"]
     }
   },
   "auth": {
@@ -167,21 +138,9 @@
       "schema": { "$ref": "#/entities/Vendor" },
       "description": "Stores culinary business partner profiles."
     },
-    "/handymen/{proId}": {
-      "schema": { "$ref": "#/entities/Handyman" },
-      "description": "Stores technical service professional profiles."
-    },
-    "/nannies/{proId}": {
-      "schema": { "$ref": "#/entities/Nanny" },
-      "description": "Stores professional caregiver profiles."
-    },
-    "/promo_codes/{promoId}": {
-      "schema": { "$ref": "#/entities/PromoCode" },
-      "description": "Central registry for discount vouchers."
-    },
-    "/promo_usage/{usageId}": {
-      "schema": { "type": "object" },
-      "description": "Tracks per-user promo consumption."
+    "/payout_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/PayoutRequest" },
+      "description": "Global queue for financial withdrawal requests."
     }
   }
 }
