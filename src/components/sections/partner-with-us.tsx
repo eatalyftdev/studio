@@ -2,10 +2,10 @@
 
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import Link from "next/link";
-import { ArrowRight, Car, Store, Truck, Building } from "lucide-react";
+import { ArrowRight, Car, Store, Truck, Building, Wrench, Baby } from "lucide-react";
 import { useUser, useFirestore } from "@/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
@@ -114,8 +114,26 @@ export default function PartnerWithUsSection() {
             title: 'Register Bus Agency',
             description: 'Digitize your transport fleet and manage inter-city ticketing seamlessly.',
             image: busImg,
-            href: '/signup/agency', // Flow to be created
+            href: '/signup/agency',
             icon: <Building className="size-5 text-primary" />,
+            action: null
+        },
+        {
+            id: 'handyman',
+            title: 'Join FixHub Pro',
+            description: 'Monetize your technical skills. Provide verified repair and maintenance services via our platform.',
+            image: { imageUrl: 'https://picsum.photos/seed/handyman/600/400', imageHint: 'technician tools' },
+            href: '/signup/handyman',
+            icon: <Wrench className="size-5 text-primary" />,
+            action: null
+        },
+        {
+            id: 'nanny',
+            title: 'Join LyftCare Registry',
+            description: 'Offer professional home care and assistance. Be part of a trusted network of verified caregivers.',
+            image: { imageUrl: 'https://picsum.photos/seed/care/600/400', imageHint: 'caregiver home' },
+            href: '/signup/nanny',
+            icon: <Baby className="size-5 text-primary" />,
             action: null
         }
     ];
@@ -158,20 +176,20 @@ export default function PartnerWithUsSection() {
                         </div>
                     </div>
                     <CardHeader className="flex-1">
-                        <CardTitle className="font-headline text-2xl">{option.title}</CardTitle>
-                        <CardDescription className="text-muted-foreground leading-relaxed">
+                        <CardTitle className="font-headline text-2xl uppercase tracking-tighter">{option.title}</CardTitle>
+                        <CardDescription className="text-muted-foreground leading-relaxed font-medium">
                             {option.description}
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="pt-0">
                         {option.action ? (
-                            <Button onClick={option.action} className="w-full group/btn">
-                                Register Now <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover/btn:translate-x-1" />
+                            <Button onClick={option.action} className="w-full group/btn font-black uppercase tracking-widest text-[10px] h-12 rounded-xl">
+                                Register Now <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
                             </Button>
                         ) : (
-                            <Button asChild className="w-full group/btn">
+                            <Button asChild className="w-full group/btn font-black uppercase tracking-widest text-[10px] h-12 rounded-xl">
                                 <Link href={option.href}>
-                                    Join the Network <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover/btn:translate-x-1" />
+                                    Join the Network <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
                                 </Link>
                             </Button>
                         )}
