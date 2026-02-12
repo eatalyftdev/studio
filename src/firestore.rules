@@ -112,6 +112,7 @@ service cloud.firestore {
       allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
       
       match /replies/{replyId} {
+        // Inherit permissions from parent ticket owner or admin
         allow read, create: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin());
       }
     }
@@ -196,7 +197,17 @@ service cloud.firestore {
     }
 
     /* =====================================================
-       🛡️ 4. ADMIN OVERRIDE (GOD MODE FALLBACK)
+       💸 4. FINANCIAL CORE (Restricted)
+    ==================================================== */
+
+    match /wallets/{walletId} {
+      allow read: if request.auth != null && (request.auth.uid == walletId || isAdmin());
+      // FINANCIAL LOCKDOWN: All balance writes must happen via Railway Admin SDK
+      allow write: if isAdmin();
+    }
+
+    /* =====================================================
+       🛡️ 5. ADMIN OVERRIDE (GOD MODE FALLBACK)
     ===================================================== */
     match /{path=**} {
       allow read, write: if isAdmin();

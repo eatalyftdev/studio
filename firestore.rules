@@ -25,8 +25,6 @@ service cloud.firestore {
     }
 
     // Check if the user is listed in the /admins collection OR is the Super Admin
-    // This function is designed to be non-recursive by ensuring /admins/{id} get rules
-    // do not themselves call isAdmin().
     function isAdmin() {
       return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
@@ -58,7 +56,14 @@ service cloud.firestore {
     match /system/settings/tax/config { allow read: if true; }
 
     // Discovery Registries (Public for discovery carousels and SEO)
-    match /testimonials/{id} { allow read: if true; }
+    match /testimonials/{id} { 
+      allow read: if true; 
+      allow create: if isSignedIn();
+    }
+    match /reviews/{id} {
+      allow read: if true;
+      allow create: if isSignedIn();
+    }
     match /travel_deals/{id} { allow read: if true; }
     match /partners/{id} { allow read: if true; }
     match /faqs/{id} { allow read: if true; }
@@ -92,6 +97,7 @@ service cloud.firestore {
       // Protect sensitive role and agency assignment fields
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'managedAgencyId']));
       allow delete: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
       
       match /transactions/{transactionId} {
         // FINANCIAL LOCKDOWN: All writes must happen via Railway Admin SDK
@@ -102,10 +108,8 @@ service cloud.firestore {
     
     match /support_tickets/{ticketId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      // Users can list their own tickets, admins can list all
-      allow list: if isSignedIn() && (request.query.limit <= 100);
-      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
       
       match /replies/{replyId} {
         // Inherit permissions from parent ticket owner or admin
@@ -114,29 +118,27 @@ service cloud.firestore {
     }
 
     match /rides/{rideId} {
-      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid);
+      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid);
     }
 
     match /parcels/{parcelId} {
-      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn();
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
+      allow get: if true;
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
+      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
     }
 
     match /bus/{bookingId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isAgencyStaff(resource.data.agencyId) || isAdmin());
-      allow list: if isSignedIn();
+      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || isAgencyStaff(resource.data.agencyId));
     }
 
     match /food_orders/{orderId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read, update: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn();
+      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid);
+      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid);
     }
 
     match /chats/{chatId} {
@@ -158,6 +160,7 @@ service cloud.firestore {
     }
 
     match /trips/{tripId} {
+      allow read: if true;
       allow create: if isSignedIn() && (isAgencyStaff(request.resource.data.agencyId) || isAdmin());
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
@@ -185,6 +188,7 @@ service cloud.firestore {
     }
 
     match /menu/{itemId} {
+      allow read: if true;
       allow write: if isSignedIn() && (
         (request.method == 'create' && request.resource.data.vendorId == uid()) ||
         (resource.data.vendorId == uid()) ||
@@ -197,27 +201,9 @@ service cloud.firestore {
     ==================================================== */
 
     match /wallets/{walletId} {
-      allow read: if isOwner(walletId) || isAdmin();
+      allow read: if request.auth != null && (request.auth.uid == walletId || isAdmin());
       // FINANCIAL LOCKDOWN: All balance writes must happen via Railway Admin SDK
       allow write: if isAdmin();
-    }
-    
-    match /transactions/{transactionId} {
-        allow read: if isSignedIn() && (resource == null || resource.data.userId == uid() || isAdmin());
-        // Writes strictly reserved for Admin SDK / Railway Webhook
-        allow write: if isAdmin();
-    }
-
-    match /payment_requests/{id} {
-      // Users initiate requests
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
-      // Admin SDK finalizes success/fail states
-      allow update, delete: if isAdmin();
-    }
-
-    match /promo_usage/{usageId} {
-      allow read, write: if isSignedIn() && (request.resource.data.userId == uid() || resource.data.userId == uid() || isAdmin());
     }
 
     /* =====================================================
