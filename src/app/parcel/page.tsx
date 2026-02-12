@@ -123,6 +123,36 @@ function ParcelHubContent() {
     });
   }, [pickupPosition, dropoffPosition]);
 
+  const handlePickupPlaceChanged = () => {
+    if (pickupAutocomplete !== null) {
+      const place = pickupAutocomplete.getPlace();
+      if (place.formatted_address) {
+        setPickupLocation(place.formatted_address);
+      }
+      if (place.geometry?.location) {
+        setPickupPosition({
+          lat: place.geometry.location.lat(),
+          lng: place.geometry.location.lng(),
+        });
+      }
+    }
+  };
+
+  const handleDropoffPlaceChanged = () => {
+    if (dropoffAutocomplete !== null) {
+      const place = dropoffAutocomplete.getPlace();
+      if (place.formatted_address) {
+        setDropoffLocation(place.formatted_address);
+      }
+      if (place.geometry?.location) {
+        setDropoffPosition({
+          lat: place.geometry.location.lat(),
+          lng: place.geometry.location.lng(),
+        });
+      }
+    }
+  };
+
   const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
 
   const estimatedPrice = useMemo(() => {
