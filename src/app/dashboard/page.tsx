@@ -85,6 +85,9 @@ export default function DashboardPage() {
                     case 'vendor':
                         router.replace('/vendor/dashboard');
                         break;
+                    case 'handyman':
+                        router.replace('/handyman/dashboard');
+                        break;
                     case 'agency_manager':
                     case 'sub_agent':
                         router.replace('/agency/dashboard');
