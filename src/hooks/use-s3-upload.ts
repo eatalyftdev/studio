@@ -45,18 +45,26 @@ export function useS3Upload() {
 
       // 2. Perform Direct S3 Upload (PUT)
       // CRITICAL: We must pass the exact content type used to generate the signature
-      const uploadRes = await fetch(signedUrl, {
-        method: 'PUT',
-        body: file,
-        headers: { 
-            'Content-Type': file.type 
-        },
-      });
+      try {
+        const uploadRes = await fetch(signedUrl, {
+          method: 'PUT',
+          body: file,
+          headers: { 
+              'Content-Type': file.type 
+          },
+        });
 
-      if (!uploadRes.ok) {
-          const errorText = await uploadRes.text();
-          console.error("[S3 Upload] Binary transfer rejected:", errorText);
-          throw new Error("S3 Node rejection during binary transfer. Verify bucket CORS policy.");
+        if (!uploadRes.ok) {
+            const errorText = await uploadRes.text();
+            console.error("[S3 Upload] Binary transfer rejected:", errorText);
+            throw new Error("S3 Node rejection during binary transfer. Verify bucket signature matches.");
+        }
+      } catch (fetchError: any) {
+          if (fetchError.message === 'Failed to fetch') {
+              console.error("[EataSync] CORS Error: The S3 bucket is rejecting the PUT request from this origin. Please check your AWS S3 CORS settings.");
+              throw new Error("Cloud Node Access Denied (CORS). Please verify S3 bucket permissions.");
+          }
+          throw fetchError;
       }
 
       console.log(`[EataSync] Node ${assetId} synchronized to ${publicUrl}`);

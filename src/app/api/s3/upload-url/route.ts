@@ -41,6 +41,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Valid for 5 minutes
+    // CRITICAL: We ensure the signature is generated specifically for the content type
     const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
     
     // Public URL construction for S3

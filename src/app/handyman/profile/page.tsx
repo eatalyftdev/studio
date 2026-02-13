@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -23,7 +22,7 @@ import {
     CheckCircle2, 
     ChevronRight,
     MapPin,
-    Activity,
+    Activity as ActivityIcon,
     Save,
     X,
     Moon,
@@ -37,7 +36,6 @@ import {
     Settings,
     LogOut,
     Briefcase,
-    Activity as ActivityIcon,
     Hammer,
     Paintbrush,
     Scissors,
@@ -91,29 +89,6 @@ const StatNode = ({ label, value, color, icon: Icon }: { label: string, value: s
         <p className={cn("text-2xl font-black tracking-tighter leading-none relative z-10", color || "text-foreground")}>{value}</p>
         <p className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground mt-2 opacity-60 relative z-10">{label}</p>
         <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-    </div>
-);
-
-const RateItem = ({ label, icon: Icon, rate, per = 'HR', isDark }: { label: string, icon: any, rate: number, per?: string, isDark: boolean }) => (
-    <div className={cn(
-        "flex justify-between items-center p-6 rounded-[2.5rem] border transition-all duration-500 group hover:border-primary/30",
-        isDark ? "bg-white/5 border-white/5" : "bg-card border-border shadow-sm"
-    )}>
-        <div className="flex items-center gap-5">
-            <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500">
-                <Icon size={24} />
-            </div>
-            <div className="flex flex-col">
-                <span className="font-black text-sm uppercase tracking-tighter">{label}</span>
-                <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Verified Rate</span>
-            </div>
-        </div>
-        <div className="text-right">
-            <p className="text-primary font-black text-2xl tracking-tighter leading-none">
-                ₣ {rate.toLocaleString()}
-            </p>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">PER {per}</p>
-        </div>
     </div>
 );
 
@@ -199,7 +174,7 @@ export default function HandymanProfilePage() {
         }
     };
 
-    const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleAvatarSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file || !proRef) return;
 
@@ -209,7 +184,11 @@ export default function HandymanProfilePage() {
                 profileImageUrl: result.publicUrl,
                 updatedAt: serverTimestamp()
             });
-            toast({ title: "Avatar Synchronized", description: "Your profile portrait has been updated." });
+            // Also sync to central user identity
+            const userRef = doc(firestore!, 'users', user!.uid);
+            await updateDoc(userRef, { photoURL: result.publicUrl });
+            
+            toast({ title: "Pilot Identity Synced", description: "Your professional visual node has been updated." });
         }
     };
 
@@ -287,7 +266,7 @@ export default function HandymanProfilePage() {
                             <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
                             <CardContent className="p-10 flex flex-col items-center text-center">
                                 <div className="relative group/avatar cursor-pointer">
-                                    <input type="file" className="sr-only" id="avatar-upload" onChange={handleAvatarUpload} accept="image/*" disabled={isFileLoading} />
+                                    <input type="file" className="sr-only" id="avatar-upload" onChange={handleAvatarSync} accept="image/*" disabled={isFileLoading} />
                                     <Label htmlFor="avatar-upload" className="cursor-pointer">
                                         <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl group-hover/avatar:bg-primary/40 transition-all duration-700 animate-pulse"></div>
                                         <Avatar className="size-40 border-4 border-background shadow-2xl relative z-10 rounded-[2.5rem]">
