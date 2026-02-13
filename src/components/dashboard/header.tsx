@@ -10,6 +10,8 @@ import Link from "next/link";
 import { Button } from "../ui/button";
 import { cn } from "@/lib/utils";
 import { useUserNotifications } from "@/hooks/use-user-notifications";
+import { useFirestore, useDoc, useMemoFirebase } from "@/firebase";
+import { doc } from "firebase/firestore";
 
 type DashboardHeaderProps = {
   user: User;
@@ -17,10 +19,15 @@ type DashboardHeaderProps = {
 
 export function DashboardHeader({ user }: DashboardHeaderProps) {
   const { location } = useGeolocation();
+  const firestore = useFirestore();
   const [cityName, setCityName] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const { activities } = useUserNotifications(user.uid);
   const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
+
+  // Real-time synchronization with the Identity Hub (Firestore)
+  const userRef = useMemoFirebase(() => firestore ? doc(firestore, 'users', user.uid) : null, [firestore, user.uid]);
+  const { data: profile } = useDoc(userRef);
 
   useEffect(() => {
     const stored = localStorage.getItem('user_last_read_notif') || '0';
@@ -56,6 +63,9 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
     return `${first}${last}`.toUpperCase();
   };
 
+  const displayName = profile?.firstName ? `${profile.firstName} ${profile.lastName || ''}` : user.displayName;
+  const photoURL = profile?.photoURL || user.photoURL || '';
+
   return (
     <header className={cn(
         "sticky top-0 z-50 transition-all duration-500 w-full",
@@ -66,8 +76,8 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
           <Link href="/profile" className="relative group active:scale-95 transition-transform shrink-0">
             <div className="size-12 md:size-14 rounded-2xl p-0.5 border-2 border-primary/20 group-hover:border-primary transition-all overflow-hidden">
                 <Avatar className="size-full rounded-xl">
-                    <AvatarImage src={user.photoURL || ''} alt={user.displayName || 'User'} />
-                    <AvatarFallback className="font-black bg-secondary text-primary">{getInitials(user.displayName)}</AvatarFallback>
+                    <AvatarImage src={photoURL} alt={displayName || 'User'} />
+                    <AvatarFallback className="font-black bg-secondary text-primary">{getInitials(displayName)}</AvatarFallback>
                 </Avatar>
             </div>
             <div className="absolute -bottom-1 -right-1 size-4 md:size-5 bg-green-500 rounded-full border-4 border-background"></div>
@@ -76,7 +86,7 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
             <span className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.2em] mb-0.5 opacity-60">Horizon Core Identity</span>
             <div className="flex items-center gap-2.5 text-foreground">
                 <h2 className="text-xl md:text-2xl font-black tracking-tighter uppercase leading-none truncate">
-                    {user.displayName?.split(' ')[0] || 'User'}
+                    {profile?.firstName || user.displayName?.split(' ')[0] || 'User'}
                 </h2>
                 {cityName && (
                     <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary border border-border/50">

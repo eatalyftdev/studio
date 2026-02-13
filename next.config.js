@@ -40,6 +40,12 @@ const nextConfig = {
         hostname: 'encrypted-tbn0.gstatic.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'eatalyft-prod-storage-af1.s3.af-south-1.amazonaws.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },

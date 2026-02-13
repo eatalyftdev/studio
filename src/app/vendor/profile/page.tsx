@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, collection, deleteDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { signOut, deleteUser } from 'firebase/auth';
+import { signOut, deleteUser, updateProfile } from 'firebase/auth';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -88,14 +88,21 @@ export default function VendorProfilePage() {
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
-      if (!file || !vendorRef) return;
+      if (!file || !vendorRef || !user) return;
 
       const result = await uploadFile(file, 'vendors');
       if (result) {
+          // Sync to Vendor Doc
           await updateDoc(vendorRef, {
               photoUrl: result.publicUrl,
               updatedAt: serverTimestamp()
           });
+          // Sync to Central User Identity
+          const userRef = doc(firestore!, 'users', user.uid);
+          await updateDoc(userRef, { photoURL: result.publicUrl });
+          // Sync to Auth Profile
+          await updateProfile(user, { photoURL: result.publicUrl });
+          
           toast({ title: "Hero Image Synchronized", description: "Business visual manifest updated." });
       }
   };
@@ -139,7 +146,7 @@ export default function VendorProfilePage() {
     } catch (error: any) {
          toast({ variant: "destructive", title: "Deletion Failed", description: error.message });
     } finally {
-        setIsDeleting(false);
+        setLoading(false);
         setReauthPassword('');
     }
   };

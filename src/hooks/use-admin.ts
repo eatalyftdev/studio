@@ -13,32 +13,22 @@ export function useAdmin() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminSetupComplete, setAdminSetupComplete] = useState(true);
   const [isCheckingAdmin, setIsCheckingAdmin] = useState(true);
+  const [adminProfile, setAdminProfile] = useState<any>(null);
 
   useEffect(() => {
     if (isUserLoading) {
-      return; // Wait until Firebase knows who the user is
+      return;
     }
 
     setIsCheckingAdmin(true);
 
-    // If there's no user, they can't be an admin.
     if (!user) {
       setIsAdmin(false);
-      setAdminSetupComplete(false); // Assume setup is needed if no user
+      setAdminSetupComplete(false);
       setIsCheckingAdmin(false);
       return;
     }
     
-    // Immediately grant admin status if the UID matches the super admin UID
-    if (user.uid === SUPER_ADMIN_UID) {
-      setIsAdmin(true);
-      setAdminSetupComplete(true);
-      setIsCheckingAdmin(false);
-      return;
-    }
-    
-    // For any other user, check the /admins collection in the database.
-    // This allows for other admins to be added later.
     const checkAdminStatus = async () => {
       if (!firestore) {
         setIsAdmin(false);
@@ -49,7 +39,14 @@ export function useAdmin() {
       const adminRef = doc(firestore, 'admins', user.uid);
       try {
         const adminDoc = await getDoc(adminRef);
-        setIsAdmin(adminDoc.exists());
+        if (adminDoc.exists()) {
+            setIsAdmin(true);
+            setAdminProfile(adminDoc.data());
+        } else if (user.uid === SUPER_ADMIN_UID) {
+            setIsAdmin(true);
+        } else {
+            setIsAdmin(false);
+        }
       } catch (error) {
         console.error("Error checking admin status:", error);
         setIsAdmin(false);
@@ -59,9 +56,6 @@ export function useAdmin() {
     };
     
     checkAdminStatus();
-    
-    // We can assume setup is complete if the super admin exists.
-    // A more robust check might query the admins collection count, but this is simpler.
     setAdminSetupComplete(true);
 
   }, [user, isUserLoading, firestore]);
@@ -70,6 +64,7 @@ export function useAdmin() {
     isAdmin,
     adminSetupComplete,
     user,
+    adminProfile,
     isLoading: isUserLoading || isCheckingAdmin,
     error: userError,
   };

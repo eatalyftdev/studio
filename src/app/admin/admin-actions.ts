@@ -11,6 +11,21 @@ import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 /**
+ * Updates a user's Firebase Authentication profile.
+ * Restricted to Admin SDK.
+ */
+export async function adminUpdateUserAuth(uid: string, data: { photoURL?: string, displayName?: string, email?: string }) {
+    const auth = getAuth();
+    try {
+        await auth.updateUser(uid, data);
+        return { success: true };
+    } catch (error: any) {
+        console.error(`Admin: Auth sync failure for ${uid}:`, error.message);
+        return { success: false, error: error.message };
+    }
+}
+
+/**
  * Creates a standard user account atomically.
  */
 export async function createUserAction(data: any) {

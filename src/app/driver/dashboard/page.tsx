@@ -21,6 +21,7 @@ import { useUserNotifications } from '@/hooks/use-user-notifications';
 import { playNotificationSound } from '@/lib/sound';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Label } from '@/components/ui/label';
+import { updateProfile } from 'firebase/auth';
 
 type DriverProfile = {
   id: string;
@@ -96,7 +97,7 @@ export default function DriverDashboardPage() {
     return () => {
       if (presenceStopper) presenceStopper();
     };
-  }, [driver?.isOnline, rtdb, firestore, user]);
+  }, [driver?.isOnline, rtdb, firestore, user, driver]);
 
   useEffect(() => {
     if (!rtdb || !driver?.isOnline) {
@@ -137,10 +138,17 @@ export default function DriverDashboardPage() {
 
       const result = await uploadFile(file, 'drivers');
       if (result) {
+          // Sync to Driver Doc
           await updateDoc(driverProfileRef, { 
               photoUrl: result.publicUrl,
               updatedAt: serverTimestamp() 
           });
+          // Sync to Central User Doc
+          const userRef = doc(firestore!, 'users', user.uid);
+          await updateDoc(userRef, { photoURL: result.publicUrl });
+          // Sync to Auth Profile
+          await updateProfile(user, { photoURL: result.publicUrl });
+          
           toast({ title: "Pilot Node Synced", description: "Profile portrait updated." });
       }
   };

@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -38,14 +39,15 @@ import {
     Briefcase,
     Zap,
     ChevronRight,
-    Trash2
+    Trash2,
+    Wallet
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
-import { adminUpdateDocument } from '@/app/admin/admin-actions';
+import { adminUpdateDocument, adminUpdateUserAuth } from '@/app/admin/admin-actions';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import Image from 'next/image';
 
@@ -78,7 +80,6 @@ export default function EditUserPage() {
     const [roleProfile, setRoleProfile] = useState<any>(null);
     const [isRoleLoading, setIsRoleLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
-    const [isResetting, setIsResetting] = useState(false);
     const [autocomplete, setAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
 
     useEffect(() => {
@@ -118,13 +119,18 @@ export default function EditUserPage() {
         if (!file || !userRef) return;
 
         const role = userProfile?.role || 'users';
-        const coll = role === 'driver' ? 'drivers' : (role === 'agent' ? 'agents' : (role === 'vendor' ? 'vendors' : 'users'));
+        const folder = role === 'driver' ? 'drivers' : (role === 'agent' ? 'agents' : (role === 'vendor' ? 'vendors' : 'users'));
         
-        const result = await uploadFile(file, coll);
+        const result = await uploadFile(file, folder);
         if (result) {
+            // Update central identity and auth profile
             await adminUpdateDocument('users', userId, { photoURL: result.publicUrl });
+            await adminUpdateUserAuth(userId, { photoURL: result.publicUrl });
+            
+            // Update role-specific document
             if (role !== 'user' && role !== 'admin') {
-                await adminUpdateDocument(coll, userId, { photoUrl: result.publicUrl });
+                const coll = role === 'driver' ? 'drivers' : (role === 'agent' ? 'agents' : 'vendors');
+                await adminUpdateDocument(coll, userId, { photoUrl: result.publicUrl, profileImageUrl: result.publicUrl });
             }
             toast({ title: "Identity Manifest Synced" });
         }
@@ -135,10 +141,11 @@ export default function EditUserPage() {
         if (!file || !userProfile?.role) return;
 
         const role = userProfile.role;
-        const coll = role === 'driver' ? 'drivers' : (role === 'agent' ? 'agents' : 'vendors');
+        const folder = role === 'driver' ? 'drivers' : (role === 'agent' ? 'agents' : 'vendors');
         
-        const result = await uploadFile(file, coll);
+        const result = await uploadFile(file, folder);
         if (result) {
+            const coll = role === 'driver' ? 'drivers' : (role === 'agent' ? 'agents' : 'vendors');
             await updateDoc(doc(firestore!, coll, userId), {
                 documents: arrayUnion(result.publicUrl),
                 updatedAt: serverTimestamp()
@@ -162,6 +169,9 @@ export default function EditUserPage() {
         try {
             const identityResult = await adminUpdateDocument('users', userId, updates);
             if (!identityResult.success) throw new Error(identityResult.error);
+
+            // Sync display name to auth
+            await adminUpdateUserAuth(userId, { displayName: `${updates.firstName} ${updates.lastName}` });
 
             if (userProfile?.role && !['user', 'admin'].includes(userProfile.role)) {
                 const coll = userProfile.role === 'driver' ? 'drivers' : (userProfile.role === 'agent' ? 'agents' : 'vendors');

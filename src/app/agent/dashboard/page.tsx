@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -37,6 +38,7 @@ import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Label } from '@/components/ui/label';
+import { updateProfile } from 'firebase/auth';
 
 type AgentProfile = {
   id: string;
@@ -111,7 +113,7 @@ export default function AgentDashboardPage() {
     return () => {
       if (presenceStopper) presenceStopper();
     };
-  }, [agent?.isOnline, agentLocation, rtdb, firestore, user]);
+  }, [agent?.isOnline, agentLocation, rtdb, firestore, user, agent]);
 
   // 2. Listen for RTDB Pending Parcels
   useEffect(() => {
@@ -180,10 +182,17 @@ export default function AgentDashboardPage() {
 
       const result = await uploadFile(file, 'agents');
       if (result) {
+          // Sync to Agent Doc
           await updateDoc(agentProfileRef, { 
               photoUrl: result.publicUrl,
               updatedAt: serverTimestamp() 
           });
+          // Sync to Central Identity
+          const userRef = doc(firestore!, 'users', user.uid);
+          await updateDoc(userRef, { photoURL: result.publicUrl });
+          // Sync to Auth Profile
+          await updateProfile(user, { photoURL: result.publicUrl });
+          
           toast({ title: "Identity Hub Synced", description: "Your pilot portrait has been updated." });
       }
   };
