@@ -7,8 +7,11 @@ import { useToast } from './use-toast';
 /**
  * @fileOverview Hardened S3 Upload Hook.
  * Synchronized with AWS af-south-1 CORS and IAM Policy manifest.
- * Ensures strict header alignment to prevent 'Failed to fetch' rejections.
+ * Includes client-side size audit and file-type validation.
  */
+
+const MAX_FILE_SIZE_MB = 5;
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 export function useS3Upload() {
   const { user } = useUser();
@@ -21,9 +24,29 @@ export function useS3Upload() {
         return null;
     }
 
+    // 1. Client-Side Audit Protocol
+    const fileSizeMB = file.size / (1024 * 1024);
+    if (fileSizeMB > MAX_FILE_SIZE_MB) {
+        toast({ 
+            variant: 'destructive', 
+            title: "Asset Too Large", 
+            description: `Please upload an image smaller than ${MAX_FILE_SIZE_MB}MB for optimal hub performance.` 
+        });
+        return null;
+    }
+
+    if (!ALLOWED_TYPES.includes(file.type)) {
+        toast({ 
+            variant: 'destructive', 
+            title: "Invalid Format", 
+            description: "Please use high-fidelity formats: JPEG, PNG, or WEBP." 
+        });
+        return null;
+    }
+
     setIsUploading(true);
     try {
-      // 1. Request Signed URL from the Horizon API Node
+      // 2. Request Signed URL from the Horizon API Node
       const res = await fetch('/api/s3/upload-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -43,29 +66,20 @@ export function useS3Upload() {
 
       const { signedUrl, publicUrl, assetId } = responseData;
 
-      // 2. Perform Direct S3 Upload (PUT)
-      // CRITICAL: We must pass ONLY the exact content type used to generate the signature.
-      // We set mode: 'cors' and credentials: 'omit' to prevent browser metadata from 
-      // triggering preflight rejections against the bucket's CORS policy.
-      try {
-        const uploadRes = await fetch(signedUrl, {
-          method: 'PUT',
-          body: file,
-          mode: 'cors',
-          credentials: 'omit',
-          headers: { 
-              'Content-Type': file.type 
-          },
-        });
+      // 3. Perform Direct S3 Upload (PUT)
+      // Optimized for af-south-1 virtual-hosted style
+      const uploadRes = await fetch(signedUrl, {
+        method: 'PUT',
+        body: file,
+        mode: 'cors',
+        credentials: 'omit',
+        headers: { 
+            'Content-Type': file.type 
+        },
+      });
 
-        if (!uploadRes.ok) {
-            const errorText = await uploadRes.text();
-            console.error("[EataSync] S3 Rejection:", errorText);
-            throw new Error(`S3 Rejection: ${uploadRes.status}. Verify bucket CORS.`);
-        }
-      } catch (fetchError: any) {
-          console.error("[EataSync] Fetch Node Failure (likely CORS):", fetchError);
-          throw new Error("CORS rejection or Network error. Ensure your current domain is in the bucket's AllowedOrigins.");
+      if (!uploadRes.ok) {
+          throw new Error(`S3 Cloud Rejection: ${uploadRes.status}`);
       }
 
       console.log(`[EataSync] Node synchronized to ${publicUrl}`);
@@ -76,7 +90,7 @@ export function useS3Upload() {
       toast({ 
           variant: 'destructive', 
           title: "Sync Failure", 
-          description: error.message || "Could not connect to the cloud hub." 
+          description: "Could not connect to the cloud storage hub. Verify network node." 
       });
       return null;
     } finally {

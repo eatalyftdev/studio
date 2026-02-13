@@ -3,10 +3,6 @@
 /**
  * @fileOverview FixHub Professional Inbox.
  * High-fidelity communication terminal synchronized with mission nodes.
- * 
- * - Real-time thread synchronization.
- * - Mission context intelligence (Category/Job ID).
- * - Multi-device ergonomic navigation.
  */
 
 import React, { useState, useMemo } from 'react';
@@ -148,8 +144,6 @@ export default function HandymanInboxPage() {
 
     const chatsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        // Query for sessions where user is a participant
-        // Note: Standard 'chats' collection structure for professional verticals
         return query(
             collection(firestore, 'chats'),
             where('participants', 'array-contains', user.uid),
@@ -172,7 +166,6 @@ export default function HandymanInboxPage() {
             });
         }
 
-        // Apply visual filters (Active/Unread logic simulated for demonstration)
         if (activeFilter === 'Unread') {
             result = result.filter(c => c.lastMessage && c.lastMessage.senderId !== user?.uid);
         }
@@ -188,20 +181,13 @@ export default function HandymanInboxPage() {
             
             {/* Header Hub */}
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50">
-                <div className="h-11 w-full flex items-center justify-between px-6 opacity-40">
-                    <span className="text-[10px] font-black">9:41</span>
-                    <div className="flex gap-1.5 items-center">
-                        <Activity size={12} className="text-primary animate-pulse" />
-                    </div>
-                </div>
-                
-                <div className="px-6 py-4 space-y-6">
+                <div className="px-6 py-4 space-y-6 pt-12">
                     <div className="flex justify-between items-center">
                         <div className="flex items-center gap-3">
                             <div className="size-10 rounded-xl bg-primary flex items-center justify-center text-white shadow-lg shadow-primary/20">
                                 <MessageSquare size={20} />
                             </div>
-                            <h1 className="text-3xl font-black uppercase tracking-tighter">Messages</h1>
+                            <h1 className="text-3xl font-black uppercase tracking-tighter">Inbox</h1>
                         </div>
                         <Button variant="ghost" size="icon" className="rounded-full size-11 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all">
                             <Edit3 size={20} />
@@ -212,7 +198,7 @@ export default function HandymanInboxPage() {
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Input 
                             className="h-14 pl-12 pr-6 rounded-2xl bg-secondary/50 border-none shadow-inner font-bold text-sm focus-visible:ring-1 focus-visible:ring-primary/20 transition-all"
-                            placeholder="Search conversations..."
+                            placeholder="Search client nodes..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
@@ -249,23 +235,11 @@ export default function HandymanInboxPage() {
                             <div className="space-y-2">
                                 <h3 className="text-2xl font-black uppercase tracking-tighter">Inquiry Hub Empty</h3>
                                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest max-w-[200px] mx-auto leading-relaxed">
-                                    Awaiting incoming communication nodes from the ecosystem.
+                                    Scanning the ecosystem for incoming comms...
                                 </p>
                             </div>
                         </div>
                     )}
-                </div>
-
-                <div className="mt-12 p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4">
-                    <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border/50 text-primary shadow-sm">
-                        <ShieldCheck size={24} />
-                    </div>
-                    <div className="space-y-1">
-                        <h4 className="text-sm font-black uppercase tracking-widest">Secure Comms Node</h4>
-                        <p className="text-[10px] text-muted-foreground font-medium px-4 leading-relaxed uppercase tracking-widest opacity-60">
-                            All professional communication is recorded and protected by the Horizon encryption protocol. Node AM-04 verified.
-                        </p>
-                    </div>
                 </div>
             </main>
 
