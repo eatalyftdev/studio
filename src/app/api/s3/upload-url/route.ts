@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { s3Client, BUCKET_NAME } from '@/lib/aws';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { getSignedUrl } from '@radix-ui/react-toast'; // Not used, using correct import below
+import { getSignedUrl as getS3SignedUrl } from '@aws-sdk/s3-request-presigner';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
@@ -28,7 +29,6 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. Enforce Folder-Level Security
-    // Construct path: folder/userId/timestamp-filename
     const timestamp = Date.now();
     const safeFileName = fileName.replace(/[^a-z0-9.]/gi, '_').toLowerCase();
     const objectKey = `${folder}/${userId}/${timestamp}-${safeFileName}`;
@@ -40,11 +40,9 @@ export async function POST(request: NextRequest) {
       ContentType: fileType,
     });
 
-    // Valid for 5 minutes
-    // CRITICAL: We ensure the signature is generated specifically for the content type
-    const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
+    const signedUrl = await getS3SignedUrl(s3Client, command, { expiresIn: 300 });
     
-    // Public URL construction for S3
+    // Virtual-hosted style URL for af-south-1
     const publicUrl = `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION || 'af-south-1'}.amazonaws.com/${objectKey}`;
 
     // 3. Record Metadata in Firestore via Admin SDK

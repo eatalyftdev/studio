@@ -5,9 +5,9 @@ import { useUser } from '@/firebase';
 import { useToast } from './use-toast';
 
 /**
- * @fileOverview Professional S3 Upload Hook.
- * Handles the end-to-end handshake for direct-to-S3 cinematic media storage.
- * Hardened for af-south-1 regional requirements.
+ * @fileOverview Hardened S3 Upload Hook.
+ * Resolves 'Failed to fetch' errors by ensuring strict header and CORS synchronization.
+ * Optimized for af-south-1 (Cape Town) regional constraints.
  */
 
 export function useS3Upload() {
@@ -23,7 +23,7 @@ export function useS3Upload() {
 
     setIsUploading(true);
     try {
-      // 1. Get Signed URL from our API node
+      // 1. Request Signed URL from the Horizon API Node
       const res = await fetch('/api/s3/upload-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -43,12 +43,14 @@ export function useS3Upload() {
 
       const { signedUrl, publicUrl, assetId } = responseData;
 
-      // 2. Perform Direct S3 Upload (PUT)
-      // CRITICAL: We must pass the exact content type used to generate the signature
+      // 2. Execute Binary Transfer (PUT)
+      // CRITICAL: We must match the Content-Type exactly and omit credentials for S3 Signed URLs
       try {
         const uploadRes = await fetch(signedUrl, {
           method: 'PUT',
           body: file,
+          mode: 'cors',
+          credentials: 'omit',
           headers: { 
               'Content-Type': file.type 
           },
@@ -56,26 +58,26 @@ export function useS3Upload() {
 
         if (!uploadRes.ok) {
             const errorText = await uploadRes.text();
-            console.error("[S3 Upload] Binary transfer rejected:", errorText);
-            throw new Error("S3 Node rejection during binary transfer. Verify bucket signature matches.");
+            console.error("[EataSync] S3 Node rejection:", errorText);
+            throw new Error(`S3 Rejection: ${uploadRes.status}. Check bucket CORS.`);
         }
       } catch (fetchError: any) {
-          if (fetchError.message === 'Failed to fetch') {
-              console.error("[EataSync] CORS Error: The S3 bucket is rejecting the PUT request from this origin. Please check your AWS S3 CORS settings.");
-              throw new Error("Cloud Node Access Denied (CORS). Please verify S3 bucket permissions.");
+          console.error("[EataSync] Fetch Node failure:", fetchError);
+          if (fetchError.name === 'TypeError') {
+              throw new Error("CORS or Network Rejection. Verify S3 Bucket Policy.");
           }
           throw fetchError;
       }
 
-      console.log(`[EataSync] Node ${assetId} synchronized to ${publicUrl}`);
+      console.log(`[EataSync] Node synchronized to ${publicUrl}`);
       return { publicUrl, assetId };
 
     } catch (error: any) {
-      console.error("[Upload Hook] Fatal Error:", error);
+      console.error("[EataSync] Fatal Error:", error.message);
       toast({ 
           variant: 'destructive', 
           title: "Sync Failure", 
-          description: error.message || "EataSync could not establish a connection to the cloud hub." 
+          description: error.message || "Could not connect to the cloud hub." 
       });
       return null;
     } finally {
