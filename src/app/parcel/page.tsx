@@ -17,7 +17,6 @@ import {
     MapPin, 
     LocateFixed, 
     Package2, 
-    Rocket, 
     Bike, 
     Zap, 
     ArrowRight, 
@@ -228,9 +227,10 @@ function ParcelHubContent() {
         <div className="absolute inset-0 z-10 flex flex-col md:flex-row pointer-events-none">
             <div className={cn(
                 "pointer-events-auto w-full md:w-[400px] h-fit md:h-full mt-auto md:mt-0 transition-all duration-700 bg-background/95 md:bg-background/80 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col",
+                "max-h-[75vh] md:max-h-full",
                 "animate-in slide-in-from-bottom-full md:slide-in-from-left-full"
             )}>
-                <div className="md:hidden w-12 h-1.5 bg-muted rounded-full mx-auto mt-4 mb-2"></div>
+                <div className="md:hidden w-12 h-1.5 bg-muted rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
 
                 <div className="flex-1 overflow-y-auto no-scrollbar pt-4 md:pt-24 px-6 space-y-10">
                     <section className="space-y-4">
@@ -330,7 +330,7 @@ function ParcelHubContent() {
                             <Zap size={20} className="relative z-10 text-white group-hover:scale-110 group-hover:rotate-12 transition-transform" />
                         </Button>
                     </div>
-                    <div className="mt-6 flex items-center justify-center gap-3 opacity-20">
+                    <div className="mt-6 flex items-center justify-center gap-3 opacity-20 hover:opacity-40 transition-opacity">
                         <ShieldCheck size={14} className="text-primary" />
                         <span className="text-[9px] font-black uppercase tracking-[0.4em]">Node Cluster Sync Active</span>
                     </div>
