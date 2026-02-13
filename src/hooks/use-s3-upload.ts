@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -8,6 +7,7 @@ import { useToast } from './use-toast';
 /**
  * @fileOverview Professional S3 Upload Hook.
  * Handles the end-to-end handshake for direct-to-S3 cinematic media storage.
+ * Hardened for af-south-1 regional requirements.
  */
 
 export function useS3Upload() {
@@ -44,7 +44,7 @@ export function useS3Upload() {
       const { signedUrl, publicUrl, assetId } = responseData;
 
       // 2. Perform Direct S3 Upload (PUT)
-      // We must pass the exact content type used to generate the signature
+      // CRITICAL: We must pass the exact content type used to generate the signature
       const uploadRes = await fetch(signedUrl, {
         method: 'PUT',
         body: file,
@@ -56,7 +56,7 @@ export function useS3Upload() {
       if (!uploadRes.ok) {
           const errorText = await uploadRes.text();
           console.error("[S3 Upload] Binary transfer rejected:", errorText);
-          throw new Error("S3 Node rejection during binary transfer.");
+          throw new Error("S3 Node rejection during binary transfer. Verify bucket CORS policy.");
       }
 
       console.log(`[EataSync] Node ${assetId} synchronized to ${publicUrl}`);

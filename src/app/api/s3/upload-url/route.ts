@@ -42,7 +42,9 @@ export async function POST(request: NextRequest) {
 
     // Valid for 5 minutes
     const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
-    const publicUrl = `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${objectKey}`;
+    
+    // Public URL construction for S3
+    const publicUrl = `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION || 'af-south-1'}.amazonaws.com/${objectKey}`;
 
     // 3. Record Metadata in Firestore via Admin SDK
     const db = getDb();
@@ -55,7 +57,7 @@ export async function POST(request: NextRequest) {
         mimeType: fileType,
         folder,
         uploadedAt: Timestamp.now(),
-        status: 'pending_sync' // Client will confirm success
+        status: 'pending_sync'
     });
 
     return NextResponse.json({ 

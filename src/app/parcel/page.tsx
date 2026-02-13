@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -9,7 +8,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useMemoFirebase, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -300,7 +299,7 @@ function ParcelHubContent() {
                     </section>
 
                     <section className="space-y-4">
-                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Protocol Velocity</h3>
+                        <h3 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Protocol Velocity</h3>
                         <div className="grid grid-cols-2 gap-4">
                             {deliverySpeeds.map(speed => (
                                 <button key={speed.id} onClick={() => setSelectedSpeed(speed.id)} className={cn(
@@ -312,7 +311,7 @@ function ParcelHubContent() {
                                     </div>
                                     <h4 className="font-black text-base uppercase tracking-tighter mb-1">{speed.label}</h4>
                                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Est. {speed.time}</p>
-                                    <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                    <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                                 </button>
                             ))}
                         </div>

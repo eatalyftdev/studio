@@ -49,6 +49,7 @@ type Handyman = {
     jobsCompleted: number;
     ratePerHour: number;
     profileImageUrl?: string;
+    portfolioImages?: string[];
     isVerified: boolean;
     bio?: string;
     address?: string;
@@ -117,7 +118,7 @@ export default function ProfessionalPortfolioPage() {
     };
 
     if (isProLoading || isReviewsLoading) return <LoadingSpinner />;
-    if (!pro) return <div className="p-20 text-center font-black uppercase opacity-20">Identity Node Offline</div>;
+    if (!pro) return <div className="p-20 text-center uppercase font-black opacity-20">Identity Node Offline</div>;
 
     const displayReviews = reviews?.filter(r => r.id !== '_init') || [];
 
@@ -206,19 +207,24 @@ export default function ProfessionalPortfolioPage() {
                             <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-40 cursor-pointer hover:text-primary transition-colors">View All Manifests</span>
                         </div>
                         <div className="flex overflow-x-auto gap-5 hide-scrollbar -mx-8 px-8 pb-4">
-                            {[1, 2, 3].map(i => (
+                            {pro.portfolioImages && pro.portfolioImages.length > 0 ? pro.portfolioImages.map((url, i) => (
                                 <div key={i} className="min-w-[260px] h-44 rounded-[2rem] overflow-hidden relative group shadow-xl border border-border/50">
                                     <Image 
-                                        src={`https://picsum.photos/seed/pro-${pro.id}-${i}/600/400`} 
-                                        alt="Project" 
+                                        src={url} 
+                                        alt="Project manifest" 
                                         fill 
                                         className="object-cover opacity-80 group-hover:scale-110 transition-transform duration-[2000ms]" 
                                     />
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
                                     <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between">
-                                        <p className="text-[10px] font-black text-white uppercase tracking-widest">Protocol Fulfillment #{i}</p>
+                                        <p className="text-[10px] font-black text-white uppercase tracking-widest">Protocol Fulfillment</p>
                                         <Badge className="bg-primary/90 text-white border-none text-[8px] h-4">Verified</Badge>
                                     </div>
+                                </div>
+                            )) : [1, 2, 3].map(i => (
+                                <div key={i} className="min-w-[260px] h-44 rounded-[2rem] bg-secondary/30 border-2 border-dashed border-border/50 flex flex-col items-center justify-center gap-3 opacity-20 grayscale">
+                                    <Activity size={32} />
+                                    <span className="text-[8px] font-black uppercase tracking-widest">Awaiting Manifest #{i}</span>
                                 </div>
                             ))}
                         </div>
@@ -230,7 +236,7 @@ export default function ProfessionalPortfolioPage() {
                         <div className="relative group">
                             <Quote className="absolute -left-4 -top-2 size-10 text-primary opacity-5" />
                             <p className="text-muted-foreground text-sm leading-relaxed font-medium italic pl-4 border-l-2 border-primary/20">
-                                "{pro.bio || `Specializing in high-fidelity technical solutions. I bring precision and platform-verified expertise to every mission. Synchronized with the Eatalyft core since 2022.`}"
+                                "{pro.bio || `Specializing in high-fidelity technical solutions. I bring precision and platform-verified expertise to every Eatalyft service call. Synchronized with the core since 2022.`}"
                             </p>
                         </div>
                     </section>
