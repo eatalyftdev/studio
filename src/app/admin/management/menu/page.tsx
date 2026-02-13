@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useMemo } from 'react';
@@ -83,7 +82,7 @@ export default function AdminMenuManagement() {
         const result = await uploadFile(file, 'menu');
         if (result) {
             setPreviewImageUrl(result.publicUrl);
-            toast({ title: "Asset Visual Synced" });
+            toast({ title: "Asset Visual Synced", description: "Binary node uploaded to S3 hub." });
         }
     };
 
@@ -99,7 +98,7 @@ export default function AdminMenuManagement() {
             category: formData.get('category') as string,
             description: formData.get('description') as string,
             vendorId: formData.get('vendorId') as string,
-            imageUrl: previewImageUrl || editingItem?.imageUrl || `https://placehold.co/600x400/f20d0d/white.png?text=${encodeURIComponent(name)}`,
+            imageUrl: previewImageUrl || editingItem?.imageUrl || '',
             inStock: true,
             updatedAt: serverTimestamp(),
         };
@@ -109,6 +108,10 @@ export default function AdminMenuManagement() {
             setDocumentNonBlocking(itemRef, data, { merge: true });
             toast({ title: 'Asset Synchronized' });
         } else {
+            if (!previewImageUrl) {
+                toast({ variant: 'destructive', title: 'Media Required', description: 'Please sync an asset photo.' });
+                return;
+            }
             const menuCol = collection(firestore, 'menu');
             addDocumentNonBlocking(menuCol, data).then(docRef => {
                 if (docRef) setDocumentNonBlocking(docRef, { id: docRef.id }, { merge: true });
@@ -131,8 +134,12 @@ export default function AdminMenuManagement() {
             accessorKey: 'imageUrl',
             header: 'Visual',
             cell: ({ row }) => (
-                <div className="size-10 rounded-lg bg-secondary overflow-hidden border border-border relative">
-                    <Image src={row.original.imageUrl || `https://placehold.co/100x100/f20d0d/white.png?text=${encodeURIComponent(row.original.name[0])}`} alt="" fill className="object-cover" />
+                <div className="size-10 rounded-lg bg-secondary overflow-hidden border border-border relative shadow-sm">
+                    {row.original.imageUrl ? (
+                        <Image src={row.original.imageUrl} alt="" fill className="object-cover" />
+                    ) : (
+                        <div className="w-full h-full flex items-center justify-center opacity-20"><Utensils size={14}/></div>
+                    )}
                 </div>
             )
         },
@@ -206,13 +213,18 @@ export default function AdminMenuManagement() {
                         
                         <div className="flex flex-col items-center py-6 bg-secondary/30 rounded-2xl border border-border/50 shadow-inner relative group">
                             <div className="size-24 rounded-2xl overflow-hidden relative border-2 border-primary/20 shadow-xl bg-background">
-                                <Image src={previewImageUrl || editingItem?.imageUrl || 'https://placehold.co/400x400/f20d0d/white.png?text=DISC'} alt="" fill className="object-cover" />
+                                {(previewImageUrl || editingItem?.imageUrl) ? (
+                                    <Image src={previewImageUrl || editingItem?.imageUrl || ''} alt="" fill className="object-cover" />
+                                ) : (
+                                    <div className="w-full h-full flex items-center justify-center opacity-20"><Utensils size={32}/></div>
+                                )}
                                 {isUploading && <div className="absolute inset-0 bg-black/40 flex items-center justify-center"><Loader2 className="animate-spin text-white" /></div>}
                             </div>
-                            <input type="file" id="menu-photo" className="sr-only" onChange={handleImageSync} accept="image/*" disabled={isUploading} />
-                            <Label htmlFor="menu-photo" className="mt-4 px-4 py-2 rounded-xl bg-primary text-white font-black uppercase text-[8px] tracking-widest cursor-pointer hover:bg-red-600 transition-all shadow-lg active:scale-95 flex items-center gap-2">
+                            <input type="file" id="admin-menu-photo" className="sr-only" onChange={handleImageSync} accept="image/*" disabled={isUploading} />
+                            <Label htmlFor="admin-menu-photo" className="mt-4 px-4 py-2 rounded-xl bg-primary text-white font-black uppercase text-[8px] tracking-widest cursor-pointer hover:bg-red-600 transition-all shadow-lg active:scale-95 flex items-center gap-2">
                                 <Camera size={12} /> {isUploading ? 'SYNCING...' : 'SYNC ASSET PHOTO'}
                             </Label>
+                            <p className="text-[7px] font-bold text-muted-foreground uppercase tracking-widest mt-2 opacity-60">Max 5MB • 1:1 Recommended</p>
                         </div>
 
                         <div className="space-y-2">
@@ -262,7 +274,7 @@ export default function AdminMenuManagement() {
                             <Textarea name="description" defaultValue={editingItem?.description} rows={3} className="bg-secondary/50 border-none rounded-xl font-medium resize-none leading-relaxed" />
                         </div>
                         <DialogFooter className="pt-2">
-                            <Button type="submit" className="w-full h-14 font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+                            <Button type="submit" disabled={isUploading} className="w-full h-14 font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
                                 {editingItem ? 'Synchronize Intelligence' : 'Deploy to Ecosystem'}
                             </Button>
                         </DialogFooter>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -17,7 +16,8 @@ import {
     UploadCloud,
     Image as ImageIcon,
     Sparkles,
-    Loader2
+    Loader2,
+    CheckCircle2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,9 +26,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useS3Upload } from '@/hooks/use-s3-upload';
+import { useUser, useFirestore } from '@/firebase';
+import { doc, collection, addDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 
 export default function DeployAssetPage() {
     const router = useRouter();
+    const { user } = useUser();
+    const firestore = useFirestore();
     const { toast } = useToast();
     const { uploadFile, isUploading } = useS3Upload();
     
@@ -39,31 +43,59 @@ export default function DeployAssetPage() {
         const file = e.target.files?.[0];
         if (!file) return;
 
-        const result = await uploadFile(file, 'system'); // Vehicles stored in system vertical
+        const result = await uploadFile(file, 'system'); 
         if (result) {
             setAssetImageUrl(result.publicUrl);
             toast({ title: "Asset Node Synchronized", description: "Vehicle media successfully deployed to the hub." });
         }
     };
 
-    const handleSave = async (e: React.FormEvent) => {
+    const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        if (!user || !firestore) return;
+        if (!assetImageUrl) {
+            toast({ variant: 'destructive', title: 'Media Node Required', description: 'Sync a vehicle photo before deployment.' });
+            return;
+        }
+
         setIsSaving(true);
+        const formData = new FormData(e.currentTarget);
         
-        // Simulation of terminal write
-        setTimeout(() => {
-            toast({
-                title: "Asset Node Deployed",
-                description: "Vehicle has been synchronized with the fleet cluster.",
-            });
-            setIsSaving(false);
+        try {
+            const fleetCol = collection(firestore, 'drivers'); // Fleet assets share driver collection structure
+            const data = {
+                managedAgencyId: user.uid,
+                firstName: formData.get('model') as string,
+                lastName: 'Asset',
+                role: 'fleet_asset',
+                isOnline: false,
+                availability: 'offline',
+                photoUrl: assetImageUrl,
+                vehicleDetails: {
+                    model: formData.get('model') as string,
+                    licensePlate: formData.get('plate') as string,
+                    type: formData.get('type') as string,
+                    seater: Number(formData.get('type')),
+                    year: formData.get('year') as string,
+                },
+                createdAt: serverTimestamp(),
+            };
+
+            const docRef = await addDoc(fleetCol, data);
+            await setDoc(docRef, { id: docRef.id }, { merge: true });
+
+            toast({ title: "Asset Node Deployed", description: "Vehicle has been synchronized with the fleet cluster." });
             router.push('/agency/fleet');
-        }, 1500);
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Sync Failure', description: error.message });
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     return (
         <div className="min-h-screen bg-background text-foreground font-display selection:bg-primary selection:text-white flex flex-col animate-in fade-in duration-700">
-            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 hover:bg-secondary transition-all" onClick={() => router.back()}>
                     <ArrowLeft size={20} />
                 </Button>
@@ -82,7 +114,7 @@ export default function DeployAssetPage() {
                     </p>
                 </section>
 
-                <form onSubmit={handleSave} className="space-y-10">
+                <form onSubmit={handleSave} id="fleet-deployment-form" className="space-y-10">
                     <div className="space-y-4">
                         <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1 flex items-center gap-2">
                             <ImageIcon size={14} /> Asset Visual Node
@@ -95,9 +127,13 @@ export default function DeployAssetPage() {
                             
                             {assetImageUrl ? (
                                 <div className="relative z-10 w-full h-full">
-                                    <img src={assetImageUrl} alt="Asset Preview" className="max-h-48 mx-auto rounded-2xl shadow-2xl object-cover" />
-                                    <div className="mt-4 flex items-center justify-center gap-2 text-green-500">
-                                        <CheckCircle2 size={14} />
+                                    <div className="relative max-h-48 mx-auto w-fit">
+                                        <img src={assetImageUrl} alt="Asset Preview" className="max-h-48 rounded-2xl shadow-2xl object-cover" />
+                                        <div className="absolute -top-3 -right-3 size-8 rounded-full bg-primary text-white flex items-center justify-center border-4 border-background shadow-lg">
+                                            <CheckCircle2 size={16} strokeWidth={3} />
+                                        </div>
+                                    </div>
+                                    <div className="mt-6 flex items-center justify-center gap-2 text-green-500">
                                         <span className="text-[10px] font-black uppercase tracking-widest">Node Synchronized</span>
                                     </div>
                                 </div>
@@ -108,7 +144,7 @@ export default function DeployAssetPage() {
                                     </div>
                                     <span className="font-black text-sm uppercase tracking-widest text-foreground">Sync Asset Media</span>
                                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-tighter mt-3 opacity-60 leading-relaxed">
-                                        Capture or upload cinematic visuals <br/> for high-fidelity manifest rendering.
+                                        Max 5MB • 16:9 Landscape Recommended
                                     </p>
                                 </div>
                             )}
@@ -118,23 +154,24 @@ export default function DeployAssetPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <div className="space-y-3">
                             <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Asset Classification</Label>
-                            <Select required>
-                                <SelectTrigger className="h-14 rounded-2xl bg-secondary/50 border-none font-black text-sm uppercase tracking-widest focus:ring-1 focus:ring-primary shadow-inner">
-                                    <SelectValue placeholder="Select Hub Category" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="70">70-Seater S-Class Coach</SelectItem>
-                                    <SelectItem value="50">50-Seater Business Liner</SelectItem>
-                                    <SelectItem value="30">30-Seater Urban Shuttle</SelectItem>
-                                </SelectContent>
-                            </Select>
+                            <select 
+                                name="type" 
+                                required 
+                                className="w-full h-14 rounded-2xl bg-secondary/50 border-none font-black text-sm uppercase tracking-widest focus:ring-1 focus:ring-primary shadow-inner px-5 outline-none appearance-none"
+                            >
+                                <option value="75">75-Seater S-Class Coach</option>
+                                <option value="65">65-Seater VIP Luxury</option>
+                                <option value="50">50-Seater Business Liner</option>
+                                <option value="30">30-Seater Urban Shuttle</option>
+                                <option value="18">18-Seater Executive Van</option>
+                            </select>
                         </div>
 
                         <div className="space-y-3">
                             <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Asset Model</Label>
                             <div className="relative group">
                                 <Bus className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                                <Input required className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-bold text-base shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="e.g. Marcopolo Paradiso" />
+                                <Input name="model" required className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-bold text-base shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="e.g. Marcopolo Paradiso" />
                             </div>
                         </div>
                     </div>
@@ -144,7 +181,7 @@ export default function DeployAssetPage() {
                             <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Digital Plate ID</Label>
                             <div className="relative group">
                                 <Hash className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                                <Input required className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-black text-base uppercase tracking-[0.2em] shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="LT-000-XX" />
+                                <Input name="plate" required className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-black text-base uppercase tracking-[0.2em] shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="LT-000-XX" />
                             </div>
                         </div>
 
@@ -152,7 +189,7 @@ export default function DeployAssetPage() {
                             <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Manufacturing Vector</Label>
                             <div className="relative group">
                                 <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                                <Input required type="number" min="2000" max="2025" className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-black text-base shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="2024" />
+                                <Input name="year" required type="number" min="2000" max="2025" className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-black text-base shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="2024" />
                             </div>
                         </div>
                     </div>
@@ -174,13 +211,14 @@ export default function DeployAssetPage() {
             <footer className="fixed bottom-0 left-0 right-0 p-6 bg-background/90 backdrop-blur-xl border-t border-border/50 z-50 shadow-2xl">
                 <div className="max-w-2xl mx-auto w-full">
                     <Button 
-                        onClick={handleSave}
-                        disabled={isSaving}
+                        form="fleet-deployment-form"
+                        type="submit"
+                        disabled={isSaving || isUploading}
                         className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-2xl shadow-2xl shadow-primary/30 flex items-center justify-between px-8 transition-all active:scale-[0.98] group relative overflow-hidden"
                     >
                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                         <div className="flex flex-col items-start leading-none relative z-10">
-                            <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">Process Action</span>
+                            <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isSaving ? 'Processing...' : 'Action Required'}</span>
                             <span className="text-sm font-black uppercase tracking-[0.2em]">{isSaving ? 'Synchronizing Node...' : 'Commit Asset Deployment'}</span>
                         </div>
                         <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10 relative z-10">
