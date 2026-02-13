@@ -28,8 +28,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (!BUCKET_NAME) {
-        console.error("[AWS SDK] BUCKET_NAME is not defined in environment.");
-        return NextResponse.json({ error: "Cloud storage node offline." }, { status: 503 });
+        console.error("[AWS SDK] AWS_S3_BUCKET_NAME is not defined in environment.");
+        return NextResponse.json({ error: "Cloud storage node offline. Bucket name missing." }, { status: 503 });
     }
 
     // 1. Enforce Folder-Level Security

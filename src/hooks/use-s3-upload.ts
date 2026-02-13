@@ -43,9 +43,10 @@ export function useS3Upload() {
 
       const { signedUrl, publicUrl, assetId } = responseData;
 
-      // 2. Execute Binary Transfer (PUT)
+      // 2. Perform Direct S3 Upload (PUT)
       // CRITICAL: We must pass ONLY the exact content type used to generate the signature.
-      // mode: 'cors' and credentials: 'omit' are required to satisfy strict S3 CORS policies.
+      // We set mode: 'cors' and credentials: 'omit' to prevent browser metadata from 
+      // triggering preflight rejections against the bucket's CORS policy.
       try {
         const uploadRes = await fetch(signedUrl, {
           method: 'PUT',
@@ -60,12 +61,11 @@ export function useS3Upload() {
         if (!uploadRes.ok) {
             const errorText = await uploadRes.text();
             console.error("[EataSync] S3 Rejection:", errorText);
-            throw new Error(`S3 Rejection: ${uploadRes.status}. Check bucket CORS settings.`);
+            throw new Error(`S3 Rejection: ${uploadRes.status}. Verify bucket CORS.`);
         }
       } catch (fetchError: any) {
-          console.error("[EataSync] Browser Fetch Node Failure:", fetchError);
-          // If fetch fails without a response, it's almost always a CORS Origin mismatch.
-          throw new Error("CORS rejection or Network error. Verify S3 AllowedOrigins includes your domain.");
+          console.error("[EataSync] Fetch Node Failure (likely CORS):", fetchError);
+          throw new Error("CORS rejection or Network error. Ensure your current domain is in the bucket's AllowedOrigins.");
       }
 
       console.log(`[EataSync] Node synchronized to ${publicUrl}`);

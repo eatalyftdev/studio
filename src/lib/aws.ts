@@ -18,4 +18,5 @@ export const s3Client = new S3Client({
   },
 });
 
-export const BUCKET_NAME = process.env.AWS_BUCKET_NAME || '';
+// Aligned with the user's specific environment variable naming
+export const BUCKET_NAME = process.env.AWS_S3_BUCKET_NAME || '';
