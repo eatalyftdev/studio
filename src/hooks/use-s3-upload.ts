@@ -23,7 +23,7 @@ export function useS3Upload() {
 
     setIsUploading(true);
     try {
-      // 1. Get Signed URL
+      // 1. Get Signed URL from our API node
       const res = await fetch('/api/s3/upload-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -35,25 +35,40 @@ export function useS3Upload() {
         }),
       });
 
-      const { signedUrl, publicUrl, assetId } = await res.json();
+      const responseData = await res.json();
 
-      if (!res.ok) throw new Error("Gateway handshake rejected.");
+      if (!res.ok) {
+          throw new Error(responseData.error || "Gateway handshake rejected.");
+      }
 
-      // 2. Perform Direct S3 Upload
+      const { signedUrl, publicUrl, assetId } = responseData;
+
+      // 2. Perform Direct S3 Upload (PUT)
+      // We must pass the exact content type used to generate the signature
       const uploadRes = await fetch(signedUrl, {
         method: 'PUT',
         body: file,
-        headers: { 'Content-Type': file.type },
+        headers: { 
+            'Content-Type': file.type 
+        },
       });
 
-      if (!uploadRes.ok) throw new Error("S3 Node rejection during binary transfer.");
+      if (!uploadRes.ok) {
+          const errorText = await uploadRes.text();
+          console.error("[S3 Upload] Binary transfer rejected:", errorText);
+          throw new Error("S3 Node rejection during binary transfer.");
+      }
 
-      toast({ title: "Asset Synchronized", description: "Media successfully deployed to the cloud hub." });
+      console.log(`[EataSync] Node ${assetId} synchronized to ${publicUrl}`);
       return { publicUrl, assetId };
 
     } catch (error: any) {
-      console.error("[Upload Hook] Error:", error);
-      toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
+      console.error("[Upload Hook] Fatal Error:", error);
+      toast({ 
+          variant: 'destructive', 
+          title: "Sync Failure", 
+          description: error.message || "EataSync could not establish a connection to the cloud hub." 
+      });
       return null;
     } finally {
       setIsUploading(false);
