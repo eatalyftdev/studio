@@ -2,7 +2,7 @@
 'use client';
 
 /**
- * @fileOverview LyftCare Professional Profile Terminal.
+ * @fileOverview Redefined LyftCare Professional Profile Terminal.
  * Featuring the EataSync S3 media protocol for high-fidelity profile management.
  */
 
@@ -10,37 +10,41 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection, useAuth } from '@/firebase';
-import { doc, serverTimestamp, updateDoc, collection, query, where, limit, orderBy, arrayUnion } from 'firebase/firestore';
+import { doc, serverTimestamp, updateDoc, collection, query, where, limit, orderBy, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
     ArrowLeft, 
-    Settings, 
+    Edit, 
     Star, 
     ShieldCheck, 
-    Baby, 
-    Sparkles, 
-    CheckCircle2, 
-    ChevronRight, 
-    Globe, 
-    Heart, 
     Award, 
-    Clock,
-    Activity,
-    Calendar,
-    Wallet,
-    MessageSquare,
-    LayoutDashboard,
-    Plus,
-    Quote,
-    Edit,
+    CheckCircle2, 
+    ChevronRight,
+    MapPin,
+    Activity as ActivityIcon,
+    Save,
+    X,
+    Moon,
+    Sun,
+    Sparkles,
     UploadCloud,
+    Quote,
+    Wrench,
+    Bolt,
+    MessageSquare,
+    Settings,
+    LogOut,
+    Briefcase,
+    Hammer,
+    Paintbrush,
+    Scissors,
+    User,
+    Shield,
     Loader2,
     Camera,
-    LogOut,
-    Sun,
-    Moon
+    Trash2
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -51,6 +55,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
+import HandymanNav from '@/components/handyman/handyman-nav';
 import Image from 'next/image';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 
@@ -59,14 +64,13 @@ type NannyProfile = {
     firstName: string;
     lastName: string;
     serviceType: string;
-    isVerified: boolean;
-    isOnline: boolean;
-    availability: string;
     rating: number;
     jobsCompleted: number;
     ratePerHour: number;
     profileImageUrl?: string;
     portfolioImages?: string[];
+    isVerified: boolean;
+    isOnline: boolean;
     bio?: string;
     address?: string;
 };
@@ -170,7 +174,7 @@ export default function NannyProfilePage() {
         }
     };
 
-    const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleAvatarSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file || !proRef) return;
 
@@ -180,7 +184,11 @@ export default function NannyProfilePage() {
                 profileImageUrl: result.publicUrl,
                 updatedAt: serverTimestamp()
             });
-            toast({ title: "Avatar Synchronized" });
+            // Also sync to central user identity
+            const userRef = doc(firestore!, 'users', user!.uid);
+            await updateDoc(userRef, { photoURL: result.publicUrl });
+            
+            toast({ title: "Pilot Identity Synced", description: "Your professional visual node has been updated." });
         }
     };
 
@@ -198,6 +206,19 @@ export default function NannyProfilePage() {
         }
     };
 
+    const handleRemovePortfolioImage = async (url: string) => {
+        if (!proRef) return;
+        try {
+            await updateDoc(proRef, {
+                portfolioImages: arrayRemove(url),
+                updatedAt: serverTimestamp()
+            });
+            toast({ title: "Asset Removed" });
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: "Error", description: e.message });
+        }
+    };
+
     const handleLogout = async () => {
         if (auth) {
             await signOut(auth);
@@ -206,7 +227,7 @@ export default function NannyProfilePage() {
     };
 
     if (isUserLoading || isProLoading || isReviewsLoading) return <LoadingSpinner />;
-    if (!pro) return <div className="p-20 text-center font-black uppercase opacity-20">Node Missing</div>;
+    if (!pro) return <div className="p-20 text-center font-black uppercase opacity-20 text-foreground">Node Missing</div>;
 
     const displayReviews = reviews?.filter(r => r.id !== '_init') || [];
 
@@ -215,21 +236,22 @@ export default function NannyProfilePage() {
             "min-h-screen font-display selection:bg-primary selection:text-white pb-40 transition-all duration-700",
             isDark ? "bg-[#120808] text-slate-100" : "bg-slate-50 text-slate-900"
         )}>
-            <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+            {/* Header Hub */}
+            <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
-                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
                     </Button>
                     <div className="flex flex-col">
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Partner Node</span>
-                        <h1 className="text-lg font-black uppercase tracking-tighter leading-none">Care Profile</h1>
+                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Partner Core</span>
+                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Professional Profile</h1>
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
-                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={toggleTheme}>
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={toggleTheme}>
                         {isDark ? <Sun className="size-5 text-amber-500" /> : <Moon className="size-5 text-primary" />}
                     </Button>
-                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-primary text-white shadow-xl shadow-primary/30" onClick={() => setIsEditDialogOpen(true)}>
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-primary text-white shadow-xl shadow-primary/30 active:scale-90 transition-all" onClick={() => setIsEditDialogOpen(true)}>
                         <Edit size={20} />
                     </Button>
                 </div>
@@ -238,19 +260,20 @@ export default function NannyProfilePage() {
             <main className="max-w-7xl mx-auto p-6 md:p-10 lg:p-12">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
                     
-                    <aside className="lg:col-span-4 space-y-8">
+                    {/* Left Pane: Identity Context */}
+                    <aside className="lg:col-span-4 space-y-8 animate-in fade-in slide-in-from-left-4 duration-1000">
                         <Card className="border-none shadow-2xl bg-card overflow-hidden rounded-[3rem] relative group">
                             <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
                             <CardContent className="p-10 flex flex-col items-center text-center">
                                 <div className="relative group/avatar cursor-pointer">
-                                    <input type="file" className="sr-only" id="avatar-upload" onChange={handleAvatarUpload} accept="image/*" disabled={isFileLoading} />
+                                    <input type="file" className="sr-only" id="avatar-upload" onChange={handleAvatarSync} accept="image/*" disabled={isFileLoading} />
                                     <Label htmlFor="avatar-upload" className="cursor-pointer">
-                                        <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl animate-pulse"></div>
+                                        <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl group-hover/avatar:bg-primary/40 transition-all duration-700 animate-pulse"></div>
                                         <Avatar className="size-40 border-4 border-background shadow-2xl relative z-10 rounded-[2.5rem]">
                                             <AvatarImage src={pro.profileImageUrl} className="object-cover" />
                                             <AvatarFallback className="font-black text-4xl bg-secondary text-primary uppercase">{pro.firstName[0]}</AvatarFallback>
                                         </Avatar>
-                                        <div className="absolute bottom-2 right-2 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-20 hover:scale-110 transition-transform">
+                                        <div className="absolute bottom-1 right-1 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-20 hover:scale-110 transition-transform active:scale-95 group-hover/avatar:rotate-12">
                                             {isFileLoading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
                                         </div>
                                     </Label>
@@ -312,6 +335,11 @@ export default function NannyProfilePage() {
                                 {pro.portfolioImages?.map((url, i) => (
                                     <div key={i} className="aspect-square rounded-[2.5rem] overflow-hidden relative border border-border/50 group shadow-lg">
                                         <Image src={url} alt="Care Manifest" fill className="object-cover opacity-80 group-hover:scale-110 transition-all duration-[2000ms]" />
+                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                            <Button variant="destructive" size="icon" className="rounded-xl h-10 w-10 active:scale-90" onClick={() => handleRemovePortfolioImage(url)}>
+                                                <Trash2 size={18} />
+                                            </Button>
+                                        </div>
                                     </div>
                                 ))}
                                 {(!pro.portfolioImages || pro.portfolioImages.length < 3) && [1, 2, 3].map(i => (
@@ -322,6 +350,7 @@ export default function NannyProfilePage() {
                             </div>
                         </section>
 
+                        {/* Testimonials Ledger */}
                         <section className="space-y-8 pb-10">
                             <div className="flex items-center justify-between px-1">
                                 <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary">Community Verdict</h3>
@@ -329,7 +358,10 @@ export default function NannyProfilePage() {
                             </div>
                             <div className="flex gap-6 overflow-x-auto no-scrollbar pb-6 snap-x">
                                 {displayReviews.length > 0 ? displayReviews.map(review => (
-                                    <div key={review.id} className="min-w-[300px] bg-card p-8 rounded-[3rem] border border-border/50 shadow-xl snap-center relative overflow-hidden group hover:border-primary/30 transition-all">
+                                    <div key={review.id} className={cn(
+                                        "min-w-[300px] bg-card p-8 rounded-[3rem] border border-border/50 shadow-xl snap-center relative overflow-hidden group hover:border-primary/30 transition-all",
+                                        isDark ? "bg-white/5 border-white/5" : "bg-white border-slate-200"
+                                    )}>
                                         <Quote className="absolute right-8 top-8 size-8 text-primary opacity-5 group-hover:opacity-10 transition-opacity" />
                                         <div className="flex items-center gap-4 mb-8 relative z-10">
                                             <Avatar className="size-12 border-2 border-primary/10 rounded-2xl shadow-md">
@@ -376,16 +408,16 @@ export default function NannyProfilePage() {
                             <div className="grid grid-cols-2 gap-6">
                                 <div className="space-y-3">
                                     <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Legal First Name</Label>
-                                    <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold" value={formData.firstName} onChange={e => setFormData({...formData, firstName: e.target.value})} />
+                                    <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold px-6" value={formData.firstName} onChange={e => setFormData({...formData, firstName: e.target.value})} />
                                 </div>
                                 <div className="space-y-3">
                                     <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Legal Last Name</Label>
-                                    <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold" value={formData.lastName} onChange={e => setFormData({...formData, lastName: e.target.value})} />
+                                    <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold px-6" value={formData.lastName} onChange={e => setFormData({...formData, lastName: e.target.value})} />
                                 </div>
                             </div>
                             <div className="space-y-3">
                                 <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Professional Bio</Label>
-                                <Textarea className="rounded-[2rem] bg-secondary/50 border-none font-medium text-sm leading-relaxed min-h-[150px]" value={formData.bio} onChange={e => setFormData({...formData, bio: e.target.value})} />
+                                <Textarea className="rounded-[2rem] bg-secondary/50 border-none font-medium text-sm leading-relaxed min-h-[150px] p-6" value={formData.bio} onChange={e => setFormData({...formData, bio: e.target.value})} />
                             </div>
                             <Button type="submit" disabled={isSaving} className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-3xl shadow-2xl">
                                 {isSaving ? 'SYNCHRONIZING...' : 'COMMIT PROTOCOL UPDATE'}

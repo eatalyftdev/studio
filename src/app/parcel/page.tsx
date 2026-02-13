@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -341,7 +342,7 @@ function ParcelHubContent() {
                     </div>
                 </div>
 
-                <div className="p-6 md:p-8 bg-background/95 backdrop-blur-xl border-t border-border/50 shrink-0 shadow-[0_-15px_50px_rgba(0,0,0,0.15)] relative z-20 mb-20 md:mb-0">
+                <div className="p-6 md:p-8 bg-background/95 backdrop-blur-xl border-t border-border/50 shrink-0 shadow-[0_-10px_50px_rgba(0,0,0,0.15)] relative z-20 mb-28 md:mb-0 pb-safe">
                     <div className="flex justify-between items-center bg-card/50 p-5 rounded-[2.5rem] border border-border/50 shadow-inner group hover:border-primary/20 transition-all">
                         <div className="flex flex-col">
                             <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] block mb-1">Settlement Estimate</span>

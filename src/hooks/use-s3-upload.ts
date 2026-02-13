@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -44,7 +45,8 @@ export function useS3Upload() {
       const { signedUrl, publicUrl, assetId } = responseData;
 
       // 2. Execute Binary Transfer (PUT)
-      // CRITICAL: We must match the Content-Type exactly and omit credentials for S3 Signed URLs
+      // CRITICAL: We must pass exactly the same Content-Type as signed on server.
+      // mode: 'cors' and credentials: 'omit' are required for S3 Signed URLs to prevent preflight rejections.
       try {
         const uploadRes = await fetch(signedUrl, {
           method: 'PUT',
@@ -63,10 +65,8 @@ export function useS3Upload() {
         }
       } catch (fetchError: any) {
           console.error("[EataSync] Fetch Node failure:", fetchError);
-          if (fetchError.name === 'TypeError') {
-              throw new Error("CORS or Network Rejection. Verify S3 Bucket Policy.");
-          }
-          throw fetchError;
+          // If fetch fails without a response, it's almost always a CORS violation.
+          throw new Error("CORS or Network Rejection. Verify S3 Bucket Policy.");
       }
 
       console.log(`[EataSync] Node synchronized to ${publicUrl}`);
