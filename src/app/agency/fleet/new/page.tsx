@@ -16,7 +16,8 @@ import {
     Plus,
     UploadCloud,
     Image as ImageIcon,
-    Sparkles
+    Sparkles,
+    Loader2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,24 +25,32 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { useS3Upload } from '@/hooks/use-s3-upload';
 
 export default function DeployAssetPage() {
     const router = useRouter();
     const { toast } = useToast();
+    const { uploadFile, isUploading } = useS3Upload();
+    
     const [isSaving, setIsSaving] = useState(false);
+    const [assetImageUrl, setAssetImageUrl] = useState<string | null>(null);
 
-    const handleFileUploadRequest = () => {
-        toast({
-            title: "Feature Integration Pending",
-            description: "Real-time visual node synchronization will be added shortly.",
-        });
+    const handleAssetMediaSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const result = await uploadFile(file, 'system'); // Vehicles stored in system vertical
+        if (result) {
+            setAssetImageUrl(result.publicUrl);
+            toast({ title: "Asset Node Synchronized", description: "Vehicle media successfully deployed to the hub." });
+        }
     };
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsSaving(true);
         
-        // Simulate network synchronization
+        // Simulation of terminal write
         setTimeout(() => {
             toast({
                 title: "Asset Node Deployed",
@@ -78,23 +87,31 @@ export default function DeployAssetPage() {
                         <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1 flex items-center gap-2">
                             <ImageIcon size={14} /> Asset Visual Node
                         </h3>
-                        <div 
-                            onClick={handleFileUploadRequest}
-                            className="relative group border-2 border-dashed border-border/50 rounded-[2.5rem] p-12 bg-secondary/20 hover:bg-primary/5 hover:border-primary/30 transition-all duration-700 cursor-pointer text-center overflow-hidden"
-                        >
+                        <div className="relative group border-2 border-dashed border-border/50 rounded-[2.5rem] p-12 bg-secondary/20 hover:bg-primary/5 hover:border-primary/30 transition-all duration-700 cursor-pointer text-center overflow-hidden">
+                            <input type="file" className="sr-only" id="asset-media" onChange={handleAssetMediaSync} accept="image/*" disabled={isUploading} />
+                            <Label htmlFor="asset-media" className="cursor-pointer absolute inset-0 z-20"></Label>
+                            
                             <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            <div className="relative z-10 flex flex-col items-center">
-                                <div className="size-20 rounded-[2rem] bg-primary/10 flex items-center justify-center text-primary mb-6 shadow-sm group-hover:scale-110 group-hover:rotate-3 transition-all duration-700">
-                                    <UploadCloud size={40} strokeWidth={1.5} />
+                            
+                            {assetImageUrl ? (
+                                <div className="relative z-10 w-full h-full">
+                                    <img src={assetImageUrl} alt="Asset Preview" className="max-h-48 mx-auto rounded-2xl shadow-2xl object-cover" />
+                                    <div className="mt-4 flex items-center justify-center gap-2 text-green-500">
+                                        <CheckCircle2 size={14} />
+                                        <span className="text-[10px] font-black uppercase tracking-widest">Node Synchronized</span>
+                                    </div>
                                 </div>
-                                <span className="font-black text-sm uppercase tracking-widest text-foreground">Sync Asset Media</span>
-                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-tighter mt-3 opacity-60 leading-relaxed">
-                                    Capture or upload cinematic visuals <br/> for high-fidelity manifest rendering.
-                                </p>
-                                <div className="mt-6 flex items-center gap-2 px-3 py-1.5 rounded-full bg-secondary text-[8px] font-black uppercase tracking-widest border border-border/50 group-hover:border-primary/20">
-                                    <Sparkles size={10} className="text-primary animate-pulse" /> EataSync Logic Pending
+                            ) : (
+                                <div className="relative z-10 flex flex-col items-center">
+                                    <div className="size-20 rounded-[2rem] bg-primary/10 flex items-center justify-center text-primary mb-6 shadow-sm group-hover:scale-110 group-hover:rotate-3 transition-all duration-700">
+                                        {isUploading ? <Loader2 className="animate-spin size-10" /> : <UploadCloud size={40} strokeWidth={1.5} />}
+                                    </div>
+                                    <span className="font-black text-sm uppercase tracking-widest text-foreground">Sync Asset Media</span>
+                                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-tighter mt-3 opacity-60 leading-relaxed">
+                                        Capture or upload cinematic visuals <br/> for high-fidelity manifest rendering.
+                                    </p>
                                 </div>
-                            </div>
+                            )}
                         </div>
                     </div>
 
@@ -136,33 +153,6 @@ export default function DeployAssetPage() {
                             <div className="relative group">
                                 <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                 <Input required type="number" min="2000" max="2025" className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-black text-base shadow-inner focus-visible:ring-1 focus-visible:ring-primary/20" placeholder="2024" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="space-y-4 pt-4">
-                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1 flex items-center gap-2">
-                            <ShieldCheck size={14} className="text-primary" /> Protocol Documentation
-                        </h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div onClick={handleFileUploadRequest} className="relative group">
-                                <div className="border-2 border-dashed border-border/50 rounded-[2rem] p-8 flex flex-col items-center justify-center bg-secondary/20 hover:bg-primary/5 hover:border-primary/30 transition-all duration-500 cursor-pointer text-center">
-                                    <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-4 transition-transform group-hover:scale-110">
-                                        <FileText size={28} />
-                                    </div>
-                                    <span className="font-black text-[10px] uppercase tracking-widest text-foreground">Sync Registration</span>
-                                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter mt-2 opacity-60">PDF / JPG • MAX 10MB</span>
-                                </div>
-                            </div>
-
-                            <div onClick={handleFileUploadRequest} className="relative group">
-                                <div className="border-2 border-dashed border-border/50 rounded-[2rem] p-8 flex flex-col items-center justify-center bg-secondary/20 hover:bg-primary/5 hover:border-primary/30 transition-all duration-500 cursor-pointer text-center">
-                                    <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-4 transition-transform group-hover:scale-110">
-                                        <ShieldCheck size={28} />
-                                    </div>
-                                    <span className="font-black text-[10px] uppercase tracking-widest text-foreground">Sync Insurance</span>
-                                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter mt-2 opacity-60">PDF / JPG • MAX 10MB</span>
-                                </div>
                             </div>
                         </div>
                     </div>

@@ -1,20 +1,16 @@
+
 'use client';
 
 /**
- * @fileOverview FixHub Professional Profile Terminal.
- * High-fidelity, mission-aware identity node for technicians.
- * 
- * - Responsive Dual-Pane Architecture.
- * - Real-time Firestore Synchronization.
- * - Omni-Theme (Dark/Light) established protocols.
- * - Precision identity manifest.
+ * @fileOverview Redefined FixHub Professional Terminal.
+ * Featuring the EataSync S3 media protocol for high-fidelity portfolio management.
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection, useAuth } from '@/firebase';
-import { doc, serverTimestamp, updateDoc, collection, query, where, limit, orderBy } from 'firebase/firestore';
+import { doc, serverTimestamp, updateDoc, collection, query, where, limit, orderBy, arrayUnion } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -46,7 +42,9 @@ import {
     Paintbrush,
     Scissors,
     User,
-    Shield
+    Shield,
+    Loader2,
+    Camera
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -59,6 +57,7 @@ import { cn } from '@/lib/utils';
 import HandymanNav from '@/components/handyman/handyman-nav';
 import Image from 'next/image';
 import { formatDistanceToNow } from 'date-fns';
+import { useS3Upload } from '@/hooks/use-s3-upload';
 
 type HandymanProfile = {
     id: string;
@@ -69,6 +68,7 @@ type HandymanProfile = {
     jobsCompleted: number;
     ratePerHour: number;
     profileImageUrl?: string;
+    portfolioImages?: string[];
     isVerified: boolean;
     isOnline: boolean;
     bio?: string;
@@ -95,7 +95,7 @@ const StatNode = ({ label, value, color, icon: Icon }: { label: string, value: s
 
 const RateItem = ({ label, icon: Icon, rate, per = 'HR', isDark }: { label: string, icon: any, rate: number, per?: string, isDark: boolean }) => (
     <div className={cn(
-        "flex justify-between items-center p-6 rounded-[2rem] border transition-all duration-500 group hover:border-primary/30",
+        "flex justify-between items-center p-6 rounded-[2.5rem] border transition-all duration-500 group hover:border-primary/30",
         isDark ? "bg-white/5 border-white/5" : "bg-card border-border shadow-sm"
     )}>
         <div className="flex items-center gap-5">
@@ -122,6 +122,7 @@ export default function HandymanProfilePage() {
     const router = useRouter();
     const auth = useAuth();
     const { toast } = useToast();
+    const { uploadFile, isUploading: isFileLoading } = useS3Upload();
 
     const [isEditing, setIsEditDialogOpen] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -197,6 +198,34 @@ export default function HandymanProfilePage() {
         }
     };
 
+    const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !proRef) return;
+
+        const result = await uploadFile(file, 'handyman');
+        if (result) {
+            await updateDoc(proRef, {
+                profileImageUrl: result.publicUrl,
+                updatedAt: serverTimestamp()
+            });
+            toast({ title: "Avatar Synchronized", description: "Your profile portrait has been updated." });
+        }
+    };
+
+    const handlePortfolioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !proRef) return;
+
+        const result = await uploadFile(file, 'handyman');
+        if (result) {
+            await updateDoc(proRef, {
+                portfolioImages: arrayUnion(result.publicUrl),
+                updatedAt: serverTimestamp()
+            });
+            toast({ title: "Portfolio Expanded", description: "Cinema manifest updated successfully." });
+        }
+    };
+
     const handleLogout = async () => {
         if (auth) {
             await signOut(auth);
@@ -244,17 +273,18 @@ export default function HandymanProfilePage() {
                             <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
                             <CardContent className="p-10 flex flex-col items-center text-center">
                                 <div className="relative group/avatar cursor-pointer">
-                                    <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl group-hover/avatar:bg-primary/40 transition-all duration-700 animate-pulse"></div>
-                                    <div className="size-40 rounded-full p-1.5 border-2 border-primary/20 border-dashed animate-[spin_30s_linear_infinite] absolute inset-0"></div>
-                                    <Avatar className="size-40 border-4 border-background shadow-2xl relative z-10 rounded-[2.5rem]">
-                                        <AvatarImage src={pro.profileImageUrl} className="object-cover" />
-                                        <AvatarFallback className="font-black text-4xl bg-secondary text-primary uppercase">{pro.firstName[0]}</AvatarFallback>
-                                    </Avatar>
-                                    {pro.isVerified && (
-                                        <div className="absolute bottom-2 right-2 bg-primary text-white rounded-full p-2 border-4 border-background z-20 shadow-lg scale-110">
-                                            <ShieldCheck size={20} strokeWidth={3} />
+                                    <input type="file" className="sr-only" id="avatar-upload" onChange={handleAvatarUpload} accept="image/*" disabled={isFileLoading} />
+                                    <Label htmlFor="avatar-upload" className="cursor-pointer">
+                                        <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl group-hover/avatar:bg-primary/40 transition-all duration-700 animate-pulse"></div>
+                                        <div className="size-40 rounded-full p-1.5 border-2 border-primary/20 border-dashed animate-[spin_25s_linear_infinite] absolute inset-0"></div>
+                                        <Avatar className="size-40 border-4 border-background shadow-2xl relative z-10 rounded-[2.5rem]">
+                                            <AvatarImage src={pro.profileImageUrl} className="object-cover" />
+                                            <AvatarFallback className="font-black text-4xl bg-secondary text-primary uppercase">{pro.firstName[0]}</AvatarFallback>
+                                        </Avatar>
+                                        <div className="absolute bottom-1 right-1 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-20 hover:scale-110 transition-transform active:scale-95 group-hover/avatar:rotate-12">
+                                            {isFileLoading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
                                         </div>
-                                    )}
+                                    </Label>
                                 </div>
                                 
                                 <div className="mt-8 space-y-3">
@@ -352,30 +382,39 @@ export default function HandymanProfilePage() {
                                 </Link>
                             </div>
                             <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
-                                <div 
-                                    onClick={() => toast({ title: "Node Integration Pending", description: "Cloud storage for technician assets will be activated in the next cycle." })}
-                                    className={cn(
-                                        "aspect-square rounded-[2.5rem] border-2 border-dashed flex flex-col items-center justify-center gap-4 transition-all duration-700 group cursor-pointer",
-                                        isDark ? "bg-white/5 border-white/10 hover:bg-primary/5 hover:border-primary/30" : "bg-slate-100 border-slate-300 hover:bg-primary/5 hover:border-primary/30"
-                                    )}
-                                >
+                                <Label className={cn(
+                                    "aspect-square rounded-[2.5rem] border-2 border-dashed flex flex-col items-center justify-center gap-4 transition-all duration-700 group cursor-pointer",
+                                    isDark ? "bg-white/5 border-white/10 hover:bg-primary/5 hover:border-primary/30" : "bg-slate-100 border-slate-300 hover:bg-primary/5 hover:border-primary/30"
+                                )}>
+                                    <input type="file" className="sr-only" onChange={handlePortfolioUpload} accept="image/*" disabled={isFileLoading} />
                                     <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 group-hover:rotate-6 transition-all duration-700">
-                                        <UploadCloud size={28} />
+                                        {isFileLoading ? <Loader2 className="animate-spin" /> : <UploadCloud size={28} />}
                                     </div>
-                                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Sync Media</span>
-                                </div>
-                                {[1, 2].map(i => (
+                                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60">{isFileLoading ? 'Syncing...' : 'Sync Media'}</span>
+                                </Label>
+                                {pro.portfolioImages?.map((url, i) => (
                                     <div key={i} className="aspect-square rounded-[2.5rem] overflow-hidden relative border border-border/50 group shadow-lg">
                                         <Image 
-                                            src={`https://picsum.photos/seed/fixhub-${i}/600/600`} 
+                                            src={url} 
                                             alt="Work Manifest" 
                                             fill 
-                                            className="object-cover opacity-60 grayscale group-hover:opacity-100 group-hover:grayscale-0 transition-all duration-[2000ms] group-hover:scale-110" 
+                                            className="object-cover opacity-80 transition-all duration-[2000ms] group-hover:scale-110" 
                                         />
                                         <div className="absolute inset-0 bg-primary/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
                                         <div className="absolute bottom-4 left-4 right-4 translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-700">
                                             <Badge className="bg-background/90 backdrop-blur-md text-foreground border-none font-black text-[8px] uppercase px-2 h-5">Mission Node Verified</Badge>
                                         </div>
+                                    </div>
+                                ))}
+                                {/* Fallback static images if portfolio is empty */}
+                                {(!pro.portfolioImages || pro.portfolioImages.length < 2) && [1, 2].map(i => (
+                                    <div key={`fb-${i}`} className="aspect-square rounded-[2.5rem] overflow-hidden relative border border-border/50 group shadow-lg opacity-40">
+                                        <Image 
+                                            src={`https://picsum.photos/seed/fixhub-fb-${i}/600/600`} 
+                                            alt="Work Manifest" 
+                                            fill 
+                                            className="object-cover grayscale" 
+                                        />
                                     </div>
                                 ))}
                             </div>
@@ -385,7 +424,7 @@ export default function HandymanProfilePage() {
                         <section className="space-y-8 pb-10">
                             <div className="flex items-center justify-between px-1">
                                 <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary">Community Verdict</h3>
-                                <button className="text-[9px] font-black text-muted-foreground uppercase tracking-widest hover:text-primary transition-colors">See All Logs</button>
+                                <button className="text-[9px] font-black text-muted-foreground uppercase tracking-widest hover:text-primary transition-colors">Audit All Logs</button>
                             </div>
                             <div className="flex gap-6 overflow-x-auto no-scrollbar pb-10 snap-x">
                                 {displayReviews.length > 0 ? displayReviews.map(review => (
@@ -440,7 +479,7 @@ export default function HandymanProfilePage() {
                     )}>
                         <div className="flex justify-between items-center">
                             <div className="flex items-center gap-4">
-                                <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><Settings size={20} className="animate-spin-slow" /></div>
+                                <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><Settings size={20} /></div>
                                 <h3 className="text-2xl font-black uppercase tracking-tighter">Manifest Update</h3>
                             </div>
                             <Button variant="ghost" size="icon" className="rounded-full h-10 w-10 bg-secondary/50 hover:bg-destructive hover:text-white transition-all" onClick={() => setIsEditDialogOpen(false)}>

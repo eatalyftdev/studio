@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -6,7 +7,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, collection, deleteDoc } from 'firebase/firestore';
+import { doc, collection, deleteDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { signOut, deleteUser } from 'firebase/auth';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -16,13 +17,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Camera, LogOut, Mail, Phone, MapPin, ChevronRight, X, Wallet, AlertTriangle, ShieldCheck, Activity } from 'lucide-react';
+import { ArrowLeft, Camera, LogOut, Mail, Phone, MapPin, ChevronRight, X, Wallet, AlertTriangle, ShieldCheck, Activity, Loader2 } from 'lucide-react';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { useS3Upload } from '@/hooks/use-s3-upload';
 
 type VendorProfile = {
     id: string;
@@ -56,6 +58,8 @@ export default function VendorProfilePage() {
   const auth = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const { uploadFile, isUploading } = useS3Upload();
+  
   const [loading, setLoading] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isReauthDialogOpen, setIsReauthDialogOpen] = useState(false);
@@ -81,6 +85,20 @@ export default function VendorProfilePage() {
       slogan: vendorProfile?.slogan || '',
     },
   });
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file || !vendorRef) return;
+
+      const result = await uploadFile(file, 'vendors');
+      if (result) {
+          await updateDoc(vendorRef, {
+              photoUrl: result.publicUrl,
+              updatedAt: serverTimestamp()
+          });
+          toast({ title: "Hero Image Synchronized", description: "Business visual manifest updated." });
+      }
+  };
 
   const handleLogout = async () => {
     if (auth) {
@@ -157,9 +175,10 @@ export default function VendorProfilePage() {
                         <Image src={vendorProfile.photoUrl || 'https://picsum.photos/seed/restaurant/400/400'} alt={vendorProfile.name} fill className="object-cover" />
                         <div className="absolute inset-0 bg-black/10"></div>
                      </div>
-                     <button className="absolute bottom-1 right-1 bg-primary text-white rounded-xl size-9 shadow-xl border-4 border-background flex items-center justify-center z-20 hover:scale-110 transition-transform active:scale-95">
-                        <Camera className="size-4" />
-                     </button>
+                     <input type="file" className="sr-only" id="photo-upload" onChange={handlePhotoUpload} accept="image/*" disabled={isUploading} />
+                     <Label htmlFor="photo-upload" className="absolute bottom-1 right-1 bg-primary text-white rounded-xl size-9 shadow-xl border-4 border-background flex items-center justify-center z-20 hover:scale-110 transition-transform active:scale-95 cursor-pointer">
+                        {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
+                     </Label>
                 </div>
                 
                 <div className="space-y-2">

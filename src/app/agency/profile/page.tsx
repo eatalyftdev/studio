@@ -4,9 +4,8 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth, useCollection } from '@/firebase';
-import { doc, serverTimestamp, collection, query, where } from 'firebase/firestore';
+import { doc, serverTimestamp, collection, query, where, updateDoc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
-import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -34,7 +33,11 @@ import {
     X,
     LayoutDashboard,
     QrCode,
-    Globe
+    Globe,
+    Sun,
+    Moon,
+    Camera,
+    Loader2
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -51,6 +54,7 @@ import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useS3Upload } from '@/hooks/use-s3-upload';
 
 const CAMEROON_CITIES = [
     'Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua', 
@@ -76,6 +80,7 @@ type AgencyProfile = {
     country: string;
     email: string;
     phoneNumber: string;
+    logoUrl?: string;
 };
 
 type Trip = {
@@ -134,8 +139,11 @@ export default function AgencyProfilePage() {
     const router = useRouter();
     const pathname = usePathname();
     const { toast } = useToast();
+    const { uploadFile, isUploading } = useS3Upload();
+
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
+    const [isDarkTheme, setIsDarkTheme] = useState(false);
 
     const agencyRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -144,7 +152,6 @@ export default function AgencyProfilePage() {
 
     const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
 
-    // Fetch all trips to calculate completed missions count
     const tripsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(collection(firestore, 'trips'), where('agencyId', '==', user.uid));
@@ -167,6 +174,20 @@ export default function AgencyProfilePage() {
         }
     });
 
+    const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !agencyRef) return;
+
+        const result = await uploadFile(file, 'agencies');
+        if (result) {
+            await updateDoc(agencyRef, {
+                logoUrl: result.publicUrl,
+                updatedAt: serverTimestamp()
+            });
+            toast({ title: "Identity Synchronized", description: "Agency brand logo has been updated." });
+        }
+    };
+
     const handleLogout = async () => {
         if (auth) {
             await signOut(auth);
@@ -178,7 +199,7 @@ export default function AgencyProfilePage() {
         if (!agencyRef) return;
         setIsSaving(true);
         try {
-            updateDocumentNonBlocking(agencyRef, {
+            await updateDoc(agencyRef, {
                 name: data.name,
                 phoneNumber: data.phoneNumber,
                 headOffice: data.headOffice,
@@ -192,7 +213,7 @@ export default function AgencyProfilePage() {
                 },
                 updatedAt: serverTimestamp(),
             });
-            toast({ title: "Intelligence Synchronized", description: "Agency profile has been updated across the network." });
+            toast({ title: "Intelligence Synchronized", description: "Agency profile has been updated." });
             setIsEditDialogOpen(false);
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
@@ -215,42 +236,25 @@ export default function AgencyProfilePage() {
         return { totalFleet: fleetCount, completedMissions: completedCount };
     }, [agency, trips]);
 
-    const hubsCount = agency?.officeHubs?.length || 0;
-
     if (isUserLoading || isAgencyLoading || isTripsLoading) return <LoadingSpinner />;
 
-    if (!agency) {
-        return (
-            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
-                <div className="size-20 rounded-[2.5rem] bg-primary/10 flex items-center justify-center text-primary animate-pulse">
-                    <Briefcase size={40} />
-                </div>
-                <h2 className="text-2xl font-black uppercase tracking-tighter">Agency Node Inactive</h2>
-                <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs leading-relaxed opacity-60">
-                    Your profile node could not be synchronized with the fleet cluster.
-                </p>
-                <Button variant="outline" className="rounded-xl font-black uppercase tracking-widest text-[10px] h-12 px-8" onClick={() => router.back()}>
-                    Return to Hub
-                </Button>
-            </div>
-        );
-    }
+    if (!agency) return null;
 
     return (
         <div className="min-h-screen bg-background text-foreground selection:bg-primary selection:text-white font-display">
-            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
                     </Button>
-                    <div>
+                    <div className="flex flex-col">
                         <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Partner Node</span>
                         <h1 className="text-lg font-black uppercase tracking-tighter leading-none">Administrative Profile</h1>
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
-                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => setIsEditDialogOpen(true)}>
-                        <Settings size={20} />
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-primary text-white shadow-xl shadow-primary/30 active:scale-90 transition-all" onClick={() => setIsEditDialogOpen(true)}>
+                        <Edit size={20} />
                     </Button>
                 </div>
             </header>
@@ -262,27 +266,28 @@ export default function AgencyProfilePage() {
                         <Card className="border-none shadow-2xl bg-card overflow-hidden rounded-[3rem] relative group">
                             <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
                             <CardContent className="p-10 flex flex-col items-center text-center">
-                                <div className="relative mb-8">
-                                    <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl animate-pulse"></div>
-                                    <Avatar className="size-40 border-4 border-background shadow-2xl relative z-10">
-                                        <AvatarImage src={user?.photoURL || ''} className="object-cover" />
-                                        <AvatarFallback className="font-black text-4xl bg-secondary text-primary">{agency.name[0]}</AvatarFallback>
-                                    </Avatar>
-                                    {agency.isVerified && (
-                                        <div className="absolute bottom-2 right-2 bg-primary text-white rounded-full p-1.5 border-4 border-background z-20 shadow-lg">
-                                            <ShieldCheck size={20} strokeWidth={3} />
+                                <div className="relative group/avatar cursor-pointer">
+                                    <input type="file" className="sr-only" id="logo-upload" onChange={handleLogoUpload} accept="image/*" disabled={isUploading} />
+                                    <Label htmlFor="logo-upload" className="cursor-pointer">
+                                        <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl animate-pulse"></div>
+                                        <Avatar className="size-40 border-4 border-background shadow-2xl relative z-10 rounded-[2.5rem]">
+                                            <AvatarImage src={agency.logoUrl || user?.photoURL || ''} className="object-cover" />
+                                            <AvatarFallback className="font-black text-4xl bg-secondary text-primary uppercase">{agency.name[0]}</AvatarFallback>
+                                        </Avatar>
+                                        <div className="absolute bottom-2 right-2 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-20 hover:scale-110 transition-transform">
+                                            {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
                                         </div>
-                                    )}
+                                    </Label>
                                 </div>
                                 
-                                <div className="space-y-3">
+                                <div className="mt-8 space-y-3">
                                     <h3 className="text-3xl font-black uppercase tracking-tighter text-foreground leading-none">{agency.name}</h3>
                                     <div className="flex flex-col items-center gap-2">
                                         <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-black uppercase tracking-widest px-3 py-1">
                                             Verified Fleet Partner
                                         </Badge>
-                                        <p className="text-muted-foreground text-[10px] font-black uppercase tracking-widest opacity-60 flex items-center justify-center gap-2">
-                                            <Building2 size={12} /> {agency.country} HQ Hub
+                                        <p className="text-muted-foreground text-[10px] font-black uppercase tracking-widest opacity-60 flex items-center justify-center gap-2 mt-1">
+                                            <MapPin size={12} className="text-primary" /> {agency.country} HQ Hub
                                         </p>
                                     </div>
                                 </div>
@@ -340,21 +345,10 @@ export default function AgencyProfilePage() {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <MenuNode icon={Info} label="Company Intelligence" sub="Audit legal and registration data" />
                                 <MenuNode icon={Bus} label="Fleet Inventory" sub={`${totalFleet} Total verified assets`} href="/agency/fleet" />
-                                <MenuNode icon={MapPin} label="Office Hubs" sub={`${hubsCount} Operational cities`} href="/agency/hubs" />
+                                <MenuNode icon={MapPin} label="Office Hubs" sub={`${agency.officeHubs?.length || 0} Operational cities`} href="/agency/hubs" />
                                 <MenuNode icon={Clock} label="Operational Hours" sub="Manage service availability" />
                                 <MenuNode icon={BarChart3} label="Audit Analytics" sub="Review growth and revenue streams" href="/agency/insights" />
                                 <MenuNode icon={Lock} label="Security Core" sub="Configure encrypted access" />
-                            </div>
-                        </section>
-
-                        <section className="pt-8">
-                            <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4">
-                                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] opacity-40">System Node: eatalyft-travey-01-cm</p>
-                                <div className="flex items-center justify-center gap-6 opacity-30 grayscale">
-                                    <ShieldCheck className="size-5" />
-                                    <Activity className="size-5" />
-                                    <Building2 className="size-5" />
-                                </div>
                             </div>
                         </section>
                     </div>
@@ -478,33 +472,6 @@ export default function AgencyProfilePage() {
                     </Form>
                 </DialogContent>
             </Dialog>
-
-            <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
-                <Link href="/agency/dashboard" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/dashboard' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <LayoutDashboard size={20} className={cn(pathname === '/agency/dashboard' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
-                </Link>
-                <Link href="/agency/trips" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/trips' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Activity size={20} className={cn(pathname === '/agency/trips' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Missions</span>
-                </Link>
-
-                <Link href="/agency/scan" className="relative -top-10 group transition-all">
-                    <div className="absolute inset-0 bg-primary/40 rounded-full blur-2xl group-hover:bg-primary/60 transition-all duration-500"></div>
-                    <div className="relative bg-primary text-white rounded-[1.5rem] size-16 flex items-center justify-center shadow-2xl shadow-primary/40 border-4 border-background">
-                        <QrCode size={28} />
-                    </div>
-                </Link>
-
-                <Link href="/agency/fleet" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/fleet' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Bus size={20} className={cn(pathname === '/agency/fleet' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
-                </Link>
-                <Link href="/agency/profile" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/profile' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Settings size={20} className={cn(pathname === '/agency/profile' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
-                </Link>
-            </nav>
         </div>
     );
 }
