@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -43,6 +42,7 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import Link from 'next/link';
 import HandymanNav from '@/components/handyman/handyman-nav';
+import { Card, CardContent } from '@/components/ui/card';
 
 type HandymanProfile = {
     id: string;
@@ -235,7 +235,7 @@ export default function HandymanDashboard() {
                         { icon: Settings, label: 'Identity', active: pathname === '/handyman/profile', href: '/handyman/profile' },
                     ].map(item => (
                         <Link key={item.label} href={item.href} className={cn(
-                            "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] transition-all",
+                            "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-bold uppercase tracking-[0.2em] text-[10px] transition-all",
                             item.active ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                         )}>
                             <item.icon size={16} />
@@ -258,15 +258,15 @@ export default function HandymanDashboard() {
                             <div className={cn("absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background", pro.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
                         </Link>
                         <div className="flex flex-col">
-                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.3em] opacity-60">Verified Technician</span>
-                            <h1 className="text-lg font-black uppercase tracking-tighter leading-none">{pro.firstName} {pro.lastName[0]}.</h1>
+                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.3em] opacity-60">Verified Partner</span>
+                            <h1 className="text-lg font-black uppercase tracking-tighter leading-none">Hello, {pro.firstName}</h1>
                         </div>
                     </div>
 
                     <div className="flex items-center gap-4">
                         <div className="hidden sm:flex items-center gap-3 bg-secondary/50 px-4 py-2 rounded-2xl border border-border/50 shadow-inner">
-                            <span className="text-[10px] font-black uppercase tracking-widest text-foreground">{pro.isOnline ? 'Active' : 'Offline'}</span>
-                            <Switch checked={pro.isOnline} onCheckedChange={handleStatusChange} className="data-[state=checked]:bg-green-500" />
+                            <span className="text-[10px] font-black uppercase tracking-widest text-foreground">{pro.isOnline ? 'Active Now' : 'Offline'}</span>
+                            <Switch checked={pro.isOnline} onCheckedChange={handleStatusChange} />
                         </div>
                         <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary">
                             <Bell size={20} />
@@ -278,11 +278,11 @@ export default function HandymanDashboard() {
                 <div className="p-6 md:p-10 lg:p-12 space-y-12 max-w-5xl mx-auto w-full">
                     <section className="animate-in fade-in slide-in-from-bottom-4 duration-700">
                         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
-                            <div className="md:col-span-8 p-8 rounded-[2.5rem] bg-primary text-white shadow-2xl shadow-primary/20 relative overflow-hidden group">
+                            <Card className="md:col-span-8 p-8 rounded-[2.5rem] bg-primary text-white shadow-2xl shadow-primary/20 relative overflow-hidden group">
                                 <div className="absolute top-0 right-0 p-10 opacity-10 rotate-12 transition-transform group-hover:rotate-0 duration-1000">
                                     <TrendingUp size={200} />
                                 </div>
-                                <div className="relative z-10 space-y-8">
+                                <CardContent className="p-0 relative z-10 h-full flex flex-col justify-between gap-8">
                                     <div>
                                         <p className="text-[10px] font-black uppercase tracking-[0.4em] opacity-60 mb-2">Current Liquid Assets</p>
                                         <h2 className="text-5xl md:text-6xl font-black tracking-tighter">₣{wallet?.balance?.toLocaleString() || '0.00'}</h2>
@@ -301,10 +301,10 @@ export default function HandymanDashboard() {
                                             Execute Cashout
                                         </Button>
                                     </div>
-                                </div>
-                            </div>
+                                </CardContent>
+                            </Card>
                             <div className="md:col-span-4 grid grid-cols-1 gap-6">
-                                <div className="p-6 rounded-[2.5rem] bg-card border border-border/50 shadow-sm flex flex-col justify-between group hover:border-primary/30 transition-all">
+                                <div className="p-6 rounded-[2.5rem] bg-card border border-border/50 shadow-sm flex flex-col justify-between group hover:border-primary/30 transition-all active:scale-[0.98]">
                                     <div className="flex justify-between items-start">
                                         <div className="size-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500 group-hover:bg-amber-500 group-hover:text-white transition-all">
                                             <Star size={20} className="fill-current" />
@@ -316,7 +316,7 @@ export default function HandymanDashboard() {
                                         <p className="text-3xl font-black tracking-tighter">{pro.rating?.toFixed(1) || '5.0'}</p>
                                     </div>
                                 </div>
-                                <div className="p-6 rounded-[2.5rem] bg-card border border-border/50 shadow-sm flex flex-col justify-between group hover:border-primary/30 transition-all">
+                                <div className="p-6 rounded-[2.5rem] bg-card border border-border/50 shadow-sm flex flex-col justify-between group hover:border-primary/30 transition-all active:scale-[0.98]">
                                     <div className="flex justify-between items-start">
                                         <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
                                             <Activity size={20} />
@@ -354,7 +354,6 @@ export default function HandymanDashboard() {
                                 
                                 <div className="hidden md:block sticky top-32 space-y-8">
                                     <div className="h-80 w-full rounded-[3rem] overflow-hidden border border-border/50 relative shadow-2xl group cursor-crosshair bg-secondary/30">
-                                        <div className="absolute inset-0 bg-gradient-to-br from-background/40 via-transparent to-background/20 z-10 pointer-events-none"></div>
                                         <div className="absolute inset-0 grayscale dark:invert opacity-20 transition-all duration-1000 group-hover:opacity-40 group-hover:scale-110">
                                             <div className="w-full h-full bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-primary/20 via-transparent to-transparent"></div>
                                         </div>

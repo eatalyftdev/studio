@@ -12,8 +12,8 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, collection, query, where, orderBy, limit, serverTimestamp, addDoc } from 'firebase/firestore';
+import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc, collection, query, where, orderBy, limit, serverTimestamp } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -27,12 +27,10 @@ import {
     ChevronRight,
     Wrench,
     Bolt,
-    Sparkles,
     Activity,
     ShieldCheck,
     ArrowUpRight,
-    Receipt,
-    History
+    Receipt
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -40,6 +38,8 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import HandymanNav from '@/components/handyman/handyman-nav';
 import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
+import { Card, CardContent } from '@/components/ui/card';
 
 type WalletData = {
     balance: number;
@@ -107,7 +107,7 @@ export default function HandymanWalletPage() {
     return (
         <div className="flex min-h-screen flex-col bg-background font-display text-foreground selection:bg-primary selection:text-white transition-colors duration-700 pb-40">
             {/* Professional Header Node */}
-            <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+            <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
@@ -179,7 +179,7 @@ export default function HandymanWalletPage() {
                         <div className="md:col-span-4 grid grid-cols-1 gap-6">
                             <div className="p-8 rounded-[3rem] bg-card border border-border/50 shadow-sm flex flex-col justify-between group hover:border-primary/30 transition-all active:scale-[0.98]">
                                 <div className="flex justify-between items-start">
-                                    <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500">
+                                    <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-border/10">
                                         <Activity size={24} />
                                     </div>
                                     <Badge variant="outline" className="bg-green-500/10 text-green-500 border-none text-[8px] font-black uppercase animate-pulse">Live Sync</Badge>
@@ -191,7 +191,7 @@ export default function HandymanWalletPage() {
                             </div>
                             <div className="p-8 rounded-[3rem] bg-card border border-border/50 shadow-sm flex flex-col justify-between group hover:border-primary/30 transition-all active:scale-[0.98]">
                                 <div className="flex justify-between items-start">
-                                    <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500">
+                                    <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-border/10">
                                         <Clock size={24} />
                                     </div>
                                     <div className="size-2 rounded-full bg-green-500 animate-pulse"></div>
