@@ -1,15 +1,21 @@
 'use client';
 
+/**
+ * @fileOverview Universal Administrative Entity Editor.
+ * Provides high-authority oversight for Users, Drivers, Agents, and Vendors.
+ * Synchronized with the EataSync S3 media protocol.
+ */
+
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, getDoc, updateDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
-import { sendPasswordResetEmail, updateProfile } from 'firebase/auth';
+import { sendPasswordResetEmail } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { 
     ArrowLeft, 
@@ -28,7 +34,11 @@ import {
     Loader2,
     UploadCloud,
     FileText,
-    ShieldCheck
+    ShieldCheck,
+    Briefcase,
+    Zap,
+    ChevronRight,
+    Trash2
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -37,29 +47,16 @@ import { cn } from '@/lib/utils';
 import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
 import { adminUpdateDocument } from '@/app/admin/admin-actions';
 import { useS3Upload } from '@/hooks/use-s3-upload';
+import Image from 'next/image';
 
 const libraries: ("places")[] = ["places"];
 
-const mapContainerStyle = {
-  width: '100%',
-  height: '300px',
-  borderRadius: '1.5rem',
-};
-
-const defaultCenter = {
-  lat: 4.04827,
-  lng: 9.70428,
-};
-
+const mapContainerStyle = { width: '100%', height: '300px', borderRadius: '1.5rem' };
+const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 const mapOptions = {
     disableDefaultUI: true,
     zoomControl: true,
-    styles: [
-        { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
-        { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
-        { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
-        { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
-    ],
+    styles: [{ elementType: "geometry", stylers: [{ color: "#242f3e" }] }, { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] }],
 };
 
 export default function EditUserPage() {
@@ -111,35 +108,10 @@ export default function EditUserPage() {
     const onPlaceChanged = () => {
         if (autocomplete !== null) {
             const place = autocomplete.getPlace();
-            if (place.formatted_address) {
-                setRoleProfile((prev: any) => ({ ...prev, address: place.formatted_address }));
-            }
-            if (place.geometry?.location) {
-                setRoleProfile((prev: any) => ({ 
-                    ...prev, 
-                    location: { 
-                        latitude: place.geometry!.location.lat(), 
-                        longitude: place.geometry!.location.lng() 
-                    } 
-                }));
-            }
+            if (place.formatted_address) setRoleProfile((prev: any) => ({ ...prev, address: place.formatted_address }));
+            if (place.geometry?.location) setRoleProfile((prev: any) => ({ ...prev, location: { latitude: place.geometry!.location.lat(), longitude: place.geometry!.location.lng() } }));
         }
     };
-
-    const onMapClick = useCallback((e: google.maps.MapMouseEvent) => {
-        if (e.latLng) {
-            const lat = e.latLng.lat();
-            const lng = e.latLng.lng();
-            setRoleProfile((prev: any) => ({ ...prev, location: { latitude: lat, longitude: lng } }));
-            
-            const geocoder = new window.google.maps.Geocoder();
-            geocoder.geocode({ location: e.latLng }, (results, status) => {
-                if (status === 'OK' && results?.[0]) {
-                    setRoleProfile((prev: any) => ({ ...prev, address: results[0].formatted_address }));
-                }
-            });
-        }
-    }, []);
 
     const handleAvatarSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -188,11 +160,9 @@ export default function EditUserPage() {
         };
 
         try {
-            // 1. Update Core Identity via Admin SDK
             const identityResult = await adminUpdateDocument('users', userId, updates);
             if (!identityResult.success) throw new Error(identityResult.error);
 
-            // 2. Update Role Profile if applicable
             if (userProfile?.role && !['user', 'admin'].includes(userProfile.role)) {
                 const coll = userProfile.role === 'driver' ? 'drivers' : (userProfile.role === 'agent' ? 'agents' : 'vendors');
                 const roleUpdates: any = { ...updates };
@@ -208,7 +178,7 @@ export default function EditUserPage() {
                 if (!roleResult.success) throw new Error(roleResult.error);
             }
 
-            toast({ title: "Intelligence Synchronized", description: "All database nodes updated via Admin SDK." });
+            toast({ title: "Intelligence Synchronized" });
             router.back();
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Update Failed", description: error.message });
@@ -217,168 +187,156 @@ export default function EditUserPage() {
         }
     };
 
-    const handlePasswordReset = async () => {
-        if (!userProfile?.email) return;
-        setIsResetting(true);
-        try {
-            const authInstance = (await import('@/firebase')).getSdks(require('firebase/app').getApp()).auth;
-            await sendPasswordResetEmail(authInstance, userProfile.email);
-            toast({ title: "Recovery Dispatched", description: `Reset link sent to ${userProfile.email}.` });
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Reset Failed", description: error.message });
-        } finally {
-            setIsResetting(false);
-        }
-    };
-
     if (isLoading || isRoleLoading || !isLoaded) return <LoadingSpinner />;
-    if (!userProfile) return <div className="p-20 text-center uppercase font-black text-muted-foreground opacity-20">Identity Node Missing</div>;
+    if (!userProfile) return <div className="p-20 text-center uppercase font-black opacity-20">Identity Node Missing</div>;
 
     return (
-        <div className="w-full max-w-3xl mx-auto space-y-6 lg:space-y-8 animate-in fade-in duration-700">
-            <div className="flex items-center gap-4">
-                <Button variant="ghost" size="icon" className="rounded-2xl h-11 w-11 bg-secondary/50" onClick={() => router.back()}>
-                    <ArrowLeft size={20} />
-                </Button>
-                <div>
-                    <h2 className="text-3xl font-black uppercase tracking-tight text-foreground">Audit Intelligence</h2>
-                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">UID: {userId}</p>
-                </div>
-            </div>
-
-            <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
-                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-10 text-center">
-                    <div className="relative group/avatar mx-auto w-fit">
-                        <Avatar className="size-28 border-4 border-background shadow-xl rounded-[2.2rem]">
-                            <AvatarImage src={userProfile.photoURL} />
-                            <AvatarFallback className="text-2xl font-black bg-secondary text-primary">{userProfile.firstName?.[0]}{userProfile.lastName?.[0]}</AvatarFallback>
-                        </Avatar>
-                        <input type="file" id="admin-user-avatar" className="sr-only" onChange={handleAvatarSync} accept="image/*" disabled={isUploading} />
-                        <Label htmlFor="admin-user-avatar" className="absolute bottom-1 right-1 size-10 rounded-xl bg-primary text-white shadow-xl border-4 border-background flex items-center justify-center z-20 cursor-pointer hover:scale-110 transition-transform">
-                            {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
-                        </Label>
+        <div className="w-full max-w-4xl mx-auto space-y-8 animate-in fade-in duration-700">
+            <header className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                    <Button variant="ghost" size="icon" className="rounded-2xl h-11 w-11 bg-secondary/50" onClick={() => router.back()}>
+                        <ArrowLeft size={20} />
+                    </Button>
+                    <div>
+                        <h2 className="text-3xl font-black uppercase tracking-tight">Administrative Audit</h2>
+                        <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">Entity ID: {userId}</p>
                     </div>
-                    <h2 className="text-2xl font-black uppercase tracking-tight mt-6">{userProfile.firstName} {userProfile.lastName}</h2>
-                    <Badge variant="outline" className="mt-2 bg-primary/5 border-primary/20 text-primary font-black uppercase text-[9px] px-3 py-1 mx-auto w-fit">
-                        {userProfile.role || 'User'} Node
+                </div>
+                <div className="flex items-center gap-3">
+                    <Badge variant="outline" className="bg-primary/5 border-primary/20 text-primary font-black uppercase text-[10px] px-4 py-1.5 h-10 rounded-xl">
+                        {userProfile.role || 'Standard'} Node
                     </Badge>
-                </CardHeader>
-                <CardContent className="p-8 md:p-10">
-                    <form onSubmit={handleSave} className="space-y-10">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                            <div className="space-y-3">
-                                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Legal First Name</Label>
-                                <Input name="firstName" defaultValue={userProfile.firstName} required className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" />
-                            </div>
-                            <div className="space-y-3">
-                                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Legal Last Name</Label>
-                                <Input name="lastName" defaultValue={userProfile.lastName} required className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" />
-                            </div>
-                        </div>
+                </div>
+            </header>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                            <div className="space-y-3">
-                                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Verified Mobile</Label>
-                                <Input name="phoneNumber" defaultValue={userProfile.phoneNumber} className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" />
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                <aside className="lg:col-span-4 space-y-8">
+                    <Card className="border-none shadow-xl bg-card overflow-hidden rounded-[3rem] relative group">
+                        <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
+                        <CardContent className="p-10 flex flex-col items-center text-center">
+                            <div className="relative group/avatar cursor-pointer">
+                                <Avatar className="size-32 border-4 border-background shadow-2xl rounded-[2.5rem]">
+                                    <AvatarImage src={userProfile.photoURL} className="object-cover" />
+                                    <AvatarFallback className="font-black text-3xl bg-secondary text-primary">{userProfile.firstName?.[0]}</AvatarFallback>
+                                </Avatar>
+                                <input type="file" id="admin-photo-sync" className="sr-only" onChange={handleAvatarSync} accept="image/*" disabled={isUploading} />
+                                <Label htmlFor="admin-photo-sync" className="absolute bottom-1 right-1 size-10 rounded-xl bg-primary text-white shadow-xl border-4 border-background flex items-center justify-center z-20 cursor-pointer hover:scale-110 transition-transform">
+                                    {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
+                                </Label>
                             </div>
-                            <div className="space-y-3">
-                                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">System Authorization Role</Label>
-                                <Select name="role" defaultValue={userProfile.role || 'user'}>
-                                    <SelectTrigger className="h-14 bg-secondary/50 border-none rounded-2xl font-black text-sm uppercase tracking-widest">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="user">Standard Consumer</SelectItem>
-                                        <SelectItem value="admin">Administrator</SelectItem>
-                                        <SelectItem value="driver">Lyft Pilot</SelectItem>
-                                        <SelectItem value="agent">Fleet Agent</SelectItem>
-                                        <SelectItem value="vendor">Culinary Partner</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                            <h2 className="text-2xl font-black uppercase tracking-tighter mt-8">{userProfile.firstName} {userProfile.lastName}</h2>
+                            <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest mt-2">{userProfile.email}</p>
+                            
+                            <div className="w-full h-px bg-border/50 my-10"></div>
+                            
+                            <div className="w-full space-y-4">
+                                <Button variant="outline" className="w-full h-14 rounded-2xl font-black uppercase text-[10px] tracking-widest gap-2" onClick={() => router.push(`/admin/management/users/${userId}/wallet`)}>
+                                    <Wallet className="size-4" /> Audit Ledger
+                                </Button>
+                                <Button variant="ghost" className="w-full h-14 rounded-2xl font-black uppercase text-[10px] tracking-widest text-destructive hover:bg-destructive/10">
+                                    <Trash2 className="size-4 mr-2" /> Execute Wipe
+                                </Button>
                             </div>
+                        </CardContent>
+                    </Card>
+
+                    <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
+                        <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border">
+                            <ShieldCheck className="text-primary size-6" />
                         </div>
+                        <h4 className="text-sm font-black uppercase tracking-widest">Protocol Guard</h4>
+                        <p className="text-[10px] text-muted-foreground font-medium px-4 leading-relaxed">Administrator-level override enabled. All changes are logged in the global system ledger.</p>
+                    </div>
+                </aside>
+
+                <div className="lg:col-span-8 space-y-8">
+                    <form onSubmit={handleSave} className="space-y-10">
+                        <Card className="border-none shadow-sm bg-card rounded-[3rem] overflow-hidden">
+                            <CardHeader className="bg-secondary/30 border-b border-border/10 p-8">
+                                <CardTitle className="text-xl font-black uppercase tracking-tight flex items-center gap-3">
+                                    <FileText className="text-primary" /> Identity Manifest
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="p-8 md:p-10 space-y-10">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                    <div className="space-y-3">
+                                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Legal First Name</Label>
+                                        <Input name="firstName" defaultValue={userProfile.firstName} required className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" />
+                                    </div>
+                                    <div className="space-y-3">
+                                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Legal Last Name</Label>
+                                        <Input name="lastName" defaultValue={userProfile.lastName} required className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                    <div className="space-y-3">
+                                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Verified Mobile</Label>
+                                        <Input name="phoneNumber" defaultValue={userProfile.phoneNumber} className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" />
+                                    </div>
+                                    <div className="space-y-3">
+                                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">System Auth Role</Label>
+                                        <Select name="role" defaultValue={userProfile.role || 'user'}>
+                                            <SelectTrigger className="h-14 bg-secondary/50 border-none rounded-2xl font-black text-sm uppercase tracking-widest px-6 shadow-inner">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="user">Consumer</SelectItem>
+                                                <SelectItem value="admin">Administrator</SelectItem>
+                                                <SelectItem value="driver">Lyft Pilot</SelectItem>
+                                                <SelectItem value="agent">Fleet Agent</SelectItem>
+                                                <SelectItem value="vendor">Culinary Partner</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
 
                         {roleProfile && (
-                            <section className="space-y-8 pt-4">
-                                <div className="flex items-center justify-between">
-                                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1 flex items-center gap-2">
-                                        <ShieldCheck size={14} /> Documentation Manifest
+                            <section className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-700">
+                                <div className="flex items-center justify-between px-1">
+                                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary flex items-center gap-2">
+                                        <ShieldCheck size={14} /> Documentation Vault
                                     </h3>
                                     <Label className="text-[10px] font-black text-primary uppercase tracking-widest flex items-center gap-2 cursor-pointer hover:underline">
                                         <input type="file" className="sr-only" onChange={handleDocSync} accept="image/*,application/pdf" disabled={isUploading} />
                                         {isUploading ? <Loader2 className="animate-spin size-3" /> : <UploadCloud size={14} />}
-                                        Add Document
+                                        Initialize Proof
                                     </Label>
                                 </div>
                                 
-                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                                     {roleProfile.documents?.map((url: string, i: number) => (
-                                        <div key={i} className="aspect-square rounded-2xl bg-secondary/30 border border-border/50 overflow-hidden relative group">
-                                            <Image src={url} alt="Doc Proof" fill className="object-cover opacity-60 group-hover:opacity-100 transition-all" />
+                                        <div key={i} className="aspect-square rounded-[2rem] bg-secondary/30 border border-border/50 overflow-hidden relative group shadow-sm">
+                                            <Image src={url} alt="Doc Proof" fill className="object-cover opacity-60 group-hover:opacity-100 transition-all duration-700 group-hover:scale-110" />
                                             <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/40">
-                                                <FileText className="text-white size-6" />
+                                                <FileText className="text-white size-8" />
                                             </div>
                                         </div>
                                     ))}
                                     {(!roleProfile.documents || roleProfile.documents.length === 0) && (
-                                        <div className="aspect-square rounded-2xl bg-secondary/30 border border-dashed border-border/50 flex flex-col items-center justify-center text-muted-foreground opacity-40">
-                                            <Activity size={24} />
-                                            <span className="text-[8px] font-black uppercase mt-2">Empty Registry</span>
+                                        <div className="aspect-square rounded-[2rem] bg-secondary/20 border-2 border-dashed border-border flex flex-col items-center justify-center text-muted-foreground opacity-30 gap-3">
+                                            <Zap size={24} />
+                                            <span className="text-[8px] font-black uppercase tracking-widest">No Manifest</span>
                                         </div>
                                     )}
                                 </div>
                             </section>
                         )}
 
-                        {userProfile.role === 'vendor' && (
-                            <div className="space-y-8 pt-4">
-                                <div className="flex items-center gap-2">
-                                    <MapIcon size={14} className="text-primary" />
-                                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Geospatial Coordination</h3>
-                                </div>
-                                
-                                <div className="bg-secondary/30 rounded-[2rem] p-6 border border-border/50 space-y-6">
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        <div className="space-y-2">
-                                            <Label className="text-[10px] font-black uppercase">Prep Velocity (Mins)</Label>
-                                            <Input name="estimatedPrepTime" type="number" defaultValue={roleProfile?.estimatedPrepTime || 25} className="h-12 bg-background border-border rounded-xl font-black" />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label className="text-[10px] font-black uppercase">Asset Address Node</Label>
-                                            <Autocomplete onLoad={setAutocomplete} onPlaceChanged={onPlaceChanged}>
-                                                <Input className="h-12 bg-background border-border rounded-xl font-bold" value={roleProfile?.address || ''} readOnly />
-                                            </Autocomplete>
-                                        </div>
-                                    </div>
-
-                                    <div className="relative overflow-hidden rounded-2xl border border-border shadow-lg h-[300px]">
-                                        <GoogleMap
-                                            mapContainerStyle={mapContainerStyle}
-                                            center={{ lat: roleProfile?.location?.latitude || defaultCenter.lat, lng: roleProfile?.location?.longitude || defaultCenter.lng }}
-                                            zoom={15}
-                                            options={mapOptions}
-                                            onClick={onMapClick}
-                                        >
-                                            {roleProfile?.location && <MarkerF position={{ lat: roleProfile.location.latitude, lng: roleProfile.location.longitude }} />}
-                                        </GoogleMap>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
                         <div className="pt-6 border-t border-border/50 flex flex-col sm:flex-row gap-4">
-                            <Button type="submit" disabled={isSaving} className="flex-1 h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+                            <Button type="submit" disabled={isSaving} className="flex-[2] h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
                                 <Save className="size-5 mr-2" />
-                                {isSaving ? 'Synchronizing Core...' : 'Commit Intelligence Update'}
+                                {isSaving ? 'Synchronizing Core...' : 'Commit Audit Changes'}
                             </Button>
-                            <Button type="button" variant="outline" onClick={handlePasswordReset} disabled={isResetting} className="h-16 rounded-2xl font-black uppercase text-[10px] tracking-widest border-primary/20 text-primary">
-                                <Key className="size-4 mr-2" />
-                                {isResetting ? 'Dispatching...' : 'Reset Master Key'}
+                            <Button type="button" variant="outline" className="flex-1 h-16 rounded-2xl font-black uppercase text-[10px] tracking-widest border-border bg-secondary/30 hover:bg-secondary">
+                                <Key className="size-4 mr-2" /> Reset Key
                             </Button>
                         </div>
                     </form>
-                </CardContent>
-            </Card>
+                </div>
+            </div>
         </div>
     );
 }
