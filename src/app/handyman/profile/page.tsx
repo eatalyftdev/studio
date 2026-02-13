@@ -164,7 +164,7 @@ export default function HandymanProfilePage() {
                 ...formData,
                 updatedAt: serverTimestamp()
             });
-            toast({ title: "Intelligence Synchronized", description: "Your care node has been updated." });
+            toast({ title: "Intelligence Synchronized", description: "Your profile node has been updated." });
             setIsEditDialogOpen(false);
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
@@ -316,7 +316,7 @@ export default function HandymanProfilePage() {
                             <div className={cn("p-10 rounded-[3rem] shadow-inner relative overflow-hidden group hover:border-primary/30 transition-all duration-700", isDark ? "bg-white/5 border border-white/10" : "bg-white border border-slate-200")}>
                                 <Quote className="absolute left-6 top-6 size-10 text-primary opacity-5" />
                                 <p className="leading-relaxed text-lg font-medium italic pl-6 relative z-10">
-                                    "{pro.bio || 'Certified specialist dedicated to providing integrated care and housekeeping services designed for the modern nomadic family.'}"
+                                    "{pro.bio || 'Certified specialist dedicated to providing integrated technical solutions designed for the modern nomadic lifestyle.'}"
                                 </p>
                             </div>
                         </section>
@@ -333,7 +333,7 @@ export default function HandymanProfilePage() {
                             <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
                                 {pro.portfolioImages?.map((url, i) => (
                                     <div key={i} className="aspect-square rounded-[2.5rem] overflow-hidden relative border border-border/50 group shadow-lg">
-                                        <Image src={url} alt="Care Manifest" fill className="object-cover opacity-80 group-hover:scale-110 transition-all duration-[2000ms]" />
+                                        <Image src={url} alt="Service Manifest" fill className="object-cover opacity-80 group-hover:scale-110 transition-all duration-[2000ms]" />
                                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                                             <Button variant="destructive" size="icon" className="rounded-xl h-10 w-10 active:scale-90" onClick={() => handleRemovePortfolioImage(url)}>
                                                 <Trash2 size={18} />

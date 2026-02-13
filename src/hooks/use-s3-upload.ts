@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -7,8 +6,8 @@ import { useToast } from './use-toast';
 
 /**
  * @fileOverview Hardened S3 Upload Hook.
- * Resolves 'Failed to fetch' errors by ensuring strict header and CORS synchronization.
- * Optimized for af-south-1 (Cape Town) regional constraints.
+ * Synchronized with AWS af-south-1 CORS and IAM Policy manifest.
+ * Ensures strict header alignment to prevent 'Failed to fetch' rejections.
  */
 
 export function useS3Upload() {
@@ -45,8 +44,8 @@ export function useS3Upload() {
       const { signedUrl, publicUrl, assetId } = responseData;
 
       // 2. Execute Binary Transfer (PUT)
-      // CRITICAL: We must pass exactly the same Content-Type as signed on server.
-      // mode: 'cors' and credentials: 'omit' are required for S3 Signed URLs to prevent preflight rejections.
+      // CRITICAL: We must pass ONLY the exact content type used to generate the signature.
+      // mode: 'cors' and credentials: 'omit' are required to satisfy strict S3 CORS policies.
       try {
         const uploadRes = await fetch(signedUrl, {
           method: 'PUT',
@@ -60,13 +59,13 @@ export function useS3Upload() {
 
         if (!uploadRes.ok) {
             const errorText = await uploadRes.text();
-            console.error("[EataSync] S3 Node rejection:", errorText);
-            throw new Error(`S3 Rejection: ${uploadRes.status}. Check bucket CORS.`);
+            console.error("[EataSync] S3 Rejection:", errorText);
+            throw new Error(`S3 Rejection: ${uploadRes.status}. Check bucket CORS settings.`);
         }
       } catch (fetchError: any) {
-          console.error("[EataSync] Fetch Node failure:", fetchError);
-          // If fetch fails without a response, it's almost always a CORS violation.
-          throw new Error("CORS or Network Rejection. Verify S3 Bucket Policy.");
+          console.error("[EataSync] Browser Fetch Node Failure:", fetchError);
+          // If fetch fails without a response, it's almost always a CORS Origin mismatch.
+          throw new Error("CORS rejection or Network error. Verify S3 AllowedOrigins includes your domain.");
       }
 
       console.log(`[EataSync] Node synchronized to ${publicUrl}`);

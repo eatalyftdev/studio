@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { s3Client, BUCKET_NAME } from '@/lib/aws';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@radix-ui/react-toast'; // Not used, using correct import below
-import { getSignedUrl as getS3SignedUrl } from '@aws-sdk/s3-request-presigner';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
 /**
  * @fileOverview Presigned URL Generator for Secure Direct-to-S3 Uploads.
- * Restricts paths based on user identity and vertical folder taxonomy.
+ * Synchronized with af-south-1 regional host taxonomy.
  */
 
 export const runtime = "nodejs";
@@ -25,7 +24,12 @@ export async function POST(request: NextRequest) {
     }
 
     if (!VALID_FOLDERS.includes(folder)) {
-      return NextResponse.json({ error: "Invalid folder vertical." }, { status: 400 });
+      return NextResponse.json({ error: `Invalid folder vertical: ${folder}` }, { status: 400 });
+    }
+
+    if (!BUCKET_NAME) {
+        console.error("[AWS SDK] BUCKET_NAME is not defined in environment.");
+        return NextResponse.json({ error: "Cloud storage node offline." }, { status: 503 });
     }
 
     // 1. Enforce Folder-Level Security
@@ -40,9 +44,10 @@ export async function POST(request: NextRequest) {
       ContentType: fileType,
     });
 
-    const signedUrl = await getS3SignedUrl(s3Client, command, { expiresIn: 300 });
+    // Signed URL expires in 5 minutes
+    const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
     
-    // Virtual-hosted style URL for af-south-1
+    // Virtual-hosted style URL for af-south-1 (mandatory for modern S3 regions)
     const publicUrl = `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION || 'af-south-1'}.amazonaws.com/${objectKey}`;
 
     // 3. Record Metadata in Firestore via Admin SDK
