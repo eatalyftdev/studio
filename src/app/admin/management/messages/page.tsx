@@ -2,11 +2,11 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit, where } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { format, formatDistanceToNow } from 'date-fns';
-import { Search, MessageSquare, Phone, MoreHorizontal, Check, CheckCheck, Car, Truck, ArrowLeft, Wrench, Baby, Activity } from 'lucide-react';
+import { Search, MessageSquare, Phone, Car, Truck, Wrench, Baby, Activity, ShieldCheck, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -20,7 +20,8 @@ type ChatParticipant = {
 
 type ChatSession = {
     id: string;
-    participants: { [uid: string]: ChatParticipant };
+    participants: string[];
+    participantsData: { [uid: string]: ChatParticipant };
     lastMessage?: {
         text: string;
         timestamp: any;
@@ -51,13 +52,18 @@ const ChatItem = ({
     isSelected: boolean; 
     onClick: () => void 
 }) => {
-    const participants = Object.values(chat.participants || {});
+    // Resolve names from participantsData
+    const participantNames = useMemo(() => {
+        if (!chat.participantsData) return 'Standard Session';
+        return Object.values(chat.participantsData)
+            .map(p => p.name || 'Unknown')
+            .join(' & ');
+    }, [chat.participantsData]);
     
     const lastMsgTime = chat.lastMessage?.timestamp?.toDate 
         ? formatDistanceToNow(chat.lastMessage.timestamp.toDate(), { addSuffix: false })
         : 'now';
 
-    // Mission Context Intelligence
     const getContext = () => {
         if (chat.rideId) return { label: 'Ride', icon: Car, color: 'text-primary' };
         if (chat.parcelId || chat.orderId) return { label: 'Logistics', icon: Truck, color: 'text-orange-500' };
@@ -79,10 +85,10 @@ const ChatItem = ({
         >
             <div className="relative shrink-0">
                 <div className="flex -space-x-3">
-                    {participants.slice(0, 2).map((p, i) => (
+                    {chat.participants.slice(0, 2).map((uid, i) => (
                         <Avatar key={i} className="size-10 border-2 border-background ring-2 ring-primary/10 shadow-sm">
-                            <AvatarImage src={p.avatarUrl || undefined} />
-                            <AvatarFallback className="font-black text-xs bg-secondary text-primary">{(p.name || 'U')[0]}</AvatarFallback>
+                            <AvatarImage src={chat.participantsData?.[uid]?.avatarUrl} />
+                            <AvatarFallback className="font-black text-xs bg-secondary text-primary">{(chat.participantsData?.[uid]?.name || 'U')[0]}</AvatarFallback>
                         </Avatar>
                     ))}
                 </div>
@@ -93,7 +99,7 @@ const ChatItem = ({
             <div className="flex-1 min-w-0 ml-2">
                 <div className="flex justify-between items-baseline mb-0.5">
                     <p className="font-black text-sm text-foreground truncate pr-2 uppercase tracking-tighter">
-                        {participants.map(p => p.name || 'Unknown').join(' & ')}
+                        {participantNames}
                     </p>
                     <span className="text-[9px] font-black text-muted-foreground whitespace-nowrap uppercase tracking-tighter opacity-60">
                         {lastMsgTime}
@@ -120,7 +126,7 @@ export default function AdminMessagesHub() {
 
     const chatsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collection(firestore, 'chats'), orderBy('createdAt', 'desc'), limit(50));
+        return query(collection(firestore, 'chats'), orderBy('updatedAt', 'desc'), limit(50));
     }, [firestore]);
 
     const { data: chats, isLoading: areChatsLoading } = useCollection<ChatSession>(chatsQuery);
@@ -144,15 +150,15 @@ export default function AdminMessagesHub() {
         if (!chats) return [];
         const q = (searchQuery || '').toLowerCase();
         return chats.filter(chat => {
-            if (chat.id === '_init' || !chat.participants) return false;
-            const names = Object.values(chat.participants)
+            if (chat.id === '_init' || !chat.participantsData) return false;
+            const names = Object.values(chat.participantsData)
                 .map(p => (p?.name || '').toLowerCase())
                 .join(' ');
             return names.includes(q);
         });
     }, [chats, searchQuery]);
 
-    if (areChatsLoading) return <div className="p-20"><LoadingSpinner /></div>;
+    if (areChatsLoading) return <div className="p-20 flex justify-center items-center h-full"><LoadingSpinner /></div>;
 
     return (
         <div className="flex h-[calc(100vh-160px)] w-full overflow-hidden bg-card rounded-[2.5rem] shadow-sm border border-border/50 animate-in fade-in duration-700">
@@ -201,16 +207,16 @@ export default function AdminMessagesHub() {
                         <div className="h-24 flex items-center justify-between px-8 border-b border-border/50 shadow-sm z-10 bg-background">
                             <div className="flex items-center gap-5 min-w-0">
                                 <div className="flex -space-x-3 shrink-0">
-                                    {Object.values(selectedChat.participants || {}).map((p, i) => (
+                                    {selectedChat.participants.map((uid, i) => (
                                         <Avatar key={i} className="size-12 border-4 border-background shadow-lg">
-                                            <AvatarImage src={p.avatarUrl || undefined} />
-                                            <AvatarFallback className="font-black bg-secondary text-primary">{(p.name || 'U')[0]}</AvatarFallback>
+                                            <AvatarImage src={selectedChat.participantsData?.[uid]?.avatarUrl} />
+                                            <AvatarFallback className="font-black bg-secondary text-primary">{(selectedChat.participantsData?.[uid]?.name || 'U')[0]}</AvatarFallback>
                                         </Avatar>
                                     ))}
                                 </div>
                                 <div className="flex flex-col min-w-0">
                                     <h3 className="font-black text-lg uppercase tracking-tighter truncate text-foreground leading-none">
-                                        {Object.values(selectedChat.participants || {}).map(p => p.name || 'Unknown').join(' & ')}
+                                        {Object.values(selectedChat.participantsData || {}).map(p => p.name).join(' & ')}
                                     </h3>
                                     <div className="flex items-center gap-2 mt-2">
                                         <span className="size-2 rounded-full bg-green-500 animate-pulse"></span>
@@ -226,17 +232,17 @@ export default function AdminMessagesHub() {
                         <div className="flex-1 overflow-y-auto p-8 space-y-8 bg-grid-pattern no-scrollbar">
                             {areMessagesLoading ? <div className="flex items-center justify-center h-full"><LoadingSpinner /></div> : (
                                 messages?.filter(m => m.id !== '_init').map((msg, index) => {
-                                    const participant = selectedChat.participants?.[msg.senderId] || { name: 'Unknown' };
-                                    const isLeft = index % 2 === 0;
+                                    const sender = selectedChat.participantsData?.[msg.senderId] || { name: 'Unknown', role: 'user' };
+                                    const isUser = sender.role === 'user';
 
                                     return (
                                         <div key={msg.id} className={cn(
                                             "flex flex-col max-w-[80%] animate-in slide-in-from-bottom-2 duration-500",
-                                            isLeft ? "items-start" : "items-end ml-auto"
+                                            isUser ? "items-start" : "items-end ml-auto"
                                         )}>
                                             <div className="flex items-center gap-2 mb-2 px-1">
                                                 <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground opacity-60">
-                                                    {participant.name}
+                                                    {sender.name} ({sender.role})
                                                 </span>
                                                 <span className="text-[8px] font-bold text-muted-foreground opacity-30">•</span>
                                                 <span className="text-[8px] font-bold text-muted-foreground opacity-30">
@@ -245,7 +251,7 @@ export default function AdminMessagesHub() {
                                             </div>
                                             <div className={cn(
                                                 "p-5 rounded-[1.5rem] shadow-sm border border-border/10 transition-transform hover:scale-[1.01]",
-                                                isLeft 
+                                                isUser 
                                                     ? "bg-secondary text-foreground rounded-tl-none" 
                                                     : "bg-primary text-white rounded-tr-none shadow-primary/10"
                                             )}>
@@ -260,7 +266,7 @@ export default function AdminMessagesHub() {
 
                         <div className="p-6 bg-secondary/30 border-t border-border/50 text-center">
                             <p className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-40">
-                                Transaction Audit: {selectedChat.rideId ? `Mobility ID ${selectedChat.rideId.substring(0,8)}` : (selectedChat.parcelId ? `Logistics ID ${selectedChat.parcelId.substring(0,8)}` : 'Operational Context Synchronized')}
+                                Global Session Audit • Thread: {selectedChat.id}
                             </p>
                         </div>
                     </>
@@ -271,7 +277,7 @@ export default function AdminMessagesHub() {
                         </div>
                         <h3 className="text-2xl font-black uppercase tracking-tighter">Communication Gateway</h3>
                         <p className="text-sm font-bold text-muted-foreground mt-3 max-w-xs uppercase tracking-widest leading-relaxed">
-                            Select a synchronized session to monitor <br/> real-time mission coordinator.
+                            Select a synchronized session to monitor <br/> real-time mission coordination.
                         </p>
                     </div>
                 )}

@@ -8,12 +8,13 @@
  * - Real-time Stats & Reviews Sync.
  * - Professional Narrative & Skill Manifest.
  * - iOS-inspired Sticky Command Bar.
+ * - Persistent Chat Deduping logic.
  */
 
 import React, { useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc, useFirestore, useMemoFirebase, useCollection, useUser } from '@/firebase';
-import { doc, collection, query, where, orderBy, limit, addDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy, limit, addDoc, serverTimestamp, getDocs } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -21,7 +22,6 @@ import {
     Share, 
     Star, 
     ShieldCheck, 
-    CheckCircle2, 
     MessageSquare, 
     ArrowRight,
     MapPin,
@@ -72,7 +72,6 @@ export default function ProfessionalPortfolioPage() {
     const { toast } = useToast();
     const proId = params.proId as string;
 
-    // 1. Fetch Professional Node
     const proRef = useMemoFirebase(() => {
         if (!firestore || !proId) return null;
         return doc(firestore, 'handymen', proId);
@@ -80,7 +79,6 @@ export default function ProfessionalPortfolioPage() {
 
     const { data: pro, isLoading: isProLoading } = useDoc<Handyman>(proRef);
 
-    // 2. Fetch Review Cluster
     const reviewsQuery = useMemoFirebase(() => {
         if (!firestore || !proId) return null;
         return query(
@@ -94,14 +92,29 @@ export default function ProfessionalPortfolioPage() {
     const { data: reviews, isLoading: isReviewsLoading } = useCollection<Review>(reviewsQuery);
 
     const handleStartChat = async () => {
-        if (!user || !pro) {
+        if (!user || !pro || !firestore) {
             router.push('/login');
             return;
         }
 
         try {
-            const chatRef = collection(firestore!, 'chats');
-            const newChat = await addDoc(chatRef, {
+            // PROTOCOL: Check for existing chat thread to prevent duplication
+            const chatCol = collection(firestore, 'chats');
+            const q = query(chatCol, where('participants', 'array-contains', user.uid));
+            const snap = await getDocs(q);
+            
+            const existingChat = snap.docs.find(d => {
+                const participants = d.data().participants as string[];
+                return participants.includes(pro.id);
+            });
+
+            if (existingChat) {
+                router.push(`/chat/${existingChat.id}`);
+                return;
+            }
+
+            // Initialize New Communication Node
+            const newChat = await addDoc(chatCol, {
                 participants: [user.uid, pro.id],
                 participantsData: {
                     [user.uid]: { name: user.displayName || 'User', avatarUrl: user.photoURL || '', role: 'user' },
@@ -109,6 +122,7 @@ export default function ProfessionalPortfolioPage() {
                 },
                 category: pro.specialty,
                 createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
                 lastMessage: null
             });
             router.push(`/chat/${newChat.id}`);
@@ -124,8 +138,6 @@ export default function ProfessionalPortfolioPage() {
 
     return (
         <div className="min-h-screen bg-background text-foreground font-display selection:bg-primary selection:text-white pb-40">
-            
-            {/* Transparent Fixed Header */}
             <header className="fixed top-0 left-0 right-0 z-50 p-6 pt-12 flex items-center justify-between pointer-events-none">
                 <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-black/20 backdrop-blur-md border border-white/10 text-white pointer-events-auto shadow-xl active:scale-90 transition-all" onClick={() => router.back()}>
                     <ArrowLeft size={20} />
@@ -136,8 +148,6 @@ export default function ProfessionalPortfolioPage() {
             </header>
 
             <main className="w-full max-w-md mx-auto bg-background min-h-screen shadow-2xl relative">
-                
-                {/* Cinematic Hero */}
                 <section className="relative h-[450px] w-full overflow-hidden">
                     <Image 
                         src={pro.profileImageUrl || 'https://picsum.photos/seed/handyman/800/1200'} 
@@ -168,8 +178,6 @@ export default function ProfessionalPortfolioPage() {
                 </section>
 
                 <div className="px-8 space-y-12 mt-10">
-                    
-                    {/* Quick Audit Matrix */}
                     <section className="grid grid-cols-3 gap-4">
                         <div className="bg-primary/5 border border-primary/10 p-5 rounded-[1.5rem] text-center flex flex-col items-center justify-center group hover:bg-primary/10 transition-all duration-500">
                             <div className="flex items-center gap-1 text-primary mb-1">
@@ -188,64 +196,20 @@ export default function ProfessionalPortfolioPage() {
                         </div>
                     </section>
 
-                    {/* Taxonomy Manifest */}
-                    <section className="space-y-4">
-                        <h2 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary ml-1">Core Skills</h2>
-                        <div className="flex flex-wrap gap-2">
-                            {['Precision Repair', 'Emergency Sync', 'Protocol Install', 'Audit Ready'].map(skill => (
-                                <Badge key={skill} variant="secondary" className="px-5 py-2.5 bg-secondary/50 border border-border/50 text-foreground font-bold text-[10px] uppercase tracking-widest rounded-full hover:border-primary/30 transition-all">
-                                    {skill}
-                                </Badge>
-                            ))}
-                        </div>
-                    </section>
-
-                    {/* Mission Archive (Gallery) */}
-                    <section className="space-y-6">
-                        <div className="flex justify-between items-end px-1">
-                            <h2 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary leading-none">Past Work Gallery</h2>
-                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-40 cursor-pointer hover:text-primary transition-colors">View All Manifests</span>
-                        </div>
-                        <div className="flex overflow-x-auto gap-5 hide-scrollbar -mx-8 px-8 pb-4">
-                            {pro.portfolioImages && pro.portfolioImages.length > 0 ? pro.portfolioImages.map((url, i) => (
-                                <div key={i} className="min-w-[260px] h-44 rounded-[2rem] overflow-hidden relative group shadow-xl border border-border/50">
-                                    <Image 
-                                        src={url} 
-                                        alt="Project manifest" 
-                                        fill 
-                                        className="object-cover opacity-80 group-hover:scale-110 transition-transform duration-[2000ms]" 
-                                    />
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
-                                    <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between">
-                                        <p className="text-[10px] font-black text-white uppercase tracking-widest">Protocol Fulfillment</p>
-                                        <Badge className="bg-primary/90 text-white border-none text-[8px] h-4">Verified</Badge>
-                                    </div>
-                                </div>
-                            )) : [1, 2, 3].map(i => (
-                                <div key={i} className="min-w-[260px] h-44 rounded-[2rem] bg-secondary/30 border-2 border-dashed border-border/50 flex flex-col items-center justify-center gap-3 opacity-20 grayscale">
-                                    <Activity size={32} />
-                                    <span className="text-[8px] font-black uppercase tracking-widest">Awaiting Manifest #{i}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </section>
-
-                    {/* Narrative Bio */}
                     <section className="space-y-4">
                         <h2 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary ml-1">Professional Narrative</h2>
                         <div className="relative group">
                             <Quote className="absolute -left-4 -top-2 size-10 text-primary opacity-5" />
                             <p className="text-muted-foreground text-sm leading-relaxed font-medium italic pl-4 border-l-2 border-primary/20">
-                                "{pro.bio || `Specializing in high-fidelity technical solutions. I bring precision and platform-verified expertise to every Eatalyft service call. Synchronized with the core since 2022.`}"
+                                "{pro.bio || `Specializing in high-fidelity technical solutions. I bring precision and platform-verified expertise to every Eatalyft service call.`}"
                             </p>
                         </div>
                     </section>
 
-                    {/* Community Verdict (Reviews) */}
                     <section className="space-y-6 pb-10">
                         <div className="flex justify-between items-end px-1">
                             <h2 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary leading-none">Client Verdicts</h2>
-                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-40">24 More Logs</span>
+                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-40">Recent History</span>
                         </div>
                         <div className="flex overflow-x-auto gap-5 hide-scrollbar -mx-8 px-8 snap-x pb-4">
                             {displayReviews.length > 0 ? displayReviews.map(review => (
@@ -265,7 +229,6 @@ export default function ProfessionalPortfolioPage() {
                                         </div>
                                     </div>
                                     <p className="text-sm text-muted-foreground italic font-medium leading-relaxed">"{review.comment}"</p>
-                                    <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                                 </div>
                             )) : (
                                 <div className="w-full py-16 text-center opacity-20 grayscale border-2 border-dashed border-border/50 rounded-[2.5rem] flex flex-col items-center justify-center gap-4">
@@ -278,7 +241,6 @@ export default function ProfessionalPortfolioPage() {
                 </div>
             </main>
 
-            {/* Platform Command Dock */}
             <footer className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-50">
                 <div className="bg-background/80 backdrop-blur-2xl border-t border-border/50 px-8 pt-6 pb-10 flex items-center justify-between gap-4 shadow-2xl">
                     <Button 
@@ -290,7 +252,7 @@ export default function ProfessionalPortfolioPage() {
                         Message
                     </Button>
                     <Button 
-                        onClick={() => router.push('/handyman')}
+                        onClick={() => router.push(`/handyman?proId=${pro.id}`)}
                         className="flex-[1.5] h-16 bg-primary hover:bg-red-600 text-white font-black rounded-[1.5rem] shadow-2xl shadow-primary/30 flex items-center justify-between px-8 transition-all active:scale-[0.98] group overflow-hidden relative"
                     >
                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
@@ -300,9 +262,7 @@ export default function ProfessionalPortfolioPage() {
                         </div>
                     </Button>
                 </div>
-                {/* iOS Home Indicator Proxy */}
-                <div className="h-1.5 w-32 bg-foreground/10 rounded-full mx-auto mb-2 absolute bottom-2 left-1/2 -translate-x-1/2"></div>
-            </footer>
+            </header>
         </div>
     );
 }

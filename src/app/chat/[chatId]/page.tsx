@@ -3,10 +3,6 @@
 /**
  * @fileOverview Universal Mission Coordination Terminal.
  * High-fidelity real-time messaging node synchronized with the platform manifest.
- * 
- * - Supports Handyman, Driver, Agent, and Standard User contexts.
- * - Mission Finality: Professionals can mark jobs as completed.
- * - Auditory Alerts: WhatsApp-style notification sound on incoming messages.
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
@@ -28,7 +24,6 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { 
     ArrowLeft, 
     Phone, 
-    Video, 
     Send, 
     Camera, 
     Mic, 
@@ -37,7 +32,6 @@ import {
     Clock, 
     ChevronLeft,
     ShieldCheck,
-    MoreVertical,
     Activity,
     CheckCircle2,
     Zap,
@@ -76,6 +70,7 @@ type ChatSession = {
     parcelId?: string;
     category?: string;
     createdAt: any;
+    updatedAt: any;
 };
 
 export default function UnifiedChatPage() {
@@ -258,7 +253,6 @@ export default function UnifiedChatPage() {
                     </Badge>
                     <span className="text-[8px] font-mono opacity-40 uppercase">Ref: {missionData.id.substring(0,6)}</span>
                 </div>
-                <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl"></div>
             </div>
         )}
 
