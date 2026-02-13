@@ -1,7 +1,8 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { doc, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
 import { getDatabase, ref, onChildAdded, off, remove, set } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
@@ -12,12 +13,14 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Bell, Star, Car, CheckCircle, Clock, ChevronRight } from 'lucide-react';
+import { Bell, Star, Car, CheckCircle, Clock, ChevronRight, Camera, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
 import { playNotificationSound } from '@/lib/sound';
+import { useS3Upload } from '@/hooks/use-s3-upload';
+import { Label } from '@/components/ui/label';
 
 type DriverProfile = {
   id: string;
@@ -53,6 +56,7 @@ export default function DriverDashboardPage() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const router = useRouter();
+  const { uploadFile, isUploading } = useS3Upload();
   const { activities } = useUserNotifications(user?.uid);
   const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
 
@@ -125,6 +129,20 @@ export default function DriverDashboardPage() {
       console.error("Failed to update status:", err);
       toast({ title: 'Status update failed', variant: 'destructive' });
     });
+  };
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file || !user || !driverProfileRef) return;
+
+      const result = await uploadFile(file, 'drivers');
+      if (result) {
+          await updateDoc(driverProfileRef, { 
+              photoUrl: result.publicUrl,
+              updatedAt: serverTimestamp() 
+          });
+          toast({ title: "Pilot Node Synced", description: "Profile portrait updated." });
+      }
   };
 
   async function acceptRide(ride: Ride) {
@@ -201,12 +219,16 @@ export default function DriverDashboardPage() {
         {/* Top App Bar */}
         <div className="sticky top-0 z-50 flex items-center bg-background-dark/95 p-4 pb-2 justify-between border-b border-surface-highlight/20 backdrop-blur-md">
             <div className="flex items-center gap-3">
-                <div className="relative">
+                <div className="relative group/avatar">
                     <Avatar className="size-10 border-2 border-primary">
-                        <AvatarImage src={driver?.photoUrl || driverPortrait?.imageUrl} data-ai-hint="driver portrait" />
+                        <AvatarImage src={driver?.photoUrl || driverPortrait?.imageUrl} data-ai-hint="driver portrait" className="object-cover" />
                         <AvatarFallback>{driver?.firstName?.[0]}</AvatarFallback>
                     </Avatar>
-                    <div className="absolute bottom-0 right-0 size-3 bg-green-500 rounded-full border-2 border-background-dark shadow-sm"></div>
+                    <div className={cn("absolute bottom-0 right-0 size-3 bg-green-500 rounded-full border-2 border-background-dark shadow-sm")}></div>
+                    <input type="file" id="driver-avatar" className="sr-only" onChange={handleAvatarUpload} accept="image/*" disabled={isUploading} />
+                    <Label htmlFor="driver-avatar" className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity cursor-pointer">
+                        {isUploading ? <Loader2 className="size-4 animate-spin text-white" /> : <Camera className="size-4 text-white" />}
+                    </Label>
                 </div>
                 <div className="flex flex-col">
                     <h2 className="text-lg font-bold leading-tight tracking-tight">Hello, {driver?.firstName || 'Driver'}</h2>

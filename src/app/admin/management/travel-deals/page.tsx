@@ -3,8 +3,8 @@
 
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, doc, serverTimestamp, where } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase';
+import { collection, query, orderBy, doc, serverTimestamp } from 'firebase/firestore';
 import { setDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Plane, Plus, Pencil, Trash, MapPin, DollarSign, Image as ImageIcon, Globe, SwitchCamera, PlaneTakeoff } from 'lucide-react';
+import { Plane, Plus, Pencil, Trash, MapPin, DollarSign, Image as ImageIcon, Globe, Camera, Loader2, PlaneTakeoff } from 'lucide-react';
 import { DataTable } from '../users/data-table';
 import { ColumnDef } from '@tanstack/react-table';
 import { Switch } from '@/components/ui/switch';
@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
+import { useS3Upload } from '@/hooks/use-s3-upload';
 
 type TravelDeal = {
   id: string;
@@ -37,9 +38,13 @@ type TravelDeal = {
 
 export default function AdminTravelDealsPage() {
     const firestore = useFirestore();
+    const { user } = useUser();
     const { toast } = useToast();
+    const { uploadFile, isUploading } = useS3Upload();
+    
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [editingDeal, setEditingDeal] = useState<TravelDeal | null>(null);
+    const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 
     const dealsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -47,6 +52,17 @@ export default function AdminTravelDealsPage() {
     }, [firestore]);
 
     const { data: deals, isLoading } = useCollection<TravelDeal>(dealsQuery);
+
+    const handleImageSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !user) return;
+
+        const result = await uploadFile(file, 'travel');
+        if (result) {
+            setPreviewImageUrl(result.publicUrl);
+            toast({ title: "Campaign Asset Synced" });
+        }
+    };
 
     const handleSaveDeal = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -61,7 +77,7 @@ export default function AdminTravelDealsPage() {
             originalPrice: Number(formData.get('originalPrice')) || null,
             discountedPrice: Number(formData.get('discountedPrice')),
             discountTag: formData.get('discountTag') as string,
-            imageUrl: formData.get('imageUrl') as string || '',
+            imageUrl: previewImageUrl || editingDeal?.imageUrl || '',
             order: Number(formData.get('order')) || 0,
             isActive: true,
             updatedAt: serverTimestamp(),
@@ -80,6 +96,7 @@ export default function AdminTravelDealsPage() {
         }
         setIsAddOpen(false);
         setEditingDeal(null);
+        setPreviewImageUrl(null);
     };
 
     const toggleStatus = (deal: TravelDeal) => {
@@ -165,7 +182,7 @@ export default function AdminTravelDealsPage() {
                     <h2 className="text-3xl font-black uppercase tracking-tight">Global Corridor Ads</h2>
                     <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em] mt-1">Manage flight and hotel promotions for the Travel Hub</p>
                 </div>
-                <Button onClick={() => { setEditingDeal(null); setIsAddOpen(true); }} className="h-11 px-6 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
+                <Button onClick={() => { setEditingDeal(null); setPreviewImageUrl(null); setIsAddOpen(true); }} className="h-11 px-6 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
                     <Plus className="mr-2" size={16} /> Deploy New Ad
                 </Button>
             </div>
@@ -185,12 +202,24 @@ export default function AdminTravelDealsPage() {
                 </CardContent>
             </Card>
 
-            <Dialog open={isAddOpen} onOpenChange={(open) => { setIsAddOpen(open); if(!open) setEditingDeal(null); }}>
-                <DialogContent className="max-w-xl rounded-2xl max-h-[90vh] overflow-y-auto">
+            <Dialog open={isAddOpen} onOpenChange={(open) => { setIsAddOpen(open); if(!open) { setEditingDeal(null); setPreviewImageUrl(null); } }}>
+                <DialogContent className="max-w-xl rounded-[2.5rem] p-8 border-none shadow-2xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle className="font-black uppercase tracking-tighter text-xl text-primary">{editingDeal ? 'Refine Campaign' : 'Initialize Ad Vector'}</DialogTitle>
                     </DialogHeader>
                     <form onSubmit={handleSaveDeal} className="space-y-5 pt-4">
+                        
+                        <div className="flex flex-col items-center py-8 bg-secondary/30 rounded-[2.5rem] border border-border/50 shadow-inner relative group">
+                            <div className="w-full aspect-[16/9] rounded-[2rem] overflow-hidden relative border-2 border-primary/20 shadow-2xl bg-background">
+                                <Image src={previewImageUrl || editingDeal?.imageUrl || 'https://placehold.co/800x450/f20d0d/white.png?text=DEAL'} alt="" fill className="object-cover" />
+                                {isUploading && <div className="absolute inset-0 bg-black/40 flex items-center justify-center"><Loader2 className="animate-spin text-white" /></div>}
+                            </div>
+                            <input type="file" id="travel-photo" className="sr-only" onChange={handleImageSync} accept="image/*" disabled={isUploading} />
+                            <Label htmlFor="travel-photo" className="mt-6 px-6 h-12 rounded-xl bg-primary text-white font-black uppercase text-[10px] tracking-widest cursor-pointer hover:bg-red-600 transition-all shadow-xl active:scale-95 flex items-center gap-2">
+                                <Camera size={16} /> {isUploading ? 'SYNCING...' : 'SYNC CAMPAIGN MEDIA'}
+                            </Label>
+                        </div>
+
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
                                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Ad Segment</Label>
@@ -237,14 +266,6 @@ export default function AdminTravelDealsPage() {
                             <div className="space-y-2">
                                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Offer Price (₣)</Label>
                                 <Input name="discountedPrice" type="number" defaultValue={editingDeal?.discountedPrice} required placeholder="850" className="h-12 bg-secondary/50 border-none rounded-xl font-black text-primary" />
-                            </div>
-                        </div>
-
-                        <div className="space-y-2">
-                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Campaign Visual (Image URL)</Label>
-                            <div className="relative group">
-                                <Input name="imageUrl" defaultValue={editingDeal?.imageUrl} placeholder="https://..." className="h-12 bg-secondary/50 border-none rounded-xl font-mono text-xs pl-10" />
-                                <ImageIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             </div>
                         </div>
 

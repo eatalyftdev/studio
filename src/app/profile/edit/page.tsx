@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -6,16 +7,19 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { updateProfile } from 'firebase/auth';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Camera, Loader2, Save } from 'lucide-react';
 import Link from 'next/link';
 import LoadingSpinner from '@/components/loading-spinner';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Label } from '@/components/ui/label';
+import { useS3Upload } from '@/hooks/use-s3-upload';
 
 const formSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -31,6 +35,7 @@ export default function EditProfilePage() {
   const router = useRouter();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const { uploadFile, isUploading } = useS3Upload();
   
   const userRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -69,6 +74,21 @@ export default function EditProfilePage() {
         });
     }
   }, [user, userProfile, form]);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file || !user || !userRef) return;
+
+      const result = await uploadFile(file, 'users');
+      if (result) {
+          await updateProfile(user, { photoURL: result.publicUrl });
+          await updateDoc(userRef, { 
+              photoURL: result.publicUrl,
+              updatedAt: serverTimestamp() 
+          });
+          toast({ title: "Identity Updated", description: "Profile portrait successfully synchronized." });
+      }
+  };
 
   if (isUserLoading || isProfileLoading || !user) {
     return <LoadingSpinner />;
@@ -109,64 +129,91 @@ export default function EditProfilePage() {
     }
   };
 
+  const initials = `${userProfile?.firstName?.[0] || user?.displayName?.[0] || ''}${userProfile?.lastName?.[0] || ''}`.toUpperCase();
+
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-sm border-b">
-        <div className="container mx-auto flex h-16 items-center">
-          <Button variant="ghost" size="icon" asChild>
-            <Link href="/profile">
-              <ArrowLeft />
-              <span className="sr-only">Back to Profile</span>
-            </Link>
-          </Button>
-          <h1 className="text-lg font-bold ml-4">Edit Profile</h1>
+    <div className="flex min-h-screen flex-col bg-background font-display">
+      <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border/50 px-6 py-4">
+        <div className="max-w-2xl mx-auto flex items-center justify-between">
+            <div className="flex items-center gap-4">
+                <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.back()}>
+                    <ArrowLeft size={20} />
+                </Button>
+                <h1 className="text-xl font-black uppercase tracking-tighter">Edit Identity</h1>
+            </div>
+            <Button variant="link" onClick={form.handleSubmit(onSubmit)} className="text-primary font-black uppercase text-xs" disabled={loading}>
+                {loading ? 'Syncing...' : 'Save'}
+            </Button>
         </div>
       </header>
-      <main className="flex-1 p-4 md:p-6">
-        <div className="container mx-auto max-w-2xl">
+
+      <main className="flex-1 p-6">
+        <div className="max-w-2xl mx-auto space-y-12">
+          
+          <div className="flex flex-col items-center gap-6 py-10 bg-secondary/30 rounded-[3rem] border border-border/50 shadow-inner">
+              <div className="relative group">
+                  <div className="size-32 rounded-full border-4 border-background shadow-2xl relative z-10 overflow-hidden bg-secondary">
+                      <Avatar className="size-full">
+                          <AvatarImage src={user.photoURL ?? ''} className="object-cover" />
+                          <AvatarFallback className="text-3xl font-black">{initials}</AvatarFallback>
+                      </Avatar>
+                  </div>
+                  <input type="file" id="avatar-input" className="sr-only" onChange={handleAvatarUpload} accept="image/*" disabled={isUploading} />
+                  <Label htmlFor="avatar-input" className="absolute bottom-1 right-1 size-10 rounded-xl bg-primary text-white shadow-xl border-4 border-background flex items-center justify-center z-20 cursor-pointer hover:scale-110 transition-transform">
+                      {isUploading ? <Loader2 className="size-4 animate-spin" /> : <Camera size={18} />}
+                  </Label>
+              </div>
+              <p className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60 text-center">Sync Identity Media</p>
+          </div>
+
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-              <FormField
-                control={form.control}
-                name="firstName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>First Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="John" {...field} disabled={loading} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="lastName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Last Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Doe" {...field} disabled={loading} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 bg-card p-8 rounded-[2.5rem] border border-border/50 shadow-sm">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <FormField
+                    control={form.control}
+                    name="firstName"
+                    render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Legal First Name</FormLabel>
+                        <FormControl>
+                        <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-base px-6 shadow-inner" {...field} disabled={loading} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+                <FormField
+                    control={form.control}
+                    name="lastName"
+                    render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Legal Last Name</FormLabel>
+                        <FormControl>
+                        <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-base px-6 shadow-inner" {...field} disabled={loading} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+              </div>
+              
               <FormField
                 control={form.control}
                 name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Email</FormLabel>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Communication Proxy</FormLabel>
                     <FormControl>
-                      <Input placeholder="name@example.com" {...field} disabled />
+                      <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-base px-6 shadow-inner opacity-60" {...field} disabled />
                     </FormControl>
                      <FormMessage />
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? 'Saving Changes...' : 'Save Changes'}
+
+              <Button type="submit" className="w-full h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] shadow-xl shadow-primary/20 transition-all active:scale-[0.98]" disabled={loading}>
+                <Save className="size-5 mr-2" />
+                {loading ? 'SYNCHRONIZING CORE...' : 'COMMIT INTELLIGENCE'}
               </Button>
             </form>
           </Form>

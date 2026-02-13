@@ -1,9 +1,10 @@
+
 'use client';
 
 import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, doc, serverTimestamp, getDoc } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase';
+import { collection, query, orderBy, doc, serverTimestamp, getDoc, updateDoc } from 'firebase/firestore';
 import { setDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -12,12 +13,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Utensils, Plus, Pencil, Trash, Store, Search, Image as ImageIcon } from 'lucide-react';
+import { Utensils, Plus, Pencil, Trash, Store, Search, Image as ImageIcon, Camera, Loader2 } from 'lucide-react';
 import { DataTable } from '../users/data-table';
 import { ColumnDef } from '@tanstack/react-table';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
+import { useS3Upload } from '@/hooks/use-s3-upload';
+import { Label } from '@/components/ui/label';
 
 type MenuItem = {
   id: string;
@@ -52,9 +55,13 @@ const VendorNameCell = ({ vendorId }: { vendorId: string }) => {
 
 export default function AdminMenuManagement() {
     const firestore = useFirestore();
+    const { user } = useUser();
     const { toast } = useToast();
+    const { uploadFile, isUploading } = useS3Upload();
+    
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
+    const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 
     const menuQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -69,6 +76,17 @@ export default function AdminMenuManagement() {
     const { data: menuItems, isLoading: areItemsLoading } = useCollection<MenuItem>(menuQuery);
     const { data: vendors } = useCollection<Vendor>(vendorsQuery);
 
+    const handleImageSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !user) return;
+
+        const result = await uploadFile(file, 'menu');
+        if (result) {
+            setPreviewImageUrl(result.publicUrl);
+            toast({ title: "Asset Visual Synced" });
+        }
+    };
+
     const handleSaveItem = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!firestore) return;
@@ -81,7 +99,7 @@ export default function AdminMenuManagement() {
             category: formData.get('category') as string,
             description: formData.get('description') as string,
             vendorId: formData.get('vendorId') as string,
-            imageUrl: (formData.get('imageUrl') as string) || `https://placehold.co/600x400/f20d0d/white.png?text=${encodeURIComponent(name)}`,
+            imageUrl: previewImageUrl || editingItem?.imageUrl || `https://placehold.co/600x400/f20d0d/white.png?text=${encodeURIComponent(name)}`,
             inStock: true,
             updatedAt: serverTimestamp(),
         };
@@ -99,6 +117,7 @@ export default function AdminMenuManagement() {
         }
         setIsAddOpen(false);
         setEditingItem(null);
+        setPreviewImageUrl(null);
     };
 
     const handleDelete = (id: string) => {
@@ -161,7 +180,7 @@ export default function AdminMenuManagement() {
                     <h2 className="text-3xl font-black uppercase tracking-tight">Global Menu Registry</h2>
                     <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em] mt-1">Cross-vendor culinary asset management</p>
                 </div>
-                <Button onClick={() => { setEditingItem(null); setIsAddOpen(true); }} className="h-11 px-6 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
+                <Button onClick={() => { setEditingItem(null); setPreviewImageUrl(null); setIsAddOpen(true); }} className="h-11 px-6 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
                     <Plus className="mr-2" size={16} /> Register New Dish
                 </Button>
             </div>
@@ -178,12 +197,24 @@ export default function AdminMenuManagement() {
                 </CardContent>
             </Card>
 
-            <Dialog open={isAddOpen} onOpenChange={(open) => { setIsAddOpen(open); if(!open) setEditingItem(null); }}>
+            <Dialog open={isAddOpen} onOpenChange={(open) => { setIsAddOpen(open); if(!open) { setEditingItem(null); setPreviewImageUrl(null); } }}>
                 <DialogContent className="max-w-md rounded-[2.5rem] p-8 border-none shadow-2xl">
                     <DialogHeader>
                         <DialogTitle className="font-black uppercase tracking-tighter text-xl text-primary">{editingItem ? 'Refine Asset' : 'Deploy New Asset'}</DialogTitle>
                     </DialogHeader>
                     <form onSubmit={handleSaveItem} className="space-y-5 pt-4">
+                        
+                        <div className="flex flex-col items-center py-6 bg-secondary/30 rounded-2xl border border-border/50 shadow-inner relative group">
+                            <div className="size-24 rounded-2xl overflow-hidden relative border-2 border-primary/20 shadow-xl bg-background">
+                                <Image src={previewImageUrl || editingItem?.imageUrl || 'https://placehold.co/400x400/f20d0d/white.png?text=DISC'} alt="" fill className="object-cover" />
+                                {isUploading && <div className="absolute inset-0 bg-black/40 flex items-center justify-center"><Loader2 className="animate-spin text-white" /></div>}
+                            </div>
+                            <input type="file" id="menu-photo" className="sr-only" onChange={handleImageSync} accept="image/*" disabled={isUploading} />
+                            <Label htmlFor="menu-photo" className="mt-4 px-4 py-2 rounded-xl bg-primary text-white font-black uppercase text-[8px] tracking-widest cursor-pointer hover:bg-red-600 transition-all shadow-lg active:scale-95 flex items-center gap-2">
+                                <Camera size={12} /> {isUploading ? 'SYNCING...' : 'SYNC ASSET PHOTO'}
+                            </Label>
+                        </div>
+
                         <div className="space-y-2">
                             <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Parent Vendor</Label>
                             <Select name="vendorId" defaultValue={editingItem?.vendorId} required>
@@ -227,13 +258,6 @@ export default function AdminMenuManagement() {
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Visual node (PNG URL)</Label>
-                            <div className="relative group">
-                                <ImageIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                                <Input name="imageUrl" defaultValue={editingItem?.imageUrl} placeholder="Leave empty for auto-gen" className="h-12 bg-secondary/50 border-none rounded-xl font-mono text-xs pl-10" />
-                            </div>
-                        </div>
-                        <div className="space-y-2">
                             <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Intelligence Data</Label>
                             <Textarea name="description" defaultValue={editingItem?.description} rows={3} className="bg-secondary/50 border-none rounded-xl font-medium resize-none leading-relaxed" />
                         </div>
@@ -247,8 +271,4 @@ export default function AdminMenuManagement() {
             </Dialog>
         </div>
     );
-}
-
-function Label({ children, className }: { children: React.ReactNode, className?: string }) {
-    return <p className={cn("text-xs font-bold uppercase tracking-widest text-muted-foreground", className)}>{children}</p>;
 }

@@ -3,7 +3,7 @@
 
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, orderBy, doc, serverTimestamp } from 'firebase/firestore';
 import { setDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -11,12 +11,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Handshake, Plus, Pencil, Trash, Link as LinkIcon, Image as ImageIcon } from 'lucide-react';
+import { Handshake, Plus, Pencil, Trash, Link as LinkIcon, Image as ImageIcon, Camera, Loader2 } from 'lucide-react';
 import { DataTable } from '../users/data-table';
 import { ColumnDef } from '@tanstack/react-table';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import Image from 'next/image';
+import { useS3Upload } from '@/hooks/use-s3-upload';
 
 type Partner = {
   id: string;
@@ -29,9 +30,13 @@ type Partner = {
 
 export default function AdminPartnerManager() {
     const firestore = useFirestore();
+    const { user } = useUser();
     const { toast } = useToast();
+    const { uploadFile, isUploading } = useS3Upload();
+    
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [editingPartner, setEditingPartner] = useState<Partner | null>(null);
+    const [previewLogoUrl, setPreviewLogoUrl] = useState<string | null>(null);
 
     const partnersQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -40,6 +45,17 @@ export default function AdminPartnerManager() {
 
     const { data: partners, isLoading } = useCollection<Partner>(partnersQuery);
 
+    const handleLogoSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !user) return;
+
+        const result = await uploadFile(file, 'partners');
+        if (result) {
+            setPreviewLogoUrl(result.publicUrl);
+            toast({ title: "Brand Asset Synced" });
+        }
+    };
+
     const handleSavePartner = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!firestore) return;
@@ -47,7 +63,7 @@ export default function AdminPartnerManager() {
         const formData = new FormData(e.currentTarget);
         const data = {
             name: formData.get('name') as string,
-            logoUrl: formData.get('logoUrl') as string || '',
+            logoUrl: previewLogoUrl || editingPartner?.logoUrl || '',
             websiteUrl: formData.get('websiteUrl') as string || '',
             order: Number(formData.get('order')),
             isActive: true,
@@ -67,6 +83,7 @@ export default function AdminPartnerManager() {
         }
         setIsAddOpen(false);
         setEditingPartner(null);
+        setPreviewLogoUrl(null);
     };
 
     const toggleStatus = (partner: Partner) => {
@@ -103,7 +120,7 @@ export default function AdminPartnerManager() {
             id: 'actions',
             cell: ({ row }) => (
                 <div className="flex justify-end gap-2">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingPartner(row.original); setIsAddOpen(true); }}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingPartner(row.original); setPreviewLogoUrl(null); setIsAddOpen(true); }}>
                         <Pencil size={14} />
                     </Button>
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteDocumentNonBlocking(doc(firestore!, 'partners', row.original.id))}>
@@ -123,7 +140,7 @@ export default function AdminPartnerManager() {
                     <h2 className="text-3xl font-black uppercase tracking-tight">Ecosystem Partners</h2>
                     <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em] mt-1">Manage brand visibility on the homepage</p>
                 </div>
-                <Button onClick={() => { setEditingPartner(null); setIsAddOpen(true); }} className="h-11 px-6 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
+                <Button onClick={() => { setEditingPartner(null); setPreviewLogoUrl(null); setIsAddOpen(true); }} className="h-11 px-6 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
                     <Plus className="mr-2" size={16} /> Register Partner
                 </Button>
             </div>
@@ -134,22 +151,27 @@ export default function AdminPartnerManager() {
                 </CardContent>
             </Card>
 
-            <Dialog open={isAddOpen} onOpenChange={(open) => { setIsAddOpen(open); if(!open) setEditingPartner(null); }}>
-                <DialogContent className="max-w-md rounded-2xl">
+            <Dialog open={isAddOpen} onOpenChange={(open) => { setIsAddOpen(open); if(!open) { setEditingPartner(null); setPreviewLogoUrl(null); } }}>
+                <DialogContent className="max-w-md rounded-[2.5rem] p-8 border-none shadow-2xl">
                     <DialogHeader>
                         <DialogTitle className="font-black uppercase tracking-tighter text-xl">{editingPartner ? 'Refine Partner' : 'Onboard Partner'}</DialogTitle>
                     </DialogHeader>
                     <form onSubmit={handleSavePartner} className="space-y-5 pt-4">
+                        
+                        <div className="flex flex-col items-center py-6 bg-secondary/30 rounded-2xl border border-border/50 shadow-inner relative group">
+                            <div className="size-20 rounded-xl overflow-hidden relative border-2 border-primary/20 bg-background p-2">
+                                <img src={previewLogoUrl || editingPartner?.logoUrl || ''} alt="" className="w-full h-full object-contain grayscale opacity-60" />
+                                {isUploading && <div className="absolute inset-0 bg-black/40 flex items-center justify-center"><Loader2 className="animate-spin text-white" /></div>}
+                            </div>
+                            <input type="file" id="partner-logo" className="sr-only" onChange={handleLogoSync} accept="image/*" disabled={isUploading} />
+                            <Label htmlFor="partner-logo" className="mt-4 px-4 py-2 rounded-xl bg-primary text-white font-black uppercase text-[8px] tracking-widest cursor-pointer hover:bg-red-600 transition-all shadow-lg active:scale-95 flex items-center gap-2">
+                                <Camera size={12} /> {isUploading ? 'SYNCING...' : 'SYNC BRAND LOGO'}
+                            </Label>
+                        </div>
+
                         <div className="space-y-2">
                             <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Brand Name</Label>
                             <Input name="name" defaultValue={editingPartner?.name} required placeholder="e.g. MTN Momo" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" />
-                        </div>
-                        <div className="space-y-2">
-                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Logo SVG/PNG URL</Label>
-                            <div className="relative group">
-                                <Input name="logoUrl" defaultValue={editingPartner?.logoUrl} placeholder="https://..." className="h-12 bg-secondary/50 border-none rounded-xl font-mono text-xs pl-10" />
-                                <ImageIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                            </div>
                         </div>
                         <div className="space-y-2">
                             <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Website Anchor</Label>
