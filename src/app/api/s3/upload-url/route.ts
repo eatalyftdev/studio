@@ -1,8 +1,7 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { s3Client, BUCKET_NAME } from '@/lib/aws';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
-import { getPresignedUrl } from '@aws-sdk/s3-request-presigner';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
@@ -14,7 +13,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
-const VALID_FOLDERS = ['users', 'drivers', 'vendors', 'handyman', 'nannies', 'hotels', 'blog', 'system', 'temp', 'partners', 'travel', 'menu'];
+const VALID_FOLDERS = ['users', 'drivers', 'agents', 'vendors', 'handyman', 'nannies', 'hotels', 'blog', 'system', 'temp', 'partners', 'travel', 'menu'];
 
 export async function POST(request: NextRequest) {
   try {
@@ -42,7 +41,7 @@ export async function POST(request: NextRequest) {
     });
 
     // Valid for 5 minutes
-    const signedUrl = await getPresignedUrl(s3Client, command, { expiresIn: 300 });
+    const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
     const publicUrl = `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${objectKey}`;
 
     // 3. Record Metadata in Firestore via Admin SDK

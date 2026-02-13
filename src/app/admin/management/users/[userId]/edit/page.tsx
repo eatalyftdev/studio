@@ -3,21 +3,40 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, getDoc } from 'firebase/firestore';
-import { sendPasswordResetEmail } from 'firebase/auth';
+import { doc, getDoc, updateDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
+import { sendPasswordResetEmail, updateProfile } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, User, Mail, Phone, Save, Lock, Key, Activity, Clock, Image as ImageIcon, LocateFixed, Map as MapIcon } from 'lucide-react';
+import { 
+    ArrowLeft, 
+    User, 
+    Mail, 
+    Phone, 
+    Save, 
+    Lock, 
+    Key, 
+    Activity, 
+    Clock, 
+    Image as ImageIcon, 
+    LocateFixed, 
+    Map as MapIcon,
+    Camera,
+    Loader2,
+    UploadCloud,
+    FileText,
+    ShieldCheck
+} from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
 import { adminUpdateDocument } from '@/app/admin/admin-actions';
+import { useS3Upload } from '@/hooks/use-s3-upload';
 
 const libraries: ("places")[] = ["places"];
 
@@ -49,6 +68,7 @@ export default function EditUserPage() {
     const firestore = useFirestore();
     const { toast } = useToast();
     const userId = params.userId as string;
+    const { uploadFile, isUploading } = useS3Upload();
 
     const { isLoaded } = useLoadScript({
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
@@ -120,6 +140,40 @@ export default function EditUserPage() {
             });
         }
     }, []);
+
+    const handleAvatarSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !userRef) return;
+
+        const role = userProfile?.role || 'users';
+        const coll = role === 'driver' ? 'drivers' : (role === 'agent' ? 'agents' : (role === 'vendor' ? 'vendors' : 'users'));
+        
+        const result = await uploadFile(file, coll);
+        if (result) {
+            await adminUpdateDocument('users', userId, { photoURL: result.publicUrl });
+            if (role !== 'user' && role !== 'admin') {
+                await adminUpdateDocument(coll, userId, { photoUrl: result.publicUrl });
+            }
+            toast({ title: "Identity Manifest Synced" });
+        }
+    };
+
+    const handleDocSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !userProfile?.role) return;
+
+        const role = userProfile.role;
+        const coll = role === 'driver' ? 'drivers' : (role === 'agent' ? 'agents' : 'vendors');
+        
+        const result = await uploadFile(file, coll);
+        if (result) {
+            await updateDoc(doc(firestore!, coll, userId), {
+                documents: arrayUnion(result.publicUrl),
+                updatedAt: serverTimestamp()
+            });
+            toast({ title: "Document Node Logged" });
+        }
+    };
 
     const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -194,10 +248,16 @@ export default function EditUserPage() {
 
             <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
                 <CardHeader className="bg-secondary/30 border-b border-border/10 pb-10 text-center">
-                    <Avatar className="size-28 border-4 border-background shadow-xl rounded-[2.2rem] mx-auto">
-                        <AvatarImage src={userProfile.photoURL} />
-                        <AvatarFallback className="text-2xl font-black bg-secondary text-primary">{userProfile.firstName?.[0]}{userProfile.lastName?.[0]}</AvatarFallback>
-                    </Avatar>
+                    <div className="relative group/avatar mx-auto w-fit">
+                        <Avatar className="size-28 border-4 border-background shadow-xl rounded-[2.2rem]">
+                            <AvatarImage src={userProfile.photoURL} />
+                            <AvatarFallback className="text-2xl font-black bg-secondary text-primary">{userProfile.firstName?.[0]}{userProfile.lastName?.[0]}</AvatarFallback>
+                        </Avatar>
+                        <input type="file" id="admin-user-avatar" className="sr-only" onChange={handleAvatarSync} accept="image/*" disabled={isUploading} />
+                        <Label htmlFor="admin-user-avatar" className="absolute bottom-1 right-1 size-10 rounded-xl bg-primary text-white shadow-xl border-4 border-background flex items-center justify-center z-20 cursor-pointer hover:scale-110 transition-transform">
+                            {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
+                        </Label>
+                    </div>
                     <h2 className="text-2xl font-black uppercase tracking-tight mt-6">{userProfile.firstName} {userProfile.lastName}</h2>
                     <Badge variant="outline" className="mt-2 bg-primary/5 border-primary/20 text-primary font-black uppercase text-[9px] px-3 py-1 mx-auto w-fit">
                         {userProfile.role || 'User'} Node
@@ -237,6 +297,38 @@ export default function EditUserPage() {
                                 </Select>
                             </div>
                         </div>
+
+                        {roleProfile && (
+                            <section className="space-y-8 pt-4">
+                                <div className="flex items-center justify-between">
+                                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1 flex items-center gap-2">
+                                        <ShieldCheck size={14} /> Documentation Manifest
+                                    </h3>
+                                    <Label className="text-[10px] font-black text-primary uppercase tracking-widest flex items-center gap-2 cursor-pointer hover:underline">
+                                        <input type="file" className="sr-only" onChange={handleDocSync} accept="image/*,application/pdf" disabled={isUploading} />
+                                        {isUploading ? <Loader2 className="animate-spin size-3" /> : <UploadCloud size={14} />}
+                                        Add Document
+                                    </Label>
+                                </div>
+                                
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                    {roleProfile.documents?.map((url: string, i: number) => (
+                                        <div key={i} className="aspect-square rounded-2xl bg-secondary/30 border border-border/50 overflow-hidden relative group">
+                                            <Image src={url} alt="Doc Proof" fill className="object-cover opacity-60 group-hover:opacity-100 transition-all" />
+                                            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/40">
+                                                <FileText className="text-white size-6" />
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {(!roleProfile.documents || roleProfile.documents.length === 0) && (
+                                        <div className="aspect-square rounded-2xl bg-secondary/30 border border-dashed border-border/50 flex flex-col items-center justify-center text-muted-foreground opacity-40">
+                                            <Activity size={24} />
+                                            <span className="text-[8px] font-black uppercase mt-2">Empty Registry</span>
+                                        </div>
+                                    )}
+                                </div>
+                            </section>
+                        )}
 
                         {userProfile.role === 'vendor' && (
                             <div className="space-y-8 pt-4">

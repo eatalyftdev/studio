@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, collection, query, orderBy, serverTimestamp, where } from 'firebase/firestore';
+import { doc, collection, query, orderBy, serverTimestamp, where, updateDoc, arrayUnion } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -11,13 +11,34 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { Bell, Settings, Star, Wallet, Package2, CheckCircle, Power, Receipt, Bike, Ship, Truck, ChevronRight } from 'lucide-react';
+import { 
+    Bell, 
+    Settings, 
+    Star, 
+    Wallet, 
+    Package2, 
+    CheckCircle, 
+    Power, 
+    Receipt, 
+    Bike, 
+    Ship, 
+    Truck, 
+    ChevronRight,
+    Camera,
+    Loader2,
+    UploadCloud,
+    ShieldCheck,
+    FileText,
+    Activity,
+    LogOut
+} from 'lucide-react';
 import { format } from 'date-fns';
 import { Order } from '@/lib/types';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
 import Link from 'next/link';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
-
+import { useS3Upload } from '@/hooks/use-s3-upload';
+import { Label } from '@/components/ui/label';
 
 const TransactionRow = ({ tx }: { tx: Order }) => {
     return (
@@ -60,6 +81,7 @@ type AgentProfile = {
     rating: number;
     isVerified: boolean;
     photoUrl?: string;
+    documents?: string[];
     vehicleDetails: {
         type: string;
         model: string;
@@ -76,6 +98,7 @@ export default function AgentProfilePage() {
     const router = useRouter();
     const auth = useAuth();
     const { toast } = useToast();
+    const { uploadFile, isUploading } = useS3Upload();
     const { activities } = useUserNotifications(user?.uid);
     const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
 
@@ -135,6 +158,34 @@ export default function AgentProfilePage() {
         setDocumentNonBlocking(agentRef, { status: newStatus, lastSeen: serverTimestamp() }, { merge: true });
         toast({ title: `You are now ${newStatus}` });
     };
+
+    const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !agentRef) return;
+
+        const result = await uploadFile(file, 'agents');
+        if (result) {
+            await updateDoc(agentRef, {
+                photoUrl: result.publicUrl,
+                updatedAt: serverTimestamp()
+            });
+            toast({ title: "Avatar Synchronized" });
+        }
+    };
+
+    const handleDocUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !agentRef) return;
+
+        const result = await uploadFile(file, 'agents');
+        if (result) {
+            await updateDoc(agentRef, {
+                documents: arrayUnion(result.publicUrl),
+                updatedAt: serverTimestamp()
+            });
+            toast({ title: "Document Synchronized", description: "Node verification manifest updated." });
+        }
+    };
     
     const handleLogout = async () => {
         if (auth) {
@@ -152,8 +203,8 @@ export default function AgentProfilePage() {
     }
 
     return (
-        <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-24">
-            <header className="sticky top-0 z-50 flex items-center bg-background-dark/90 backdrop-blur-md p-4 pb-2 justify-between border-b border-white/5">
+        <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden pb-24 bg-background-dark text-white font-display antialiased">
+            <header className="sticky top-0 z-50 bg-background-dark/90 backdrop-blur-md p-4 pb-2 justify-between border-b border-white/5 flex items-center">
                 <h2 className="text-xl font-bold leading-tight flex-1 uppercase">Profile</h2>
                 <div className="flex items-center justify-end gap-3">
                     <Button asChild variant="ghost" size="icon" className="flex items-center justify-center rounded-full size-10 hover:bg-white/10 text-white transition-colors relative">
@@ -173,19 +224,23 @@ export default function AgentProfilePage() {
             <main className="flex flex-col w-full p-4 pt-2 gap-6">
                 <div className="flex w-full flex-col gap-4 items-center">
                     <div className="flex gap-4 flex-col items-center relative">
-                        <div className="relative">
+                        <div className="relative group/avatar">
                             <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full"></div>
-                             <Avatar className="relative h-32 w-32 border-4 border-background-dark">
+                             <Avatar className="relative h-32 w-32 border-4 border-background-dark shadow-2xl">
                                 <AvatarImage src={agent.photoUrl} alt={`${agent.firstName} ${agent.lastName}`} />
-                                <AvatarFallback className="text-4xl">{agent.firstName?.[0]}{agent.lastName?.[0]}</AvatarFallback>
+                                <AvatarFallback className="text-4xl font-black bg-secondary text-primary">{agent.firstName?.[0]}{agent.lastName?.[0]}</AvatarFallback>
                             </Avatar>
-                             {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1" />}
+                             {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 z-20" />}
+                             <input type="file" id="agent-profile-photo" className="sr-only" onChange={handleAvatarUpload} accept="image/*" disabled={isUploading} />
+                             <Label htmlFor="agent-profile-photo" className="absolute bottom-1 right-1 size-10 rounded-xl bg-primary text-white shadow-xl border-4 border-background-dark flex items-center justify-center z-30 hover:scale-110 transition-transform cursor-pointer">
+                                {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
+                             </Label>
                         </div>
                         <div className="flex flex-col items-center justify-center">
                             <div className="flex items-center gap-2">
-                                <p className="text-2xl font-bold text-center">{agent.firstName} '{agent.vehicleDetails.type}' {agent.lastName}</p>
+                                <p className="text-2xl font-bold text-center">{agent.firstName} {agent.lastName}</p>
                                 <div className="bg-primary text-white text-xs font-bold px-2 py-0.5 rounded-full border-2 border-background-dark flex items-center gap-1">
-                                    <span>{agent.rating.toFixed(1)}</span> <Star className="h-2.5 w-2.5"/>
+                                    <span>{agent.rating.toFixed(1)}</span> <Star className="h-2.5 w-2.5 fill-current"/>
                                 </div>
                             </div>
                             <p className="text-[#cb9090] text-sm font-normal text-center mt-1">Elite Partner • Member since {agent.createdAt ? format(agent.createdAt.toDate(), 'yyyy') : ''}</p>
@@ -217,6 +272,40 @@ export default function AgentProfilePage() {
                         <Switch checked={agent.status === 'online'} onCheckedChange={handleStatusChange} />
                     </div>
                 </div>
+
+                <section className="space-y-4">
+                    <div className="flex items-center justify-between px-1">
+                        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-[#cb9090]">Document manifest</h3>
+                        <Badge variant="outline" className="h-5 px-2 border-white/10 text-white/40 text-[8px] font-black uppercase">Sync Protocol</Badge>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <Label className="aspect-square rounded-[2rem] border-2 border-dashed border-white/10 bg-white/5 flex flex-col items-center justify-center gap-3 cursor-pointer hover:border-primary/30 transition-all group">
+                            <input type="file" className="sr-only" onChange={handleDocUpload} accept="image/*,application/pdf" disabled={isUploading} />
+                            <div className="size-12 rounded-2xl bg-white/5 flex items-center justify-center text-[#cb9090] group-hover:bg-primary group-hover:text-white transition-all">
+                                {isUploading ? <Loader2 className="animate-spin" /> : <UploadCloud size={24} />}
+                            </div>
+                            <span className="text-[9px] font-black uppercase tracking-widest text-white/40 group-hover:text-white transition-colors text-center px-4 leading-relaxed">Sync Proofs <br/> (ID/License)</span>
+                        </Label>
+                        
+                        {agent.documents?.slice(0, 1).map((docUrl, i) => (
+                            <div key={i} className="aspect-square rounded-[2rem] bg-white/5 border border-white/5 flex flex-col items-center justify-center gap-3 p-4">
+                                <div className="size-12 rounded-2xl bg-green-500/10 flex items-center justify-center text-green-500">
+                                    <ShieldCheck size={24} />
+                                </div>
+                                <span className="text-[9px] font-black uppercase tracking-widest text-green-500 text-center leading-relaxed">Document <br/> Logged</span>
+                            </div>
+                        ))}
+                        
+                        {(!agent.documents || agent.documents.length === 0) && (
+                            <div className="aspect-square rounded-[2rem] bg-white/5 border border-white/5 flex flex-col items-center justify-center gap-3 p-4 opacity-20">
+                                <div className="size-12 rounded-2xl bg-white/5 flex items-center justify-center">
+                                    <FileText size={24} />
+                                </div>
+                                <span className="text-[9px] font-black uppercase tracking-widest text-center leading-relaxed">Awaiting <br/> Manifest</span>
+                            </div>
+                        )}
+                    </div>
+                </section>
 
                 <Link href="/agent/wallet" className="flex items-center p-4 rounded-xl bg-card-dark border border-white/5 shadow-sm active:bg-white/5 transition-colors group">
                     <div className="text-white flex items-center justify-center rounded-lg bg-green-500/10 text-green-400 shrink-0 size-10">
@@ -273,8 +362,8 @@ export default function AgentProfilePage() {
                         </div>
                     )}
                 </div>
-                 <Button onClick={handleLogout} variant="secondary" className="w-full mt-4 bg-card-dark">
-                    Log Out
+                 <Button onClick={handleLogout} variant="secondary" className="w-full mt-4 bg-card-dark text-destructive font-black uppercase tracking-widest text-[10px] h-14 rounded-xl border border-white/5">
+                    <LogOut className="size-4 mr-2" /> Disconnect Session
                 </Button>
             </main>
         </div>

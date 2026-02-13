@@ -27,11 +27,16 @@ import {
     Navigation,
     Clock,
     Activity,
-    AlertCircle
+    AlertCircle,
+    Camera,
+    Loader2,
+    ArrowRight
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
+import { useS3Upload } from '@/hooks/use-s3-upload';
+import { Label } from '@/components/ui/label';
 
 type AgentProfile = {
   id: string;
@@ -67,6 +72,7 @@ export default function AgentDashboardPage() {
   const { toast } = useToast();
   const router = useRouter();
   const { location: agentLocation } = useGeolocation();
+  const { uploadFile, isUploading } = useS3Upload();
 
   const [allRequests, setAllRequests] = useState<DeliveryRequest[]>([]);
   const [rejectedIds, setRejectedIds] = useState<Set<string>>(new Set());
@@ -168,6 +174,20 @@ export default function AgentDashboardPage() {
       toast({ title: "Request Dismissed" });
   };
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file || !user || !agentProfileRef) return;
+
+      const result = await uploadFile(file, 'agents');
+      if (result) {
+          await updateDoc(agentProfileRef, { 
+              photoUrl: result.publicUrl,
+              updatedAt: serverTimestamp() 
+          });
+          toast({ title: "Identity Hub Synced", description: "Your pilot portrait has been updated." });
+      }
+  };
+
   async function acceptParcel(request: DeliveryRequest) {
     if (!firestore || !user || !agentProfileRef || !rtdb) return;
 
@@ -236,12 +256,16 @@ export default function AgentDashboardPage() {
     <div className="flex h-full min-h-screen w-full flex-col bg-background-dark text-white font-display antialiased pb-32">
         <header className="sticky top-0 z-50 bg-background-dark/95 backdrop-blur-xl border-b border-white/5 px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
-                <div className="relative">
+                <div className="relative group/avatar">
                     <Avatar className="size-12 border-2 border-primary p-0.5 shadow-xl">
                         <AvatarImage src={agent?.photoUrl || PlaceHolderImages.find(p => p.id === 'driver-portrait')?.imageUrl} className="object-cover" />
                         <AvatarFallback className="font-black bg-secondary text-primary">{agent?.firstName[0]}</AvatarFallback>
                     </Avatar>
                     <div className={cn("absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background-dark shadow-lg", agent?.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
+                    <input type="file" id="agent-header-avatar" className="sr-only" onChange={handleAvatarUpload} accept="image/*" disabled={isUploading} />
+                    <Label htmlFor="agent-header-avatar" className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity cursor-pointer">
+                        {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
+                    </Label>
                 </div>
                 <div>
                     <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Logistics Pilot</span>
