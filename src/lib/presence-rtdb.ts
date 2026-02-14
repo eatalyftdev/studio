@@ -1,10 +1,8 @@
-
 'use client';
 /**
  * Realtime Database presence helper.
  *
  * Usage:
- *   import { startRtdbPresence } from '@/lib/presence-rtdb';
  *   const { stop } = startRtdbPresence({ rtdb, firestore, userId, role: 'driver' });
  *
  * Behavior:
@@ -58,7 +56,7 @@ export function startRtdbPresence({
       console.error('[presence] RTDB onDisconnect setup failed', err);
     });
 
-  // Also write canonical Firestore fields non-blocking so Firestore-based listeners respond
+  // Also write canonical Firestore fields non-blocking
   if (firestore) {
     const collMap: Record<string, string> = {
         agent: 'agents',
@@ -71,6 +69,7 @@ export function startRtdbPresence({
     const fsRef = doc(firestore, `${coll}/${userId}`);
     setDocumentNonBlocking(fsRef, {
       isOnline: true,
+      availability: 'available',
       lastSeen: firestoreServerTimestamp(),
     }, { merge: true });
   }
@@ -93,6 +92,7 @@ export function startRtdbPresence({
       const fsRef = doc(firestore, `${coll}/${userId}`);
       setDocumentNonBlocking(fsRef, {
         isOnline: false,
+        availability: 'offline',
         lastSeen: firestoreServerTimestamp(),
       }, { merge: true });
     }

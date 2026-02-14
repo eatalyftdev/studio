@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useAuth, useFirestore, useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,6 +57,12 @@ export default function DriverLoginPage() {
     const driverDocRef = doc(firestore, 'drivers', user.uid);
     const driverDocSnap = await getDoc(driverDocRef);
     if (driverDocSnap.exists()) {
+      // AUTO ONLINE ON LOGIN
+      await updateDoc(driverDocRef, {
+          isOnline: true,
+          availability: 'available',
+          updatedAt: serverTimestamp()
+      });
       router.replace('/driver/dashboard');
       return;
     }

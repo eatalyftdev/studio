@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { collection, query, where, orderBy, limit, doc, onSnapshot, getDoc } from 'firebase/firestore';
-import { useFirestore, useUser, useDoc, useMemoFirebase } from '@/firebase';
+import { collection, query, where, orderBy, limit, doc, onSnapshot, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
+import { getDatabase } from 'firebase/database';
+import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -15,7 +17,6 @@ import Link from 'next/link';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
 import { playNotificationSound } from '@/lib/sound';
 import { useDriverActions } from '@/hooks/useDriverActions';
-import { updateDoc, serverTimestamp } from 'firebase/firestore';
 
 type DriverProfile = {
   id: string;
@@ -44,6 +45,8 @@ type RideDetails = {
 
 export default function DriverDashboardPage() {
   const firestore = useFirestore();
+  const firebaseApp = useFirebaseApp();
+  const rtdb = firebaseApp ? getDatabase(firebaseApp) : null;
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const router = useRouter();
@@ -53,6 +56,7 @@ export default function DriverDashboardPage() {
 
   const [activeRequest, setActiveRequest] = useState<RideRequest | null>(null);
   const [rideDetails, setRideDetails] = useState<RideDetails | null>(null);
+  const [presenceStopper, setPresenceStopper] = useState<(() => void) | null>(null);
 
   useEffect(() => {
     const stored = localStorage.getItem('user_last_read_notif') || '0';
@@ -67,6 +71,23 @@ export default function DriverDashboardPage() {
   }, [firestore, user]);
 
   const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
+
+  // --- Real-time RTDB Presence Sync ---
+  useEffect(() => {
+    if (!rtdb || !firestore || !user || !driver) return;
+
+    if (driver.isOnline && !presenceStopper) {
+      const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'driver' });
+      setPresenceStopper(() => stop);
+    } else if (!driver.isOnline && presenceStopper) {
+      presenceStopper();
+      setPresenceStopper(null);
+    }
+
+    return () => {
+      if (presenceStopper) presenceStopper();
+    };
+  }, [driver?.isOnline, rtdb, firestore, user, driver]);
 
   // --- Real-time Request Node Sync ---
   useEffect(() => {
@@ -207,7 +228,7 @@ export default function DriverDashboardPage() {
                     </div>
                 </section>
             ) : (
-                <section className="py-24 text-center flex flex-col items-center justify-center p-8 border-2 border-dashed border-white/10 rounded-[3rem] bg-white/5 opacity-20 grayscale">
+                <section className="py-24 text-center flex flex-col items-center gap-4 opacity-20 grayscale border-2 border-dashed border-white/10 rounded-[3rem] bg-white/5">
                     <Activity size={48} className="text-muted-foreground mb-6" />
                     <h3 className="text-xl font-black uppercase tracking-tighter text-white">Passive State</h3>
                     <p className="mt-2 text-[10px] font-bold text-[#cb9090] uppercase tracking-widest max-w-[200px] text-center leading-relaxed">
@@ -223,7 +244,7 @@ export default function DriverDashboardPage() {
                     <p className="text-[8px] font-black text-[#cb9090] uppercase tracking-widest">Pilot Score</p>
                 </div>
                 <div className="p-6 rounded-[2rem] bg-white/5 border border-white/5 flex flex-col gap-1 shadow-sm group hover:border-primary/20 transition-all">
-                    <Activity size={5} text-primary mb-2 />
+                    <Activity size={20} className="text-primary mb-2" />
                     <p className="text-2xl font-black tracking-tighter text-white">98%</p>
                     <p className="text-[8px] font-black text-[#cb9090] uppercase tracking-widest">Accuracy</p>
                 </div>

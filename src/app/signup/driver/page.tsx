@@ -92,7 +92,7 @@ export default function DriverSignupPage() {
           updatedAt: serverTimestamp(),
       });
 
-      // 3. Initialize Pilot Professional Hub
+      // 3. Initialize Pilot Professional Hub - AUTO ONLINE ON SIGNUP
       const driverRef = doc(firestore, 'drivers', user.uid);
       batch.set(driverRef, {
         id: user.uid,
@@ -106,9 +106,9 @@ export default function DriverSignupPage() {
             licensePlate: data.licensePlate,
         },
         accountStatus: 'pending_approval',
-        isOnline: false,
-        availability: 'offline',
-        rating: 0,
+        isOnline: true,
+        availability: 'available',
+        rating: 5.0,
         totalTrips: 0,
         isVerified: false,
         createdAt: serverTimestamp(),
@@ -120,7 +120,7 @@ export default function DriverSignupPage() {
       router.push('/driver/dashboard');
 
     } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Registration Rejected', description: error.message });
+      toast({ variant: 'destructive', title: 'Registration Failed', description: error.message });
     } finally {
       setLoading(false);
     }

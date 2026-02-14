@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth, getMessaging } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
@@ -27,7 +26,7 @@ export async function POST(request: NextRequest) {
     const payload = await request.json();
     const { pickupAddress, dropoffAddress, pickupCoords, dropoffCoords, serviceClass, paymentMethod } = payload;
 
-    // 1. Matching Intelligence: Query online and available pilots
+    // 1. Matching Intelligence: Query online AND available pilots
     const driversSnap = await db.collection('drivers')
       .where('isOnline', '==', true)
       .where('availability', '==', 'available')
