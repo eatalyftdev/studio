@@ -14,6 +14,7 @@ import {
   testimonialsData,
   travelDealsData,
   promoCodesData,
+  driversSeedData,
 } from '@/lib/seed-data';
 
 export default function SeedPage() {
@@ -46,17 +47,14 @@ export default function SeedPage() {
       let totalDocs = 0;
 
       // --- SYSTEM SETTINGS (Hierarchical Sync) ---
-      // system (coll) -> settings (doc) -> payments (subcoll) -> mesomb (doc)
       batch.set(doc(firestore, 'system/settings/payments', 'mesomb'), systemSettingsData.payments.mesomb);
       totalDocs++;
 
-      // system (coll) -> settings (doc) -> features (subcoll) -> {featureId} (doc)
       Object.entries(systemSettingsData.features).forEach(([featureId, data]) => {
           batch.set(doc(firestore, 'system/settings/features', featureId), data);
           totalDocs++;
       });
 
-      // Standard Config Nodes
       batch.set(doc(firestore, 'system/settings/maintenance', 'main'), systemSettingsData.maintenance.main);
       totalDocs++;
       batch.set(doc(firestore, 'system/settings/email', 'config'), systemSettingsData.email.config);
@@ -80,6 +78,26 @@ export default function SeedPage() {
       adminsData.forEach(admin => {
         batch.set(doc(firestore, 'admins', admin.id), admin);
         totalDocs++;
+      });
+
+      // --- PILOT NODES (NEW) ---
+      driversSeedData.forEach(driver => {
+          batch.set(doc(firestore, 'drivers', driver.id), driver);
+          totalDocs++;
+          
+          // Seed wallets for pilots
+          batch.set(doc(firestore, 'wallets', driver.id), {
+              id: driver.id,
+              uid: driver.id,
+              role: "driver",
+              balance: 0,
+              points: 0,
+              currency: "₣",
+              status: "active",
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+          });
+          totalDocs++;
       });
 
       // --- MARKETING & ENGAGEMENT ---
@@ -136,7 +154,7 @@ export default function SeedPage() {
 
       toast({
         title: "Ecosystem Initialized!",
-        description: `Successfully synchronized ${totalDocs} manifest nodes.`,
+        description: `Successfully synchronized ${totalDocs} manifest nodes including elite pilots.`,
       });
     } catch (error: any) {
       console.error("Initialization Failure:", error);
@@ -161,7 +179,7 @@ export default function SeedPage() {
         </CardHeader>
         <CardContent className="p-8 text-center">
           <p className="text-xs font-medium text-muted-foreground leading-relaxed mb-8">
-            Click the button below to initialize the ecosystem. This operation will deploy verified promo codes, testimonials, and core system parameters to your live cluster.
+            Click the button below to initialize the ecosystem. This operation will deploy verified pilot nodes, promo codes, and core system parameters to your live cluster.
           </p>
           <Button
             onClick={handleSeed}

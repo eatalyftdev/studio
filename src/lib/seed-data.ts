@@ -95,6 +95,25 @@ export const systemSettingsData = {
             rate: 5,
             updatedAt: SEED_TS,
         }
+    },
+    rides: {
+        config: {
+            tiers: [
+                { id: 'lyftgo', name: 'LyftGo', baseFare: 1000, baseKm: 3, perKmCost: 200, perMinCost: 15, minFare: 600 },
+                { id: 'premium', name: 'LyftGo Premium', baseFare: 2500, baseKm: 2, perKmCost: 500, perMinCost: 50, minFare: 1500 }
+            ],
+            updatedAt: SEED_TS
+        }
+    },
+    parcels: {
+        config: {
+            perKmCost: 500,
+            weightTiers: [
+                { minWeight: 0, maxWeight: 5, baseFare: 1000, baseKm: 5 },
+                { minWeight: 5, maxWeight: 20, baseFare: 2500, baseKm: 5 }
+            ],
+            updatedAt: SEED_TS
+        }
     }
 }
 
@@ -107,6 +126,72 @@ export const adminsData = [
     role: "super_admin",
     createdAt: SEED_TS,
   }
+];
+
+export const driversSeedData = [
+    {
+        id: "pilot-1",
+        firstName: "Dieudonne",
+        lastName: "Eto'o",
+        email: "pilot1@eatalyft.cm",
+        phoneNumber: "+237670000001",
+        isOnline: true,
+        isVerified: true,
+        availability: 'available',
+        accountStatus: 'active',
+        rating: 4.9,
+        totalTrips: 124,
+        vehicleDetails: {
+            model: "Toyota Corolla",
+            color: "Silver",
+            licensePlate: "LT-882-OA",
+            type: "lyftgo"
+        },
+        location: { latitude: 4.04827, longitude: 9.70428 }, // Douala Node
+        createdAt: SEED_TS,
+    },
+    {
+        id: "pilot-2",
+        firstName: "Marie",
+        lastName: "Ngo",
+        email: "pilot2@eatalyft.cm",
+        phoneNumber: "+237670000002",
+        isOnline: true,
+        isVerified: true,
+        availability: 'available',
+        accountStatus: 'active',
+        rating: 5.0,
+        totalTrips: 88,
+        vehicleDetails: {
+            model: "Mercedes E-Class",
+            color: "Black",
+            licensePlate: "YDE-102-CE",
+            type: "premium"
+        },
+        location: { latitude: 3.848, longitude: 11.502 }, // Yaoundé Node
+        createdAt: SEED_TS,
+    },
+    {
+        id: "pilot-3",
+        firstName: "Samuel",
+        lastName: "Abena",
+        email: "pilot3@eatalyft.cm",
+        phoneNumber: "+237670000003",
+        isOnline: true,
+        isVerified: true,
+        availability: 'available',
+        accountStatus: 'active',
+        rating: 4.7,
+        totalTrips: 210,
+        vehicleDetails: {
+            model: "Hyundai Elantra",
+            color: "White",
+            licensePlate: "LT-441-XX",
+            type: "lyftgo"
+        },
+        location: { latitude: 4.05, longitude: 9.71 }, // Douala Node 2
+        createdAt: SEED_TS,
+    }
 ];
 
 export const partnersData = [
