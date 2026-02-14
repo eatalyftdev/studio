@@ -81,7 +81,7 @@ export default function FoodOrdersManagementPage() {
       { accessorKey: 'userId', header: 'Customer', cell: ({ row }) => <ProfileDisplay id={row.original.userId} collectionName="users" /> },
       { accessorKey: 'vendorId', header: 'Hub', cell: ({ row }) => <ProfileDisplay id={row.original.vendorId} collectionName="vendors" /> },
       { accessorKey: 'status', header: 'Status', cell: ({ row }) => <Badge variant="outline" className="capitalize h-5 text-[9px] font-black px-2">{row.original.status}</Badge> },
-      { accessorKey: 'totalAmount', header: () => <div className="text-right">Total</div>, cell: ({ row }) => <div className="text-right font-black text-primary">₣{row.original.totalAmount.toLocaleString()}</div> },
+      { accessorKey: 'totalAmount', header: () => <div className="text-right">Total</div>, cell: ({ row }) => <div className="text-right font-black text-primary">₣{(row.original.totalAmount || 0).toLocaleString()}</div> },
       { id: 'actions', cell: ({ row }) => (
         <div className="flex justify-end">
             <DropdownMenu>

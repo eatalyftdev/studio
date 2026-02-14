@@ -125,7 +125,7 @@ export default function NannyJobsManagementPage() {
       {
         accessorKey: 'totalCost',
         header: () => <div className="text-right">Ledger Value</div>,
-        cell: ({ row }) => <div className="text-right font-black text-foreground">₣{row.original.totalCost.toLocaleString() || '0'}</div>
+        cell: ({ row }) => <div className="text-right font-black text-foreground">₣{(row.original.totalCost || 0).toLocaleString()}</div>
       },
       {
         id: 'actions',

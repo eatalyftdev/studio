@@ -124,8 +124,8 @@ export default function ParcelsPage() {
             customer: { name: userData ? `${userData.firstName} ${userData.lastName}` : 'Guest', email: userData?.email, address: parcel.dropoffLocation },
             provider: { name: 'E-send Logistics', details: agentData ? `${agentData.firstName} ${agentData.lastName} (Agent)` : 'Pending Assignment' },
             items: [{ description: parcel.itemName || 'Asset Delivery', quantity: 1, price: parcel.price }],
-            subtotal: parcel.price * 0.9,
-            total: parcel.price,
+            subtotal: (parcel.price || 0) * 0.9,
+            total: parcel.price || 0,
         });
     };
 
@@ -133,7 +133,7 @@ export default function ParcelsPage() {
       { accessorKey: 'trackingId', header: 'Tracking ID', cell: ({ row }) => <span className="font-mono text-xs font-black">#{row.original.trackingId}</span> },
       { accessorKey: 'userId', header: 'Customer', cell: ({ row }) => <UserDisplay userId={row.original.userId} /> },
       { accessorKey: 'status', header: 'Status', cell: ({ row }) => <Badge variant={row.original.status === 'requested' ? 'destructive' : 'secondary'} className="capitalize h-5 text-[10px] font-black">{row.original.status}</Badge> },
-      { accessorKey: 'price', header: () => <div className="text-right">Fare</div>, cell: ({ row }) => <div className="text-right font-black text-primary">₣{row.original.price.toLocaleString()}</div> },
+      { accessorKey: 'price', header: () => <div className="text-right">Fare</div>, cell: ({ row }) => <div className="text-right font-black text-primary">₣{(row.original.price || 0).toLocaleString()}</div> },
       { id: 'actions', cell: ({ row }) => (
         <div className="flex justify-end">
             <DropdownMenu>

@@ -134,7 +134,7 @@ export default function RidesPage() {
       { accessorKey: 'userId', header: 'Passenger', cell: ({ row }) => <ProfileDisplay id={row.original.userId} type="user" /> },
       { accessorKey: 'driverId', header: 'Pilot', cell: ({ row }) => <ProfileDisplay id={row.original.driverId} type="driver" /> },
       { accessorKey: 'status', header: 'Status', cell: ({ row }) => <Badge variant={row.original.status === 'completed' ? 'default' : 'secondary'} className="capitalize h-5 text-[9px] font-black px-2">{row.original.status}</Badge> },
-      { accessorKey: 'fare', header: () => <div className="text-right">Fare</div>, cell: ({ row }) => <div className="text-right font-black text-primary">₣{row.original.fare.toLocaleString()}</div> },
+      { accessorKey: 'fare', header: () => <div className="text-right">Fare</div>, cell: ({ row }) => <div className="text-right font-black text-primary">₣{(row.original.fare || 0).toLocaleString()}</div> },
       { id: 'actions', cell: ({ row }) => (
         <div className="flex justify-end">
             <DropdownMenu>
@@ -156,7 +156,7 @@ export default function RidesPage() {
     ];
 
   return (
-    <div className="w-full space-y-6 animate-in fade-in duration-700">
+    <div className="w-full space-y-6 lg:space-y-8 animate-in fade-in duration-700">
         <Card className="border-none shadow-sm bg-card overflow-hidden">
             <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <CardTitle className="text-xl font-black uppercase tracking-tight">Mobility Ledger</CardTitle>

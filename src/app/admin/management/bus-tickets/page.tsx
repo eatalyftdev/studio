@@ -137,7 +137,7 @@ const getColumns = (handleViewInvoice: (ticket: BusTicket) => void, handleViewMa
             </Button>
         </div>
     ),
-    cell: ({ row }) => <div className="text-right font-black text-primary">₣{row.original.price.toLocaleString()}</div>
+    cell: ({ row }) => <div className="text-right font-black text-primary">₣{(row.original.price || 0).toLocaleString()}</div>
   },
   {
     id: 'actions',
@@ -204,14 +204,14 @@ export default function BusTicketsPage() {
                 details: `Inter-City High-Speed Bus (ID: ${ticket.busId})`,
             },
             items: [
-                { description: `Core Travel: ${ticket.from} ➞ ${ticket.to} (Seat: ${ticket.seatNumber})`, quantity: 1, price: ticket.price * 0.92 },
-                { description: 'Passenger Travel Insurance', quantity: 1, price: ticket.price * 0.05 },
-                { description: 'Station Processing & Handling', quantity: 1, price: ticket.price * 0.03 },
+                { description: `Core Travel: ${ticket.from} ➞ ${ticket.to} (Seat: ${ticket.seatNumber})`, quantity: 1, price: (ticket.price || 0) * 0.92 },
+                { description: 'Passenger Travel Insurance', quantity: 1, price: (ticket.price || 0) * 0.05 },
+                { description: 'Station Processing & Handling', quantity: 1, price: (ticket.price || 0) * 0.03 },
             ],
-            subtotal: ticket.price * 0.92,
-            tax: ticket.price * 0.05,
-            fees: ticket.price * 0.03,
-            total: ticket.price,
+            subtotal: (ticket.price || 0) * 0.92,
+            tax: (ticket.price || 0) * 0.05,
+            fees: (ticket.price || 0) * 0.03,
+            total: (ticket.price || 0),
             notes: `Official E-Travey travel voucher. Please present this invoice at the station terminal 30 minutes before departure. Non-refundable.`,
         };
 

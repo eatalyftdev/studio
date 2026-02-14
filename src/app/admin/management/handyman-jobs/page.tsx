@@ -124,7 +124,7 @@ export default function HandymanJobsManagementPage() {
       {
         accessorKey: 'estimatedCost',
         header: () => <div className="text-right">Ledger Value</div>,
-        cell: ({ row }) => <div className="text-right font-black text-foreground">₣{row.original.estimatedCost.toLocaleString()}</div>
+        cell: ({ row }) => <div className="text-right font-black text-foreground">₣{(row.original.estimatedCost || 0).toLocaleString()}</div>
       },
       {
         id: 'actions',
