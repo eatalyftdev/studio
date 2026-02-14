@@ -8,8 +8,8 @@
  * Behavior:
  * - Creates /presence/{role}/{uid} node in RTDB with { state: 'online', lastSeen, clientId }
  * - Uses onDisconnect() to set state:'offline' and lastSeen to RTDB server timestamp
- * - Also writes canonical Firestore fields (isOnline, lastSeen) with non-blocking update
- *   so Firestore readers remain consistent.
+ * - Writes initial Firestore fields (isOnline, lastSeen) to ensure consistency.
+ * - Cleanup (stop) only affects the RTDB node to avoid race conditions with UI toggles.
  */
 
 import { ref, onDisconnect, serverTimestamp as rtdbServerTimestamp, set as rtdbSet, Database } from 'firebase/database';
@@ -44,19 +44,19 @@ export function startRtdbPresence({
     lastSeen: rtdbServerTimestamp(),
   };
 
-  // Set online now
+  // 1. Set online in RTDB
   rtdbSet(nodeRef, payload).catch((err) => {
     console.error('[presence] RTDB set failed', err);
   });
 
-  // Ensure onDisconnect resets to offline with RTDB server timestamp
+  // 2. Setup RTDB safety net for unexpected disconnects
   onDisconnect(nodeRef)
     .set({ state: 'offline', clientId, lastSeen: rtdbServerTimestamp() })
     .catch((err) => {
       console.error('[presence] RTDB onDisconnect setup failed', err);
     });
 
-  // Also write canonical Firestore fields non-blocking
+  // 3. Sync initial online state to Firestore
   if (firestore) {
     const collMap: Record<string, string> = {
         agent: 'agents',
@@ -74,28 +74,13 @@ export function startRtdbPresence({
     }, { merge: true });
   }
 
+  // 4. Return stop handler
+  // Note: We do NOT write isOnline: false to Firestore here.
+  // The UI toggle handles intentional offline, and onDisconnect handles unintentional.
   const stop = () => {
-    // Explicit stop: mark offline both in RTDB and Firestore
     rtdbSet(nodeRef, { state: 'offline', clientId, lastSeen: rtdbServerTimestamp() }).catch((err) => {
       console.error('[presence] RTDB set offline failed', err);
     });
-
-    if (firestore) {
-      const collMap: Record<string, string> = {
-          agent: 'agents',
-          driver: 'drivers',
-          handyman: 'handymen',
-          nanny: 'nannies',
-          user: 'users'
-      };
-      const coll = collMap[role] || 'users';
-      const fsRef = doc(firestore, `${coll}/${userId}`);
-      setDocumentNonBlocking(fsRef, {
-        isOnline: false,
-        availability: 'offline',
-        lastSeen: firestoreServerTimestamp(),
-      }, { merge: true });
-    }
 
     try {
       onDisconnect(nodeRef).cancel().catch(() => {});

@@ -1,7 +1,6 @@
-
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { collection, query, where, orderBy, limit, doc, runTransaction, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
 import { getDatabase, ref, onChildAdded, onChildRemoved, off, remove, set, onValue } from 'firebase/database';
@@ -78,7 +77,7 @@ export default function AgentDashboardPage() {
 
   const [allRequests, setAllRequests] = useState<DeliveryRequest[]>([]);
   const [rejectedIds, setRejectedIds] = useState<Set<string>>(new Set());
-  const [presenceStopper, setPresenceStopper] = useState<(() => void) | null>(null);
+  const presenceStopperRef = useRef<(() => void) | null>(null);
 
   const agentProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -91,12 +90,16 @@ export default function AgentDashboardPage() {
   useEffect(() => {
     if (!rtdb || !firestore || !user || !agent) return;
 
-    if (agent.isOnline && !presenceStopper) {
-      const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'agent' });
-      setPresenceStopper(() => stop);
-    } else if (!agent.isOnline && presenceStopper) {
-      presenceStopper();
-      setPresenceStopper(null);
+    if (agent.isOnline) {
+      if (!presenceStopperRef.current) {
+        const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'agent' });
+        presenceStopperRef.current = stop;
+      }
+    } else {
+      if (presenceStopperRef.current) {
+        presenceStopperRef.current();
+        presenceStopperRef.current = null;
+      }
     }
     
     // Sync current location to agent's Firestore doc for auto-assign logic
@@ -111,9 +114,9 @@ export default function AgentDashboardPage() {
     }
 
     return () => {
-      if (presenceStopper) presenceStopper();
+      // Clean up only on unmount
     };
-  }, [agent?.isOnline, agentLocation, rtdb, firestore, user, agent]);
+  }, [agent?.isOnline, agentLocation, rtdb, firestore, user]);
 
   // 2. Listen for RTDB Pending Parcels
   useEffect(() => {
@@ -124,13 +127,11 @@ export default function AgentDashboardPage() {
 
     const pendingParcelsRef = ref(rtdb, 'pending_parcels');
     
-    // Listen for new requests
     const addListener = onChildAdded(pendingParcelsRef, (snapshot) => {
       const newParcel = { id: snapshot.key, ...snapshot.val() } as DeliveryRequest;
       setAllRequests(prev => [newParcel, ...prev.filter(r => r.id !== newParcel.id)]);
     });
 
-    // Clean up when requests are taken by others or cancelled
     const removeListener = onChildRemoved(pendingParcelsRef, (snapshot) => {
         setAllRequests(prev => prev.filter(r => r.id !== snapshot.key));
     });
@@ -145,18 +146,17 @@ export default function AgentDashboardPage() {
   const availableRequests = useMemo(() => {
     return allRequests.filter(req => {
         if (rejectedIds.has(req.id)) return false;
-        if (!agentLocation || !req.pickupCoords) return true; // Show if location unknown
+        if (!agentLocation || !req.pickupCoords) return true;
 
         const distance = haversineDistance(
             { latitude: agentLocation.latitude, longitude: agentLocation.longitude },
             { latitude: req.pickupCoords.lat, longitude: req.pickupCoords.lng }
         );
 
-        return distance <= 20; // 20km search radius
+        return distance <= 20; 
     });
   }, [allRequests, agentLocation, rejectedIds]);
 
-  // Trigger sound when a new request enters the filtered list
   useEffect(() => {
       if (availableRequests.length > 0) {
           playNotificationSound();
@@ -182,18 +182,14 @@ export default function AgentDashboardPage() {
 
       const result = await uploadFile(file, 'agents');
       if (result) {
-          // Sync to Agent Doc
           await updateDoc(agentProfileRef, { 
               photoUrl: result.publicUrl,
               updatedAt: serverTimestamp() 
           });
-          // Sync to Central Identity
           const userRef = doc(firestore!, 'users', user.uid);
           await updateDoc(userRef, { photoURL: result.publicUrl });
-          // Sync to Auth Profile
           await updateProfile(user, { photoURL: result.publicUrl });
-          
-          toast({ title: "Identity Hub Synced", description: "Your pilot portrait has been updated." });
+          toast({ title: "Identity Hub Synced" });
       }
   };
 
@@ -230,14 +226,11 @@ export default function AgentDashboardPage() {
         });
       });
       
-      // Remove from RTDB after successful transaction
       await remove(ref(rtdb, `pending_parcels/${request.id}`));
-      
       toast({ title: 'Mission Accepted', description: 'Proceed to pickup node.' });
       router.push(`/agent/delivery/${request.id}`);
 
     } catch (err: any) {
-      console.error("Failed to accept parcel:", err);
       toast({ variant: 'destructive', title: 'Sync Failure', description: err.message });
     }
   }

@@ -1,7 +1,6 @@
-
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { collection, query, where, orderBy, limit, doc, onSnapshot, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
 import { getDatabase } from 'firebase/database';
@@ -74,7 +73,7 @@ export default function DriverDashboardPage() {
 
   const [activeRequest, setActiveRequest] = useState<RideRequest | null>(null);
   const [rideDetails, setRideDetails] = useState<RideDetails | null>(null);
-  const [presenceStopper, setPresenceStopper] = useState<(() => void) | null>(null);
+  const presenceStopperRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const stored = localStorage.getItem('user_last_read_notif') || '0';
@@ -90,22 +89,27 @@ export default function DriverDashboardPage() {
 
   const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
 
-  // RTDB Presence Sync
+  // RTDB Presence Sync - Controlled Lifecycle
   useEffect(() => {
     if (!rtdb || !firestore || !user || !driver) return;
 
-    if (driver.isOnline && !presenceStopper) {
-      const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'driver' });
-      setPresenceStopper(() => stop);
-    } else if (!driver.isOnline && presenceStopper) {
-      presenceStopper();
-      setPresenceStopper(null);
+    // Use a ref-based stopper to avoid re-triggering Firestore writes on every effect run
+    if (driver.isOnline) {
+      if (!presenceStopperRef.current) {
+        const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'driver' });
+        presenceStopperRef.current = stop;
+      }
+    } else {
+      if (presenceStopperRef.current) {
+        presenceStopperRef.current();
+        presenceStopperRef.current = null;
+      }
     }
 
     return () => {
-      if (presenceStopper) presenceStopper();
+      // Only clean up on actual unmount to avoid race conditions with toggles
     };
-  }, [driver?.isOnline, rtdb, firestore, user, driver]);
+  }, [driver?.isOnline, rtdb, firestore, user]);
 
   // Request Sync
   useEffect(() => {
