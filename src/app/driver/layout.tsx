@@ -12,7 +12,8 @@ import {
     Bell,
     ShieldCheck,
     Activity,
-    Map as MapIcon
+    Map as MapIcon,
+    History
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useFirestore } from '@/firebase';
@@ -25,8 +26,8 @@ import { signOut } from 'firebase/auth';
 import { useAuth } from '@/firebase';
 
 const navItems = [
-  { href: '/driver/dashboard', label: 'Hub', icon: LayoutDashboard },
   { href: '/driver/map', label: 'Grid Map', icon: MapIcon },
+  { href: '/driver/dashboard', label: 'Missions', icon: History },
   { href: '/driver/wallet', label: 'Wallet', icon: Wallet },
   { href: '/driver/profile', label: 'Identity', icon: Settings },
 ];
