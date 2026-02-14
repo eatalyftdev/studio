@@ -3,224 +3,47 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /* =====================================================
-       🔧 HELPERS
-    ===================================================== */
+    function isSignedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function isAdmin() { return exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function uid() {
-      return request.auth.uid;
-    }
-
-    function isOwner(id) {
-      return isSignedIn() && uid() == id;
-    }
-
-    // Explicitly grant God Mode to the Super Admin UID
-    function isSuperAdmin() {
-      return request.auth.uid == 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
-    }
-
-    // Check if the user is listed in the /admins collection OR is the Super Admin
-    function isAdmin() {
-      return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
-    }
-    
-    function getUserData() {
-      let path = /databases/$(database)/documents/users/$(request.auth.uid);
-      return exists(path) ? get(path).data : {};
-    }
-
-    // Returns true if the user is the primary agency manager OR a sub-agent assigned to this agency
-    function isAgencyStaff(agencyId) {
-      let user = getUserData();
-      return isSignedIn() && (
-        uid() == agencyId || 
-        (user.keys().contains('managedAgencyId') && user.managedAgencyId == agencyId)
-      );
-    }
-
-    /* =====================================================
-       🌍 1. PUBLIC DISCOVERY & SYSTEM CONFIG
-    ===================================================== */
-    
-    // Core App Config (Essential for startup and checkout)
-    match /system/settings/maintenance/main { allow read: if true; }
-    match /system/settings/seo/config { allow read: if true; }
-    match /system/settings/loyalty/config { allow read: if true; }
-    match /system/settings/rides/config { allow read: if true; }
-    match /system/settings/parcels/config { allow read: if true; }
-    match /system/settings/tax/config { allow read: if true; }
-
-    // Discovery Registries (Public for discovery carousels and SEO)
-    match /testimonials/{id} { 
-      allow read: if true; 
-      allow create: if isSignedIn();
-    }
-    match /reviews/{id} {
-      allow read: if true;
-      allow create: if isSignedIn();
-    }
-    match /travel_deals/{id} { allow read: if true; }
-    match /partners/{id} { allow read: if true; }
-    match /faqs/{id} { allow read: if true; }
-    match /vendors/{id} { allow read: if true; }
-    match /menu/{id} { allow read: if true; }
-    match /trips/{id} { allow read: if true; }
-    match /handymen/{id} { allow read: if true; }
-    match /blog_posts/{id} { allow read: if true; }
-
-    match /promo_codes/{promoId} {
-      allow read: if true;
-      // Allow atomic increments for usedCount during checkout
-      allow update: if isSignedIn() && (
-        request.resource.data.usedCount == resource.data.usedCount + 1 ||
-        isAdmin()
-      );
-    }
-
-    /* =====================================================
-       👤 2. USER IDENTITY & MISSIONS
-    ===================================================== */
-
-    // Explicitly handle admins collection to prevent recursion in isAdmin()
-    match /admins/{adminId} {
-      allow get: if isSignedIn() && (request.auth.uid == adminId || isSuperAdmin());
-      allow list: if isAdmin();
-      allow write: if isAdmin();
-    }
-
-    match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
-      allow create: if isSignedIn() && request.auth.uid == userId;
-      // Protect sensitive role and agency assignment fields
-      allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'managedAgencyId']));
-      allow delete: if isOwner(userId) || isAdmin();
-      allow list: if isAdmin();
-      
-      match /transactions/{transactionId} {
-        // FINANCIAL LOCKDOWN: All writes must happen via Railway Admin SDK
-        allow read: if isOwner(userId) || isAdmin();
-        allow write: if isAdmin();
-      }
-    }
-    
-    match /support_tickets/{ticketId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
-      
-      match /replies/{replyId} {
-        // Inherit permissions from parent ticket owner or admin
-        allow read, create: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin());
-      }
-    }
-
+    // 1. Mobility Node Lockdown
     match /rides/{rideId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid);
+      allow read: if isSignedIn();
+      // Block all direct client writes. Only Railway Backend (Admin SDK) can mutate rides.
+      allow write: if false; 
     }
 
-    match /parcels/{parcelId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow get: if true;
-      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
+    match /driver_requests/{requestId} {
+      allow read: if isSignedIn();
+      allow write: if false;
     }
 
-    match /bus/{bookingId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || isAgencyStaff(resource.data.agencyId));
-    }
-
-    match /food_orders/{orderId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid);
-    }
-
-    match /handyman_jobs/{id} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.handymanId == request.auth.uid);
-    }
-
-    match /nanny_jobs/{id} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.nannyId == request.auth.uid);
-    }
-
-    match /chats/{chatId} {
-      allow read, write: if isSignedIn() && (uid() in resource.data.participants || isAdmin());
-      
-      match /messages/{messageId} {
-        allow read, write: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
-      }
-    }
-
-    /* =====================================================
-       💼 3. OPERATIONAL & PARTNER ROLES
-    ===================================================== */
-
-    match /agencies/{agencyId} {
-      allow read: if true;
-      allow create: if isOwner(agencyId) || isAdmin();
-      allow update: if isAgencyStaff(agencyId) || isAdmin();
-    }
-
-    match /trips/{tripId} {
-      allow read: if true;
-      allow create: if isSignedIn() && (isAgencyStaff(request.resource.data.agencyId) || isAdmin());
-      allow update: if isSignedIn() && (
-        isAgencyStaff(resource.data.agencyId) ||
-        isAdmin() ||
-        // Support atomic occupancy increments and seat manifest updates (arrayUnion)
-        request.resource.data.keys().hasOnly(resource.data.keys().concat(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
-      );
-    }
-    
-    match /drivers/{driverId} {
-      allow read: if true;
-      allow create, update: if isOwner(driverId) || isAdmin();
-    }
-    
-    match /agents/{agentId} {
-      allow read: if true;
-      allow create, update: if isOwner(agentId) || isAdmin();
-    }
-    
-    match /vendors/{vendorId} {
-       allow create, update: if (isSignedIn() && (request.resource.data.ownerId == uid() || vendorId == uid())) || isAdmin();
-       match /{subcollection}/{docId=**} {
-         allow read, write: if isOwner(vendorId) || isAdmin();
-       }
-    }
-
-    match /menu/{itemId} {
-      allow read: if true;
-      allow write: if isSignedIn() && (
-        (request.method == 'create' && request.resource.data.vendorId == uid()) ||
-        (resource.data.vendorId == uid()) ||
-        isAdmin()
-      );
-    }
-
-    /* =====================================================
-       💸 4. FINANCIAL CORE (Restricted)
-    ==================================================== */
-
+    // 2. Financial Core Lockdown
     match /wallets/{walletId} {
       allow read: if isSignedIn() && (uid() == walletId || isAdmin());
-      // FINANCIAL LOCKDOWN: All balance writes must happen via Railway Admin SDK
-      allow write: if isAdmin();
+      // Only Railway Backend can adjust balances.
+      allow write: if false; 
     }
 
-    /* =====================================================
-       🛡️ 5. ADMIN OVERRIDE (GOD MODE FALLBACK)
-    ===================================================== */
+    match /transactions/{transactionId} {
+      allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin());
+      allow write: if false;
+    }
+
+    // 3. User Identity (Standard access)
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow create: if isSignedIn() && uid() == userId;
+      allow update: if isSignedIn() && uid() == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']);
+    }
+
+    match /drivers/{driverId} {
+      allow read: if isSignedIn();
+      allow update: if isSignedIn() && uid() == driverId;
+    }
+
+    // 4. Admin Override
     match /{path=**} {
       allow read, write: if isAdmin();
     }
