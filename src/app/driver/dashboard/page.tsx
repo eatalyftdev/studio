@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -11,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Bell, Star, Car, CheckCircle, Clock, ChevronRight, Activity, X, ArrowRight, ShieldCheck, MapPin, Navigation } from 'lucide-react';
+import { Bell, Star, Car, CheckCircle, Clock, ChevronRight, Activity, X, ArrowRight, ShieldCheck, MapPin, Navigation, LayoutDashboard, Wallet, Settings } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
@@ -185,7 +184,7 @@ export default function DriverDashboardPage() {
             <Button asChild variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary transition-all">
                 <Link href="/notifications">
                     <Bell size={20} />
-                    {hasUnread && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background"></span>}
+                    {hasUnread && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>}
                 </Link>
             </Button>
         </header>
