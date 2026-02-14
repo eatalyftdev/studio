@@ -1,25 +1,26 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { signInWithEmailAndPassword, User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { useAuth, useFirestore } from '@/firebase';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { AuthForm } from '@/components/auth-form';
-import { Mail, Lock, ArrowRight } from 'lucide-react';
+import { Mail, Lock, ArrowRight, ShieldCheck, Activity } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import LoadingSpinner from '@/components/loading-spinner';
 
 const formSchema = z.object({
-  email: z.string().email({ message: 'Please enter a valid email.' }),
-  password: z.string().min(1, { message: 'Password is required.' }),
+  email: z.string().email({ message: 'Please enter a valid pilot email.' }),
+  password: z.string().min(1, { message: 'Access key is required.' }),
 });
 
 type UserFormValue = z.infer<typeof formSchema>;
@@ -31,11 +32,19 @@ export default function DriverLoginPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  
+  const { user: currentUser, isUserLoading } = useUser();
 
   const form = useForm<UserFormValue>({
     resolver: zodResolver(formSchema),
     defaultValues: { email: '', password: '' },
   });
+
+  useEffect(() => {
+    if (!isUserLoading && currentUser) {
+        // Redirection handled by AppInitializer or specific role check
+    }
+  }, [currentUser, isUserLoading]);
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
@@ -50,7 +59,7 @@ export default function DriverLoginPage() {
     toast({
         variant: 'destructive',
         title: 'Access Denied',
-        description: 'This account is not registered as a driver.',
+        description: 'Identity not found in the pilot registry.',
     });
     if (auth) {
         await auth.signOut();
@@ -60,7 +69,7 @@ export default function DriverLoginPage() {
   const onSubmit = async (data: UserFormValue) => {
     setLoading(true);
     if (!auth) {
-      toast({ variant: 'destructive', title: 'Auth Error', description: 'Auth not initialized.' });
+      toast({ variant: 'destructive', title: 'Auth Error', description: 'Terminal connection failed.' });
       setLoading(false);
       return;
     }
@@ -71,13 +80,15 @@ export default function DriverLoginPage() {
     } catch (error: any) {
       toast({
         variant: 'destructive',
-        title: 'Login Failed',
+        title: 'Authentication Failure',
         description: error.message,
       });
     } finally {
       setLoading(false);
     }
   };
+
+  if (isUserLoading) return <LoadingSpinner />;
 
   const loginFormFields = (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -86,14 +97,14 @@ export default function DriverLoginPage() {
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Pilot ID / Email</FormLabel>
+              <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Pilot Terminal ID</FormLabel>
               <FormControl>
                 <div className="relative group">
-                    <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="pilot@eatalyft.cm" {...field} />
+                    <Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="pilot@eatalyft.cm" {...field} />
                     <Mail className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                 </div>
               </FormControl>
-              <FormMessage />
+              <FormMessage className="text-[10px] font-bold uppercase" />
             </FormItem>
           )}
         />
@@ -103,25 +114,37 @@ export default function DriverLoginPage() {
           render={({ field }) => (
             <FormItem>
               <div className="flex justify-between items-center ml-1">
-                <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Access Key</FormLabel>
-                <Link href="/forgot-password" title="Recover Password" className="text-xs text-primary font-bold hover:underline">Forgot?</Link>
+                <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Access Key</FormLabel>
+                <Link href="/forgot-password" title="Recover Access" className="text-[10px] text-primary font-black uppercase tracking-widest hover:underline">Forgot?</Link>
               </div>
               <FormControl>
                  <div className="relative group">
-                    <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
+                    <Input className="h-14 lg:h-16 pl-12 pr-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
                     <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                     <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
                         <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
                     </button>
                 </div>
               </FormControl>
-              <FormMessage />
+              <FormMessage className="text-[10px] font-bold uppercase" />
             </FormItem>
           )}
         />
-        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
-             <span>{loading ? 'INITIATING...' : 'SECURE LOGIN'}</span>
-             <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
+
+        <div className="p-5 rounded-[1.5rem] bg-primary/5 border border-primary/10 flex items-start gap-4">
+            <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                <ShieldCheck size={18} />
+            </div>
+            <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest">
+                Secure pilot handshake initialized. Authorization required for mission manifest access.
+            </p>
+        </div>
+
+        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-base h-16 rounded-2xl shadow-2xl shadow-primary/30 active:scale-[0.98] transition-all flex items-center justify-center gap-3 group relative overflow-hidden" disabled={loading}>
+             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+             <Activity className={cn("size-5 relative z-10", loading && "animate-pulse")} />
+             <span className="relative z-10 tracking-[0.2em]">{loading ? 'AUTHORIZING...' : 'OPEN PILOT TERMINAL'}</span>
+             <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5 relative z-10"/>
         </Button>
     </form>
   )
@@ -135,9 +158,9 @@ export default function DriverLoginPage() {
       googleLoading={false}
       handleGoogleSignIn={() => {}}
       title="Pilot Access"
-      subtitle="Welcome back to the elite fleet network."
-      heroTitle="LYFT MOBILITY"
-      heroSubtitle="Precision In Motion"
+      subtitle="Synchronize with the national mobility grid."
+      heroTitle="PILOT COMMAND"
+      heroSubtitle="Horizon Fleet Intelligence"
       loginUrl="/driver/login"
       signupUrl="/signup/driver"
     />
