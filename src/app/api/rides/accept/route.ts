@@ -1,11 +1,15 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 
 /**
  * @fileOverview REST API: Ride Acceptance Protocol.
- * Hardened transaction to link pilot to mission manifest.
+ * Transactional pilot assignment using Admin SDK.
  */
+
+export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   const db = getDb();
@@ -29,13 +33,17 @@ export async function POST(request: NextRequest) {
 
         if (!rideSnap.exists) throw new Error("Mission node expired.");
         const ride = rideSnap.data()!;
-        if (ride.status !== 'searching' || ride.driverId) throw new Error("Mission already claimed.");
-
-        if (!driverSnap.exists || driverSnap.data()?.availability !== 'available') {
-            throw new Error("Pilot node busy or inactive.");
+        
+        if (ride.status !== 'searching' || ride.driverId) {
+            throw new Error("Mission already claimed by another pilot.");
         }
 
-        // Atomic Linkage
+        const driver = driverSnap.data();
+        if (!driver || driver.availability !== 'available') {
+            throw new Error("Pilot node is currently busy or offline.");
+        }
+
+        // Atomic Update: Link Pilot to Manifest
         tx.update(rideRef, {
             status: 'matched',
             driverId: driverId,
@@ -49,12 +57,23 @@ export async function POST(request: NextRequest) {
             updatedAt: Timestamp.now()
         });
 
+        // Close all other requests for this ride
+        const otherReqs = await db.collection('driver_requests')
+            .where('rideId', '==', rideId)
+            .where('status', '==', 'pending')
+            .get();
+            
+        otherReqs.forEach(doc => {
+            tx.update(doc.ref, { status: 'expired' });
+        });
+
         return { success: true };
     });
 
     return NextResponse.json(result);
 
   } catch (error: any) {
+    console.error("[Authority] Acceptance Failure:", error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

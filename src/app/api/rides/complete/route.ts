@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
@@ -5,8 +6,11 @@ import { calculateRideFare } from '@/lib/fare';
 
 /**
  * @fileOverview REST API: Ride Finalization & Financial Settlement.
- * Executes wallet deductions and earnings credits via Admin SDK.
+ * Privileged settlement node powered by Admin SDK.
  */
+
+export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   const db = getDb();
@@ -25,45 +29,75 @@ export async function POST(request: NextRequest) {
         const rideRef = db.collection('rides').doc(rideId);
         const rideSnap = await tx.get(rideRef);
 
-        if (!rideSnap.exists) throw new Error("Mission not found.");
+        if (!rideSnap.exists) throw new Error("Mission manifest not found.");
         const ride = rideSnap.data()!;
-        if (ride.driverId !== driverId) throw new Error("Manifest mismatch: Unauthorized pilot.");
+        
+        if (ride.driverId !== driverId) throw new Error("Authorization Violation: Manifest pilot mismatch.");
 
         // 1. Calculate Fare Intelligence
-        const fare = calculateRideFare({ distanceMeters, durationMinutes });
+        const fare = calculateRideFare({ 
+            distanceMeters: distanceMeters || 0, 
+            durationMinutes: durationMinutes || 0 
+        });
+        
         const commission = Math.round(fare * 0.2); // 20% Platform Fee
-        const driverEarnings = fare - commission;
+        const pilotEarnings = fare - commission;
 
-        // 2. Ledger Updates
+        // 2. Financial Settlement
         const userWalletRef = db.collection('wallets').doc(ride.userId);
-        const driverWalletRef = db.collection('wallets').doc(driverId);
-        const driverRef = db.collection('drivers').doc(driverId);
+        const pilotWalletRef = db.collection('wallets').doc(driverId);
+        const pilotRef = db.collection('drivers').doc(driverId);
 
         // Deduct from User (If Wallet)
         if (ride.paymentMethod === 'wallet') {
-            const walletSnap = await tx.get(userWalletRef);
-            if ((walletSnap.data()?.balance || 0) < fare) throw new Error("Insufficient user liquidity.");
-            tx.update(userWalletRef, { balance: FieldValue.increment(-fare), updatedAt: Timestamp.now() });
+            const userWalletSnap = await tx.get(userWalletRef);
+            const balance = userWalletSnap.data()?.balance || 0;
+            if (balance < fare) throw new Error("Insufficient user liquidity for settlement.");
+            
+            tx.update(userWalletRef, { 
+                balance: FieldValue.increment(-fare), 
+                updatedAt: Timestamp.now() 
+            });
+            tx.update(db.collection('users').doc(ride.userId), { 
+                'wallet.balance': FieldValue.increment(-fare) 
+            });
         }
 
         // Credit to Pilot
-        tx.set(driverWalletRef, { balance: FieldValue.increment(driverEarnings), updatedAt: Timestamp.now() }, { merge: true });
+        tx.set(pilotWalletRef, { 
+            balance: FieldValue.increment(pilotEarnings), 
+            updatedAt: Timestamp.now() 
+        }, { merge: true });
         
-        tx.update(driverRef, {
+        tx.update(pilotRef, {
             availability: 'available',
             currentJobId: null,
             totalTrips: FieldValue.increment(1),
             updatedAt: Timestamp.now()
         });
 
-        // 3. Finalize Mission Node
+        // 3. Record Ledger Entries
+        const txRef = db.collection('transactions').doc();
+        tx.set(txRef, {
+            id: txRef.id,
+            userId: ride.userId,
+            amount: fare,
+            type: 'debit',
+            status: 'completed',
+            serviceType: 'Mobility',
+            details: `Ride Settlement: ${ride.id.substring(0,6)}`,
+            transactionDate: Timestamp.now()
+        });
+
+        // 4. Finalize Manifest
         tx.update(rideRef, {
             status: 'completed',
             fare,
             commission,
-            driverEarnings,
+            pilotEarnings,
             completedAt: Timestamp.now(),
-            updatedAt: Timestamp.now()
+            updatedAt: Timestamp.now(),
+            paymentStatus: 'paid'
         });
 
         return { success: true, fare };
@@ -72,6 +106,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(result);
 
   } catch (error: any) {
+    console.error("[Authority] Settlement Failure:", error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
