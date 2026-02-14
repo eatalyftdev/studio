@@ -7,12 +7,13 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, onSnapshot, getDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Bell, CheckCircle, Clock, MessageSquare, Phone, X, Share, Star, Navigation, Zap, MapPin, ShieldCheck, Car } from 'lucide-react';
+import { ArrowLeft, Bell, CheckCircle, Clock, MessageSquare, Phone, X, Share, Star, Navigation, Zap, MapPin, ShieldCheck, Car, MessageCircle, ArrowRight } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
+import { updateMissionStatusAction } from '@/app/admin/admin-actions';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 
@@ -25,6 +26,7 @@ type Ride = {
     status: string;
     chatId: string;
     fare: number;
+    createdAt: any;
 };
 
 type Driver = {
@@ -53,6 +55,7 @@ export default function RideStatusPage() {
     const [driver, setDriver] = useState<Driver | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isCancelling, setIsCancelling] = useState(false);
+    const [hasTimedOut, setHasTimedOut] = useState(false);
 
     const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
     const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
@@ -70,6 +73,15 @@ export default function RideStatusPage() {
                 if (rideData.status === 'completed' || rideData.status === 'cancelled') {
                     router.push(`/ride/${rideId}/complete`);
                     return;
+                }
+
+                // Check for existing timeout based on creation time
+                if (rideData.status === 'searching' && rideData.createdAt) {
+                    const createdDate = rideData.createdAt.toDate ? rideData.createdAt.toDate() : new Date(rideData.createdAt.seconds * 1000);
+                    const elapsed = (Date.now() - createdDate.getTime()) / 1000;
+                    if (elapsed >= 120) {
+                        setHasTimedOut(true);
+                    }
                 }
 
                 if (rideData.driverId && (!driver || driver.id !== rideData.driverId)) {
@@ -90,6 +102,16 @@ export default function RideStatusPage() {
         return () => unsubscribe();
     }, [user, firestore, rideId, router]);
 
+    // Timer for searching timeout
+    useEffect(() => {
+        if (ride?.status === 'searching' && !hasTimedOut) {
+            const timer = setTimeout(() => {
+                setHasTimedOut(true);
+            }, 120000); // 2 minutes
+            return () => clearTimeout(timer);
+        }
+    }, [ride?.status, hasTimedOut]);
+
     const handleCancel = async () => {
         if (!ride) return;
         setIsCancelling(true);
@@ -106,11 +128,41 @@ export default function RideStatusPage() {
         }
     };
 
+    const handleForwardToWhatsApp = async () => {
+        if (!ride) return;
+        
+        try {
+            // 1. Mark the ride status as 'whatsapp' in the database
+            await updateMissionStatusAction('ride', ride.id, 'whatsapp');
+
+            // 2. Construct the WhatsApp manifest
+            const supportNumber = "237676998732";
+            const message = `Hello Eatalyft Support, I need manual pilot matching for my mission.
+            
+MISSION MANIFEST:
+Ride ID: #${ride.id.substring(0, 8).toUpperCase()}
+Pickup: ${ride.pickupAddress}
+Dropoff: ${ride.dropoffAddress}
+Verified Fare: ₣${ride.fare.toLocaleString()}
+
+Please synchronize a pilot to this node.`;
+
+            const waLink = `https://wa.me/${supportNumber}?text=${encodeURIComponent(message)}`;
+            
+            // 3. Dispatch to WhatsApp
+            window.open(waLink, '_blank');
+            toast({ title: "Protocol Forwarded", description: "Mission intelligence dispatched to support proxy." });
+            router.push('/dashboard');
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: "Forwarding Error", description: e.message });
+        }
+    };
+
     if (isUserLoading || isLoading) return <LoadingSpinner />;
     if (!ride) return null;
 
     // --- STATE 1: SEARCHING ---
-    if (!driver || ride.status === 'searching') {
+    if (!driver || ride.status === 'searching' || ride.status === 'whatsapp') {
         return (
             <div className="flex h-screen flex-col bg-background text-foreground font-display overflow-hidden animate-in fade-in duration-1000 transition-colors">
                 <header className="p-6 pt-12 flex justify-between items-center bg-gradient-to-b from-background via-background/80 to-transparent relative z-20">
@@ -119,7 +171,9 @@ export default function RideStatusPage() {
                     </Button>
                     <div className="flex flex-col items-center">
                         <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Horizon Cluster</span>
-                        <h1 className="text-sm font-black uppercase tracking-tighter">Searching for Pilot</h1>
+                        <h1 className="text-sm font-black uppercase tracking-tighter">
+                            {ride.status === 'whatsapp' ? 'Manual Coordination' : 'Searching for Pilot'}
+                        </h1>
                     </div>
                     <div className="size-10" />
                 </header>
@@ -130,24 +184,55 @@ export default function RideStatusPage() {
                         <div className="absolute inset-0 bg-radial-gradient(circle, transparent 0%, hsl(var(--background)) 80%)"></div>
                     </div>
 
-                    <div className="relative z-10 flex flex-col items-center gap-12">
-                        {/* Radar Animation */}
+                    <div className="relative z-10 flex flex-col items-center gap-12 w-full">
+                        {/* Radar or Support Pulse */}
                         <div className="relative size-48">
-                            <div className="absolute inset-0 rounded-full border-2 border-primary/20 animate-ping"></div>
-                            <div className="absolute inset-4 rounded-full border-2 border-primary/40 animate-ping [animation-delay:0.5s]"></div>
-                            <div className="absolute inset-8 rounded-full border-2 border-primary/60 animate-ping [animation-delay:1s]"></div>
+                            <div className={cn("absolute inset-0 rounded-full border-2 border-primary/20 animate-ping", ride.status === 'whatsapp' && "border-green-500/20")}></div>
+                            <div className={cn("absolute inset-4 rounded-full border-2 border-primary/40 animate-ping [animation-delay:0.5s]", ride.status === 'whatsapp' && "border-green-500/40")}></div>
                             <div className="absolute inset-0 flex items-center justify-center">
-                                <div className="size-20 rounded-[1.5rem] bg-primary flex items-center justify-center shadow-[0_0_40px_rgba(242,13,13,0.6)] border-4 border-background relative overflow-hidden">
-                                    <Car className="text-white size-10" />
+                                <div className={cn(
+                                    "size-20 rounded-[1.5rem] flex items-center justify-center shadow-2xl border-4 border-background relative overflow-hidden transition-colors duration-700",
+                                    ride.status === 'whatsapp' ? "bg-green-500 shadow-green-500/40" : "bg-primary shadow-primary/40"
+                                )}>
+                                    {ride.status === 'whatsapp' ? <MessageCircle className="text-white size-10" /> : <Car className="text-white size-10" />}
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>
                                 </div>
                             </div>
                         </div>
 
-                        <div className="text-center space-y-3">
-                            <h2 className="text-3xl font-black uppercase tracking-tighter">Syncing Protocol</h2>
-                            <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest max-w-[200px] leading-relaxed">Connecting your mission to the nearest available pilot...</p>
-                        </div>
+                        {hasTimedOut && ride.status === 'searching' ? (
+                            <div className="text-center space-y-6 w-full max-w-sm animate-in zoom-in-95 duration-700">
+                                <div className="space-y-2">
+                                    <h2 className="text-2xl font-black uppercase tracking-tighter">Grid Latency Detected</h2>
+                                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest leading-relaxed">
+                                        The cluster is taking longer than expected to sync a pilot. Forward to our manual dispatch node?
+                                    </p>
+                                </div>
+                                <Button 
+                                    onClick={handleForwardToWhatsApp}
+                                    className="w-full h-16 bg-green-600 hover:bg-green-700 text-white font-black rounded-2xl flex items-center justify-between px-8 shadow-xl shadow-green-600/20 active:scale-[0.98] transition-all group"
+                                >
+                                    <div className="flex flex-col items-start leading-none">
+                                        <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">Human Coordination</span>
+                                        <span className="text-sm uppercase tracking-[0.2em]">Forward to WhatsApp</span>
+                                    </div>
+                                    <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10">
+                                        <ArrowRight size={20} />
+                                    </div>
+                                </Button>
+                            </div>
+                        ) : (
+                            <div className="text-center space-y-3">
+                                <h2 className="text-3xl font-black uppercase tracking-tighter">
+                                    {ride.status === 'whatsapp' ? 'Support Proxy Active' : 'Syncing Protocol'}
+                                </h2>
+                                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest max-w-[200px] leading-relaxed">
+                                    {ride.status === 'whatsapp' 
+                                        ? 'Our administrative pilots are reviewing your manifest now.' 
+                                        : 'Connecting your mission to the nearest available pilot...'}
+                                </p>
+                            </div>
+                        )}
                     </div>
                 </main>
 
@@ -155,13 +240,13 @@ export default function RideStatusPage() {
                     <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-secondary/30 border border-border/50 shadow-inner">
                         <div className="flex items-center gap-4">
                             <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><Navigation size={20}/></div>
-                            <div className="flex flex-col">
-                                <span className="text-[10px] font-black text-muted-foreground uppercase">Destination Hub</span>
+                            <div className="flex flex-col min-w-0">
+                                <span className="text-[9px] font-black text-muted-foreground uppercase">Destination Hub</span>
                                 <p className="text-xs font-bold uppercase truncate max-w-[180px]">{ride.dropoffAddress}</p>
                             </div>
                         </div>
                         <div className="text-right">
-                            <span className="text-[10px] font-black text-muted-foreground uppercase">Reserved</span>
+                            <span className="text-[9px] font-black text-muted-foreground uppercase">Reserved</span>
                             <p className="text-lg font-black text-primary">₣{(ride.fare || 0).toLocaleString()}</p>
                         </div>
                     </div>
@@ -183,9 +268,7 @@ export default function RideStatusPage() {
                 <div className="flex flex-col items-center">
                     <Badge className="bg-primary text-white border-none font-black text-[9px] uppercase px-3 py-1 shadow-2xl animate-pulse">Pilot Synchronized</Badge>
                 </div>
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 pointer-events-auto shadow-xl">
-                    <Share size={18} />
-                </Button>
+                <div className="size-11" />
             </header>
 
             <div className="flex-1 relative">
