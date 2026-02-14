@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -7,10 +6,10 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, serverTimestamp, updateDoc, arrayUnion } from 'firebase/firestore';
+import { doc, serverTimestamp, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { signOut, updateProfile } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -21,7 +20,7 @@ import {
     Car, 
     Award, 
     ChevronRight, 
-    Activity,
+    Activity as ActivityIcon,
     LogOut,
     Loader2,
     Camera,
@@ -66,7 +65,7 @@ type DriverProfile = {
 };
 
 const StatNode = ({ label, value, color, icon: Icon }: { label: string, value: string, color?: string, icon?: any }) => (
-    <div className="flex flex-col items-center justify-center p-6 rounded-[2rem] bg-secondary/30 border border-border/50 shadow-inner group hover:border-primary/30 transition-all duration-500 overflow-hidden relative">
+    <div className="flex flex-col items-center justify-center p-4 rounded-[2rem] bg-secondary/30 border border-border/50 shadow-inner group hover:border-primary/30 transition-all duration-500 overflow-hidden relative">
         {Icon && <Icon size={16} className={cn("mb-3 opacity-40", color)} />}
         <p className={cn("text-2xl font-black tracking-tighter leading-none relative z-10", color || "text-foreground")}>{value}</p>
         <p className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground mt-2 opacity-60 relative z-10">{label}</p>
@@ -184,7 +183,7 @@ export default function DriverProfilePage() {
 
                                 <div className="grid grid-cols-3 w-full mt-12 gap-4">
                                     <StatNode label="Rating" value={driver.rating?.toFixed(1) || '5.0'} color="text-primary" icon={Star} />
-                                    <StatNode label="Missions" value={driver.totalTrips?.toString() || '0'} color="text-foreground" icon={Activity} />
+                                    <StatNode label="Missions" value={driver.totalTrips?.toString() || '0'} color="text-foreground" icon={ActivityIcon} />
                                     <StatNode label="Tier" value="ELITE" color="text-foreground" icon={Award} />
                                 </div>
 
@@ -225,9 +224,9 @@ export default function DriverProfilePage() {
                             
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <Label className="aspect-[4/3] rounded-[2.5rem] border-2 border-dashed border-border hover:border-primary/30 bg-secondary/30 flex flex-col items-center justify-center gap-4 transition-all duration-700 group cursor-pointer overflow-hidden relative">
-                                    <input type="file" className="sr-only" onChange={handleDocUpload} accept="image/*,application/pdf" disabled={isUploading} />
+                                    <input type="file" className="sr-only" onChange={handleDocUpload} accept="image/*,application/pdf" disabled={isFileLoading} />
                                     <div className="size-16 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 group-hover:rotate-6 transition-all duration-700">
-                                        {isUploading ? <Loader2 className="animate-spin" /> : <UploadCloud size={32} />}
+                                        {isFileLoading ? <Loader2 className="animate-spin" /> : <UploadCloud size={32} />}
                                     </div>
                                     <div className="text-center space-y-1 relative z-10">
                                         <span className="text-sm font-black uppercase tracking-tighter text-foreground block">Sync Document Node</span>
