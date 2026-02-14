@@ -22,7 +22,8 @@ import {
     Zap,
     ChevronRight,
     MessageCircle,
-    ArrowRight
+    ArrowRight,
+    Loader2
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -316,7 +317,7 @@ Please synchronize a pilot to this node.`;
                                     <AvatarImage src={driver.photoUrl || driverPortrait?.imageUrl} className="object-cover" />
                                     <AvatarFallback className="font-black text-xl bg-secondary text-primary">{driver.firstName[0]}</AvatarFallback>
                                 </Avatar>
-                                <div className="absolute -bottom-1 -right-1 size-6 bg-primary rounded-full border-4 border-card flex items-center justify-center shadow-lg">
+                                <div className="absolute -bottom-1 -right-1 size-6 bg-green-500 rounded-full border-4 border-card flex items-center justify-center shadow-lg">
                                     <ShieldCheck size={12} className="text-white" />
                                 </div>
                             </div>
@@ -351,7 +352,7 @@ Please synchronize a pilot to this node.`;
                                 <span className="text-[10px] font-black uppercase tracking-widest">Syncing Comms</span>
                             </Button>
                         )}
-                        <Button className="h-16 rounded-2xl bg-primary hover:bg-red-600 shadow-xl shadow-primary/20 flex flex-col gap-1 active:scale-95 group transition-all" asChild>
+                        <Button className="h-16 rounded-2xl bg-primary hover:bg-red-600 shadow-xl shadow-primary/30 flex flex-col gap-1 active:scale-95 group transition-all" asChild>
                             <a href={`tel:${driver.phoneNumber || ''}`}>
                                 <Phone className="size-5 text-white group-hover:scale-110 transition-transform" />
                                 <span className="text-[10px] font-black uppercase tracking-widest text-white">Direct Proxy</span>
