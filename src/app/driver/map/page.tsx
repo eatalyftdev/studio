@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState, useEffect, useRef } from 'react';
@@ -104,6 +103,7 @@ function DriverGridMapContent() {
     const [activeRequestNode, setActiveRequestNode] = useState<RideRequestNode | null>(null);
     const [rideManifest, setRideManifest] = useState<RideManifest | null>(null);
     const [zoom, setZoom] = useState(15);
+    const mapRef = useRef<google.maps.Map | null>(null);
 
     const driverRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'drivers', user.uid) : null, [firestore, user]);
     const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
