@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState, useEffect, useRef } from 'react';
@@ -14,18 +13,28 @@ import {
     Plus,
     Minus,
     LocateFixed,
-    TrafficCone,
-    Flame,
     Car,
     Clock,
     X,
+    ShieldCheck,
+    Navigation,
+    Activity,
+    ArrowRight,
+    Map as MapIcon,
+    Layers,
+    TrafficCone
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useUser, useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { doc, collection, query, where, limit, onSnapshot, getDoc } from 'firebase/firestore';
+import { doc, collection, query, where, limit, onSnapshot, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { useRouter } from 'next/navigation';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
+import { playNotificationSound } from '@/lib/sound';
+import { useDriverActions } from '@/hooks/useDriverActions';
 
 const mapContainerStyle = {
   width: '100%',
@@ -41,22 +50,11 @@ const darkMapStyle = [
     elementType: 'labels.text.fill',
     stylers: [{ color: '#d59563' }],
   },
-  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
-  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#263c3f' }] },
-  { featureType: 'poi.park', elementType: 'labels.text.fill', stylers: [{ color: '#6b9a76' }] },
   { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#38414e' }] },
   { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#212a37' }] },
   { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#9ca5b3' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#746855' }] },
-  { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#1f2835' }] },
-  { featureType: 'road.highway', elementType: 'labels.text.fill', stylers: [{ color: '#f3d19c' }] },
-  { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#2f3948' }] },
-  { featureType: 'transit.station', elementType: 'labels.text.fill', stylers: [{ color: '#d59563' }] },
   { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#17263c' }] },
-  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#515c6d' }] },
-  { featureType: 'water', elementType: 'labels.text.stroke', stylers: [{ color: '#17263c' }] },
 ];
-
 
 const mapOptions = {
   disableDefaultUI: true,
@@ -67,107 +65,122 @@ const mapOptions = {
 const libraries: ('places')[] = ['places'];
 const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 
-// Simplified types for this component
-type Driver = {
-    id: string;
-    firstName: string;
-    status: 'online' | 'offline';
-    photoURL?: string;
+type DriverProfile = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  isOnline: boolean;
+  availability: 'available' | 'busy' | 'offline';
+  photoUrl?: string;
 };
 
-type Wallet = {
+type WalletData = {
     balance: number;
 };
 
-type RideRequest = {
+type RideRequestNode = {
     id: string;
-    pickupLocation: string;
-    dropoffLocation: string;
-    fare: number;
-}
+    rideId: string;
+    status: 'pending' | 'accepted' | 'expired';
+};
 
-function DriverMapPageContent() {
+type RideManifest = {
+    id: string;
+    pickupAddress: string;
+    dropoffAddress: string;
+    fare: number;
+};
+
+function DriverGridMapContent() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
+    const { toast } = useToast();
     const { location: driverLocation } = useGeolocation();
-    const [directionsResponse, setDirectionsResponse] = useState<google.maps.DirectionsResult | null>(null);
+    const { acceptRide, isActionLoading } = useDriverActions();
 
-    const driverRef = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return doc(firestore, 'drivers', user.uid);
-    }, [firestore, user]);
+    const [activeRequestNode, setActiveRequestNode] = useState<RideRequestNode | null>(null);
+    const [rideManifest, setRideManifest] = useState<RideManifest | null>(null);
+    const [zoom, setZoom] = useState(15);
 
-    const walletRef = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return doc(firestore, 'wallets', user.uid);
-    }, [firestore, user]);
+    const driverRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'drivers', user.uid) : null, [firestore, user]);
+    const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
 
-    const [acceptedRide, setAcceptedRide] = useState<RideRequest | null>(null);
-    const [isRideRequestLoading, setIsRideRequestLoading] = useState(true);
+    const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverRef);
+    const { data: wallet, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
 
-    const { data: driver, isLoading: isDriverLoading } = useDoc<Driver>(driverRef);
-    const { data: wallet, isLoading: isWalletLoading } = useDoc<Wallet>(walletRef);
+    // Sync Driver Location to Grid
+    useEffect(() => {
+        if (driver?.isOnline && driverLocation && driverRef) {
+            updateDoc(driverRef, {
+                location: {
+                    latitude: driverLocation.latitude,
+                    longitude: driverLocation.longitude
+                },
+                lastSeen: serverTimestamp()
+            }).catch(console.error);
+        }
+    }, [driver?.isOnline, driverLocation, driverRef]);
 
-     useEffect(() => {
-        if (!firestore || !user) return;
+    // Mission Dispatch Listener
+    useEffect(() => {
+        if (!firestore || !user || !driver?.isOnline || driver?.availability !== 'available') {
+            setActiveRequestNode(null);
+            setRideManifest(null);
+            return;
+        }
 
-        setIsRideRequestLoading(true);
         const q = query(
-            collection(firestore, 'rides'),
+            collection(firestore, 'driver_requests'),
             where('driverId', '==', user.uid),
-            where('status', '==', 'accepted'),
+            where('status', '==', 'pending'),
+            orderBy('createdAt', 'desc'),
             limit(1)
         );
 
-        const unsubscribe = onSnapshot(q, (snapshot) => {
+        const unsubscribe = onSnapshot(q, async (snapshot) => {
             if (!snapshot.empty) {
-                const rideData = snapshot.docs[0].data() as RideRequest;
-                setAcceptedRide(rideData);
+                const reqData = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as RideRequestNode;
+                setActiveRequestNode(reqData);
+                
+                try {
+                    const rSnap = await getDoc(doc(firestore, 'rides', reqData.rideId));
+                    if (rSnap.exists()) {
+                        setRideManifest({ id: rSnap.id, ...rSnap.data() } as RideManifest);
+                        playNotificationSound();
+                    }
+                } catch (err) {
+                    console.error("Authority node failure", err);
+                }
             } else {
-                setAcceptedRide(null);
+                setActiveRequestNode(null);
+                setRideManifest(null);
             }
-            setIsRideRequestLoading(false);
         });
 
         return () => unsubscribe();
-    }, [firestore, user]);
+    }, [firestore, user, driver?.isOnline, driver?.availability]);
 
-
-    useEffect(() => {
-        if (acceptedRide && acceptedRide.pickupLocation && driverLocation && window.google) {
-            const directionsService = new window.google.maps.DirectionsService();
-            directionsService.route({
-                origin: { lat: driverLocation.latitude, lng: driverLocation.longitude },
-                destination: acceptedRide.pickupLocation,
-                travelMode: window.google.maps.TravelMode.DRIVING,
-            }, (result, status) => {
-                if (status === 'OK' && result) {
-                    setDirectionsResponse(result);
-                } else {
-                    console.error('Directions request failed due to ' + status);
-                }
-            });
-        } else {
-            setDirectionsResponse(null);
+    const handleAcceptMission = async () => {
+        if (!activeRequestNode) return;
+        const success = await acceptRide(activeRequestNode.rideId);
+        if (success) {
+            router.push(`/driver/ride/${activeRequestNode.rideId}`);
         }
-    }, [acceptedRide, driverLocation]);
-
-    const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
+    };
 
     const center = useMemo(() => driverLocation ? { lat: driverLocation.latitude, lng: driverLocation.longitude } : defaultCenter, [driverLocation]);
 
-    if (isUserLoading || isDriverLoading || isWalletLoading) {
-        return <LoadingSpinner />;
-    }
+    if (isUserLoading || isDriverLoading || isWalletLoading) return <LoadingSpinner />;
 
     return (
-        <div className="relative h-screen w-full flex flex-col justify-between overflow-hidden">
-            <div className="absolute inset-0 z-0 bg-[#121212]">
+        <div className="relative h-screen w-full flex flex-col justify-between overflow-hidden bg-[#121212] font-display">
+            {/* GOOGLE MAP LAYER */}
+            <div className="absolute inset-0 z-0">
                 <GoogleMap
                     mapContainerStyle={mapContainerStyle}
                     center={center}
-                    zoom={15}
+                    zoom={zoom}
                     options={mapOptions}
                 >
                     {driverLocation && (
@@ -180,100 +193,156 @@ function DriverMapPageContent() {
                             }}
                          />
                     )}
-                    {directionsResponse && (
-                        <DirectionsRenderer 
-                            directions={directionsResponse} 
-                            options={{
-                                suppressMarkers: true,
-                                polylineOptions: { strokeColor: '#f20d0d', strokeWeight: 5, strokeOpacity: 0.8 }
-                            }}
-                        />
-                    )}
                 </GoogleMap>
             </div>
             
+            {/* FLOATING HEADER INTERFACE */}
             <div className="relative z-30 flex flex-col w-full pt-12 px-4 pointer-events-none">
-                <div className="flex items-center justify-between p-2 rounded-full bg-[#231010]/90 backdrop-blur-md shadow-lg border border-[#683131]/30 pointer-events-auto mb-4">
-                    <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white" onClick={() => router.push('/driver/dashboard')}>
-                        <ArrowLeft />
-                    </Button>
-                    <div className="flex flex-col items-center">
-                       <h2 className="text-white text-lg font-bold tracking-[-0.015em]">ACTIVE RIDE</h2>
-                       <span className="text-xs text-white/60">Navigating to pickup...</span>
+                <div className="flex items-center justify-between pointer-events-auto mb-4">
+                    <div className="flex items-center gap-3 bg-background-dark/80 backdrop-blur-md p-1.5 pr-4 rounded-full border border-white/5 shadow-2xl">
+                        <Avatar className="size-10 border border-white/10 shadow-lg">
+                            <AvatarImage src={driver?.photoUrl} />
+                            <AvatarFallback className="bg-secondary text-primary font-black">{driver?.firstName[0]}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex flex-col">
+                            <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest opacity-60">Pilot</span>
+                            <span className="text-sm font-black uppercase tracking-tighter">{driver?.firstName} {driver?.lastName[0]}.</span>
+                        </div>
                     </div>
-                     <div className="w-10"></div>
+                    
+                    <div className="flex gap-2">
+                        <Button variant="ghost" size="icon" className="size-10 rounded-full bg-background-dark/80 backdrop-blur-md border border-white/5 shadow-lg active:scale-95 transition-all text-white">
+                            <Search size={20} />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="size-10 rounded-full bg-background-dark/80 backdrop-blur-md border border-white/5 shadow-lg active:scale-95 transition-all text-white" onClick={() => router.push('/driver/profile')}>
+                            <Settings size={20} />
+                        </Button>
+                    </div>
                 </div>
-                <div className="flex gap-2 overflow-x-auto no-scrollbar pointer-events-auto pb-2">
-                    <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-3 backdrop-blur-sm">
-                        <div className="size-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse"></div>
-                        <span className="text-emerald-500 text-xs font-bold uppercase tracking-wider">{driver?.status || 'Offline'}</span>
+
+                <div className="flex gap-2 overflow-x-auto no-scrollbar pointer-events-auto pb-2 animate-in slide-in-from-left-4 duration-700">
+                    <div className={cn(
+                        "flex h-9 shrink-0 items-center gap-x-2 rounded-full border px-3 backdrop-blur-md transition-colors",
+                        driver?.isOnline ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-500" : "bg-slate-500/10 border-slate-500/20 text-slate-400"
+                    )}>
+                        <div className={cn("size-2 rounded-full shadow-lg", driver?.isOnline ? "bg-emerald-500 animate-pulse" : "bg-slate-500")}></div>
+                        <span className="text-[10px] font-black uppercase tracking-widest">{driver?.isOnline ? 'Online' : 'Offline'}</span>
                     </div>
-                    <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-background-dark/90 border border-white/10 px-3 backdrop-blur-sm">
-                        <DollarSign className="h-4 w-4 text-primary"/>
-                        <span className="text-white text-sm font-bold">₣{wallet?.balance?.toFixed(2) || '0.00'}</span>
+                    
+                    <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-background-dark/90 border border-white/10 px-3 backdrop-blur-md">
+                        <DollarSign className="size-4 text-primary" />
+                        <span className="text-white text-sm font-black tracking-tighter">₣{wallet?.balance?.toLocaleString() || '0.00'}</span>
                     </div>
-                    <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-background-dark/90 border border-white/10 px-3 backdrop-blur-sm">
-                        <Satellite className="h-4 w-4 text-gray-400" />
-                        <span className="text-gray-300 text-xs font-medium">GPS Strong</span>
+                    
+                    <div className="flex h-9 shrink-0 items-center gap-x-2 rounded-full bg-background-dark/90 border border-white/10 px-3 backdrop-blur-md">
+                        <Satellite className={cn("size-4", driverLocation ? "text-primary" : "text-gray-500")} />
+                        <span className="text-gray-300 text-[10px] font-black uppercase tracking-widest">{driverLocation ? 'GPS Strong' : 'Syncing...'}</span>
                     </div>
                 </div>
             </div>
 
+            {/* MAP NAVIGATION CONTROLS */}
             <div className="absolute right-4 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-3 pointer-events-auto">
-                 <Button variant="secondary" size="icon" className="w-12 h-12 rounded-full bg-card-dark/80 backdrop-blur-md text-white shadow-lg flex items-center justify-center hover:bg-surface-dark/80 transition-colors border border-card-border/50">
-                    <LocateFixed />
+                <Button variant="secondary" size="icon" className="size-11 rounded-xl bg-background-dark/80 backdrop-blur-md border border-white/10 shadow-2xl text-white hover:bg-primary hover:text-white transition-all active:scale-90">
+                    <Layers size={20} />
+                </Button>
+                <div className="flex flex-col rounded-xl bg-background-dark/80 backdrop-blur-md border border-white/10 shadow-2xl overflow-hidden">
+                    <button onClick={() => setZoom(z => Math.min(z + 1, 20))} className="size-11 flex items-center justify-center text-white hover:bg-primary hover:text-white active:bg-primary transition border-b border-white/5">
+                        <Plus size={20} />
+                    </button>
+                    <button onClick={() => setZoom(z => Math.max(z - 1, 5))} className="size-11 flex items-center justify-center text-white hover:bg-primary hover:text-white active:bg-primary transition">
+                        <Minus size={20} />
+                    </button>
+                </div>
+                <Button variant="secondary" size="icon" className="size-11 rounded-xl bg-primary text-white shadow-neon active:scale-95 transition-all border-none">
+                    <Navigation size={20} />
                 </Button>
             </div>
+
+            {/* LEFT SIDE MAP FILTERS */}
+            <div className="absolute left-4 top-40 z-30 flex flex-col gap-3 pointer-events-auto items-start">
+                <button className="flex items-center gap-2 pl-2 pr-4 py-2 rounded-xl bg-background-dark/80 border border-white/5 shadow-2xl backdrop-blur-md group active:bg-primary/10 transition-all">
+                    <TrafficCone className="text-primary size-5" />
+                    <span className="text-[10px] font-black uppercase tracking-widest text-gray-300">Traffic</span>
+                </button>
+                <button className="flex items-center gap-2 pl-2 pr-4 py-2 rounded-xl bg-background-dark/80 border border-white/5 shadow-2xl backdrop-blur-md group active:bg-primary/10 transition-all">
+                    <Activity className="text-primary size-5" />
+                    <span className="text-[10px] font-black uppercase tracking-widest text-gray-300">Heatmap</span>
+                </button>
+            </div>
             
-            {acceptedRide ? (
-                <div className="relative z-40 bg-card-dark rounded-t-3xl shadow-[0_-8px_30px_rgba(0,0,0,0.6)] border-t border-card-border w-full">
-                    <div className="w-full flex justify-center pt-3 pb-1">
-                        <div className="h-1.5 w-12 rounded-full bg-card-border"></div>
+            {/* MISSION DISPATCH BOTTOM SHEET */}
+            {activeRequestNode && rideManifest ? (
+                <div className="relative z-40 bg-background-dark rounded-t-[3rem] shadow-[0_-15px_50px_rgba(0,0,0,0.8)] border-t border-white/10 w-full animate-in slide-in-from-bottom-full duration-700">
+                    <div className="w-full flex justify-center pt-4 pb-2">
+                        <div className="h-1.5 w-16 rounded-full bg-white/10 animate-pulse"></div>
                     </div>
-                    <div className="p-5 pt-2">
-                        <div className="flex items-start justify-between mb-4">
-                            <div className="flex items-center gap-3">
-                                <div className="size-12 rounded-full bg-primary/20 flex items-center justify-center text-primary border border-primary/30">
-                                    <Car className="h-6 w-6"/>
+                    
+                    <div className="p-8 pt-4">
+                        <div className="flex items-start justify-between mb-8">
+                            <div className="flex items-center gap-4">
+                                <div className="size-14 rounded-2xl bg-primary/20 flex items-center justify-center text-primary border border-primary/30 shadow-2xl">
+                                    <Car size={32} className="animate-bounce" />
                                 </div>
-                                <div>
-                                    <h3 className="text-lg font-bold text-white leading-tight">Pickup Client</h3>
-                                    <div className="flex items-center gap-1 text-text-muted">
-                                        <Clock className="h-4 w-4"/>
-                                        <span className="text-xs font-medium uppercase tracking-wide">2 min away</span>
+                                <div className="space-y-1">
+                                    <h3 className="text-2xl font-black uppercase tracking-tighter leading-none text-white">New Mission</h3>
+                                    <div className="flex items-center gap-2 text-primary">
+                                        <Clock size={14} className="animate-pulse" />
+                                        <span className="text-[10px] font-black uppercase tracking-[0.2em]">Matched Node</span>
                                     </div>
                                 </div>
                             </div>
                             <div className="text-right">
-                                <p className="text-2xl font-bold text-white">₣{acceptedRide.fare.toFixed(2)}</p>
-                                <p className="text-xs text-text-muted">Est. earning</p>
+                                <p className="text-4xl font-black text-white tracking-tighter leading-none">₣{rideManifest.fare.toLocaleString()}</p>
+                                <p className="text-[9px] font-black text-primary uppercase tracking-[0.3em] mt-2">Verified Yield</p>
                             </div>
                         </div>
-                        <div className="relative pl-2 mb-6 space-y-6">
-                            <div className="absolute left-[15px] top-3 bottom-4 w-0.5 bg-gradient-to-b from-primary via-card-border to-card-dark"></div>
-                            <div className="relative flex items-center gap-4">
-                                <div className="relative z-10 size-3 rounded-full bg-primary ring-4 ring-card-dark"></div>
-                                <div className="flex-1">
-                                    <p className="text-xs text-text-muted font-medium uppercase">Pick Up</p>
-                                    <p className="text-sm text-white font-medium">{acceptedRide.pickupLocation}</p>
+
+                        <div className="relative pl-4 mb-10 space-y-8">
+                            <div className="absolute left-[15px] top-3 bottom-4 w-px border-l-2 border-dashed border-white/20"></div>
+                            <div className="relative flex items-center gap-5">
+                                <div className="relative z-10 size-3 rounded-full bg-primary ring-4 ring-background-dark shadow-[0_0_10px_rgba(242,13,13,0.6)]"></div>
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-[9px] text-gray-500 font-black uppercase tracking-widest mb-1">Pick Up Hub</p>
+                                    <p className="text-sm text-white font-bold uppercase truncate pr-4">{rideManifest.pickupAddress}</p>
                                 </div>
                             </div>
-                            <div className="relative flex items-center gap-4">
-                                <div className="relative z-10 size-3 rounded-none rotate-45 bg-white ring-4 ring-card-dark"></div>
-                                <div className="flex-1">
-                                    <p className="text-xs text-text-muted font-medium uppercase">Drop Off</p>
-                                    <p className="text-sm text-white font-medium">{acceptedRide.dropoffLocation}</p>
+                            <div className="relative flex items-center gap-5">
+                                <div className="relative z-10 size-3 rounded-none rotate-45 bg-white ring-4 ring-background-dark"></div>
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-[9px] text-gray-500 font-black uppercase tracking-widest mb-1">Drop Off Node</p>
+                                    <p className="text-sm text-white font-bold uppercase truncate pr-4">{rideManifest.dropoffAddress}</p>
                                 </div>
                             </div>
                         </div>
-                        <Button className="w-full h-14 rounded-xl bg-primary text-white font-bold text-lg shadow-neon hover:bg-red-600 transition flex items-center justify-center gap-2 relative overflow-hidden group">
-                           Start Ride
-                        </Button>
+
+                        <div className="flex gap-4">
+                            <Button variant="ghost" onClick={() => setActiveRequestNode(null)} className="flex-1 h-16 rounded-[1.5rem] bg-white/5 hover:bg-destructive/10 text-gray-400 hover:text-destructive font-black uppercase tracking-widest text-[11px] border border-white/5 transition-all">
+                                <X size={18} className="mr-2" /> Decline
+                            </Button>
+                            <Button 
+                                onClick={handleAcceptMission} 
+                                disabled={isActionLoading} 
+                                className="flex-[2] h-16 rounded-[1.5rem] bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-2xl shadow-primary/40 group relative overflow-hidden active:scale-95"
+                            >
+                                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+                                <div className="flex items-center gap-3 relative z-10">
+                                    {isActionLoading ? <Loader2 className="animate-spin" /> : <ShieldCheck size={20} />}
+                                    <span>{isActionLoading ? 'LOCKING...' : 'AUTHORIZE MISSION'}</span>
+                                </div>
+                            </Button>
+                        </div>
                     </div>
                 </div>
             ) : (
-                <div className="relative z-40 bg-card-dark rounded-t-3xl p-6 text-center border-t border-card-border">
-                    <p className="text-white/60">Waiting for next ride...</p>
+                <div className="relative z-40 bg-background-dark/95 backdrop-blur-xl rounded-t-[3rem] p-8 text-center border-t border-white/5 shadow-2xl">
+                    <div className="flex flex-col items-center gap-3 opacity-40 grayscale group hover:opacity-100 hover:grayscale-0 transition-all duration-700">
+                        <Activity className="size-10 text-primary animate-pulse" />
+                        <div className="space-y-1">
+                            <p className="text-xs font-black uppercase tracking-[0.3em] text-white">Scanning Grid Corridors</p>
+                            <p className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">Protocol Version v2.0.4 • Secure Node AM-04</p>
+                        </div>
+                    </div>
                 </div>
             )}
         </div>
@@ -287,8 +356,8 @@ export default function DriverMapPage() {
         libraries,
     });
 
-    if (loadError) return <div className="text-center p-4">Error loading map</div>;
+    if (loadError) return <div className="flex h-screen items-center justify-center uppercase font-black text-primary p-8 text-center">Critical Map Hub Failure</div>;
     if (!isLoaded) return <LoadingSpinner />;
 
-    return <DriverMapPageContent />;
+    return <DriverGridMapContent />;
 }
