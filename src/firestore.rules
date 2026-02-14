@@ -20,12 +20,10 @@ service cloud.firestore {
       return isSignedIn() && uid() == id;
     }
 
-    // Explicitly grant God Mode to the Super Admin UID
     function isSuperAdmin() {
       return request.auth.uid == 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
     }
 
-    // Check if the user is listed in the /admins collection OR is the Super Admin
     function isAdmin() {
       return isSuperAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
@@ -35,7 +33,6 @@ service cloud.firestore {
       return exists(path) ? get(path).data : {};
     }
 
-    // Returns true if the user is the primary agency manager OR a sub-agent assigned to this agency
     function isAgencyStaff(agencyId) {
       let user = getUserData();
       return isSignedIn() && (
@@ -48,7 +45,6 @@ service cloud.firestore {
        🌍 1. PUBLIC DISCOVERY & SYSTEM CONFIG
     ===================================================== */
     
-    // Core App Config (Essential for startup and checkout)
     match /system/settings/maintenance/main { allow read: if true; }
     match /system/settings/seo/config { allow read: if true; }
     match /system/settings/loyalty/config { allow read: if true; }
@@ -56,7 +52,6 @@ service cloud.firestore {
     match /system/settings/parcels/config { allow read: if true; }
     match /system/settings/tax/config { allow read: if true; }
 
-    // Discovery Registries (Public for discovery carousels and SEO)
     match /testimonials/{id} { 
       allow read: if true; 
       allow create: if isSignedIn();
@@ -77,7 +72,6 @@ service cloud.firestore {
 
     match /promo_codes/{promoId} {
       allow read: if true;
-      // Allow atomic increments for usedCount during checkout
       allow update: if isSignedIn() && (
         request.resource.data.usedCount == resource.data.usedCount + 1 ||
         isAdmin()
@@ -88,7 +82,6 @@ service cloud.firestore {
        👤 2. USER IDENTITY & MISSIONS
     ===================================================== */
 
-    // Explicitly handle admins collection to prevent recursion in isAdmin()
     match /admins/{adminId} {
       allow get: if isSignedIn() && (request.auth.uid == adminId || isSuperAdmin());
       allow list: if isAdmin();
@@ -98,13 +91,11 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow create: if isSignedIn() && request.auth.uid == userId;
-      // Protect sensitive role and agency assignment fields
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'managedAgencyId']));
       allow delete: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
       
       match /transactions/{transactionId} {
-        // FINANCIAL LOCKDOWN: All writes must happen via Railway Admin SDK
         allow read: if isOwner(userId) || isAdmin();
         allow write: if isAdmin();
       }
@@ -122,15 +113,21 @@ service cloud.firestore {
       allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
       
       match /replies/{replyId} {
-        // Inherit permissions from parent ticket owner or admin
         allow read, create: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin());
       }
     }
 
     match /rides/{rideId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      // ENTERPRISE LOCKDOWN: Direct client writes forbidden.
+      // Mission creation and state changes handled by Railway Backend Authority.
       allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid);
+      allow write: if false; 
+    }
+
+    match /driver_requests/{requestId} {
+      // Only readable by assigned driver or admin
+      allow read: if isSignedIn() && (resource.data.driverId == request.auth.uid || isAdmin());
+      allow write: if false;
     }
 
     match /parcels/{parcelId} {
@@ -164,13 +161,11 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      // Permission Node: Allow chat access if user UID exists in the participants array manifest
       allow read: if isSignedIn() && (uid() in resource.data.participants || isAdmin());
       allow create: if isSignedIn() && (uid() in request.resource.data.participants);
       allow update: if isSignedIn() && (uid() in resource.data.participants || isAdmin());
       
       match /messages/{messageId} {
-        // Child Manifest: Inherit permissions from parent chat node
         allow read: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin());
         allow create: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
       }
@@ -192,7 +187,6 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         isAgencyStaff(resource.data.agencyId) ||
         isAdmin() ||
-        // Support atomic occupancy increments and seat manifest updates (arrayUnion)
         request.resource.data.keys().hasOnly(resource.data.keys().concat(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
       );
     }
@@ -240,7 +234,6 @@ service cloud.firestore {
     match /wallets/{walletId} {
       allow read: if isSignedIn() && (uid() == walletId || isAdmin());
       allow create: if isSignedIn() && uid() == walletId;
-      // FINANCIAL LOCKDOWN: All balance writes must happen via Railway Admin SDK
       allow write: if isAdmin();
     }
 
