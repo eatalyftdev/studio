@@ -162,7 +162,7 @@ export default function RideStatusPage() {
                         </div>
                         <div className="text-right">
                             <span className="text-[10px] font-black text-muted-foreground uppercase">Reserved</span>
-                            <p className="text-lg font-black text-primary">₣{ride.fare.toLocaleString()}</p>
+                            <p className="text-lg font-black text-primary">₣{(ride.fare || 0).toLocaleString()}</p>
                         </div>
                     </div>
                     <Button onClick={handleCancel} disabled={isCancelling} variant="outline" className="w-full h-14 rounded-2xl border-border bg-transparent text-muted-foreground font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white transition-all">

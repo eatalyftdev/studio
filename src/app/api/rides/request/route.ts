@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     const userId = decodedToken.uid;
 
     const payload = await request.json();
-    const { pickupAddress, dropoffAddress, pickupCoords, dropoffCoords, serviceClass, paymentMethod } = payload;
+    const { pickupAddress, dropoffAddress, pickupCoords, dropoffCoords, serviceClass, paymentMethod, fare } = payload;
 
     // 1. Matching Intelligence: Query online AND available pilots
     const driversSnap = await db.collection('drivers')
@@ -72,6 +72,7 @@ export async function POST(request: NextRequest) {
       dropoffCoords,
       serviceClass,
       paymentMethod,
+      fare: fare || 0,
       status: 'searching',
       driverId: null,
       paymentStatus: 'pending',
