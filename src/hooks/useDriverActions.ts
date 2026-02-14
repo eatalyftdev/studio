@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -6,18 +7,20 @@ import { useToast } from '@/hooks/use-toast';
 
 /**
  * @fileOverview Universal Pilot Lifecycle Hook.
- * Interfaces with the Railway REST API nodes for secure mission management.
+ * Interfaces with the Authority node (Railway or local) for secure mission management.
  */
-
 export function useDriverActions() {
     const { user } = useUser();
     const { toast } = useToast();
     const [isActionLoading, setIsActionLoading] = useState(false);
 
+    // Determine the Authority Node URL (External Railway or Internal NextJS Proxy)
+    const apiBase = process.env.NEXT_PUBLIC_RIDE_API || '/api/rides';
+
     const callApi = async (endpoint: string, body: any) => {
         if (!user) return null;
         const token = await user.getIdToken();
-        const response = await fetch(`/api/rides/${endpoint}`, {
+        const response = await fetch(`${apiBase}/${endpoint}`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

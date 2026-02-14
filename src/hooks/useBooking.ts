@@ -23,13 +23,16 @@ interface RideRequestData {
 
 /**
  * @fileOverview Universal Ride Booking Hook.
- * Synchronizes client mission requests with the Railway Authority REST node.
+ * Synchronizes client mission requests with the Authority node (Railway or local).
  */
 export function useBooking() {
   const { user } = useUser();
   const router = useRouter();
   const { toast } = useToast();
   const [isBooking, setIsBooking] = useState(false);
+
+  // Determine the Authority Node URL (External Railway or Internal NextJS Proxy)
+  const apiBase = process.env.NEXT_PUBLIC_RIDE_API || '/api/rides';
 
   const requestRide = async (rideData: RideRequestData) => {
     if (!user) {
@@ -39,11 +42,11 @@ export function useBooking() {
     setIsBooking(true);
     
     try {
-        // 1. Retrieve the privileged Firebase ID token
+        // 1. Retrieve the privileged Firebase ID token for the Authority Handshake
         const token = await user.getIdToken();
 
-        // 2. Dispatch mission manifest to the Railway Authority
-        const response = await fetch('/api/rides/request', {
+        // 2. Dispatch mission manifest to the Matching Authority
+        const response = await fetch(`${apiBase}/request`, {
             method: 'POST',
             headers: { 
                 'Content-Type': 'application/json',
