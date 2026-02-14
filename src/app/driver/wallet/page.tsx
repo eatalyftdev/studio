@@ -3,13 +3,18 @@
 /**
  * @fileOverview Redefined Lyft Pilot Earnings Ledger.
  * High-fidelity financial node synchronized with EataPay Core and Mission Manifests.
+ * 
+ * - Real-time Wallet & Points Sync.
+ * - Mission Analytics visualization (SVG Pulse).
+ * - Multi-device responsive architecture.
+ * - Payout Protocol Integration.
  */
 
 import React, { useMemo } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
-import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
+import { doc, collection, query, orderBy, limit, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { 
     ArrowLeft, 
@@ -30,9 +35,8 @@ import {
     Receipt,
     Star
 } from 'lucide-react';
-import { format, isToday } from 'date-fns';
+import { format, subDays, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
-import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 
 type DriverWallet = {
@@ -47,6 +51,12 @@ type Transaction = {
     details: string;
     transactionDate: any;
     serviceType?: string;
+};
+
+type Ride = {
+    id: string;
+    status: string;
+    createdAt: any;
 };
 
 const TransactionRow = ({ tx }: { tx: Transaction }) => {
@@ -86,11 +96,39 @@ export default function DriverWalletPage() {
 
   const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
   const transactionsQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'users', user.uid, 'transactions'), orderBy('transactionDate', 'desc'), limit(15)) : null, [firestore, user]);
+  
+  // Real-time mission manifest query
+  const ridesQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'rides'), where('driverId', '==', user.uid)) : null, [firestore, user]);
 
   const { data: wallet, isLoading: isWalletLoading } = useDoc<DriverWallet>(walletRef);
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
+  const { data: rides, isLoading: areRidesLoading } = useCollection<Ride>(ridesQuery);
 
-  if (isUserLoading || isWalletLoading || areTransactionsLoading) return <LoadingSpinner />;
+  // Stats Logic: Calculate real performance metrics from the mission ledger
+  const { missionsCycle, weeklyAccuracy } = useMemo(() => {
+      const validRides = rides?.filter(r => r.id !== '_init') || [];
+      const completedRides = validRides.filter(r => r.status === 'completed');
+      
+      const sevenDaysAgo = subDays(startOfDay(new Date()), 7);
+      const recentRides = validRides.filter(r => {
+          const date = r.createdAt?.toDate ? r.createdAt.toDate() : new Date(r.createdAt?.seconds * 1000);
+          return date >= sevenDaysAgo;
+      });
+
+      const recentCompleted = recentRides.filter(r => r.status === 'completed');
+      const recentAssigned = recentRides.filter(r => r.status !== 'cancelled'); // Exclude cancelled missions
+
+      const accuracy = recentAssigned.length > 0 
+        ? Math.round((recentCompleted.length / recentAssigned.length) * 100) 
+        : 100;
+
+      return {
+          missionsCycle: completedRides.length,
+          weeklyAccuracy: accuracy
+      };
+  }, [rides]);
+
+  if (isUserLoading || isWalletLoading || areTransactionsLoading || areRidesLoading) return <LoadingSpinner />;
   if (!user) return null;
 
   return (
@@ -170,7 +208,7 @@ export default function DriverWalletPage() {
                             </div>
                             <div className="mt-6">
                                 <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">Missions Cycle</p>
-                                <p className="text-4xl font-black tracking-tighter text-foreground">14</p>
+                                <p className="text-4xl font-black tracking-tighter text-foreground">{missionsCycle}</p>
                             </div>
                         </div>
                         <div className="p-8 rounded-[3rem] bg-card border border-border/50 shadow-sm flex flex-col justify-between group hover:border-primary/30 transition-all active:scale-[0.98]">
@@ -178,11 +216,14 @@ export default function DriverWalletPage() {
                                 <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-border/10">
                                     <TrendingUp size={24} />
                                 </div>
-                                <span className="text-green-500 text-[10px] font-black uppercase tracking-widest">+12%</span>
+                                <span className={cn(
+                                    "text-[10px] font-black uppercase tracking-widest",
+                                    weeklyAccuracy >= 90 ? "text-green-500" : "text-orange-500"
+                                )}>{weeklyAccuracy >= 90 ? 'High' : 'Normal'}</span>
                             </div>
                             <div className="mt-6">
                                 <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">Weekly Accuracy</p>
-                                <p className="text-4xl font-black tracking-tighter text-foreground">98.2%</p>
+                                <p className="text-4xl font-black tracking-tighter text-foreground">{weeklyAccuracy}%</p>
                             </div>
                         </div>
                     </div>
