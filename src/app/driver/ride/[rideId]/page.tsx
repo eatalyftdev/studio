@@ -1,4 +1,10 @@
+
 'use client';
+
+/**
+ * @fileOverview Lyft Pilot Active Mission Terminal.
+ * Synchronized with the Horizon Authority nodes for real-time lifecycle tracking.
+ */
 
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
@@ -6,12 +12,30 @@ import { useUser, useFirestore } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, MessageSquare, Phone, CheckCircle, Navigation, ShieldCheck, MapPin, Clock, Share, X } from 'lucide-react';
+import { 
+    ArrowLeft, 
+    MessageSquare, 
+    Phone, 
+    CheckCircle2, 
+    Navigation, 
+    ShieldCheck, 
+    MapPin, 
+    Clock, 
+    Share, 
+    X,
+    Star,
+    Activity,
+    Zap,
+    ChevronRight,
+    Map as MapIcon
+} from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useDriverActions } from '@/hooks/useDriverActions';
+import { cn } from '@/lib/utils';
+import Image from 'next/image';
 
 type Ride = {
     id: string;
@@ -30,6 +54,7 @@ type Customer = {
     firstName: string;
     lastName: string;
     photoURL?: string;
+    rating?: number;
 };
 
 export default function DriverRidePage() {
@@ -56,6 +81,11 @@ export default function DriverRidePage() {
                 const data = { id: snap.id, ...snap.data() } as Ride;
                 setRide(data);
 
+                if (data.status === 'completed' || data.status === 'cancelled') {
+                    router.replace(`/driver/ride/${rideId}/complete`);
+                    return;
+                }
+
                 if (data.userId && (!customer || customer.id !== data.userId)) {
                     const uSnap = await getDoc(doc(firestore, 'users', data.userId));
                     if (uSnap.exists()) setCustomer({ id: uSnap.id, ...uSnap.data() } as Customer);
@@ -67,18 +97,18 @@ export default function DriverRidePage() {
         });
 
         return () => unsubscribe();
-    }, [firestore, rideId, router]);
+    }, [firestore, rideId, router, customer]);
 
     const handleStartMission = async () => {
         if (!ride) return;
         const success = await beginRide(ride.id);
-        if (success) toast({ title: "Mission In Progress" });
+        if (success) toast({ title: "Mission In Progress", description: "Route manifest updated to In-Transit." });
     };
 
     const handleCompleteMission = async () => {
         if (!ride) return;
-        // In a real scenario, we'd get actual distance/time from GPS tracking
-        const success = await finishRide(ride.id, 5000, 15);
+        // Mock distance/time for the settlement protocol
+        const success = await finishRide(ride.id, 5200, 18);
         if (success) {
             router.push(`/driver/ride/${ride.id}/complete`);
         }
@@ -87,87 +117,125 @@ export default function DriverRidePage() {
     if (isLoading) return <LoadingSpinner />;
     if (!ride) return null;
 
-    const isMatched = ride.status === 'matched';
+    const isMatched = ride.status === 'matched' || ride.status === 'driver_arriving';
     const isInProgress = ride.status === 'in_progress';
 
     return (
-        <div className="bg-background-dark font-display antialiased min-h-screen flex flex-col overflow-hidden relative group/design-root text-white">
-            <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-6 flex items-center justify-between pointer-events-none">
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-white/10 backdrop-blur-md border border-white/5 text-white pointer-events-auto shadow-xl" onClick={() => router.back()}>
-                    <ArrowLeft />
+        <div className="bg-background text-foreground font-display antialiased min-h-screen flex flex-col overflow-hidden relative group/design-root transition-all duration-700">
+            
+            {/* Floating Mission Header */}
+            <header className="absolute top-0 left-0 right-0 z-50 p-6 pt-12 flex items-center justify-between pointer-events-none">
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-xl active:scale-90 transition-all" onClick={() => router.back()}>
+                    <ArrowLeft size={20} />
                 </Button>
-                <div className="flex flex-col items-center pointer-events-auto bg-white/10 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-white/5 shadow-xl">
-                    <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Live Mission</span>
-                    <h2 className="text-xs font-black uppercase tracking-widest mt-0.5">{isInProgress ? 'In Progress' : 'Pilot Dispatched'}</h2>
+                <div className="flex flex-col items-center pointer-events-auto bg-card/40 backdrop-blur-md px-5 py-2 rounded-2xl border border-border/50 shadow-xl">
+                    <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Operational Node</span>
+                    <h2 className="text-xs font-black uppercase tracking-widest mt-0.5">
+                        {isInProgress ? 'Mission In-Transit' : 'Heading to Pickup'}
+                    </h2>
                 </div>
                 <div className="size-11" />
             </header>
 
-            <div className="relative w-full h-[50vh] shrink-0">
-                {mapBgImage && <div className="w-full h-full bg-center bg-cover opacity-40" style={{backgroundImage: `url('${mapBgImage.imageUrl}')`}}></div>}
-                <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-background-dark"></div>
-                <div className="absolute bottom-1/2 left-1/2 -translate-x-1/2 flex flex-col items-center">
-                    <div className="bg-primary text-white px-4 py-1.5 rounded-full text-[10px] font-black uppercase shadow-2xl mb-4 border border-white/20">
-                        {isInProgress ? 'Heading to Dropoff' : 'Picking up User'}
+            {/* Dynamic Map/Visual Node */}
+            <div className="relative w-full h-[45vh] shrink-0 overflow-hidden">
+                {mapBgImage && <Image src={mapBgImage.imageUrl} alt="" fill className="object-cover opacity-40 grayscale-[0.5] transition-all duration-[3000ms] group-hover/design-root:scale-110" />}
+                <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background"></div>
+                
+                <div className="absolute bottom-1/2 left-1/2 -translate-x-1/2 flex flex-col items-center gap-4">
+                    <div className="bg-primary text-white px-4 py-1.5 rounded-full text-[10px] font-black uppercase shadow-2xl border border-white/20 animate-bounce">
+                        {isInProgress ? 'Dropping off' : '4 mins to site'}
                     </div>
-                    <Avatar className="size-20 border-4 border-white shadow-2xl">
-                        <AvatarImage src={customer?.photoURL} />
-                        <AvatarFallback className="bg-secondary text-primary font-black text-2xl">{customer?.firstName[0]}</AvatarFallback>
-                    </Avatar>
+                    <div className="relative">
+                        <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl animate-pulse"></div>
+                        <Avatar className="size-24 border-4 border-background shadow-2xl relative z-10 rounded-[2.2rem]">
+                            <AvatarImage src={customer?.photoURL} className="object-cover" />
+                            <AvatarFallback className="bg-secondary text-primary font-black text-2xl uppercase">{customer?.firstName[0]}</AvatarFallback>
+                        </Avatar>
+                    </div>
                 </div>
             </div>
 
-            <div className="flex-1 bg-[#231010] relative z-10 -mt-10 rounded-t-[3rem] border-t border-[#683131] shadow-2xl flex flex-col">
-                <div className="w-12 h-1.5 bg-[#683131] rounded-full mx-auto mt-4 mb-2"></div>
-                <div className="px-8 pt-4 pb-10 flex flex-col h-full space-y-8">
+            {/* Manifest Control Sheet */}
+            <div className="flex-1 bg-card relative z-30 -mt-10 rounded-t-[3rem] border-t border-border/50 shadow-2xl flex flex-col transition-all duration-700">
+                <div className="w-12 h-1.5 bg-muted rounded-full mx-auto mt-4 mb-2"></div>
+                <div className="px-8 pt-4 pb-10 flex flex-col h-full space-y-8 overflow-y-auto no-scrollbar">
+                    
                     <div className="text-center space-y-1">
-                        <h1 className="text-white tracking-tighter text-3xl font-black uppercase leading-tight">
-                            {customer?.firstName} {customer?.lastName[0]}.
+                        <h1 className="text-foreground tracking-tighter text-3xl font-black uppercase leading-tight">
+                            {customer?.firstName} {customer?.lastName?.[0]}.
                         </h1>
-                        <p className="text-[#cb9090] text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2">
-                            <Star className="size-3 text-primary fill-current" /> 4.9 Passenger Score
-                        </p>
+                        <div className="flex items-center justify-center gap-3">
+                            <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black border border-amber-500/20">
+                                <Star size={10} className="fill-current" />
+                                {customer?.rating || '4.9'}
+                            </div>
+                            <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Verified Client</span>
+                        </div>
                     </div>
 
-                    <div className="p-6 rounded-[2rem] bg-white/5 border border-white/5 space-y-6">
-                        <div className="flex items-center gap-4">
-                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><MapPin size={20}/></div>
+                    <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 space-y-8 shadow-inner group">
+                        <div className="flex items-start gap-5">
+                            <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
+                                <MapPin size={24}/>
+                            </div>
                             <div className="flex-1 min-w-0">
-                                <p className="text-[10px] font-black text-white/40 uppercase tracking-widest">Target Site</p>
-                                <p className="text-sm font-bold truncate">{isInProgress ? ride.dropoffAddress : ride.pickupAddress}</p>
+                                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1 opacity-60">Target Hub</p>
+                                <p className="text-base font-bold uppercase truncate text-foreground leading-tight">
+                                    {isInProgress ? ride.dropoffAddress : ride.pickupAddress}
+                                </p>
                             </div>
                         </div>
-                        <div className="h-px bg-white/5"></div>
-                        <div className="flex justify-between items-center">
+                        <div className="h-px bg-border/50"></div>
+                        <div className="flex justify-between items-center px-1">
                             <div className="flex items-center gap-3">
-                                <Clock className="text-primary size-5" />
-                                <span className="text-sm font-black uppercase">4 Mins</span>
+                                <div className="flex items-center gap-2 text-primary">
+                                    <Clock size={16} />
+                                    <span className="text-xl font-black tracking-tighter text-foreground">4 <span className="text-[10px] opacity-40 uppercase">mins</span></span>
+                                </div>
                             </div>
                             <div className="flex items-center gap-3">
-                                <Navigation className="text-primary size-5" />
-                                <span className="text-sm font-black uppercase">2.4 KM</span>
+                                <div className="flex items-center gap-2 text-primary">
+                                    <Activity size={16} />
+                                    <span className="text-xl font-black tracking-tighter text-foreground">2.4 <span className="text-[10px] opacity-40 uppercase">km</span></span>
+                                </div>
                             </div>
                         </div>
                     </div>
                     
                     <div className="mt-auto grid grid-cols-2 gap-4">
-                        <Button asChild variant="outline" className="h-16 rounded-[1.5rem] border-white/10 bg-white/5 hover:bg-white/10 text-white font-black uppercase tracking-widest text-[10px]">
-                           <Link href={`/chat/${ride.chatId}`} className="flex items-center gap-2">
-                             <MessageSquare className="size-5" /> Chat
+                        <Button asChild variant="outline" className="h-16 rounded-[1.5rem] border-border bg-background hover:bg-secondary flex flex-col gap-1 active:scale-95 group transition-all">
+                           <Link href={`/chat/${ride.chatId}`} className="flex flex-col items-center gap-1">
+                             <MessageSquare className="size-5 text-primary group-hover:scale-110 transition-transform" />
+                             <span className="text-[10px] font-black uppercase tracking-widest">Communication</span>
                            </Link>
                         </Button>
                         
                         {isMatched && (
-                            <Button onClick={handleStartMission} disabled={isActionLoading} className="h-16 rounded-[1.5rem] bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/30">
-                                {isActionLoading ? 'Syncing...' : 'Start Mission'}
+                            <Button onClick={handleStartMission} disabled={isActionLoading} className="h-16 rounded-[1.5rem] bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[11px] shadow-2xl shadow-primary/30 group relative overflow-hidden">
+                                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+                                <span className="relative z-10">{isActionLoading ? 'SYNCING...' : 'START MISSION'}</span>
+                                <ArrowRight size={18} className="ml-2 group-hover:translate-x-1 transition-transform relative z-10" />
                             </Button>
                         )}
 
                         {isInProgress && (
-                            <Button onClick={handleCompleteMission} disabled={isActionLoading} className="h-16 rounded-[1.5rem] bg-green-600 hover:bg-green-700 text-white font-black uppercase tracking-widest text-[10px] shadow-xl shadow-green-600/30">
-                                {isActionLoading ? 'Finalizing...' : 'Complete Mission'}
+                            <Button onClick={handleCompleteMission} disabled={isActionLoading} className="h-16 rounded-[1.5rem] bg-emerald-600 hover:bg-emerald-700 text-white font-black uppercase tracking-widest text-[11px] shadow-2xl shadow-emerald-600/30 group relative overflow-hidden">
+                                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+                                <span className="relative z-10">{isActionLoading ? 'FINALIZING...' : 'FINISH MISSION'}</span>
+                                <CheckCircle2 size={18} className="ml-2 transition-transform relative z-10" />
                             </Button>
                         )}
+                    </div>
+
+                    <div className="pt-4 flex items-center justify-center gap-6 opacity-40">
+                        <button className="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest hover:text-primary transition-colors">
+                            <Share size={12} /> Broadcast Status
+                        </button>
+                        <div className="size-1 rounded-full bg-border"></div>
+                        <button className="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest hover:text-destructive transition-colors">
+                            <X size={12} /> Emergency Hub
+                        </button>
                     </div>
                 </div>
             </div>

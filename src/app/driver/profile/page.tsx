@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -6,44 +7,41 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection, useAuth } from '@/firebase';
-import { doc, serverTimestamp, updateDoc, collection, query, where, limit, orderBy, arrayUnion } from 'firebase/firestore';
-import { signOut } from 'firebase/auth';
+import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
+import { doc, serverTimestamp, updateDoc, arrayUnion } from 'firebase/firestore';
+import { signOut, updateProfile } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
     ArrowLeft, 
-    Settings, 
     Star, 
     ShieldCheck, 
     Car, 
     Award, 
-    CheckCircle2, 
     ChevronRight, 
     Activity,
     LogOut,
-    Briefcase,
-    Shield,
     Loader2,
     Camera,
     UploadCloud,
     FileText,
     Key,
     Phone,
-    Mail
+    Mail,
+    Shield,
+    X
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useS3Upload } from '@/hooks/use-s3-upload';
-import { VerifiedBadge } from '@/components/ui/verified-badge';
+import Image from 'next/image';
 
 type DriverProfile = {
     id: string;
@@ -83,8 +81,6 @@ export default function DriverProfilePage() {
     const { toast } = useToast();
     const { uploadFile, isUploading } = useS3Upload();
 
-    const [isSaving, setIsSaving] = useState(false);
-
     const driverRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return doc(firestore, 'drivers', user.uid);
@@ -102,9 +98,9 @@ export default function DriverProfilePage() {
                 photoUrl: result.publicUrl,
                 updatedAt: serverTimestamp()
             });
-            // Also sync to central user identity
             const userRef = doc(firestore!, 'users', user!.uid);
             await updateDoc(userRef, { photoURL: result.publicUrl });
+            await updateProfile(user!, { photoURL: result.publicUrl });
             
             toast({ title: "Pilot Identity Synced", description: "Your professional visual node has been updated." });
         }
@@ -143,7 +139,7 @@ export default function DriverProfilePage() {
                     </Button>
                     <div className="flex flex-col">
                         <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Fleet Registry</span>
-                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Pilot Profile</h1>
+                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Identity Manager</h1>
                     </div>
                 </div>
                 <Badge variant="outline" className="h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
@@ -252,12 +248,12 @@ export default function DriverProfilePage() {
                                     </div>
                                 ))}
 
-                                {(!driver.documents || driver.documents.length === 0) && [1].map(i => (
-                                    <div key={i} className="aspect-[4/3] rounded-[2.5rem] bg-secondary/30 border border-border/50 flex flex-col items-center justify-center gap-4 opacity-20 grayscale">
+                                {(!driver.documents || driver.documents.length === 0) && (
+                                    <div className="aspect-[4/3] rounded-[2.5rem] bg-secondary/30 border border-dashed border-border/50 flex flex-col items-center justify-center gap-4 opacity-20 grayscale">
                                         <div className="size-16 rounded-2xl bg-secondary flex items-center justify-center"><FileText size={32}/></div>
                                         <span className="text-[10px] font-black uppercase tracking-[0.3em]">Awaiting Manifest</span>
                                     </div>
-                                ))}
+                                )}
                             </div>
                         </section>
 

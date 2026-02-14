@@ -1,20 +1,42 @@
 
 'use client';
 
+/**
+ * @fileOverview Redefined Lyft Pilot Earnings Terminal.
+ * High-fidelity financial node synchronized with EataPay Core and Mission Manifests.
+ */
+
 import React, { useMemo } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { Settings, Wallet, Calendar, Banknote, Bolt, Percent, Car, User, Home } from 'lucide-react';
-import { format } from 'date-fns';
+import { 
+    ArrowLeft, 
+    Wallet, 
+    TrendingUp, 
+    Calendar, 
+    Banknote, 
+    Bolt, 
+    Car, 
+    ChevronRight,
+    Bell,
+    CheckCircle2,
+    Clock,
+    Activity,
+    ShieldCheck,
+    ArrowUpRight,
+    ArrowRight
+} from 'lucide-react';
+import { format, isToday } from 'date-fns';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { Badge } from '@/components/ui/badge';
 
 type DriverWallet = {
     balance: number;
-    lastPayout?: { toDate: () => Date };
+    points: number;
 };
 
 type Transaction = {
@@ -22,181 +44,191 @@ type Transaction = {
     amount: number;
     type: 'credit' | 'debit' | 'bonus' | 'fee' | 'payout';
     details: string;
-    createdAt: { toDate: () => Date };
+    transactionDate: any;
+    serviceType?: string;
 };
 
 const TransactionRow = ({ tx }: { tx: Transaction }) => {
-    const getIcon = () => {
-        switch(tx.type) {
-            case 'credit': return <Car className="text-gray-300"/>;
-            case 'bonus': return <Bolt className="text-yellow-400"/>;
-            case 'fee': return <Percent className="text-red-400"/>;
-            case 'payout': return <Banknote className="text-gray-300"/>;
-            default: return <Wallet className="text-gray-300"/>;
-        }
-    };
     const isCredit = tx.type === 'credit' || tx.type === 'bonus';
-    const amountColor = isCredit ? 'text-green-400' : 'text-red-400 opacity-80';
+    const dateVal = tx.transactionDate?.toDate ? tx.transactionDate.toDate() : new Date(tx.transactionDate);
 
     return (
-         <div className="flex items-center justify-between p-3 bg-surface-dark rounded-xl border border-white/5 active:scale-[0.99] transition-transform">
-            <div className="flex items-center gap-4">
-                <div className={`w-12 h-12 rounded-full bg-white/5 flex items-center justify-center`}>
-                    {getIcon()}
+        <div className="flex items-center justify-between p-6 rounded-[2rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 group cursor-pointer active:scale-[0.98] shadow-sm">
+            <div className="flex items-center gap-5">
+                <div className={cn(
+                    "size-14 rounded-2xl flex items-center justify-center border transition-all duration-500 group-hover:scale-110",
+                    isCredit ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-red-500/10 text-red-500 border-red-500/20"
+                )}>
+                    {tx.type === 'payout' ? <Banknote size={24} /> : <Car size={24} />}
                 </div>
-                <div className="flex flex-col">
-                    <span className="font-bold text-base leading-tight capitalize">{tx.details}</span>
-                    <span className="text-xs text-gray-500">{format(tx.createdAt.toDate(), "p")}</span>
+                <div className="flex flex-col min-w-0">
+                    <span className="font-black text-sm uppercase tracking-tight text-foreground truncate max-w-[150px] group-hover:text-primary transition-colors">{tx.details || 'Mission Settlement'}</span>
+                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
+                        {format(dateVal, 'MMM d, p')}
+                    </span>
                 </div>
             </div>
-            <span className={`font-bold ${amountColor}`}>{isCredit ? '+' : '-'}₣{tx.amount.toFixed(2)}</span>
+            <div className="text-right flex flex-col items-end gap-2">
+                <p className={cn("font-black text-lg tracking-tighter leading-none", isCredit ? "text-green-500" : "text-foreground")}>
+                    {isCredit ? '+' : '-'}₣{tx.amount.toLocaleString()}
+                </p>
+                <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest px-1.5 h-4 border-none opacity-40 group-hover:opacity-100 transition-opacity">VERIFIED</Badge>
+            </div>
         </div>
-    )
+    );
 };
-
-
-const earningsData = [
-    { day: 'Mon', earnings: 40 },
-    { day: 'Tue', earnings: 65 },
-    { day: 'Wed', earnings: 30 },
-    { day: 'Thu', earnings: 85 },
-    { day: 'Fri', earnings: 100 },
-    { day: 'Sat', earnings: 20 },
-    { day: 'Sun', earnings: 10 },
-];
 
 export default function DriverWalletPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
 
-  const walletRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, `wallets/${user.uid}`);
-  }, [firestore, user]);
-  
-  const transactionsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    // Assuming transactions are stored in a subcollection under the driver
-    return query(collection(firestore, `drivers/${user.uid}/transactions`), orderBy('createdAt', 'desc'), limit(4));
-  }, [firestore, user]);
+  const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
+  const transactionsQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'users', user.uid, 'transactions'), orderBy('transactionDate', 'desc'), limit(15)) : null, [firestore, user]);
 
   const { data: wallet, isLoading: isWalletLoading } = useDoc<DriverWallet>(walletRef);
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
 
-  if (isUserLoading || isWalletLoading || areTransactionsLoading) {
-    return <LoadingSpinner />;
-  }
-
-  if (!user) {
-    router.push('/login');
-    return <LoadingSpinner />;
-  }
-  
-  const filteredTransactions = transactions?.filter(tx => tx.id !== '_init') || [];
+  if (isUserLoading || isWalletLoading || areTransactionsLoading) return <LoadingSpinner />;
+  if (!user) return null;
 
   return (
-    <div className="bg-background-dark text-white font-display antialiased overflow-x-hidden min-h-screen">
-      {/* Top App Bar */}
-      <header className="sticky top-0 z-50 bg-background-dark/95 backdrop-blur-sm transition-colors duration-300">
-        <div className="flex items-center justify-between px-4 py-4">
-          <h2 className="text-xl font-bold tracking-tight">My Wallet</h2>
-          <button className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors">
-            <Settings />
-          </button>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="flex flex-col w-full max-w-md mx-auto">
-        {/* Balance Card */}
-        <section className="flex flex-col items-center pt-4 pb-8 px-4 text-center">
-          <div className="inline-flex items-center gap-2 mb-1 group cursor-pointer select-none">
-            <span className="text-sm font-medium uppercase tracking-wider text-[#cb9090]">Total Balance</span>
-          </div>
-          <h1 className="text-[42px] font-bold leading-none tracking-tight mb-2">₣{wallet?.balance?.toFixed(2) || '0.00'}</h1>
-          <p className="text-xs text-gray-400 bg-white/5 px-3 py-1 rounded-full">
-            Last payout: 2h ago
-          </p>
-        </section>
-
-        {/* Quick Actions */}
-        <section className="px-4 space-y-3 mb-8">
-          <Button className="w-full h-14 bg-primary hover:bg-red-600 active:bg-red-700 text-white text-lg font-bold rounded-xl shadow-lg shadow-primary/20 flex items-center justify-center gap-2 transition-all transform active:scale-[0.98]">
-            <Wallet />
-            <span>Instant Cashout</span>
-          </Button>
-          <div className="grid grid-cols-2 gap-3">
-            <Button variant="secondary" className="h-12 bg-[#492222] hover:bg-[#5a2a2a] text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 transition-colors border-transparent">
-              <Calendar className="text-[20px]" />
-              Weekly Payout
-            </Button>
-            <Button variant="secondary" className="h-12 bg-[#492222] hover:bg-[#5a2a2a] text-white font-semibold rounded-xl text-sm flex items-center justify-center gap-2 transition-colors border-transparent">
-              <Banknote className="text-[20px]" />
-              Bank Settings
-            </Button>
-          </div>
-        </section>
-
-        {/* Earnings Analytics Widget */}
-        <section className="px-4 mb-6">
-            <div className="bg-surface-dark p-5 rounded-2xl shadow-sm border border-white/5">
-                <div className="flex justify-between items-center mb-4">
-                    <h3 className="font-bold text-lg">Weekly Analytics</h3>
-                    <span className="text-xs font-medium text-green-500 bg-green-500/10 px-2 py-1 rounded">+12% vs last wk</span>
+    <div className="flex min-h-screen flex-col bg-background font-display text-foreground selection:bg-primary selection:text-white transition-all duration-700 pb-40">
+        <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
+            <div className="flex items-center gap-4">
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={() => router.back()}>
+                    <ArrowLeft size={20} />
+                </Button>
+                <div className="flex flex-col">
+                    <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">EataPay Pilot</span>
+                    <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Earnings Hub</h1>
                 </div>
-                <div className="flex items-end justify-between h-32 gap-2">
-                    {earningsData.map(({ day, earnings }, index) => (
-                        <div key={day} className="flex flex-col items-center gap-2 flex-1 group">
-                            <div className={cn("w-full rounded-t-sm transition-all relative overflow-hidden", day === 'Fri' ? 'bg-primary shadow-[0_0_15px_rgba(242,13,13,0.4)]' : 'bg-white/10 group-hover:bg-primary/50')} style={{ height: `${earnings}%` }}></div>
-                            <span className={cn("text-[10px] font-mono", day === 'Fri' ? 'font-bold text-primary' : 'text-gray-400')}>{day}</span>
+            </div>
+            <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary">
+                <Bell size={20} />
+                <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background"></span>
+            </Button>
+        </header>
+
+        <main className="max-w-5xl mx-auto w-full p-6 md:p-10 lg:p-12 space-y-12">
+            
+            {/* Liquidity Center */}
+            <section className="animate-in fade-in slide-in-from-bottom-4 duration-1000">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-stretch">
+                    
+                    <div className="md:col-span-8 p-10 rounded-[3rem] bg-gradient-to-br from-[#1c2434] via-[#221010] to-black text-white shadow-2xl relative overflow-hidden group">
+                        <div className="absolute -right-10 -top-10 size-64 bg-primary/10 rounded-full blur-[80px] group-hover:bg-primary/20 transition-colors duration-1000"></div>
+                        <div className="absolute left-1/4 bottom-0 size-48 bg-primary/5 rounded-full blur-[60px]"></div>
+                        
+                        <div className="relative z-10 flex flex-col h-full justify-between gap-12">
+                            <div className="flex justify-between items-start">
+                                <div className="space-y-2">
+                                    <p className="text-white/40 text-[10px] font-black uppercase tracking-[0.4em]">Available Liquidity</p>
+                                    <div className="flex items-baseline gap-3">
+                                        <span className="text-primary text-3xl font-black italic">₣</span>
+                                        <h2 className="text-6xl md:text-7xl font-black tracking-tighter leading-none">
+                                            {wallet?.balance?.toLocaleString(undefined, { minimumFractionDigits: 2 }) ?? '0.00'}
+                                        </h2>
+                                    </div>
+                                </div>
+                                <div className="size-16 rounded-[1.5rem] bg-white/5 backdrop-blur-xl flex items-center justify-center border border-white/10 shadow-2xl group-hover:rotate-6 transition-transform duration-700">
+                                    <Wallet size={32} className="text-primary" />
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row items-center gap-4">
+                                <Button 
+                                    onClick={() => router.push('/payout/request')}
+                                    disabled={!wallet?.balance || wallet.balance < 500}
+                                    className="w-full sm:w-fit h-16 px-10 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-2xl shadow-primary/40 group/btn relative overflow-hidden"
+                                >
+                                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover/btn:translate-x-full transition-transform duration-1000"></div>
+                                    <Bolt size={18} className="mr-2 group-hover/btn:scale-110 transition-transform relative z-10" />
+                                    <span className="relative z-10">Process Payout</span>
+                                </Button>
+                                <div className="flex items-center gap-3 px-6 h-16 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md">
+                                    <div className="size-8 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-500 shadow-sm">
+                                        <Star size={18} className="fill-current" />
+                                    </div>
+                                    <div>
+                                        <p className="text-[8px] font-black text-white/40 uppercase tracking-widest">Star Points</p>
+                                        <p className="text-lg font-black text-white leading-none">{wallet?.points?.toLocaleString() || 0}</p>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                    ))}
+                    </div>
+
+                    <div className="md:col-span-4 grid grid-cols-1 gap-6">
+                        <div className="p-8 rounded-[3rem] bg-card border border-border/50 shadow-sm flex flex-col justify-between group hover:border-primary/30 transition-all active:scale-[0.98]">
+                            <div className="flex justify-between items-start">
+                                <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-border/10">
+                                    <Activity size={24} />
+                                </div>
+                                <Badge variant="outline" className="bg-green-500/10 text-green-500 border-none text-[8px] font-black uppercase animate-pulse">Live Sync</Badge>
+                            </div>
+                            <div className="mt-6">
+                                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">Missions Cycle</p>
+                                <p className="text-4xl font-black tracking-tighter text-foreground">14</p>
+                            </div>
+                        </div>
+                        <div className="p-8 rounded-[3rem] bg-card border border-border/50 shadow-sm flex flex-col justify-between group hover:border-primary/30 transition-all active:scale-[0.98]">
+                            <div className="flex justify-between items-start">
+                                <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-border/10">
+                                    <TrendingUp size={24} />
+                                </div>
+                                <span className="text-green-500 text-[10px] font-black uppercase tracking-widest">+12%</span>
+                            </div>
+                            <div className="mt-6">
+                                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">Weekly Accuracy</p>
+                                <p className="text-4xl font-black tracking-tighter text-foreground">98.2%</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* Transaction Ledger */}
+            <section className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-200">
+                <div className="flex items-center justify-between px-1">
+                    <div className="flex flex-col gap-1">
+                        <h3 className="text-2xl font-black uppercase tracking-tighter">Mission Ledger</h3>
+                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified Settlement Audit</p>
+                    </div>
+                    <Link href="/profile/history" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline flex items-center gap-1.5 group">
+                        Full History <ArrowRight size={12} className="group-hover:translate-x-1 transition-transform" />
+                    </Link>
+                </div>
+
+                <div className="space-y-4">
+                    {transactions && transactions.filter(t => t.id !== '_init').length > 0 ? (
+                        transactions.filter(t => t.id !== '_init').map((tx) => (
+                            <TransactionRow key={tx.id} tx={tx} />
+                        ))
+                    ) : (
+                        <div className="py-24 text-center opacity-20 grayscale border-2 border-dashed border-border/50 rounded-[3rem] bg-secondary/10 flex flex-col items-center justify-center gap-6">
+                            <Receipt size={48} className="text-muted-foreground" />
+                            <div className="space-y-1">
+                                <h4 className="text-lg font-black uppercase tracking-tighter">Ledger Quiescent</h4>
+                                <p className="text-[10px] font-black uppercase tracking-widest opacity-60">No recent transactions synchronized.</p>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </section>
+
+            <div className="p-10 rounded-[3.5rem] bg-secondary/30 border border-border/50 text-center space-y-6">
+                <div className="size-16 rounded-3xl bg-background mx-auto flex items-center justify-center border border-border shadow-inner">
+                    <ShieldCheck className="size-8 text-primary" />
+                </div>
+                <div className="space-y-2">
+                    <h4 className="text-base font-black uppercase tracking-tighter">EataPay Secure Sync</h4>
+                    <p className="text-[10px] text-muted-foreground font-medium px-4 leading-relaxed uppercase tracking-widest opacity-60">
+                        All pilot payouts are end-to-end synchronized with the national platform ledger. Payouts are protected by multi-factor audit nodes.
+                    </p>
                 </div>
             </div>
-        </section>
-
-        {/* Recent Activity List */}
-        <section className="px-4 flex-1">
-            <div className="flex justify-between items-center mb-4">
-                <h3 className="font-bold text-lg">Recent Activity</h3>
-                <button className="text-sm text-primary font-semibold">See All</button>
-            </div>
-            <div className="flex flex-col space-y-4">
-                {filteredTransactions.length > 0 ? (
-                    filteredTransactions.map(tx => <TransactionRow key={tx.id} tx={tx} />)
-                ) : (
-                    <p className="text-center text-gray-500 py-8">No recent transactions.</p>
-                )}
-            </div>
-        </section>
-        <div className="py-8 text-center">
-            <a className="text-sm text-gray-400 hover:text-primary transition-colors underline decoration-dotted" href="#">Need help with a payment?</a>
-        </div>
-      </main>
-
-      {/* Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-[#1a0c0c] border-t border-white/5 h-[84px] px-6 pb-4 pt-2 flex items-center justify-around z-50">
-        <Link className="flex flex-col items-center gap-1 w-16 group text-gray-400 hover:text-white transition-colors" href="/driver/dashboard">
-          <Home className="group-hover:scale-110 transition-transform" />
-          <span className="text-[10px] font-medium">Home</span>
-        </Link>
-        <Link className="flex flex-col items-center gap-1 w-16 group text-primary relative" href="/driver/wallet">
-          <div className="absolute -top-10 bg-primary/20 w-12 h-12 rounded-full blur-xl"></div>
-          <Wallet className="fill-current" />
-          <span className="text-[10px] font-bold">Wallet</span>
-        </Link>
-        <Link className="flex flex-col items-center gap-1 w-16 group text-gray-400 hover:text-white transition-colors" href="#">
-          <Car className="group-hover:scale-110 transition-transform" />
-          <span className="text-[10px] font-medium">Trips</span>
-        </Link>
-        <Link className="flex flex-col items-center gap-1 w-16 group text-gray-400 hover:text-white transition-colors" href="#">
-          <User className="group-hover:scale-110 transition-transform" />
-          <span className="text-[10px] font-medium">Profile</span>
-        </Link>
-      </nav>
-      {/* Invisible spacer for bottom nav */}
-      <div className="h-[84px]"></div>
+        </main>
     </div>
   );
 }
