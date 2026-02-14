@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -7,7 +6,26 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, onSnapshot, getDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Bell, CheckCircle, Clock, MessageSquare, Phone, X, Share, Star, Navigation, Zap, MapPin, ShieldCheck, Car, MessageCircle, ArrowRight } from 'lucide-react';
+import { 
+    ArrowLeft, 
+    Bell, 
+    CheckCircle, 
+    Clock, 
+    MessageSquare, 
+    Phone, 
+    X, 
+    Share, 
+    Star, 
+    Navigation, 
+    Zap, 
+    MapPin, 
+    ShieldCheck, 
+    Car, 
+    MessageCircle, 
+    ArrowRight,
+    Activity,
+    ChevronRight
+} from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
@@ -16,6 +34,7 @@ import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 import { updateMissionStatusAction } from '@/app/admin/admin-actions';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
+import { Badge } from '@/components/ui/badge';
 
 type Ride = {
     id: string;
