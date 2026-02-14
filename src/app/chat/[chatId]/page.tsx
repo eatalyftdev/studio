@@ -36,7 +36,11 @@ import {
     CheckCircle2,
     Zap,
     X,
-    Baby
+    Baby,
+    Car,
+    Package,
+    Utensils,
+    MessageSquare
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -68,6 +72,7 @@ type ChatSession = {
     nannyJobId?: string;
     rideId?: string;
     parcelId?: string;
+    foodOrderId?: string;
     category?: string;
     createdAt: any;
     updatedAt: any;
@@ -77,7 +82,7 @@ export default function UnifiedChatPage() {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const params = useParams();
-  const chatId = params.chatId as string;
+  const rawChatId = params.chatId as string;
   const firestore = useFirestore();
   const { toast } = useToast();
 
@@ -87,13 +92,16 @@ export default function UnifiedChatPage() {
   const [isFinishing, setIsFinishing] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
-  const chatRef = useMemoFirebase(() => (firestore && chatId) ? doc(firestore, 'chats', chatId) : null, [firestore, chatId]);
-  const { data: chat, isLoading: isChatLoading } = useDoc<ChatSession>(chatRef);
+  // Validate Chat ID to prevent "undefined" node requests
+  const isValidId = rawChatId && rawChatId !== 'undefined';
+  
+  const chatRef = useMemoFirebase(() => (firestore && isValidId) ? doc(firestore, 'chats', rawChatId) : null, [firestore, rawChatId, isValidId]);
+  const { data: chat, isLoading: isChatLoading, error: chatError } = useDoc<ChatSession>(chatRef);
 
   const messagesQuery = useMemoFirebase(() => {
-      if (!firestore || !chatId) return null;
-      return query(collection(firestore, 'chats', chatId, 'messages'), orderBy('timestamp', 'asc'));
-  }, [firestore, chatId]);
+      if (!firestore || !isValidId) return null;
+      return query(collection(firestore, 'chats', rawChatId, 'messages'), orderBy('timestamp', 'asc'));
+  }, [firestore, rawChatId, isValidId]);
   const { data: messages, isLoading: areMessagesLoading } = useCollection<Message>(messagesQuery);
 
   useEffect(() => {
@@ -105,6 +113,7 @@ export default function UnifiedChatPage() {
           else if (chat.nannyJobId) missionRef = doc(firestore, 'nanny_jobs', chat.nannyJobId);
           else if (chat.rideId) missionRef = doc(firestore, 'rides', chat.rideId);
           else if (chat.parcelId) missionRef = doc(firestore, 'parcels', chat.parcelId);
+          else if (chat.foodOrderId) missionRef = doc(firestore, 'food_orders', chat.foodOrderId);
 
           if (missionRef) {
               const snap = await getDoc(missionRef);
@@ -126,13 +135,13 @@ export default function UnifiedChatPage() {
 
   const handleSendMessage = async (text: string) => {
     const msgText = text.trim();
-    if (!msgText || !user || !chatId || !firestore) return;
+    if (!msgText || !user || !isValidId || !firestore) return;
     
     setIsSending(true);
     setNewMessage('');
 
     try {
-        const messagesCol = collection(firestore, 'chats', chatId, 'messages');
+        const messagesCol = collection(firestore, 'chats', rawChatId, 'messages');
         await addDoc(messagesCol, {
             senderId: user.uid,
             text: msgText,
@@ -140,7 +149,7 @@ export default function UnifiedChatPage() {
             read: false,
         });
 
-        updateDoc(doc(firestore, 'chats', chatId), {
+        updateDoc(doc(firestore, 'chats', rawChatId), {
             lastMessage: {
                 text: msgText,
                 senderId: user.uid,
@@ -178,8 +187,46 @@ export default function UnifiedChatPage() {
       }
   };
 
+  const missionTypeLabel = useMemo(() => {
+      if (!chat) return 'Unknown';
+      if (chat.rideId) return 'Mobility';
+      if (chat.parcelId) return 'Logistics';
+      if (chat.foodOrderId) return 'Culinary';
+      if (chat.handymanJobId) return 'FixHub';
+      if (chat.nannyJobId) return 'LyftCare';
+      return 'Standard';
+  }, [chat]);
+
+  const MissionIcon = useMemo(() => {
+      if (!chat) return MessageSquare;
+      if (chat.rideId) return Car;
+      if (chat.parcelId) return Package;
+      if (chat.foodOrderId) return Utensils;
+      if (chat.handymanJobId) return Wrench;
+      if (chat.nannyJobId) return Baby;
+      return MessageSquare;
+  }, [chat]);
+
   if (isUserLoading || isChatLoading) return <LoadingSpinner />;
-  if (!user || !chat) return <div className="p-20 text-center uppercase font-black opacity-20 text-foreground">Mission Node Missing</div>;
+  
+  if (!isValidId || !chat) {
+      return (
+          <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+              <div className="size-20 rounded-[2.5rem] bg-primary/10 flex items-center justify-center text-primary animate-pulse">
+                  <ShieldCheck size={40} />
+              </div>
+              <div className="space-y-2">
+                <h2 className="text-2xl font-black uppercase tracking-tighter">Connection Pending</h2>
+                <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest leading-relaxed opacity-60">
+                    The {missionTypeLabel} chat node is being synchronized. Please return to the mission manifest.
+                </p>
+              </div>
+              <Button onClick={() => router.back()} className="h-14 px-8 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px]">
+                  Return to Manifest
+              </Button>
+          </div>
+      );
+  }
 
   const otherParticipantId = chat.participants?.find(id => id !== user.uid);
   const otherParticipant = otherParticipantId ? chat.participantsData?.[otherParticipantId] : { name: 'Eatalyft Client', role: 'user' };
@@ -237,11 +284,11 @@ export default function UnifiedChatPage() {
             <div className="bg-primary/5 border border-primary/20 rounded-[1.5rem] p-5 flex items-center justify-between group shadow-sm transition-all hover:border-primary/30 relative overflow-hidden">
                 <div className="flex items-center gap-4 relative z-10">
                     <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
-                        {chat.handymanJobId ? <Wrench size={20} /> : <Baby size={20} />}
+                        <MissionIcon size={20} />
                     </div>
                     <div>
-                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Mission Manifest</p>
-                        <p className="text-sm font-black uppercase tracking-tighter">{missionData.serviceType || missionData.category || 'Professional'} Node</p>
+                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">{missionTypeLabel} Mission</p>
+                        <p className="text-sm font-black uppercase tracking-tighter">{missionData.serviceType || missionData.category || 'Standard'} Node</p>
                     </div>
                 </div>
                 <div className="flex flex-col items-end gap-1 relative z-10">

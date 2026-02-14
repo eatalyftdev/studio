@@ -2,29 +2,27 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, onSnapshot, getDoc, updateDoc } from 'firebase/firestore';
+import { useUser, useFirestore } from '@/firebase';
+import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
     ArrowLeft, 
-    Bell, 
-    CheckCircle, 
-    Clock, 
     MessageSquare, 
     Phone, 
-    X, 
-    Share, 
-    Star, 
+    CheckCircle2, 
     Navigation, 
-    Zap, 
-    MapPin, 
     ShieldCheck, 
-    Car, 
-    MessageCircle, 
-    ArrowRight,
+    MapPin, 
+    Clock, 
+    Share, 
+    X,
+    Star,
     Activity,
-    ChevronRight
+    Zap,
+    ChevronRight,
+    MessageCircle,
+    ArrowRight
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -119,7 +117,7 @@ export default function RideStatusPage() {
         }, () => setIsLoading(false));
 
         return () => unsubscribe();
-    }, [user, firestore, rideId, router]);
+    }, [user, firestore, rideId, router, driver]);
 
     // Timer for searching timeout
     useEffect(() => {
@@ -200,7 +198,7 @@ Please synchronize a pilot to this node.`;
                 <main className="flex-1 flex flex-col items-center justify-center p-8 relative">
                     <div className="absolute inset-0 z-0">
                         {mapBgImage && <Image src={mapBgImage.imageUrl} alt="" fill className="object-cover opacity-20 grayscale" />}
-                        <div className="absolute inset-0 bg-radial-gradient(circle, transparent 0%, hsl(var(--background)) 80%)"></div>
+                        <div className="absolute inset-0 bg-[radial-gradient(circle,_transparent_0%,_hsl(var(--background))_80%)]"></div>
                     </div>
 
                     <div className="relative z-10 flex flex-col items-center gap-12 w-full">
@@ -340,12 +338,19 @@ Please synchronize a pilot to this node.`;
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
-                        <Button variant="outline" className="h-16 rounded-2xl border-border bg-secondary/30 hover:bg-secondary flex flex-col gap-1 active:scale-95 group transition-all" asChild>
-                            <Link href={`/chat/${ride.chatId}`}>
-                                <MessageSquare className="size-5 text-primary group-hover:scale-110 transition-transform" />
-                                <span className="text-[10px] font-black uppercase tracking-widest text-foreground">Secure Chat</span>
-                            </Link>
-                        </Button>
+                        {ride.chatId ? (
+                            <Button variant="outline" className="h-16 rounded-2xl border-border bg-secondary/30 hover:bg-secondary flex flex-col gap-1 active:scale-95 group transition-all" asChild>
+                                <Link href={`/chat/${ride.chatId}`}>
+                                    <MessageSquare className="size-5 text-primary group-hover:scale-110 transition-transform" />
+                                    <span className="text-[10px] font-black uppercase tracking-widest text-foreground">Secure Chat</span>
+                                </Link>
+                            </Button>
+                        ) : (
+                            <Button disabled variant="outline" className="h-16 rounded-2xl border-border bg-secondary/10 flex flex-col gap-1 opacity-40">
+                                <Loader2 className="size-5 animate-spin" />
+                                <span className="text-[10px] font-black uppercase tracking-widest">Syncing Comms</span>
+                            </Button>
+                        )}
                         <Button className="h-16 rounded-2xl bg-primary hover:bg-red-600 shadow-xl shadow-primary/20 flex flex-col gap-1 active:scale-95 group transition-all" asChild>
                             <a href={`tel:${driver.phoneNumber || ''}`}>
                                 <Phone className="size-5 text-white group-hover:scale-110 transition-transform" />

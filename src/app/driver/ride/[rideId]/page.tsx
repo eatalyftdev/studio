@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -27,7 +26,9 @@ import {
     Activity,
     Zap,
     ChevronRight,
-    Map as MapIcon
+    Map as MapIcon,
+    ArrowRight,
+    Loader2
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -204,12 +205,19 @@ export default function DriverRidePage() {
                     </div>
                     
                     <div className="mt-auto grid grid-cols-2 gap-4">
-                        <Button asChild variant="outline" className="h-16 rounded-[1.5rem] border-border bg-background hover:bg-secondary flex flex-col gap-1 active:scale-95 group transition-all">
-                           <Link href={`/chat/${ride.chatId}`} className="flex flex-col items-center gap-1">
-                             <MessageSquare className="size-5 text-primary group-hover:scale-110 transition-transform" />
-                             <span className="text-[10px] font-black uppercase tracking-widest">Communication</span>
-                           </Link>
-                        </Button>
+                        {ride.chatId ? (
+                            <Button asChild variant="outline" className="h-16 rounded-[1.5rem] border-border bg-background hover:bg-secondary flex flex-col gap-1 active:scale-95 group transition-all">
+                                <Link href={`/chat/${ride.chatId}`} className="flex flex-col items-center gap-1">
+                                    <MessageSquare className="size-5 text-primary group-hover:scale-110 transition-transform" />
+                                    <span className="text-[10px] font-black uppercase tracking-widest">Communication</span>
+                                </Link>
+                            </Button>
+                        ) : (
+                            <Button disabled variant="outline" className="h-16 rounded-[1.5rem] border-border bg-secondary/10 flex flex-col gap-1 opacity-40">
+                                <Loader2 className="size-5 animate-spin" />
+                                <span className="text-[10px] font-black uppercase tracking-widest">Syncing Comms</span>
+                            </Button>
+                        )}
                         
                         {isMatched && (
                             <Button onClick={handleStartMission} disabled={isActionLoading} className="h-16 rounded-[1.5rem] bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[11px] shadow-2xl shadow-primary/30 group relative overflow-hidden">
