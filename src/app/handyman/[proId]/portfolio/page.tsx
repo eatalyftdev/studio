@@ -8,10 +8,9 @@
  * - Real-time Stats & Reviews Sync.
  * - Professional Narrative & Skill Manifest.
  * - iOS-inspired Sticky Command Bar.
- * - Persistent Chat Deduping logic.
  */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useDoc, useFirestore, useMemoFirebase, useCollection, useUser } from '@/firebase';
 import { doc, collection, query, where, orderBy, limit, addDoc, serverTimestamp, getDocs } from 'firebase/firestore';
@@ -98,7 +97,6 @@ export default function ProfessionalPortfolioPage() {
         }
 
         try {
-            // PROTOCOL: Check for existing chat thread to prevent duplication
             const chatCol = collection(firestore, 'chats');
             const q = query(chatCol, where('participants', 'array-contains', user.uid));
             const snap = await getDocs(q);
@@ -113,7 +111,6 @@ export default function ProfessionalPortfolioPage() {
                 return;
             }
 
-            // Initialize New Communication Node
             const newChat = await addDoc(chatCol, {
                 participants: [user.uid, pro.id],
                 participantsData: {
@@ -156,7 +153,7 @@ export default function ProfessionalPortfolioPage() {
                         className="object-cover transition-transform duration-[3000ms] scale-110 hover:scale-100"
                         priority
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent"></div>
+                    <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
                     
                     <div className="absolute bottom-10 left-8 right-8 space-y-4">
                         <div className="flex items-center gap-3">
@@ -262,7 +259,7 @@ export default function ProfessionalPortfolioPage() {
                         </div>
                     </Button>
                 </div>
-            </header>
+            </footer>
         </div>
     );
 }
