@@ -1,42 +1,39 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, getDoc, updateDoc, setDoc, onSnapshot } from 'firebase/firestore';
+import { useUser, useFirestore } from '@/firebase';
+import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, HelpCircle, Share, X, Star, MapPin, Clock, MessageSquare, Phone, CheckCircle } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Phone, CheckCircle, Navigation, ShieldCheck, MapPin, Clock, Share, X } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { startRideAction, completeRideAction } from '@/ai/flows/new-ride-flow';
 
-// Define types based on your data structure
 type Ride = {
     id: string;
     userId: string;
     driverId: string;
-    pickupLocation: string;
-    dropoffLocation: string;
+    pickupAddress: string;
+    dropoffAddress: string;
     status: string;
     chatId: string;
     fare: number;
+    paymentMethod: 'wallet' | 'cash';
 };
 
-// Simplified User type for this page
-type RideUser = {
+type Customer = {
     id: string;
     firstName: string;
     lastName: string;
-    rating?: number; // User rating might not exist, optional
     photoURL?: string;
-    phoneNumber?: string;
 };
 
 export default function DriverRidePage() {
-    const { user: driverUser, isUserLoading: isDriverLoading } = useUser();
+    const { user: pilot } = useUser();
     const router = useRouter();
     const params = useParams();
     const rideId = params.rideId as string;
@@ -44,186 +41,145 @@ export default function DriverRidePage() {
     const { toast } = useToast();
 
     const [ride, setRide] = useState<Ride | null>(null);
-    const [rideUser, setRideUser] = useState<RideUser | null>(null);
+    const [customer, setCustomer] = useState<Customer | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [isCompleting, setIsCompleting] = useState(false);
+    const [isUpdating, setIsUpdating] = useState(false);
 
     const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
-    const userPortrait = PlaceHolderImages.find(p => p.id === 'user-portrait'); 
-
-    const [rideRefPath, setRideRefPath] = useState<{userId: string, rideId: string} | null>(null);
 
     useEffect(() => {
-        if (!driverUser || !firestore || !rideId) return;
+        if (!firestore || !rideId) return;
 
         const rideRef = doc(firestore, 'rides', rideId);
-        
-        const unsubscribe = onSnapshot(rideRef, async (rideSnap) => {
-            if (rideSnap.exists()) {
-                const rideData = rideSnap.data() as Ride;
-                setRide(rideData);
+        const unsubscribe = onSnapshot(rideRef, async (snap) => {
+            if (snap.exists()) {
+                const data = { id: snap.id, ...snap.data() } as Ride;
+                setRide(data);
 
-                if (rideData.userId) {
-                    const userRef = doc(firestore, 'users', rideData.userId);
-                    const userSnap = await getDoc(userRef);
-                    if (userSnap.exists()) {
-                        setRideUser(userSnap.data() as RideUser);
-                    }
+                if (data.userId && (!customer || customer.id !== data.userId)) {
+                    const uSnap = await getDoc(doc(firestore, 'users', data.userId));
+                    if (uSnap.exists()) setCustomer({ id: uSnap.id, ...uSnap.data() } as Customer);
                 }
-                setRideRefPath({ userId: rideData.userId, rideId: rideData.id });
                 setIsLoading(false);
             } else {
-                toast({ variant: 'destructive', title: 'Ride not found' });
-                router.push('/driver/dashboard');
+                router.replace('/driver/dashboard');
             }
-        }, (error) => {
-            console.error("Error listening to ride document:", error);
-            setIsLoading(false);
         });
 
         return () => unsubscribe();
-    }, [driverUser, firestore, rideId, router, toast]);
+    }, [firestore, rideId, router]);
 
-    const handleCompleteRide = async () => {
-        if (!rideRefPath || !firestore) return;
-        setIsCompleting(true);
-        try {
-            const topLevelRideRef = doc(firestore, 'rides', rideRefPath.rideId);
-            await updateDoc(topLevelRideRef, { status: 'completed' });
-            
-            toast({ title: 'Ride Completed!', description: 'Please rate your passenger.' });
-            router.push(`/driver/ride/${rideId}/complete`);
-        } catch (error: any) {
-            console.error("Error completing ride:", error);
-            toast({ variant: 'destructive', title: 'Error', description: `Could not complete the ride: ${error.message}`});
-        } finally {
-            setIsCompleting(false);
-        }
+    const handleStartMission = async () => {
+        if (!ride || !pilot) return;
+        setIsUpdating(true);
+        const res = await startRideAction(ride.id, pilot.uid);
+        if (res.success) toast({ title: "Mission In Progress" });
+        setIsUpdating(false);
     };
-    
 
-    if (isDriverLoading || isLoading) {
-        return <LoadingSpinner />;
-    }
-    
-    if (!ride) {
-        return (
-             <div className="flex flex-col items-center justify-center min-h-screen text-center p-4">
-                <p className="text-destructive text-lg">Could not load ride details.</p>
-                <Button onClick={() => router.push('/driver/dashboard')} className="mt-4">
-                    Go to Dashboard
-                </Button>
-            </div>
-        )
-    }
+    const handleCompleteMission = async () => {
+        if (!ride) return;
+        setIsUpdating(true);
+        // In a real scenario, we'd get actual distance/time from GPS tracking
+        const res = await completeRideAction({
+            rideId: ride.id,
+            distanceMeters: 5000,
+            durationMinutes: 15
+        });
+        if (res.success) {
+            toast({ title: "Mission Completed", description: "Settlement recorded." });
+            router.push(`/driver/ride/${ride.id}/complete`);
+        }
+        setIsUpdating(false);
+    };
 
-    const displayUserName = rideUser ? `${rideUser.firstName} ${rideUser.lastName?.charAt(0)}.` : "User";
-    const displayUserInitials = rideUser ? `${rideUser.firstName?.charAt(0)}${rideUser.lastName?.charAt(0)}` : "U";
+    if (isLoading) return <LoadingSpinner />;
+    if (!ride) return null;
 
+    const isMatched = ride.status === 'matched';
+    const isInProgress = ride.status === 'in_progress';
 
     return (
-        <div className="bg-background-dark font-display antialiased min-h-screen flex flex-col overflow-hidden relative group/design-root">
-             {/* Top Navigation Overlay */}
-            <div className="absolute top-0 left-0 right-0 z-20 pt-2 px-4">
-                <div className="flex items-center justify-between p-2 rounded-full bg-[#231010]/90 backdrop-blur-md shadow-lg border border-[#683131]/30">
-                    <Button variant="ghost" size="icon" className="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition text-white" onClick={() => router.back()}>
-                        <ArrowLeft />
-                    </Button>
-                    <h2 className="text-white text-lg font-bold tracking-[-0.015em]">ACTIVE RIDE</h2>
-                    <Button variant="ghost" className="flex items-center justify-center px-4 h-10 rounded-full hover:bg-white/10 transition">
-                        <p className="text-[#cb9090] text-sm font-bold tracking-[0.015em]">Help</p>
-                    </Button>
+        <div className="bg-background-dark font-display antialiased min-h-screen flex flex-col overflow-hidden relative group/design-root text-white">
+            <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-6 flex items-center justify-between pointer-events-none">
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-white/10 backdrop-blur-md border border-white/5 text-white pointer-events-auto shadow-xl" onClick={() => router.back()}>
+                    <ArrowLeft />
+                </Button>
+                <div className="flex flex-col items-center pointer-events-auto bg-white/10 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-white/5 shadow-xl">
+                    <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Live Mission</span>
+                    <h2 className="text-xs font-black uppercase tracking-widest mt-0.5">{isInProgress ? 'In Progress' : 'Pilot Dispatched'}</h2>
                 </div>
-            </div>
+                <div className="size-11" />
+            </header>
 
-            {/* Map Area */}
-            <div className="relative w-full h-[45vh] shrink-0">
-                {mapBgImage && (
-                    <div className="w-full h-full bg-[#1a0c0c] bg-center bg-cover opacity-80" style={{backgroundImage: `url('${mapBgImage.imageUrl}')`}} data-ai-hint={mapBgImage.imageHint}></div>
-                )}
-                <div className="absolute inset-0 bg-gradient-to-b from-[#231010]/30 via-transparent to-[#231010]"></div>
-                 {/* Dynamic Map Elements */}
-                <div className="absolute bottom-1/3 left-1/2 -translate-x-1/2 flex flex-col items-center">
-                    <div className="bg-primary text-white px-3 py-1 rounded-full text-xs font-bold shadow-[0_0_15px_rgba(242,13,13,0.5)] mb-2 animate-[bounce_2s_infinite]">
-                        Pickup: 4 min
+            <div className="relative w-full h-[50vh] shrink-0">
+                {mapBgImage && <div className="w-full h-full bg-center bg-cover opacity-40" style={{backgroundImage: `url('${mapBgImage.imageUrl}')`}}></div>}
+                <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-background-dark"></div>
+                <div className="absolute bottom-1/2 left-1/2 -translate-x-1/2 flex flex-col items-center">
+                    <div className="bg-primary text-white px-4 py-1.5 rounded-full text-[10px] font-black uppercase shadow-2xl mb-4 border border-white/20">
+                        {isInProgress ? 'Heading to Dropoff' : 'Picking up User'}
                     </div>
-                     <Avatar className="h-14 w-14 border-2 border-white shadow-xl">
-                        <AvatarImage src={rideUser?.photoURL || userPortrait?.imageUrl} />
-                        <AvatarFallback>{displayUserInitials}</AvatarFallback>
+                    <Avatar className="size-20 border-4 border-white shadow-2xl">
+                        <AvatarImage src={customer?.photoURL} />
+                        <AvatarFallback className="bg-secondary text-primary font-black text-2xl">{customer?.firstName[0]}</AvatarFallback>
                     </Avatar>
                 </div>
             </div>
 
-            {/* Bottom Action Sheet */}
-            <div className="flex-1 bg-[#231010] relative z-10 -mt-10 rounded-t-[32px] border-t border-[#683131] shadow-[0_-8px_30px_rgba(0,0,0,0.6)] flex flex-col">
-                <div className="w-full flex justify-center pt-4 pb-2">
-                    <div className="w-12 h-1 bg-[#683131] rounded-full"></div>
-                </div>
-                <div className="px-5 pt-2 pb-6 flex flex-col h-full justify-between">
-                    <div className="text-center mb-5">
-                        <div className="inline-flex items-center justify-center gap-2 mb-1">
-                            <CheckCircle className="text-primary text-[28px] animate-pulse" />
-                             <h1 className="text-white tracking-tight text-2xl font-bold uppercase leading-tight">{ride.status === 'in_progress' ? 'EN ROUTE TO DESTINATION' : 'HEADING TO USER'}</h1>
-                        </div>
-                        <p className="text-[#cb9090] text-sm font-medium">Picking up {displayUserName}</p>
+            <div className="flex-1 bg-[#231010] relative z-10 -mt-10 rounded-t-[3rem] border-t border-[#683131] shadow-2xl flex flex-col">
+                <div className="w-12 h-1.5 bg-[#683131] rounded-full mx-auto mt-4 mb-2"></div>
+                <div className="px-8 pt-4 pb-10 flex flex-col h-full space-y-8">
+                    <div className="text-center space-y-1">
+                        <h1 className="text-white tracking-tighter text-3xl font-black uppercase leading-tight">
+                            {customer?.firstName} {customer?.lastName[0]}.
+                        </h1>
+                        <p className="text-[#cb9090] text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2">
+                            <Star className="size-3 text-primary fill-current" /> 4.9 Passenger Score
+                        </p>
                     </div>
 
-                    <div className="flex flex-col gap-4 rounded-xl border border-[#683131] bg-[#2a1313] p-4 shadow-lg mb-6">
+                    <div className="p-6 rounded-[2rem] bg-white/5 border border-white/5 space-y-6">
                         <div className="flex items-center gap-4">
-                             <Avatar className="h-16 w-16 rounded-full border-2 border-[#683131]">
-                                <AvatarImage src={rideUser?.photoURL || userPortrait?.imageUrl} />
-                                <AvatarFallback>{displayUserInitials}</AvatarFallback>
-                             </Avatar>
-                            <div className="flex flex-col flex-1 justify-center overflow-hidden">
-                                <div className="flex justify-between items-start">
-                                    <p className="text-white text-lg font-bold leading-tight tracking-[-0.015em] truncate">{displayUserName}</p>
-                                     <div className="flex items-center text-xs font-bold text-yellow-500 bg-yellow-500/10 px-1.5 py-0.5 rounded">
-                                        <Star className="text-yellow-500 text-[14px] mr-1 fill-current" />
-                                        {rideUser?.rating || 'N/A'}
-                                    </div>
-                                </div>
-                                <p className="text-[#cb9090] text-sm font-normal leading-normal mt-0.5">Pickup: {ride.pickupLocation}</p>
+                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><MapPin size={20}/></div>
+                            <div className="flex-1 min-w-0">
+                                <p className="text-[10px] font-black text-white/40 uppercase tracking-widest">Target Site</p>
+                                <p className="text-sm font-bold truncate">{isInProgress ? ride.dropoffAddress : ride.pickupAddress}</p>
                             </div>
                         </div>
-                        <div className="h-px bg-[#683131]/50 w-full"></div>
-                         <div className="flex justify-between items-center px-1">
-                            <div className="flex items-center gap-2">
-                                <Clock className="text-[#cb9090] text-xl" />
-                                <p className="text-white text-sm font-bold">Arriving in <span className="text-primary text-base">4 min</span></p>
+                        <div className="h-px bg-white/5"></div>
+                        <div className="flex justify-between items-center">
+                            <div className="flex items-center gap-3">
+                                <Clock className="text-primary size-5" />
+                                <span className="text-sm font-black uppercase">4 Mins</span>
                             </div>
-                            <div className="flex items-center gap-2">
-                                <MapPin className="text-[#cb9090] text-xl" />
-                                <p className="text-[#cb9090] text-sm truncate max-w-[120px]">2.4 km away</p>
+                            <div className="flex items-center gap-3">
+                                <Navigation className="text-primary size-5" />
+                                <span className="text-sm font-black uppercase">2.4 KM</span>
                             </div>
                         </div>
                     </div>
                     
-                    <div className="grid grid-cols-2 gap-3 mt-auto">
-                        <Button asChild variant="outline" className="relative flex items-center justify-center gap-2 h-16 rounded-xl border-[#683131] bg-[#231010] hover:bg-[#2f1616] group">
-                           <Link href={`/chat/${ride.chatId}`}>
-                             <MessageSquare className="text-white group-hover:text-primary transition-colors h-6 w-6" />
-                             <span className="text-white text-sm font-bold uppercase tracking-wider">Chat</span>
+                    <div className="mt-auto grid grid-cols-2 gap-4">
+                        <Button asChild variant="outline" className="h-16 rounded-[1.5rem] border-white/10 bg-white/5 hover:bg-white/10 text-white font-black uppercase tracking-widest text-[10px]">
+                           <Link href={`/chat/${ride.chatId}`} className="flex items-center gap-2">
+                             <MessageSquare className="size-5" /> Chat
                            </Link>
                         </Button>
-                        <Button onClick={handleCompleteRide} disabled={isCompleting} className="flex items-center justify-center gap-3 h-16 rounded-xl">
-                            <CheckCircle className="text-2xl h-7 w-7" />
-                            <span className="text-base font-bold uppercase tracking-wider leading-none">{isCompleting ? 'Completing...' : 'Complete Ride'}</span>
-                        </Button>
-                    </div>
+                        
+                        {isMatched && (
+                            <Button onClick={handleStartMission} disabled={isUpdating} className="h-16 rounded-[1.5rem] bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/30">
+                                {isUpdating ? 'Syncing...' : 'Start Mission'}
+                            </Button>
+                        )}
 
-                    <div className="flex justify-center gap-6 mt-5 opacity-60">
-                        <Button variant="ghost" className="text-[#cb9090] text-xs font-bold hover:text-white transition flex items-center gap-1.5">
-                            <Share className="h-4 w-4"/> Share Status
-                        </Button>
-                        <div className="w-px h-4 bg-[#683131]"></div>
-                        <Button variant="ghost" className="text-[#cb9090] text-xs font-bold hover:text-white transition flex items-center gap-1.5">
-                            <X className="h-4 w-4"/> Cancel Ride
-                        </Button>
+                        {isInProgress && (
+                            <Button onClick={handleCompleteMission} disabled={isUpdating} className="h-16 rounded-[1.5rem] bg-green-600 hover:bg-green-700 text-white font-black uppercase tracking-widest text-[10px] shadow-xl shadow-green-600/30">
+                                {isUpdating ? 'Finalizing...' : 'Complete Mission'}
+                            </Button>
+                        )}
                     </div>
                 </div>
             </div>
         </div>
     );
 }
-
-    
