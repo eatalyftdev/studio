@@ -42,9 +42,14 @@ export default function DriverLoginPage() {
 
   useEffect(() => {
     if (!isUserLoading && currentUser) {
-        // Redirection handled by AppInitializer or specific role check
+        // Double check role for immediate redirect
+        if (firestore) {
+            getDoc(doc(firestore, 'drivers', currentUser.uid)).then(snap => {
+                if (snap.exists()) router.replace('/driver/dashboard');
+            });
+        }
     }
-  }, [currentUser, isUserLoading]);
+  }, [currentUser, isUserLoading, firestore, router]);
 
   const handleLoginSuccess = async (user: User) => {
     if (!firestore) return;
@@ -131,12 +136,12 @@ export default function DriverLoginPage() {
           )}
         />
 
-        <div className="p-5 rounded-[1.5rem] bg-primary/5 border border-primary/10 flex items-start gap-4">
-            <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                <ShieldCheck size={18} />
+        <div className="p-6 rounded-[2rem] bg-primary/5 border border-primary/10 flex items-start gap-4">
+            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 shadow-sm border border-primary/10">
+                <ShieldCheck size={20} />
             </div>
             <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest">
-                Secure pilot handshake initialized. Authorization required for mission manifest access.
+                Secure pilot handshake initialized. Authorization required for mission manifest access. All session data is end-to-end encrypted.
             </p>
         </div>
 

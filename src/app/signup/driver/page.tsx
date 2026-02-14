@@ -243,7 +243,7 @@ export default function DriverSignupPage() {
                 <Badge variant="outline" className="border-primary/20 text-primary text-[8px] font-black h-5 px-2 uppercase">Required</Badge>
             </div>
             <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest">
-                By initializing this node, you agree to undergo a high-fidelity biometric and background audit as per the Eatalyft Security Core mandate.
+                By initializing this node, you agree to undergo a high-fidelity biometric and background audit as per the Eatalyft Security Core mandate. Every mission is tracked via the national grid.
             </p>
         </div>
 
