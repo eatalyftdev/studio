@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState, useEffect, useRef } from 'react';
@@ -22,12 +23,13 @@ import {
     ArrowRight,
     Map as MapIcon,
     Layers,
-    TrafficCone
+    TrafficCone,
+    Loader2
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { doc, collection, query, where, limit, onSnapshot, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { doc, collection, query, where, limit, onSnapshot, getDoc, serverTimestamp, updateDoc, orderBy } from 'firebase/firestore';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
@@ -122,7 +124,7 @@ function DriverGridMapContent() {
         }
     }, [driver?.isOnline, driverLocation, driverRef]);
 
-    // Mission Dispatch Listener
+    // Mission Dispatch Sync
     useEffect(() => {
         if (!firestore || !user || !driver?.isOnline || driver?.availability !== 'available') {
             setActiveRequestNode(null);
@@ -178,6 +180,7 @@ function DriverGridMapContent() {
             {/* GOOGLE MAP LAYER */}
             <div className="absolute inset-0 z-0">
                 <GoogleMap
+                    onLoad={(m) => { mapRef.current = m; }}
                     mapContainerStyle={mapContainerStyle}
                     center={center}
                     zoom={zoom}
@@ -243,7 +246,7 @@ function DriverGridMapContent() {
 
             {/* MAP NAVIGATION CONTROLS */}
             <div className="absolute right-4 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-3 pointer-events-auto">
-                <Button variant="secondary" size="icon" className="size-11 rounded-xl bg-background-dark/80 backdrop-blur-md border border-white/10 shadow-2xl text-white hover:bg-primary hover:text-white transition-all active:scale-90">
+                <Button variant="secondary" size="icon" className="size-11 rounded-xl bg-background-dark/80 backdrop-blur-md border border-white/10 shadow-2xl text-white hover:bg-white/5 active:scale-90 transition-all active:scale-90">
                     <Layers size={20} />
                 </Button>
                 <div className="flex flex-col rounded-xl bg-background-dark/80 backdrop-blur-md border border-white/10 shadow-2xl overflow-hidden">
