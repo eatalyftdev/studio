@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -28,6 +27,7 @@ import {
     Activity,
     Zap,
     ChevronRight,
+    MessageCircle,
     ArrowRight,
     Loader2,
     Car,
@@ -65,6 +65,7 @@ type Customer = {
     lastName: string;
     photoURL?: string;
     rating?: number;
+    phoneNumber?: string;
 };
 
 const mapContainerStyle = { width: '100%', height: '100%' };
@@ -77,7 +78,7 @@ const darkMapStyle = [
 
 const libraries: ('places')[] = ['places'];
 
-function RideTrackingMap({ ride, isDark }: { ride: Ride, isDark: boolean }) {
+function RideTrackingMap({ ride, driver, isDark }: { ride: Ride, driver: any, isDark: boolean }) {
     const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
     const mapRef = useRef<google.maps.Map | null>(null);
 
@@ -101,11 +102,14 @@ function RideTrackingMap({ ride, isDark }: { ride: Ride, isDark: boolean }) {
                     const bounds = new google.maps.LatLngBounds();
                     bounds.extend({ lat: ride.pickupCoords.latitude, lng: ride.pickupCoords.longitude });
                     bounds.extend({ lat: ride.dropoffCoords.latitude, lng: ride.dropoffCoords.longitude });
+                    if (driver?.location) {
+                        bounds.extend({ lat: driver.location.latitude, lng: driver.location.longitude });
+                    }
                     mapRef.current.fitBounds(bounds, 100);
                 }
             }
         });
-    }, [ride.pickupCoords, ride.dropoffCoords]);
+    }, [ride.pickupCoords, ride.dropoffCoords, driver?.location]);
 
     return (
         <GoogleMap 
@@ -124,7 +128,17 @@ function RideTrackingMap({ ride, isDark }: { ride: Ride, isDark: boolean }) {
                     }} 
                 />
             )}
-            {ride.pickupCoords && (
+            {driver?.location && (
+                <MarkerF 
+                    position={{ lat: driver.location.latitude, lng: driver.location.longitude }} 
+                    icon={{ 
+                        url: '/car-icon.svg', 
+                        scaledSize: new window.google.maps.Size(40, 40), 
+                        anchor: new window.google.maps.Point(20, 20) 
+                    }} 
+                />
+            )}
+            {ride.pickupCoords && !driver?.location && (
                 <MarkerF 
                     position={{ lat: ride.pickupCoords.latitude, lng: ride.pickupCoords.longitude }} 
                     icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }}
@@ -152,6 +166,7 @@ export default function DriverRidePage() {
     const [customer, setCustomer] = useState<Customer | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isDark, setIsDark] = useState(false);
+    const [driverData, setDriverData] = useState<any>(null);
 
     const { isLoaded } = useLoadScript({
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
@@ -180,6 +195,12 @@ export default function DriverRidePage() {
                     if (data.status === 'completed' || data.status === 'cancelled') {
                         router.replace(`/driver/ride/${rideId}/complete`);
                         return;
+                    }
+
+                    // Fetch Driver Data for Map Tracking
+                    if (data.driverId) {
+                        const dSnap = await getDoc(doc(firestore, 'drivers', data.driverId));
+                        if (dSnap.exists()) setDriverData(dSnap.data());
                     }
 
                     // Fetch Customer Data Node
@@ -257,7 +278,7 @@ export default function DriverRidePage() {
             <main className="relative flex-1 flex flex-col overflow-hidden">
                 {/* Interactive Map Section */}
                 <div className="absolute inset-0 z-0">
-                    <RideTrackingMap ride={ride} isDark={isDark} />
+                    <RideTrackingMap ride={ride} driver={driverData} isDark={isDark} />
                     <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-background/90 dark:from-background-dark/90 via-transparent to-background dark:to-background-dark"></div>
                     
                     {/* Map UI Elements (Floating Zoom) */}
@@ -299,16 +320,16 @@ export default function DriverRidePage() {
                                         </AvatarFallback>
                                     </Avatar>
                                     <div className="absolute -bottom-1 -right-1 bg-primary text-white text-[8px] font-black px-2 py-0.5 rounded-lg uppercase tracking-widest shadow-lg border border-background dark:border-background-dark">
-                                        Verified
+                                        Pro
                                     </div>
                                 </div>
                                 <div className="space-y-1">
-                                    <p className="text-[9px] font-black text-primary uppercase tracking-[0.3em] opacity-60">Participant</p>
+                                    <p className="text-[9px] font-black text-primary uppercase tracking-[0.3em] opacity-60">Passenger</p>
                                     <h2 className="text-3xl font-black uppercase tracking-tighter text-foreground dark:text-white leading-none">
                                         {customer?.firstName || 'Syncing...'} {customer?.lastName || ''}
                                     </h2>
                                     <div className="flex items-center gap-2 mt-2">
-                                        <div className="flex items-center gap-1 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20 shadow-sm">
+                                        <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[10px] font-black border border-amber-500/20 shadow-sm">
                                             <Star size={10} className="text-amber-500 fill-current" />
                                             <span className="text-[10px] font-black text-amber-500">{customer?.rating || '5.0'}</span>
                                         </div>
@@ -324,7 +345,7 @@ export default function DriverRidePage() {
                                     </Link>
                                 </Button>
                                 <Button size="icon" className="size-12 rounded-2xl border border-primary/40 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all shadow-sm" asChild>
-                                    <a href={`tel:${customer?.id || ''}`}>
+                                    <a href={customer?.phoneNumber ? `tel:${customer.phoneNumber}` : '#'}>
                                         <Phone size={20} />
                                     </a>
                                 </Button>
