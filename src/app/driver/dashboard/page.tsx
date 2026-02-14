@@ -48,13 +48,13 @@ type DriverProfile = {
   photoUrl?: string;
 };
 
-type RideRequest = {
+type RideRequestNode = {
     id: string;
     rideId: string;
     status: 'pending' | 'accepted' | 'expired';
 };
 
-type RideDetails = {
+type RideManifest = {
     id: string;
     pickupAddress: string;
     dropoffAddress: string;
@@ -72,8 +72,8 @@ export default function DriverDashboardPage() {
   const { activities } = useUserNotifications(user?.uid);
   const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
 
-  const [activeRequest, setActiveRequest] = useState<RideRequest | null>(null);
-  const [rideDetails, setRideDetails] = useState<RideDetails | null>(null);
+  const [activeRequestNode, setActiveRequestNode] = useState<RideRequestNode | null>(null);
+  const [rideManifest, setRideManifest] = useState<RideManifest | null>(null);
   const presenceStopperRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -90,7 +90,7 @@ export default function DriverDashboardPage() {
 
   const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
 
-  // RTDB Presence Sync - Controlled Lifecycle
+  // RTDB Presence Sync
   useEffect(() => {
     if (!rtdb || !firestore || !user || !driver) return;
 
@@ -105,17 +105,13 @@ export default function DriverDashboardPage() {
         presenceStopperRef.current = null;
       }
     }
-
-    return () => {
-      // Clean up only on actual unmount to avoid race conditions with toggles
-    };
   }, [driver?.isOnline, rtdb, firestore, user, driver]);
 
-  // Request Sync
+  // Mission Dispatch Sync
   useEffect(() => {
     if (!firestore || !user || !driver?.isOnline || driver?.availability !== 'available') {
-        setActiveRequest(null);
-        setRideDetails(null);
+        setActiveRequestNode(null);
+        setRideManifest(null);
         return;
     }
 
@@ -129,21 +125,21 @@ export default function DriverDashboardPage() {
 
     const unsubscribe = onSnapshot(q, async (snapshot) => {
         if (!snapshot.empty) {
-            const reqData = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as RideRequest;
-            setActiveRequest(reqData);
+            const reqData = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as RideRequestNode;
+            setActiveRequestNode(reqData);
             
             try {
                 const rSnap = await getDoc(doc(firestore, 'rides', reqData.rideId));
                 if (rSnap.exists()) {
-                    setRideDetails({ id: rSnap.id, ...rSnap.data() } as RideDetails);
+                    setRideManifest({ id: rSnap.id, ...rSnap.data() } as RideManifest);
                     playNotificationSound();
                 }
             } catch (err) {
-                console.error("Error fetching ride manifest for request:", err);
+                console.error("Authority node failure: Could not retrieve mission details.", err);
             }
         } else {
-            setActiveRequest(null);
-            setRideDetails(null);
+            setActiveRequestNode(null);
+            setRideManifest(null);
         }
     });
 
@@ -157,14 +153,14 @@ export default function DriverDashboardPage() {
         availability: checked ? 'available' : 'offline',
         updatedAt: serverTimestamp() 
     });
-    toast({ title: `Hub Protocol: ${checked ? 'ACTIVE' : 'PASSIVE'}` });
+    toast({ title: `EataSync Node: ${checked ? 'ACTIVE' : 'PASSIVE'}` });
   };
 
-  const handleAccept = async () => {
-    if (!activeRequest || !user) return;
-    const success = await acceptRide(activeRequest.rideId);
+  const handleAcceptMission = async () => {
+    if (!activeRequestNode || !user) return;
+    const success = await acceptRide(activeRequestNode.rideId);
     if (success) {
-        router.push(`/driver/ride/${activeRequest.rideId}`);
+        router.push(`/driver/ride/${activeRequestNode.rideId}`);
     }
   };
 
@@ -181,10 +177,10 @@ export default function DriverDashboardPage() {
               </div>
               <div className="space-y-3">
                 <h2 className="text-3xl font-black uppercase tracking-tighter">Active Mission</h2>
-                <p className="text-xs text-muted-foreground font-bold uppercase tracking-[0.3em] opacity-60">Manifest node currently locked.</p>
+                <p className="text-xs text-muted-foreground font-bold uppercase tracking-[0.3em] opacity-60">Fleet logic node currently locked.</p>
               </div>
               <Button onClick={() => router.push(`/driver/ride/${driver.currentJobId}`)} className="h-16 px-12 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] shadow-2xl shadow-primary/30 active:scale-[0.98] transition-all">
-                  Resume Mission
+                  Return to Manifest
               </Button>
           </div>
       )
@@ -204,16 +200,16 @@ export default function DriverDashboardPage() {
                     <div className={cn("absolute -bottom-1 -right-1 size-3.5 rounded-full border-2 border-background", driver?.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
                 </div>
                 <div className="flex flex-col">
-                    <h2 className="text-xl font-black uppercase tracking-tighter leading-none">Hub Status</h2>
+                    <h2 className="text-xl font-black uppercase tracking-tighter leading-none">Dispatcher Hub</h2>
                     <div className="flex items-center gap-2 mt-1.5">
-                        <span className="text-[10px] text-primary font-black uppercase tracking-[0.2em]">Live Dispatch Active</span>
+                        <span className="text-[10px] text-primary font-black uppercase tracking-[0.2em]">Pilot Authority Active</span>
                         {driver?.isVerified && <ShieldCheck size={12} className="text-primary" />}
                     </div>
                 </div>
             </div>
             <div className="flex items-center gap-3">
                 <div className="hidden sm:flex items-center gap-3 bg-secondary/50 px-4 py-2 rounded-2xl border border-border/50 shadow-inner">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-foreground">{driver?.isOnline ? 'Active Now' : 'Offline'}</span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-foreground">{driver?.isOnline ? 'Online' : 'Offline'}</span>
                     <Switch checked={driver?.isOnline || false} onCheckedChange={handleStatusChange} />
                 </div>
                 <Button asChild variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary transition-all border border-border/50">
@@ -228,13 +224,13 @@ export default function DriverDashboardPage() {
         <main className="p-6 md:p-10 lg:p-12 space-y-12">
             <section className="sm:hidden bg-secondary/30 rounded-[2.5rem] p-8 border border-border/50 shadow-inner flex items-center justify-between group">
                 <div className="space-y-1">
-                    <p className="text-xl font-black uppercase tracking-tighter">{driver?.isOnline ? 'Broadcasting' : 'Passive'}</p>
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Grid Sync</p>
+                    <p className="text-xl font-black uppercase tracking-tighter">{driver?.isOnline ? 'Active Status' : 'Passive Status'}</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Synchronized Discovery</p>
                 </div>
                 <Switch checked={driver?.isOnline || false} onCheckedChange={handleStatusChange} />
             </section>
 
-            {activeRequest && rideDetails ? (
+            {activeRequestNode && rideManifest ? (
                 <section className="animate-in zoom-in-95 duration-500 max-w-2xl mx-auto w-full">
                     <div className="bg-card border-2 border-primary rounded-[3rem] p-10 shadow-2xl relative overflow-hidden group">
                         <div className="absolute -right-10 -top-10 size-64 bg-primary/5 rounded-full blur-[80px]"></div>
@@ -247,14 +243,14 @@ export default function DriverDashboardPage() {
                                 </div>
                                 <div className="space-y-1">
                                     <div className="flex items-center gap-3">
-                                        <h3 className="text-2xl font-black uppercase tracking-tighter leading-none">New Mission</h3>
-                                        <Badge className="bg-primary/10 text-primary border-primary/20 font-black text-[9px] uppercase px-2.5 h-5 animate-pulse">URGENT</Badge>
+                                        <h3 className="text-2xl font-black uppercase tracking-tighter leading-none">Incoming Mission</h3>
+                                        <Badge className="bg-primary/10 text-primary border-primary/20 font-black text-[9px] uppercase px-2.5 h-5 animate-pulse">MATCHED</Badge>
                                     </div>
-                                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Incoming Manifest Node</p>
+                                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified Authority Node</p>
                                 </div>
                             </div>
                             <div className="text-right">
-                                <p className="text-4xl font-black tracking-tighter text-foreground leading-none">₣{(rideDetails.fare || 0).toLocaleString()}</p>
+                                <p className="text-4xl font-black tracking-tighter text-foreground leading-none">₣{(rideManifest.fare || 0).toLocaleString()}</p>
                                 <p className="text-[9px] font-black text-primary uppercase tracking-[0.3em] mt-2">Verified Yield</p>
                             </div>
                         </div>
@@ -264,24 +260,24 @@ export default function DriverDashboardPage() {
                             <div className="flex gap-5 items-center relative z-10">
                                 <div className="size-3 rounded-full bg-primary ring-4 ring-background shadow-lg shadow-primary/40"></div>
                                 <div className="flex-1 min-w-0">
-                                    <span className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">Pick-Up Node</span>
-                                    <p className="text-sm font-bold uppercase truncate pr-4 text-foreground">{rideDetails.pickupAddress}</p>
+                                    <span className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">Start Hub</span>
+                                    <p className="text-sm font-bold uppercase truncate pr-4 text-foreground">{rideManifest.pickupAddress}</p>
                                 </div>
                             </div>
                             <div className="flex gap-5 items-center relative z-10">
                                 <div className="size-3 rounded-full bg-foreground ring-4 ring-background"></div>
                                 <div className="flex-1 min-w-0">
-                                    <span className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">Drop-Off Node</span>
-                                    <p className="text-sm font-bold uppercase truncate pr-4 text-foreground">{rideDetails.dropoffAddress}</p>
+                                    <span className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">End Hub</span>
+                                    <p className="text-sm font-bold uppercase truncate pr-4 text-foreground">{rideManifest.dropoffAddress}</p>
                                 </div>
                             </div>
                         </div>
 
                         <div className="flex flex-col sm:flex-row gap-4 relative z-10">
-                            <Button variant="ghost" onClick={() => setActiveRequest(null)} className="flex-1 h-16 rounded-2xl bg-secondary/50 hover:bg-destructive/10 text-muted-foreground hover:text-destructive font-black uppercase tracking-widest text-[11px] transition-all">Decline</Button>
-                            <Button onClick={handleAccept} disabled={isActionLoading} className="flex-[2] h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-2xl shadow-primary/40 group overflow-hidden relative">
+                            <Button variant="ghost" onClick={() => setActiveRequestNode(null)} className="flex-1 h-16 rounded-2xl bg-secondary/50 hover:bg-destructive/10 text-muted-foreground hover:text-destructive font-black uppercase tracking-widest text-[11px] transition-all">Decline</Button>
+                            <Button onClick={handleAcceptMission} disabled={isActionLoading} className="flex-[2] h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-2xl shadow-primary/40 group overflow-hidden relative">
                                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-                                <span className="relative z-10">{isActionLoading ? 'Authorizing...' : 'Authorize Mission'}</span>
+                                <span className="relative z-10">{isActionLoading ? 'SYNCING...' : 'AUTHORIZE MISSION'}</span>
                                 <ArrowRight size={18} className="ml-2 group-hover:translate-x-1 transition-transform relative z-10" />
                             </Button>
                         </div>
@@ -293,7 +289,7 @@ export default function DriverDashboardPage() {
                     <div className="space-y-2">
                         <h3 className="text-2xl font-black uppercase tracking-tighter">Radar Passive</h3>
                         <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] max-w-[250px] mx-auto leading-relaxed">
-                            Scanning the mobility cluster for incoming manifests...
+                            Scanning the mobility grid for incoming mission manifests...
                         </p>
                     </div>
                 </section>
@@ -314,17 +310,17 @@ export default function DriverDashboardPage() {
                         <Activity size={24} />
                     </div>
                     <div className="mt-4">
-                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Efficiency</p>
-                        <p className="text-3xl font-black tracking-tighter text-foreground">98.4%</p>
+                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Network Logic</p>
+                        <p className="text-3xl font-black tracking-tighter text-foreground">Verified</p>
                     </div>
                 </div>
                 <div className="p-8 rounded-[2.5rem] bg-primary text-white shadow-2xl shadow-primary/20 relative overflow-hidden group">
                     <div className="relative z-10 flex flex-col gap-2 h-full justify-between">
                         <div>
-                            <p className="text-[9px] font-black uppercase tracking-[0.3em] opacity-60">Security Level</p>
-                            <p className="text-2xl font-black tracking-tighter uppercase">Certified</p>
+                            <p className="text-[9px] font-black uppercase tracking-[0.3em] opacity-60">Status</p>
+                            <p className="text-2xl font-black tracking-tighter uppercase">Authorized</p>
                         </div>
-                        <Badge variant="outline" className="w-fit border-white/20 text-white font-black text-[8px] uppercase tracking-widest px-2 h-5">Verified AM-04</Badge>
+                        <Badge variant="outline" className="w-fit border-white/20 text-white font-black text-[8px] uppercase tracking-widest px-2 h-5">AM-04 Grid</Badge>
                     </div>
                     <ShieldCheck className="absolute -right-4 -bottom-4 size-24 opacity-10 rotate-12 group-hover:rotate-0 transition-transform duration-700" />
                 </div>

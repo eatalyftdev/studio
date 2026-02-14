@@ -1,5 +1,5 @@
 
-'use client';
+'use server';
 
 import { useState } from 'react';
 import { useUser } from '@/firebase';
@@ -28,6 +28,12 @@ export function useDriverActions() {
             },
             body: JSON.stringify(body),
         });
+        
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || 'Gateway protocol mismatch');
+        }
+        
         return response.json();
     };
 
@@ -35,7 +41,6 @@ export function useDriverActions() {
         setIsActionLoading(true);
         try {
             const result = await callApi('accept', { rideId });
-            if (result.error) throw new Error(result.error);
             toast({ title: 'Mission Authorized!', description: 'Heading to the pickup location.' });
             return true;
         } catch (error: any) {
@@ -50,7 +55,6 @@ export function useDriverActions() {
         setIsActionLoading(true);
         try {
             const result = await callApi('start', { rideId });
-            if (result.error) throw new Error(result.error);
             toast({ title: 'Mission In Progress', description: 'Drive safely to the dropoff node.' });
             return true;
         } catch (error: any) {
@@ -65,7 +69,6 @@ export function useDriverActions() {
         setIsActionLoading(true);
         try {
             const result = await callApi('complete', { rideId, distanceMeters, durationMinutes });
-            if (result.error) throw new Error(result.error);
             toast({ title: 'Mission Accomplished!', description: `Settlement: ₣${result.fare?.toLocaleString()}` });
             return true;
         } catch (error: any) {

@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
             throw new Error("Pilot node is currently busy or offline.");
         }
 
-        // Atomic Update: Link Pilot to Manifest
+        // 1. Atomic Update: Link Pilot to Manifest
         tx.update(rideRef, {
             status: 'matched',
             driverId: driverId,
@@ -51,20 +51,25 @@ export async function POST(request: NextRequest) {
             updatedAt: Timestamp.now()
         });
 
+        // 2. Update Grid Status
         tx.update(driverRef, {
             availability: 'busy',
             currentJobId: rideId,
             updatedAt: Timestamp.now()
         });
 
-        // Close all other requests for this ride
-        const otherReqs = await db.collection('driver_requests')
+        // 3. Finalize Request Nodes
+        const requestsSnap = await db.collection('driver_requests')
             .where('rideId', '==', rideId)
-            .where('status', '==', 'pending')
             .get();
             
-        otherReqs.forEach(doc => {
-            tx.update(doc.ref, { status: 'expired' });
+        requestsSnap.forEach(doc => {
+            const data = doc.data();
+            if (data.driverId === driverId) {
+                tx.update(doc.ref, { status: 'accepted', updatedAt: Timestamp.now() });
+            } else {
+                tx.update(doc.ref, { status: 'expired', updatedAt: Timestamp.now() });
+            }
         });
 
         return { success: true };
