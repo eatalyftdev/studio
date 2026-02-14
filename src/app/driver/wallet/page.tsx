@@ -27,7 +27,8 @@ import {
     Activity,
     ShieldCheck,
     ArrowUpRight,
-    ArrowRight
+    ArrowRight,
+    Receipt
 } from 'lucide-react';
 import { format, isToday } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -93,24 +94,24 @@ export default function DriverWalletPage() {
   if (!user) return null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background font-display text-foreground selection:bg-primary selection:text-white transition-all duration-700 pb-40">
+    <div className="w-full max-w-7xl mx-auto flex flex-col min-h-screen bg-background text-foreground font-display animate-in fade-in duration-1000">
         <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-4">
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={() => router.back()}>
+                <Button variant="ghost" size="icon" className="rounded-full size-11 bg-secondary/50 active:scale-90 transition-all md:hidden" onClick={() => router.back()}>
                     <ArrowLeft size={20} />
                 </Button>
                 <div className="flex flex-col">
                     <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">EataPay Pilot</span>
-                    <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Earnings Hub</h1>
+                    <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Earnings Ledger</h1>
                 </div>
             </div>
-            <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary">
+            <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary border border-border/50 shadow-sm">
                 <Bell size={20} />
                 <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background"></span>
             </Button>
         </header>
 
-        <main className="max-w-5xl mx-auto w-full p-6 md:p-10 lg:p-12 space-y-12">
+        <main className="p-6 md:p-10 lg:p-12 space-y-12">
             
             {/* Liquidity Center */}
             <section className="animate-in fade-in slide-in-from-bottom-4 duration-1000">

@@ -31,7 +31,8 @@ import {
     Phone,
     Mail,
     Shield,
-    X
+    X,
+    MapPin
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -69,7 +70,7 @@ const StatNode = ({ label, value, color, icon: Icon }: { label: string, value: s
         {Icon && <Icon size={16} className={cn("mb-3 opacity-40", color)} />}
         <p className={cn("text-2xl font-black tracking-tighter leading-none relative z-10", color || "text-foreground")}>{value}</p>
         <p className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground mt-2 opacity-60 relative z-10">{label}</p>
-        <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+        <div className="absolute -right-4 -bottom-4 size-12 bg-primary/5 rounded-full blur-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
     </div>
 );
 
@@ -131,10 +132,10 @@ export default function DriverProfilePage() {
     if (!driver) return <div className="p-20 text-center font-black uppercase opacity-20">Pilot Node Inactive</div>;
 
     return (
-        <div className="min-h-screen bg-background text-foreground font-display selection:bg-primary selection:text-white pb-40 transition-all duration-700">
+        <div className="w-full max-w-7xl mx-auto flex flex-col min-h-screen bg-background text-foreground font-display animate-in fade-in duration-1000">
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
-                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={() => router.back()}>
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all md:hidden" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
                     </Button>
                     <div className="flex flex-col">
@@ -143,11 +144,11 @@ export default function DriverProfilePage() {
                     </div>
                 </div>
                 <Badge variant="outline" className="h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
-                    ID: {driver.id.substring(0,8).toUpperCase()}
+                    PILOT NODE
                 </Badge>
             </header>
 
-            <main className="max-w-7xl mx-auto p-6 md:p-10 lg:p-12">
+            <main className="p-6 md:p-10 lg:p-12">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
                     
                     {/* Left Pane: Identity Context */}
@@ -243,7 +244,6 @@ export default function DriverProfilePage() {
                                             <Badge className="bg-background/90 backdrop-blur-md text-foreground border-none font-black text-[8px] uppercase px-3 h-6 flex items-center gap-1.5 shadow-xl">
                                                 <ShieldCheck size={12} className="text-primary" /> Verified Node
                                             </Badge>
-                                            <Button size="icon" variant="ghost" className="size-8 rounded-lg bg-background/90 backdrop-blur-md hover:bg-destructive hover:text-white transition-all"><X size={14}/></Button>
                                         </div>
                                     </div>
                                 ))}
@@ -270,7 +270,7 @@ export default function DriverProfilePage() {
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-4">
-                                            <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary"><Activity size={24}/></div>
+                                            <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary"><ActivityIcon size={24}/></div>
                                             <div>
                                                 <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-1">Digital Plate ID</p>
                                                 <h4 className="text-lg font-black uppercase tracking-tighter font-mono">{driver.vehicleDetails.licensePlate}</h4>

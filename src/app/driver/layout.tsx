@@ -1,43 +1,50 @@
 
 'use client';
 
+import React, { ReactNode, useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, notFound } from 'next/navigation';
-import { Home, Wallet, Map as MapIcon, Settings, User } from 'lucide-react';
+import { 
+    LayoutDashboard, 
+    Wallet, 
+    Settings, 
+    LogOut, 
+    Car, 
+    Bell,
+    ShieldCheck,
+    Activity
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useFirestore } from '@/firebase';
-import { ReactNode, useState, useEffect } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Head from 'next/head';
+import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { signOut } from 'firebase/auth';
+import { useAuth } from '@/firebase';
 
 const navItems = [
-  { href: '/driver/dashboard', label: 'Dashboard', icon: Home },
-  { href: '/driver/map', label: 'Map', icon: MapIcon },
-  { href: '/driver/request', label: 'Request', icon: 'add', isCentral: true },
+  { href: '/driver/dashboard', label: 'Hub', icon: LayoutDashboard },
   { href: '/driver/wallet', label: 'Wallet', icon: Wallet },
-  { href: '/driver/settings', label: 'Settings', icon: Settings },
+  { href: '/driver/profile', label: 'Identity', icon: Settings },
 ];
 
-export default function DriverLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export default function DriverLayout({ children }: { children: ReactNode }) {
     const pathname = usePathname();
     const router = useRouter();
     const { user, isUserLoading } = useUser();
+    const auth = useAuth();
     const firestore = useFirestore();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isDriver, setIsDriver] = useState(false);
 
-    const isAuthPage = pathname === '/driver/login' || pathname === '/signup/driver' || pathname === '/signup/driver/register';
+    const isAuthPage = pathname === '/driver/login' || pathname === '/signup/driver';
 
     useEffect(() => {
         if (isUserLoading) return;
 
         if (!user) {
-            // If user is not logged in and not on an auth page, redirect to driver login.
             if (!isAuthPage) {
                 router.replace('/driver/login');
             }
@@ -45,7 +52,6 @@ export default function DriverLayout({
             return;
         }
 
-        // If user is logged in, check their role.
         const checkDriverRole = async () => {
             if (!firestore) {
                 setIsCheckingRole(false);
@@ -56,20 +62,17 @@ export default function DriverLayout({
                 const driverDoc = await getDoc(driverDocRef);
                 if (driverDoc.exists()) {
                     setIsDriver(true);
-                    // If they are a driver and on an auth page, redirect to dashboard.
                     if (isAuthPage) {
                         router.replace('/driver/dashboard');
                     }
                 } else {
                     setIsDriver(false);
-                    // If they are NOT a driver and trying to access a protected page, show notFound.
                     if (!isAuthPage) {
                        notFound();
                     }
                 }
             } catch (error) {
                 console.error("Error checking driver role:", error);
-                // In case of error, deny access to protected pages.
                 if (!isAuthPage) {
                     notFound();
                 }
@@ -82,17 +85,24 @@ export default function DriverLayout({
 
     }, [user, isUserLoading, firestore, router, isAuthPage, pathname]);
 
+    const handleLogout = async () => {
+        if (auth) {
+            await signOut(auth);
+            router.push('/driver/login');
+        }
+    };
+
     if (isUserLoading || isCheckingRole) {
         return <LoadingSpinner />;
     }
     
-    // This final check ensures non-drivers can't see driver pages,
-    // while still allowing auth pages to render for everyone.
     if (!isAuthPage && !isDriver) {
         return notFound();
     }
     
-    const showNav = !isAuthPage && pathname !== '/driver/map';
+    if (isAuthPage) {
+        return <main>{children}</main>;
+    }
 
   return (
     <>
@@ -100,33 +110,73 @@ export default function DriverLayout({
         <link rel="manifest" href="/driver-manifest.json" />
         <meta name="theme-color" content="#1a0c0c" />
       </Head>
-      <div className="max-w-md mx-auto bg-background-dark">
-        <main>{children}</main>
-        {showNav && (
-          <div className="fixed bottom-0 w-full max-w-md bg-background-dark/95 backdrop-blur-lg border-t border-surface-highlight/30 z-50">
-              <div className="flex justify-around items-center h-[70px] px-2">
-                  {navItems.map((item) => {
-                      const isActive = item.href === pathname;
-                      if (item.isCentral) {
-                          return (
-                              <div key={item.label} className="relative -top-5">
-                                  <button className="size-14 rounded-full bg-primary flex items-center justify-center shadow-[0_4px_14px_rgba(242,13,13,0.5)] border-4 border-background-dark">
-                                      <span className="material-symbols-outlined text-white text-3xl">add</span>
-                                  </button>
-                              </div>
-                          )
-                      }
+      <div className="min-h-screen bg-background text-foreground font-display flex transition-colors duration-700">
+        
+        {/* Desktop Sidebar Command Node */}
+        <aside className="hidden md:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
+            <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/driver/dashboard')}>
+                <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20 cursor-pointer">
+                    <Car className="text-white" size={24} />
+                </div>
+                <span className="text-xl font-black tracking-tighter uppercase cursor-pointer">Pilot Pro</span>
+            </div>
 
-                      return (
-                          <Link key={item.label} href={item.href} className={cn("flex flex-col items-center justify-center gap-1 w-full h-full", isActive ? "text-primary" : "text-white/40 hover:text-white transition")}>
-                              <item.icon className={cn("h-6 w-6", isActive && "fill-current")} />
-                              <span className="text-[10px] font-bold">{item.label}</span>
-                          </Link>
-                      )
-                  })}
-              </div>
-          </div>
-        )}
+            <nav className="flex-1 space-y-2">
+                {navItems.map(item => (
+                    <Link key={item.label} href={item.href} className={cn(
+                        "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] transition-all",
+                        pathname === item.href ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    )}>
+                        <item.icon size={18} />
+                        {item.label}
+                    </Link>
+                ))}
+            </nav>
+
+            <div className="pt-6 border-t border-border/50">
+                <Button variant="ghost" onClick={handleLogout} className="w-full justify-start gap-4 px-4 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] text-destructive hover:bg-destructive/10">
+                    <LogOut size={18} />
+                    Disconnect
+                </Button>
+            </div>
+        </aside>
+
+        {/* Main Operational Flow */}
+        <main className="flex-1 flex flex-col min-w-0 relative">
+            <div className="flex-1 overflow-y-auto no-scrollbar pb-32 md:pb-10">
+                {children}
+            </div>
+
+            {/* Mobile Ergonomic Navigation */}
+            <nav className="md:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-border/50 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2.5 flex items-center justify-around h-20 max-w-lg mx-auto transition-all duration-700">
+                {navItems.map((item) => {
+                    const isActive = pathname === item.href;
+                    return (
+                        <Link 
+                            key={item.label} 
+                            href={item.href} 
+                            className={cn(
+                                "flex-1 flex flex-col items-center justify-center gap-1.5 h-full transition-all duration-500",
+                                isActive ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100"
+                            )}
+                        >
+                            <div className={cn(
+                                "p-2.5 rounded-2xl transition-all duration-500",
+                                isActive ? "bg-primary/10 shadow-inner" : "bg-transparent"
+                            )}>
+                                <item.icon size={20} className={cn("transition-transform duration-500", isActive && "stroke-[2.5px] scale-110")} />
+                            </div>
+                            <span className={cn(
+                                "text-[8px] font-black uppercase tracking-[0.2em] transition-all duration-500",
+                                isActive ? "text-primary opacity-100" : "text-muted-foreground"
+                            )}>
+                                {item.label}
+                            </span>
+                        </Link>
+                    );
+                })}
+            </nav>
+        </main>
       </div>
     </>
   );

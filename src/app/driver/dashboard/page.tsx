@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -10,7 +11,23 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Bell, Star, Car, CheckCircle, Clock, ChevronRight, Activity, X, ArrowRight, ShieldCheck, MapPin, Navigation, LayoutDashboard, Wallet, Settings } from 'lucide-react';
+import { 
+    Bell, 
+    Star, 
+    Car, 
+    CheckCircle, 
+    Clock, 
+    ChevronRight, 
+    Activity, 
+    X, 
+    ArrowRight, 
+    ShieldCheck, 
+    MapPin, 
+    Navigation, 
+    LayoutDashboard, 
+    Wallet, 
+    Settings 
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
@@ -73,7 +90,7 @@ export default function DriverDashboardPage() {
 
   const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
 
-  // --- Real-time RTDB Presence Sync ---
+  // RTDB Presence Sync
   useEffect(() => {
     if (!rtdb || !firestore || !user || !driver) return;
 
@@ -90,7 +107,7 @@ export default function DriverDashboardPage() {
     };
   }, [driver?.isOnline, rtdb, firestore, user, driver]);
 
-  // --- Real-time Request Node Sync ---
+  // Request Sync
   useEffect(() => {
     if (!firestore || !user || !driver?.isOnline || driver?.availability !== 'available') return;
 
@@ -153,7 +170,7 @@ export default function DriverDashboardPage() {
                 <h2 className="text-3xl font-black uppercase tracking-tighter">Active Mission</h2>
                 <p className="text-xs text-muted-foreground font-bold uppercase tracking-[0.3em] opacity-60">Manifest node currently locked.</p>
               </div>
-              <Button onClick={() => router.push(`/driver/ride/${driver.currentJobId}`)} className="h-16 px-12 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] shadow-2xl shadow-primary/30 active:scale-95 transition-all">
+              <Button onClick={() => router.push(`/driver/ride/${driver.currentJobId}`)} className="h-16 px-12 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] shadow-2xl shadow-primary/30 active:scale-[0.98] transition-all">
                   Resume Mission
               </Button>
           </div>
@@ -161,47 +178,51 @@ export default function DriverDashboardPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen w-full flex-col pb-32 bg-background text-foreground font-display transition-all duration-700">
-        <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
+    <div className="w-full max-w-7xl mx-auto flex flex-col min-h-screen bg-background text-foreground font-display animate-in fade-in duration-700">
+        <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-4">
-                <Link href="/driver/profile" className="relative group active:scale-95 transition-transform">
-                    <div className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 group-hover:border-primary transition-all overflow-hidden shadow-xl">
-                        <Avatar className="size-full rounded-xl">
+                <div className="relative group active:scale-95 transition-transform md:hidden">
+                    <Link href="/driver/profile">
+                        <Avatar className="size-11 border-2 border-primary/20 shadow-xl rounded-xl">
                             <AvatarImage src={driver?.photoUrl} className="object-cover" />
                             <AvatarFallback className="font-black bg-secondary text-primary">{driver?.firstName[0]}</AvatarFallback>
                         </Avatar>
-                    </div>
-                    <div className={cn("absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background", driver?.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
-                </Link>
-                <div>
-                    <h2 className="text-lg font-black uppercase tracking-tighter leading-none">Pilot Terminal</h2>
+                    </Link>
+                    <div className={cn("absolute -bottom-1 -right-1 size-3.5 rounded-full border-2 border-background", driver?.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
+                </div>
+                <div className="flex flex-col">
+                    <h2 className="text-xl font-black uppercase tracking-tighter leading-none">Hub Status</h2>
                     <div className="flex items-center gap-2 mt-1.5">
-                        <span className="text-[10px] text-primary font-black uppercase tracking-[0.2em]">Node AM-04</span>
+                        <span className="text-[10px] text-primary font-black uppercase tracking-[0.2em]">Live Dispatch Active</span>
                         {driver?.isVerified && <ShieldCheck size={12} className="text-primary" />}
                     </div>
                 </div>
             </div>
-            <Button asChild variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary transition-all">
-                <Link href="/notifications">
-                    <Bell size={20} />
-                    {hasUnread && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>}
-                </Link>
-            </Button>
+            <div className="flex items-center gap-3">
+                <div className="hidden sm:flex items-center gap-3 bg-secondary/50 px-4 py-2 rounded-2xl border border-border/50 shadow-inner">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-foreground">{driver?.isOnline ? 'Active Now' : 'Offline'}</span>
+                    <Switch checked={driver?.isOnline || false} onCheckedChange={handleStatusChange} />
+                </div>
+                <Button asChild variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary transition-all border border-border/50">
+                    <Link href="/notifications">
+                        <Bell size={20} />
+                        {hasUnread && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>}
+                    </Link>
+                </Button>
+            </div>
         </header>
 
-        <main className="p-6 space-y-10 max-w-5xl mx-auto w-full">
-            <section className="bg-secondary/30 rounded-[2.5rem] p-8 border border-border/50 shadow-inner flex items-center justify-between group">
+        <main className="p-6 md:p-10 lg:p-12 space-y-12">
+            <section className="sm:hidden bg-secondary/30 rounded-[2.5rem] p-8 border border-border/50 shadow-inner flex items-center justify-between group">
                 <div className="space-y-1">
-                    <p className="text-xl font-black uppercase tracking-tighter">{driver?.isOnline ? 'Broadcasting Identity' : 'Passive Protocol'}</p>
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">
-                        {driver?.isOnline ? 'Synchronizing with the mobility grid...' : 'Reconnect to receive missions'}
-                    </p>
+                    <p className="text-xl font-black uppercase tracking-tighter">{driver?.isOnline ? 'Broadcasting' : 'Passive'}</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Grid Sync</p>
                 </div>
                 <Switch checked={driver?.isOnline || false} onCheckedChange={handleStatusChange} />
             </section>
 
             {activeRequest && rideDetails ? (
-                <section className="animate-in zoom-in-95 duration-500">
+                <section className="animate-in zoom-in-95 duration-500 max-w-2xl mx-auto w-full">
                     <div className="bg-card border-2 border-primary rounded-[3rem] p-10 shadow-2xl relative overflow-hidden group">
                         <div className="absolute -right-10 -top-10 size-64 bg-primary/5 rounded-full blur-[80px]"></div>
                         
@@ -287,8 +308,8 @@ export default function DriverDashboardPage() {
                 <div className="p-8 rounded-[2.5rem] bg-primary text-white shadow-2xl shadow-primary/20 relative overflow-hidden group">
                     <div className="relative z-10 flex flex-col gap-2 h-full justify-between">
                         <div>
-                            <p className="text-[9px] font-black uppercase tracking-[0.3em] opacity-60">Status</p>
-                            <p className="text-2xl font-black tracking-tighter">CERTIFIED</p>
+                            <p className="text-[9px] font-black uppercase tracking-[0.3em] opacity-60">Security Level</p>
+                            <p className="text-2xl font-black tracking-tighter uppercase">Certified</p>
                         </div>
                         <Badge variant="outline" className="w-fit border-white/20 text-white font-black text-[8px] uppercase tracking-widest px-2 h-5">Verified AM-04</Badge>
                     </div>
@@ -296,27 +317,6 @@ export default function DriverDashboardPage() {
                 </div>
             </div>
         </main>
-
-        <nav className="fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-border/50 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2.5 flex items-center justify-around h-20 max-w-lg mx-auto transition-all duration-700">
-            <Link href="/driver/dashboard" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-primary scale-110">
-                <div className="bg-primary/10 p-2.5 rounded-2xl shadow-inner">
-                    <LayoutDashboard size={20} className="stroke-[2.5px]" />
-                </div>
-                <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
-            </Link>
-            <Link href="/driver/wallet" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60 hover:opacity-100 transition-all">
-                <div className="p-2.5 rounded-2xl">
-                    <Wallet size={20} />
-                </div>
-                <span className="text-[8px] font-black uppercase tracking-[0.2em]">Wallet</span>
-            </Link>
-            <Link href="/driver/profile" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-muted-foreground opacity-60 hover:opacity-100 transition-all">
-                <div className="p-2.5 rounded-2xl">
-                    <Settings size={20} />
-                </div>
-                <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
-            </Link>
-        </nav>
     </div>
   );
 }
