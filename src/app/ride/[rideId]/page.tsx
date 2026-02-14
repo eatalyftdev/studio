@@ -24,6 +24,7 @@ import {
     MessageCircle,
     ArrowRight,
     Loader2,
+    Car,
     Map as MapIcon
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
