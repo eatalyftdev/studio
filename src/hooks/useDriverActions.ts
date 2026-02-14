@@ -1,5 +1,4 @@
-
-'use server';
+'use client';
 
 import { useState } from 'react';
 import { useUser } from '@/firebase';
@@ -8,6 +7,7 @@ import { useToast } from '@/hooks/use-toast';
 /**
  * @fileOverview Universal Pilot Lifecycle Hook.
  * Interfaces with the Authority node (Railway or local) for secure mission management.
+ * This is a Client Hook using the 'use client' directive.
  */
 export function useDriverActions() {
     const { user } = useUser();
@@ -40,7 +40,7 @@ export function useDriverActions() {
     const acceptRide = async (rideId: string) => {
         setIsActionLoading(true);
         try {
-            const result = await callApi('accept', { rideId });
+            await callApi('accept', { rideId });
             toast({ title: 'Mission Authorized!', description: 'Heading to the pickup location.' });
             return true;
         } catch (error: any) {
@@ -54,7 +54,7 @@ export function useDriverActions() {
     const beginRide = async (rideId: string) => {
         setIsActionLoading(true);
         try {
-            const result = await callApi('start', { rideId });
+            await callApi('start', { rideId });
             toast({ title: 'Mission In Progress', description: 'Drive safely to the dropoff node.' });
             return true;
         } catch (error: any) {
