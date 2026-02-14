@@ -14,6 +14,7 @@ import React, { useMemo } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { doc, collection, query, orderBy, limit, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { 
@@ -261,7 +262,7 @@ export default function DriverWalletPage() {
 
             <div className="p-10 rounded-[3.5rem] bg-secondary/30 border border-border/50 text-center space-y-6">
                 <div className="size-16 rounded-3xl bg-background mx-auto flex items-center justify-center border border-border shadow-inner">
-                    <ShieldCheck size={8} className="text-primary" />
+                    <ShieldCheck size={24} className="text-primary" />
                 </div>
                 <div className="space-y-2">
                     <h4 className="text-base font-black uppercase tracking-tighter">EataPay Secure Sync</h4>
