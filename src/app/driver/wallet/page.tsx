@@ -1,8 +1,7 @@
-
 'use client';
 
 /**
- * @fileOverview Redefined Lyft Pilot Earnings Terminal.
+ * @fileOverview Redefined Lyft Pilot Earnings Ledger.
  * High-fidelity financial node synchronized with EataPay Core and Mission Manifests.
  */
 
@@ -28,7 +27,8 @@ import {
     ShieldCheck,
     ArrowUpRight,
     ArrowRight,
-    Receipt
+    Receipt,
+    Star
 } from 'lucide-react';
 import { format, isToday } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -220,7 +220,7 @@ export default function DriverWalletPage() {
 
             <div className="p-10 rounded-[3.5rem] bg-secondary/30 border border-border/50 text-center space-y-6">
                 <div className="size-16 rounded-3xl bg-background mx-auto flex items-center justify-center border border-border shadow-inner">
-                    <ShieldCheck className="size-8 text-primary" />
+                    <ShieldCheck size={8} className="text-primary" />
                 </div>
                 <div className="space-y-2">
                     <h4 className="text-base font-black uppercase tracking-tighter">EataPay Secure Sync</h4>
