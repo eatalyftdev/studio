@@ -51,6 +51,20 @@ export function useDriverActions() {
         }
     };
 
+    const markArrived = async (rideId: string) => {
+        setIsActionLoading(true);
+        try {
+            await callApi('arrived', { rideId });
+            toast({ title: 'Arrival Verified', description: 'Passenger has been notified of your presence.' });
+            return true;
+        } catch (error: any) {
+            toast({ title: 'Sync Failed', description: error.message, variant: 'destructive' });
+            return false;
+        } finally {
+            setIsActionLoading(false);
+        }
+    };
+
     const beginRide = async (rideId: string) => {
         setIsActionLoading(true);
         try {
@@ -79,5 +93,5 @@ export function useDriverActions() {
         }
     };
 
-    return { isActionLoading, acceptRide, beginRide, finishRide };
+    return { isActionLoading, acceptRide, markArrived, beginRide, finishRide };
 }

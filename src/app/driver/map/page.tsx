@@ -23,7 +23,8 @@ import {
     Map as MapIcon,
     Layers,
     TrafficCone,
-    Loader2
+    Loader2,
+    User
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -90,6 +91,7 @@ type RideManifest = {
     pickupAddress: string;
     dropoffAddress: string;
     fare: number;
+    userName?: string;
 };
 
 function DriverGridMapContent() {
@@ -148,7 +150,24 @@ function DriverGridMapContent() {
                 try {
                     const rSnap = await getDoc(doc(firestore, 'rides', reqData.rideId));
                     if (rSnap.exists()) {
-                        setRideManifest({ id: rSnap.id, ...rSnap.data() } as RideManifest);
+                        const rideData = rSnap.data();
+                        let userName = 'Horizon User';
+                        
+                        if (rideData?.userId) {
+                            const uSnap = await getDoc(doc(firestore, 'users', rideData.userId));
+                            if (uSnap.exists()) {
+                                const uData = uSnap.data();
+                                userName = `${uData.firstName} ${uData.lastName?.[0] || ''}`.trim();
+                            }
+                        }
+
+                        setRideManifest({ 
+                            id: rSnap.id, 
+                            pickupAddress: rideData?.pickupAddress,
+                            dropoffAddress: rideData?.dropoffAddress,
+                            fare: rideData?.fare,
+                            userName
+                        } as RideManifest);
                         playNotificationSound();
                     }
                 } catch (err) {
@@ -290,8 +309,8 @@ function DriverGridMapContent() {
                                 <div className="space-y-1">
                                     <h3 className="text-2xl font-black uppercase tracking-tighter leading-none text-white">New Mission</h3>
                                     <div className="flex items-center gap-2 text-primary">
-                                        <Clock size={14} className="animate-pulse" />
-                                        <span className="text-[10px] font-black uppercase tracking-[0.2em]">Matched Node</span>
+                                        <User size={14} />
+                                        <span className="text-[10px] font-black uppercase tracking-[0.2em]">{rideManifest.userName}</span>
                                     </div>
                                 </div>
                             </div>

@@ -1,0 +1,48 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getDb, getAuth } from '@/ai/firebase';
+import { Timestamp } from 'firebase-admin/firestore';
+
+/**
+ * @fileOverview REST API: Pilot Arrival Notification.
+ * Updates manifest to 'driver_arriving' via Admin SDK.
+ */
+
+export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+
+export async function POST(request: NextRequest) {
+  const db = getDb();
+  const auth = getAuth();
+  
+  try {
+    const token = request.headers.get('Authorization')?.split('Bearer ')[1];
+    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const decodedToken = await auth.verifyIdToken(token);
+    const driverId = decodedToken.uid;
+
+    const { rideId } = await request.json();
+
+    const rideRef = db.collection('rides').doc(rideId);
+    const rideSnap = await rideRef.get();
+
+    if (!rideSnap.exists) throw new Error("Mission node expired.");
+    const ride = rideSnap.data()!;
+
+    if (ride.driverId !== driverId) {
+        throw new Error("Unauthorized pilot: Manifest mismatch.");
+    }
+
+    await rideRef.update({
+      status: 'driver_arriving',
+      arrivedAt: Timestamp.now(),
+      updatedAt: Timestamp.now()
+    });
+
+    return NextResponse.json({ success: true });
+
+  } catch (error: any) {
+    console.error("[API] Arrival Sync Failure:", error.message);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
