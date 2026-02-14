@@ -17,8 +17,12 @@ export async function POST(request: NextRequest) {
   const messaging = getMessaging();
   
   try {
-    const token = request.headers.get('Authorization')?.split('Bearer ')[1];
-    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authHeader = request.headers.get('Authorization');
+    const token = authHeader?.split('Bearer ')[1];
+    
+    if (!token) {
+        return NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing authentication node.' }, { status: 401 });
+    }
 
     const decodedToken = await auth.verifyIdToken(token);
     const userId = decodedToken.uid;
@@ -33,7 +37,11 @@ export async function POST(request: NextRequest) {
       .get();
 
     if (driversSnap.empty) {
-      return NextResponse.json({ error: 'NO_PILOTS_AVAILABLE', message: 'No available pilots in the sector.' }, { status: 404 });
+      console.warn(`[Matching Authority] NO_PILOTS_FOUND: User ${userId} requested ride but 0 online/available pilots were found in the cluster.`);
+      return NextResponse.json({ 
+          error: 'NO_PILOTS_AVAILABLE', 
+          message: 'No verified pilots are currently active on the grid. Please visit the Admin Seed Terminal (/admin/settings/system/seed) to initialize elite pilot nodes for testing.' 
+      }, { status: 404 });
     }
 
     // 2. Rank Pilots by Proximity and Rating
@@ -100,13 +108,14 @@ export async function POST(request: NextRequest) {
             android: { priority: 'high' as const },
             apns: { payload: { aps: { 'content-available': 1 } } }
         };
-        await messaging.send(message).catch(err => console.error("FCM dispatch failed:", err));
+        await messaging.send(message).catch(err => console.error("[FCM] Dispatch failed:", err));
     }
 
+    console.log(`[Matching Authority] Mission ${rideRef.id} synchronized. Matched with Pilot ${bestPilot.id} at ${bestPilot.dist.toFixed(2)}km.`);
     return NextResponse.json({ success: true, rideId: rideRef.id });
 
   } catch (error: any) {
-    console.error('[Authority] Ride Request Failure:', error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('[Matching Authority] Fatal Node Failure:', error.message);
+    return NextResponse.json({ error: 'INTERNAL_CORE_FAILURE', message: error.message }, { status: 500 });
   }
 }

@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -22,7 +21,6 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useCart } from '@/context/cart-context';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import BottomNav from '@/components/bottom-nav';
-import { assignRideToNearestDriver } from '@/ai/flows/new-ride-flow';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 import { processWalletPayment } from '@/ai/flows/payment-flow';
 import { initiateRailwayPayment } from '@/lib/payment';
@@ -131,7 +129,7 @@ function CheckoutFlow() {
 
               if (result.success) {
                   if (serviceType === 'Ride') {
-                      assignRideToNearestDriver({ rideId: missionId }).catch(console.error);
+                      // Note: Matching is triggered by the status change to 'searching' in the payment flow
                       router.push(`/ride/${missionId}`);
                   } else if (serviceType === 'Parcel') {
                       autoAssignParcel({ parcelId: missionId }).catch(console.error);
@@ -155,7 +153,6 @@ function CheckoutFlow() {
       } else {
           setPaymentStatus('waiting_ussd');
           try {
-              // 1. Create Pending Request Node locally with Promo and Tax context
               const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
                   userId: user.uid,
                   amount: totalAmount,
@@ -171,7 +168,6 @@ function CheckoutFlow() {
                   updatedAt: serverTimestamp()
               });
 
-              // 2. Dispatch to Railway Microservice
               await initiateRailwayPayment({
                   paymentRequestId: requestRef.id,
                   userId: user.uid,
@@ -182,7 +178,6 @@ function CheckoutFlow() {
                   missionId: missionId
               });
 
-              // 3. Listen for Railway Admin SDK update
               const unsub = onSnapshot(requestRef, (snap) => {
                   const state = snap.data();
                   if (state?.status === 'SUCCESS') {
@@ -223,7 +218,7 @@ function CheckoutFlow() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-display selection:bg-primary selection:text-white">
-      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" className="rounded-full size-11 bg-secondary/50" onClick={() => router.back()}>
                 <ArrowLeft size={20} />
@@ -332,7 +327,7 @@ function CheckoutFlow() {
                         <div className="bg-card rounded-[2.5rem] p-2 border border-border/50 shadow-sm flex gap-3">
                             <div className="relative flex-1">
                                 <Tag className="absolute left-5 top-1/2 -translate-y-1/2 size-5 text-muted-foreground" />
-                                <Input className="pl-14 h-14 bg-secondary/50 border-none rounded-2xl font-black uppercase tracking-[0.3em] text-xs" placeholder="ENTER CAMPAIGN CODE" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} disabled={!!appliedPromo}/>
+                                <Input className="pl-14 h-14 bg-secondary/50 border-none rounded-2xl font-black uppercase tracking-[0.3em] text-xs" placeholder="ENTER CAMPAIGN CODE" value={promoCode} onChange={(e) => setPromoCode(e.target.value.toUpperCase())} disabled={!!appliedPromo}/>
                             </div>
                             {appliedPromo ? (
                                 <button onClick={() => { setAppliedPromo(null); setPromoCode(''); }} className="size-14 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center border border-destructive/20 transition-all hover:bg-destructive hover:text-white">
