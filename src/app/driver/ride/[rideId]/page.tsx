@@ -11,7 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import { startRideAction, completeRideAction } from '@/ai/flows/new-ride-flow';
+import { useDriverActions } from '@/hooks/useDriverActions';
 
 type Ride = {
     id: string;
@@ -39,11 +39,11 @@ export default function DriverRidePage() {
     const rideId = params.rideId as string;
     const firestore = useFirestore();
     const { toast } = useToast();
+    const { beginRide, finishRide, isActionLoading } = useDriverActions();
 
     const [ride, setRide] = useState<Ride | null>(null);
     const [customer, setCustomer] = useState<Customer | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [isUpdating, setIsUpdating] = useState(false);
 
     const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
 
@@ -70,27 +70,18 @@ export default function DriverRidePage() {
     }, [firestore, rideId, router]);
 
     const handleStartMission = async () => {
-        if (!ride || !pilot) return;
-        setIsUpdating(true);
-        const res = await startRideAction(ride.id, pilot.uid);
-        if (res.success) toast({ title: "Mission In Progress" });
-        setIsUpdating(false);
+        if (!ride) return;
+        const success = await beginRide(ride.id);
+        if (success) toast({ title: "Mission In Progress" });
     };
 
     const handleCompleteMission = async () => {
         if (!ride) return;
-        setIsUpdating(true);
         // In a real scenario, we'd get actual distance/time from GPS tracking
-        const res = await completeRideAction({
-            rideId: ride.id,
-            distanceMeters: 5000,
-            durationMinutes: 15
-        });
-        if (res.success) {
-            toast({ title: "Mission Completed", description: "Settlement recorded." });
+        const success = await finishRide(ride.id, 5000, 15);
+        if (success) {
             router.push(`/driver/ride/${ride.id}/complete`);
         }
-        setIsUpdating(false);
     };
 
     if (isLoading) return <LoadingSpinner />;
@@ -167,14 +158,14 @@ export default function DriverRidePage() {
                         </Button>
                         
                         {isMatched && (
-                            <Button onClick={handleStartMission} disabled={isUpdating} className="h-16 rounded-[1.5rem] bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/30">
-                                {isUpdating ? 'Syncing...' : 'Start Mission'}
+                            <Button onClick={handleStartMission} disabled={isActionLoading} className="h-16 rounded-[1.5rem] bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/30">
+                                {isActionLoading ? 'Syncing...' : 'Start Mission'}
                             </Button>
                         )}
 
                         {isInProgress && (
-                            <Button onClick={handleCompleteMission} disabled={isUpdating} className="h-16 rounded-[1.5rem] bg-green-600 hover:bg-green-700 text-white font-black uppercase tracking-widest text-[10px] shadow-xl shadow-green-600/30">
-                                {isUpdating ? 'Finalizing...' : 'Complete Mission'}
+                            <Button onClick={handleCompleteMission} disabled={isActionLoading} className="h-16 rounded-[1.5rem] bg-green-600 hover:bg-green-700 text-white font-black uppercase tracking-widest text-[10px] shadow-xl shadow-green-600/30">
+                                {isActionLoading ? 'Finalizing...' : 'Complete Mission'}
                             </Button>
                         )}
                     </div>

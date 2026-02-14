@@ -8,13 +8,13 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Bell, Star, Car, CheckCircle, Clock, ChevronRight, Activity, X } from 'lucide-react';
+import { Bell, Star, Car, CheckCircle, Clock, ChevronRight, Activity, X, ArrowRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
 import { playNotificationSound } from '@/lib/sound';
-import { acceptRideAction } from '@/ai/flows/new-ride-flow';
+import { useDriverActions } from '@/hooks/useDriverActions';
 import { updateDoc, serverTimestamp } from 'firebase/firestore';
 
 type DriverProfile = {
@@ -47,6 +47,7 @@ export default function DriverDashboardPage() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const router = useRouter();
+  const { acceptRide, isActionLoading } = useDriverActions();
   const { activities } = useUserNotifications(user?.uid);
   const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
 
@@ -109,12 +110,9 @@ export default function DriverDashboardPage() {
 
   const handleAccept = async () => {
     if (!activeRequest || !user) return;
-    const res = await acceptRideAction(activeRequest.rideId, user.uid);
-    if (res.success) {
-        toast({ title: "Mission Authorized", description: "Navigating to client node." });
+    const success = await acceptRide(activeRequest.rideId);
+    if (success) {
         router.push(`/driver/ride/${activeRequest.rideId}`);
-    } else {
-        toast({ variant: 'destructive', title: "Sync Error", description: res.error });
     }
   };
 
@@ -201,8 +199,8 @@ export default function DriverDashboardPage() {
 
                         <div className="flex gap-3 relative z-10">
                             <Button variant="ghost" onClick={() => setActiveRequest(null)} className="flex-1 h-16 rounded-2xl bg-white/5 hover:bg-destructive/10 text-white/60 hover:text-destructive font-black uppercase tracking-widest text-[10px]">Decline</Button>
-                            <Button onClick={handleAccept} className="flex-[2] h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-2xl shadow-primary/40 group">
-                                Accept Mission
+                            <Button onClick={handleAccept} disabled={isActionLoading} className="flex-[2] h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-2xl shadow-primary/40 group">
+                                {isActionLoading ? 'Authorizing...' : 'Accept Mission'}
                                 <ArrowRight size={16} className="ml-2 group-hover:translate-x-1 transition-transform" />
                             </Button>
                         </div>
@@ -225,7 +223,7 @@ export default function DriverDashboardPage() {
                     <p className="text-[8px] font-black text-[#cb9090] uppercase tracking-widest">Pilot Score</p>
                 </div>
                 <div className="p-6 rounded-[2rem] bg-white/5 border border-white/5 flex flex-col gap-1 shadow-sm group hover:border-primary/20 transition-all">
-                    <Activity className="size-5 text-primary mb-2" />
+                    <Activity size={5} text-primary mb-2 />
                     <p className="text-2xl font-black tracking-tighter text-white">98%</p>
                     <p className="text-[8px] font-black text-[#cb9090] uppercase tracking-widest">Accuracy</p>
                 </div>

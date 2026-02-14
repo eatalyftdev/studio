@@ -4,6 +4,11 @@ import { useState } from 'react';
 import { useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 
+/**
+ * @fileOverview Universal Pilot Lifecycle Hook.
+ * Interfaces with the Railway REST API nodes for secure mission management.
+ */
+
 export function useDriverActions() {
     const { user } = useUser();
     const { toast } = useToast();
@@ -28,10 +33,25 @@ export function useDriverActions() {
         try {
             const result = await callApi('accept', { rideId });
             if (result.error) throw new Error(result.error);
-            toast({ title: 'Ride Accepted!', description: 'Head to the pickup location.' });
+            toast({ title: 'Mission Authorized!', description: 'Heading to the pickup location.' });
             return true;
         } catch (error: any) {
             toast({ title: 'Acceptance Failed', description: error.message, variant: 'destructive' });
+            return false;
+        } finally {
+            setIsActionLoading(false);
+        }
+    };
+
+    const beginRide = async (rideId: string) => {
+        setIsActionLoading(true);
+        try {
+            const result = await callApi('start', { rideId });
+            if (result.error) throw new Error(result.error);
+            toast({ title: 'Mission In Progress', description: 'Drive safely to the dropoff node.' });
+            return true;
+        } catch (error: any) {
+            toast({ title: 'Sync Failed', description: error.message, variant: 'destructive' });
             return false;
         } finally {
             setIsActionLoading(false);
@@ -43,7 +63,7 @@ export function useDriverActions() {
         try {
             const result = await callApi('complete', { rideId, distanceMeters, durationMinutes });
             if (result.error) throw new Error(result.error);
-            toast({ title: 'Ride Completed!', description: `Total fare: ₣${result.fare}` });
+            toast({ title: 'Mission Accomplished!', description: `Settlement: ₣${result.fare?.toLocaleString()}` });
             return true;
         } catch (error: any) {
             toast({ title: 'Settlement Failed', description: error.message, variant: 'destructive' });
@@ -53,5 +73,5 @@ export function useDriverActions() {
         }
     };
 
-    return { isActionLoading, acceptRide, finishRide };
+    return { isActionLoading, acceptRide, beginRide, finishRide };
 }
