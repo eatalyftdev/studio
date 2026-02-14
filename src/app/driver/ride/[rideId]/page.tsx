@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -32,7 +33,8 @@ import {
     Car,
     Plus,
     Minus,
-    LocateFixed
+    LocateFixed,
+    Map as MapIcon
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -158,6 +160,14 @@ export default function DriverRidePage() {
 
     useEffect(() => {
         setIsDark(document.documentElement.classList.contains('dark'));
+        const observer = new MutationObserver(() => {
+            setIsDark(document.documentElement.classList.contains('dark'));
+        });
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        return () => observer.disconnect();
+    }, []);
+
+    useEffect(() => {
         if (!firestore || !rideId) return;
 
         const rideRef = doc(firestore, 'rides', rideId);
@@ -220,16 +230,16 @@ export default function DriverRidePage() {
     const isInProgress = ride.status === 'in_progress';
 
     return (
-        <div className="bg-background-dark text-white font-display antialiased min-h-screen flex flex-col overflow-hidden relative group/design-root">
+        <div className="bg-background dark:bg-background-dark text-foreground dark:text-white font-display antialiased min-h-screen flex flex-col overflow-hidden relative group/design-root">
             
             {/* Header Navigation */}
-            <header className="sticky top-0 z-50 flex items-center justify-between px-6 py-4 bg-background-dark/95 border-b border-primary/20 backdrop-blur-md">
+            <header className="sticky top-0 z-50 flex items-center justify-between px-6 py-4 bg-background/95 dark:bg-background-dark/95 border-b border-border dark:border-primary/20 backdrop-blur-md">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-lg bg-primary/10 text-primary h-10 w-10" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
                     </Button>
                     <div>
-                        <h1 className="text-lg font-black tracking-tight text-white uppercase leading-none">
+                        <h1 className="text-lg font-black tracking-tight text-foreground dark:text-white uppercase leading-none">
                             {isInProgress ? 'Mission En Route' : (hasArrived ? 'Waiting at Node' : 'Heading to Pickup')}
                         </h1>
                         <p className="text-[10px] text-primary font-bold tracking-[0.2em] uppercase mt-1">Pilot Command Hub</p>
@@ -247,15 +257,15 @@ export default function DriverRidePage() {
             <main className="relative flex-1 flex flex-col overflow-hidden">
                 {/* Interactive Map Section */}
                 <div className="absolute inset-0 z-0">
-                    <RideTrackingMap ride={ride} isDark={true} />
-                    <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-background-dark/90 via-transparent to-background-dark"></div>
+                    <RideTrackingMap ride={ride} isDark={isDark} />
+                    <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-background/90 dark:from-background-dark/90 via-transparent to-background dark:to-background-dark"></div>
                     
                     {/* Map UI Elements (Floating Zoom) */}
                     <div className="absolute right-4 top-4 flex flex-col gap-2 z-10 pointer-events-auto">
-                        <button className="size-12 bg-background-card/85 backdrop-blur-md rounded-xl flex items-center justify-center text-white border border-white/10 shadow-2xl active:scale-90 transition-transform">
+                        <button className="size-12 bg-background/85 dark:bg-card-dark/85 backdrop-blur-md rounded-xl flex items-center justify-center text-foreground dark:text-white border border-border dark:border-white/10 shadow-2xl active:scale-90 transition-transform">
                             <Plus size={24} />
                         </button>
-                        <button className="size-12 bg-background-card/85 backdrop-blur-md rounded-xl flex items-center justify-center text-white border border-white/10 shadow-2xl active:scale-90 transition-transform">
+                        <button className="size-12 bg-background/85 dark:bg-card-dark/85 backdrop-blur-md rounded-xl flex items-center justify-center text-foreground dark:text-white border border-border dark:border-white/10 shadow-2xl active:scale-90 transition-transform">
                             <Minus size={24} />
                         </button>
                         <button className="size-12 bg-primary rounded-xl flex items-center justify-center text-white shadow-neon mt-2 active:scale-90 transition-transform">
@@ -269,14 +279,14 @@ export default function DriverRidePage() {
                     
                     {/* Earnings HUD */}
                     <div className="flex justify-between items-end mb-2">
-                        <div className="bg-background-dark/85 backdrop-blur-md rounded-2xl px-6 py-3 border-l-4 border-l-primary border border-white/5 shadow-2xl">
+                        <div className="bg-background/85 dark:bg-background-dark/85 backdrop-blur-md rounded-2xl px-6 py-3 border-l-4 border-l-primary border border-border dark:border-white/5 shadow-2xl">
                             <p className="text-[9px] text-primary font-black uppercase tracking-[0.2em] mb-1 opacity-80">Verified Manifest Yield</p>
-                            <p className="text-2xl font-black tracking-tighter">₣ {(ride.fare || 0).toLocaleString()}</p>
+                            <p className="text-2xl font-black tracking-tighter text-foreground dark:text-white">₣ {(ride.fare || 0).toLocaleString()}</p>
                         </div>
                     </div>
 
                     {/* Main Passenger Card */}
-                    <div className="bg-background-dark/85 backdrop-blur-md rounded-[2.5rem] p-8 shadow-2xl border border-white/5 space-y-8 animate-in slide-in-from-bottom-4 duration-700">
+                    <div className="bg-background/85 dark:bg-background-dark/85 backdrop-blur-md rounded-[2.5rem] p-8 shadow-2xl border border-border dark:border-white/5 space-y-8 animate-in slide-in-from-bottom-4 duration-700">
                         
                         {/* User Info Row */}
                         <div className="flex items-center justify-between">
@@ -288,21 +298,21 @@ export default function DriverRidePage() {
                                             {customer?.firstName[0] || 'U'}
                                         </AvatarFallback>
                                     </Avatar>
-                                    <div className="absolute -bottom-1 -right-1 bg-primary text-white text-[8px] font-black px-2 py-0.5 rounded-lg uppercase tracking-widest shadow-lg border border-background-dark">
+                                    <div className="absolute -bottom-1 -right-1 bg-primary text-white text-[8px] font-black px-2 py-0.5 rounded-lg uppercase tracking-widest shadow-lg border border-background dark:border-background-dark">
                                         Verified
                                     </div>
                                 </div>
                                 <div className="space-y-1">
                                     <p className="text-[9px] font-black text-primary uppercase tracking-[0.3em] opacity-60">Participant</p>
-                                    <h2 className="text-3xl font-black uppercase tracking-tighter text-white leading-none">
+                                    <h2 className="text-3xl font-black uppercase tracking-tighter text-foreground dark:text-white leading-none">
                                         {customer?.firstName || 'Syncing...'} {customer?.lastName || ''}
                                     </h2>
                                     <div className="flex items-center gap-2 mt-2">
-                                        <div className="flex items-center gap-1 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20">
+                                        <div className="flex items-center gap-1 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20 shadow-sm">
                                             <Star size={10} className="text-amber-500 fill-current" />
                                             <span className="text-[10px] font-black text-amber-500">{customer?.rating || '5.0'}</span>
                                         </div>
-                                        <span className="text-[9px] font-bold text-white/40 uppercase tracking-widest">Eatalyft Client Node</span>
+                                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Eatalyft Client Node</span>
                                     </div>
                                 </div>
                             </div>
@@ -313,29 +323,31 @@ export default function DriverRidePage() {
                                         <MessageSquare size={20} />
                                     </Link>
                                 </Button>
-                                <Button size="icon" className="size-12 rounded-2xl border border-primary/40 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all shadow-sm">
-                                    <Phone size={20} />
+                                <Button size="icon" className="size-12 rounded-2xl border border-primary/40 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all shadow-sm" asChild>
+                                    <a href={`tel:${customer?.id || ''}`}>
+                                        <Phone size={20} />
+                                    </a>
                                 </Button>
                             </div>
                         </div>
 
                         {/* Itinerary Details */}
-                        <div className="space-y-4 bg-white/5 p-6 rounded-[2rem] border border-white/5 shadow-inner">
+                        <div className="space-y-4 bg-secondary/30 dark:bg-white/5 p-6 rounded-[2rem] border border-border dark:border-white/5 shadow-inner">
                             <div className="flex gap-6 relative pl-2">
-                                <div className="absolute left-[11px] top-3 bottom-4 w-px border-l-2 border-dashed border-white/20"></div>
+                                <div className="absolute left-[11px] top-3 bottom-4 w-px border-l-2 border-dashed border-border dark:border-white/20"></div>
                                 <div className="flex flex-col items-center pt-1.5 relative z-10">
-                                    <div className="size-3 rounded-full bg-primary ring-4 ring-background-dark shadow-neon"></div>
+                                    <div className="size-3 rounded-full bg-primary ring-4 ring-background dark:ring-background-dark shadow-neon"></div>
                                     <div className="flex-1"></div>
-                                    <div className="size-3 rounded-none rotate-45 bg-white ring-4 ring-background-dark"></div>
+                                    <div className="size-3 rounded-none rotate-45 bg-foreground dark:bg-white ring-4 ring-background dark:ring-background-dark"></div>
                                 </div>
                                 <div className="flex-1 space-y-8">
                                     <div>
-                                        <p className="text-[9px] text-white/40 font-black uppercase tracking-[0.2em] mb-1">Pick Up Corridor</p>
-                                        <p className="text-sm font-bold uppercase truncate pr-4">{ride.pickupAddress}</p>
+                                        <p className="text-[9px] text-muted-foreground dark:text-white/40 font-black uppercase tracking-[0.2em] mb-1">Pick Up Corridor</p>
+                                        <p className="text-sm font-bold uppercase truncate pr-4 text-foreground dark:text-white">{ride.pickupAddress}</p>
                                     </div>
                                     <div>
-                                        <p className="text-[9px] text-white/40 font-black uppercase tracking-[0.2em] mb-1">Target Destination</p>
-                                        <p className="text-sm font-bold uppercase truncate pr-4">{ride.dropoffAddress}</p>
+                                        <p className="text-[9px] text-muted-foreground dark:text-white/40 font-black uppercase tracking-[0.2em] mb-1">Target Destination</p>
+                                        <p className="text-sm font-bold uppercase truncate pr-4 text-foreground dark:text-white">{ride.dropoffAddress}</p>
                                     </div>
                                 </div>
                             </div>
@@ -353,7 +365,7 @@ export default function DriverRidePage() {
                                 <Button 
                                     onClick={handleArrival}
                                     disabled={isActionLoading}
-                                    className="w-full h-14 bg-white/5 hover:bg-white/10 text-white/90 border border-white/10 rounded-2xl font-black text-xs uppercase tracking-widest transition-all active:scale-95 shadow-sm"
+                                    className="w-full h-14 bg-secondary/50 dark:bg-white/5 hover:bg-secondary dark:hover:bg-white/10 text-foreground dark:text-white/90 border border-border dark:border-white/10 rounded-2xl font-black text-xs uppercase tracking-widest transition-all active:scale-95 shadow-sm"
                                 >
                                     {isActionLoading ? <Loader2 className="animate-spin mr-2" /> : null}
                                     Arrived at Pickup
