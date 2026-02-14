@@ -11,7 +11,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
-import { doc, getDoc, serverTimestamp, collection, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, collection, writeBatch, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -27,13 +27,15 @@ import {
     Sparkles,
     Car,
     Clock,
-    Map
+    Map,
+    Wallet
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import BottomNav from '@/components/bottom-nav';
+import Link from 'next/link';
 
 type Ride = {
     id: string;
@@ -179,7 +181,7 @@ export default function RideCompletePage() {
         return (
             <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
                 <div className="size-20 rounded-[2.5rem] bg-secondary flex items-center justify-center text-muted-foreground opacity-20">
-                    <Activity size(40) />
+                    <Activity size={40} />
                 </div>
                 <h2 className="text-xl font-black uppercase tracking-tighter">Record Not Found</h2>
                 <Button variant="outline" className="rounded-xl font-black uppercase tracking-widest text-[10px]" onClick={() => router.push('/dashboard')}>Return to Hub</Button>
