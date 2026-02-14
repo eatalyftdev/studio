@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -93,7 +94,6 @@ export default function DriverDashboardPage() {
   useEffect(() => {
     if (!rtdb || !firestore || !user || !driver) return;
 
-    // Use a ref-based stopper to avoid re-triggering Firestore writes on every effect run
     if (driver.isOnline) {
       if (!presenceStopperRef.current) {
         const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'driver' });
@@ -107,13 +107,17 @@ export default function DriverDashboardPage() {
     }
 
     return () => {
-      // Only clean up on actual unmount to avoid race conditions with toggles
+      // Clean up only on actual unmount to avoid race conditions with toggles
     };
-  }, [driver?.isOnline, rtdb, firestore, user]);
+  }, [driver?.isOnline, rtdb, firestore, user, driver]);
 
   // Request Sync
   useEffect(() => {
-    if (!firestore || !user || !driver?.isOnline || driver?.availability !== 'available') return;
+    if (!firestore || !user || !driver?.isOnline || driver?.availability !== 'available') {
+        setActiveRequest(null);
+        setRideDetails(null);
+        return;
+    }
 
     const q = query(
         collection(firestore, 'driver_requests'),
@@ -128,10 +132,15 @@ export default function DriverDashboardPage() {
             const reqData = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as RideRequest;
             setActiveRequest(reqData);
             
-            const rSnap = await getDoc(doc(firestore, 'rides', reqData.rideId));
-            if (rSnap.exists()) setRideDetails({ id: rSnap.id, ...rSnap.data() } as RideDetails);
-            
-            playNotificationSound();
+            try {
+                const rSnap = await getDoc(doc(firestore, 'rides', reqData.rideId));
+                if (rSnap.exists()) {
+                    setRideDetails({ id: rSnap.id, ...rSnap.data() } as RideDetails);
+                    playNotificationSound();
+                }
+            } catch (err) {
+                console.error("Error fetching ride manifest for request:", err);
+            }
         } else {
             setActiveRequest(null);
             setRideDetails(null);
@@ -241,11 +250,11 @@ export default function DriverDashboardPage() {
                                         <h3 className="text-2xl font-black uppercase tracking-tighter leading-none">New Mission</h3>
                                         <Badge className="bg-primary/10 text-primary border-primary/20 font-black text-[9px] uppercase px-2.5 h-5 animate-pulse">URGENT</Badge>
                                     </div>
-                                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Estimated 4 mins away</p>
+                                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Incoming Manifest Node</p>
                                 </div>
                             </div>
                             <div className="text-right">
-                                <p className="text-4xl font-black tracking-tighter text-foreground leading-none">₣{rideDetails.fare.toLocaleString()}</p>
+                                <p className="text-4xl font-black tracking-tighter text-foreground leading-none">₣{(rideDetails.fare || 0).toLocaleString()}</p>
                                 <p className="text-[9px] font-black text-primary uppercase tracking-[0.3em] mt-2">Verified Yield</p>
                             </div>
                         </div>
