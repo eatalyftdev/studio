@@ -6,6 +6,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 /**
  * @fileOverview REST API: Ride Acceptance Protocol.
  * Transactional pilot assignment using Admin SDK.
+ * Initializes secure chat session between Rider and Pilot.
  */
 
 export const runtime = "nodejs";
@@ -43,22 +44,52 @@ export async function POST(request: NextRequest) {
             throw new Error("Pilot node is currently busy or offline.");
         }
 
-        // 1. Atomic Update: Link Pilot to Manifest
+        // 1. Fetch Participant Identities for Chat Sync
+        const userRef = db.collection('users').doc(ride.userId);
+        const userSnap = await tx.get(userRef);
+        const userData = userSnap.data() || {};
+
+        // 2. Initialize Secure Chat Node
+        const chatRef = db.collection('chats').doc();
+        tx.set(chatRef, {
+            id: chatRef.id,
+            participants: [ride.userId, driverId],
+            participantsData: {
+                [ride.userId]: { 
+                    name: `${userData.firstName || 'Rider'} ${userData.lastName || ''}`.trim(), 
+                    role: 'user',
+                    avatarUrl: userData.photoURL || ''
+                },
+                [driverId]: { 
+                    name: `${driver.firstName || 'Pilot'} ${driver.lastName || ''}`.trim(), 
+                    role: 'driver',
+                    avatarUrl: driver.photoUrl || ''
+                }
+            },
+            rideId: rideId,
+            category: 'mobility',
+            createdAt: Timestamp.now(),
+            updatedAt: Timestamp.now(),
+            lastMessage: null
+        });
+
+        // 3. Atomic Update: Link Pilot and Chat to Manifest
         tx.update(rideRef, {
             status: 'matched',
             driverId: driverId,
+            chatId: chatRef.id,
             assignedAt: Timestamp.now(),
             updatedAt: Timestamp.now()
         });
 
-        // 2. Update Grid Status
+        // 4. Update Grid Status
         tx.update(driverRef, {
             availability: 'busy',
             currentJobId: rideId,
             updatedAt: Timestamp.now()
         });
 
-        // 3. Finalize Request Nodes
+        // 5. Finalize Request Nodes
         const requestsSnap = await db.collection('driver_requests')
             .where('rideId', '==', rideId)
             .get();
@@ -72,7 +103,7 @@ export async function POST(request: NextRequest) {
             }
         });
 
-        return { success: true };
+        return { success: true, chatId: chatRef.id };
     });
 
     return NextResponse.json(result);
