@@ -224,9 +224,9 @@ export default function DriverProfilePage() {
                             
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <Label className="aspect-[4/3] rounded-[2.5rem] border-2 border-dashed border-border hover:border-primary/30 bg-secondary/30 flex flex-col items-center justify-center gap-4 transition-all duration-700 group cursor-pointer overflow-hidden relative">
-                                    <input type="file" className="sr-only" onChange={handleDocUpload} accept="image/*,application/pdf" disabled={isFileLoading} />
+                                    <input type="file" className="sr-only" onChange={handleDocUpload} accept="image/*,application/pdf" disabled={isUploading} />
                                     <div className="size-16 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 group-hover:rotate-6 transition-all duration-700">
-                                        {isFileLoading ? <Loader2 className="animate-spin" /> : <UploadCloud size={32} />}
+                                        {isUploading ? <Loader2 className="animate-spin" /> : <UploadCloud size={32} />}
                                     </div>
                                     <div className="text-center space-y-1 relative z-10">
                                         <span className="text-sm font-black uppercase tracking-tighter text-foreground block">Sync Document Node</span>
@@ -291,7 +291,7 @@ export default function DriverProfilePage() {
                                         </div>
                                         <div className="flex items-center gap-4">
                                             <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary"><Key size={24}/></div>
-                                            <Button variant="ghost" className="h-10 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary hover:text-white transition-all">Reset Access Core</Button>
+                                            <Button variant="ghost" className="h-10 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary/5 hover:text-primary transition-all">Reset Access Core</Button>
                                         </div>
                                     </div>
                                 </div>
