@@ -33,6 +33,16 @@ service cloud.firestore {
       return exists(path) ? get(path).data : {};
     }
 
+    function isDriver() {
+      let user = getUserData();
+      return isSignedIn() && (user.keys().contains('role') && user.role == 'driver');
+    }
+
+    function isAgent() {
+      let user = getUserData();
+      return isSignedIn() && (user.keys().contains('role') && user.role == 'agent');
+    }
+
     function isAgencyStaff(agencyId) {
       let user = getUserData();
       return isSignedIn() && (
@@ -119,45 +129,50 @@ service cloud.firestore {
 
     match /rides/{rideId} {
       // ENTERPRISE LOCKDOWN: Direct client writes forbidden.
-      // Mission creation and state changes handled by Railway Backend Authority.
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid);
+      // Reading allowed for involved parties and verified pilots during searching phase.
+      allow read: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == uid() || 
+        resource.data.driverId == uid() ||
+        (isDriver() && resource.data.status == 'searching')
+      );
       allow write: if false; 
     }
 
     match /driver_requests/{requestId} {
       // Only readable by assigned driver or admin
-      allow read: if isSignedIn() && (resource.data.driverId == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (resource.data.driverId == uid() || isAdmin());
       allow write: if false;
     }
 
     match /parcels/{parcelId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow get: if true;
-      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == uid() || resource.data.agentId == uid());
+      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == uid() || resource.data.agentId == uid());
     }
 
     match /bus/{bookingId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || isAgencyStaff(resource.data.agencyId));
+      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == uid() || isAgencyStaff(resource.data.agencyId));
     }
 
     match /food_orders/{orderId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid);
+      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == uid() || resource.data.vendorId == uid() || resource.data.agentId == uid());
+      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == uid() || resource.data.vendorId == uid() || resource.data.agentId == uid());
     }
 
     match /handyman_jobs/{id} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.handymanId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.handymanId == request.auth.uid);
+      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == uid() || resource.data.handymanId == uid());
+      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == uid() || resource.data.handymanId == uid());
     }
 
     match /nanny_jobs/{id} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.nannyId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.nannyId == request.auth.uid);
+      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == uid() || resource.data.nannyId == uid());
+      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == uid() || resource.data.nannyId == uid());
     }
 
     match /chats/{chatId} {
