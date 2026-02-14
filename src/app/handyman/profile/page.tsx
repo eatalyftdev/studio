@@ -38,7 +38,9 @@ import {
     Quote,
     Trash2,
     Sun,
-    Moon
+    Moon,
+    Baby,
+    MapPin
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -181,7 +183,7 @@ export default function HandymanProfilePage() {
             const userRef = doc(firestore!, 'users', user!.uid);
             await updateDoc(userRef, { photoURL: result.publicUrl });
             
-            toast({ title: "Pilot Identity Synced", description: "Your professional visual node has been updated." });
+            toast({ title: "Avatar Synchronized" });
         }
     };
 
@@ -195,7 +197,7 @@ export default function HandymanProfilePage() {
                 portfolioImages: arrayUnion(result.publicUrl),
                 updatedAt: serverTimestamp()
             });
-            toast({ title: "Portfolio Expanded", description: "Visual manifest synchronized." });
+            toast({ title: "Portfolio Updated", description: "Service visuals synchronized." });
         }
     };
 
