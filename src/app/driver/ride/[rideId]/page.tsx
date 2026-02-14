@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -166,27 +167,38 @@ export default function DriverRidePage() {
 
         const rideRef = doc(firestore, 'rides', rideId);
         const unsubscribe = onSnapshot(rideRef, async (snap) => {
-            if (snap.exists()) {
-                const data = { id: snap.id, ...snap.data() } as Ride;
-                setRide(data);
+            try {
+                if (snap.exists()) {
+                    const data = { id: snap.id, ...snap.data() } as Ride;
+                    setRide(data);
 
-                if (data.status === 'completed' || data.status === 'cancelled') {
-                    router.replace(`/driver/ride/${rideId}/complete`);
-                    return;
-                }
+                    if (data.status === 'completed' || data.status === 'cancelled') {
+                        router.replace(`/driver/ride/${rideId}/complete`);
+                        return;
+                    }
 
-                if (data.userId && (!customer || customer.id !== data.userId)) {
-                    const uSnap = await getDoc(doc(firestore, 'users', data.userId));
-                    if (uSnap.exists()) setCustomer({ id: uSnap.id, ...uSnap.data() } as Customer);
+                    // Fetch Customer Data Node
+                    if (data.userId) {
+                        const uSnap = await getDoc(doc(firestore, 'users', data.userId));
+                        if (uSnap.exists()) {
+                            setCustomer({ id: uSnap.id, ...uSnap.data() } as Customer);
+                        }
+                    }
+                    setIsLoading(false);
+                } else {
+                    router.replace('/driver/dashboard');
                 }
-                setIsLoading(false);
-            } else {
-                router.replace('/driver/dashboard');
+            } catch (err) {
+                console.error("Authority Node Sync Error:", err);
+                setIsLoading(false); // Stop loading even on secondary data failure
             }
+        }, (err) => {
+            console.error("Firestore Rule Rejection or Network Failure:", err);
+            setIsLoading(false);
         });
 
         return () => unsubscribe();
-    }, [firestore, rideId, router, customer]);
+    }, [firestore, rideId, router]);
 
     const handleStartMission = async () => {
         if (!ride) return;
@@ -274,7 +286,7 @@ export default function DriverRidePage() {
                                     <Avatar className="size-16 rounded-2xl border-2 border-primary/30 p-0.5 shadow-xl">
                                         <AvatarImage src={customer?.photoURL} className="object-cover rounded-xl" />
                                         <AvatarFallback className="font-black bg-secondary text-primary text-xl uppercase rounded-xl">
-                                            {customer?.firstName[0]}
+                                            {customer?.firstName[0] || 'U'}
                                         </AvatarFallback>
                                     </Avatar>
                                     <div className="absolute -bottom-1 -right-1 bg-primary text-white text-[8px] font-black px-2 py-0.5 rounded-lg uppercase tracking-widest shadow-lg border border-background-dark">
@@ -283,7 +295,7 @@ export default function DriverRidePage() {
                                 </div>
                                 <div>
                                     <h2 className="text-xl font-black uppercase tracking-tighter text-white leading-none">
-                                        {customer?.firstName} {customer?.lastName?.[0]}.
+                                        {customer?.firstName || 'User'} {customer?.lastName?.[0] || ''}
                                     </h2>
                                     <div className="flex items-center gap-2 mt-2">
                                         <div className="flex items-center gap-1 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20">
