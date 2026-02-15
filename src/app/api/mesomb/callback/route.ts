@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
@@ -112,17 +111,36 @@ export async function POST(request: NextRequest) {
         // Activate Mission if linked
         if (paymentData.missionMetadata) {
             const { type, id } = paymentData.missionMetadata;
-            const collectionName = type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders');
+            
+            const collectionMap: Record<string, string> = {
+                'Ride': 'rides',
+                'Parcel': 'parcels',
+                'Food': 'food_orders',
+                'Bus': 'bus',
+                'Handyman': 'handyman_jobs',
+                'Nanny': 'nanny_jobs'
+            };
+
+            const statusMap: Record<string, string> = {
+                'Ride': 'searching',
+                'Parcel': 'requested',
+                'Food': 'pending',
+                'Bus': 'booked',
+                'Handyman': 'requested',
+                'Nanny': 'requested'
+            };
+
+            const collectionName = collectionMap[type] || 'missions';
             const missionRef = db.collection(collectionName).doc(id);
 
-            tx.update(missionRef, { 
-                status: type === 'Ride' ? 'searching' : (type === 'Parcel' ? 'requested' : 'pending'),
+            tx.set(missionRef, { 
+                status: statusMap[type] || 'active',
                 paymentStatus: 'paid',
                 updatedAt: FieldValue.serverTimestamp(),
                 promoId: paymentData.promoId || null,
                 discount: paymentData.discountAmount || 0,
                 taxAmount: paymentData.taxAmount || 0
-            });
+            }, { merge: true });
         }
 
         tx.update(paymentRef, {

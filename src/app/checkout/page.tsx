@@ -112,7 +112,56 @@ function CheckoutFlow() {
       if (!user || !firestore) return;
       setIsProcessing(true);
 
-      const missionId = searchParams.get('rideId') || searchParams.get('parcelId') || searchParams.get('tripId') || `FOOD_${Date.now()}`;
+      let missionId = searchParams.get('rideId') || searchParams.get('parcelId') || searchParams.get('tripId') || searchParams.get('bookingId');
+      
+      // ORCHESTRATION: Create the manifest document if it doesn't exist yet (Food/Bus)
+      if (serviceType === 'Food' && !missionId) {
+          try {
+              const vendorId = searchParams.get('vendorId');
+              const orderRef = await addDoc(collection(firestore, 'food_orders'), {
+                  userId: user.uid,
+                  vendorId: vendorId,
+                  items: cart.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),
+                  totalAmount: totalAmount,
+                  status: 'pending',
+                  paymentStatus: 'pending',
+                  orderDate: serverTimestamp(),
+                  updatedAt: serverTimestamp()
+              });
+              missionId = orderRef.id;
+          } catch (e: any) {
+              toast({ variant: 'destructive', title: "Order Sync Failure", description: e.message });
+              setIsProcessing(false);
+              return;
+          }
+      }
+
+      if (serviceType === 'Bus' && !missionId) {
+          try {
+              const tripId = searchParams.get('tripId');
+              const seats = searchParams.get('seats')?.split(',') || [];
+              const bookingRef = await addDoc(collection(firestore, 'bus'), {
+                  userId: user.uid,
+                  tripId: tripId,
+                  seatNumbers: seats,
+                  price: totalAmount,
+                  status: 'pending',
+                  paymentStatus: 'pending',
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp()
+              });
+              missionId = bookingRef.id;
+          } catch (e: any) {
+              toast({ variant: 'destructive', title: "Booking Sync Failure", description: e.message });
+              setIsProcessing(false);
+              return;
+          }
+      }
+
+      if (!missionId) {
+          missionId = `UNLINKED_${Date.now()}`;
+      }
+
       const missionMetadata = { type: serviceType, id: missionId };
 
       if (paymentMethod === 'wallet') {

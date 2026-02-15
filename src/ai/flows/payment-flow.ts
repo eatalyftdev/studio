@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * MeSomb Production Payment Flow & Refund Protocol:
@@ -95,17 +94,36 @@ export async function processWalletPayment({
 
       // 4. Activate Mission Node
       const { type, id } = missionMetadata;
-      const collectionName = type === 'Ride' ? 'rides' : (type === 'Parcel' ? 'parcels' : 'food_orders');
+      
+      const collectionMap: Record<string, string> = {
+          'Ride': 'rides',
+          'Parcel': 'parcels',
+          'Food': 'food_orders',
+          'Bus': 'bus',
+          'Handyman': 'handyman_jobs',
+          'Nanny': 'nanny_jobs'
+      };
+
+      const statusMap: Record<string, string> = {
+          'Ride': 'searching',
+          'Parcel': 'requested',
+          'Food': 'pending',
+          'Bus': 'booked',
+          'Handyman': 'requested',
+          'Nanny': 'requested'
+      };
+
+      const collectionName = collectionMap[type] || 'missions';
       const missionRef = db.collection(collectionName).doc(id);
 
-      tx.update(missionRef, { 
-        status: type === 'Ride' ? 'searching' : (type === 'Parcel' ? 'requested' : 'pending'),
+      tx.set(missionRef, { 
+        status: statusMap[type] || 'active',
         paymentStatus: 'paid',
         updatedAt: Timestamp.now(),
         promoId: promoDetails?.id || null,
         discount: promoDetails?.discount || 0,
         taxAmount: taxAmount
-      });
+      }, { merge: true });
 
       return { success: true };
     });
