@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -33,8 +32,11 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
     const stored = localStorage.getItem('user_last_read_notif') || '0';
     setLastReadTimestamp(parseInt(stored));
 
-    if (location && process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) {
-      fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${location.latitude},${location.longitude}&key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}`)
+    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    const hasValidKey = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
+
+    if (location && hasValidKey) {
+      fetch(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${location.latitude},${location.longitude}&key=${apiKey}`)
         .then(response => response.json())
         .then(data => {
           if (data.results && data.results.length > 0) {
