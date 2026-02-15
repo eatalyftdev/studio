@@ -1,0 +1,61 @@
+
+import { NextRequest, NextResponse } from 'next/server';
+import { getDb } from '@/ai/firebase';
+import { FieldValue } from 'firebase-admin/firestore';
+
+export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+
+/**
+ * @fileOverview High-Authority Admin Dispatch Node.
+ * Bypasses standard availability logic to force mission pairing.
+ */
+export async function POST(request: NextRequest) {
+  try {
+    const { serviceId, type, partnerId } = await request.json();
+
+    if (!serviceId || !type || !partnerId) {
+      return NextResponse.json({ error: "Missing override parameters." }, { status: 400 });
+    }
+
+    const db = getDb();
+    const collectionMap: Record<string, string> = {
+        ride: 'rides',
+        food: 'food_orders',
+        parcel: 'parcels'
+    };
+
+    const serviceRef = db.collection(collectionMap[type]).doc(serviceId);
+    const partnerCollection = type === 'ride' ? 'drivers' : 'agents';
+    const partnerRef = db.collection(partnerCollection).doc(partnerId);
+
+    await db.runTransaction(async (tx) => {
+        const sSnap = await tx.get(serviceRef);
+        const pSnap = await tx.get(partnerRef);
+
+        if (!sSnap.exists || !pSnap.exists) throw new Error("Manifest or Partner node invalid.");
+
+        const idField = type === 'ride' ? 'driverId' : 'agentId';
+        const nextStatus = type === 'ride' ? 'matched' : (type === 'parcel' ? 'assigned' : 'out_for_delivery');
+
+        tx.update(serviceRef, {
+            [idField]: partnerId,
+            status: nextStatus,
+            adminOverride: true,
+            updatedAt: FieldValue.serverTimestamp()
+        });
+
+        tx.update(partnerRef, {
+            availability: 'busy',
+            currentJobId: serviceId,
+            updatedAt: FieldValue.serverTimestamp()
+        });
+    });
+
+    return NextResponse.json({ success: true, message: "Administrative override successful." });
+
+  } catch (error: any) {
+    console.error("[Admin Dispatch] Override Failed:", error.message);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
