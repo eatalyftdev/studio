@@ -35,7 +35,8 @@ import {
     Zap,
     Shield,
     Briefcase,
-    Quote
+    Quote,
+    ShieldAlert
 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -216,7 +217,7 @@ function NannyPageContent() {
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
                     </Button>
-                    <div>
+                    <div className="flex flex-col">
                         <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Horizon Care</span>
                         <h1 className="text-xl font-black uppercase tracking-tighter leading-none">CareHub Terminal</h1>
                     </div>
@@ -402,7 +403,7 @@ function NannyPageContent() {
                                                                 <Star className="size-3 fill-current" />
                                                                 <span>{provider.rating}</span>
                                                             </div>
-                                                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">({provider.jobsCompleted} Jobs)</span>
+                                                            <span className="text-[9px] font-black uppercase tracking-widest opacity-60">({provider.jobsCompleted} Jobs)</span>
                                                         </div>
                                                         <p className="text-[9px] font-black text-primary uppercase tracking-[0.2em] mt-3">Expert Hub Care Partner</p>
                                                     </div>
@@ -489,10 +490,32 @@ function NannyPageContent() {
 }
 
 export default function NannyPage() {
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
+
   const { isLoaded, loadError } = useLoadScript({
-    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+    googleMapsApiKey: isKeyValid ? apiKey : '',
     libraries,
   });
+
+  if (!isKeyValid) {
+      return (
+          <div className="flex min-h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+              <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
+                  <ShieldAlert size={40} />
+              </div>
+              <div className="space-y-2">
+                  <h2 className="text-2xl font-black uppercase tracking-tighter">Care Registry Offline</h2>
+                  <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
+                      LyftCare discovery requires a valid Google Maps API key. Please initialize your environment to activate the registry.
+                  </p>
+              </div>
+              <Button variant="outline" className="rounded-xl px-10 h-14 font-black uppercase tracking-widest text-[10px]" onClick={() => window.location.reload()}>
+                  Re-initialize Hub
+              </Button>
+          </div>
+      );
+  }
 
   if (loadError) return <div className="p-20 text-center uppercase font-black text-primary animate-pulse">Critical Map Node Failure</div>;
   if (!isLoaded) return <LoadingSpinner />;

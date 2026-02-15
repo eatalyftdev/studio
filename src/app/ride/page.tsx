@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -307,14 +306,14 @@ function RidePageContent() {
             <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm" onClick={() => router.back()}>
                 <ArrowLeft size={20} />
             </Button>
-            <div className="flex flex-col items-center">
+            <div className="flex flex-col items-center pointer-events-auto">
                 <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Horizon Mobility</span>
                 <h1 className="text-sm font-black uppercase tracking-widest mt-0.5">Mission Deck</h1>
             </div>
             <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm" asChild>
                 <Link href="/notifications">
                     <Bell size={20} />
-                    {hasUnread && <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-background shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>}
+                    {hasUnread && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>}
                 </Link>
             </Button>
         </header>
@@ -483,12 +482,33 @@ function RidePageContent() {
 
 export default function RidePage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
+  
   const { isLoaded, loadError } = useLoadScript({ 
-    googleMapsApiKey: apiKey ?? '', 
+    googleMapsApiKey: isKeyValid ? apiKey : '', 
     libraries,
   });
 
-  if (loadError) return <div className="flex min-h-screen items-center justify-center uppercase font-black text-primary animate-pulse bg-background p-8 text-center">Critical Map Node Failure. Verify API Key.</div>;
+  if (!isKeyValid) {
+      return (
+          <div className="flex min-h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+              <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
+                  <Navigation size={40} />
+              </div>
+              <div className="space-y-2">
+                  <h2 className="text-2xl font-black uppercase tracking-tighter">Geospatial Node Offline</h2>
+                  <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
+                      Google Maps protocol requires a valid API key. Please initialize your environment to activate the mission deck.
+                  </p>
+              </div>
+              <Button variant="outline" className="rounded-xl px-10 h-14 font-black uppercase tracking-widest text-[10px]" onClick={() => window.location.reload()}>
+                  Re-initialize Cluster
+              </Button>
+          </div>
+      );
+  }
+
+  if (loadError) return <div className="flex min-h-screen items-center justify-center uppercase font-black text-primary animate-pulse bg-background p-8 text-center">Critical Map Node Failure. Verify API Manifest.</div>;
   if (!isLoaded) return <LoadingSpinner />;
   return <RidePageContent />;
 }

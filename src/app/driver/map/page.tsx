@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState, useEffect, useRef } from 'react';
@@ -25,7 +24,8 @@ import {
     Layers,
     TrafficCone,
     Loader2,
-    User
+    User,
+    ShieldAlert
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -286,9 +286,9 @@ function DriverGridMapContent() {
                         <Minus size={20} />
                     </button>
                 </div>
-                <Button variant="secondary" size="icon" className="size-11 rounded-xl bg-primary text-white shadow-neon active:scale-95 transition-all border-none">
+                <button className="size-11 rounded-xl bg-primary text-white shadow-neon active:scale-95 transition-all border-none flex items-center justify-center">
                     <Navigation size={20} />
-                </Button>
+                </button>
             </div>
 
             {/* LEFT SIDE MAP FILTERS */}
@@ -382,12 +382,32 @@ function DriverGridMapContent() {
 }
 
 export default function DriverMapPage() {
-    const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '';
+    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
+
     const { isLoaded, loadError } = useLoadScript({
-        googleMapsApiKey: googleMapsApiKey || '',
+        googleMapsApiKey: isKeyValid ? apiKey : '',
         libraries,
-        mapIds: ['eatalyft_admin_map']
     });
+
+    if (!isKeyValid) {
+        return (
+            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+                <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
+                    <ShieldAlert size={40} />
+                </div>
+                <div className="space-y-2">
+                    <h2 className="text-2xl font-black uppercase tracking-tighter">Geospatial Protocol Offline</h2>
+                    <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
+                        The mobility grid requires a valid API key to visualize mission corridors. Please initialize your environment settings.
+                    </p>
+                </div>
+                <Button variant="outline" className="rounded-xl px-10 h-14 font-black uppercase tracking-widest text-[10px]" onClick={() => window.location.reload()}>
+                    Verify Cluster
+                </Button>
+            </div>
+        );
+    }
 
     if (loadError) return <div className="flex h-screen items-center justify-center uppercase font-black text-primary p-8 text-center">Critical Map Hub Failure</div>;
     if (!isLoaded) return <LoadingSpinner />;

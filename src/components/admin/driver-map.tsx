@@ -7,11 +7,12 @@ import { useGeolocation } from '@/hooks/use-geolocation';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
 import { formatDistanceToNow } from 'date-fns';
-import { Car, Bike, ShieldCheck, Activity } from 'lucide-react';
+import { Car, Bike, ShieldCheck, Activity, ShieldAlert } from 'lucide-react';
 import LoadingSpinner from '../loading-spinner';
 import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Badge } from '../ui/badge';
+import { Button } from '../ui/button';
 
 const mapContainerStyle = {
   width: '100%',
@@ -24,12 +25,9 @@ const defaultCenter = {
   lng: 9.70428,
 };
 
-// Fixed: A Map's styles property cannot be set when a mapId is present.
-// Styles are now managed via the Google Cloud Console for the specific mapId.
 const mapOptions = {
   disableDefaultUI: true,
   zoomControl: true,
-  mapId: "eatalyft_admin_map"
 };
 
 const libraries: ('places')[] = ['places'];
@@ -55,11 +53,11 @@ export default function DriverMap() {
   const { location: adminLocation } = useGeolocation();
 
   const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const isKeyValid = googleMapsApiKey && googleMapsApiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
 
   const { isLoaded, loadError } = useLoadScript({
-    googleMapsApiKey: googleMapsApiKey || '',
+    googleMapsApiKey: isKeyValid ? googleMapsApiKey : '',
     libraries,
-    mapIds: ['eatalyft_admin_map']
   });
 
   const driversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers'), where('isOnline', '==', true)) : null, [firestore]);
@@ -81,16 +79,29 @@ export default function DriverMap() {
 
   const mapCenter = adminLocation ? { lat: adminLocation.latitude, lng: adminLocation.longitude } : defaultCenter;
 
+  if (!isKeyValid) {
+      return (
+          <div className="flex flex-col items-center justify-center h-full bg-secondary/5 p-8 text-center gap-4">
+              <ShieldAlert className="size-12 text-primary opacity-20" />
+              <div className="space-y-1">
+                  <p className="text-xs font-black uppercase tracking-tighter">Geospatial Audit Node Offline</p>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest max-w-[200px] leading-relaxed">
+                      Initialize your Google Maps API key to activate real-time fleet visualization.
+                  </p>
+              </div>
+              <Button variant="outline" size="sm" className="h-9 px-6 rounded-xl font-black text-[9px] uppercase tracking-widest" onClick={() => window.location.reload()}>
+                  Retry Sync
+              </Button>
+          </div>
+      );
+  }
+
   if (loadError) {
     return <div className="flex items-center justify-center h-full text-destructive-foreground bg-destructive p-4">Map initialization failure. Check credentials.</div>;
   }
 
   if (!isLoaded || driversLoading || agentsLoading) {
     return <div className="flex items-center justify-center h-full bg-secondary/5"><LoadingSpinner /></div>;
-  }
-  
-  if (!googleMapsApiKey) {
-    return <div className="flex items-center justify-center h-full text-muted-foreground bg-card p-4 text-center">Google Maps API key missing.</div>;
   }
 
   return (

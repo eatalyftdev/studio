@@ -34,7 +34,8 @@ import {
     Plus,
     Minus,
     LocateFixed,
-    Map as MapIcon
+    Map as MapIcon,
+    ShieldAlert
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -168,8 +169,11 @@ export default function DriverRidePage() {
     const [isDark, setIsDark] = useState(false);
     const [driverData, setDriverData] = useState<any>(null);
 
-    const { isLoaded } = useLoadScript({
-        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
+
+    const { isLoaded, loadError } = useLoadScript({
+        googleMapsApiKey: isKeyValid ? apiKey : '',
         libraries,
     });
 
@@ -242,6 +246,25 @@ export default function DriverRidePage() {
             router.push(`/driver/ride/${ride.id}/complete`);
         }
     };
+
+    if (!isKeyValid) {
+        return (
+            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+                <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
+                    <ShieldAlert size={40} />
+                </div>
+                <div className="space-y-2">
+                    <h2 className="text-2xl font-black uppercase tracking-tighter">Map Node Offline</h2>
+                    <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
+                        A valid Google Maps API key is required to track this mission.
+                    </p>
+                </div>
+                <Button variant="outline" className="rounded-xl px-10 h-14 font-black uppercase tracking-widest text-[10px]" onClick={() => window.location.reload()}>
+                    Re-initialize Hub
+                </Button>
+            </div>
+        );
+    }
 
     if (isLoading || !isLoaded) return <LoadingSpinner />;
     if (!ride) return null;

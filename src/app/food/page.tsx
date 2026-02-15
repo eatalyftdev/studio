@@ -372,7 +372,7 @@ function FoodPageContent() {
                                             <span className="font-black text-white text-[11px] uppercase tracking-tighter">{restaurant.rating?.toFixed(1) || '4.8'}</span>
                                         </div>
 
-                                        {restaurant.discount && (
+                                        {restaurant.id !== '_init' && restaurant.discount && (
                                             <Badge variant="destructive" className="absolute top-5 right-5 text-[9px] font-black uppercase tracking-[0.2em] px-3 py-1 shadow-2xl border-none">
                                                 {restaurant.discount}
                                             </Badge>
@@ -439,10 +439,31 @@ function FoodPageContent() {
 
 export default function FoodPage() {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+  const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
+  
   const { isLoaded, loadError } = useLoadScript({
-      googleMapsApiKey: apiKey ?? '',
+      googleMapsApiKey: isKeyValid ? apiKey : '',
       libraries
   });
+
+  if (!isKeyValid) {
+      return (
+          <div className="flex min-h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+              <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
+                  <Utensils size={40} />
+              </div>
+              <div className="space-y-2">
+                  <h2 className="text-2xl font-black uppercase tracking-tighter">Culinary Registry Offline</h2>
+                  <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
+                      Eatz discovery requires a valid Google Maps API key. Please initialize your environment to unlock local nodes.
+                  </p>
+              </div>
+              <Button variant="outline" className="rounded-xl px-10 h-14 font-black uppercase tracking-widest text-[10px]" onClick={() => window.location.reload()}>
+                  Sync Hub
+              </Button>
+          </div>
+      );
+  }
 
   if (loadError) return <div className="flex min-h-screen items-center justify-center uppercase font-black text-muted-foreground p-8 text-center bg-background">Map Protocol Failure</div>;
   if (!isLoaded) return <LoadingSpinner />;
