@@ -345,7 +345,7 @@ export default function DriverRidePage() {
                                     </Link>
                                 </Button>
                                 <Button size="icon" className="size-12 rounded-2xl border border-primary/40 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all shadow-sm" asChild>
-                                    <a href={customer?.phoneNumber ? `tel:${customer.phoneNumber}` : '#'}>
+                                    <a href={`tel:${customer?.phoneNumber || ''}`}>
                                         <Phone size={20} />
                                     </a>
                                 </Button>

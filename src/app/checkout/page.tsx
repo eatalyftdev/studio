@@ -129,7 +129,6 @@ function CheckoutFlow() {
 
               if (result.success) {
                   if (serviceType === 'Ride') {
-                      // Note: Matching is triggered by the status change to 'searching' in the payment flow
                       router.push(`/ride/${missionId}`);
                   } else if (serviceType === 'Parcel') {
                       autoAssignParcel({ parcelId: missionId }).catch(console.error);
