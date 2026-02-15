@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -6,11 +7,16 @@ export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 /**
- * @fileOverview Parcel Mission Completion Node.
+ * @fileOverview Parcel Mission Finalization Node.
+ * Terminal status update and agent availability release.
  */
 export async function POST(request: NextRequest) {
   try {
     const { parcelId } = await request.json();
+
+    if (!parcelId) {
+      return NextResponse.json({ error: "Missing parcelId." }, { status: 400 });
+    }
 
     const db = getDb();
     const parcelRef = db.collection('parcels').doc(parcelId);
@@ -28,7 +34,8 @@ export async function POST(request: NextRequest) {
         });
 
         if (data.agentId) {
-            tx.update(db.collection('agents').doc(data.agentId), {
+            const agentRef = db.collection('agents').doc(data.agentId);
+            tx.update(agentRef, {
                 availability: 'available',
                 currentJobId: null,
                 updatedAt: FieldValue.serverTimestamp()
@@ -36,7 +43,7 @@ export async function POST(request: NextRequest) {
         }
     });
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, status: "completed" });
 
   } catch (error: any) {
     console.error("[Parcel API] Complete Node Failure:", error.message);
