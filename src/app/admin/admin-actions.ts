@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview Universal Administrative Command Hub.
@@ -20,6 +21,41 @@ export async function adminUpdateUserAuth(uid: string, data: { photoURL?: string
         return { success: true };
     } catch (error: any) {
         console.error(`Admin: Auth sync failure for ${uid}:`, error.message);
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Approves a system asset manifest.
+ */
+export async function adminApproveAsset(assetId: string) {
+    const db = getDb();
+    try {
+        await db.collection('system_assets').doc(assetId).update({
+            status: 'approved',
+            reviewedAt: Timestamp.now(),
+            reviewedBy: 'system_admin'
+        });
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Rejects a system asset manifest.
+ */
+export async function adminRejectAsset(assetId: string, reason: string) {
+    const db = getDb();
+    try {
+        await db.collection('system_assets').doc(assetId).update({
+            status: 'rejected',
+            rejectionReason: reason,
+            reviewedAt: Timestamp.now(),
+            reviewedBy: 'system_admin'
+        });
+        return { success: true };
+    } catch (error: any) {
         return { success: false, error: error.message };
     }
 }

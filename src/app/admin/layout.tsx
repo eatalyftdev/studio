@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -55,7 +56,9 @@ import {
     Zap,
     Globe,
     CreditCard,
-    Star
+    Star,
+    Image as ImageIcon,
+    ShieldCheck
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
@@ -125,6 +128,7 @@ const AdminSidebar = () => {
       {
         label: 'Core Infrastructure',
         items: [
+          { href: '/admin/management/assets', label: 'Asset Audit', icon: ShieldCheck },
           { href: '/admin/settings/system', label: 'System Config', icon: Settings },
           { href: '/admin/settings/rides', label: 'Mobility Fare', icon: Navigation },
           { href: '/admin/settings/parcels', label: 'Logistics Fare', icon: Weight },
@@ -313,13 +317,11 @@ const AdminTopHeader = () => {
                                 )}
                             </div>
                             <div className="p-4 bg-background">
-                                <Button 
-                                    variant="outline" 
-                                    className="w-full rounded-xl h-12 text-primary font-bold border-primary/10 hover:bg-primary hover:text-white transition-all"
-                                    asChild
-                                >
-                                    <Link href="/admin/notifications">View All Logs</Link>
-                                </Button>
+                                <Link href="/admin/notifications" className="w-full">
+                                    <Button variant="outline" className="w-full rounded-xl h-12 text-primary font-bold border-primary/10 hover:bg-primary hover:text-white transition-all">
+                                        View All Logs
+                                    </Button>
+                                </Link>
                             </div>
                         </DropdownMenuContent>
                     </DropdownMenu>

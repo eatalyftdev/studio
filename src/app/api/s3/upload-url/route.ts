@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { s3Client, BUCKET_NAME } from '@/lib/aws';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
         mimeType: fileType,
         folder,
         uploadedAt: Timestamp.now(),
-        status: 'pending_sync'
+        status: 'pending' // New assets always start as pending for administrative audit
     });
 
     return NextResponse.json({ 
