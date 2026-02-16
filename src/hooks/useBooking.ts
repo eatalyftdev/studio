@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -21,9 +20,24 @@ interface RideRequestData {
     discount?: number;
 }
 
+interface ParcelRequestData {
+    pickupLocation: string;
+    dropoffLocation: string;
+    pickupCoords: { lat: number; lng: number };
+    dropoffCoords: { lat: number; lng: number };
+    packageSize: string;
+    packageWeight: number;
+    deliverySpeed: string;
+    itemName: string;
+    price: number;
+    promoId?: string;
+    promoCode?: string;
+    discount?: number;
+}
+
 /**
- * @fileOverview Universal Ride Booking Hook.
- * Synchronizes client mission requests with the Authority node (Railway or local).
+ * @fileOverview Universal Mission Dispatch Hook.
+ * Orchestrates secure handshakes for both Mobility (Rides) and Logistics (Parcels).
  */
 export function useBooking() {
   const { user } = useUser();
@@ -31,9 +45,12 @@ export function useBooking() {
   const { toast } = useToast();
   const [isBooking, setIsBooking] = useState(false);
 
-  // Determine the Authority Node URL (External Railway or Internal NextJS Proxy)
-  const apiBase = process.env.NEXT_PUBLIC_RIDE_API || '/api/rides';
+  const rideApiBase = '/api/rides';
+  const parcelApiBase = '/api/services/parcel';
 
+  /**
+   * Dispatches a ride manifest to the Matching Authority.
+   */
   const requestRide = async (rideData: RideRequestData) => {
     if (!user) {
       toast({ title: 'Authentication Required', variant: 'destructive' });
@@ -42,11 +59,8 @@ export function useBooking() {
     setIsBooking(true);
     
     try {
-        // 1. Retrieve the privileged Firebase ID token for the Authority Handshake
         const token = await user.getIdToken();
-
-        // 2. Dispatch mission manifest to the Matching Authority
-        const response = await fetch(`${apiBase}/request`, {
+        const response = await fetch(`${rideApiBase}/request`, {
             method: 'POST',
             headers: { 
                 'Content-Type': 'application/json',
@@ -61,15 +75,50 @@ export function useBooking() {
             toast({ title: "Mission Transmitted", description: "The cluster is ranking nearest available pilots." });
             router.push(`/ride/${result.rideId}`);
         } else {
-            throw new Error(result.error || result.message || "Ecosystem Rejection: Could not initialize mission.");
+            throw new Error(result.message || "Ecosystem Rejection: Could not initialize mobility mission.");
         }
     } catch (error: any) {
-        console.error("[EataSync] Ride Request Failure:", error);
         toast({ title: 'Dispatch Failed', description: error.message, variant: 'destructive' });
     } finally {
         setIsBooking(false);
     }
   };
 
-  return { isBooking, requestRide };
+  /**
+   * Dispatches a parcel manifest to the Logistics Authority.
+   */
+  const requestParcel = async (parcelData: ParcelRequestData) => {
+    if (!user) {
+      toast({ title: 'Authentication Required', variant: 'destructive' });
+      return;
+    }
+    setIsBooking(true);
+
+    try {
+        const token = await user.getIdToken();
+        const response = await fetch(`${parcelApiBase}/create`, {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ ...parcelData, userId: user.uid }),
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+            toast({ title: "Manifest Initialized", description: `Tracking Node #${result.trackingId} is live.` });
+            router.push(`/parcel/${result.id}`);
+        } else {
+            throw new Error(result.message || "Logistics Node Rejection: Could not sync manifest.");
+        }
+    } catch (error: any) {
+        toast({ title: 'Sync Failed', description: error.message, variant: 'destructive' });
+    } finally {
+        setIsBooking(false);
+    }
+  };
+
+  return { isBooking, requestRide, requestParcel };
 }
