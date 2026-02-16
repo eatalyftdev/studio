@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth } from '@/ai/firebase';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { haversineDistance } from '@/lib/utils';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic';
 /**
  * @fileOverview Parcel Mission Creation & Auto-Dispatch Node.
  * Initializes logistics manifest and immediately triggers agent assignment.
- * Enforces identity verification via Firebase Admin SDK.
+ * Automatically establishes a secure chat session between User and Agent.
  */
 export async function POST(request: NextRequest) {
   const db = getDb();
@@ -37,6 +38,11 @@ export async function POST(request: NextRequest) {
     if (!pickupCoords || !dropoffCoords) {
       return NextResponse.json({ error: 'INVALID_MANIFEST', message: 'Geospatial telemetry nodes required.' }, { status: 400 });
     }
+
+    // Fetch User Identity for Chat Sync
+    const userDoc = await db.collection('users').doc(authUserId).get();
+    const userData = userDoc.data() || {};
+    const userName = `${userData.firstName || 'User'} ${userData.lastName || ''}`.trim();
 
     const parcelRef = db.collection('parcels').doc();
     const trackingId = `EAT-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
@@ -72,8 +78,6 @@ export async function POST(request: NextRequest) {
             .get();
 
         if (!agentsSnap.empty) {
-            const { haversineDistance } = await import('@/lib/utils');
-            
             // Proximity Ranking
             const rankedAgents = agentsSnap.docs.map(doc => {
                 const data = doc.data();
@@ -81,7 +85,7 @@ export async function POST(request: NextRequest) {
                     { latitude: coords.lat, longitude: coords.lng },
                     { latitude: data.location?.latitude || 0, longitude: data.location?.longitude || 0 }
                 );
-                return { id: doc.id, ref: doc.ref, dist };
+                return { id: doc.id, ref: doc.ref, dist, data };
             }).sort((a, b) => a.dist - b.dist);
 
             const bestAgent = rankedAgents[0];
@@ -92,12 +96,39 @@ export async function POST(request: NextRequest) {
                 const pSnap = await tx.get(parcelRef);
 
                 if (aSnap.data()?.availability === 'available' && pSnap.data()?.status === 'requested') {
+                    
+                    // Initialize Secure Chat Node
+                    const chatRef = db.collection('chats').doc();
+                    tx.set(chatRef, {
+                        id: chatRef.id,
+                        participants: [authUserId, bestAgent.id],
+                        participantsData: {
+                            [authUserId]: { 
+                                name: userName, 
+                                role: 'user',
+                                avatarUrl: userData.photoURL || ''
+                            },
+                            [bestAgent.id]: { 
+                                name: `${bestAgent.data.firstName} ${bestAgent.data.lastName}`, 
+                                role: 'agent',
+                                avatarUrl: bestAgent.data.photoUrl || ''
+                            }
+                        },
+                        parcelId: parcelRef.id,
+                        category: 'logistics',
+                        createdAt: Timestamp.now(),
+                        updatedAt: Timestamp.now(),
+                        lastMessage: null
+                    });
+
                     tx.update(parcelRef, {
                         agentId: bestAgent.id,
+                        chatId: chatRef.id,
                         status: 'assigned',
                         assignedAt: FieldValue.serverTimestamp(),
                         updatedAt: FieldValue.serverTimestamp()
                     });
+
                     tx.update(bestAgent.ref, {
                         availability: 'busy',
                         currentJobId: parcelRef.id,
