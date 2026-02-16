@@ -6,7 +6,7 @@
  * and geospatial mission synchronization.
  */
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -42,6 +42,7 @@ import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
 import BottomNav from '@/components/bottom-nav';
+import { format } from 'date-fns';
 
 type Parcel = {
   id: string;
@@ -80,7 +81,12 @@ const darkMapStyle = [
   { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
 ];
 
-function TrackingMap({ parcel, agent, isDark }: { parcel: Parcel, agent: Agent | null, isDark: boolean }) {
+function TrackingMap({ parcel, agent, isDark, onRouteInfo }: { 
+    parcel: Parcel, 
+    agent: Agent | null, 
+    isDark: boolean,
+    onRouteInfo: (info: { distance: string, duration: string, durationValue: number }) => void 
+}) {
     const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
     const mapRef = useRef<google.maps.Map | null>(null);
 
@@ -100,6 +106,12 @@ function TrackingMap({ parcel, agent, isDark }: { parcel: Parcel, agent: Agent |
         }, (res, stat) => {
             if (stat === 'OK' && res) {
                 setDirections(res);
+                const leg = res.routes[0].legs[0];
+                onRouteInfo({
+                    distance: leg.distance?.text || '',
+                    duration: leg.duration?.text || '',
+                    durationValue: leg.duration?.value || 0
+                });
                 if (mapRef.current) {
                     const bounds = new google.maps.LatLngBounds();
                     bounds.extend(parcel.pickupCoords!);
@@ -111,7 +123,7 @@ function TrackingMap({ parcel, agent, isDark }: { parcel: Parcel, agent: Agent |
                 }
             }
         });
-    }, [parcel.pickupCoords, parcel.dropoffCoords, agent?.currentLocation]);
+    }, [parcel.pickupCoords, parcel.dropoffCoords, agent?.currentLocation, onRouteInfo]);
 
     return (
         <GoogleMap 
@@ -168,6 +180,7 @@ export default function ParcelTrackingPage() {
     const [agent, setAgent] = useState<Agent | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isDark, setIsDark] = useState(false);
+    const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
 
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
@@ -176,6 +189,15 @@ export default function ParcelTrackingPage() {
         googleMapsApiKey: isKeyValid ? apiKey : '',
         libraries,
     });
+
+    const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
+        setRouteInfo(info);
+    }, []);
+
+    const arrivalTime = useMemo(() => {
+        if (!routeInfo.durationValue) return format(new Date(), 'p');
+        return format(new Date(Date.now() + routeInfo.durationValue * 1000), 'p');
+    }, [routeInfo.durationValue]);
 
     useEffect(() => {
         const theme = localStorage.getItem('theme') || 'light';
@@ -264,20 +286,20 @@ export default function ParcelTrackingPage() {
             
             {/* Cinematic Background Layer */}
             <div className="absolute inset-0 z-0">
-                <TrackingMap parcel={parcel} agent={agent} isDark={isDark} />
+                <TrackingMap parcel={parcel} agent={agent} isDark={isDark} onRouteInfo={handleRouteInfo} />
                 <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background/20 pointer-events-none"></div>
             </div>
 
             {/* Global Header */}
             <header className="fixed top-0 left-0 right-0 z-50 pt-12 px-6 flex items-center justify-between pointer-events-none">
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-xl active:scale-95 transition-all" onClick={() => router.back()}>
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm active:scale-95 transition-all" onClick={() => router.back()}>
                     <ArrowLeft size={20} />
                 </Button>
                 <div className="flex flex-col items-center pointer-events-auto bg-card/40 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-border/50 shadow-xl">
                     <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Logistics Terminal</span>
                     <h2 className="text-xs font-black uppercase tracking-widest mt-0.5">#{parcel.trackingId}</h2>
                 </div>
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-xl active:scale-95 transition-all" onClick={handleShare}>
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm active:scale-95 transition-all" onClick={handleShare}>
                     <Share size={18} />
                 </Button>
             </header>
@@ -308,11 +330,11 @@ export default function ParcelTrackingPage() {
                                                 </div>
                                                 <span className="text-primary font-black text-[10px] uppercase tracking-[0.2em]">{parcel.status.replace('_', ' ')}</span>
                                             </div>
-                                            <h2 className="text-5xl font-black tracking-tighter text-foreground leading-none">12 mins</h2>
+                                            <h2 className="text-5xl font-black tracking-tighter text-foreground leading-none">{routeInfo.duration || 'Syncing...'}</h2>
                                             <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] mt-3 opacity-60">Estimated to Drop-off Hub</p>
                                         </div>
                                         <div className="text-right">
-                                            <p className="text-foreground font-black text-2xl tracking-tighter leading-none">11:42 AM</p>
+                                            <p className="text-foreground font-black text-2xl tracking-tighter leading-none">{arrivalTime}</p>
                                             <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] mt-2 opacity-60">Estimated Sync</p>
                                         </div>
                                     </div>

@@ -6,7 +6,7 @@
  * and contextual mission commencement logic.
  */
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
@@ -45,6 +45,7 @@ import { useDriverActions } from '@/hooks/useDriverActions';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { format } from 'date-fns';
 
 type Ride = {
     id: string;
@@ -79,7 +80,12 @@ const darkMapStyle = [
 
 const libraries: ('places')[] = ['places'];
 
-function RideTrackingMap({ ride, driver, isDark }: { ride: Ride, driver: any, isDark: boolean }) {
+function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: { 
+    ride: Ride, 
+    driver: any, 
+    isDark: boolean,
+    onRouteInfo: (info: { distance: string, duration: string, durationValue: number }) => void 
+}) {
     const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
     const mapRef = useRef<google.maps.Map | null>(null);
 
@@ -99,6 +105,12 @@ function RideTrackingMap({ ride, driver, isDark }: { ride: Ride, driver: any, is
         }, (res, stat) => {
             if (stat === 'OK' && res) {
                 setDirections(res);
+                const leg = res.routes[0].legs[0];
+                onRouteInfo({
+                    distance: leg.distance?.text || '',
+                    duration: leg.duration?.text || '',
+                    durationValue: leg.duration?.value || 0
+                });
                 if (mapRef.current) {
                     const bounds = new google.maps.LatLngBounds();
                     bounds.extend({ lat: ride.pickupCoords.latitude, lng: ride.pickupCoords.longitude });
@@ -110,7 +122,7 @@ function RideTrackingMap({ ride, driver, isDark }: { ride: Ride, driver: any, is
                 }
             }
         });
-    }, [ride.pickupCoords, ride.dropoffCoords, driver?.location]);
+    }, [ride.pickupCoords, ride.dropoffCoords, driver?.location, onRouteInfo]);
 
     return (
         <GoogleMap 
@@ -168,6 +180,7 @@ export default function DriverRidePage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isDark, setIsDark] = useState(false);
     const [driverData, setDriverData] = useState<any>(null);
+    const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
 
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
@@ -176,6 +189,10 @@ export default function DriverRidePage() {
         googleMapsApiKey: isKeyValid ? apiKey : '',
         libraries,
     });
+
+    const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
+        setRouteInfo(info);
+    }, []);
 
     useEffect(() => {
         setIsDark(document.documentElement.classList.contains('dark'));
@@ -292,7 +309,7 @@ export default function DriverRidePage() {
                 <div className="text-right">
                     <div className="flex items-center justify-end gap-1 text-primary">
                         <Clock size={14} className="animate-pulse" />
-                        <span className="text-lg font-black tracking-tighter">4 min</span>
+                        <span className="text-lg font-black tracking-tighter">{routeInfo.duration || '--'}</span>
                     </div>
                     <p className="text-[9px] text-primary/60 font-black uppercase tracking-widest">AM-04 Core Sync</p>
                 </div>
@@ -301,7 +318,7 @@ export default function DriverRidePage() {
             <main className="relative flex-1 flex flex-col overflow-hidden">
                 {/* Interactive Map Section */}
                 <div className="absolute inset-0 z-0">
-                    <RideTrackingMap ride={ride} driver={driverData} isDark={isDark} />
+                    <RideTrackingMap ride={ride} driver={driverData} isDark={isDark} onRouteInfo={handleRouteInfo} />
                     <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-background/90 dark:from-background-dark/90 via-transparent to-background dark:to-background-dark"></div>
                     
                     {/* Map UI Elements (Floating Zoom) */}

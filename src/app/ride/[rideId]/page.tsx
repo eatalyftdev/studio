@@ -1,6 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+/**
+ * @fileOverview Redefined Horizon Mobility Tracking Terminal.
+ * Featuring real-time mission synchronization and dynamic ETA calculation.
+ */
+
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
@@ -25,7 +30,8 @@ import {
     ArrowRight,
     Loader2,
     Car,
-    Map as MapIcon
+    Map as MapIcon,
+    ShieldAlert
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -37,6 +43,7 @@ import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { format } from 'date-fns';
 
 type Ride = {
     id: string;
@@ -78,7 +85,12 @@ const darkMapStyle = [
 
 const libraries: ('places')[] = ['places'];
 
-function RideTrackingMap({ ride, driver, isDark }: { ride: Ride, driver: Driver | null, isDark: boolean }) {
+function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: { 
+    ride: Ride, 
+    driver: Driver | null, 
+    isDark: boolean,
+    onRouteInfo: (info: { distance: string, duration: string, durationValue: number }) => void 
+}) {
     const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
     const mapRef = useRef<google.maps.Map | null>(null);
 
@@ -98,6 +110,12 @@ function RideTrackingMap({ ride, driver, isDark }: { ride: Ride, driver: Driver 
         }, (res, stat) => {
             if (stat === 'OK' && res) {
                 setDirections(res);
+                const leg = res.routes[0].legs[0];
+                onRouteInfo({
+                    distance: leg.distance?.text || '',
+                    duration: leg.duration?.text || '',
+                    durationValue: leg.duration?.value || 0
+                });
                 if (mapRef.current) {
                     const bounds = new google.maps.LatLngBounds();
                     bounds.extend({ lat: ride.pickupCoords.latitude, lng: ride.pickupCoords.longitude });
@@ -109,7 +127,7 @@ function RideTrackingMap({ ride, driver, isDark }: { ride: Ride, driver: Driver 
                 }
             }
         });
-    }, [ride.pickupCoords, ride.dropoffCoords, driver?.location]);
+    }, [ride.pickupCoords, ride.dropoffCoords, driver?.location, onRouteInfo]);
 
     return (
         <GoogleMap 
@@ -168,14 +186,26 @@ export default function RideStatusPage() {
     const [isCancelling, setIsCancelling] = useState(false);
     const [hasTimedOut, setHasTimedOut] = useState(false);
     const [isDark, setIsDark] = useState(false);
+    const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
 
     const { isLoaded, loadError } = useLoadScript({
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
         libraries,
     });
 
+    const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
+        setRouteInfo(info);
+    }, []);
+
+    const arrivalTime = useMemo(() => {
+        if (!routeInfo.durationValue) return format(new Date(), 'p');
+        return format(new Date(Date.now() + routeInfo.durationValue * 1000), 'p');
+    }, [routeInfo.durationValue]);
+
     useEffect(() => {
-        setIsDark(document.documentElement.classList.contains('dark'));
+        const theme = localStorage.getItem('theme') || 'light';
+        setIsDark(theme === 'dark');
+        
         if (!user || !firestore || !rideId) return;
 
         const rideRef = doc(firestore, 'rides', rideId);
@@ -190,7 +220,6 @@ export default function RideStatusPage() {
                     return;
                 }
 
-                // Check for existing timeout based on creation time
                 if (rideData.status === 'searching' && rideData.createdAt) {
                     const createdDate = rideData.createdAt.toDate ? rideData.createdAt.toDate() : new Date(rideData.createdAt.seconds * 1000);
                     const elapsed = (Date.now() - createdDate.getTime()) / 1000;
@@ -200,7 +229,6 @@ export default function RideStatusPage() {
                 }
 
                 if (rideData.driverId && (!driver || driver.id !== rideData.driverId)) {
-                    // Start listening to the driver document for real-time location
                     onSnapshot(doc(firestore, 'drivers', rideData.driverId), (dSnap) => {
                         if (dSnap.exists()) {
                             setDriver({ id: dSnap.id, ...dSnap.data() } as Driver);
@@ -216,14 +244,13 @@ export default function RideStatusPage() {
         }, () => setIsLoading(false));
 
         return () => unsubscribe();
-    }, [user, firestore, rideId, router, driver]);
+    }, [user, firestore, rideId, router]);
 
-    // Timer for searching timeout
     useEffect(() => {
         if (ride?.status === 'searching' && !hasTimedOut) {
             const timer = setTimeout(() => {
                 setHasTimedOut(true);
-            }, 120000); // 2 minutes
+            }, 120000);
             return () => clearTimeout(timer);
         }
     }, [ride?.status, hasTimedOut]);
@@ -272,7 +299,6 @@ Please synchronize a pilot to this node.`;
     if (isUserLoading || isLoading || !isLoaded) return <LoadingSpinner />;
     if (!ride) return null;
 
-    // --- STATE 1: SEARCHING ---
     if (!driver || ride.status === 'searching' || ride.status === 'whatsapp') {
         const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
         return (
@@ -369,9 +395,6 @@ Please synchronize a pilot to this node.`;
         );
     }
 
-    // --- STATE 2: MATCHED / EN ROUTE ---
-    const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
-    
     return (
         <div className="flex h-screen w-full overflow-hidden bg-background text-foreground font-display transition-colors duration-700 antialiased flex-col">
             <header className="absolute top-0 left-0 right-0 z-50 pt-12 px-6 flex items-center justify-between pointer-events-none">
@@ -388,7 +411,7 @@ Please synchronize a pilot to this node.`;
             </header>
 
             <div className="flex-1 relative">
-                <RideTrackingMap ride={ride} driver={driver} isDark={isDark} />
+                <RideTrackingMap ride={ride} driver={driver} isDark={isDark} onRouteInfo={handleRouteInfo} />
                 <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background/20 pointer-events-none"></div>
             </div>
 
@@ -396,6 +419,34 @@ Please synchronize a pilot to this node.`;
                 <div className="w-12 h-1.5 bg-muted rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
                 
                 <div className="flex-1 overflow-y-auto no-scrollbar p-8 space-y-8">
+                    
+                    {/* Live Intelligence HUD */}
+                    <section className="bg-card/50 rounded-[2.5rem] p-1 border border-border/50 shadow-inner group">
+                        <div className="p-8 rounded-[2.2rem] bg-secondary/30 relative overflow-hidden">
+                            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
+                            
+                            <div className="flex flex-col gap-8 relative z-10">
+                                <div className="flex items-start justify-between">
+                                    <div className="space-y-1">
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <div className="relative flex h-2 w-2">
+                                                <div className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></div>
+                                                <div className="relative inline-flex rounded-full h-2 w-2 bg-primary"></div>
+                                            </div>
+                                            <span className="text-primary font-black text-[10px] uppercase tracking-[0.2em]">{ride.status.replace('_', ' ')}</span>
+                                        </div>
+                                        <h2 className="text-5xl font-black tracking-tighter text-foreground leading-none">{routeInfo.duration || 'Syncing...'}</h2>
+                                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] mt-3 opacity-60">Estimated to Destination Hub</p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className="text-foreground font-black text-2xl tracking-tighter leading-none">{arrivalTime}</p>
+                                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] mt-2 opacity-60">Estimated Sync</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
                     <div className="flex justify-between items-start">
                         <div className="flex items-center gap-5">
                             <div className="relative shrink-0">
@@ -413,7 +464,7 @@ Please synchronize a pilot to this node.`;
                                 <div className="flex items-center gap-2">
                                     <h3 className="text-2xl font-black uppercase tracking-tighter truncate leading-none">{driver.firstName} {driver.lastName[0]}.</h3>
                                     <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black border border-amber-500/20 shadow-sm">
-                                        <Star size={10} className="fill-current" />
+                                        <Star size={10} className="text-amber-500 fill-current" />
                                         <span>{driver.rating}</span>
                                     </div>
                                 </div>
