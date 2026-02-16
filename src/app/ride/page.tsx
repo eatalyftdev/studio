@@ -35,7 +35,7 @@ import { GoogleMap, useLoadScript, Autocomplete, DirectionsRenderer, MarkerF } f
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { calculateRideFare, type RideTierConfig } from '@/lib/fare';
-import { useBooking } from '@/hooks/useBooking';
+import { useBooking } from '@/hooks/use-booking';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
@@ -337,7 +337,7 @@ function RidePageContent() {
                                 <div className="relative group space-y-3">
                                     <div className="absolute left-[1.15rem] top-1/2 -translate-y-1/2 w-0.5 h-12 border-l-2 border-dashed border-border/50 z-0"></div>
                                     
-                                    <div className="relative z-10 flex items-center gap-3 bg-secondary/50 p-1 rounded-2xl border border-border/50 focus-within:border-primary/30 transition-all">
+                                    <div className="relative z-10 flex items-center gap-3 bg-secondary/50 p-1 rounded-2xl border border-border/50 focus-within:border-primary/30 transition-all shadow-inner">
                                         <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 border border-primary/20 shadow-sm"><LocateFixed size={14}/></div>
                                         <Autocomplete className="flex-1" onLoad={setPickupAutocomplete} onPlaceChanged={handlePickupPlaceChanged} fields={['formatted_address', 'geometry']}>
                                             <FormField control={form.control} name="pickupLocation" render={({ field }) => (
@@ -346,7 +346,7 @@ function RidePageContent() {
                                         </Autocomplete>
                                     </div>
 
-                                    <div className="relative z-10 flex items-center gap-3 bg-secondary/50 p-1 rounded-2xl border border-border/50 focus-within:border-primary/30 transition-all">
+                                    <div className="relative z-10 flex items-center gap-3 bg-secondary/50 p-1 rounded-2xl border border-border/50 focus-within:border-primary/30 transition-all shadow-inner">
                                         <div className="size-8 rounded-xl bg-background flex items-center justify-center text-foreground shrink-0 border border-border/50 shadow-sm"><MapPin size={14} /></div>
                                         <Autocomplete className="flex-1" onLoad={setDropoffAutocomplete} onPlaceChanged={handleDropoffPlaceChanged} fields={['formatted_address', 'geometry']}>
                                             <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
