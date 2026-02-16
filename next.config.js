@@ -52,6 +52,12 @@ const nextConfig = {
         hostname: '*.s3.af-south-1.amazonaws.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 's3.af-south-1.amazonaws.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },

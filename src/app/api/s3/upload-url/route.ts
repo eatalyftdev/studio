@@ -28,8 +28,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `Invalid folder vertical: ${folder}` }, { status: 400 });
     }
 
-    if (!BUCKET_NAME) {
-        console.error("[AWS SDK] AWS_S3_BUCKET_NAME is not defined in environment.");
+    if (!BUCKET_NAME || BUCKET_NAME.trim() === '') {
+        console.error("[AWS SDK] AWS_S3_BUCKET_NAME is not defined or empty in environment.");
         return NextResponse.json({ error: "Cloud storage node offline. Bucket name missing." }, { status: 503 });
     }
 
