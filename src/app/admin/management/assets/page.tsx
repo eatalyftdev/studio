@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ShieldCheck, CheckCircle2, XCircle, Eye, Activity, FileText, ImageIcon, User, Trash2, Clock, Globe } from 'lucide-react';
+import { MoreHorizontal, ShieldCheck, CheckCircle2, XCircle, Eye, Activity, FileText, ImageIcon, User, Trash2, Clock, Globe, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -93,15 +93,23 @@ export default function AssetAuditPage() {
         {
             accessorKey: 'visual',
             header: 'Visual Node',
-            cell: ({ row }) => (
-                <div className="size-12 rounded-xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
-                    {row.original.mimeType.startsWith('image') ? (
-                        <Image src={row.original.fileUrl} alt="" fill className="object-cover" />
-                    ) : (
-                        <div className="size-full flex items-center justify-center text-muted-foreground"><FileText size={20}/></div>
-                    )}
-                </div>
-            )
+            cell: ({ row }) => {
+                const src = row.original.fileUrl;
+                // Defensive check: Ensure the URL is not malformed (missing bucket)
+                const isUrlMalformed = !src || src.includes('https://.s3');
+                
+                return (
+                    <div className="size-12 rounded-xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner flex items-center justify-center">
+                        {isUrlMalformed ? (
+                            <ShieldAlert className="size-5 text-destructive opacity-40" />
+                        ) : row.original.mimeType.startsWith('image') ? (
+                            <Image src={src} alt="" fill className="object-cover" />
+                        ) : (
+                            <FileText size={20} className="text-muted-foreground" />
+                        )}
+                    </div>
+                );
+            }
         },
         {
             accessorKey: 'id',
@@ -212,8 +220,13 @@ export default function AssetAuditPage() {
                     </DialogHeader>
                     
                     <div className="p-8 space-y-8">
-                        <div className="aspect-video relative rounded-[2rem] overflow-hidden bg-secondary border border-border/50 shadow-inner group">
-                            {selectedAsset?.mimeType.startsWith('image') ? (
+                        <div className="aspect-video relative rounded-[2rem] overflow-hidden bg-secondary border border-border/50 shadow-inner group flex items-center justify-center">
+                            {selectedAsset?.fileUrl.includes('https://.s3') ? (
+                                <div className="flex flex-col items-center gap-4 text-destructive">
+                                    <ShieldAlert size={48} />
+                                    <p className="text-xs font-black uppercase tracking-widest">Malformed Node Link</p>
+                                </div>
+                            ) : selectedAsset?.mimeType.startsWith('image') ? (
                                 <Image src={selectedAsset.fileUrl} alt="Inspection" fill className="object-contain" />
                             ) : (
                                 <div className="size-full flex flex-col items-center justify-center gap-4">

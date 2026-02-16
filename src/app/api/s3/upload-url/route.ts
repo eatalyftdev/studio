@@ -28,9 +28,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `Invalid folder vertical: ${folder}` }, { status: 400 });
     }
 
+    // CRITICAL: Prevent malformed URL generation if BUCKET_NAME is missing
     if (!BUCKET_NAME || BUCKET_NAME.trim() === '') {
-        console.error("[AWS SDK] AWS_S3_BUCKET_NAME is not defined or empty in environment.");
-        return NextResponse.json({ error: "Cloud storage node offline. Bucket name missing." }, { status: 503 });
+        console.error("[AWS SDK] AWS_S3_BUCKET_NAME is not defined in environment.");
+        return NextResponse.json({ 
+            error: "Cloud storage node offline. Bucket name missing in server environment.",
+            code: "S3_CONFIG_MISSING"
+        }, { status: 503 });
     }
 
     // 1. Enforce Folder-Level Security
@@ -62,7 +66,7 @@ export async function POST(request: NextRequest) {
         mimeType: fileType,
         folder,
         uploadedAt: Timestamp.now(),
-        status: 'pending' // New assets always start as pending for administrative audit
+        status: 'pending' 
     });
 
     return NextResponse.json({ 
