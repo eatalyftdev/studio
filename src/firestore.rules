@@ -101,6 +101,11 @@ service cloud.firestore {
       }
     }
     
+    match /influencers/{influencerId} {
+      allow read: if isSignedIn() && (uid() == influencerId || isAdmin());
+      allow write: if isAdmin();
+    }
+    
     match /payout_requests/{requestId} {
       allow create: if isSignedIn();
       allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin());

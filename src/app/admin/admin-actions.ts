@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview Universal Administrative Command Hub.
@@ -186,6 +185,64 @@ export async function createAgentAction(data: any) {
             id: uid,
             uid: uid,
             role: "agent",
+            balance: 0,
+            points: 0,
+            currency: "₣",
+            status: "active",
+            createdAt: Timestamp.now(),
+            updatedAt: Timestamp.now(),
+        });
+
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Creates an Influencer account atomically.
+ */
+export async function createInfluencerAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: data.name,
+        });
+
+        const uid = userRecord.uid;
+        const batch = db.batch();
+
+        batch.set(db.collection('users').doc(uid), {
+            id: uid,
+            uid: uid,
+            firstName: data.name.split(' ')[0],
+            lastName: data.name.split(' ').slice(1).join(' ') || '',
+            email: data.email,
+            phoneNumber: data.phoneNumber || '',
+            role: 'influencer',
+            active: true,
+            createdAt: Timestamp.now(),
+        });
+
+        batch.set(db.collection('influencers').doc(uid), {
+            id: uid,
+            name: data.name,
+            phoneNumber: data.phoneNumber || '',
+            revenue: 0,
+            promoCodesUsed: 0,
+            balance: 0,
+            createdAt: Timestamp.now(),
+        });
+
+        batch.set(db.collection('wallets').doc(uid), {
+            id: uid,
+            uid: uid,
+            role: "influencer",
             balance: 0,
             points: 0,
             currency: "₣",
@@ -528,6 +585,7 @@ export async function deleteUserAction(userId: string) {
         batch.delete(db.collection('agencies').doc(userId));
         batch.delete(db.collection('handymen').doc(userId));
         batch.delete(db.collection('nannies').doc(userId));
+        batch.delete(db.collection('influencers').doc(userId));
 
         await batch.commit();
         await auth.deleteUser(userId);

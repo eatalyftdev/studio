@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -55,7 +54,8 @@ import {
     Weight,
     Zap,
     Globe,
-    CreditCard
+    CreditCard,
+    Star
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
@@ -82,6 +82,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/drivers', label: 'Pilots', icon: Car },
           { href: '/admin/management/delivery-agents', label: 'Agents', icon: Truck },
           { href: '/admin/management/vendors', label: 'Vendors', icon: Utensils },
+          { href: '/admin/management/influencers', label: 'Influencers', icon: Star },
           { href: '/admin/management/handymen', label: 'Technicians', icon: Wrench },
           { href: '/admin/management/nanny', label: 'Caregivers', icon: Baby },
           { href: '/admin/management/agencies', label: 'Agencies', icon: Building },
