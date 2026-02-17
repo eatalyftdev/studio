@@ -53,6 +53,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
+import { Card, CardContent } from '@/components/ui/card';
 
 const TransactionRow = ({ tx }: { tx: Order }) => {
     return (
@@ -350,10 +351,7 @@ export default function AgentProfilePage() {
                                     <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Total Yield</p>
                                 </div>
                                 <div className="p-6 rounded-[2rem] bg-card border border-border/50 flex flex-col gap-2 group hover:border-primary/30 transition-all">
-                                    <div className="flex items-center justify-between">
-                                        <Package2 className="size-4 text-primary" />
-                                        <ShieldCheck className="size-3 text-primary opacity-40" />
-                                    </div>
+                                    <div className="size-4 text-primary"><Package2 size={16} /></div>
                                     <p className="text-2xl font-black tracking-tighter">{totalTrips}</p>
                                     <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Mission Log</p>
                                 </div>
@@ -376,9 +374,9 @@ export default function AgentProfilePage() {
                             </div>
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                                 <Label className="aspect-square rounded-[2rem] border-2 border-dashed border-border hover:border-primary/30 bg-secondary/30 flex flex-col items-center justify-center gap-3 cursor-pointer group transition-all duration-700 overflow-hidden relative">
-                                    <input type="file" className="sr-only" onChange={handleDocUpload} accept="image/*,application/pdf" disabled={isUploading} />
+                                    <input type="file" className="sr-only" onChange={handleDocUpload} accept="image/*,application/pdf" disabled={isFileLoading} />
                                     <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-all duration-700">
-                                        {isUploading ? <Loader2 className="animate-spin" /> : <UploadCloud size={24} />}
+                                        {isFileLoading ? <Loader2 className="animate-spin" /> : <UploadCloud size={24} />}
                                     </div>
                                     <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground text-center px-4 leading-relaxed group-hover:text-primary">Initialize Proof</span>
                                     <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
