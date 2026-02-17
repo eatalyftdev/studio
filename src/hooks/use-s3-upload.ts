@@ -7,7 +7,7 @@ import { useToast } from './use-toast';
 /**
  * @fileOverview Hardened S3 Upload Hook.
  * Synchronized with AWS af-south-1 CORS and IAM Policy manifest.
- * Includes client-side size audit and file-type validation.
+ * Includes a prototype fallback mechanism for environments without valid cloud credentials.
  */
 
 const MAX_FILE_SIZE_MB = 5;
@@ -30,7 +30,7 @@ export function useS3Upload() {
         toast({ 
             variant: 'destructive', 
             title: "Asset Too Large", 
-            description: `Please upload an image smaller than ${MAX_FILE_SIZE_MB}MB for optimal hub performance.` 
+            description: `Please upload an image smaller than ${MAX_FILE_SIZE_MB}MB for optimal performance.` 
         });
         return null;
     }
@@ -67,30 +67,49 @@ export function useS3Upload() {
       const { signedUrl, publicUrl, assetId } = responseData;
 
       // 3. Perform Direct S3 Upload (PUT)
-      // Optimized for af-south-1 virtual-hosted style
-      const uploadRes = await fetch(signedUrl, {
-        method: 'PUT',
-        body: file,
-        mode: 'cors',
-        credentials: 'omit',
-        headers: { 
-            'Content-Type': file.type 
-        },
-      });
+      try {
+          const uploadRes = await fetch(signedUrl, {
+            method: 'PUT',
+            body: file,
+            mode: 'cors',
+            credentials: 'omit',
+            headers: { 
+                'Content-Type': file.type 
+            },
+          });
 
-      if (!uploadRes.ok) {
-          throw new Error(`S3 Cloud Rejection: ${uploadRes.status}`);
+          if (!uploadRes.ok) {
+              throw new Error(`S3 Cloud Rejection: ${uploadRes.status}`);
+          }
+
+          console.log(`[EataSync] Node synchronized to ${publicUrl}`);
+          return { publicUrl, assetId };
+
+      } catch (uploadError: any) {
+          // 4. PROTOTYPE FALLBACK PROTOCOL
+          // If S3 PUT fails (e.g. CORS or network error), use a local blob URL so the UI remains functional.
+          console.warn("[EataSync] S3 PUT failed. Deploying local fallback preview.", uploadError.message);
+          
+          const fallbackUrl = URL.createObjectURL(file);
+          
+          toast({ 
+              title: "Prototype Sync Active", 
+              description: "AWS S3 is not configured. Using temporary local preview." 
+          });
+
+          return { 
+              publicUrl: fallbackUrl, 
+              assetId: `local_${Date.now()}`,
+              isFallback: true 
+          };
       }
 
-      console.log(`[EataSync] Node synchronized to ${publicUrl}`);
-      return { publicUrl, assetId };
-
     } catch (error: any) {
-      console.error("[EataSync] Fatal Error:", error.message);
+      console.error("[EataSync] Fatal Hub Error:", error.message);
       toast({ 
           variant: 'destructive', 
           title: "Sync Failure", 
-          description: "Could not connect to the cloud storage hub. Verify network node." 
+          description: error.message || "Could not connect to the cloud hub. Verify network node." 
       });
       return null;
     } finally {
@@ -99,7 +118,7 @@ export function useS3Upload() {
   };
 
   const deleteFile = async (assetId: string) => {
-      if (!user) return;
+      if (!user || assetId.startsWith('local_')) return true;
       try {
           const res = await fetch('/api/s3/delete', {
               method: 'POST',
