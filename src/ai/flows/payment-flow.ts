@@ -74,7 +74,7 @@ export async function processWalletPayment({
           }, { merge: true });
 
           // INFLUENCER REWARD PROTOCOL
-          if (promoData?.creatorId) {
+          if (promoData?.creatorId && promoData.creatorId !== 'none') {
               const influencerRef = db.collection('influencers').doc(promoData.creatorId);
               // Calculate Referral Revenue (5% of order amount)
               const referralRevenue = Math.round(amount * 0.05);

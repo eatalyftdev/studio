@@ -67,6 +67,7 @@ export default function AdminPromoManager() {
         const code = (formData.get('code') as string).toUpperCase();
         
         const selectedServices = SERVICES.filter(s => formData.get(`service-${s}`) === 'on');
+        const creatorIdValue = formData.get('creatorId');
 
         const data = {
             code,
@@ -77,7 +78,7 @@ export default function AdminPromoManager() {
             maxUsesPerUser: Number(formData.get('maxUsesPerUser')) || 1,
             isActive: true,
             applicableServices: selectedServices,
-            creatorId: formData.get('creatorId') || null,
+            creatorId: (creatorIdValue === 'none' || !creatorIdValue) ? null : creatorIdValue,
             minimumOrderAmount: Number(formData.get('minOrder')) || 0,
             maximumDiscountAmount: Number(formData.get('maxDiscount')) || null,
             validUntil: formData.get('validUntil') ? Timestamp.fromDate(new Date(formData.get('validUntil') as string)) : null,
@@ -206,7 +207,7 @@ export default function AdminPromoManager() {
 
                         <div className="space-y-2">
                             <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Influencer Attribution (Optional)</Label>
-                            <Select name="creatorId" defaultValue={editingPromo?.creatorId}>
+                            <Select name="creatorId" defaultValue={editingPromo?.creatorId || 'none'}>
                                 <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold">
                                     <SelectValue placeholder="No Attribution (System Code)" />
                                 </SelectTrigger>

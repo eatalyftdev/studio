@@ -18,7 +18,7 @@ export type PromoValidationResult = {
         code: string;
         discountType: 'percentage' | 'fixed';
         discountValue: number;
-        creatorId?: string;
+        creatorId?: string | null;
     };
 };
 
@@ -127,7 +127,7 @@ const validatePromoFlow = ai.defineFlow(
                     code: promo.code,
                     discountType: promo.discountType,
                     discountValue: promo.discountValue,
-                    creatorId: promo.creatorId || null
+                    creatorId: (promo.creatorId && promo.creatorId !== 'none') ? promo.creatorId : null
                 }
             };
 

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/byte';
+import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
@@ -91,8 +91,8 @@ export async function POST(request: NextRequest) {
                 lastUsedAt: FieldValue.serverTimestamp()
             }, { merge: true });
 
-            // Reward Influencer if code is linked
-            if (promoData?.creatorId) {
+            // Reward Influencer if code is linked and valid
+            if (promoData?.creatorId && promoData.creatorId !== 'none') {
                 const influencerRef = db.collection('influencers').doc(promoData.creatorId);
                 const referralReward = Math.round(amount * 0.05);
                 tx.update(influencerRef, {
