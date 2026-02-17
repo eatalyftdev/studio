@@ -41,7 +41,8 @@ import {
     CheckCircle2,
     MapPin,
     Shield,
-    ArrowLeft
+    ArrowLeft,
+    Zap
 } from 'lucide-react';
 import { format, isToday } from 'date-fns';
 import { Order } from '@/lib/types';
@@ -374,9 +375,9 @@ export default function AgentProfilePage() {
                             </div>
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                                 <Label className="aspect-square rounded-[2rem] border-2 border-dashed border-border hover:border-primary/30 bg-secondary/30 flex flex-col items-center justify-center gap-3 cursor-pointer group transition-all duration-700 overflow-hidden relative">
-                                    <input type="file" className="sr-only" onChange={handleDocUpload} accept="image/*,application/pdf" disabled={isFileLoading} />
+                                    <input type="file" className="sr-only" onChange={handleDocUpload} accept="image/*,application/pdf" disabled={isUploading} />
                                     <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-all duration-700">
-                                        {isFileLoading ? <Loader2 className="animate-spin" /> : <UploadCloud size={24} />}
+                                        {isUploading ? <Loader2 className="animate-spin" /> : <UploadCloud size={24} />}
                                     </div>
                                     <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground text-center px-4 leading-relaxed group-hover:text-primary">Initialize Proof</span>
                                     <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
