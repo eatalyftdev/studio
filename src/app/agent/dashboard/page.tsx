@@ -133,12 +133,19 @@ export default function AgentDashboardPage() {
     return query(collection(firestore, 'parcels'), where('agentId', '==', user.uid), where('status', '==', 'delivered'));
   }, [user, firestore]);
 
+  const reviewsQuery = useMemoFirebase(() => {
+      if (!user || !firestore) return null;
+      return query(collection(firestore, 'reviews'), where('targetId', '==', user.uid));
+  }, [user, firestore]);
+
   const { data: foodOrders } = useCollection<any>(foodOrdersQuery);
   const { data: parcels } = useCollection<any>(parcelsQuery);
+  const { data: reviews } = useCollection<any>(reviewsQuery);
 
-  const { currentBalance, earningsToday } = useMemo(() => {
+  const { currentBalance, earningsToday, averageRating } = useMemo(() => {
       const deliveredFood = foodOrders?.filter(o => o.id !== '_init') || [];
       const deliveredParcels = parcels?.filter(p => p.id !== '_init') || [];
+      const validReviews = reviews?.filter(r => r.id !== '_init') || [];
       
       const totalRevenue = 
         deliveredFood.reduce((sum, o) => sum + (o.totalAmount || 0), 0) +
@@ -149,11 +156,16 @@ export default function AgentDashboardPage() {
         deliveredFood.filter(o => o.orderDate?.toDate() >= today).reduce((sum, o) => sum + (o.totalAmount || 0), 0) +
         deliveredParcels.filter(p => p.createdAt?.toDate() >= today).reduce((sum, p) => sum + (p.price || 0), 0);
 
+      const avgRating = validReviews.length > 0 
+        ? validReviews.reduce((sum, r) => sum + (r.rating || 0), 0) / validReviews.length 
+        : (agent?.rating || 5.0);
+
       return {
           currentBalance: totalRevenue,
-          earningsToday: todayRevenue
+          earningsToday: todayRevenue,
+          averageRating: avgRating
       };
-  }, [foodOrders, parcels]);
+  }, [foodOrders, parcels, reviews, agent]);
 
   // RTDB Presence Protocol Sync
   useEffect(() => {
@@ -232,7 +244,7 @@ export default function AgentDashboardPage() {
         await updateDoc(agentProfileRef, { isOnline, availability, lastSeen: serverTimestamp() });
         toast({ title: `EataSync Node: ${availability.toUpperCase()}` });
 
-        // AUTO-ASSIGNMENT SYNC: Scan for nearby pending missions when coming online
+        // AUTO-ASSIGNMENT SYNC
         if (isOnline) {
             const pendingQuery = query(
                 collection(firestore, 'parcels'),
@@ -241,7 +253,6 @@ export default function AgentDashboardPage() {
             );
             const snap = await getDocs(pendingQuery);
             if (!snap.empty) {
-                // Trigger auto-assign flow for the oldest pending parcel
                 autoAssignParcel({ parcelId: snap.docs[0].id }).catch(console.error);
             }
         }
@@ -279,7 +290,7 @@ export default function AgentDashboardPage() {
       
       await remove(ref(rtdb, `pending_parcels/${request.id}`));
       toast({ title: 'Mission Authorized', description: 'Proceed to pickup hub.' });
-      router.push(`/agent/delivery/${request.id}`);
+      router.push(`/agent/delivery/${request.id}?type=${request.orderType}`);
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Sync Failure', description: err.message });
     }
@@ -364,7 +375,7 @@ export default function AgentDashboardPage() {
                                 </div>
                                 <div className="p-4 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-md">
                                     <span className="text-white/40 text-[8px] font-black uppercase tracking-widest">Rating</span>
-                                    <p className="text-xl font-black text-white mt-1 flex items-center gap-1.5">{agent?.rating?.toFixed(1) || '5.0'} <Star size={12} className="fill-current text-amber-400" /></p>
+                                    <p className="text-xl font-black text-white mt-1 flex items-center gap-1.5">{averageRating.toFixed(1)} <Star size={12} className="fill-current text-amber-400" /></p>
                                 </div>
                             </div>
 

@@ -1,9 +1,8 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { collection, query, where, orderBy, limit, doc, onSnapshot, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
+import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
 import { getDatabase } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -88,7 +87,19 @@ export default function DriverDashboardPage() {
     return doc(firestore, 'drivers', user.uid);
   }, [firestore, user]);
 
+  const reviewsQuery = useMemoFirebase(() => {
+      if (!user || !firestore) return null;
+      return query(collection(firestore, 'reviews'), where('targetId', '==', user.uid));
+  }, [user, firestore]);
+
   const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverProfileRef);
+  const { data: reviews, isLoading: areReviewsLoading } = useCollection<any>(reviewsQuery);
+
+  const averageRating = useMemo(() => {
+      const valid = reviews?.filter(r => r.id !== '_init') || [];
+      if (valid.length === 0) return driver?.rating || 5.0;
+      return valid.reduce((sum, r) => sum + (r.rating || 0), 0) / valid.length;
+  }, [reviews, driver]);
 
   // RTDB Presence Sync
   useEffect(() => {
@@ -164,7 +175,7 @@ export default function DriverDashboardPage() {
     }
   };
 
-  if (isUserLoading || isDriverLoading) return <LoadingSpinner />;
+  if (isUserLoading || isDriverLoading || areReviewsLoading) return <LoadingSpinner />;
   
   if (driver?.currentJobId) {
       return (
@@ -301,8 +312,8 @@ export default function DriverDashboardPage() {
                         <Star size={24} className="fill-current" />
                     </div>
                     <div className="mt-4">
-                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Pilot Score</p>
-                        <p className="text-3xl font-black tracking-tighter text-foreground">{driver?.rating?.toFixed(1) || '5.0'}</p>
+                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Pilot Score</p>
+                        <p className="text-3xl font-black tracking-tighter text-foreground">{averageRating.toFixed(1)}</p>
                     </div>
                 </div>
                 <div className="p-8 rounded-[2.5rem] bg-card border border-border/50 flex flex-col gap-2 shadow-sm group hover:border-primary/30 transition-all active:scale-[0.98]">

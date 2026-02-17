@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Truck, Wallet, Edit, Trash, UserCheck, UserX, Activity, Plus, ShieldCheck, Zap, Search, ArrowRight } from 'lucide-react';
+import { MoreHorizontal, Truck, Wallet, Edit, Trash, UserCheck, UserX, Activity, Plus, ShieldCheck, Zap, Search, ArrowRight, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -45,6 +45,7 @@ type Agent = {
   isVerified: boolean;
   photoUrl?: string;
   availability: string;
+  rating: number;
   accountStatus: 'active' | 'pending_approval' | 'suspended';
 };
 
@@ -59,6 +60,31 @@ const agentSchema = z.object({
 });
 
 type AgentFormValue = z.infer<typeof agentSchema>;
+
+const DynamicRatingCell = ({ agentId, fallbackRating }: { agentId: string, fallbackRating: number }) => {
+    const firestore = useFirestore();
+    const reviewsQuery = useMemoFirebase(() => {
+        if (!firestore || !agentId) return null;
+        return query(collection(firestore, 'reviews'), where('targetId', '==', agentId));
+    }, [firestore, agentId]);
+
+    const { data: reviews, isLoading } = useCollection<any>(reviewsQuery);
+
+    const calculatedRating = React.useMemo(() => {
+        const valid = reviews?.filter(r => r.id !== '_init') || [];
+        if (valid.length === 0) return fallbackRating || 5.0;
+        return valid.reduce((sum, r) => sum + (r.rating || 0), 0) / valid.length;
+    }, [reviews, fallbackRating]);
+
+    if (isLoading) return <div className="size-4 bg-muted animate-pulse rounded"></div>;
+
+    return (
+        <div className="flex items-center gap-1.5 text-amber-500 font-black text-xs">
+            <Star size={12} className="fill-current" />
+            {calculatedRating.toFixed(1)}
+        </div>
+    );
+};
 
 function AddAgentForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const { toast } = useToast();
@@ -220,6 +246,11 @@ const getColumns = (
             </div>
         )
     }
+  },
+  {
+    accessorKey: 'rating',
+    header: 'Dynamic Hub Rating',
+    cell: ({ row }) => <DynamicRatingCell agentId={row.original.id} fallbackRating={row.original.rating} />
   },
   {
     accessorKey: 'accountStatus',

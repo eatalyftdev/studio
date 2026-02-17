@@ -56,42 +56,6 @@ import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { Card, CardContent } from '@/components/ui/card';
 
-const TransactionRow = ({ tx }: { tx: Order }) => {
-    return (
-        <div className="group flex flex-col gap-3 bg-card border border-border/50 rounded-xl p-4 active:scale-[0.98] transition-transform">
-            <div className="flex justify-between items-start">
-                <div className="flex gap-3">
-                    <div className="size-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 text-primary">
-                        <Receipt size={20} />
-                    </div>
-                    <div>
-                        <h4 className="font-bold text-base leading-tight capitalize">{tx.orderType} Delivery</h4>
-                        <p className="text-xs text-muted-foreground mt-0.5">Order #{tx.id.substring(0, 6)} • {tx.createdAt ? format(tx.createdAt.toDate(), 'p') : ''}</p>
-                    </div>
-                </div>
-                <div className="text-right">
-                    <p className="font-bold text-primary text-lg leading-tight">+₣ {tx.totalAmount.toFixed(2)}</p>
-                    <span className={cn(
-                        "inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full mt-1",
-                        tx.status === 'delivered' ? 'bg-green-500/10 text-green-500' : 'bg-destructive/10 text-destructive'
-                    )}>
-                        {tx.status}
-                    </span>
-                </div>
-            </div>
-        </div>
-    );
-};
-
-const VehicleIcon = ({ type }: { type: string }) => {
-    switch (type) {
-        case 'bike': return <Bike className="size-4"/>;
-        case 'truck': return <Truck className="size-4"/>;
-        case 'van': return <Ship className="size-4"/>; 
-        default: return <Bike className="size-4"/>;
-    }
-}
-
 type AgentProfile = {
     id: string;
     firstName: string;
@@ -139,14 +103,6 @@ export default function AgentProfilePage() {
         setLastReadTimestamp(parseInt(stored));
     }, []);
 
-    const toggleTheme = () => {
-        const newTheme = !isDark;
-        setIsDark(newTheme);
-        localStorage.setItem('theme', newTheme ? 'dark' : 'light');
-        if (newTheme) document.documentElement.classList.add('dark');
-        else document.documentElement.classList.remove('dark');
-    };
-
     const hasUnread = useMemo(() => {
         return activities.some(a => a.timestamp.getTime() > lastReadTimestamp);
     }, [activities, lastReadTimestamp]);
@@ -166,13 +122,20 @@ export default function AgentProfilePage() {
         return query(collection(firestore, 'parcels'), where('agentId', '==', user.uid), where('status', '==', 'delivered'), orderBy('createdAt', 'desc'), limit(10));
     }, [user, firestore]);
 
+    const reviewsQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(collection(firestore, 'reviews'), where('targetId', '==', user.uid));
+    }, [user, firestore]);
+
     const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentRef);
     const { data: foodOrders, isLoading: areFoodOrdersLoading } = useCollection<Order>(foodOrdersQuery);
     const { data: parcelOrders, isLoading: areParcelOrdersLoading } = useCollection<Order>(parcelOrdersQuery);
+    const { data: reviews, isLoading: areReviewsLoading } = useCollection<any>(reviewsQuery);
 
-     const { totalEarnings, totalTrips, missionLog } = useMemo(() => {
+     const { totalEarnings, totalTrips, averageRating } = useMemo(() => {
         const completedFoodOrders = foodOrders?.filter(o => o.id !== '_init') || [];
         const completedParcelOrders = parcelOrders?.filter(p => p.id !== '_init') || [];
+        const validReviews = reviews?.filter(r => r.id !== '_init') || [];
 
         const foodEarnings = completedFoodOrders.reduce((acc, order) => acc + order.totalAmount, 0);
         const parcelEarnings = completedParcelOrders.reduce((acc, parcel) => acc + (parcel as any).price, 0);
@@ -182,14 +145,16 @@ export default function AgentProfilePage() {
             ...completedParcelOrders.map(p => ({...p, totalAmount: (p as any).price, orderId: p.id, orderType: 'parcel' as const, createdAt: (p as any).createdAt }))
         ];
 
-        const sortedMissions = allCompletedJobs.sort((a, b) => (b.createdAt?.toDate()?.getTime() || 0) - (a.createdAt?.toDate()?.getTime() || 0));
+        const avgRating = validReviews.length > 0 
+            ? validReviews.reduce((sum, r) => sum + (r.rating || 0), 0) / validReviews.length 
+            : (agent?.rating || 5.0);
 
         return {
             totalEarnings: foodEarnings + parcelEarnings,
             totalTrips: allCompletedJobs.length,
-            missionLog: sortedMissions.slice(0, 3)
+            averageRating: avgRating
         };
-    }, [foodOrders, parcelOrders]);
+    }, [foodOrders, parcelOrders, reviews, agent]);
 
     const handleStatusChange = (isOnline: boolean) => {
         if (!agentRef) return;
@@ -237,7 +202,7 @@ export default function AgentProfilePage() {
         }
     };
 
-    if (isUserLoading || isAgentLoading || areFoodOrdersLoading || areParcelOrdersLoading) {
+    if (isUserLoading || isAgentLoading || areFoodOrdersLoading || areParcelOrdersLoading || areReviewsLoading) {
         return <LoadingSpinner />;
     }
 
@@ -302,7 +267,7 @@ export default function AgentProfilePage() {
                                         </Badge>
                                         <div className="flex items-center gap-1 text-amber-500">
                                             <Star size={12} className="fill-current" />
-                                            <span className="text-xs font-black">{agent.rating?.toFixed(1) || '5.0'}</span>
+                                            <span className="text-xs font-black">{averageRating.toFixed(1)}</span>
                                         </div>
                                     </div>
                                     <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest opacity-60">Member since {agent.createdAt ? format(agent.createdAt.toDate(), 'yyyy') : '2024'}</p>
@@ -375,9 +340,9 @@ export default function AgentProfilePage() {
                             </div>
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                                 <Label className="aspect-square rounded-[2rem] border-2 border-dashed border-border hover:border-primary/30 bg-secondary/30 flex flex-col items-center justify-center gap-3 cursor-pointer group transition-all duration-700 overflow-hidden relative">
-                                    <input type="file" className="sr-only" onChange={handleDocUpload} accept="image/*,application/pdf" disabled={isUploading} />
+                                    <input type="file" className="sr-only" onChange={handleDocUpload} accept="image/*,application/pdf" disabled={isFileLoading} />
                                     <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-all duration-700">
-                                        {isUploading ? <Loader2 className="animate-spin" /> : <UploadCloud size={24} />}
+                                        {isFileLoading ? <Loader2 className="animate-spin" /> : <UploadCloud size={24} />}
                                     </div>
                                     <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground text-center px-4 leading-relaxed group-hover:text-primary">Initialize Proof</span>
                                     <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
@@ -414,7 +379,7 @@ export default function AgentProfilePage() {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-10 relative z-10">
                                     <div className="flex items-center gap-5">
                                         <div className="size-14 rounded-2xl bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-inner">
-                                            <VehicleIcon type={agent.vehicleDetails.type} />
+                                            <Bike size={24}/>
                                         </div>
                                         <div className="flex flex-col">
                                             <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Fleet Model</span>

@@ -8,8 +8,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, serverTimestamp, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
+import { doc, serverTimestamp, updateDoc, collection, query, where, orderBy, limit, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { signOut, updateProfile } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -86,7 +86,19 @@ export default function DriverProfilePage() {
         return doc(firestore, 'drivers', user.uid);
     }, [user, firestore]);
 
+    const reviewsQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(collection(firestore, 'reviews'), where('targetId', '==', user.uid));
+    }, [user, firestore]);
+
     const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverRef);
+    const { data: reviews, isLoading: areReviewsLoading } = useCollection<any>(reviewsQuery);
+
+    const averageRating = useMemo(() => {
+        const valid = reviews?.filter(r => r.id !== '_init') || [];
+        if (valid.length === 0) return driver?.rating || 5.0;
+        return valid.reduce((sum, r) => sum + (r.rating || 0), 0) / valid.length;
+    }, [reviews, driver]);
 
     const handleAvatarSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -127,7 +139,7 @@ export default function DriverProfilePage() {
         }
     };
 
-    if (isUserLoading || isDriverLoading) return <LoadingSpinner />;
+    if (isUserLoading || isDriverLoading || areReviewsLoading) return <LoadingSpinner />;
     if (!driver) return <div className="p-20 text-center font-black uppercase opacity-20">Pilot Node Inactive</div>;
 
     return (
@@ -182,7 +194,7 @@ export default function DriverProfilePage() {
                                 </div>
 
                                 <div className="grid grid-cols-3 w-full mt-12 gap-4">
-                                    <StatNode label="Rating" value={driver.rating?.toFixed(1) || '5.0'} color="text-primary" icon={Star} />
+                                    <StatNode label="Rating" value={averageRating.toFixed(1)} color="text-primary" icon={Star} />
                                     <StatNode label="Missions" value={driver.totalTrips?.toString() || '0'} color="text-foreground" icon={ActivityIcon} />
                                     <StatNode label="Tier" value="ELITE" color="text-foreground" icon={Award} />
                                 </div>
@@ -295,13 +307,13 @@ export default function DriverProfilePage() {
                                         </div>
                                     </div>
                                 </div>
-                                <div className="absolute -right-6 -bottom-6 size-32 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                <div className="absolute -right-6 -bottom-6 size-32 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000"></div>
                             </div>
                         </section>
 
                         <div className="p-10 rounded-[3rem] bg-secondary/30 border border-border/50 text-center space-y-6">
                             <div className="size-16 rounded-[1.5rem] bg-background mx-auto flex items-center justify-center border border-border shadow-inner">
-                                <ShieldCheck className="size-10 text-primary" />
+                                <ShieldCheck size={32} />
                             </div>
                             <div className="space-y-2">
                                 <h4 className="text-lg font-black uppercase tracking-tighter">Identity Shield Active</h4>

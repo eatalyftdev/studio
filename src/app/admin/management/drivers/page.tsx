@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Car, Wallet, Edit, Trash, UserCheck, UserX, Activity, Plus, ShieldCheck, Zap, ArrowRight, Utensils, Package } from 'lucide-react';
+import { MoreHorizontal, Car, Wallet, Edit, Trash, UserCheck, UserX, Activity, Plus, ShieldCheck, Zap, ArrowRight, Utensils, Package, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -45,6 +45,7 @@ type Driver = {
   isVerified: boolean;
   photoUrl?: string;
   availability: string;
+  rating: number;
   accountStatus: 'active' | 'pending_approval' | 'suspended';
   vehicleDetails?: { model: string; licensePlate: string };
 };
@@ -60,6 +61,31 @@ const driverSchema = z.object({
 });
 
 type DriverFormValue = z.infer<typeof driverSchema>;
+
+const DynamicRatingCell = ({ driverId, fallbackRating }: { driverId: string, fallbackRating: number }) => {
+    const firestore = useFirestore();
+    const reviewsQuery = useMemoFirebase(() => {
+        if (!firestore || !driverId) return null;
+        return query(collection(firestore, 'reviews'), where('targetId', '==', driverId));
+    }, [firestore, driverId]);
+
+    const { data: reviews, isLoading } = useCollection<any>(reviewsQuery);
+
+    const calculatedRating = React.useMemo(() => {
+        const valid = reviews?.filter(r => r.id !== '_init') || [];
+        if (valid.length === 0) return fallbackRating || 5.0;
+        return valid.reduce((sum, r) => sum + (r.rating || 0), 0) / valid.length;
+    }, [reviews, fallbackRating]);
+
+    if (isLoading) return <div className="size-4 bg-muted animate-pulse rounded"></div>;
+
+    return (
+        <div className="flex items-center gap-1.5 text-amber-500 font-black text-xs">
+            <Star size={12} className="fill-current" />
+            {calculatedRating.toFixed(1)}
+        </div>
+    );
+};
 
 function AddDriverForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const { toast } = useToast();
@@ -221,6 +247,11 @@ const getColumns = (
             </div>
         )
     }
+  },
+  {
+    accessorKey: 'rating',
+    header: 'Dynamic Grid Rating',
+    cell: ({ row }) => <DynamicRatingCell driverId={row.original.id} fallbackRating={row.original.rating} />
   },
   {
     accessorKey: 'accountStatus',
