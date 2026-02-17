@@ -3,14 +3,14 @@
 /**
  * @fileOverview Redefined Agent Delivery Terminal.
  * High-fidelity mission command featuring dual-pane responsive layout,
- * theme synchronization, and integrated user communication nodes.
+ * live geospatial tracking, and integrated communication nodes.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Image from 'next/image';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, getDoc, updateDoc, onSnapshot, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { useUser, useFirestore } from '@/firebase';
+import { doc, getDoc, onSnapshot, writeBatch, serverTimestamp } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -33,7 +33,11 @@ import {
     Package,
     Sun,
     Moon,
-    HelpCircle
+    HelpCircle,
+    Plus,
+    Minus,
+    LocateFixed,
+    ShieldAlert
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -41,6 +45,8 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { format } from 'date-fns';
 
 type Delivery = {
     id: string;
@@ -65,6 +71,92 @@ type DeliveryUser = {
     phoneNumber?: string;
 };
 
+const libraries: ('places')[] = ['places'];
+const mapContainerStyle = { width: '100%', height: '100%' };
+const darkMapStyle = [
+  { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
+];
+
+function DeliveryLiveMap({ delivery, agent, isDark, onRouteInfo }: { 
+    delivery: Delivery, 
+    agent: any, 
+    isDark: boolean,
+    onRouteInfo: (info: { distance: string, duration: string, durationValue: number }) => void 
+}) {
+    const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
+    const mapRef = useRef<google.maps.Map | null>(null);
+
+    const mapOptions = useMemo(() => ({
+        disableDefaultUI: true,
+        zoomControl: false,
+        styles: isDark ? darkMapStyle : [],
+    }), [isDark]);
+
+    useEffect(() => {
+        if (!window.google || !delivery.pickupCoords || !delivery.dropoffCoords) return;
+        const svc = new google.maps.DirectionsService();
+        svc.route({
+            origin: delivery.pickupCoords,
+            destination: delivery.dropoffCoords,
+            travelMode: google.maps.TravelMode.DRIVING,
+        }, (res, stat) => {
+            if (stat === 'OK' && res) {
+                setDirections(res);
+                const leg = res.routes[0].legs[0];
+                onRouteInfo({
+                    distance: leg.distance?.text || '',
+                    duration: leg.duration?.text || '',
+                    durationValue: leg.duration?.value || 0
+                });
+                if (mapRef.current) {
+                    const bounds = new google.maps.LatLngBounds();
+                    bounds.extend(delivery.pickupCoords!);
+                    bounds.extend(delivery.dropoffCoords!);
+                    if (agent?.currentLocation) {
+                        bounds.extend({ lat: agent.currentLocation.latitude, lng: agent.currentLocation.longitude });
+                    }
+                    mapRef.current.fitBounds(bounds, 100);
+                }
+            }
+        });
+    }, [delivery.pickupCoords, delivery.dropoffCoords, agent?.currentLocation, onRouteInfo]);
+
+    return (
+        <GoogleMap 
+            onLoad={(m) => { mapRef.current = m; }}
+            mapContainerStyle={mapContainerStyle} 
+            center={delivery.pickupCoords || { lat: 4.04, lng: 9.7 }} 
+            zoom={14} 
+            options={mapOptions}
+        >
+            {directions && (
+                <DirectionsRenderer 
+                    directions={directions} 
+                    options={{ 
+                        suppressMarkers: true, 
+                        polylineOptions: { strokeColor: '#f20d0d', strokeWeight: 6, strokeOpacity: 0.8 } 
+                    }} 
+                />
+            )}
+            {delivery.pickupCoords && (
+                <MarkerF 
+                    position={delivery.pickupCoords} 
+                    icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }}
+                />
+            )}
+            {delivery.dropoffCoords && (
+                <MarkerF 
+                    position={delivery.dropoffCoords} 
+                    icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(40, 40), anchor: new window.google.maps.Point(20, 40) }} 
+                />
+            )}
+        </GoogleMap>
+    );
+}
+
 export default function AgentDeliveryPage() {
     const { user: agentUser, isUserLoading } = useUser();
     const router = useRouter();
@@ -78,6 +170,16 @@ export default function AgentDeliveryPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isCompleting, setIsCompleting] = useState(false);
     const [isDark, setIsDark] = useState(false);
+    const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
+
+    const { isLoaded, loadError } = useLoadScript({
+        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+        libraries,
+    });
+
+    const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
+        setRouteInfo(info);
+    }, []);
 
     useEffect(() => {
         const theme = localStorage.getItem('theme') || 'light';
@@ -162,15 +264,18 @@ export default function AgentDeliveryPage() {
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Sync Error', description: error.message });
         } finally {
-            setIsCompleting(false);
+            setIsUpdating(false);
         }
     };
 
-    if (isUserLoading || isLoading) return <LoadingSpinner />;
+    function setIsUpdating(val: boolean) {
+        setIsCompleting(val);
+    }
+
+    if (isUserLoading || isLoading || !isLoaded) return <LoadingSpinner />;
     if (!delivery) return null;
 
     const isAtPickup = delivery.status === 'assigned' || delivery.status === 'ready' || delivery.status === 'pickup';
-    const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
     const userPortrait = PlaceHolderImages.find(p => p.id === 'user-portrait');
 
     return (
@@ -201,26 +306,24 @@ export default function AgentDeliveryPage() {
                 
                 {/* Geospatial Intelligence Node */}
                 <section className="flex-1 relative bg-secondary/20 min-h-[40vh] lg:min-h-full">
-                    {mapBgImage && <Image src={mapBgImage.imageUrl} alt="Mission Map" fill className="object-cover opacity-40 grayscale transition-all duration-700" />}
-                    <div className="absolute inset-0 bg-gradient-to-b from-background/20 via-transparent to-background/20"></div>
+                    <DeliveryLiveMap delivery={delivery} agent={agentUser} isDark={isDark} onRouteInfo={handleRouteInfo} />
+                    <div className="absolute inset-0 bg-gradient-to-b from-background/20 via-transparent to-background/20 pointer-events-none"></div>
                     
-                    {/* Visual Pulse for Pickup/Dropoff */}
-                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center">
-                        <div className="bg-primary text-white px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-2xl shadow-primary/40 mb-4 animate-bounce">
-                            {isAtPickup ? 'Proceed to Hub' : 'En Route to Target'}
-                        </div>
-                        <div className="relative">
-                            <div className="absolute inset-0 bg-primary/20 rounded-full blur-2xl animate-pulse"></div>
-                            <Avatar className="size-20 border-4 border-background shadow-2xl relative z-10 rounded-[1.5rem]">
-                                <AvatarImage src={deliveryUser?.photoURL || userPortrait?.imageUrl} className="object-cover" />
-                                <AvatarFallback className="font-black bg-secondary text-primary">{deliveryUser?.firstName?.[0]}</AvatarFallback>
-                            </Avatar>
-                        </div>
+                    <div className="absolute right-4 top-4 flex flex-col gap-2 z-10">
+                        <button className="size-12 bg-background/80 backdrop-blur-md rounded-xl flex items-center justify-center border border-border shadow-xl active:scale-90 transition-transform">
+                            <Plus size={24} />
+                        </button>
+                        <button className="size-12 bg-background/80 backdrop-blur-md rounded-xl flex items-center justify-center border border-border shadow-xl active:scale-90 transition-transform">
+                            <Minus size={24} />
+                        </button>
+                        <button className="size-12 bg-primary rounded-xl flex items-center justify-center text-white shadow-neon mt-2 active:scale-90 transition-transform">
+                            <LocateFixed size={24} />
+                        </button>
                     </div>
 
                     <div className="absolute bottom-6 left-6 flex flex-col gap-2 z-20">
                         <Badge className="bg-background/80 backdrop-blur-md text-foreground border-border/50 font-black text-[9px] uppercase px-3 py-1.5 shadow-xl">
-                            <MapPin size={12} className="mr-1.5 text-primary" /> Tracking Active
+                            <Activity size={12} className="mr-1.5 text-primary animate-pulse" /> Grid Sync Active
                         </Badge>
                     </div>
                 </section>
@@ -277,7 +380,10 @@ export default function AgentDeliveryPage() {
                                     <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Est. Settlement</span>
                                     <span className="text-xl font-black text-primary tracking-tighter">₣ {delivery.price.toLocaleString()}</span>
                                 </div>
-                                <Badge variant="outline" className="text-[8px] h-5 font-black uppercase tracking-widest border-border/50">{delivery.orderType}</Badge>
+                                <div className="text-right">
+                                    <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Route Data</span>
+                                    <p className="text-xs font-black uppercase text-foreground">{routeInfo.distance || '--'} • {routeInfo.duration || '--'}</p>
+                                </div>
                             </div>
                             <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
                         </div>
@@ -295,7 +401,7 @@ export default function AgentDeliveryPage() {
                         </div>
                     </div>
 
-                    <div className="p-8 bg-background border-t border-border/50 space-y-4 shrink-0 pb-safe">
+                    <div className="p-8 bg-background border-t border-border/50 space-y-4 shrink-0 pb-32 lg:pb-8">
                         <div className="grid grid-cols-2 gap-4">
                             <Button asChild variant="outline" className="h-16 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 hover:border-primary/30 flex flex-col gap-1 active:scale-95 group transition-all">
                                 <Link href={delivery.chatId ? `/chat/${delivery.chatId}` : '#'}>
@@ -319,7 +425,7 @@ export default function AgentDeliveryPage() {
                             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                             <div className="flex flex-col items-start relative z-10 leading-none">
                                 <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isCompleting ? 'Syncing...' : 'Required Action'}</span>
-                                <span>{isAtPickup ? 'Authorize Pickup' : 'Confirm Delivery'}</span>
+                                <span>{isAtPickup ? 'Confirm Pickup' : 'Complete Mission'}</span>
                             </div>
                             <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10 relative z-10 shadow-lg">
                                 <ArrowRight size={24} strokeWidth={3} />
