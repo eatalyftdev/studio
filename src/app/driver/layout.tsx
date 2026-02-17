@@ -1,6 +1,6 @@
 'use client';
 
-import React, { ReactNode, useState, useEffect } from 'react';
+import React, { ReactNode, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, notFound } from 'next/navigation';
 import { 
@@ -16,14 +16,16 @@ import {
     History
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useUser, useFirestore } from '@/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { useUser, useFirestore, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
+import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Head from 'next/head';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { signOut } from 'firebase/auth';
 import { useAuth } from '@/firebase';
+import { getDatabase } from 'firebase/database';
+import { startRtdbPresence } from '@/lib/presence-rtdb';
 
 const navItems = [
   { href: '/driver/map', label: 'Grid Map', icon: MapIcon },
@@ -38,11 +40,20 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
     const auth = useAuth();
     const firestore = useFirestore();
+    const firebaseApp = useFirebaseApp();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isDriver, setIsDriver] = useState(false);
+    const presenceStopperRef = useRef<(() => void) | null>(null);
 
     const isAuthPage = pathname === '/driver/login' || pathname === '/signup/driver';
     const isMissionPage = pathname.includes('/driver/ride/');
+
+    const driverRef = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return doc(firestore, 'drivers', user.uid);
+    }, [user, firestore]);
+
+    const { data: driver } = useDoc<any>(driverRef);
 
     useEffect(() => {
         if (isUserLoading) return;
@@ -87,6 +98,31 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
         checkDriverRole();
 
     }, [user, isUserLoading, firestore, router, isAuthPage, pathname]);
+
+    useEffect(() => {
+        if (!firebaseApp || !firestore || !user || !driver || isAuthPage) return;
+
+        const rtdb = getDatabase(firebaseApp);
+
+        if (driver.isOnline) {
+            if (!presenceStopperRef.current) {
+                const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'driver' });
+                presenceStopperRef.current = stop;
+            }
+        } else {
+            if (presenceStopperRef.current) {
+                presenceStopperRef.current();
+                presenceStopperRef.current = null;
+            }
+        }
+
+        return () => {
+            if (presenceStopperRef.current) {
+                presenceStopperRef.current();
+                presenceStopperRef.current = null;
+            }
+        };
+    }, [driver?.isOnline, firebaseApp, firestore, user, isAuthPage]);
 
     const handleLogout = async () => {
         if (auth) {

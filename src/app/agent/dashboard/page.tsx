@@ -10,7 +10,6 @@ import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { doc, serverTimestamp, updateDoc, collection, query, where, orderBy, limit, getDocs, getDoc } from 'firebase/firestore';
 import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
 import { getDatabase, ref, onChildAdded, onChildRemoved, off, remove } from 'firebase/database';
-import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -100,7 +99,6 @@ export default function AgentDashboardPage() {
   const [allRequests, setAllRequests] = useState<DeliveryRequest[]>([]);
   const [rejectedIds, setRejectedIds] = useState<Set<string>>(new Set());
   const [isDark, setIsDark] = useState(false);
-  const presenceStopperRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const theme = localStorage.getItem('theme') || 'light';
@@ -166,23 +164,6 @@ export default function AgentDashboardPage() {
           averageRating: avgRating
       };
   }, [foodOrders, parcels, reviews, agent]);
-
-  // RTDB Presence Protocol Sync
-  useEffect(() => {
-    if (!rtdb || !firestore || !user || !agent) return;
-
-    if (agent.isOnline) {
-      if (!presenceStopperRef.current) {
-        const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'agent' });
-        presenceStopperRef.current = stop;
-      }
-    } else {
-      if (presenceStopperRef.current) {
-        presenceStopperRef.current();
-        presenceStopperRef.current = null;
-      }
-    }
-  }, [agent?.isOnline, rtdb, firestore, user, agent]);
 
   // Geospatial Heartbeat: Update location while online
   useEffect(() => {
@@ -463,7 +444,7 @@ export default function AgentDashboardPage() {
                                     </div>
 
                                     <div className="flex gap-4 relative z-10">
-                                        <Button variant="ghost" onClick={() => setRejectedIds(prev => new Set(prev).add(request.id))} className="flex-1 h-16 rounded-2xl bg-secondary/50 hover:bg-destructive/10 text-muted-foreground hover:text-destructive font-black uppercase tracking-widest text-[11px] border border-border/50 transition-all">Dismiss</Button>
+                                        <button onClick={() => setRejectedIds(prev => new Set(prev).add(request.id))} className="flex-1 h-16 rounded-2xl bg-secondary/50 hover:bg-destructive/10 text-muted-foreground hover:text-destructive font-black uppercase tracking-widest text-[11px] border border-border/50 transition-all">Dismiss</button>
                                         <Button onClick={() => handleAcceptMission(request)} className="flex-[2] h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-2xl shadow-primary/40 group overflow-hidden relative">
                                             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                                             <span className="relative z-10">Authorize Mission</span>

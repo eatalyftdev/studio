@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * @fileOverview Redefined LyftCare Professional Terminal.
+ * @fileOverview Redefined FixHub Professional Terminal.
  * Featuring the EataSync S3 media protocol for high-fidelity profile management.
  */
 
@@ -91,7 +91,7 @@ export default function AgentProfilePage() {
     const router = useRouter();
     const auth = useAuth();
     const { toast } = useToast();
-    const { uploadFile, isUploading } = useS3Upload();
+    const { uploadFile, isUploading: isFileLoading } = useS3Upload();
     const { activities } = useUserNotifications(user?.uid);
     const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
     const [isDark, setIsDark] = useState(false);
@@ -102,6 +102,14 @@ export default function AgentProfilePage() {
         const stored = localStorage.getItem('user_last_read_notif') || '0';
         setLastReadTimestamp(parseInt(stored));
     }, []);
+
+    const toggleTheme = () => {
+        const newTheme = !isDark ? 'dark' : 'light';
+        setIsDark(!isDark);
+        localStorage.setItem('theme', newTheme);
+        if (newTheme === 'dark') document.documentElement.classList.add('dark');
+        else document.documentElement.classList.remove('dark');
+    };
 
     const hasUnread = useMemo(() => {
         return activities.some(a => a.timestamp.getTime() > lastReadTimestamp);
@@ -245,7 +253,7 @@ export default function AgentProfilePage() {
                             <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
                             <CardContent className="p-10 flex flex-col items-center text-center">
                                 <div className="relative group/avatar cursor-pointer">
-                                    <input type="file" className="sr-only" id="agent-photo-sync" onChange={handleAvatarUpload} accept="image/*" disabled={isUploading} />
+                                    <input type="file" className="sr-only" id="agent-photo-sync" onChange={handleAvatarUpload} accept="image/*" disabled={isFileLoading} />
                                     <Label htmlFor="agent-photo-sync" className="cursor-pointer">
                                         <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl animate-pulse opacity-40"></div>
                                         <Avatar className="size-40 border-4 border-background shadow-2xl relative z-10 rounded-[2.5rem]">
@@ -254,7 +262,7 @@ export default function AgentProfilePage() {
                                         </Avatar>
                                         {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 z-20 border-4 border-background size-10" />}
                                         <div className="absolute bottom-2 right-2 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-30 hover:scale-110 transition-transform">
-                                            {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
+                                            {isFileLoading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
                                         </div>
                                     </Label>
                                 </div>
@@ -305,7 +313,7 @@ export default function AgentProfilePage() {
                         <section className="space-y-6">
                             <div className="flex items-center justify-between px-1">
                                 <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground">Operational Performance</h3>
-                                <Activity size={14} className="text-primary animate-pulse" />
+                                <ActivityIcon size={14} className="text-primary animate-pulse" />
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                                 <div className="p-6 rounded-[2rem] bg-card border border-border/50 flex flex-col gap-2 group hover:border-primary/30 transition-all">
@@ -323,7 +331,7 @@ export default function AgentProfilePage() {
                                 </div>
                                 <div className="p-6 rounded-[2rem] bg-primary text-white shadow-xl shadow-primary/20 flex flex-col gap-2 group relative overflow-hidden">
                                     <div className="flex items-center justify-between relative z-10">
-                                        <Activity size={16} />
+                                        <ActivityIcon size={16} />
                                         <Badge className="bg-white/20 text-white border-none text-[8px] uppercase font-black">ELITE</Badge>
                                     </div>
                                     <p className="text-2xl font-black tracking-tighter relative z-10">98%</p>
@@ -334,20 +342,17 @@ export default function AgentProfilePage() {
                         </section>
 
                         <section className="space-y-6">
-                            <div className="flex items-center justify-between px-1">
-                                <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground">Documentation manifest</h3>
-                                <Badge variant="outline" className="h-5 px-3 border-primary/20 text-primary text-[8px] font-black uppercase">Secure Sync Node</Badge>
-                            </div>
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                                <Label className="aspect-square rounded-[2rem] border-2 border-dashed border-border hover:border-primary/30 bg-secondary/30 flex flex-col items-center justify-center gap-3 cursor-pointer group transition-all duration-700 overflow-hidden relative">
+                            <div className="flex justify-between items-end px-1">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary leading-none">Documentation manifest</h3>
+                                <Label className={cn("text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2 group cursor-pointer hover:text-primary transition-colors", isFileLoading && "animate-pulse")}>
                                     <input type="file" className="sr-only" onChange={handleDocUpload} accept="image/*,application/pdf" disabled={isFileLoading} />
-                                    <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-all duration-700">
-                                        {isFileLoading ? <Loader2 className="animate-spin" /> : <UploadCloud size={24} />}
-                                    </div>
-                                    <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground text-center px-4 leading-relaxed group-hover:text-primary">Initialize Proof</span>
-                                    <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                    {isFileLoading ? <Loader2 className="animate-spin size-3" /> : <UploadCloud size={14} />}
+                                    Initialize Proof
                                 </Label>
-                                
+                            </div>
+                            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest ml-1 opacity-60">Max size: 5MB per visual node (JPEG, PNG, WEBP)</p>
+                            
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                                 {agent.documents?.map((docUrl, i) => (
                                     <div key={i} className="aspect-square rounded-[2rem] bg-card border border-border/50 overflow-hidden relative group shadow-sm hover:border-primary/30 transition-all duration-700">
                                         <Image src={docUrl} alt="Document Node" fill className="object-cover opacity-20 group-hover:opacity-100 transition-all duration-1000 group-hover:scale-110" />

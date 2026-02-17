@@ -31,7 +31,9 @@ import {
     Mail,
     Shield,
     X,
-    MapPin
+    MapPin,
+    Sun,
+    Moon
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -80,6 +82,20 @@ export default function DriverProfilePage() {
     const auth = useAuth();
     const { toast } = useToast();
     const { uploadFile, isUploading } = useS3Upload();
+    const [isDark, setIsDark] = useState(false);
+
+    useEffect(() => {
+        const theme = localStorage.getItem('theme') || 'light';
+        setIsDark(theme === 'dark');
+    }, []);
+
+    const toggleTheme = () => {
+        const newTheme = !isDark ? 'dark' : 'light';
+        setIsDark(!isDark);
+        localStorage.setItem('theme', newTheme);
+        if (newTheme === 'dark') document.documentElement.classList.add('dark');
+        else document.documentElement.classList.remove('dark');
+    };
 
     const driverRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -91,14 +107,28 @@ export default function DriverProfilePage() {
         return query(collection(firestore, 'reviews'), where('targetId', '==', user.uid));
     }, [user, firestore]);
 
+    const ridesQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(collection(firestore, 'rides'), where('driverId', '==', user.uid), where('status', '==', 'completed'));
+    }, [user, firestore]);
+
     const { data: driver, isLoading: isDriverLoading } = useDoc<DriverProfile>(driverRef);
     const { data: reviews, isLoading: areReviewsLoading } = useCollection<any>(reviewsQuery);
+    const { data: rides, isLoading: areRidesLoading } = useCollection<any>(ridesQuery);
 
-    const averageRating = useMemo(() => {
-        const valid = reviews?.filter(r => r.id !== '_init') || [];
-        if (valid.length === 0) return driver?.rating || 5.0;
-        return valid.reduce((sum, r) => sum + (r.rating || 0), 0) / valid.length;
-    }, [reviews, driver]);
+    const { averageRating, totalTrips } = useMemo(() => {
+        const validReviews = reviews?.filter(r => r.id !== '_init') || [];
+        const validRides = rides?.filter(r => r.id !== '_init') || [];
+        
+        const avgRating = validReviews.length > 0 
+            ? validReviews.reduce((sum, r) => sum + (r.rating || 0), 0) / validReviews.length 
+            : (driver?.rating || 5.0);
+
+        return {
+            averageRating: avgRating,
+            totalTrips: validRides.length
+        };
+    }, [reviews, rides, driver]);
 
     const handleAvatarSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -139,7 +169,7 @@ export default function DriverProfilePage() {
         }
     };
 
-    if (isUserLoading || isDriverLoading || areReviewsLoading) return <LoadingSpinner />;
+    if (isUserLoading || isDriverLoading || areReviewsLoading || areRidesLoading) return <LoadingSpinner />;
     if (!driver) return <div className="p-20 text-center font-black uppercase opacity-20">Pilot Node Inactive</div>;
 
     return (
@@ -154,9 +184,14 @@ export default function DriverProfilePage() {
                         <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Identity Manager</h1>
                     </div>
                 </div>
-                <Badge variant="outline" className="h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
-                    PILOT NODE
-                </Badge>
+                <div className="flex items-center gap-3">
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={toggleTheme}>
+                        {isDark ? <Sun size={20} /> : <Moon size={20} />}
+                    </Button>
+                    <Badge variant="outline" className="h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
+                        PILOT NODE
+                    </Badge>
+                </div>
             </header>
 
             <main className="p-6 md:p-10 lg:p-12">
@@ -195,7 +230,7 @@ export default function DriverProfilePage() {
 
                                 <div className="grid grid-cols-3 w-full mt-12 gap-4">
                                     <StatNode label="Rating" value={averageRating.toFixed(1)} color="text-primary" icon={Star} />
-                                    <StatNode label="Missions" value={driver.totalTrips?.toString() || '0'} color="text-foreground" icon={ActivityIcon} />
+                                    <StatNode label="Missions" value={totalTrips.toString()} color="text-foreground" icon={ActivityIcon} />
                                     <StatNode label="Tier" value="ELITE" color="text-foreground" icon={Award} />
                                 </div>
 
