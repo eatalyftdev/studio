@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, getDoc, onSnapshot, writeBatch, serverTimestamp, increment } from 'firebase/firestore';
@@ -37,7 +37,8 @@ import {
     Plus,
     Minus,
     LocateFixed,
-    ShieldAlert
+    ShieldAlert,
+    Utensils
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -115,14 +116,14 @@ function DeliveryLiveMap({ delivery, agent, isDark, onRouteInfo }: {
                     const bounds = new google.maps.LatLngBounds();
                     bounds.extend(delivery.pickupCoords!);
                     bounds.extend(delivery.dropoffCoords!);
-                    if (agent?.currentLocation) {
-                        bounds.extend({ lat: agent.currentLocation.latitude, lng: agent.currentLocation.longitude });
+                    if (agent?.location) {
+                        bounds.extend({ lat: agent.location.latitude, lng: agent.location.longitude });
                     }
                     mapRef.current.fitBounds(bounds, 100);
                 }
             }
         });
-    }, [delivery.pickupCoords, delivery.dropoffCoords, agent?.currentLocation, onRouteInfo]);
+    }, [delivery.pickupCoords, delivery.dropoffCoords, agent?.location, onRouteInfo]);
 
     return (
         <GoogleMap 
@@ -138,6 +139,16 @@ function DeliveryLiveMap({ delivery, agent, isDark, onRouteInfo }: {
                     options={{ 
                         suppressMarkers: true, 
                         polylineOptions: { strokeColor: '#f20d0d', strokeWeight: 6, strokeOpacity: 0.8 } 
+                    }} 
+                />
+            )}
+            {agent?.location && (
+                <MarkerF 
+                    position={{ lat: agent.location.latitude, lng: agent.location.longitude }} 
+                    icon={{ 
+                        url: '/car-icon.svg', 
+                        scaledSize: new window.google.maps.Size(40, 40), 
+                        anchor: new window.google.maps.Point(20, 20) 
                     }} 
                 />
             )}
@@ -161,6 +172,7 @@ export default function AgentDeliveryPage() {
     const { user: agentUser, isUserLoading } = useUser();
     const router = useRouter();
     const params = useParams();
+    const searchParams = useSearchParams();
     const deliveryId = params.deliveryId as string;
     const firestore = useFirestore();
     const { toast } = useToast();
@@ -197,9 +209,9 @@ export default function AgentDeliveryPage() {
     useEffect(() => {
         if (!agentUser || !firestore || !deliveryId) return;
 
-        const collectionName = pathname?.includes('type=food') ? 'food_orders' : 'parcels';
-        // Improved logic: query both if type not specified
-        const deliveryRef = doc(firestore, 'parcels', deliveryId);
+        const type = searchParams.get('type');
+        const initialCollection = type === 'food' ? 'food_orders' : 'parcels';
+        const deliveryRef = doc(firestore, initialCollection, deliveryId);
         
         const unsubscribe = onSnapshot(deliveryRef, async (deliverySnap) => {
             if (deliverySnap.exists()) {
@@ -214,7 +226,8 @@ export default function AgentDeliveryPage() {
                     }
                 }
                 setIsLoading(false);
-            } else {
+            } else if (!type) {
+                // Probing fallback logic for un-typed links
                 const foodRef = doc(firestore, 'food_orders', deliveryId);
                 const foodSnap = await getDoc(foodRef);
                 if (foodSnap.exists()) {
@@ -228,11 +241,13 @@ export default function AgentDeliveryPage() {
                 } else {
                     setIsLoading(false);
                 }
+            } else {
+                setIsLoading(false);
             }
         });
 
         return () => unsubscribe();
-    }, [agentUser, firestore, deliveryId]);
+    }, [agentUser, firestore, deliveryId, searchParams]);
 
     const handleUpdateStatus = async (newStatus: string) => {
         if (!delivery || !firestore || !agentUser) return;
@@ -247,7 +262,6 @@ export default function AgentDeliveryPage() {
             batch.update(deliveryRef, { status: newStatus, updatedAt: serverTimestamp() });
             
             if (newStatus === 'delivered') {
-                // HARDENED EARNING LOGIC: 80% to Pilot, 20% to Platform
                 const grossAmount = delivery.price || (delivery as any).totalAmount || 0;
                 const netYield = Math.floor(grossAmount * 0.8);
                 
@@ -256,7 +270,6 @@ export default function AgentDeliveryPage() {
                     updatedAt: serverTimestamp() 
                 });
 
-                // Audit Log for Ledger
                 const transactionRef = doc(collection(firestore, 'users', agentUser.uid, 'transactions'));
                 batch.set(transactionRef, {
                     id: transactionRef.id,
@@ -292,7 +305,7 @@ export default function AgentDeliveryPage() {
     if (isUserLoading || isLoading || !isLoaded) return <LoadingSpinner />;
     if (!delivery) return null;
 
-    const isAtPickup = delivery.status === 'assigned' || delivery.status === 'ready' || delivery.status === 'pickup';
+    const isAtPickup = delivery.status === 'assigned' || delivery.status === 'ready' || delivery.status === 'pickup' || delivery.status === 'pending';
 
     return (
         <div className="flex h-screen flex-col bg-background text-foreground font-display transition-colors duration-700 overflow-hidden">
@@ -320,7 +333,6 @@ export default function AgentDeliveryPage() {
 
             <main className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
                 
-                {/* Geospatial Intelligence Node */}
                 <section className="flex-1 relative bg-secondary/20 min-h-[40vh] lg:min-h-full">
                     <DeliveryLiveMap delivery={delivery} agent={agentUser} isDark={isDark} onRouteInfo={handleRouteInfo} />
                     <div className="absolute inset-0 bg-gradient-to-b from-background/20 via-transparent to-background/20 pointer-events-none"></div>
@@ -344,7 +356,6 @@ export default function AgentDeliveryPage() {
                     </div>
                 </section>
 
-                {/* Mission Manifest Panel */}
                 <section className="w-full lg:w-[420px] bg-background/95 lg:bg-background backdrop-blur-2xl border-t lg:border-t-0 lg:border-l border-border/50 shadow-2xl flex flex-col shrink-0 z-30 animate-in slide-in-from-bottom-full lg:slide-in-from-right-full duration-1000">
                     <div className="lg:hidden w-12 h-1.5 bg-border/50 rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
                     
@@ -362,7 +373,7 @@ export default function AgentDeliveryPage() {
                             
                             <div className="flex items-center gap-5">
                                 <div className="size-16 rounded-[1.5rem] bg-primary/10 flex items-center justify-center text-primary shadow-sm border border-primary/10 group-hover:scale-110 transition-transform duration-700">
-                                    <Package size={32} />
+                                    {delivery.orderType === 'food' ? <Utensils size={32} /> : <Package size={32} />}
                                 </div>
                                 <div className="flex-1 min-w-0">
                                     <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Recipient Node</span>
@@ -379,7 +390,7 @@ export default function AgentDeliveryPage() {
                                     <div className="size-3 rounded-full bg-primary ring-4 ring-background shadow-lg shadow-primary/40"></div>
                                     <div className="min-w-0">
                                         <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest block mb-1">Pick Up Point</span>
-                                        <p className="text-xs font-black uppercase truncate pr-4 text-foreground">{delivery.pickupLocation}</p>
+                                        <p className="text-xs font-black uppercase truncate pr-4 text-foreground">{delivery.pickupLocation || 'Verified Kitchen Hub'}</p>
                                     </div>
                                 </div>
                                 <div className="flex items-start gap-5 relative z-10">
@@ -394,7 +405,7 @@ export default function AgentDeliveryPage() {
                             <div className="pt-6 border-t border-border/10 flex items-center justify-between">
                                 <div className="flex flex-col">
                                     <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Est. Settlement</span>
-                                    <span className="text-xl font-black text-primary tracking-tighter">₣ {delivery.price.toLocaleString()}</span>
+                                    <span className="text-xl font-black text-primary tracking-tighter">₣ {(delivery.price || (delivery as any).totalAmount || 0).toLocaleString()}</span>
                                 </div>
                                 <div className="text-right">
                                     <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Route Data</span>
@@ -405,7 +416,7 @@ export default function AgentDeliveryPage() {
                         </div>
 
                         <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
-                            <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border/50 shadow-sm text-primary">
+                            <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
                                 <ShieldCheck size={24} />
                             </div>
                             <div className="space-y-1">
