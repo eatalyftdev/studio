@@ -23,11 +23,10 @@ import {
     ChevronRight, 
     Activity, 
     MapPin,
-    Radio,
+    Navigation as NavigationIcon,
     CheckCircle2,
     Zap,
-    CircleDot,
-    MapIcon
+    CircleDot
 } from 'lucide-react';
 import DriverMap from './driver-map';
 import { Badge } from '../ui/badge';
@@ -252,7 +251,7 @@ export default function DispatchPanel() {
             <DriverMap />
             <div className="absolute top-6 left-6 z-10 flex gap-2">
                 <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-primary/20 text-primary font-black uppercase tracking-[0.3em] text-[10px] px-4 py-2 shadow-2xl">
-                    <Navigation size={12} className="mr-2" /> Geospatial Authority
+                    <NavigationIcon size={12} className="mr-2" /> Geospatial Authority
                 </Badge>
                 <Badge className="bg-green-500 text-white font-black text-[9px] uppercase px-3 py-2 border-none shadow-xl animate-pulse">
                     Live RTDB
