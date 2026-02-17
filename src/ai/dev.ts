@@ -10,3 +10,4 @@ import './flows/new-delivery-flow';
 import './flows/track-parcel-flow';
 import './flows/auto-assign-flow';
 import './flows/bus-notification-flow';
+import './flows/promo-flow';

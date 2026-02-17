@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview High-integrity promo code validation engine.
@@ -56,6 +57,8 @@ const validatePromoFlow = ai.defineFlow(
         const normalizedTypes = normalizeServiceType(serviceType);
 
         try {
+            console.log(`[Promo Engine] Validating ${cleanCode} for ${serviceType} (Amt: ${orderAmount})`);
+
             // 1. Fetch Active Promo Node from /promo_codes (Root Collection)
             const promoSnap = await db.collection('promo_codes')
                 .where('code', '==', cleanCode)
@@ -78,8 +81,9 @@ const validatePromoFlow = ai.defineFlow(
 
             // 3. Service Scope Audit (Intelligent Matching)
             const applicableServices = promo.applicableServices || [];
+            // If applicableServices is empty, it's a GLOBAL voucher
             const isCompatible = applicableServices.length === 0 || applicableServices.some((s: string) => 
-                normalizedTypes.includes(s)
+                normalizedTypes.map(t => t.toLowerCase()).includes(s.toLowerCase())
             );
 
             if (!isCompatible) {
@@ -100,7 +104,6 @@ const validatePromoFlow = ai.defineFlow(
             const usageRef = db.collection('promo_usage').doc(`${promo.id}_${userId}`);
             const usageSnap = await usageRef.get();
             
-            // In Node.js Admin SDK, .exists is a boolean property
             if (usageSnap.exists && promo.maxUsesPerUser && (usageSnap.data()?.usedCount || 0) >= promo.maxUsesPerUser) {
                 return { isValid: false, error: 'You have already utilized this voucher.' };
             }
