@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -50,10 +51,16 @@ export function useCollection<T = any>(
       },
       async (err: FirestoreError) => {
         if (err.code === 'permission-denied') {
-          // Robust path extraction from Query or CollectionReference
-          const path = (target as any).path || 
-                       (target as any)._query?.path?.segments?.join('/') || 
-                       'query-context';
+          // Robust path extraction for both Collection and CollectionGroup queries
+          let path = 'query-context';
+          try {
+              path = (target as any).path || 
+                     (target as any)._query?.path?.segments?.join('/') || 
+                     (target as any)._query?.collectionGroup ||
+                     'restricted-collection';
+          } catch (e) {
+              console.warn("Failed to resolve Firestore path metadata", e);
+          }
                        
           const permissionError = new FirestorePermissionError({
             path: path,
