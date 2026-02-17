@@ -89,7 +89,7 @@ function DeliveryLiveMap({ delivery, agent, isDark, onRouteInfo }: {
     delivery: Delivery, 
     agent: any, 
     isDark: boolean,
-    onRouteInfo: (info: { distance: string, duration: string, durationValue: number }) => void 
+    onRouteInfo: (info: { distance: string, duration: string }) => void 
 }) {
     const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
     const mapRef = useRef<google.maps.Map | null>(null);
@@ -113,8 +113,7 @@ function DeliveryLiveMap({ delivery, agent, isDark, onRouteInfo }: {
                 const leg = res.routes[0].legs[0];
                 onRouteInfo({
                     distance: leg.distance?.text || '',
-                    duration: leg.duration?.text || '',
-                    durationValue: leg.duration?.value || 0
+                    duration: leg.duration?.text || ''
                 });
                 if (mapRef.current) {
                     const bounds = new google.maps.LatLngBounds();
@@ -186,7 +185,7 @@ function DeliveryTerminalContent() {
     const [deliveryUser, setDeliveryUser] = useState<DeliveryUser | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isDark, setIsDark] = useState(false);
-    const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
+    const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '' });
     const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
 
     const { isLoaded } = useLoadScript({
@@ -194,7 +193,7 @@ function DeliveryTerminalContent() {
         libraries,
     });
 
-    const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
+    const handleRouteInfo = useCallback((info: { distance: string, duration: string }) => {
         setRouteInfo(info);
     }, []);
 
@@ -315,7 +314,7 @@ function DeliveryTerminalContent() {
 
                 <section className="flex-1 lg:w-[420px] lg:flex-none bg-background border-t lg:border-t-0 lg:border-l border-border/50 shadow-2xl flex flex-col z-30 overflow-hidden">
                     <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
-                        <div className="p-8 space-y-10 pb-40">
+                        <div className="p-8 space-y-10">
                             <div className="text-center space-y-2">
                                 <div className="inline-flex items-center gap-2 mb-2">
                                     <CheckCircle2 className="text-primary size-6 animate-pulse" />
@@ -384,7 +383,7 @@ function DeliveryTerminalContent() {
                         </div>
                     </div>
 
-                    <div className="p-6 bg-background/90 backdrop-blur-xl border-t border-border/50 space-y-4 shrink-0 pb-10 fixed bottom-0 left-0 right-0 lg:absolute lg:sticky lg:bottom-0 z-40">
+                    <div className="p-6 bg-background/90 backdrop-blur-xl border-t border-border/50 space-y-4 shrink-0 pb-10 sticky bottom-0 z-40">
                         <div className="grid grid-cols-2 gap-4">
                             <Button asChild variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 hover:border-primary/30 flex flex-col gap-1 active:scale-95 group transition-all">
                                 <Link href={delivery.chatId ? `/chat/${delivery.chatId}` : '#'}>

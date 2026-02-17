@@ -5,7 +5,7 @@
  * Synchronized mission manifest with optimized scroll architecture for users.
  */
 
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -22,10 +22,8 @@ import {
     Phone, 
     MessageSquare, 
     Star, 
-    Maximize,
     Box,
     Activity,
-    ArrowRight,
     Plus,
     Minus,
     LocateFixed
@@ -80,7 +78,7 @@ function TrackingMap({ parcel, agent, isDark, onRouteInfo }: {
     parcel: Parcel, 
     agent: Agent | null, 
     isDark: boolean,
-    onRouteInfo: (info: { distance: string, duration: string, durationValue: number }) => void 
+    onRouteInfo: (info: { distance: string, duration: string }) => void 
 }) {
     const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
     const mapRef = useRef<google.maps.Map | null>(null);
@@ -98,8 +96,7 @@ function TrackingMap({ parcel, agent, isDark, onRouteInfo }: {
                 const leg = res.routes[0].legs[0];
                 onRouteInfo({
                     distance: leg.distance?.text || '',
-                    duration: leg.duration?.text || '',
-                    durationValue: leg.duration?.value || 0
+                    duration: leg.duration?.text || ''
                 });
                 if (mapRef.current) {
                     const bounds = new google.maps.LatLngBounds();
@@ -130,7 +127,7 @@ function TrackingMap({ parcel, agent, isDark, onRouteInfo }: {
     );
 }
 
-export default function ParcelTrackingPage() {
+function ParcelTrackingContent() {
     const router = useRouter();
     const params = useParams();
     const parcelId = params.parcelId as string;
@@ -142,19 +139,21 @@ export default function ParcelTrackingPage() {
     const [agent, setAgent] = useState<Agent | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isDark, setIsDark] = useState(false);
-    const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
+    const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '' });
 
     const { isLoaded } = useLoadScript({
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
         libraries,
     });
 
-    const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
+    const handleRouteInfo = useCallback((info: { distance: string, duration: string }) => {
         setRouteInfo(info);
     }, []);
 
     useEffect(() => {
-        setIsDark(document.documentElement.classList.contains('dark'));
+        const theme = localStorage.getItem('theme') || 'light';
+        setIsDark(theme === 'dark');
+        
         if (!firestore || !parcelId) return;
 
         const unsubParcel = onSnapshot(doc(firestore, 'parcels', parcelId), (snap) => {
@@ -189,6 +188,7 @@ export default function ParcelTrackingPage() {
     ];
 
     const currentIdx = ['requested', 'assigned', 'pickup', 'in_transit', 'delivered'].findIndex(s => s === parcel.status);
+    const driverPortrait = PlaceHolderImages.find(p => p.id === 'driver-portrait');
 
     return (
         <div className="relative h-svh w-full overflow-hidden bg-background text-foreground font-display transition-colors duration-700 flex flex-col">
@@ -198,17 +198,20 @@ export default function ParcelTrackingPage() {
             </div>
 
             <header className="fixed top-0 left-0 right-0 z-50 pt-12 px-6 flex items-center justify-between pointer-events-none">
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 pointer-events-auto" onClick={() => router.back()}><ArrowLeft size={20} /></Button>
-                <div className="flex flex-col items-center pointer-events-auto bg-card/40 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-border/50">
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 pointer-events-auto shadow-sm" onClick={() => router.back()}><ArrowLeft size={20} /></Button>
+                <div className="flex flex-col items-center pointer-events-auto bg-card/40 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-border/50 shadow-sm">
                     <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Logistics Hub</span>
                     <h2 className="text-xs font-black uppercase tracking-widest mt-0.5">#{parcel.trackingId}</h2>
                 </div>
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 pointer-events-auto" onClick={() => {}}><Share size={18} /></Button>
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 pointer-events-auto shadow-sm" onClick={() => {}}><Share size={18} /></Button>
             </header>
 
             <main className="flex-1 flex flex-col lg:flex-row pointer-events-none relative z-10">
-                <div className="pointer-events-auto w-full lg:w-[420px] h-fit lg:h-full mt-auto lg:mt-0 transition-all duration-700 bg-background/95 lg:bg-background/80 backdrop-blur-2xl border-t lg:border-t-0 lg:border-r border-border/50 shadow-2xl flex flex-col max-h-[70vh] lg:max-h-full overflow-hidden">
-                    <div className="lg:hidden w-12 h-1.5 bg-border/50 rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
+                <div className={cn(
+                    "pointer-events-auto w-full md:w-[420px] mt-auto md:mt-0 bg-background/95 md:bg-background/80 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col transition-all duration-700",
+                    "max-h-[70vh] md:max-h-full overflow-hidden"
+                )}>
+                    <div className="md:hidden w-12 h-1.5 bg-border/50 rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
                     <div className="flex-1 overflow-y-auto no-scrollbar pt-4 lg:pt-24 px-6 space-y-10 pb-40">
                         <section className="bg-card/50 rounded-[2.5rem] p-8 border border-border/50 shadow-inner relative overflow-hidden">
                             <div className="flex flex-col gap-8 relative z-10">
@@ -239,7 +242,7 @@ export default function ParcelTrackingPage() {
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-2">
-                                            <Button size="icon" variant="outline" className="size-12 rounded-2xl bg-background border-border/50 hover:bg-primary hover:text-white transition-all active:scale-90" asChild><a href={`tel:${agent.phoneNumber || ''}`}><Phone size={20}/></a></Button>
+                                            <Button size="icon" variant="outline" className="size-12 rounded-2xl bg-background border-border/50 hover:bg-primary hover:text-white transition-all shadow-sm" asChild><a href={`tel:${agent.phoneNumber || ''}`}><Phone size={20}/></a></Button>
                                             <Button size="icon" className="size-12 rounded-2xl shadow-xl shadow-primary/30 active:scale-90" asChild><Link href={parcel.chatId ? `/chat/${parcel.chatId}` : '#'}><MessageSquare size={20}/></Link></Button>
                                         </div>
                                     </div>
@@ -264,10 +267,22 @@ export default function ParcelTrackingPage() {
                             })}
                         </section>
                     </div>
-                    <div className="p-6 lg:p-8 bg-background/95 border-t border-border/50 shrink-0 mb-32 lg:mb-0"><Button className="w-full h-16 bg-secondary hover:bg-secondary/80 text-foreground font-black rounded-2xl text-xs uppercase tracking-widest active:scale-[0.98] transition-all" asChild><Link href="/dashboard">Hub Overview</Link></Button></div>
+                    <div className="p-6 lg:p-8 bg-background/95 border-t border-border/50 shrink-0 mb-32 lg:mb-0">
+                        <Button className="w-full h-16 bg-secondary hover:bg-secondary/80 text-foreground font-black rounded-2xl text-xs uppercase tracking-widest active:scale-[0.98] transition-all" asChild>
+                            <Link href="/dashboard">Hub Overview</Link>
+                        </Button>
+                    </div>
                 </div>
-            </div>
+            </main>
             <BottomNav />
         </div>
+    );
+}
+
+export default function ParcelTrackingPage() {
+    return (
+        <Suspense fallback={<LoadingSpinner />}>
+            <ParcelTrackingContent />
+        </Suspense>
     );
 }

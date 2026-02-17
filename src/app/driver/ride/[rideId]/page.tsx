@@ -85,7 +85,7 @@ function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: {
     ride: Ride, 
     driver: any, 
     isDark: boolean,
-    onRouteInfo: (info: { distance: string, duration: string, durationValue: number }) => void 
+    onRouteInfo: (info: { distance: string, duration: string }) => void 
 }) {
     const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
     const mapRef = useRef<google.maps.Map | null>(null);
@@ -109,8 +109,7 @@ function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: {
                 const leg = res.routes[0].legs[0];
                 onRouteInfo({
                     distance: leg.distance?.text || '',
-                    duration: leg.duration?.text || '',
-                    durationValue: leg.duration?.value || 0
+                    duration: leg.duration?.text || ''
                 });
                 if (mapRef.current) {
                     const bounds = new google.maps.LatLngBounds();
@@ -169,7 +168,7 @@ export default function DriverRidePage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isDark, setIsDark] = useState(false);
     const [driverData, setDriverData] = useState<any>(null);
-    const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
+    const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '' });
     const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
 
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
@@ -180,7 +179,7 @@ export default function DriverRidePage() {
         libraries,
     });
 
-    const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
+    const handleRouteInfo = useCallback((info: { distance: string, duration: string }) => {
         setRouteInfo(info);
     }, []);
 
@@ -329,7 +328,7 @@ export default function DriverRidePage() {
                         </div>
                     </div>
 
-                    <div className="p-6 bg-background border-t border-border/50 space-y-4 shrink-0 pb-10">
+                    <div className="p-6 bg-background border-t border-border/50 space-y-4 shrink-0 pb-10 sticky bottom-0 z-40">
                         <div className="grid grid-cols-2 gap-4">
                             <Button asChild variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 flex flex-col gap-1 transition-all">
                                 <Link href={ride.chatId ? `/chat/${ride.chatId}` : '#'}>
