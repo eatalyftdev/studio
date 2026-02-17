@@ -6,12 +6,11 @@
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
+import Link from 'next/link';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { doc, collection, query, orderBy, serverTimestamp, where, updateDoc, arrayUnion } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy, limit, serverTimestamp, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { signOut, updateProfile } from 'firebase/auth';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -37,16 +36,20 @@ import {
     Activity,
     LogOut,
     Sun,
-    Moon
+    Moon,
+    Award,
+    CheckCircle2,
+    MapPin
 } from 'lucide-react';
 import { format, isToday } from 'date-fns';
 import { Order } from '@/lib/types';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
-import Link from 'next/link';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
+import Image from 'next/image';
 
 const TransactionRow = ({ tx }: { tx: Order }) => {
     return (
@@ -103,6 +106,15 @@ type AgentProfile = {
         toDate: () => Date;
     };
 };
+
+const StatNode = ({ label, value, color, icon: Icon }: { label: string, value: string, color?: string, icon?: any }) => (
+    <div className="flex flex-col items-center justify-center p-4 rounded-3xl bg-secondary/30 border border-border/50 shadow-inner group hover:border-primary/30 transition-all duration-500 overflow-hidden relative">
+        {Icon && <Icon size={14} className={cn("mb-2 opacity-40", color)} />}
+        <p className={cn("text-lg font-black tracking-tighter leading-none relative z-10", color || "text-foreground")}>{value}</p>
+        <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground mt-1.5 opacity-60 relative z-10">{label}</p>
+        <div className="absolute -right-4 -bottom-4 size-12 bg-primary/5 rounded-full blur-xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+    </div>
+);
 
 export default function AgentProfilePage() {
     const { user, isUserLoading } = useUser();
@@ -329,7 +341,7 @@ export default function AgentProfilePage() {
                                 <div className="p-6 rounded-[2rem] bg-card border border-border/50 flex flex-col gap-2 group hover:border-primary/30 transition-all">
                                     <div className="flex items-center justify-between">
                                         <Wallet className="size-4 text-primary" />
-                                        <Badge className="bg-green-500/10 text-green-500 border-none text-[8px]">+12%</Badge>
+                                        <Badge className="bg-green-500/10 text-green-500 border-none text-[8px] font-black">+12%</Badge>
                                     </div>
                                     <p className="text-2xl font-black tracking-tighter">₣{totalEarnings.toLocaleString()}</p>
                                     <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Total Yield</p>
@@ -437,8 +449,4 @@ export default function AgentProfilePage() {
             </main>
         </div>
     );
-}
-
-function cn(...inputs: any[]) {
-    return inputs.filter(Boolean).join(' ');
 }
