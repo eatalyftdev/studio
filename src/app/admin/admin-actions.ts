@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview Universal Administrative Command Hub.
@@ -11,8 +10,92 @@ import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
 /**
+ * High-Authority Manual Assignment Protocol.
+ * Pairs a mission manifest with a partner node and initializes the chat node.
+ */
+export async function adminAssignMissionAction(payload: {
+    missionId: string;
+    missionType: 'ride' | 'parcel' | 'food';
+    partnerId: string;
+}) {
+    const db = getDb();
+    const { missionId, missionType, partnerId } = payload;
+
+    const collectionMap = { ride: 'rides', parcel: 'parcels', food: 'food_orders' };
+    const partnerCollection = missionType === 'ride' ? 'drivers' : 'agents';
+    const idField = missionType === 'ride' ? 'driverId' : 'agentId';
+    const statusMap = { ride: 'matched', parcel: 'assigned', food: 'out_for_delivery' };
+
+    try {
+        return await db.runTransaction(async (tx) => {
+            const missionRef = db.collection(collectionMap[missionType]).doc(missionId);
+            const partnerRef = db.collection(partnerCollection).doc(partnerId);
+
+            const mSnap = await tx.get(missionRef);
+            const pSnap = await tx.get(partnerRef);
+
+            if (!mSnap.exists) throw new Error("Manifest node missing.");
+            if (!pSnap.exists) throw new Error("Partner node missing.");
+
+            const mData = mSnap.data()!;
+            const pData = pSnap.data()!;
+
+            if (mData[idField]) throw new Error("Mission already assigned.");
+
+            // 1. Resolve Identities for Chat Sync
+            const userSnap = await tx.get(db.collection('users').doc(mData.userId));
+            const userData = userSnap.data() || {};
+
+            // 2. Initialize Secure Chat Node
+            const chatRef = db.collection('chats').doc();
+            tx.set(chatRef, {
+                id: chatRef.id,
+                participants: [mData.userId, partnerId],
+                participantsData: {
+                    [mData.userId]: { 
+                        name: `${userData.firstName || 'User'} ${userData.lastName || ''}`.trim(), 
+                        role: 'user',
+                        avatarUrl: userData.photoURL || ''
+                    },
+                    [partnerId]: { 
+                        name: `${pData.firstName} ${pData.lastName}`, 
+                        role: missionType === 'ride' ? 'driver' : 'agent',
+                        avatarUrl: pData.photoUrl || ''
+                    }
+                },
+                [`${missionType}Id`]: missionId,
+                category: missionType,
+                createdAt: Timestamp.now(),
+                updatedAt: Timestamp.now(),
+                lastMessage: null
+            });
+
+            // 3. Atomic State Shift
+            tx.update(missionRef, {
+                [idField]: partnerId,
+                chatId: chatRef.id,
+                status: statusMap[missionType],
+                assignedAt: Timestamp.now(),
+                updatedAt: Timestamp.now(),
+                adminDispatch: true
+            });
+
+            tx.update(partnerRef, {
+                availability: 'busy',
+                currentJobId: missionId,
+                updatedAt: Timestamp.now()
+            });
+
+            return { success: true, chatId: chatRef.id };
+        });
+    } catch (error: any) {
+        console.error("Admin Dispatch Failure:", error.message);
+        return { success: false, error: error.message };
+    }
+}
+
+/**
  * Updates a user's Firebase Authentication profile.
- * Restricted to Admin SDK.
  */
 export async function adminUpdateUserAuth(uid: string, data: { photoURL?: string, displayName?: string, email?: string }) {
     const auth = getAuth();

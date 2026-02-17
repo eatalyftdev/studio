@@ -7,7 +7,7 @@
  */
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { doc, serverTimestamp, updateDoc, collection, query, where, orderBy, limit, getDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, updateDoc, collection, query, where, orderBy, limit, getDocs, getDoc } from 'firebase/firestore';
 import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
 import { getDatabase, ref, onChildAdded, onChildRemoved, off, remove } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
@@ -49,6 +49,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { isToday, startOfDay } from 'date-fns';
+import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 
 type AgentProfile = {
   id: string;
@@ -223,12 +224,30 @@ export default function AgentDashboardPage() {
       if (availableRequests.length > 0) playNotificationSound();
   }, [availableRequests.length]);
 
-  const handleStatusChange = (isOnline: boolean) => {
-    if (!agentProfileRef) return;
+  const handleStatusChange = async (isOnline: boolean) => {
+    if (!agentProfileRef || !firestore || !user) return;
     const availability = isOnline ? 'available' : 'offline';
-    updateDoc(agentProfileRef, { isOnline, availability, lastSeen: serverTimestamp() })
-        .then(() => toast({ title: `EataSync Node: ${availability.toUpperCase()}` }))
-        .catch(e => toast({ variant: 'destructive', title: 'Sync Error', description: e.message }));
+    
+    try {
+        await updateDoc(agentProfileRef, { isOnline, availability, lastSeen: serverTimestamp() });
+        toast({ title: `EataSync Node: ${availability.toUpperCase()}` });
+
+        // AUTO-ASSIGNMENT SYNC: Scan for nearby pending missions when coming online
+        if (isOnline) {
+            const pendingQuery = query(
+                collection(firestore, 'parcels'),
+                where('status', '==', 'requested'),
+                limit(5)
+            );
+            const snap = await getDocs(pendingQuery);
+            if (!snap.empty) {
+                // Trigger auto-assign flow for the oldest pending parcel
+                autoAssignParcel({ parcelId: snap.docs[0].id }).catch(console.error);
+            }
+        }
+    } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Sync Error', description: e.message });
+    }
   };
 
   const handleAcceptMission = async (request: DeliveryRequest) => {
@@ -290,35 +309,33 @@ export default function AgentDashboardPage() {
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background text-foreground font-display transition-colors duration-700">
-        <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 md:px-10 py-4">
-            <div className="max-w-7xl mx-auto flex items-center justify-between">
-                <div className="flex items-center gap-5">
-                    <Link href="/agent/profile" className="relative group active:scale-95 transition-transform">
-                        <Avatar className="size-14 border-2 border-primary/20 p-0.5 shadow-xl relative z-10 rounded-2xl">
-                            <AvatarImage src={agent?.photoUrl || PlaceHolderImages.find(p => p.id === 'driver-portrait')?.imageUrl} className="object-cover" />
-                            <AvatarFallback className="font-black bg-secondary text-primary">{agent?.firstName[0]}</AvatarFallback>
-                        </Avatar>
-                        <div className={cn("absolute -bottom-1 -right-1 size-4.5 rounded-full border-2 border-background shadow-lg z-20", agent?.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
-                    </Link>
-                    <div className="flex flex-col">
-                        <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Operational Hub</span>
-                        <h1 className="text-xl md:text-2xl font-black uppercase tracking-tighter leading-none">{agent?.firstName} {agent?.lastName}</h1>
-                    </div>
+        <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
+            <div className="flex items-center gap-5">
+                <Link href="/agent/profile" className="relative group active:scale-95 transition-transform">
+                    <Avatar className="size-14 border-2 border-primary/20 p-0.5 shadow-xl relative z-10 rounded-2xl">
+                        <AvatarImage src={agent?.photoUrl || PlaceHolderImages.find(p => p.id === 'driver-portrait')?.imageUrl} className="object-cover" />
+                        <AvatarFallback className="font-black bg-secondary text-primary">{agent?.firstName[0]}</AvatarFallback>
+                    </Avatar>
+                    <div className={cn("absolute -bottom-1 -right-1 size-4.5 rounded-full border-2 border-background shadow-lg z-20", agent?.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
+                </Link>
+                <div className="flex flex-col">
+                    <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Operational Hub</span>
+                    <h1 className="text-xl md:text-2xl font-black uppercase tracking-tighter leading-none">{agent?.firstName} {agent?.lastName}</h1>
                 </div>
+            </div>
 
-                <div className="flex items-center gap-3">
-                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 hover:bg-secondary transition-all" onClick={toggleTheme}>
-                        {isDark ? <Sun size={20} /> : <Moon size={20} />}
-                    </Button>
-                    <div className="hidden sm:flex items-center gap-3 bg-secondary/50 px-5 py-2.5 rounded-2xl border border-border/50 shadow-inner">
-                        <span className="text-[10px] font-black uppercase tracking-[0.2em]">{agent?.isOnline ? 'Online' : 'Offline'}</span>
-                        <Switch checked={agent?.isOnline || false} onCheckedChange={handleStatusChange} />
-                    </div>
-                    <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary border border-border/50 transition-all">
-                        <Bell size={20} />
-                        {availableRequests.length > 0 && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background shadow-lg"></span>}
-                    </Button>
+            <div className="flex items-center gap-3">
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 hover:bg-secondary transition-all" onClick={toggleTheme}>
+                    {isDark ? <Sun size={20} /> : <Moon size={20} />}
+                </Button>
+                <div className="hidden sm:flex items-center gap-3 bg-secondary/50 px-5 py-2.5 rounded-2xl border border-border/50 shadow-inner">
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em]">{agent?.isOnline ? 'Online' : 'Offline'}</span>
+                    <Switch checked={agent?.isOnline || false} onCheckedChange={handleStatusChange} />
                 </div>
+                <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary border border-border/50 transition-all">
+                    <Bell size={20} />
+                    {availableRequests.length > 0 && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background shadow-lg"></span>}
+                </Button>
             </div>
         </header>
 
@@ -397,7 +414,10 @@ export default function AgentDashboardPage() {
                                     
                                     <div className="flex justify-between items-start mb-10 relative z-10">
                                         <div className="flex items-center gap-5">
-                                            <div className="size-16 rounded-[1.5rem] bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-border/50">
+                                            <div className={cn(
+                                                "size-16 rounded-[1.5rem] bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-border/50",
+                                                request.orderType === 'food' ? "bg-primary/10 text-primary" : "bg-orange-500/10 text-orange-500"
+                                            )}>
                                                 {request.orderType === 'food' ? <Utensils size={28} /> : <Package size={28} />}
                                             </div>
                                             <div>
