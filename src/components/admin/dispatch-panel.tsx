@@ -17,7 +17,8 @@ import {
     ChevronRight, 
     Activity, 
     MapPin,
-    Radio
+    Radio,
+    CheckCircle2
 } from 'lucide-react';
 import DriverMap from './driver-map';
 import { Badge } from '../ui/badge';
