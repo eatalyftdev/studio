@@ -1,7 +1,7 @@
 'use client';
 import React, { useState } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, writeBatch, serverTimestamp, orderBy, limit, getDoc, increment, collectionGroup } from 'firebase/firestore';
+import { collection, query, where, doc, writeBatch, serverTimestamp, orderBy, limit, getDoc, increment } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -83,9 +83,10 @@ function SettlementDashboard() {
         return query(collection(firestore, 'mesomb_events'), orderBy('createdAt', 'desc'), limit(50));
     }, [firestore]);
     
+    // Hardened Query: Targeting root 'transactions' to avoid collectionGroup duplicates
     const transactionsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
-        return query(collectionGroup(firestore, 'transactions'), orderBy('transactionDate', 'desc'), limit(100));
+        return query(collection(firestore, 'transactions'), orderBy('transactionDate', 'desc'), limit(100));
     }, [firestore]);
 
     const { data: mesombEvents, isLoading: areMesombLoading } = useCollection<MesombEvent>(mesombEventsQuery);
@@ -105,22 +106,22 @@ function SettlementDashboard() {
             batch.update(doc(firestore, 'mesomb_events', event.id), { status: 'verified', autoProcessed: false });
             
             const txRef = doc(firestore, 'users', event.uid, 'transactions', event.id);
-            const txSnap = await getDoc(txRef);
-            if (txSnap.exists()) {
-                batch.update(txRef, { status: 'completed' });
-            } else {
-                batch.set(txRef, {
-                    id: event.id,
-                    userId: event.uid,
-                    amount: event.amount,
-                    type: 'credit',
-                    status: 'completed',
-                    details: 'Manual Gateway Clearance',
-                    serviceType: 'Wallet Top-Up',
-                    method: 'mesomb_manual',
-                    transactionDate: serverTimestamp()
-                });
-            }
+            const globalTxRef = doc(firestore, 'transactions', event.id);
+            
+            const txData = {
+                id: event.id,
+                userId: event.uid,
+                amount: event.amount,
+                type: 'credit',
+                status: 'completed',
+                details: 'Manual Gateway Clearance',
+                serviceType: 'Wallet Top-Up',
+                method: 'mesomb_manual',
+                transactionDate: serverTimestamp()
+            };
+
+            batch.set(txRef, txData);
+            batch.set(globalTxRef, txData);
 
             await batch.commit();
             toast({ title: "Manual Top-Up Cleared", description: `Wallet for user ${event.uid.substring(0,6)} credited successfully.` });
@@ -189,9 +190,9 @@ function SettlementDashboard() {
                                             </div>
                                             <div className="flex flex-col min-w-0">
                                                 <div className="flex items-center gap-3">
-                                                    <p className="font-black text-xs uppercase tracking-tight text-foreground truncate max-w-[120px] md:max-w-none">
+                                                    <div className="font-black text-xs uppercase tracking-tight text-foreground truncate max-w-[120px] md:max-w-none">
                                                         {tx.serviceType || tx.type} • <UserDisplay userId={tx.userId}/>
-                                                    </p>
+                                                    </div>
                                                     <StatusBadge status={tx.status} />
                                                 </div>
                                                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
@@ -247,9 +248,9 @@ function SettlementDashboard() {
                                                     <p className="text-sm font-bold text-foreground">Ref: {event.serviceRef}</p>
                                                     {event.autoProcessed && <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20 text-[8px] uppercase font-black px-1.5 h-4">Auto-Cleared</Badge>}
                                                 </div>
-                                                <p className="font-mono text-[9px] font-bold uppercase tracking-widest text-muted-foreground mt-0.5">
+                                                <div className="font-mono text-[9px] font-bold uppercase tracking-widest text-muted-foreground mt-0.5">
                                                     User: <UserDisplay userId={event.uid} />
-                                                </p>
+                                                </div>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-6">
