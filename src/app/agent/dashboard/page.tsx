@@ -1,15 +1,15 @@
 'use client';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
+import { doc, serverTimestamp, updateDoc, collection, query, where, orderBy, limit, getDoc } from 'firebase/firestore';
+import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
 import { getDatabase, ref, onChildAdded, onChildRemoved, off, remove } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Button } from '@/components/ui/button';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { playNotificationSound } from '@/lib/sound';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { haversineDistance, cn } from '@/lib/utils';
@@ -41,6 +41,7 @@ import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Label } from '@/components/ui/label';
+import { isToday } from 'date-fns';
 
 type AgentProfile = {
   id: string;
@@ -118,6 +119,46 @@ export default function AgentDashboardPage() {
 
   const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentProfileRef);
 
+  // REAL WALLET AUDIT QUERIES
+  const foodOrdersQuery = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return query(collection(firestore, 'food_orders'), where('agentId', '==', user.uid), where('status', '==', 'delivered'));
+  }, [user, firestore]);
+  
+  const parcelsQuery = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return query(collection(firestore, 'parcels'), where('agentId', '==', user.uid), where('status', '==', 'delivered'));
+  }, [user, firestore]);
+
+  const payoutsQuery = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return query(collection(firestore, 'payout_requests'), where('userId', '==', user.uid));
+  }, [user, firestore]);
+
+  const { data: foodOrders } = useCollection<any>(foodOrdersQuery);
+  const { data: parcels } = useCollection<any>(parcelsQuery);
+  const { data: payouts } = useCollection<any>(payoutsQuery);
+
+  const { currentBalance, earningsToday } = useMemo(() => {
+      const deliveredFood = foodOrders?.filter(o => o.id !== '_init') || [];
+      const deliveredParcels = parcels?.filter(p => p.id !== '_init') || [];
+      const paidOut = payouts?.filter(p => p.status === 'paid').reduce((sum, p) => sum + p.amount, 0) || 0;
+
+      const totalRevenue = 
+        deliveredFood.reduce((sum, o) => sum + (o.totalAmount || 0), 0) +
+        deliveredParcels.reduce((sum, p) => sum + (p.price || 0), 0);
+
+      const todayRevenue = 
+        deliveredFood.filter(o => o.orderDate && isToday(o.orderDate.toDate())).reduce((sum, o) => sum + (o.totalAmount || 0), 0) +
+        deliveredParcels.filter(p => p.createdAt && isToday(p.createdAt.toDate())).reduce((sum, p) => sum + (p.price || 0), 0);
+
+      return {
+          currentBalance: totalRevenue - paidOut,
+          earningsToday: todayRevenue
+      };
+  }, [foodOrders, parcels, payouts]);
+
+  // RTDB Presence Sync
   useEffect(() => {
     if (!rtdb || !firestore || !user || !agent) return;
 
@@ -142,7 +183,7 @@ export default function AgentDashboardPage() {
             lastSeen: serverTimestamp()
         }).catch(console.error);
     }
-  }, [agent?.isOnline, agentLocation, rtdb, firestore, user]);
+  }, [agent?.isOnline, agentLocation, rtdb, firestore, user, agent]);
 
   useEffect(() => {
     if (!rtdb || !agent?.isOnline) {
@@ -317,7 +358,7 @@ export default function AgentDashboardPage() {
                         
                         <div className="grid grid-cols-2 gap-4 relative z-10">
                             <StatCard title="Pilot Score" value={agent?.rating?.toFixed(1) || '5.0'} trend="High" icon={Star} color="text-amber-500" />
-                            <StatCard title="Efficiency" value="98%" trend="+2%" icon={TrendingUp} color="text-primary" />
+                            <StatCard title="Daily Yield" value={`₣${earningsToday.toLocaleString()}`} trend="Stable" icon={TrendingUp} color="text-primary" />
                         </div>
 
                         <Link href="/agent/wallet" className="p-8 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/20 relative overflow-hidden group/wallet">
@@ -328,7 +369,7 @@ export default function AgentDashboardPage() {
                                 </div>
                                 <div className="space-y-1">
                                     <span className="text-[9px] font-black uppercase tracking-[0.4em] text-white/60">Withdrawable Pool</span>
-                                    <h3 className="text-4xl font-black tracking-tighter leading-none">₣ 12,450.00</h3>
+                                    <h3 className="text-4xl font-black tracking-tighter leading-none">₣ {currentBalance.toLocaleString()}</h3>
                                 </div>
                                 <div className="flex items-center gap-3 text-[10px] font-black uppercase tracking-[0.3em] group-hover/wallet:gap-5 transition-all">
                                     Manage Funds <ArrowRight size={16} />
@@ -359,7 +400,7 @@ export default function AgentDashboardPage() {
                         </div>
                         {agent?.isOnline && (
                             <Badge variant="outline" className="h-10 px-5 rounded-xl font-black text-[9px] bg-primary/5 border-primary/20 text-primary uppercase tracking-[0.2em] animate-pulse">
-                                <Activity size={14} className="mr-2" /> Live Dispatch Sync
+                                <Activity size={14} className="mr-2 animate-pulse" /> Live Dispatch Sync
                             </Badge>
                         )}
                     </div>
@@ -442,7 +483,7 @@ export default function AgentDashboardPage() {
         </main>
 
         <div className="fixed bottom-24 left-0 right-0 flex justify-center pointer-events-none px-6 z-40">
-            <div className="bg-card/80 backdrop-blur-xl border border-border/50 rounded-full px-6 py-2.5 pointer-events-auto flex items-center gap-4 shadow-2xl shadow-black/20">
+            <div className="bg-card/80 backdrop-blur-xl border border-border/50 rounded-full px-6 py-2.5 pointer-events-auto flex items-center gap-4 shadow-2xl shadow-black/10">
                 <div className="flex items-center gap-2">
                     <ShieldCheck size={14} className="text-primary" />
                     <span className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground">Node AM-04-Secure</span>

@@ -5,11 +5,13 @@ import { usePathname, useRouter, notFound } from 'next/navigation';
 import { Home, Wallet, History, Settings, QrCode, User as UserIcon, ClipboardList, Activity, Zap, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
-import { ReactNode, useState, useEffect } from 'react';
+import { ReactNode, useState, useEffect, useRef } from 'react';
 import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Head from 'next/head';
 import { useToast } from '@/hooks/use-toast';
+import { getDatabase } from 'firebase/database';
+import { startRtdbPresence } from '@/lib/presence-rtdb';
 
 const navItems = [
   { href: '/agent/dashboard', label: 'Hub', icon: Home },
@@ -28,9 +30,11 @@ export default function AgentLayout({
     const router = useRouter();
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
+    const firebaseApp = useFirebaseApp();
     const { toast } = useToast();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAgent, setIsAgent] = useState(false);
+    const presenceStopperRef = useRef<(() => void) | null>(null);
 
     const isAuthPage = pathname === '/agent/login' || pathname === '/signup/delivery';
 
@@ -41,48 +45,62 @@ export default function AgentLayout({
 
     const { data: agent } = useDoc<any>(agentRef);
     
+    // Global Agent Role Audit
     useEffect(() => {
         if (isUserLoading) return;
 
         if (!user) {
-            if (!isAuthPage) {
-                router.replace('/agent/login');
-            }
+            if (!isAuthPage) router.replace('/agent/login');
             setIsCheckingRole(false);
             return;
         }
 
         const checkAgentRole = async () => {
-            if (!firestore) {
-                setIsCheckingRole(false);
-                return;
-            }
+            if (!firestore) { setIsCheckingRole(false); return; }
             const agentDocRef = doc(firestore, 'agents', user.uid);
             try {
               const agentDoc = await getDoc(agentDocRef);
               if (agentDoc.exists()) {
                   setIsAgent(true);
-                  if (isAuthPage) {
-                      router.replace('/agent/dashboard');
-                  }
+                  if (isAuthPage) router.replace('/agent/dashboard');
               } else {
                   setIsAgent(false);
-                  if (!isAuthPage) {
-                     notFound();
-                  }
+                  if (!isAuthPage) notFound();
               }
             } catch (error) {
-                console.error("Error checking agent role:", error);
-                if (!isAuthPage) {
-                    notFound();
-                }
+                if (!isAuthPage) notFound();
             } finally {
                setIsCheckingRole(false);
             }
         };
         checkAgentRole();
-
     }, [user, isUserLoading, firestore, router, isAuthPage, pathname]);
+
+    // Presence Hub Handshake
+    useEffect(() => {
+        if (!firebaseApp || !firestore || !user || !agent || isAuthPage) return;
+
+        const rtdb = getDatabase(firebaseApp);
+
+        if (agent.isOnline) {
+            if (!presenceStopperRef.current) {
+                const { stop } = startRtdbPresence({ rtdb, firestore, userId: user.uid, role: 'agent' });
+                presenceStopperRef.current = stop;
+            }
+        } else {
+            if (presenceStopperRef.current) {
+                presenceStopperRef.current();
+                presenceStopperRef.current = null;
+            }
+        }
+
+        return () => {
+            if (presenceStopperRef.current) {
+                presenceStopperRef.current();
+                presenceStopperRef.current = null;
+            }
+        };
+    }, [agent?.isOnline, firebaseApp, firestore, user, isAuthPage]);
 
     const handleToggleStatus = async () => {
         if (!agentRef || !agent) return;
@@ -102,13 +120,8 @@ export default function AgentLayout({
         }
     };
 
-    if (isUserLoading || isCheckingRole) {
-        return <LoadingSpinner />;
-    }
-
-    if (!isAuthPage && !isAgent) {
-        return notFound();
-    }
+    if (isUserLoading || isCheckingRole) return <LoadingSpinner />;
+    if (!isAuthPage && !isAgent) return notFound();
     
     const showNav = !isAuthPage;
 
@@ -125,7 +138,6 @@ export default function AgentLayout({
           <nav className="fixed bottom-6 left-0 right-0 z-50 px-6 flex justify-center pointer-events-none max-w-lg mx-auto">
               <div className="bg-background/80 backdrop-blur-2xl border border-border/50 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2.5 flex items-center justify-around h-20 w-full pointer-events-auto transition-all duration-700 group/nav">
               
-              {/* Dynamic Nav Accent */}
               <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-[1px] bg-gradient-to-r from-transparent via-primary to-transparent opacity-20 group-hover/nav:opacity-100 transition-opacity duration-700"></div>
 
               {navItems.map((item) => {

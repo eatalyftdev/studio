@@ -20,12 +20,6 @@ type AgentProfile = {
   isVerified?: boolean;
 };
 
-type Payout = {
-    id: string;
-    amount: number;
-    status: 'Completed' | 'Pending' | 'Failed';
-};
-
 const TransactionRow = ({ tx }: { tx: Order }) => {
     
     const getIcon = (type: string) => {
@@ -62,26 +56,23 @@ export default function AgentWalletPage() {
     return doc(firestore, `agents/${user.uid}`);
   }, [firestore, user]);
 
-  const ordersQuery = useMemoFirebase(() => {
+  const foodOrdersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    // Corrected: Querying top-level food_orders
     return query(collection(firestore, 'food_orders'), where('agentId', '==', user.uid), where('status', '==', 'delivered'), orderBy('orderDate', 'desc'));
   }, [user, firestore]);
   
   const parcelsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    // Corrected: Querying top-level parcels
     return query(collection(firestore, 'parcels'), where('agentId', '==', user.uid), where('status', '==', 'delivered'), orderBy('createdAt', 'desc'));
   }, [user, firestore]);
 
   const payoutsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    // Corrected: Querying top-level payout_requests
     return query(collection(firestore, 'payout_requests'), where('userId', '==', user.uid), orderBy('requestedAt', 'desc'));
   }, [user, firestore]);
 
   const { data: agentProfile, isLoading: isProfileLoading } = useDoc<AgentProfile>(agentRef);
-  const { data: foodOrders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
+  const { data: foodOrders, isLoading: areOrdersLoading } = useCollection<Order>(foodOrdersQuery);
   const { data: parcelOrders, isLoading: areParcelsLoading } = useCollection<Order>(parcelsQuery);
   const { data: payouts, isLoading: arePayoutsLoading } = useCollection<any>(payoutsQuery);
 
@@ -150,7 +141,7 @@ export default function AgentWalletPage() {
                 <p className="text-gray-400 text-sm font-medium leading-normal mb-1 flex items-center gap-2">
                     Available Balance
                 </p>
-                <h1 className="text-5xl font-bold leading-tight tracking-tighter mb-6 relative z-10">₣ {availableForPayout.toFixed(2)}</h1>
+                <h1 className="text-5xl font-bold leading-tight tracking-tighter mb-6 relative z-10">₣ {availableForPayout.toLocaleString()}</h1>
                 <Button onClick={() => router.push('/agent/payouts')} className="group flex cursor-pointer items-center justify-center overflow-hidden rounded-xl h-12 px-8 bg-primary text-white text-base font-bold leading-normal tracking-wide shadow-lg shadow-primary/30 active:scale-95 transition-all duration-200 w-[200px]">
                     <span className="mr-2">Withdraw Funds</span>
                     <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5" />
@@ -166,7 +157,7 @@ export default function AgentWalletPage() {
                             </div>
                             <p className="text-gray-400 text-xs font-medium uppercase tracking-wider">Today</p>
                         </div>
-                        <p className="text-2xl font-bold tracking-tight">₣ {todaysEarnings.toFixed(2)}</p>
+                        <p className="text-2xl font-bold tracking-tight">₣ {todaysEarnings.toLocaleString()}</p>
                     </div>
                     <div className="flex min-w-[140px] flex-1 flex-col gap-1 rounded-2xl p-4 bg-surface-dark border border-white/5 shadow-sm">
                          <div className="flex items-center gap-2 mb-2">

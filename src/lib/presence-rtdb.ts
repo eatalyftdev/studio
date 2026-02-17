@@ -1,20 +1,15 @@
 'use client';
 /**
  * Realtime Database presence helper.
- *
- * Usage:
- *   const { stop } = startRtdbPresence({ rtdb, firestore, userId, role: 'driver' });
- *
+ * 
  * Behavior:
- * - Creates /presence/{role}/{uid} node in RTDB with { state: 'online', lastSeen, clientId }
- * - Uses onDisconnect() to set state:'offline' and lastSeen to RTDB server timestamp
- * - Writes initial Firestore fields (isOnline, lastSeen) to ensure consistency.
- * - Cleanup (stop) only affects the RTDB node to avoid race conditions with UI toggles.
+ * - Creates /presence/{role}/{uid} node in RTDB with { state: 'online', lastSeen }
+ * - Uses onDisconnect() to set state:'offline' in RTDB.
+ * - Synchronizes Firestore fields (isOnline, availability) for the matching engine.
  */
 
 import { ref, onDisconnect, serverTimestamp as rtdbServerTimestamp, set as rtdbSet, Database } from 'firebase/database';
-import { doc, serverTimestamp as firestoreServerTimestamp, Firestore } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { doc, serverTimestamp as firestoreServerTimestamp, Firestore, updateDoc } from 'firebase/firestore';
 
 type Opts = {
   rtdb: Database;
@@ -28,14 +23,14 @@ export function startRtdbPresence({
   rtdb,
   firestore,
   userId,
-  role = 'driver',
+  role = 'agent',
   clientId = `${Date.now()}-${Math.random()}`,
 }: Opts) {
   if (!rtdb || !userId) {
     return { stop: () => {} };
   }
 
-  const path = `/presence/${role}/${userId}`;
+  const path = `presence/${role}/${userId}`;
   const nodeRef = ref(rtdb, path);
 
   const payload = {
@@ -46,17 +41,17 @@ export function startRtdbPresence({
 
   // 1. Set online in RTDB
   rtdbSet(nodeRef, payload).catch((err) => {
-    console.error('[presence] RTDB set failed', err);
+    console.error('[Presence] RTDB sync failed:', err);
   });
 
-  // 2. Setup RTDB safety net for unexpected disconnects
+  // 2. Setup safety net for unexpected disconnects (app close/crash)
   onDisconnect(nodeRef)
     .set({ state: 'offline', clientId, lastSeen: rtdbServerTimestamp() })
     .catch((err) => {
-      console.error('[presence] RTDB onDisconnect setup failed', err);
+      console.error('[Presence] RTDB onDisconnect setup failed:', err);
     });
 
-  // 3. Sync initial online state to Firestore
+  // 3. Sync state to Firestore for matching authority
   if (firestore) {
     const collMap: Record<string, string> = {
         agent: 'agents',
@@ -67,20 +62,33 @@ export function startRtdbPresence({
     };
     const coll = collMap[role] || 'users';
     const fsRef = doc(firestore, `${coll}/${userId}`);
-    setDocumentNonBlocking(fsRef, {
+    
+    updateDoc(fsRef, {
       isOnline: true,
       availability: 'available',
       lastSeen: firestoreServerTimestamp(),
-    }, { merge: true });
+    }).catch(console.error);
   }
 
-  // 4. Return stop handler
-  // Note: We do NOT write isOnline: false to Firestore here.
-  // The UI toggle handles intentional offline, and onDisconnect handles unintentional.
   const stop = () => {
-    rtdbSet(nodeRef, { state: 'offline', clientId, lastSeen: rtdbServerTimestamp() }).catch((err) => {
-      console.error('[presence] RTDB set offline failed', err);
-    });
+    // Manual offline toggle
+    rtdbSet(nodeRef, { state: 'offline', clientId, lastSeen: rtdbServerTimestamp() }).catch(console.error);
+    
+    if (firestore) {
+        const collMap: Record<string, string> = {
+            agent: 'agents',
+            driver: 'drivers',
+            handyman: 'handymen',
+            nanny: 'nannies',
+            user: 'users'
+        };
+        const coll = collMap[role] || 'users';
+        updateDoc(doc(firestore, `${coll}/${userId}`), {
+            isOnline: false,
+            availability: 'offline',
+            lastSeen: firestoreServerTimestamp()
+        }).catch(console.error);
+    }
 
     try {
       onDisconnect(nodeRef).cancel().catch(() => {});
