@@ -1,34 +1,42 @@
 'use client';
 
+/**
+ * @fileOverview Universal Geospatial Authority Node.
+ * Visualizes the real-time location and connectivity of the entire fleet.
+ * Synchronizes Firestore telemetry with RTDB presence socket states.
+ */
+
 import React, { useMemo } from 'react';
 import { GoogleMap, useLoadScript, MarkerF, InfoWindowF } from '@react-google-maps/api';
-import { VerifiedBadge } from '../ui/verified-badge';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, doc } from 'firebase/firestore';
 import { formatDistanceToNow } from 'date-fns';
-import { Car, Bike, ShieldCheck, Activity, ShieldAlert } from 'lucide-react';
+import { ShieldAlert, Car, Truck, ShieldCheck, Activity, Navigation as NavigationIcon } from 'lucide-react';
 import LoadingSpinner from '../loading-spinner';
 import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
+import { cn } from '@/lib/utils';
 
 const mapContainerStyle = {
   width: '100%',
   height: '100%',
-  borderRadius: '0rem 0rem 0.75rem 0rem',
+  borderRadius: '0rem',
 };
 
 const defaultCenter = {
-  lat: 4.04827, // Centered around Douala, Cameroon
+  lat: 4.04827,
   lng: 9.70428,
 };
 
-const mapOptions = {
-  disableDefaultUI: true,
-  zoomControl: true,
-};
+const darkMapStyle = [
+  { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
+];
 
 const libraries: ('places')[] = ['places'];
 
@@ -41,7 +49,8 @@ type Partner = {
     isOnline: boolean;
     availability: string;
     vehicleDetails?: { type?: string; model?: string };
-    currentLocation?: { latitude: number; longitude: number };
+    location?: { latitude: number; longitude: number };
+    currentLocation?: { latitude: number; longitude: number }; // Adaptive field
     lastSeen?: any;
     photoUrl?: string;
 };
@@ -51,6 +60,8 @@ export default function DriverMap() {
   const presence = useRtdbPresence();
   const [selectedPartner, setSelectedPartner] = React.useState<Partner | null>(null);
   const { location: adminLocation } = useGeolocation();
+
+  const isDark = typeof window !== 'undefined' && document.documentElement.classList.contains('dark');
 
   const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const isKeyValid = googleMapsApiKey && googleMapsApiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
@@ -66,43 +77,46 @@ export default function DriverMap() {
   const { data: drivers, isLoading: driversLoading } = useCollection<Partner>(driversQuery);
   const { data: agents, isLoading: agentsLoading } = useCollection<Partner>(agentsQuery);
 
-  const partners = useMemo(() => {
+  const activeFleet = useMemo(() => {
       const all: Partner[] = [
           ...(drivers?.filter(d => d.id !== '_init').map(d => ({ ...d, role: 'driver' as const })) || []),
           ...(agents?.filter(a => a.id !== '_init').map(a => ({ ...a, role: 'agent' as const })) || [])
       ];
+      
       return all.filter(p => {
           const rtdbState = presence[p.role]?.[p.id]?.state;
-          return p.isOnline === true && rtdbState === 'online' && p.currentLocation?.latitude;
+          const lat = p.location?.latitude || p.currentLocation?.latitude;
+          return rtdbState === 'online' && lat;
       });
   }, [drivers, agents, presence]);
 
   const mapCenter = adminLocation ? { lat: adminLocation.latitude, lng: adminLocation.longitude } : defaultCenter;
+
+  const mapOptions = useMemo(() => ({
+    disableDefaultUI: true,
+    zoomControl: true,
+    styles: isDark ? darkMapStyle : [],
+  }), [isDark]);
 
   if (!isKeyValid) {
       return (
           <div className="flex flex-col items-center justify-center h-full bg-secondary/5 p-8 text-center gap-4">
               <ShieldAlert className="size-12 text-primary opacity-20" />
               <div className="space-y-1">
-                  <p className="text-xs font-black uppercase tracking-tighter">Geospatial Audit Node Offline</p>
+                  <p className="text-xs font-black uppercase tracking-tighter text-foreground">Grid Visualization Offline</p>
                   <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest max-w-[200px] leading-relaxed">
-                      Initialize your Google Maps API key to activate real-time fleet visualization.
+                      Initialize your Google Maps API manifest to activate real-time fleet synchronization.
                   </p>
               </div>
               <Button variant="outline" size="sm" className="h-9 px-6 rounded-xl font-black text-[9px] uppercase tracking-widest" onClick={() => window.location.reload()}>
-                  Retry Sync
+                  Sync Cluster
               </Button>
           </div>
       );
   }
 
-  if (loadError) {
-    return <div className="flex items-center justify-center h-full text-destructive-foreground bg-destructive p-4">Map initialization failure. Check credentials.</div>;
-  }
-
-  if (!isLoaded || driversLoading || agentsLoading) {
-    return <div className="flex items-center justify-center h-full bg-secondary/5"><LoadingSpinner /></div>;
-  }
+  if (loadError) return <div className="flex items-center justify-center h-full bg-destructive/10 text-destructive p-8 font-black uppercase text-xs">Protocol Error: Map Load Failure</div>;
+  if (!isLoaded || driversLoading || agentsLoading) return <div className="flex items-center justify-center h-full bg-secondary/5"><LoadingSpinner /></div>;
 
   return (
       <GoogleMap
@@ -123,40 +137,49 @@ export default function DriverMap() {
                     scale: 1.5,
                     anchor: new window.google.maps.Point(12, 22),
                 }}
-                title="HQ Command"
+                title="HQ Authority Node"
              />
         )}
 
-        {partners.map(partner => (
-            <MarkerF
-              key={`${partner.role}-${partner.id}`}
-              position={{ lat: partner.currentLocation!.latitude, lng: partner.currentLocation!.longitude }}
-              onClick={() => setSelectedPartner(partner)}
-              icon={{
-                url: partner.role === 'driver' ? '/car-icon.svg' : '/bike-icon.svg',
-                scaledSize: new window.google.maps.Size(36, 36),
-                anchor: new window.google.maps.Point(18, 18),
-              }}
-            />
-        ))}
+        {activeFleet.map(partner => {
+            const lat = partner.location?.latitude || partner.currentLocation?.latitude;
+            const lng = partner.location?.longitude || partner.currentLocation?.longitude;
+            if (!lat || !lng) return null;
 
-        {selectedPartner && selectedPartner.currentLocation && (
+            return (
+                <MarkerF
+                  key={`${partner.role}-${partner.id}`}
+                  position={{ lat, lng }}
+                  onClick={() => setSelectedPartner(partner)}
+                  icon={{
+                    url: partner.role === 'driver' ? '/car-icon.svg' : '/bike-icon.svg',
+                    scaledSize: new window.google.maps.Size(36, 36),
+                    anchor: new window.google.maps.Point(18, 18),
+                  }}
+                />
+            );
+        })}
+
+        {selectedPartner && (
           <InfoWindowF
-            position={{ lat: selectedPartner.currentLocation.latitude, lng: selectedPartner.currentLocation.longitude }}
+            position={{ 
+                lat: selectedPartner.location?.latitude || selectedPartner.currentLocation?.latitude || 0, 
+                lng: selectedPartner.location?.longitude || selectedPartner.currentLocation?.longitude || 0 
+            }}
             onCloseClick={() => setSelectedPartner(null)}
           >
-            <div className="p-3 min-w-[200px] bg-background text-foreground">
-              <div className="flex items-center gap-3 mb-2">
-                 <Avatar className="size-10 border-2 border-primary/20">
-                    <AvatarImage src={selectedPartner.photoUrl} />
-                    <AvatarFallback className="font-black text-xs">{selectedPartner.firstName[0]}</AvatarFallback>
+            <div className="p-3 min-w-[220px] bg-background text-foreground animate-in fade-in zoom-in-95 duration-300">
+              <div className="flex items-center gap-3 mb-3">
+                 <Avatar className="size-10 border-2 border-primary/20 rounded-xl shadow-sm">
+                    <AvatarImage src={selectedPartner.photoUrl} className="object-cover" />
+                    <AvatarFallback className="font-black text-xs bg-secondary text-primary">{selectedPartner.firstName[0]}</AvatarFallback>
                  </Avatar>
-                 <div>
-                    <div className="flex items-center gap-1.5 font-black text-sm uppercase tracking-tighter">
+                 <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 font-black text-sm uppercase tracking-tighter truncate">
                         {selectedPartner.firstName} {selectedPartner.lastName}
-                        {selectedPartner.isVerified && <ShieldCheck className="size-3 text-primary fill-primary/10" />}
+                        {selectedPartner.isVerified && <ShieldCheck size={12} className="text-primary fill-primary/10 shrink-0" />}
                     </div>
-                    <Badge variant="secondary" className="text-[8px] h-4 uppercase font-black px-1 mt-0.5">
+                    <Badge variant="secondary" className="text-[8px] h-4 uppercase font-black px-1.5 mt-0.5 border-none">
                         {selectedPartner.role === 'driver' ? 'Mobility Pilot' : 'Fleet Agent'}
                     </Badge>
                  </div>
@@ -164,18 +187,19 @@ export default function DriverMap() {
               
               <div className="space-y-2 pt-2 border-t border-border/50">
                 <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
-                    <span>Vehicle</span>
-                    <span className="text-foreground">{selectedPartner.vehicleDetails?.model || 'Standard'}</span>
+                    <span>Fleet Asset</span>
+                    <span className="text-foreground truncate max-w-[100px]">{selectedPartner.vehicleDetails?.model || 'Standard'}</span>
                 </div>
                 <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
-                    <span>Status</span>
-                    <span className={cn("flex items-center gap-1", selectedPartner.availability === 'available' ? 'text-green-500' : 'text-orange-500')}>
-                        <Activity size={10} /> {selectedPartner.availability}
+                    <span>Grid Status</span>
+                    <span className={cn("flex items-center gap-1 font-black", selectedPartner.availability === 'available' ? 'text-green-500' : 'text-orange-500')}>
+                        <div className="size-1 rounded-full bg-current animate-pulse"></div>
+                        {selectedPartner.availability}
                     </span>
                 </div>
                 <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
-                    <span>Last seen</span>
-                    <span>{selectedPartner.lastSeen ? formatDistanceToNow(selectedPartner.lastSeen.toDate(), { addSuffix: true }) : 'Live'}</span>
+                    <span>Last Sync</span>
+                    <span>{selectedPartner.lastSeen ? formatDistanceToNow(selectedPartner.lastSeen.toDate(), { addSuffix: false }) : 'Live'}</span>
                 </div>
               </div>
             </div>

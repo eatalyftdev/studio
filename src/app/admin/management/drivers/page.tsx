@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Car, Wallet, Edit, Trash, User, UserCheck, UserX, Activity, Plus, Mail, Phone, Lock, Pin, ShieldCheck } from 'lucide-react';
+import { MoreHorizontal, Car, Wallet, Edit, Trash, UserCheck, UserX, Activity, Plus, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -33,6 +33,7 @@ import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import { adminUpdateDocument, deleteUserAction, createDriverAction } from '../../admin-actions';
+import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
 
 type Driver = {
   id: string;
@@ -182,26 +183,39 @@ const WalletCell = ({ userId }: { userId: string }) => {
 const getColumns = (
   openDeleteDialog: (id: string, name: string) => void,
   toggleVerification: (driver: Driver) => void,
-  updateStatus: (driverId: string, status: Driver['accountStatus']) => void
+  updateStatus: (driverId: string, status: Driver['accountStatus']) => void,
+  presenceData: any
 ): ColumnDef<Driver>[] => [
   {
     accessorKey: 'name',
     header: 'Mobility Pilot',
     cell: ({ row }) => {
         const driver = row.original;
+        const isLive = presenceData['driver']?.[driver.id]?.state === 'online';
         const fallbackImage = PlaceHolderImages.find(p => p.id === 'driver-portrait');
+        
         return (
             <div className="flex items-center gap-3">
                  <div className="relative">
                     <Avatar className="h-9 w-9 border border-border/50">
-                        <AvatarImage src={driver.photoUrl || fallbackImage?.imageUrl} alt={driver.firstName} />
-                        <AvatarFallback>{driver.firstName?.[0]}{driver.lastName?.[0]}</AvatarFallback>
+                        <AvatarImage src={driver.photoUrl || fallbackImage?.imageUrl} alt={driver.firstName} className="object-cover" />
+                        <AvatarFallback className="font-black bg-secondary text-primary uppercase text-xs">{driver.firstName?.[0]}</AvatarFallback>
                     </Avatar>
                     {driver.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 h-4 w-4"/>}
                 </div>
-                <div className="flex flex-col">
-                    <span className="font-bold text-sm text-foreground uppercase tracking-tighter">{`${driver.firstName} ${driver.lastName}`}</span>
-                    <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">{driver.vehicleDetails?.model || 'Fleet Asset'}</span>
+                <div className="flex flex-col min-w-0">
+                    <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm text-foreground uppercase tracking-tighter truncate">{`${driver.firstName} ${driver.lastName}`}</span>
+                        {isLive && (
+                            <div className="size-1.5 rounded-full bg-green-500 animate-pulse shrink-0"></div>
+                        )}
+                    </div>
+                    <span className={cn(
+                        "text-[9px] font-black uppercase tracking-widest",
+                        isLive ? "text-green-500" : "text-muted-foreground opacity-40"
+                    )}>
+                        {isLive ? 'Grid Active' : 'Offline'}
+                    </span>
                 </div>
             </div>
         )
@@ -294,6 +308,7 @@ const getColumns = (
 export default function DriversPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
+  const presence = useRtdbPresence();
   const [driverToDelete, setDriverToDelete] = React.useState<{id: string, name: string} | null>(null);
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
 
@@ -333,7 +348,7 @@ export default function DriversPage() {
     setDriverToDelete(null);
   };
   
-  const columns = React.useMemo(() => getColumns((id, name) => setDriverToDelete({id, name}), toggleVerification, handleUpdateStatus), [toggleVerification]);
+  const columns = React.useMemo(() => getColumns((id, name) => setDriverToDelete({id, name}), toggleVerification, handleUpdateStatus, presence), [presence]);
   const filteredDrivers = drivers?.filter(d => d.id !== '_init') || [];
 
   return (
@@ -345,7 +360,7 @@ export default function DriversPage() {
             </div>
             <div className="flex items-center gap-3">
                 <Badge variant="outline" className="h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
-                    <Activity className="size-3 mr-2 animate-pulse" /> Admin SDK Control
+                    <Activity className="size-3 mr-2 animate-pulse" /> Live Grid Sync Active
                 </Badge>
                 <Button onClick={() => setIsCreateOpen(true)} className="h-9 px-4 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2">
                     <Plus size={14} /> Register New Pilot

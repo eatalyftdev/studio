@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Truck, Wallet, Edit, Trash, User, UserCheck, UserX, Activity, Plus, Mail, Phone, Lock, Car, ShieldCheck } from 'lucide-react';
+import { MoreHorizontal, Truck, Wallet, Edit, Trash, UserCheck, UserX, Activity, Plus, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -33,6 +33,7 @@ import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import { adminUpdateDocument, deleteUserAction, createAgentAction } from '../../admin-actions';
+import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
 
 type Agent = {
   id: string;
@@ -181,26 +182,39 @@ const WalletCell = ({ userId }: { userId: string }) => {
 const getColumns = (
   openDeleteDialog: (id: string, name: string) => void,
   toggleVerification: (agent: Agent) => void,
-  updateStatus: (agentId: string, status: Agent['accountStatus']) => void
+  updateStatus: (agentId: string, status: Agent['accountStatus']) => void,
+  presenceData: any
 ): ColumnDef<Agent>[] => [
   {
     accessorKey: 'name',
     header: 'Fleet Agent',
     cell: ({ row }) => {
         const agent = row.original;
+        const isLive = presenceData['agent']?.[agent.id]?.state === 'online';
         const fallbackImage = PlaceHolderImages.find(p => p.id === 'driver-portrait');
+        
         return (
             <div className="flex items-center gap-3">
                  <div className="relative">
                     <Avatar className="h-9 w-9 border border-border/50">
-                        <AvatarImage src={agent.photoUrl || fallbackImage?.imageUrl} alt={agent.firstName} />
-                        <AvatarFallback>{agent.firstName?.[0]}{agent.lastName?.[0]}</AvatarFallback>
+                        <AvatarImage src={agent.photoUrl || fallbackImage?.imageUrl} alt={agent.firstName} className="object-cover" />
+                        <AvatarFallback className="font-black bg-secondary text-primary uppercase text-xs">{agent.firstName?.[0]}</AvatarFallback>
                     </Avatar>
                     {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 h-4 w-4"/>}
                 </div>
-                <div className="flex flex-col">
-                    <span className="font-bold text-sm text-foreground uppercase tracking-tighter">{`${agent.firstName} ${agent.lastName}`}</span>
-                    <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">{agent.isOnline ? 'Active' : 'Offline'}</span>
+                <div className="flex flex-col min-w-0">
+                    <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm text-foreground uppercase tracking-tighter truncate">{`${agent.firstName} ${agent.lastName}`}</span>
+                        {isLive && (
+                            <div className="size-1.5 rounded-full bg-green-500 animate-pulse shrink-0"></div>
+                        )}
+                    </div>
+                    <span className={cn(
+                        "text-[9px] font-black uppercase tracking-widest",
+                        isLive ? "text-green-500" : "text-muted-foreground opacity-40"
+                    )}>
+                        {isLive ? 'Grid Active' : 'Offline'}
+                    </span>
                 </div>
             </div>
         )
@@ -240,7 +254,7 @@ const getColumns = (
   },
   {
     accessorKey: 'availability',
-    header: 'Presence',
+    header: 'Work State',
     cell: ({ row }) => {
         const availability = row.original.availability || 'offline';
         return <Badge variant={availability === 'available' ? 'default' : 'secondary'} className="capitalize h-5 text-[9px] font-black px-2">{availability}</Badge>;
@@ -301,6 +315,7 @@ const getColumns = (
 export default function DeliveryAgentsPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
+  const presence = useRtdbPresence();
   const [agentToDelete, setAgentToDelete] = React.useState<{id: string, name: string} | null>(null);
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
 
@@ -340,7 +355,7 @@ export default function DeliveryAgentsPage() {
     setAgentToDelete(null);
   };
   
-  const columns = React.useMemo(() => getColumns((id, name) => setAgentToDelete({id, name}), toggleVerification, handleUpdateStatus), []);
+  const columns = React.useMemo(() => getColumns((id, name) => setAgentToDelete({id, name}), toggleVerification, handleUpdateStatus, presence), [presence]);
   const filteredAgents = agents?.filter(a => a.id !== '_init') || [];
 
   return (
@@ -352,7 +367,7 @@ export default function DeliveryAgentsPage() {
             </div>
             <div className="flex items-center gap-3">
                 <Badge variant="outline" className="h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
-                    <Activity className="size-3 mr-2 animate-pulse" /> Admin SDK Enabled
+                    <Activity className="size-3 mr-2 animate-pulse" /> Live Grid Synchronization
                 </Badge>
                 <Button onClick={() => setIsCreateOpen(true)} className="h-9 px-4 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2">
                     <Plus size={14} /> Register New Agent
