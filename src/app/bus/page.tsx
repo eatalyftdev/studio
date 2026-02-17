@@ -22,7 +22,8 @@ import {
     Map,
     Clock,
     Users,
-    Activity
+    Activity,
+    ShieldCheck
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
