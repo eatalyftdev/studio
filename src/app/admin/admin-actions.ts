@@ -95,6 +95,284 @@ export async function adminAssignMissionAction(payload: {
 }
 
 /**
+ * RESTORATION NODES: User Creation Protocols
+ */
+
+export async function createUserAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: `${data.firstName} ${data.lastName}`,
+        });
+        const uid = userRecord.uid;
+        await db.collection('users').doc(uid).set({
+            uid,
+            id: uid,
+            firstName: data.firstName,
+            lastName: data.lastName,
+            email: data.email,
+            phoneNumber: data.phoneNumber || '',
+            role: 'user',
+            createdAt: Timestamp.now(),
+        });
+        await db.collection('wallets').doc(uid).set({
+            uid,
+            id: uid,
+            balance: 0,
+            points: 0,
+            role: 'user',
+            createdAt: Timestamp.now(),
+        });
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function createDriverAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: `${data.firstName} ${data.lastName}`,
+        });
+        const uid = userRecord.uid;
+        const batch = db.batch();
+        batch.set(db.collection('users').doc(uid), {
+            uid, id: uid, firstName: data.firstName, lastName: data.lastName, email: data.email, phoneNumber: data.phoneNumber, role: 'driver', createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('drivers').doc(uid), {
+            id: uid, firstName: data.firstName, lastName: data.lastName, email: data.email, phoneNumber: data.phoneNumber,
+            vehicleDetails: data.vehicleDetails, rating: 5.0, totalTrips: 0, isVerified: false, isOnline: false, availability: 'offline', createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('wallets').doc(uid), {
+            uid, id: uid, balance: 0, points: 0, role: 'driver', createdAt: Timestamp.now(),
+        });
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function createAgentAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: `${data.firstName} ${data.lastName}`,
+        });
+        const uid = userRecord.uid;
+        const batch = db.batch();
+        batch.set(db.collection('users').doc(uid), {
+            uid, id: uid, firstName: data.firstName, lastName: data.lastName, email: data.email, phoneNumber: data.phoneNumber, role: 'agent', createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('agents').doc(uid), {
+            id: uid, firstName: data.firstName, lastName: data.lastName, email: data.email, phoneNumber: data.phoneNumber,
+            vehicleDetails: data.vehicleDetails, rating: 5.0, totalTrips: 0, isVerified: false, isOnline: false, availability: 'offline', createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('wallets').doc(uid), {
+            uid, id: uid, balance: 0, points: 0, role: 'agent', createdAt: Timestamp.now(),
+        });
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function createInfluencerAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: data.name,
+        });
+        const uid = userRecord.uid;
+        const batch = db.batch();
+        batch.set(db.collection('users').doc(uid), {
+            uid, id: uid, firstName: data.name.split(' ')[0], lastName: data.name.split(' ').slice(1).join(' '), email: data.email, phoneNumber: data.phoneNumber, role: 'influencer', createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('influencers').doc(uid), {
+            id: uid, name: data.name, email: data.email, phoneNumber: data.phoneNumber, revenue: 0, balance: 0, promoCodesUsed: 0, createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('wallets').doc(uid), {
+            uid, id: uid, balance: 0, points: 0, role: 'influencer', createdAt: Timestamp.now(),
+        });
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function createHandymanAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: `${data.firstName} ${data.lastName}`,
+        });
+        const uid = userRecord.uid;
+        const batch = db.batch();
+        batch.set(db.collection('users').doc(uid), {
+            uid, id: uid, firstName: data.firstName, lastName: data.lastName, email: data.email, phoneNumber: data.phoneNumber, role: 'handyman', createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('handymen').doc(uid), {
+            id: uid, firstName: data.firstName, lastName: data.lastName, email: data.email, phoneNumber: data.phoneNumber,
+            specialty: data.specialty, ratePerHour: data.ratePerHour, rating: 5.0, jobsCompleted: 0, isVerified: false, isOnline: false, createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('wallets').doc(uid), {
+            uid, id: uid, balance: 0, points: 0, role: 'handyman', createdAt: Timestamp.now(),
+        });
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function createNannyAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: `${data.firstName} ${data.lastName}`,
+        });
+        const uid = userRecord.uid;
+        const batch = db.batch();
+        batch.set(db.collection('users').doc(uid), {
+            uid, id: uid, firstName: data.firstName, lastName: data.lastName, email: data.email, phoneNumber: data.phoneNumber, role: 'nanny', createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('nannies').doc(uid), {
+            id: uid, firstName: data.firstName, lastName: data.lastName, email: data.email, phoneNumber: data.phoneNumber,
+            serviceType: data.serviceType, ratePerHour: data.ratePerHour, rating: 5.0, jobsCompleted: 0, isVerified: false, isOnline: false, createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('wallets').doc(uid), {
+            uid, id: uid, balance: 0, points: 0, role: 'nanny', createdAt: Timestamp.now(),
+        });
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function createAgencyAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: data.managerName,
+        });
+        const uid = userRecord.uid;
+        const batch = db.batch();
+        batch.set(db.collection('users').doc(uid), {
+            uid, id: uid, firstName: data.managerName.split(' ')[0], lastName: data.managerName.split(' ').slice(1).join(' '), email: data.email, phoneNumber: data.phoneNumber, role: 'agency_manager', managedAgencyId: uid, createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('agencies').doc(uid), {
+            id: uid, name: data.agencyName, managerId: uid, email: data.email, phoneNumber: data.phoneNumber, headOffice: data.headOffice, country: data.country || 'Cameroon', operatingCities: data.cities || [], fleet: data.fleet, status: 'active', isVerified: true, createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('wallets').doc(uid), {
+            uid, id: uid, balance: 0, points: 0, role: 'agency', createdAt: Timestamp.now(),
+        });
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function deleteUserAction(uid: string) {
+    const auth = getAuth();
+    const db = getDb();
+    try {
+        await auth.deleteUser(uid);
+        // Clean up documents
+        const collections = ['users', 'drivers', 'agents', 'vendors', 'influencers', 'handymen', 'nannies', 'agencies', 'wallets'];
+        const batch = db.batch();
+        for (const coll of collections) {
+            batch.delete(db.collection(coll).doc(uid));
+        }
+        await batch.commit();
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function adminDeleteDocument(collection: string, id: string) {
+    const db = getDb();
+    try {
+        await db.collection(collection).doc(id).delete();
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function adminApproveAsset(id: string) {
+    const db = getDb();
+    try {
+        await db.collection('system_assets').doc(id).update({ status: 'approved', updatedAt: Timestamp.now() });
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function adminRejectAsset(id: string, reason: string) {
+    const db = getDb();
+    try {
+        await db.collection('system_assets').doc(id).update({ status: 'rejected', rejectionReason: reason, updatedAt: Timestamp.now() });
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function getAdminDashboardStats() {
+    const db = getDb();
+    try {
+        const usersSnap = await db.collection('users').get();
+        const ridesSnap = await db.collection('rides').where('status', '==', 'completed').get();
+        const ordersSnap = await db.collection('food_orders').where('status', '==', 'delivered').get();
+        const vendorsSnap = await db.collection('vendors').get();
+
+        let totalRevenue = 0;
+        ridesSnap.forEach(doc => { totalRevenue += (doc.data().fare || 0); });
+        ordersSnap.forEach(doc => { totalRevenue += (doc.data().totalAmount || 0); });
+
+        return {
+            success: true,
+            stats: {
+                totalRevenue,
+                totalUsers: usersSnap.size,
+                totalMissions: ridesSnap.size + ordersSnap.size,
+                totalVendors: vendorsSnap.size
+            }
+        };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+/**
  * Updates a user's Firebase Authentication profile.
  */
 export async function adminUpdateUserAuth(uid: string, data: { photoURL?: string, displayName?: string, email?: string }) {
