@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
@@ -7,6 +6,7 @@ import { calculateRideFare } from '@/lib/fare';
 /**
  * @fileOverview REST API: Ride Finalization & Financial Settlement.
  * Privileged settlement node powered by Admin SDK.
+ * Now handles automatic customer wallet deduction at completion if needed.
  */
 
 export const runtime = "nodejs";
@@ -40,43 +40,52 @@ export async function POST(request: NextRequest) {
             durationMinutes: durationMinutes || 0 
         });
         
-        const commission = Math.round(fare * 0.2); // 20% Platform Fee
-        const pilotEarnings = fare - commission;
+        // 2. ATOMIC CUSTOMER SETTLEMENT (If not paid)
+        if (ride.paymentStatus !== 'paid' && ride.paymentMethod === 'wallet') {
+            const customerWalletRef = db.collection('wallets').doc(ride.userId);
+            const customerWalletSnap = await tx.get(customerWalletRef);
+            const balance = customerWalletSnap.data()?.balance || 0;
 
-        // 2. Financial Settlement
-        const userWalletRef = db.collection('wallets').doc(ride.userId);
-        const pilotWalletRef = db.collection('wallets').doc(driverId);
-        const pilotRef = db.collection('drivers').doc(driverId);
+            if (balance < fare) {
+                return { 
+                    success: false, 
+                    error: 'PAYMENT_REQUIRED', 
+                    message: 'Insufficient user wallet balance.', 
+                    outstanding: fare 
+                };
+            }
 
-        // Deduct from User (If Wallet)
-        if (ride.paymentMethod === 'wallet') {
-            const userWalletSnap = await tx.get(userWalletRef);
-            const balance = userWalletSnap.data()?.balance || 0;
-            if (balance < fare) throw new Error("Insufficient user liquidity for settlement.");
-            
-            tx.update(userWalletRef, { 
+            // Deduct from customer
+            tx.update(customerWalletRef, { 
                 balance: FieldValue.increment(-fare), 
-                updatedAt: Timestamp.now() 
+                updatedAt: FieldValue.serverTimestamp() 
             });
             tx.update(db.collection('users').doc(ride.userId), { 
                 'wallet.balance': FieldValue.increment(-fare) 
             });
+            tx.update(rideRef, { paymentStatus: 'paid' });
         }
 
-        // Credit to Pilot
+        const commission = Math.round(fare * 0.2); // 20% Platform Fee
+        const pilotEarnings = fare - commission;
+
+        // 3. Credit to Pilot
+        const pilotWalletRef = db.collection('wallets').doc(driverId);
+        const pilotRef = db.collection('drivers').doc(driverId);
+
         tx.set(pilotWalletRef, { 
             balance: FieldValue.increment(pilotEarnings), 
-            updatedAt: Timestamp.now() 
+            updatedAt: FieldValue.serverTimestamp() 
         }, { merge: true });
         
         tx.update(pilotRef, {
             availability: 'available',
             currentJobId: null,
             totalTrips: FieldValue.increment(1),
-            updatedAt: Timestamp.now()
+            updatedAt: FieldValue.serverTimestamp()
         });
 
-        // 3. Record Ledger Entries
+        // 4. Record Ledger Entries
         const txRef = db.collection('transactions').doc();
         tx.set(txRef, {
             id: txRef.id,
@@ -86,22 +95,26 @@ export async function POST(request: NextRequest) {
             status: 'completed',
             serviceType: 'Mobility',
             details: `Ride Settlement: ${ride.id.substring(0,6)}`,
-            transactionDate: Timestamp.now()
+            transactionDate: FieldValue.serverTimestamp()
         });
 
-        // 4. Finalize Manifest
+        // 5. Finalize Manifest
         tx.update(rideRef, {
             status: 'completed',
             fare,
             commission,
             pilotEarnings,
-            completedAt: Timestamp.now(),
-            updatedAt: Timestamp.now(),
+            completedAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
             paymentStatus: 'paid'
         });
 
         return { success: true, fare };
     });
+
+    if (result.error === 'PAYMENT_REQUIRED') {
+        return NextResponse.json(result, { status: 402 });
+    }
 
     return NextResponse.json(result);
 

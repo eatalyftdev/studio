@@ -109,410 +109,6 @@ export async function adminUpdateUserAuth(uid: string, data: { photoURL?: string
 }
 
 /**
- * Approves a system asset manifest.
- */
-export async function adminApproveAsset(assetId: string) {
-    const db = getDb();
-    try {
-        await db.collection('system_assets').doc(assetId).update({
-            status: 'approved',
-            reviewedAt: Timestamp.now(),
-            reviewedBy: 'system_admin'
-        });
-        return { success: true };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * Rejects a system asset manifest.
- */
-export async function adminRejectAsset(assetId: string, reason: string) {
-    const db = getDb();
-    try {
-        await db.collection('system_assets').doc(assetId).update({
-            status: 'rejected',
-            rejectionReason: reason,
-            reviewedAt: Timestamp.now(),
-            reviewedBy: 'system_admin'
-        });
-        return { success: true };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * Creates a standard user account atomically.
- */
-export async function createUserAction(data: any) {
-    const auth = getAuth();
-    const db = getDb();
-
-    try {
-        const userRecord = await auth.createUser({
-            email: data.email,
-            password: data.password,
-            displayName: `${data.firstName} ${data.lastName}`,
-        });
-
-        const uid = userRecord.uid;
-        const batch = db.batch();
-
-        batch.set(db.collection('users').doc(uid), {
-            id: uid,
-            uid: uid,
-            firstName: data.firstName,
-            lastName: data.lastName,
-            email: data.email,
-            phoneNumber: data.phoneNumber || '',
-            role: data.role || 'user',
-            active: true,
-            createdAt: Timestamp.now(),
-        });
-
-        batch.set(db.collection('wallets').doc(uid), {
-            id: uid,
-            uid: uid,
-            role: data.role || "user",
-            balance: 0,
-            points: 0,
-            currency: "₣",
-            status: "active",
-            createdAt: Timestamp.now(),
-            updatedAt: Timestamp.now(),
-        });
-
-        await batch.commit();
-        return { success: true, uid };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * Creates a Mobility Pilot account atomically.
- */
-export async function createDriverAction(data: any) {
-    const auth = getAuth();
-    const db = getDb();
-
-    try {
-        const userRecord = await auth.createUser({
-            email: data.email,
-            password: data.password,
-            displayName: `${data.firstName} ${data.lastName}`,
-        });
-
-        const uid = userRecord.uid;
-        const batch = db.batch();
-
-        batch.set(db.collection('users').doc(uid), {
-            id: uid,
-            uid: uid,
-            firstName: data.firstName,
-            lastName: data.lastName,
-            email: data.email,
-            phoneNumber: data.phoneNumber,
-            role: 'driver',
-            active: true,
-            createdAt: Timestamp.now(),
-        });
-
-        batch.set(db.collection('drivers').doc(uid), {
-            id: uid,
-            firstName: data.firstName,
-            lastName: data.lastName,
-            email: data.email,
-            phoneNumber: data.phoneNumber,
-            vehicleDetails: data.vehicleDetails,
-            isOnline: false,
-            isVerified: true,
-            availability: 'offline',
-            accountStatus: 'active',
-            rating: 5.0,
-            totalTrips: 0,
-            createdAt: Timestamp.now(),
-        });
-
-        batch.set(db.collection('wallets').doc(uid), {
-            id: uid,
-            uid: uid,
-            role: "driver",
-            balance: 0,
-            points: 0,
-            currency: "₣",
-            status: "active",
-            createdAt: Timestamp.now(),
-            updatedAt: Timestamp.now(),
-        });
-
-        await batch.commit();
-        return { success: true, uid };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * Creates a Logistics Agent account atomically.
- */
-export async function createAgentAction(data: any) {
-    const auth = getAuth();
-    const db = getDb();
-
-    try {
-        const userRecord = await auth.createUser({
-            email: data.email,
-            password: data.password,
-            displayName: `${data.firstName} ${data.lastName}`,
-        });
-
-        const uid = userRecord.uid;
-        const batch = db.batch();
-
-        batch.set(db.collection('users').doc(uid), {
-            id: uid,
-            uid: uid,
-            firstName: data.firstName,
-            lastName: data.lastName,
-            email: data.email,
-            phoneNumber: data.phoneNumber,
-            role: 'agent',
-            active: true,
-            createdAt: Timestamp.now(),
-        });
-
-        batch.set(db.collection('agents').doc(uid), {
-            id: uid,
-            firstName: data.firstName,
-            lastName: data.lastName,
-            email: data.email,
-            phoneNumber: data.phoneNumber,
-            vehicleDetails: data.vehicleDetails,
-            isOnline: false,
-            isVerified: true,
-            availability: 'offline',
-            accountStatus: 'active',
-            rating: 5.0,
-            totalTrips: 0,
-            createdAt: Timestamp.now(),
-        });
-
-        batch.set(db.collection('wallets').doc(uid), {
-            id: uid,
-            uid: uid,
-            role: "agent",
-            balance: 0,
-            points: 0,
-            currency: "₣",
-            status: "active",
-            createdAt: Timestamp.now(),
-            updatedAt: Timestamp.now(),
-        });
-
-        await batch.commit();
-        return { success: true, uid };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * Creates an Influencer account atomically.
- */
-export async function createInfluencerAction(data: any) {
-    const auth = getAuth();
-    const db = getDb();
-
-    try {
-        const userRecord = await auth.createUser({
-            email: data.email,
-            password: data.password,
-            displayName: data.name,
-        });
-
-        const uid = userRecord.uid;
-        const batch = db.batch();
-
-        batch.set(db.collection('users').doc(uid), {
-            id: uid,
-            uid: uid,
-            firstName: data.name.split(' ')[0],
-            lastName: data.name.split(' ').slice(1).join(' ') || '',
-            email: data.email,
-            phoneNumber: data.phoneNumber || '',
-            role: 'influencer',
-            active: true,
-            createdAt: Timestamp.now(),
-        });
-
-        batch.set(db.collection('influencers').doc(uid), {
-            id: uid,
-            name: data.name,
-            phoneNumber: data.phoneNumber || '',
-            revenue: 0,
-            promoCodesUsed: 0,
-            balance: 0,
-            createdAt: Timestamp.now(),
-        });
-
-        batch.set(db.collection('wallets').doc(uid), {
-            id: uid,
-            uid: uid,
-            role: "influencer",
-            balance: 0,
-            points: 0,
-            currency: "₣",
-            status: "active",
-            createdAt: Timestamp.now(),
-            updatedAt: Timestamp.now(),
-        });
-
-        await batch.commit();
-        return { success: true, uid };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * Creates a Handyman account atomically.
- */
-export async function createHandymanAction(data: any) {
-    const auth = getAuth();
-    const db = getDb();
-
-    try {
-        const userRecord = await auth.createUser({
-            email: data.email,
-            password: data.password,
-            displayName: `${data.firstName} ${data.lastName}`,
-        });
-
-        const uid = userRecord.uid;
-        const batch = db.batch();
-
-        batch.set(db.collection('users').doc(uid), {
-            id: uid,
-            uid: uid,
-            firstName: data.firstName,
-            lastName: data.lastName,
-            email: data.email,
-            phoneNumber: data.phoneNumber,
-            role: 'handyman',
-            active: true,
-            createdAt: Timestamp.now(),
-        });
-
-        batch.set(db.collection('handymen').doc(uid), {
-            id: uid,
-            firstName: data.firstName,
-            lastName: data.lastName,
-            email: data.email,
-            phoneNumber: data.phoneNumber,
-            specialty: data.specialty,
-            ratePerHour: Number(data.ratePerHour),
-            location: {
-                latitude: Number(data.latitude),
-                longitude: Number(data.longitude)
-            },
-            address: data.address,
-            isVerified: false,
-            isTopRated: false,
-            jobsCompleted: 0,
-            rating: 5.0,
-            createdAt: Timestamp.now(),
-        });
-
-        batch.set(db.collection('wallets').doc(uid), {
-            id: uid,
-            uid: uid,
-            role: "handyman",
-            balance: 0,
-            points: 0,
-            currency: "₣",
-            status: "active",
-            createdAt: Timestamp.now(),
-            updatedAt: Timestamp.now(),
-        });
-
-        await batch.commit();
-        return { success: true, uid };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * Creates a Nanny account atomically.
- */
-export async function createNannyAction(data: any) {
-    const auth = getAuth();
-    const db = getDb();
-
-    try {
-        const userRecord = await auth.createUser({
-            email: data.email,
-            password: data.password,
-            displayName: `${data.firstName} ${data.lastName}`,
-        });
-
-        const uid = userRecord.uid;
-        const batch = db.batch();
-
-        batch.set(db.collection('users').doc(uid), {
-            id: uid,
-            uid: uid,
-            firstName: data.firstName,
-            lastName: data.lastName,
-            email: data.email,
-            phoneNumber: data.phoneNumber,
-            role: 'nanny',
-            active: true,
-            createdAt: Timestamp.now(),
-        });
-
-        batch.set(db.collection('nannies').doc(uid), {
-            id: uid,
-            firstName: data.firstName,
-            lastName: data.lastName,
-            email: data.email,
-            phoneNumber: data.phoneNumber,
-            serviceType: data.serviceType, // nanny, cleaning, both
-            ratePerHour: Number(data.ratePerHour),
-            location: {
-                latitude: Number(data.latitude),
-                longitude: Number(data.longitude)
-            },
-            address: data.address,
-            isVerified: false,
-            jobsCompleted: 0,
-            rating: 5.0,
-            createdAt: Timestamp.now(),
-        });
-
-        batch.set(db.collection('wallets').doc(uid), {
-            id: uid,
-            uid: uid,
-            role: "nanny",
-            balance: 0,
-            points: 0,
-            currency: "₣",
-            status: "active",
-            createdAt: Timestamp.now(),
-            updatedAt: Timestamp.now(),
-        });
-
-        await batch.commit();
-        return { success: true, uid };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-/**
  * Generic high-authority document update.
  */
 export async function adminUpdateDocument(collection: string, id: string, data: any) {
@@ -526,19 +122,6 @@ export async function adminUpdateDocument(collection: string, id: string, data: 
         return { success: true };
     } catch (error: any) {
         console.error(`Admin: Update failure on ${collection}/${id}:`, error.message);
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * Generic high-authority document deletion.
- */
-export async function adminDeleteDocument(collection: string, id: string) {
-    const db = getDb();
-    try {
-        await db.collection(collection).doc(id).delete();
-        return { success: true };
-    } catch (error: any) {
         return { success: false, error: error.message };
     }
 }
@@ -592,137 +175,18 @@ export async function adminAdjustWalletAction(userId: string, data: { balance: n
 }
 
 /**
- * Retrieves global platform metrics using the Admin SDK.
- */
-export async function getAdminDashboardStats() {
-    const db = getDb();
-    try {
-        const usersSnap = await db.collection('users').get();
-        const ridesSnap = await db.collection('rides').where('status', '==', 'completed').get();
-        const ordersSnap = await db.collection('food_orders').where('status', '==', 'delivered').get();
-        const vendorsSnap = await db.collection('vendors').get();
-
-        let totalRevenue = 0;
-        ridesSnap.forEach(doc => totalRevenue += (doc.data().fare || 0));
-        ordersSnap.forEach(doc => totalRevenue += (doc.data().totalAmount || 0));
-
-        return {
-            success: true,
-            stats: {
-                totalRevenue,
-                totalUsers: usersSnap.size - 1, // Exclude _init
-                totalMissions: ridesSnap.size + ordersSnap.size,
-                totalVendors: vendorsSnap.size - 1,
-            }
-        };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * Initializes a new Agency node and creates the Manager's account atomically.
- */
-export async function createAgencyAction(data: any) {
-    const auth = getAuth();
-    const db = getDb();
-
-    try {
-        const userRecord = await auth.createUser({
-            email: data.email,
-            password: data.password,
-            displayName: data.managerName,
-        });
-
-        const uid = userRecord.uid;
-        const batch = db.batch();
-        const [firstName, ...lastNameParts] = data.managerName.split(' ');
-        const lastName = lastNameParts.join(' ');
-
-        batch.set(db.collection('users').doc(uid), {
-            id: uid,
-            uid: uid,
-            firstName,
-            lastName,
-            email: data.email,
-            phoneNumber: data.phoneNumber,
-            role: 'agency_manager',
-            active: true,
-            managedAgencyId: uid,
-            createdAt: Timestamp.now(),
-        });
-
-        batch.set(db.collection('agencies').doc(uid), {
-            id: uid,
-            name: data.agencyName,
-            managerId: uid,
-            email: data.email,
-            phoneNumber: data.phoneNumber,
-            headOffice: data.headOffice,
-            country: data.country,
-            operatingCities: data.cities,
-            fleet: data.fleet,
-            logoUrl: data.logoUrl || null,
-            status: 'active',
-            isVerified: true,
-            createdAt: Timestamp.now(),
-        });
-
-        batch.set(db.collection('wallets').doc(uid), {
-            id: uid,
-            uid: uid,
-            role: "agency",
-            balance: 0,
-            points: 0,
-            currency: "₣",
-            status: "active",
-            createdAt: Timestamp.now(),
-            updatedAt: Timestamp.now(),
-        });
-
-        await batch.commit();
-        return { success: true };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * Terminal deletion of a user account and all associated data clusters.
- */
-export async function deleteUserAction(userId: string) {
-    const auth = getAuth();
-    const db = getDb();
-
-    try {
-        const batch = db.batch();
-        batch.delete(db.collection('users').doc(userId));
-        batch.delete(db.collection('wallets').doc(userId));
-        batch.delete(db.collection('drivers').doc(userId));
-        batch.delete(db.collection('agents').doc(userId));
-        batch.delete(db.collection('vendors').doc(userId));
-        batch.delete(db.collection('agencies').doc(userId));
-        batch.delete(db.collection('handymen').doc(userId));
-        batch.delete(db.collection('nannies').doc(userId));
-        batch.delete(db.collection('influencers').doc(userId));
-
-        await batch.commit();
-        await auth.deleteUser(userId);
-
-        return { success: true };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-/**
  * Terminal reversal protocol.
  */
 export async function refundMissionAction(missionId: string, type: 'Ride' | 'Parcel' | 'Food' | 'Handyman' | 'Nanny', reason: string) {
     return cancelMissionAndRefund({ missionId, missionType: type as any, reason });
 }
 
+/**
+ * High-Authority Status Update with Wallet-Deduction Logic.
+ * If set to 'delivered' or 'completed', attempts wallet deduction if not paid.
+ */
 export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food' | 'handyman' | 'nanny', id: string, status: string) {
+    const db = getDb();
     const collMap = {
         ride: 'rides',
         parcel: 'parcels',
@@ -730,7 +194,55 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
         handyman: 'handyman_jobs',
         nanny: 'nanny_jobs'
     };
-    return adminUpdateDocument(collMap[type], id, { status });
+    
+    const collectionName = collMap[type];
+    const missionRef = db.collection(collectionName).doc(id);
+
+    try {
+        if (status === 'completed' || status === 'delivered') {
+            return await db.runTransaction(async (tx) => {
+                const snap = await tx.get(missionRef);
+                if (!snap.exists) throw new Error("Manifest node invalid.");
+                const data = snap.data()!;
+
+                const amount = Number(data.fare || data.price || data.totalAmount || 0);
+
+                // Try wallet deduction for customer if needed
+                if (data.paymentStatus !== 'paid' && data.paymentMethod === 'wallet') {
+                    const walletRef = db.collection('wallets').doc(data.userId);
+                    const walletSnap = await tx.get(walletRef);
+                    const balance = walletSnap.data()?.balance || 0;
+
+                    if (balance < amount) {
+                        return { success: false, error: 'PAYMENT_REQUIRED', message: "Customer wallet node has insufficient funds." };
+                    }
+
+                    tx.update(walletRef, { balance: FieldValue.increment(-amount), updatedAt: Timestamp.now() });
+                    tx.update(db.collection('users').doc(data.userId), { 'wallet.balance': FieldValue.increment(-amount) });
+                    tx.update(missionRef, { paymentStatus: 'paid' });
+                }
+
+                // Partner Yield (80%)
+                const partnerId = data.agentId || data.driverId || data.handymanId || data.nannyId;
+                if (partnerId) {
+                    const yieldAmt = Math.floor(amount * 0.8);
+                    const pWalletRef = db.collection('wallets').doc(partnerId);
+                    const pProfileRef = db.collection(type === 'ride' ? 'drivers' : (type === 'parcel' || type === 'food' ? 'agents' : (type === 'handyman' ? 'handymen' : 'nannies'))).doc(partnerId);
+
+                    tx.set(pWalletRef, { balance: FieldValue.increment(yieldAmt), updatedAt: Timestamp.now() }, { merge: true });
+                    tx.update(pProfileRef, { availability: 'available', currentJobId: null, updatedAt: Timestamp.now() });
+                }
+
+                tx.update(missionRef, { status, updatedAt: Timestamp.now(), lastModifiedBy: 'admin_node' });
+                return { success: true };
+            });
+        }
+
+        await missionRef.update({ status, updatedAt: Timestamp.now(), lastModifiedBy: 'admin_node' });
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
 }
 
 export async function collectCashPaymentAction(type: 'ride' | 'parcel', id: string, collectedBy: string) {

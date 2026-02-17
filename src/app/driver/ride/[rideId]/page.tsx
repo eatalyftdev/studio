@@ -3,6 +3,7 @@
 /**
  * @fileOverview Redefined Lyft Pilot Active Mission Terminal.
  * Optimized mission commencement geometry with fluid scroll logic.
+ * Now handles payment requirements for wallet settlements at completion.
  */
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -30,7 +31,9 @@ import {
     Plus,
     Minus,
     LocateFixed,
-    ShieldAlert
+    ShieldAlert,
+    Wallet,
+    QrCode
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -40,6 +43,8 @@ import { useDriverActions } from '@/hooks/useDriverActions';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
+import { format } from 'date-fns';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 type Ride = {
     id: string;
@@ -53,6 +58,8 @@ type Ride = {
     chatId: string;
     fare: number;
     createdAt: any;
+    paymentMethod: string;
+    paymentStatus: string;
 };
 
 type Customer = {
@@ -131,7 +138,7 @@ function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: {
                     directions={directions} 
                     options={{ 
                         suppressMarkers: true, 
-                        polylineOptions: { strokeColor: '#f20d0d', strokeWeight: 6, strokeOpacity: 0.8 } 
+                        polylineOptions: { strokeColor: '#f20d0d', strokeWeight: 5, strokeOpacity: 0.8 } 
                     }} 
                 />
             )}
@@ -163,11 +170,12 @@ export default function DriverRidePage() {
     const [isDark, setIsDark] = useState(false);
     const [driverData, setDriverData] = useState<any>(null);
     const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
+    const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
 
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
 
-    const { isLoaded, loadError } = useLoadScript({
+    const { isLoaded } = useLoadScript({
         googleMapsApiKey: isKeyValid ? apiKey : '',
         libraries,
     });
@@ -209,12 +217,32 @@ export default function DriverRidePage() {
         return () => unsubscribe();
     }, [firestore, rideId, router]);
 
+    const handleFinishMission = async () => {
+        if (!ride) return;
+        
+        // Mock actual metrics for completion
+        const distanceMeters = routeInfo.distance ? parseFloat(routeInfo.distance) * 1000 : 5000;
+        const durationMinutes = routeInfo.duration ? parseInt(routeInfo.duration) : 15;
+
+        const result = await finishRide(ride.id, distanceMeters, durationMinutes);
+        
+        if (typeof result === 'object' && result.error === 'PAYMENT_REQUIRED') {
+            setIsPaymentDialogOpen(true);
+            return;
+        }
+
+        if (result === true) {
+            router.replace(`/driver/ride/${ride.id}/complete`);
+        }
+    };
+
     if (isLoading || !isLoaded) return <LoadingSpinner />;
     if (!ride) return null;
 
     const isArriving = ride.status === 'matched' || ride.status === 'driver_arriving';
     const hasArrived = ride.status === 'driver_arriving';
     const isInProgress = ride.status === 'in_progress';
+    const settlementUrl = typeof window !== 'undefined' ? `${window.location.origin}/settle/ride/${ride.id}` : '';
 
     return (
         <div className="flex h-screen flex-col bg-background text-foreground font-display transition-colors duration-700 overflow-hidden">
@@ -320,7 +348,7 @@ export default function DriverRidePage() {
                         <Button 
                             onClick={() => {
                                 if (hasArrived) beginRide(ride.id);
-                                else if (isInProgress) finishRide(ride.id, 5200, 18);
+                                else if (isInProgress) handleFinishMission();
                                 else markArrived(ride.id);
                             }} 
                             disabled={isActionLoading}
@@ -332,6 +360,48 @@ export default function DriverRidePage() {
                     </div>
                 </section>
             </main>
+
+            <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
+                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                    <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                        <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-4">
+                            <Wallet size={28} />
+                        </div>
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter">Settlement Required</DialogTitle>
+                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                            User wallet node has insufficient liquidity.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="p-8 space-y-8">
+                        <div className="bg-secondary/20 p-6 rounded-[1.5rem] border border-border/50 text-center">
+                            <span className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-60">Final Manifest Fare</span>
+                            <h3 className="text-4xl font-black tracking-tighter text-foreground mt-2">₣ {ride.fare.toLocaleString()}</h3>
+                        </div>
+
+                        <div className="flex flex-col gap-4">
+                            <div className="flex items-center justify-center p-4 bg-white rounded-2xl shadow-inner border border-slate-100">
+                                <img 
+                                    src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(settlementUrl)}&color=ec1313&bgcolor=ffffff`}
+                                    alt="Payment QR"
+                                    className="size-40 object-contain"
+                                />
+                            </div>
+                            <p className="text-[10px] text-center font-bold text-muted-foreground uppercase tracking-widest leading-relaxed">
+                                Client must scan this code to fulfill the mission fare via EataPay or Mobile Money.
+                            </p>
+                        </div>
+
+                        <div className="flex gap-3">
+                            <Button variant="outline" className="flex-1 h-14 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2" onClick={() => navigator.clipboard.writeText(settlementUrl).then(() => toast({ title: "Link Secured" }))}>
+                                <Share size={16} /> Copy Link
+                            </Button>
+                            <Button className="flex-1 h-14 rounded-xl bg-primary hover:bg-red-600 font-black text-[10px] uppercase tracking-widest" onClick={() => setIsPaymentDialogOpen(false)}>
+                                Done
+                            </Button>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

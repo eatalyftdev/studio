@@ -33,7 +33,10 @@ import {
     Plus,
     Minus,
     LocateFixed,
-    Utensils
+    Utensils,
+    Wallet,
+    QrCode,
+    CreditCard
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -44,6 +47,7 @@ import { Badge } from '@/components/ui/badge';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { format } from 'date-fns';
 import { useAgentActions } from '@/hooks/use-agent-actions';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 type Delivery = {
     id: string;
@@ -59,6 +63,8 @@ type Delivery = {
     pickupCoords?: { lat: number, lng: number };
     dropoffCoords?: { lat: number, lng: number };
     items?: { name: string; quantity: number; price: number }[];
+    paymentStatus?: string;
+    paymentMethod?: string;
 };
 
 type DeliveryUser = {
@@ -181,6 +187,7 @@ function DeliveryTerminalContent() {
     const [isLoading, setIsLoading] = useState(true);
     const [isDark, setIsDark] = useState(false);
     const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
+    const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
 
     const { isLoaded } = useLoadScript({
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
@@ -225,7 +232,6 @@ function DeliveryTerminalContent() {
                 }
                 setIsLoading(false);
             } else {
-                // FALLBACK: Probing alternate cluster if type is ambiguous
                 const otherCol = initialCollection === 'parcels' ? 'food_orders' : 'parcels';
                 const otherRef = doc(firestore, otherCol, deliveryId);
                 const otherSnap = await getDoc(otherRef);
@@ -244,8 +250,16 @@ function DeliveryTerminalContent() {
 
     const handleUpdate = async (newStatus: string) => {
         if (!delivery) return;
-        const success = await updateMissionStatus(delivery.id, delivery.orderType, newStatus);
-        if (success && newStatus === 'delivered') {
+        
+        const result = await updateMissionStatus(delivery.id, delivery.orderType, newStatus);
+        
+        // Handle Settlement Failure (Insufficient Funds)
+        if (typeof result === 'object' && result.error === 'PAYMENT_REQUIRED') {
+            setIsPaymentDialogOpen(true);
+            return;
+        }
+
+        if (result === true && newStatus === 'delivered') {
             router.replace('/agent/dashboard');
         }
     };
@@ -254,6 +268,7 @@ function DeliveryTerminalContent() {
     if (!delivery) return null;
 
     const isAtPickup = delivery.status === 'assigned' || delivery.status === 'ready' || delivery.status === 'pickup' || delivery.status === 'pending';
+    const settlementUrl = typeof window !== 'undefined' ? `${window.location.origin}/settle/${delivery.orderType}/${delivery.id}` : '';
 
     return (
         <div className="flex h-screen flex-col bg-background text-foreground font-display transition-colors duration-700 overflow-hidden">
@@ -343,18 +358,6 @@ function DeliveryTerminalContent() {
                                     </div>
                                 </div>
 
-                                {delivery.orderType === 'food' && delivery.items && (
-                                    <div className="pt-6 border-t border-border/10 space-y-3">
-                                        <span className="text-[8px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60">Asset List</span>
-                                        {delivery.items.map((item, idx) => (
-                                            <div key={idx} className="flex justify-between items-center">
-                                                <p className="text-xs font-bold uppercase truncate">{item.quantity}x {item.name}</p>
-                                                <CheckCircle2 size={12} className="text-emerald-500" />
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-
                                 <div className="pt-6 border-t border-border/10 flex items-center justify-between">
                                     <div className="flex flex-col">
                                         <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Est. Settlement</span>
@@ -414,6 +417,48 @@ function DeliveryTerminalContent() {
                     </div>
                 </section>
             </main>
+
+            <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
+                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                    <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                        <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-4">
+                            <Wallet size={28} />
+                        </div>
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter">Settlement Required</DialogTitle>
+                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                            User wallet node has insufficient liquidity for this mission.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="p-8 space-y-8">
+                        <div className="bg-secondary/20 p-6 rounded-[1.5rem] border border-border/50 text-center">
+                            <span className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-60">Outstanding Balance</span>
+                            <h3 className="text-4xl font-black tracking-tighter text-foreground mt-2">₣ {(delivery.price || delivery.totalAmount || 0).toLocaleString()}</h3>
+                        </div>
+
+                        <div className="flex flex-col gap-4">
+                            <div className="flex items-center justify-center p-4 bg-white rounded-2xl shadow-inner border border-slate-100">
+                                <img 
+                                    src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(settlementUrl)}&color=ec1313&bgcolor=ffffff`}
+                                    alt="Payment QR"
+                                    className="size-40 object-contain"
+                                />
+                            </div>
+                            <p className="text-[10px] text-center font-bold text-muted-foreground uppercase tracking-widest leading-relaxed">
+                                Client must scan this code or use the link shared via SMS/WhatsApp to settle via Mobile Money.
+                            </p>
+                        </div>
+
+                        <div className="flex gap-3">
+                            <Button variant="outline" className="flex-1 h-14 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2" onClick={() => navigator.clipboard.writeText(settlementUrl).then(() => toast({ title: "Link Secured" }))}>
+                                <Share size={16} /> Copy Link
+                            </Button>
+                            <Button className="flex-1 h-14 rounded-xl bg-primary hover:bg-red-600 font-black text-[10px] uppercase tracking-widest" onClick={() => setIsPaymentDialogOpen(false)}>
+                                Done
+                            </Button>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

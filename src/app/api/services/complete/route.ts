@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth } from '@/ai/firebase';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 /**
  * @fileOverview Mission Finalization Node (Agent Authority).
  * Handles manifest termination and partner financial settlement via Admin SDK.
+ * Now includes atomic customer wallet deduction if not previously settled.
  */
 export async function POST(request: NextRequest) {
   const db = getDb();
@@ -37,7 +38,7 @@ export async function POST(request: NextRequest) {
 
     const serviceRef = db.collection(collectionMap[type] || 'missions').doc(serviceId);
     const agentRef = db.collection('agents').doc(agentId);
-    const walletRef = db.collection('wallets').doc(agentId);
+    const agentWalletRef = db.collection('wallets').doc(agentId);
 
     const result = await db.runTransaction(async (tx) => {
         const sSnap = await tx.get(serviceRef);
@@ -48,11 +49,39 @@ export async function POST(request: NextRequest) {
             throw new Error("Authorization Violation: Manifest agent mismatch.");
         }
 
-        // 1. Calculate Settlement (80% to Agent)
-        const grossAmount = sData.price || sData.totalAmount || 0;
-        const netYield = Math.floor(grossAmount * 0.8);
+        const amount = Number(sData.price || sData.totalAmount || 0);
 
-        // 2. Mark Manifest as Delivered
+        // 1. ATOMIC CUSTOMER SETTLEMENT (If not paid)
+        if (sData.paymentStatus !== 'paid' && sData.paymentMethod === 'wallet') {
+            const customerWalletRef = db.collection('wallets').doc(sData.userId);
+            const customerWalletSnap = await tx.get(customerWalletRef);
+            const balance = customerWalletSnap.data()?.balance || 0;
+
+            if (balance < amount) {
+                // If wallet is empty, we cannot complete via this API yet.
+                return { 
+                    success: false, 
+                    error: 'PAYMENT_REQUIRED', 
+                    message: 'Insufficient user wallet balance.', 
+                    outstanding: amount 
+                };
+            }
+
+            // Deduct from customer
+            tx.update(customerWalletRef, { 
+                balance: FieldValue.increment(-amount), 
+                updatedAt: FieldValue.serverTimestamp() 
+            });
+            tx.update(db.collection('users').doc(sData.userId), { 
+                'wallet.balance': FieldValue.increment(-amount) 
+            });
+            tx.update(serviceRef, { paymentStatus: 'paid' });
+        }
+
+        // 2. PARTNER YIELD CALCULATION (80% to Agent)
+        const netYield = Math.floor(amount * 0.8);
+
+        // 3. Mark Manifest as Delivered
         tx.update(serviceRef, {
             status: 'delivered',
             completedAt: FieldValue.serverTimestamp(),
@@ -60,20 +89,20 @@ export async function POST(request: NextRequest) {
             agentYield: netYield
         });
 
-        // 3. Credit Agent Wallet Ledger (Bypassing client-side rules)
-        tx.set(walletRef, { 
+        // 4. Credit Agent Wallet Ledger
+        tx.set(agentWalletRef, { 
             balance: FieldValue.increment(netYield),
             updatedAt: FieldValue.serverTimestamp()
         }, { merge: true });
 
-        // 4. Release Agent Grid Node
+        // 5. Release Agent Grid Node
         tx.update(agentRef, {
             availability: 'available',
             currentJobId: null,
             updatedAt: FieldValue.serverTimestamp()
         });
 
-        // 5. Record Transaction Ledger Entry
+        // 6. Record Transaction Ledger Entry
         const transactionRef = db.collection('transactions').doc();
         const txData = {
             id: transactionRef.id,
@@ -88,12 +117,15 @@ export async function POST(request: NextRequest) {
         };
         tx.set(transactionRef, txData);
         
-        // Also mirror to user subcollection for client history performance
         const userTxRef = db.collection('users').doc(agentId).collection('transactions').doc(transactionRef.id);
         tx.set(userTxRef, txData);
 
         return { success: true, yield: netYield };
     });
+
+    if (result.error === 'PAYMENT_REQUIRED') {
+        return NextResponse.json(result, { status: 402 });
+    }
 
     return NextResponse.json(result);
 
