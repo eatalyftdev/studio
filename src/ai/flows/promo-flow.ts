@@ -27,7 +27,7 @@ export type PromoValidationResult = {
 function normalizeServiceType(type: string): string[] {
     const t = type.toLowerCase().trim();
     if (t === 'ride' || t === 'rides' || t === 'mobility') return ['Rides', 'Ride'];
-    if (t === 'food' || t === 'eatz') return ['Food', 'Foods'];
+    if (t === 'food' || t === 'eatz' || t === 'foods') return ['Food', 'Foods'];
     if (t === 'parcel' || t === 'parcels' || t === 'logistics') return ['Parcels', 'Parcel'];
     if (t === 'bus' || t === 'travey' || t === 'travel') return ['Bus', 'Travey'];
     return [type];
@@ -77,7 +77,8 @@ const validatePromoFlow = ai.defineFlow(
             }
 
             // 3. Service Scope Audit (Intelligent Matching)
-            const isCompatible = promo.applicableServices?.some((s: string) => 
+            const applicableServices = promo.applicableServices || [];
+            const isCompatible = applicableServices.length === 0 || applicableServices.some((s: string) => 
                 normalizedTypes.includes(s)
             );
 
@@ -98,6 +99,8 @@ const validatePromoFlow = ai.defineFlow(
             // 6. Identity Usage Audit
             const usageRef = db.collection('promo_usage').doc(`${promo.id}_${userId}`);
             const usageSnap = await usageRef.get();
+            
+            // In Node.js Admin SDK, .exists is a boolean property
             if (usageSnap.exists && promo.maxUsesPerUser && (usageSnap.data()?.usedCount || 0) >= promo.maxUsesPerUser) {
                 return { isValid: false, error: 'You have already utilized this voucher.' };
             }

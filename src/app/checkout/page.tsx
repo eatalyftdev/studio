@@ -87,6 +87,10 @@ function CheckoutFlow() {
 
   const handleApplyPromo = async () => {
     if (!promoCode || !user) return;
+    if (!serviceType) {
+        toast({ variant: 'destructive', title: "Syncing Vertical", description: "Please wait for mission context to load." });
+        return;
+    }
     setIsValidatingPromo(true);
     try {
         const result = await validatePromoAction({
@@ -435,7 +439,7 @@ function CheckoutFlow() {
                                     <div className="flex justify-between items-end">
                                         <div className="flex flex-col">
                                             <span className="text-primary font-black uppercase tracking-[0.2em] text-[10px]">Final Settlement</span>
-                                            <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest opacity-40">Fully Authorized</span>
+                                            <span className="text-[8px] font-bold text-muted-foreground uppercase opacity-40">Fully Authorized</span>
                                         </div>
                                         <span className="text-4xl font-black text-foreground tracking-tighter">₣{totalAmount.toLocaleString()}</span>
                                     </div>
