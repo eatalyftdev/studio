@@ -1,39 +1,38 @@
 'use client';
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { collection, query, where, orderBy, limit, doc, runTransaction, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
-import { getDatabase, ref, onChildAdded, onChildRemoved, off, remove, set, onValue } from 'firebase/database';
+import { getDatabase, ref, onChildAdded, onChildRemoved, off, remove } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Button } from '@/components/ui/button';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { playNotificationSound } from '@/lib/sound';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { haversineDistance, cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { 
     Bell, 
-    Power, 
     Star, 
-    MapPin, 
     Package, 
-    ChevronRight, 
     ShieldCheck, 
-    X, 
     Check, 
     Navigation,
     Clock,
     Activity,
-    AlertCircle,
     Camera,
     Loader2,
     ArrowRight,
     TrendingUp,
     Zap,
-    CircleDot
+    CircleDot,
+    Car,
+    Wallet,
+    LayoutDashboard,
+    Search
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
@@ -75,6 +74,7 @@ export default function AgentDashboardPage() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const router = useRouter();
+  const pathname = usePathname();
   const { location: agentLocation } = useGeolocation();
   const { uploadFile, isUploading } = useS3Upload();
 
@@ -89,7 +89,6 @@ export default function AgentDashboardPage() {
 
   const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentProfileRef);
 
-  // 1. Manage RTDB Presence & Sync Location to Firestore
   useEffect(() => {
     if (!rtdb || !firestore || !user || !agent) return;
 
@@ -105,7 +104,6 @@ export default function AgentDashboardPage() {
       }
     }
     
-    // Sync current location to agent's Firestore doc for auto-assign logic
     if (agent.isOnline && agentLocation && agentProfileRef) {
         updateDoc(agentProfileRef, {
             currentLocation: {
@@ -115,13 +113,8 @@ export default function AgentDashboardPage() {
             lastSeen: serverTimestamp()
         }).catch(console.error);
     }
-
-    return () => {
-      // Clean up handled in unmount via presenceStopperRef
-    };
   }, [agent?.isOnline, agentLocation, rtdb, firestore, user]);
 
-  // 2. Listen for RTDB Pending Parcels
   useEffect(() => {
     if (!rtdb || !agent?.isOnline) {
       setAllRequests([]);
@@ -145,7 +138,6 @@ export default function AgentDashboardPage() {
     };
   }, [rtdb, agent?.isOnline]);
 
-  // 3. Filter Requests by Proximity (20km) and Rejection
   const availableRequests = useMemo(() => {
     return allRequests.filter(req => {
         if (rejectedIds.has(req.id)) return false;
@@ -200,6 +192,7 @@ export default function AgentDashboardPage() {
     if (!firestore || !user || !agentProfileRef || !rtdb) return;
 
     try {
+      const { runTransaction } = await import('firebase/firestore');
       await runTransaction(firestore, async (tx) => {
         const parcelRef = doc(firestore, 'parcels', request.id);
         const parcelSnap = await tx.get(parcelRef);
@@ -242,7 +235,7 @@ export default function AgentDashboardPage() {
 
   if (agent?.currentJobId) {
       return (
-          <div className="flex h-screen flex-col items-center justify-center p-8 bg-background-dark text-center gap-10 animate-in fade-in duration-1000">
+          <div className="flex h-screen flex-col items-center justify-center p-8 bg-[#1a0c0c] text-center gap-10 animate-in fade-in duration-1000">
               <div className="relative">
                   <div className="absolute inset-0 bg-primary/20 rounded-[2.5rem] blur-3xl animate-pulse"></div>
                   <div className="relative size-24 rounded-[2.2rem] bg-primary/10 flex items-center justify-center text-primary border-2 border-primary/20 shadow-2xl">
@@ -261,38 +254,32 @@ export default function AgentDashboardPage() {
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-background-dark text-white font-display antialiased transition-all duration-1000">
+    <div className="flex min-h-screen w-full flex-col bg-[#1a0c0c] text-white font-display antialiased selection:bg-primary">
         
-        {/* Responsive Global Header */}
-        <header className="sticky top-0 z-50 bg-background-dark/95 backdrop-blur-xl border-b border-white/5 px-6 md:px-10 py-4">
+        <header className="sticky top-0 z-50 bg-[#1a0c0c]/95 backdrop-blur-xl border-b border-white/5 px-6 md:px-10 py-4">
             <div className="max-w-7xl mx-auto flex items-center justify-between">
                 <div className="flex items-center gap-5">
-                    <div className="relative group/avatar cursor-pointer">
-                        <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full opacity-0 group-hover/avatar:opacity-100 transition-opacity"></div>
-                        <Avatar className="size-14 border-2 border-primary p-0.5 shadow-2xl relative z-10 transition-transform active:scale-95">
+                    <Link href="/agent/profile" className="relative group active:scale-95 transition-transform">
+                        <Avatar className="size-14 border-2 border-primary p-0.5 shadow-2xl relative z-10">
                             <AvatarImage src={agent?.photoUrl || PlaceHolderImages.find(p => p.id === 'driver-portrait')?.imageUrl} className="object-cover" />
                             <AvatarFallback className="font-black bg-secondary text-primary">{agent?.firstName[0]}</AvatarFallback>
                         </Avatar>
-                        <div className={cn("absolute -bottom-1 -right-1 size-4.5 rounded-full border-2 border-background-dark shadow-lg z-20", agent?.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
-                        <input type="file" id="agent-avatar-sync" className="sr-only" onChange={handleAvatarUpload} accept="image/*" disabled={isUploading} />
-                        <Label htmlFor="agent-avatar-sync" className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity cursor-pointer z-30">
-                            {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
-                        </Label>
-                    </div>
+                        <div className={cn("absolute -bottom-1 -right-1 size-4.5 rounded-full border-2 border-[#1a0c0c] shadow-lg z-20", agent?.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
+                    </Link>
                     <div className="flex flex-col">
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Fleet Terminal</span>
+                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Fleet Node</span>
                         <h1 className="text-xl md:text-2xl font-black uppercase tracking-tighter leading-none">{agent?.firstName} {agent?.lastName}</h1>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-4">
-                    <div className="hidden md:flex items-center gap-3 bg-white/5 px-5 py-2.5 rounded-2xl border border-white/10 shadow-inner">
+                    <div className="hidden sm:flex items-center gap-3 bg-white/5 px-5 py-2.5 rounded-2xl border border-white/10 shadow-inner">
                         <span className="text-[10px] font-black uppercase tracking-[0.2em]">{agent?.isOnline ? 'Online' : 'Offline'}</span>
                         <Switch checked={agent?.isOnline} onCheckedChange={handleStatusChange} className="data-[state=checked]:bg-primary" />
                     </div>
                     <Button variant="ghost" size="icon" className="relative size-12 rounded-2xl bg-white/5 hover:bg-white/10 text-white transition-all border border-white/5">
                         <Bell size={24} />
-                        <span className="absolute top-3 right-3 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background-dark shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>
+                        <span className="absolute top-3 right-3 size-2.5 bg-primary rounded-full animate-pulse border-2 border-[#1a0c0c] shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>
                     </Button>
                 </div>
             </div>
@@ -300,10 +287,8 @@ export default function AgentDashboardPage() {
 
         <main className="max-w-7xl mx-auto w-full p-6 md:p-10 lg:p-12 space-y-12 pb-40">
             
-            {/* Command Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
                 
-                {/* Status & Analytics Pane */}
                 <div className="lg:col-span-4 space-y-8 animate-in fade-in slide-in-from-left-4 duration-1000">
                     <section className="bg-white/5 rounded-[2.5rem] p-8 border border-white/10 shadow-inner flex flex-col gap-8">
                         <div className="flex items-center justify-between">
@@ -313,57 +298,57 @@ export default function AgentDashboardPage() {
                                     {agent?.isOnline ? 'Scanning for mission manifests...' : 'Go online to synchronize node'}
                                 </p>
                             </div>
-                            <Switch checked={agent?.isOnline} onCheckedChange={handleStatusChange} className="data-[state=checked]:bg-primary lg:hidden" />
+                            <Switch checked={agent?.isOnline} onCheckedChange={handleStatusChange} className="data-[state=checked]:bg-primary sm:hidden" />
                         </div>
                         
                         <div className="grid grid-cols-2 gap-4">
-                            <div className="p-6 rounded-[2rem] bg-white/5 border border-white/10 flex flex-col gap-1 group hover:border-primary/30 transition-all active:scale-[0.98]">
+                            <div className="p-6 rounded-[2rem] bg-white/5 border border-white/10 flex flex-col gap-1 group hover:border-primary/30 transition-all">
                                 <Star className="size-5 text-amber-500 mb-2 fill-current" />
                                 <p className="text-3xl font-black tracking-tighter">{agent?.rating?.toFixed(1) || '5.0'}</p>
                                 <p className="text-[9px] font-black text-[#cb9090] uppercase tracking-widest opacity-60">Pilot Score</p>
                             </div>
-                            <div className="p-6 rounded-[2rem] bg-white/5 border border-white/10 flex flex-col gap-1 group hover:border-primary/30 transition-all active:scale-[0.98]">
+                            <div className="p-6 rounded-[2rem] bg-white/5 border border-white/10 flex flex-col gap-1 group hover:border-primary/30 transition-all">
                                 <TrendingUp className="size-5 text-primary mb-2" />
                                 <p className="text-3xl font-black tracking-tighter">98%</p>
                                 <p className="text-[9px] font-black text-[#cb9090] uppercase tracking-widest opacity-60">Efficiency</p>
                             </div>
                         </div>
 
-                        <div className="p-6 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/20 relative overflow-hidden group">
+                        <Link href="/agent/wallet" className="p-6 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/20 relative overflow-hidden group">
                             <div className="relative z-10 space-y-4">
                                 <div className="flex justify-between items-start">
-                                    <div className="size-10 rounded-xl bg-white/20 flex items-center justify-center"><Zap size={20}/></div>
-                                    <Badge className="bg-white/20 text-white border-none font-black text-[8px] uppercase px-2 h-5">AM-04 NODE</Badge>
+                                    <div className="size-10 rounded-xl bg-white/20 flex items-center justify-center shadow-xl"><Zap size={20}/></div>
+                                    <Badge className="bg-white/20 text-white border-none font-black text-[8px] uppercase px-2 h-5 tracking-widest">WALLET SYNC</Badge>
                                 </div>
                                 <div className="space-y-1">
-                                    <span className="text-[9px] font-black uppercase tracking-[0.3em] opacity-60">Wallet Intelligence</span>
+                                    <span className="text-[9px] font-black uppercase tracking-[0.3em] opacity-60 text-white/80">Withdrawable Settlement</span>
                                     <h3 className="text-3xl font-black tracking-tighter leading-none">₣ 12,450.00</h3>
                                 </div>
-                                <Button className="w-full h-12 rounded-xl bg-white text-primary font-black uppercase tracking-widest text-[9px] shadow-xl hover:scale-[0.98] transition-all">
-                                    Execute Payout
-                                </Button>
+                                <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] group-hover:gap-4 transition-all">
+                                    Manage Ledger <ArrowRight size={14} />
+                                </div>
                             </div>
-                            <ShieldCheck className="absolute -right-4 -bottom-4 size-24 opacity-10 rotate-12 transition-transform group-hover:rotate-0" />
-                        </div>
+                            <ShieldCheck className="absolute -right-4 -bottom-4 size-24 opacity-10 rotate-12 group-hover:rotate-0 transition-transform" />
+                        </Link>
                     </section>
 
-                    <div className="hidden lg:block p-8 rounded-[3rem] bg-white/5 border border-white/10 text-center space-y-6 shadow-inner">
-                        <div className="size-16 rounded-3xl bg-background-dark mx-auto flex items-center justify-center border border-white/5 shadow-2xl">
+                    <div className="hidden lg:block p-8 rounded-[3rem] bg-white/5 border border-white/10 text-center space-y-6 shadow-inner relative overflow-hidden">
+                        <div className="size-16 rounded-3xl bg-[#1a0c0c] mx-auto flex items-center justify-center border border-white/5 shadow-2xl">
                             <ShieldCheck className="size-10 text-primary" />
                         </div>
-                        <div className="space-y-2">
-                            <h4 className="text-lg font-black uppercase tracking-tighter">Protocol Shield Active</h4>
+                        <div className="space-y-2 relative z-10">
+                            <h4 className="text-lg font-black uppercase tracking-tighter">Protocol Shield</h4>
                             <p className="text-[10px] text-[#cb9090] font-medium px-4 leading-relaxed uppercase tracking-widest opacity-60">
-                                Logistics data is end-to-end synchronized with the Eatalyft national grid. Node AM-04 operational.
+                                Real-time logistics node synchronized with the AM-04 cluster. Mission manifest secured.
                             </p>
                         </div>
+                        <div className="absolute inset-0 bg-gradient-to-b from-primary/5 to-transparent pointer-events-none"></div>
                     </div>
                 </div>
 
-                {/* Mission Radar Pane */}
-                <div className="lg:col-span-8 space-y-8 animate-in fade-in slide-in-from-right-4 duration-1000">
+                <div className="lg:col-span-8 space-y-10 animate-in fade-in slide-in-from-right-4 duration-1000">
                     <div className="flex items-center justify-between px-1">
-                        <div className="flex flex-col">
+                        <div className="flex flex-col gap-1">
                             <h3 className="text-3xl font-black uppercase tracking-tighter">Mission Radar</h3>
                             <p className="text-[10px] font-black text-[#cb9090] uppercase tracking-[0.2em] opacity-60">Real-time Logistics Corridors</p>
                         </div>
@@ -377,17 +362,17 @@ export default function AgentDashboardPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {availableRequests.length > 0 ? (
                             availableRequests.map((request) => (
-                                <div key={request.id} className="bg-card-dark border border-white/5 hover:border-primary/30 transition-all duration-700 rounded-[2.5rem] p-8 shadow-2xl overflow-hidden relative group active:scale-[0.99] animate-in zoom-in-95">
+                                <div key={request.id} className="bg-white/5 border border-white/10 hover:border-primary/30 transition-all duration-700 rounded-[2.5rem] p-8 shadow-2xl overflow-hidden relative group active:scale-[0.99] animate-in zoom-in-95">
                                     <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary to-transparent opacity-20"></div>
                                     
                                     <div className="flex justify-between items-start mb-10 relative z-10">
                                         <div className="flex items-center gap-5">
-                                            <div className="size-16 rounded-3xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-700 shadow-sm border border-white/5">
+                                            <div className="size-16 rounded-3xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-700 shadow-sm border border-white/10">
                                                 <Package size={32} />
                                             </div>
                                             <div>
-                                                <Badge className="bg-primary/90 text-white border-none font-black text-[9px] uppercase px-2 h-5 tracking-widest mb-2 shadow-lg shadow-primary/20">₣{request.price.toLocaleString()}</Badge>
-                                                <h4 className="text-sm font-black uppercase tracking-[0.2em] text-white/40">#{request.id.substring(0,8).toUpperCase()}</h4>
+                                                <Badge className="bg-primary/90 text-white border-none font-black text-[9px] uppercase px-2 h-5 tracking-widest mb-2 shadow-lg">₣{request.price.toLocaleString()}</Badge>
+                                                <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40">#{request.id.substring(0,8).toUpperCase()}</h4>
                                             </div>
                                         </div>
                                         <div className="text-right">
@@ -406,14 +391,14 @@ export default function AgentDashboardPage() {
                                     <div className="space-y-10 mb-12 relative pl-2">
                                         <div className="absolute left-[11px] top-3 bottom-3 w-px border-l-2 border-dashed border-white/10"></div>
                                         <div className="flex gap-6 items-center relative z-10">
-                                            <div className="size-3 rounded-full bg-primary ring-4 ring-background-dark shadow-neon"></div>
+                                            <div className="size-3 rounded-full bg-primary ring-4 ring-[#1a0c0c] shadow-neon"></div>
                                             <div className="flex-1 min-w-0">
                                                 <span className="text-[9px] font-black uppercase text-primary tracking-widest block mb-1">Pickup Hub</span>
                                                 <p className="text-sm font-bold uppercase truncate pr-4 text-white/80">{request.pickupLocation}</p>
                                             </div>
                                         </div>
                                         <div className="flex gap-6 items-center relative z-10">
-                                            <div className="size-3 rounded-none rotate-45 bg-white ring-4 ring-background-dark shadow-xl"></div>
+                                            <div className="size-3 rounded-none rotate-45 bg-white ring-4 ring-[#1a0c0c] shadow-xl"></div>
                                             <div className="flex-1 min-w-0">
                                                 <span className="text-[9px] font-black uppercase text-white/40 tracking-widest block mb-1">Destination Node</span>
                                                 <p className="text-sm font-bold uppercase truncate pr-4 text-white/80">{request.dropoffLocation}</p>
@@ -451,7 +436,6 @@ export default function AgentDashboardPage() {
             </div>
         </main>
 
-        {/* Global Nav failsafe for mobile - Desktop uses sidebar */}
         <div className="fixed bottom-24 left-0 right-0 flex justify-center pointer-events-none px-6 z-[60]">
             <div className="bg-primary/10 backdrop-blur-xl border border-primary/20 rounded-full px-6 py-2 pointer-events-auto flex items-center gap-3 shadow-2xl shadow-black/50">
                 <div className="size-2 rounded-full bg-primary animate-pulse"></div>
@@ -461,4 +445,3 @@ export default function AgentDashboardPage() {
     </div>
   );
 }
-
