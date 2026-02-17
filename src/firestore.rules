@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -89,13 +88,13 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
+      allow get: if isSignedIn(); // Allow get for mission coordination
       allow create: if isSignedIn() && request.auth.uid == userId;
       allow update: if isOwner(userId) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'managedAgencyId']));
       allow delete: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
       
-      match /transactions/{transactionId} {
+      match /{allSubcollections=**} {
         allow read: if isOwner(userId) || isAdmin();
         allow write: if isAdmin();
       }
@@ -128,14 +127,12 @@ service cloud.firestore {
     }
 
     match /rides/{rideId} {
-      // ENTERPRISE LOCKDOWN: Direct client writes forbidden.
-      // Mission creation and state changes handled by Railway Backend Authority.
+      // Allow listing if user is the customer or assigned pilot
       allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid);
       allow write: if false; 
     }
 
     match /driver_requests/{requestId} {
-      // Only readable by assigned driver or admin
       allow read: if isSignedIn() && (resource.data.driverId == request.auth.uid || isAdmin());
       allow write: if false;
     }
@@ -204,11 +201,19 @@ service cloud.firestore {
     match /drivers/{driverId} {
       allow read: if true;
       allow create, update: if isOwner(driverId) || isAdmin();
+      match /{allSubcollections=**} {
+        allow read: if isOwner(driverId) || isAdmin();
+        allow write: if isAdmin();
+      }
     }
     
     match /agents/{agentId} {
       allow read: if true;
       allow create, update: if isOwner(agentId) || isAdmin();
+      match /{allSubcollections=**} {
+        allow read: if isOwner(agentId) || isAdmin();
+        allow write: if isAdmin();
+      }
     }
     
     match /vendors/{vendorId} {
@@ -230,11 +235,19 @@ service cloud.firestore {
     match /handymen/{proId} {
       allow read: if true;
       allow create, update: if isOwner(proId) || isAdmin();
+      match /{allSubcollections=**} {
+        allow read: if isOwner(proId) || isAdmin();
+        allow write: if isAdmin();
+      }
     }
 
     match /nannies/{proId} {
       allow read: if true;
       allow create, update: if isOwner(proId) || isAdmin();
+      match /{allSubcollections=**} {
+        allow read: if isOwner(proId) || isAdmin();
+        allow write: if isAdmin();
+      }
     }
 
     /* =====================================================

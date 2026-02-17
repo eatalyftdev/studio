@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -51,7 +50,7 @@ const TransactionRow = ({ tx }: { tx: Order }) => {
                     </div>
                     <div>
                         <h4 className="font-bold text-base leading-tight capitalize">{tx.orderType} Delivery</h4>
-                        <p className="text-xs text-gray-400 mt-0.5">Order #{tx.orderId.substring(0, 6)} • {tx.createdAt ? format(tx.createdAt.toDate(), 'p') : ''}</p>
+                        <p className="text-xs text-gray-400 mt-0.5">Order #{tx.id.substring(0, 6)} • {tx.createdAt ? format(tx.createdAt.toDate(), 'p') : ''}</p>
                     </div>
                 </div>
                 <div className="text-right">
@@ -119,12 +118,14 @@ export default function AgentProfilePage() {
     
     const foodOrdersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'agents', user.uid, 'orders'), orderBy('createdAt', 'desc'));
+        // Corrected: Querying top-level collection by agentId
+        return query(collection(firestore, 'food_orders'), where('agentId', '==', user.uid), orderBy('orderDate', 'desc'));
     }, [user, firestore]);
 
      const parcelOrdersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'parcels'), where('agentId', '==', user.uid));
+        // Corrected: Correct top-level collection path
+        return query(collection(firestore, 'parcels'), where('agentId', '==', user.uid), orderBy('createdAt', 'desc'));
     }, [user, firestore]);
 
     const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentRef);
@@ -136,11 +137,11 @@ export default function AgentProfilePage() {
         const completedParcelOrders = parcelOrders?.filter(p => p.status === 'delivered') || [];
 
         const foodEarnings = completedFoodOrders.reduce((acc, order) => acc + order.totalAmount, 0);
-        const parcelEarnings = completedParcelOrders.reduce((acc, parcel) => acc + parcel.price, 0);
+        const parcelEarnings = completedParcelOrders.reduce((acc, parcel) => acc + (parcel as any).price, 0);
 
         const allCompletedJobs = [
-            ...completedFoodOrders,
-            ...completedParcelOrders.map(p => ({...p, totalAmount: p.price, orderId: p.id, orderType: 'parcel' as const}))
+            ...completedFoodOrders.map(o => ({ ...o, orderType: 'food' as const })),
+            ...completedParcelOrders.map(p => ({...p, totalAmount: (p as any).price, orderId: p.id, orderType: 'parcel' as const, createdAt: (p as any).createdAt }))
         ];
 
         const sortedMissions = allCompletedJobs.sort((a, b) => (b.createdAt?.toDate()?.getTime() || 0) - (a.createdAt?.toDate()?.getTime() || 0));
@@ -166,17 +167,13 @@ export default function AgentProfilePage() {
 
         const result = await uploadFile(file, 'agents');
         if (result) {
-            // Update Agent Doc
             await updateDoc(agentRef, {
                 photoUrl: result.publicUrl,
                 updatedAt: serverTimestamp()
             });
-            // Update Central User Doc
             const userRef = doc(firestore!, 'users', user.uid);
             await updateDoc(userRef, { photoURL: result.publicUrl });
-            // Update Auth Profile
             await updateProfile(user, { photoURL: result.publicUrl });
-            
             toast({ title: "Avatar Synchronized" });
         }
     };
@@ -274,11 +271,11 @@ export default function AgentProfilePage() {
                             </div>
                             <div className="flex flex-col">
                                 <p className="text-base font-bold leading-none">Status</p>
-                                <p className={`text-xs font-medium mt-1 ${agent.status === 'online' ? 'text-primary' : 'text-gray-400'}`}>{agent.status === 'online' ? 'READY FOR ORDERS' : 'CURRENTLY OFFLINE'}</p>
+                                <p className={`text-xs font-medium mt-1 ${agent.isOnline ? 'text-primary' : 'text-gray-400'}`}>{agent.isOnline ? 'READY FOR ORDERS' : 'CURRENTLY OFFLINE'}</p>
                             </div>
                         </div>
                         <div className="shrink-0">
-                            <Switch checked={agent.status === 'online'} onCheckedChange={handleStatusChange} />
+                            <Switch checked={agent.isOnline} onCheckedChange={handleStatusChange} />
                         </div>
                     </div>
 

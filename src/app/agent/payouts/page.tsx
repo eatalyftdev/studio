@@ -1,9 +1,8 @@
-
 'use client';
 
 import React, { useMemo } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, orderBy } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { DollarSign, Banknote, ArrowRight, ArrowLeft } from 'lucide-react';
@@ -25,8 +24,8 @@ import { Order } from '@/lib/types';
 type Payout = {
     id: string;
     amount: number;
-    status: 'Completed' | 'Pending' | 'Failed';
-    requestDate: { toDate: () => Date };
+    status: 'pending' | 'approved' | 'rejected' | 'paid';
+    requestedAt: { toDate: () => Date };
 };
 
 
@@ -37,7 +36,7 @@ export default function AgentPayoutsPage() {
 
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'agents', user.uid, 'orders'), where('status', '==', 'delivered'));
+        return query(collection(firestore, 'food_orders'), where('agentId', '==', user.uid), where('status', '==', 'delivered'));
     }, [user, firestore]);
     
     const parcelsQuery = useMemoFirebase(() => {
@@ -47,7 +46,7 @@ export default function AgentPayoutsPage() {
 
     const payoutsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'agents', user.uid, 'payouts'));
+        return query(collection(firestore, 'payout_requests'), where('userId', '==', user.uid), orderBy('requestedAt', 'desc'));
     }, [user, firestore]);
 
     const { data: foodOrders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
@@ -56,10 +55,10 @@ export default function AgentPayoutsPage() {
     
     const { totalRevenue, totalPaidOut, availableForPayout } = useMemo(() => {
         const foodRevenue = foodOrders?.filter(o => o.id !== '_init').reduce((acc, order) => acc + order.totalAmount, 0) || 0;
-        const parcelRevenue = parcelOrders?.reduce((acc, parcel) => acc + parcel.totalAmount, 0) || 0;
+        const parcelRevenue = parcelOrders?.filter(p => p.id !== '_init').reduce((acc, parcel) => acc + (parcel as any).price, 0) || 0;
         const revenue = foodRevenue + parcelRevenue;
 
-        const paidOut = payouts?.filter(p => p.id !== '_init' && p.status === 'Completed').reduce((acc, payout) => acc + payout.amount, 0) || 0;
+        const paidOut = payouts?.filter(p => p.id !== '_init' && p.status === 'paid').reduce((acc, payout) => acc + payout.amount, 0) || 0;
 
         const available = revenue - paidOut;
 
@@ -113,7 +112,7 @@ export default function AgentPayoutsPage() {
                     <CardDescription className="text-white/60">Transfer your available balance to your linked bank account.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Button disabled={availableForPayout <= 0}>
+                    <Button disabled={availableForPayout <= 0} onClick={() => router.push('/payout/request')}>
                         Request Payout (₣{availableForPayout.toLocaleString()})
                         <ArrowRight className="ml-2 h-4 w-4" />
                     </Button>
@@ -140,8 +139,8 @@ export default function AgentPayoutsPage() {
                                 {filteredPayouts.map(payout => (
                                     <TableRow key={payout.id}>
                                         <TableCell className="font-mono">#{payout.id.substring(0, 6)}...</TableCell>
-                                        <TableCell>{payout.requestDate ? format(payout.requestDate.toDate(), 'PPP') : ''}</TableCell>
-                                        <TableCell><Badge variant={payout.status === 'Completed' ? 'default' : 'secondary'}>{payout.status}</Badge></TableCell>
+                                        <TableCell>{payout.requestedAt ? format(payout.requestedAt.toDate(), 'PPP') : ''}</TableCell>
+                                        <TableCell><Badge variant={payout.status === 'paid' ? 'default' : 'secondary'}>{payout.status}</Badge></TableCell>
                                         <TableCell className="text-right font-bold">₣{payout.amount.toLocaleString()}</TableCell>
                                     </TableRow>
                                 ))}

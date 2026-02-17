@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -44,7 +43,7 @@ const TransactionRow = ({ tx }: { tx: Order }) => {
                     {getIcon(tx.details?.type || 'delivery')}
                 </div>
                 <div className="flex flex-col">
-                    <p className="font-bold text-sm capitalize">{tx.details?.title || `${tx.orderType} Delivery #${tx.orderId.substring(0,6)}`}</p>
+                    <p className="font-bold text-sm capitalize">{tx.details?.title || `${tx.orderType} Delivery #${tx.id.substring(0,6)}`}</p>
                     <p className="text-xs text-gray-400">{tx.createdAt ? format(tx.createdAt.toDate(), 'PPP, p') : 'Just now'}</p>
                 </div>
             </div>
@@ -65,39 +64,43 @@ export default function AgentWalletPage() {
 
   const ordersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, 'agents', user.uid, 'orders'), orderBy('createdAt', 'desc'));
+    // Corrected: Querying top-level food_orders
+    return query(collection(firestore, 'food_orders'), where('agentId', '==', user.uid), where('status', '==', 'delivered'), orderBy('orderDate', 'desc'));
   }, [user, firestore]);
   
   const parcelsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
+    // Corrected: Querying top-level parcels
     return query(collection(firestore, 'parcels'), where('agentId', '==', user.uid), where('status', '==', 'delivered'), orderBy('createdAt', 'desc'));
   }, [user, firestore]);
 
   const payoutsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, 'agents', user.uid, 'payouts'));
+    // Corrected: Querying top-level payout_requests
+    return query(collection(firestore, 'payout_requests'), where('userId', '==', user.uid), orderBy('requestedAt', 'desc'));
   }, [user, firestore]);
 
   const { data: agentProfile, isLoading: isProfileLoading } = useDoc<AgentProfile>(agentRef);
   const { data: foodOrders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
   const { data: parcelOrders, isLoading: areParcelsLoading } = useCollection<Order>(parcelsQuery);
-  const { data: payouts, isLoading: arePayoutsLoading } = useCollection<Payout>(payoutsQuery);
+  const { data: payouts, isLoading: arePayoutsLoading } = useCollection<any>(payoutsQuery);
 
   const { availableForPayout, todaysEarnings } = useMemo(() => {
-    const validFoodOrders = foodOrders?.filter(o => o.id !== '_init' && o.status === 'delivered') || [];
-    const validParcelOrders = parcelOrders || [];
+    const validFoodOrders = foodOrders?.filter(o => o.id !== '_init') || [];
+    const validParcelOrders = parcelOrders?.filter(p => p.id !== '_init') || [];
 
     const totalRevenue = 
       validFoodOrders.reduce((acc, order) => acc + order.totalAmount, 0) +
-      validParcelOrders.reduce((acc, parcel) => acc + parcel.totalAmount, 0);
+      validParcelOrders.reduce((acc, parcel) => acc + (parcel as any).price, 0);
 
-    const paidOut = payouts?.filter(p => p.status === 'Completed').reduce((acc, p) => acc + p.amount, 0) || 0;
+    const paidOut = payouts?.filter(p => p.status === 'paid').reduce((acc, p) => acc + p.amount, 0) || 0;
     
-    const todaysFood = validFoodOrders.filter(o => o.createdAt && isToday(o.createdAt.toDate()));
-    const todaysParcels = validParcelOrders.filter(p => p.createdAt && isToday(p.createdAt.toDate()));
+    const todaysFood = validFoodOrders.filter(o => o.orderDate && isToday(o.orderDate.toDate()));
+    const todaysParcels = validParcelOrders.filter(p => (p as any).createdAt && isToday((p as any).createdAt.toDate()));
+    
     const earningsToday = 
         todaysFood.reduce((acc, order) => acc + order.totalAmount, 0) +
-        todaysParcels.reduce((acc, parcel) => acc + parcel.totalAmount, 0);
+        todaysParcels.reduce((acc, parcel) => acc + (parcel as any).price, 0);
 
     return {
       availableForPayout: totalRevenue - paidOut,
@@ -107,10 +110,10 @@ export default function AgentWalletPage() {
   
   const recentTransactions = useMemo(() => {
     const combined = [
-        ...(foodOrders?.filter(o => o.status === 'delivered') || []),
-        ...(parcelOrders || [])
+        ...(foodOrders || []).map(o => ({ ...o, totalAmount: o.totalAmount, createdAt: o.orderDate, orderType: 'food' as const })),
+        ...(parcelOrders || []).map(p => ({ ...p, totalAmount: (p as any).price, createdAt: (p as any).createdAt, orderType: 'parcel' as const }))
     ];
-    return combined.sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime()).slice(0, 5);
+    return combined.sort((a, b) => (b.createdAt?.toDate()?.getTime() || 0) - (a.createdAt?.toDate()?.getTime() || 0)).slice(0, 5);
   }, [foodOrders, parcelOrders]);
 
 
@@ -195,7 +198,7 @@ export default function AgentWalletPage() {
                      {areOrdersLoading || areParcelsLoading ? (
                         <p className="text-center text-gray-400 py-4">Loading transactions...</p>
                      ) : recentTransactions.length > 0 ? (
-                        recentTransactions.map(tx => <TransactionRow key={tx.id} tx={tx} />)
+                        recentTransactions.map(tx => <TransactionRow key={tx.id} tx={tx as any} />)
                      ) : (
                         <p className="text-center text-gray-400 py-8">No recent activity.</p>
                      )}

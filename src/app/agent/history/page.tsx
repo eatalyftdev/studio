@@ -3,12 +3,12 @@
 import React, { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { collection, query, orderBy, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
-import { ArrowLeft, Star, Rocket, Trophy, Sun as WbTwilight } from 'lucide-react'; // Using Lucide icons for consistency
+import { ArrowLeft, Star, Rocket, Trophy, Sun as WbTwilight } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import LoadingSpinner from '@/components/loading-spinner';
 
@@ -45,7 +45,12 @@ export default function AgentHistoryPage() {
 
     const reviewsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'agents', user.uid, 'reviews'), orderBy('createdAt', 'desc'));
+        // Corrected: Querying top-level reviews collection by targetId
+        return query(
+            collection(firestore, 'reviews'), 
+            where('targetId', '==', user.uid),
+            orderBy('createdAt', 'desc')
+        );
     }, [user, firestore]);
 
     const { data: reviews, isLoading: areReviewsLoading } = useCollection<Review>(reviewsQuery);
@@ -83,7 +88,7 @@ export default function AgentHistoryPage() {
     }
 
     return (
-        <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden max-w-md mx-auto shadow-2xl pb-20 bg-background-dark">
+        <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden max-w-md mx-auto shadow-2xl pb-20 bg-background-dark text-white">
             <header className="sticky top-0 z-50 flex items-center bg-background-dark/95 backdrop-blur-md p-4 pb-2 justify-between border-b border-white/5">
                 <Button variant="ghost" size="icon" className="text-white shrink-0 rounded-full" onClick={() => router.back()}>
                     <ArrowLeft />
