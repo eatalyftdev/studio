@@ -1,3 +1,4 @@
+
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
@@ -6,6 +7,7 @@ import { LanguageProvider } from '@/lib/i18n.tsx';
 import { CartProvider } from '@/context/cart-context';
 import AppInitializer from '@/components/AppInitializer';
 import CookieConsent from '@/components/CookieConsent';
+import InstallPrompt from '@/components/InstallPrompt';
 
 export const viewport: Viewport = {
   themeColor: '#221010',
@@ -79,18 +81,19 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
         <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
       </head>
-      <body className="font-body antialiased bg-background-dark overflow-x-hidden min-h-screen" suppressHydrationWarning>
+      <body className="font-body antialiased bg-background text-foreground overflow-x-hidden min-h-screen" suppressHydrationWarning>
         <FirebaseClientProvider>
           <LanguageProvider>
             <CartProvider>
               <AppInitializer>
                 {children}
                 <CookieConsent />
+                <InstallPrompt />
               </AppInitializer>
             </CartProvider>
           </LanguageProvider>

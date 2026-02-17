@@ -1,29 +1,33 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Download, X } from 'lucide-react';
+import { Download, X, Smartphone, ShieldCheck } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
+/**
+ * @fileOverview Smart PWA Install Prompt.
+ * Triggers an ergonomic notification to install the Pilot/Agent terminal
+ * for a high-fidelity native-like experience.
+ */
 export default function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (e: Event) => {
-      // Prevent Chrome 67 and earlier from automatically showing the prompt
+      // Prevent automatic browser prompt
       e.preventDefault();
-      // Stash the event so it can be triggered later.
+      // Stash the event for manual trigger
       setDeferredPrompt(e);
-      // Update UI notify the user they can install the PWA
-      setIsVisible(true);
+      // Logic check: Only show if not already in standalone mode
+      if (!window.matchMedia('(display-mode: standalone)').matches) {
+        setIsVisible(true);
+      }
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-
-    // Check if already installed
-    if (window.matchMedia('(display-mode: standalone)').matches) {
-      setIsVisible(false);
-    }
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -33,14 +37,10 @@ export default function InstallPrompt() {
   const handleInstallClick = async () => {
     if (!deferredPrompt) return;
 
-    // Show the install prompt
     deferredPrompt.prompt();
-
-    // Wait for the user to respond to the prompt
     const { outcome } = await deferredPrompt.userChoice;
-    console.log(`User response to the install prompt: ${outcome}`);
+    console.log(`[PWA] Install choice: ${outcome}`);
 
-    // We've used the prompt, and can't use it again, throw it away
     setDeferredPrompt(null);
     setIsVisible(false);
   };
@@ -48,34 +48,46 @@ export default function InstallPrompt() {
   if (!isVisible) return null;
 
   return (
-    <div className="fixed bottom-24 left-4 right-4 z-[60] animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="bg-primary p-4 rounded-2xl shadow-2xl flex items-center justify-between gap-4 border border-white/20">
-        <div className="flex items-center gap-3">
-          <div className="bg-white/20 p-2 rounded-xl">
-            <Download className="text-white h-5 w-5" />
+    <div className="fixed bottom-24 left-4 right-4 z-[100] animate-in slide-in-from-bottom-10 duration-700 max-w-lg mx-auto">
+      <div className="bg-background/95 backdrop-blur-2xl border border-primary/20 rounded-[2rem] p-5 shadow-2xl shadow-black/50 flex items-center justify-between gap-4 overflow-hidden relative">
+        <div className="absolute top-0 left-0 w-1 h-full bg-primary"></div>
+        
+        <div className="flex items-center gap-4">
+          <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shrink-0 shadow-inner">
+            <Smartphone size={24} />
           </div>
           <div className="flex flex-col">
-            <p className="text-white font-bold text-sm">Install Eatalyft App</p>
-            <p className="text-white/80 text-[10px] uppercase font-bold tracking-wider">Fast • Offline • Secure</p>
+            <div className="flex items-center gap-2">
+                <p className="text-foreground font-black uppercase tracking-tighter text-sm">Install Pilot Terminal</p>
+                <Badge variant="outline" className="text-[8px] h-4 font-black uppercase border-primary/20 text-primary">Native Sync</Badge>
+            </div>
+            <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest mt-1 opacity-60">
+                Faster Access • Real-time Radar
+            </p>
           </div>
         </div>
+
         <div className="flex items-center gap-2">
           <Button 
             onClick={handleInstallClick}
-            className="bg-white text-primary hover:bg-white/90 font-bold text-xs h-9 rounded-full px-4"
+            className="bg-primary hover:bg-red-600 text-white font-black text-[10px] uppercase tracking-widest h-10 rounded-xl px-6 shadow-lg shadow-primary/20 transition-all active:scale-95"
           >
-            Install
+            Deploy
           </Button>
           <Button 
             variant="ghost" 
             size="icon" 
             onClick={() => setIsVisible(false)}
-            className="text-white/60 hover:text-white hover:bg-white/10 h-8 w-8 rounded-full"
+            className="text-muted-foreground hover:text-foreground h-10 w-10 rounded-xl"
           >
-            <X className="h-4 w-4" />
+            <X size={18} />
           </Button>
         </div>
       </div>
     </div>
   );
+}
+
+function Badge({ children, className, variant }: any) {
+    return <span className={cn("inline-flex items-center justify-center px-2 py-0.5 rounded text-[10px] font-bold border", className)}>{children}</span>;
 }

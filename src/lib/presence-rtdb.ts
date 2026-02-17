@@ -1,11 +1,13 @@
+
 'use client';
 /**
- * Realtime Database presence helper.
+ * @fileOverview Hardened RTDB Presence Protocol.
+ * Synchronizes the socket connection state with the Firestore matching grid.
  * 
  * Behavior:
- * - Creates /presence/{role}/{uid} node in RTDB with { state: 'online', lastSeen }
- * - Uses onDisconnect() to set state:'offline' in RTDB.
- * - Synchronizes Firestore fields (isOnline, availability) for the matching engine.
+ * - /presence/{role}/{uid} node in RTDB tracks active socket connection.
+ * - Intentional Offline: Toggled by pilot, sets Firestore isOnline: false.
+ * - Unintentional Offline: onDisconnect() sets RTDB state: 'offline'.
  */
 
 import { ref, onDisconnect, serverTimestamp as rtdbServerTimestamp, set as rtdbSet, Database } from 'firebase/database';
@@ -39,19 +41,19 @@ export function startRtdbPresence({
     lastSeen: rtdbServerTimestamp(),
   };
 
-  // 1. Set online in RTDB
+  // 1. Establish RTDB Heartbeat
   rtdbSet(nodeRef, payload).catch((err) => {
-    console.error('[Presence] RTDB sync failed:', err);
+    console.error('[Presence] RTDB sync failure:', err);
   });
 
-  // 2. Setup safety net for unexpected disconnects (app close/crash)
+  // 2. Setup Safety Net: Automatically mark offline if socket severs (background kill/crash)
   onDisconnect(nodeRef)
     .set({ state: 'offline', clientId, lastSeen: rtdbServerTimestamp() })
     .catch((err) => {
-      console.error('[Presence] RTDB onDisconnect setup failed:', err);
+      console.error('[Presence] onDisconnect register failed:', err);
     });
 
-  // 3. Sync state to Firestore for matching authority
+  // 3. Grid Manifest Sync: Update Firestore matching node
   if (firestore) {
     const collMap: Record<string, string> = {
         agent: 'agents',
@@ -71,7 +73,9 @@ export function startRtdbPresence({
   }
 
   const stop = () => {
-    // Manual offline toggle
+    console.log(`[Presence] Terminating node: ${userId}`);
+    
+    // Manual Offline: Clear RTDB node
     rtdbSet(nodeRef, { state: 'offline', clientId, lastSeen: rtdbServerTimestamp() }).catch(console.error);
     
     if (firestore) {
@@ -92,7 +96,7 @@ export function startRtdbPresence({
 
     try {
       onDisconnect(nodeRef).cancel().catch(() => {});
-    } catch (e) { /* ignore */ }
+    } catch (e) { /* ignore cleanup errors */ }
   };
 
   return { stop, nodeRef };
