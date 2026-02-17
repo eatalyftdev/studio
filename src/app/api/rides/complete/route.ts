@@ -6,7 +6,7 @@ import { calculateRideFare } from '@/lib/fare';
 /**
  * @fileOverview REST API: Ride Finalization & Financial Settlement.
  * Privileged settlement node powered by Admin SDK.
- * Now handles automatic customer wallet deduction at completion if needed.
+ * Implements Transparency Protocol: Records full fare to global and pilot ledgers.
  */
 
 export const runtime = "nodejs";
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
         if (ride.driverId !== driverId) throw new Error("Authorization Violation: Manifest pilot mismatch.");
 
         // 1. Calculate Fare Intelligence
-        const fare = calculateRideFare({ 
+        const totalFare = calculateRideFare({ 
             distanceMeters: distanceMeters || 0, 
             durationMinutes: durationMinutes || 0 
         });
@@ -46,30 +46,30 @@ export async function POST(request: NextRequest) {
             const customerWalletSnap = await tx.get(customerWalletRef);
             const balance = customerWalletSnap.data()?.balance || 0;
 
-            if (balance < fare) {
+            if (balance < totalFare) {
                 return { 
                     success: false, 
                     error: 'PAYMENT_REQUIRED', 
                     message: 'Insufficient user wallet balance.', 
-                    outstanding: fare 
+                    outstanding: totalFare 
                 };
             }
 
             // Deduct from customer
             tx.update(customerWalletRef, { 
-                balance: FieldValue.increment(-fare), 
+                balance: FieldValue.increment(-totalFare), 
                 updatedAt: FieldValue.serverTimestamp() 
             });
             tx.update(db.collection('users').doc(ride.userId), { 
-                'wallet.balance': FieldValue.increment(-fare) 
+                'wallet.balance': FieldValue.increment(-totalFare) 
             });
             tx.update(rideRef, { paymentStatus: 'paid' });
         }
 
-        const commission = Math.round(fare * 0.2); // 20% Platform Fee
-        const pilotEarnings = fare - commission;
+        const commission = Math.round(totalFare * 0.2); // 20% Platform Fee
+        const pilotEarnings = totalFare - commission;
 
-        // 3. Credit to Pilot
+        // 3. Credit Pilot Wallet (Net)
         const pilotWalletRef = db.collection('wallets').doc(driverId);
         const pilotRef = db.collection('drivers').doc(driverId);
 
@@ -85,23 +85,37 @@ export async function POST(request: NextRequest) {
             updatedAt: FieldValue.serverTimestamp()
         });
 
-        // 4. Record Ledger Entries
-        const txRef = db.collection('transactions').doc();
-        tx.set(txRef, {
-            id: txRef.id,
+        // 4. Record Ledger Entries (TRANSPARENCY PROTOCOL)
+        // Global Admin Ledger
+        const globalTxRef = db.collection('transactions').doc();
+        const txData = {
+            id: globalTxRef.id,
             userId: ride.userId,
-            amount: fare,
+            driverId: driverId,
+            amount: totalFare,
+            yield: pilotEarnings,
             type: 'debit',
             status: 'completed',
             serviceType: 'Mobility',
-            details: `Ride Settlement: ${ride.id.substring(0,6)}`,
+            details: `Mobility Mission: ${ride.id.substring(0,6)}`,
             transactionDate: FieldValue.serverTimestamp()
+        };
+        tx.set(globalTxRef, txData);
+
+        // Pilot Personal Ledger
+        const pilotTxRef = db.collection('users').doc(driverId).collection('transactions').doc(globalTxRef.id);
+        tx.set(pilotTxRef, {
+            ...txData,
+            type: 'credit',
+            details: `Ride Yield: ${ride.id.substring(0,6)}`,
+            amount: pilotEarnings, // Wallet credit
+            missionValue: totalFare // Transparency
         });
 
         // 5. Finalize Manifest
         tx.update(rideRef, {
             status: 'completed',
-            fare,
+            fare: totalFare,
             commission,
             pilotEarnings,
             completedAt: FieldValue.serverTimestamp(),
@@ -109,7 +123,7 @@ export async function POST(request: NextRequest) {
             paymentStatus: 'paid'
         });
 
-        return { success: true, fare };
+        return { success: true, fare: totalFare };
     });
 
     if (result.error === 'PAYMENT_REQUIRED') {

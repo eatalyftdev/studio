@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 /**
  * @fileOverview Mission Finalization Node (Agent Authority).
  * Handles manifest termination and partner financial settlement via Admin SDK.
- * Now includes atomic customer wallet deduction if not previously settled.
+ * Implements the Transparency Protocol: Records full mission fare to both Admin and Partner ledgers.
  */
 export async function POST(request: NextRequest) {
   const db = getDb();
@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
             throw new Error("Authorization Violation: Manifest agent mismatch.");
         }
 
-        const amount = Number(sData.price || sData.totalAmount || 0);
+        const totalFare = Number(sData.price || sData.totalAmount || 0);
 
         // 1. ATOMIC CUSTOMER SETTLEMENT (If not paid)
         if (sData.paymentStatus !== 'paid' && sData.paymentMethod === 'wallet') {
@@ -57,39 +57,39 @@ export async function POST(request: NextRequest) {
             const customerWalletSnap = await tx.get(customerWalletRef);
             const balance = customerWalletSnap.data()?.balance || 0;
 
-            if (balance < amount) {
-                // If wallet is empty, we cannot complete via this API yet.
+            if (balance < totalFare) {
                 return { 
                     success: false, 
                     error: 'PAYMENT_REQUIRED', 
                     message: 'Insufficient user wallet balance.', 
-                    outstanding: amount 
+                    outstanding: totalFare 
                 };
             }
 
             // Deduct from customer
             tx.update(customerWalletRef, { 
-                balance: FieldValue.increment(-amount), 
+                balance: FieldValue.increment(-totalFare), 
                 updatedAt: FieldValue.serverTimestamp() 
             });
             tx.update(db.collection('users').doc(sData.userId), { 
-                'wallet.balance': FieldValue.increment(-amount) 
+                'wallet.balance': FieldValue.increment(-totalFare) 
             });
             tx.update(serviceRef, { paymentStatus: 'paid' });
         }
 
         // 2. PARTNER YIELD CALCULATION (80% to Agent)
-        const netYield = Math.floor(amount * 0.8);
+        const netYield = Math.floor(totalFare * 0.8);
 
-        // 3. Mark Manifest as Delivered
+        // 3. Mark Manifest as Delivered with Full Transparency
         tx.update(serviceRef, {
             status: 'delivered',
             completedAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
+            totalFare: totalFare,
             agentYield: netYield
         });
 
-        // 4. Credit Agent Wallet Ledger
+        // 4. Credit Agent Wallet Ledger (Net)
         tx.set(agentWalletRef, { 
             balance: FieldValue.increment(netYield),
             updatedAt: FieldValue.serverTimestamp()
@@ -102,25 +102,34 @@ export async function POST(request: NextRequest) {
             updatedAt: FieldValue.serverTimestamp()
         });
 
-        // 6. Record Transaction Ledger Entry
+        // 6. Record Transaction Ledger Entry (TRANSPARENCY PROTOCOL)
+        // Global Admin Ledger gets the Full Fare
         const transactionRef = db.collection('transactions').doc();
         const txData = {
             id: transactionRef.id,
-            userId: agentId,
-            amount: netYield,
+            userId: sData.userId,
+            agentId: agentId,
+            amount: totalFare,
+            yield: netYield,
             type: 'credit',
             status: 'completed',
-            serviceType: 'Logistics Yield',
-            details: `Mission Success: #${serviceId.substring(0,6)}`,
+            serviceType: 'Logistics',
+            details: `Logistics Mission: #${serviceId.substring(0,6)}`,
             transactionDate: FieldValue.serverTimestamp(),
             relatedId: serviceId
         };
         tx.set(transactionRef, txData);
         
-        const userTxRef = db.collection('users').doc(agentId).collection('transactions').doc(transactionRef.id);
-        tx.set(userTxRef, txData);
+        // Agent's Personal Ledger gets the same manifest value
+        const agentTxRef = db.collection('users').doc(agentId).collection('transactions').doc(transactionRef.id);
+        tx.set(agentTxRef, {
+            ...txData,
+            details: `Delivery Yield: #${serviceId.substring(0,6)}`,
+            amount: netYield, // The actual wallet credit
+            missionValue: totalFare // For transparency
+        });
 
-        return { success: true, yield: netYield };
+        return { success: true, yield: netYield, totalFare };
     });
 
     if (result.error === 'PAYMENT_REQUIRED') {

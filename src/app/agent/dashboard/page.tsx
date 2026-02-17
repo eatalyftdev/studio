@@ -2,8 +2,7 @@
 
 /**
  * @fileOverview Redefined Agent Command Hub.
- * High-fidelity dual-pane architecture synchronized with mission manifests,
- * real-time financial auditing, and the national presence grid.
+ * Implements Transparency Protocol: Displays Gross Mission Volume alongside Net Earnings.
  */
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -42,7 +41,8 @@ import {
     Moon,
     Filter,
     ShieldAlert,
-    Utensils
+    Utensils,
+    Layers
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
@@ -75,7 +75,7 @@ type DeliveryRequest = {
 }
 
 const StatNode = ({ title, value, icon: Icon, color }: { title: string, value: string, icon: any, color: string }) => (
-    <div className="flex flex-col gap-2 rounded-[2rem] p-6 bg-card border border-border/50 shadow-sm transition-all hover:border-primary/30 group relative overflow-hidden">
+    <div className="flex flex-col gap-2 rounded-[2.5rem] p-6 bg-card border border-border/50 shadow-sm transition-all hover:border-primary/30 group relative overflow-hidden">
         <div className="flex items-center justify-between relative z-10">
             <p className="text-muted-foreground text-[9px] font-black uppercase tracking-[0.2em]">{title}</p>
             <div className={cn("p-2 rounded-xl bg-secondary group-hover:bg-primary/10 transition-colors", color)}>
@@ -120,7 +120,7 @@ export default function AgentDashboardPage() {
 
   const { data: agent, isLoading: isAgentLoading } = useDoc<AgentProfile>(agentProfileRef);
 
-  // REAL FINANCIAL AUDIT ENGINE
+  // FINANCIAL AUDIT ENGINE (Transparency Mode)
   const foodOrdersQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
     return query(collection(firestore, 'food_orders'), where('agentId', '==', user.uid), where('status', '==', 'delivered'));
@@ -140,17 +140,19 @@ export default function AgentDashboardPage() {
   const { data: parcels } = useCollection<any>(parcelsQuery);
   const { data: reviews } = useCollection<any>(reviewsQuery);
 
-  const { currentBalance, earningsToday, averageRating } = useMemo(() => {
+  const { walletBalance, missionVolume, earningsToday, averageRating } = useMemo(() => {
       const deliveredFood = foodOrders?.filter(o => o.id !== '_init') || [];
       const deliveredParcels = parcels?.filter(p => p.id !== '_init') || [];
       const validReviews = reviews?.filter(r => r.id !== '_init') || [];
       
-      const totalRevenue = 
+      const totalVolume = 
         deliveredFood.reduce((sum, o) => sum + (o.totalAmount || 0), 0) +
         deliveredParcels.reduce((sum, p) => sum + (p.price || 0), 0);
 
+      const netEarnings = Math.floor(totalVolume * 0.8);
+
       const today = startOfDay(new Date());
-      const todayRevenue = 
+      const todayVolume = 
         deliveredFood.filter(o => o.orderDate?.toDate() >= today).reduce((sum, o) => sum + (o.totalAmount || 0), 0) +
         deliveredParcels.filter(p => p.createdAt?.toDate() >= today).reduce((sum, p) => sum + (p.price || 0), 0);
 
@@ -159,13 +161,14 @@ export default function AgentDashboardPage() {
         : (agent?.rating || 5.0);
 
       return {
-          currentBalance: totalRevenue,
-          earningsToday: todayRevenue,
+          walletBalance: netEarnings,
+          missionVolume: totalVolume,
+          earningsToday: Math.floor(todayVolume * 0.8),
           averageRating: avgRating
       };
   }, [foodOrders, parcels, reviews, agent]);
 
-  // Geospatial Heartbeat: Update location while online
+  // Geospatial Heartbeat
   useEffect(() => {
       if (agent?.isOnline && agentLocation && agentProfileRef) {
           updateDoc(agentProfileRef, {
@@ -225,7 +228,6 @@ export default function AgentDashboardPage() {
         await updateDoc(agentProfileRef, { isOnline, availability, lastSeen: serverTimestamp() });
         toast({ title: `EataSync Node: ${availability.toUpperCase()}` });
 
-        // AUTO-ASSIGNMENT SYNC
         if (isOnline) {
             const pendingQuery = query(
                 collection(firestore, 'parcels'),
@@ -344,7 +346,7 @@ export default function AgentDashboardPage() {
                                 <div className="flex items-baseline gap-3">
                                     <span className="text-white/60 text-2xl font-black">₣</span>
                                     <h2 className="text-5xl md:text-6xl font-black tracking-tighter leading-none">
-                                        {currentBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                        {walletBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                     </h2>
                                 </div>
                             </div>
@@ -370,7 +372,7 @@ export default function AgentDashboardPage() {
                     </div>
 
                     <section className="grid grid-cols-2 gap-4">
-                        <StatNode title="Pilot Rank" value="ELITE" icon={ShieldCheck} color="text-primary" />
+                        <StatNode title="Mission Volume" value={`₣${missionVolume.toLocaleString()}`} icon={Layers} color="text-primary" />
                         <StatNode title="Hub Proximity" value="25 KM" icon={Navigation} color="text-blue-500" />
                     </section>
 
