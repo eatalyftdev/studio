@@ -36,6 +36,7 @@ import { collection, query, where, doc, getDoc, orderBy, limit } from 'firebase/
 import { format, formatDistanceToNow } from 'date-fns';
 import { Button } from '../ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
+import { Input } from '../ui/input';
 import { cn } from '@/lib/utils';
 import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../ui/dialog';
@@ -292,5 +293,5 @@ export default function DispatchPanel() {
             </DialogContent>
         </Dialog>
     </>
-  );
+);
 }
