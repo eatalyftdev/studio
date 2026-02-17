@@ -22,7 +22,8 @@ import {
     ChevronRight,
     Navigation as NavigationIcon,
     ShieldAlert,
-    CheckCircle2
+    CheckCircle2,
+    Truck
 } from 'lucide-react';
 import DriverMap from './driver-map';
 import { Badge } from '../ui/badge';
