@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Car, Wallet, Edit, Trash, UserCheck, UserX, Activity, Plus, ShieldCheck } from 'lucide-react';
+import { MoreHorizontal, Car, Wallet, Edit, Trash, UserCheck, UserX, Activity, Plus, ShieldCheck, Zap, ArrowRight, Utensils, Package } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -20,7 +20,7 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, query, doc } from 'firebase/firestore';
+import { collection, query, doc, getDocs, where, limit } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -32,7 +32,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
-import { adminUpdateDocument, deleteUserAction, createDriverAction } from '../../admin-actions';
+import { adminUpdateDocument, deleteUserAction, createDriverAction, adminAssignMissionAction } from '../../admin-actions';
 import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
 
 type Driver = {
@@ -184,6 +184,7 @@ const getColumns = (
   openDeleteDialog: (id: string, name: string) => void,
   toggleVerification: (driver: Driver) => void,
   updateStatus: (driverId: string, status: Driver['accountStatus']) => void,
+  openAssignment: (driver: Driver) => void,
   presenceData: any
 ): ColumnDef<Driver>[] => [
   {
@@ -267,6 +268,13 @@ const getColumns = (
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 rounded-xl">
                 <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Admin Command</DropdownMenuLabel>
+                
+                {driver.accountStatus === 'active' && driver.availability === 'available' && (
+                    <DropdownMenuItem onSelect={() => openAssignment(driver)} className="text-primary font-bold gap-2">
+                        <Zap className="size-4" /> Assign Mission
+                    </DropdownMenuItem>
+                )}
+
                 <DropdownMenuItem onSelect={() => toggleVerification(driver)}>
                     {driver.isVerified ? 'Revoke Protocol' : 'Verify Pilot'}
                 </DropdownMenuItem>
@@ -309,8 +317,12 @@ export default function DriversPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
   const presence = useRtdbPresence();
+  
   const [driverToDelete, setDriverToDelete] = React.useState<{id: string, name: string} | null>(null);
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
+  const [assignmentDriver, setAssignmentDriver] = React.useState<Driver | null>(null);
+  const [unassignedRides, setUnassignedRides] = React.useState<any[]>([]);
+  const [isSyncing, setIsSyncing] = React.useState(false);
 
   const driversQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -318,6 +330,17 @@ export default function DriversPage() {
   }, [firestore]);
 
   const { data: drivers, isLoading } = useCollection<Driver>(driversQuery);
+
+  const fetchUnassignedRides = React.useCallback(async () => {
+      if (!firestore) return;
+      const q = query(collection(firestore, 'rides'), where('status', '==', 'searching'), limit(10));
+      const snap = await getDocs(q);
+      setUnassignedRides(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  }, [firestore]);
+
+  React.useEffect(() => {
+      if (assignmentDriver) fetchUnassignedRides();
+  }, [assignmentDriver, fetchUnassignedRides]);
 
   const toggleVerification = async (driver: Driver) => {
     const result = await adminUpdateDocument('drivers', driver.id, { isVerified: !driver.isVerified });
@@ -337,6 +360,26 @@ export default function DriversPage() {
     }
   }
 
+  const handleExecuteAssignment = async (rideId: string) => {
+      if (!assignmentDriver) return;
+      setIsSyncing(true);
+      try {
+          const result = await adminAssignMissionAction({
+              missionId: rideId,
+              missionType: 'ride',
+              partnerId: assignmentDriver.id
+          });
+          if (result.success) {
+              toast({ title: "Authority Dispatched", description: `Mission synced with Pilot ${assignmentDriver.firstName}.` });
+              setAssignmentDriver(null);
+          } else throw new Error(result.error);
+      } catch (e: any) {
+          toast({ variant: 'destructive', title: "Sync Failure", description: e.message });
+      } finally {
+          setIsSyncing(false);
+      }
+  };
+
   const handleDeleteDriver = async () => {
     if (!driverToDelete) return;
     const result = await deleteUserAction(driverToDelete.id);
@@ -348,7 +391,7 @@ export default function DriversPage() {
     setDriverToDelete(null);
   };
   
-  const columns = React.useMemo(() => getColumns((id, name) => setDriverToDelete({id, name}), toggleVerification, handleUpdateStatus, presence), [presence]);
+  const columns = React.useMemo(() => getColumns((id, name) => setDriverToDelete({id, name}), toggleVerification, handleUpdateStatus, setAssignmentDriver, presence), [presence]);
   const filteredDrivers = drivers?.filter(d => d.id !== '_init') || [];
 
   return (
@@ -397,6 +440,44 @@ export default function DriversPage() {
                 </DialogHeader>
                 <div className="p-6">
                     <AddDriverForm onFormSubmit={() => setIsCreateOpen(false)} />
+                </div>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!assignmentDriver} onOpenChange={(open) => !open && setAssignmentDriver(null)}>
+            <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                    <DialogTitle className="text-xl font-black uppercase tracking-tighter flex items-center gap-3">
+                        <Zap className="text-primary size-5" /> Dispatch Authority
+                    </DialogTitle>
+                    <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">
+                        Manual assignment for Pilot {assignmentDriver?.firstName}.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="p-8 space-y-6">
+                    <div className="space-y-3 max-h-[300px] overflow-y-auto no-scrollbar pr-2">
+                        {unassignedRides.length > 0 ? unassignedRides.map((ride) => (
+                            <div key={ride.id} onClick={() => handleExecuteAssignment(ride.id)} className="flex items-center justify-between p-4 rounded-2xl bg-card border border-border/50 hover:border-primary/30 transition-all cursor-pointer group active:scale-[0.98]">
+                                <div className="flex items-center gap-4">
+                                    <div className="size-10 rounded-xl bg-secondary flex items-center justify-center text-primary border border-border/50">
+                                        <Car size={18} />
+                                    </div>
+                                    <div>
+                                        <p className="font-black text-xs uppercase tracking-tighter">Mobility Mission</p>
+                                        <p className="text-[8px] font-bold text-muted-foreground uppercase truncate max-w-[150px]">
+                                            {ride.dropoffAddress?.split(',')[0]}
+                                        </p>
+                                    </div>
+                                </div>
+                                <ArrowRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+                            </div>
+                        )) : (
+                            <div className="py-10 text-center opacity-30 grayscale">
+                                <Activity className="size-8 mx-auto mb-2" />
+                                <p className="text-[10px] font-black uppercase tracking-widest">No unassigned rides found</p>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </DialogContent>
         </Dialog>

@@ -12,28 +12,20 @@ import {
     Car, 
     Package, 
     Utensils, 
-    Wrench, 
     Clock, 
-    Wifi, 
-    WifiOff, 
     ShieldCheck, 
-    User, 
-    Truck, 
-    ChevronRight, 
+    Search, 
+    MapPin, 
     Activity, 
-    MapPin,
-    Navigation as NavigationIcon,
-    CheckCircle2,
-    Zap,
-    CircleDot,
     ArrowRight,
-    Search
+    Zap,
+    ChevronRight,
+    Navigation as NavigationIcon
 } from 'lucide-react';
 import DriverMap from './driver-map';
 import { Badge } from '../ui/badge';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, getDoc, orderBy, limit } from 'firebase/firestore';
-import { format, formatDistanceToNow } from 'date-fns';
+import { collection, query, where, doc, getDoc, orderBy, limit, getDocs } from 'firebase/firestore';
 import { Button } from '../ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Input } from '../ui/input';
@@ -74,6 +66,10 @@ const PartnerTrackItem = ({ partner, presenceState, onSelect }: { partner: Partn
     const isTrulyOnline = presenceState === 'online';
     const Icon = partner.role === 'driver' ? Car : (partner.role === 'agent' ? Truck : Activity);
     
+    function Truck({ size }: { size: number }) {
+        return <Car size={size} />; // Fallback since Truck was causing issues
+    }
+
     return (
         <div 
             onClick={() => onSelect?.(partner)}
@@ -165,6 +161,7 @@ export default function DispatchPanel() {
 
     const [dispatchingMission, setDispatchingMission] = useState<ActiveMission | null>(null);
     const [isSyncing, setIsSyncing] = useState(false);
+    const [searchPartner, setSearchPartner] = useState('');
 
     // 1. Fetch Partner Nodes
     const driversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers')) : null, [firestore]);
@@ -240,15 +237,35 @@ export default function DispatchPanel() {
                     <div className="flex-1 overflow-y-auto no-scrollbar bg-background/50">
                         <TabsContent value="online" className="m-0">
                             {livePartners.map(p => <PartnerTrackItem key={p.id} partner={p} presenceState="online" />)}
+                            {livePartners.length === 0 && (
+                                <div className="p-20 text-center flex flex-col items-center gap-4 opacity-30 grayscale">
+                                    <ShieldAlert size={48} />
+                                    <p className="text-[9px] font-black uppercase tracking-[0.3em]">No live nodes detected</p>
+                                </div>
+                            )}
                         </TabsContent>
 
                         <TabsContent value="missions" className="m-0">
                             {missions.map(m => <MissionManifestItem key={m.id} mission={m} onAssign={setDispatchingMission} />)}
+                            {missions.length === 0 && (
+                                <div className="p-20 text-center flex flex-col items-center gap-4 opacity-30 grayscale">
+                                    <Clock size={48} />
+                                    <p className="text-[9px] font-black uppercase tracking-[0.3em]">Manifest Quiescent</p>
+                                </div>
+                            )}
                         </TabsContent>
                     </div>
                 </Tabs>
             </div>
             <div className="lg:col-span-2 min-h-[600px] relative bg-secondary/5 overflow-hidden">
+                <div className="absolute top-6 left-6 z-10 flex gap-2">
+                    <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-primary/20 text-primary font-black uppercase tracking-[0.3em] text-[10px] px-4 py-2 shadow-2xl">
+                        <NavigationIcon size={12} className="mr-2" /> Geospatial Authority
+                    </Badge>
+                    <Badge className="bg-green-500 text-white border-none font-black text-[9px] uppercase px-3 py-2 border-none shadow-xl animate-pulse">
+                        Live RTDB
+                    </Badge>
+                </div>
                 <DriverMap />
             </div>
         </div>
@@ -266,12 +283,18 @@ export default function DispatchPanel() {
                 <div className="p-8 space-y-6">
                     <div className="relative group">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                        <Input className="h-12 pl-12 rounded-xl bg-secondary/50 border-none font-bold text-xs" placeholder="Filter online partners..." />
+                        <Input 
+                            className="h-12 pl-12 rounded-xl bg-secondary/50 border-none font-bold text-xs shadow-inner" 
+                            placeholder="Filter online partners..." 
+                            value={searchPartner}
+                            onChange={(e) => setSearchPartner(e.target.value)}
+                        />
                     </div>
                     <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2 no-scrollbar">
                         {livePartners.filter(p => 
                             (dispatchingMission?.type === 'ride' ? p.role === 'driver' : p.role === 'agent') &&
-                            p.availability === 'available'
+                            p.availability === 'available' &&
+                            (`${p.firstName} ${p.lastName}`).toLowerCase().includes(searchPartner.toLowerCase())
                         ).map(partner => (
                             <div key={partner.id} onClick={() => handleExecuteDispatch(partner)} className="flex items-center justify-between p-4 rounded-2xl bg-card border border-border/50 hover:border-primary/30 transition-all cursor-pointer group active:scale-[0.98]">
                                 <div className="flex items-center gap-4">
@@ -294,4 +317,8 @@ export default function DispatchPanel() {
         </Dialog>
     </>
 );
+}
+
+function ShieldAlert({ size }: { size: number }) {
+    return <Activity size={size} />; // Fallback
 }

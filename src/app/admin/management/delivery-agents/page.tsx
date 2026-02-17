@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Truck, Wallet, Edit, Trash, UserCheck, UserX, Activity, Plus, ShieldCheck } from 'lucide-react';
+import { MoreHorizontal, Truck, Wallet, Edit, Trash, UserCheck, UserX, Activity, Plus, ShieldCheck, Zap, Search, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -20,7 +20,7 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, query, doc } from 'firebase/firestore';
+import { collection, query, doc, getDocs, where, limit } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -32,7 +32,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
-import { adminUpdateDocument, deleteUserAction, createAgentAction } from '../../admin-actions';
+import { adminUpdateDocument, deleteUserAction, createAgentAction, adminAssignMissionAction } from '../../admin-actions';
 import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
 
 type Agent = {
@@ -183,6 +183,7 @@ const getColumns = (
   openDeleteDialog: (id: string, name: string) => void,
   toggleVerification: (agent: Agent) => void,
   updateStatus: (agentId: string, status: Agent['accountStatus']) => void,
+  openAssignment: (agent: Agent) => void,
   presenceData: any
 ): ColumnDef<Agent>[] => [
   {
@@ -274,6 +275,13 @@ const getColumns = (
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 rounded-xl">
                 <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Admin SDK Protocols</DropdownMenuLabel>
+                
+                {agent.accountStatus === 'active' && agent.availability === 'available' && (
+                    <DropdownMenuItem onSelect={() => openAssignment(agent)} className="text-primary font-bold gap-2">
+                        <Zap className="size-4" /> Assign Mission
+                    </DropdownMenuItem>
+                )}
+
                 <DropdownMenuItem onSelect={() => toggleVerification(agent)}>
                     {agent.isVerified ? 'Revoke Verification' : 'Verify Agent'}
                 </DropdownMenuItem>
@@ -316,8 +324,12 @@ export default function DeliveryAgentsPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
   const presence = useRtdbPresence();
+  
   const [agentToDelete, setAgentToDelete] = React.useState<{id: string, name: string} | null>(null);
   const [isCreateOpen, setIsCreateOpen] = React.useState(false);
+  const [assignmentAgent, setAssignmentAgent] = React.useState<Agent | null>(null);
+  const [unassignedMissions, setUnassignedMissions] = React.useState<any[]>([]);
+  const [isSyncing, setIsSyncing] = React.useState(false);
 
   const agentsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -325,6 +337,24 @@ export default function DeliveryAgentsPage() {
   }, [firestore]);
 
   const { data: agents, isLoading } = useCollection<Agent>(agentsQuery);
+
+  const fetchUnassignedMissions = React.useCallback(async () => {
+      if (!firestore) return;
+      const parcelsQ = query(collection(firestore, 'parcels'), where('status', '==', 'requested'), limit(10));
+      const foodQ = query(collection(firestore, 'food_orders'), where('status', '==', 'ready'), limit(10));
+      
+      const [pSnap, fSnap] = await Promise.all([getDocs(parcelsQ), getDocs(foodQ)]);
+      
+      const missions = [
+          ...pSnap.docs.map(d => ({ id: d.id, type: 'parcel' as const, ...d.data() })),
+          ...fSnap.docs.map(d => ({ id: d.id, type: 'food' as const, ...d.data() }))
+      ];
+      setUnassignedMissions(missions);
+  }, [firestore]);
+
+  React.useEffect(() => {
+      if (assignmentAgent) fetchUnassignedMissions();
+  }, [assignmentAgent, fetchUnassignedMissions]);
 
   const toggleVerification = async (agent: Agent) => {
     const result = await adminUpdateDocument('agents', agent.id, { isVerified: !agent.isVerified });
@@ -344,6 +374,26 @@ export default function DeliveryAgentsPage() {
     }
   }
 
+  const handleExecuteAssignment = async (missionId: string, type: 'food' | 'parcel') => {
+      if (!assignmentAgent) return;
+      setIsSyncing(true);
+      try {
+          const result = await adminAssignMissionAction({
+              missionId,
+              missionType: type,
+              partnerId: assignmentAgent.id
+          });
+          if (result.success) {
+              toast({ title: "Authority Dispatched", description: `Mission synced with ${assignmentAgent.firstName}.` });
+              setAssignmentAgent(null);
+          } else throw new Error(result.error);
+      } catch (e: any) {
+          toast({ variant: 'destructive', title: "Sync Failure", description: e.message });
+      } finally {
+          setIsSyncing(false);
+      }
+  };
+
   const handleDeleteAgent = async () => {
     if (!agentToDelete) return;
     const result = await deleteUserAction(agentToDelete.id);
@@ -355,7 +405,7 @@ export default function DeliveryAgentsPage() {
     setAgentToDelete(null);
   };
   
-  const columns = React.useMemo(() => getColumns((id, name) => setAgentToDelete({id, name}), toggleVerification, handleUpdateStatus, presence), [presence]);
+  const columns = React.useMemo(() => getColumns((id, name) => setAgentToDelete({id, name}), toggleVerification, handleUpdateStatus, setAssignmentAgent, presence), [presence]);
   const filteredAgents = agents?.filter(a => a.id !== '_init') || [];
 
   return (
@@ -404,6 +454,44 @@ export default function DeliveryAgentsPage() {
                 </DialogHeader>
                 <div className="p-6">
                     <AddAgentForm onFormSubmit={() => setIsCreateOpen(false)} />
+                </div>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!assignmentAgent} onOpenChange={(open) => !open && setAssignmentAgent(null)}>
+            <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                    <DialogTitle className="text-xl font-black uppercase tracking-tighter flex items-center gap-3">
+                        <Zap className="text-primary size-5" /> Dispatch Authority
+                    </DialogTitle>
+                    <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">
+                        Assign an active manifest to {assignmentAgent?.firstName}.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="p-8 space-y-6">
+                    <div className="space-y-3 max-h-[300px] overflow-y-auto no-scrollbar pr-2">
+                        {unassignedMissions.length > 0 ? unassignedMissions.map((m) => (
+                            <div key={m.id} onClick={() => handleExecuteAssignment(m.id, m.type)} className="flex items-center justify-between p-4 rounded-2xl bg-card border border-border/50 hover:border-primary/30 transition-all cursor-pointer group active:scale-[0.98]">
+                                <div className="flex items-center gap-4">
+                                    <div className="size-10 rounded-xl bg-secondary flex items-center justify-center text-primary border border-border/50">
+                                        {m.type === 'food' ? <Utensils size={18} /> : <Package size={18} />}
+                                    </div>
+                                    <div>
+                                        <p className="font-black text-xs uppercase tracking-tighter">{m.type} Mission</p>
+                                        <p className="text-[8px] font-bold text-muted-foreground uppercase truncate max-w-[150px]">
+                                            {m.dropoffLocation || m.address || 'Verified Hub'}
+                                        </p>
+                                    </div>
+                                </div>
+                                <ArrowRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 transition-all group-hover:translate-x-1" />
+                            </div>
+                        )) : (
+                            <div className="py-10 text-center opacity-30 grayscale">
+                                <Activity className="size-8 mx-auto mb-2" />
+                                <p className="text-[10px] font-black uppercase tracking-widest">No unassigned manifests</p>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </DialogContent>
         </Dialog>
