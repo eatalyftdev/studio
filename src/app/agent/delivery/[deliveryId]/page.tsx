@@ -2,14 +2,14 @@
 
 /**
  * @fileOverview Redefined Agent Delivery Terminal.
- * High-fidelity mission command featuring optimized scroll geometry,
- * live geospatial tracking, and integrated action dock.
+ * Optimized mission command featuring fluid scroll geometry,
+ * high-fidelity manifest details, and hardened Admin SDK settlement.
  */
 
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
-import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc, getDoc, onSnapshot, writeBatch, serverTimestamp, increment } from 'firebase/firestore';
+import { useUser, useFirestore } from '@/firebase';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -25,8 +25,6 @@ import {
     X,
     Star,
     Activity,
-    Zap,
-    ChevronRight,
     ArrowRight,
     Loader2,
     Package,
@@ -45,6 +43,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { format } from 'date-fns';
+import { useAgentActions } from '@/hooks/use-agent-actions';
 
 type Delivery = {
     id: string;
@@ -55,9 +54,11 @@ type Delivery = {
     status: string;
     chatId?: string;
     price: number;
-    orderType: 'food' | 'parcel';
-    pickupCoords?: { lat: number; lng: number };
-    dropoffCoords?: { lat: number; lng: number };
+    totalAmount?: number;
+    orderType: 'parcel' | 'food';
+    pickupCoords?: { lat: number, lng: number };
+    dropoffCoords?: { lat: number, lng: number };
+    items?: { name: string; quantity: number; price: number }[];
 };
 
 type DeliveryUser = {
@@ -173,15 +174,15 @@ function DeliveryTerminalContent() {
     const deliveryId = params.deliveryId as string;
     const firestore = useFirestore();
     const { toast } = useToast();
+    const { updateMissionStatus, isActionLoading } = useAgentActions();
 
     const [delivery, setDelivery] = useState<Delivery | null>(null);
     const [deliveryUser, setDeliveryUser] = useState<DeliveryUser | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [isCompleting, setIsCompleting] = useState(false);
     const [isDark, setIsDark] = useState(false);
     const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
 
-    const { isLoaded, loadError } = useLoadScript({
+    const { isLoaded } = useLoadScript({
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
         libraries,
     });
@@ -212,7 +213,7 @@ function DeliveryTerminalContent() {
         
         const unsubscribe = onSnapshot(deliveryRef, async (deliverySnap) => {
             if (deliverySnap.exists()) {
-                const deliveryData = { id: deliverySnap.id, ...deliverySnap.data() } as Delivery;
+                const deliveryData = { id: deliverySnap.id, orderType: type || 'parcel', ...deliverySnap.data() } as Delivery;
                 setDelivery(deliveryData);
 
                 if (deliveryData.userId) {
@@ -223,78 +224,29 @@ function DeliveryTerminalContent() {
                     }
                 }
                 setIsLoading(false);
-            } else if (!type) {
-                const foodRef = doc(firestore, 'food_orders', deliveryId);
-                const foodSnap = await getDoc(foodRef);
-                if (foodSnap.exists()) {
-                    const foodData = { id: foodSnap.id, ...foodSnap.data(), orderType: 'food' } as any;
-                    setDelivery(foodData);
-                    if (foodData.userId) {
-                        const uSnap = await getDoc(doc(firestore, 'users', foodData.userId));
-                        if (uSnap.exists()) setDeliveryUser(uSnap.data() as DeliveryUser);
-                    }
+            } else {
+                // FALLBACK: Probing alternate cluster if type is ambiguous
+                const otherCol = initialCollection === 'parcels' ? 'food_orders' : 'parcels';
+                const otherRef = doc(firestore, otherCol, deliveryId);
+                const otherSnap = await getDoc(otherRef);
+                if (otherSnap.exists()) {
+                    const otherData = { id: otherSnap.id, orderType: otherCol === 'food_orders' ? 'food' : 'parcel', ...otherSnap.data() } as any;
+                    setDelivery(otherData);
                     setIsLoading(false);
                 } else {
                     setIsLoading(false);
                 }
-            } else {
-                setIsLoading(false);
             }
         });
 
         return () => unsubscribe();
     }, [agentUser, firestore, deliveryId, searchParams]);
 
-    const handleUpdateStatus = async (newStatus: string) => {
-        if (!delivery || !firestore || !agentUser) return;
-        setIsCompleting(true);
-        try {
-            const collectionName = delivery.orderType === 'food' ? 'food_orders' : 'parcels';
-            const deliveryRef = doc(firestore, collectionName, delivery.id);
-            const agentRef = doc(firestore, 'agents', agentUser.uid);
-            const walletRef = doc(firestore, 'wallets', agentUser.uid);
-            
-            const batch = writeBatch(firestore);
-            batch.update(deliveryRef, { status: newStatus, updatedAt: serverTimestamp() });
-            
-            if (newStatus === 'delivered') {
-                const grossAmount = delivery.price || (delivery as any).totalAmount || 0;
-                const netYield = Math.floor(grossAmount * 0.8);
-                
-                batch.update(walletRef, { 
-                    balance: increment(netYield), 
-                    updatedAt: serverTimestamp() 
-                });
-
-                const transactionRef = doc(collection(firestore, 'users', agentUser.uid, 'transactions'));
-                batch.set(transactionRef, {
-                    id: transactionRef.id,
-                    userId: agentUser.uid,
-                    amount: netYield,
-                    type: 'credit',
-                    status: 'completed',
-                    serviceType: 'Logistics Yield',
-                    details: `Mission Success: #${delivery.id.substring(0,6)}`,
-                    transactionDate: serverTimestamp()
-                });
-
-                batch.update(agentRef, { 
-                    availability: 'available', 
-                    currentJobId: null, 
-                    lastSeen: serverTimestamp() 
-                });
-                toast({ title: 'Mission Accomplished! 🏁', description: `Settlement of ₣${netYield.toLocaleString()} synchronized.` });
-                router.push(`/agent/dashboard`);
-            } else {
-                 toast({ title: 'Status Synchronized', description: `Mission is now ${newStatus.replace('_', ' ')}.`});
-            }
-
-            await batch.commit();
-
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Sync Error', description: error.message });
-        } finally {
-            setIsCompleting(false);
+    const handleUpdate = async (newStatus: string) => {
+        if (!delivery) return;
+        const success = await updateMissionStatus(delivery.id, delivery.orderType, newStatus);
+        if (success && newStatus === 'delivered') {
+            router.replace('/agent/dashboard');
         }
     };
 
@@ -329,7 +281,6 @@ function DeliveryTerminalContent() {
 
             <main className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
                 
-                {/* Fixed Map Height on Mobile */}
                 <section className="h-[40vh] lg:flex-1 relative bg-secondary/20 shrink-0 lg:min-h-full">
                     <DeliveryLiveMap delivery={delivery} agent={agentUser} isDark={isDark} onRouteInfo={handleRouteInfo} />
                     <div className="absolute inset-0 bg-gradient-to-b from-background/20 via-transparent to-background/20 pointer-events-none"></div>
@@ -347,13 +298,9 @@ function DeliveryTerminalContent() {
                     </div>
                 </section>
 
-                {/* Truly Scrollable Info Panel */}
-                <section className={cn(
-                    "flex-1 lg:w-[420px] lg:flex-none bg-background border-t lg:border-t-0 lg:border-l border-border/50 shadow-2xl flex flex-col z-30",
-                    "overflow-hidden" // Main container hidden, internal scrolls
-                )}>
+                <section className="flex-1 lg:w-[420px] lg:flex-none bg-background border-t lg:border-t-0 lg:border-l border-border/50 shadow-2xl flex flex-col z-30 overflow-hidden">
                     <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
-                        <div className="p-8 space-y-10">
+                        <div className="p-8 space-y-10 pb-40">
                             <div className="text-center space-y-2">
                                 <div className="inline-flex items-center gap-2 mb-2">
                                     <CheckCircle2 className="text-primary size-6 animate-pulse" />
@@ -396,10 +343,22 @@ function DeliveryTerminalContent() {
                                     </div>
                                 </div>
 
+                                {delivery.orderType === 'food' && delivery.items && (
+                                    <div className="pt-6 border-t border-border/10 space-y-3">
+                                        <span className="text-[8px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60">Asset List</span>
+                                        {delivery.items.map((item, idx) => (
+                                            <div key={idx} className="flex justify-between items-center">
+                                                <p className="text-xs font-bold uppercase truncate">{item.quantity}x {item.name}</p>
+                                                <CheckCircle2 size={12} className="text-emerald-500" />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+
                                 <div className="pt-6 border-t border-border/10 flex items-center justify-between">
                                     <div className="flex flex-col">
                                         <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Est. Settlement</span>
-                                        <span className="text-xl font-black text-primary tracking-tighter">₣ {(delivery.price || (delivery as any).totalAmount || 0).toLocaleString()}</span>
+                                        <span className="text-xl font-black text-primary tracking-tighter">₣ {(delivery.price || delivery.totalAmount || 0).toLocaleString()}</span>
                                     </div>
                                     <div className="text-right">
                                         <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Route Data</span>
@@ -422,8 +381,7 @@ function DeliveryTerminalContent() {
                         </div>
                     </div>
 
-                    {/* Action Dock: Stickied to bottom of panel, not global nav */}
-                    <div className="p-6 bg-background border-t border-border/50 space-y-4 shrink-0 pb-10">
+                    <div className="p-6 bg-background/90 backdrop-blur-xl border-t border-border/50 space-y-4 shrink-0 pb-10 fixed bottom-0 left-0 right-0 lg:absolute lg:sticky lg:bottom-0 z-40">
                         <div className="grid grid-cols-2 gap-4">
                             <Button asChild variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 hover:border-primary/30 flex flex-col gap-1 active:scale-95 group transition-all">
                                 <Link href={delivery.chatId ? `/chat/${delivery.chatId}` : '#'}>
@@ -440,17 +398,17 @@ function DeliveryTerminalContent() {
                         </div>
 
                         <Button 
-                            onClick={() => handleUpdateStatus(isAtPickup ? 'in_transit' : 'delivered')} 
-                            disabled={isCompleting}
+                            onClick={() => handleUpdate(isAtPickup ? 'in_transit' : 'delivered')} 
+                            disabled={isActionLoading}
                             className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-[1.5rem] text-sm uppercase tracking-[0.2em] shadow-2xl shadow-primary/40 flex items-center justify-between px-8 transition-all active:scale-[0.98] group relative overflow-hidden"
                         >
                             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                             <div className="flex flex-col items-start relative z-10 leading-none">
-                                <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isCompleting ? 'Syncing...' : 'Required Action'}</span>
+                                <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isActionLoading ? 'Syncing...' : 'Required Action'}</span>
                                 <span>{isAtPickup ? 'Confirm Pickup' : 'Complete Mission'}</span>
                             </div>
                             <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10 relative z-10 shadow-lg">
-                                <ArrowRight size={20} strokeWidth={3} />
+                                {isActionLoading ? <Loader2 className="size-5 animate-spin" /> : <ArrowRight size={20} strokeWidth={3} />}
                             </div>
                         </Button>
                     </div>
