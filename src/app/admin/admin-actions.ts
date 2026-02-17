@@ -59,7 +59,7 @@ export async function adminAssignMissionAction(payload: {
                     [partnerId]: { 
                         name: `${pData.firstName} ${pData.lastName}`, 
                         role: missionType === 'ride' ? 'driver' : 'agent',
-                        avatarUrl: pData.photoUrl || ''
+                        avatarUrl: pData.photoUrl || pData.profileImageUrl || ''
                     }
                 },
                 [`${missionType}Id`]: missionId,
@@ -172,6 +172,60 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
 
         await missionRef.update({ status, updatedAt: Timestamp.now(), lastModifiedBy: 'admin_node' });
         return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Privileged Cash Collection Node.
+ * Verifies settlement and credits partner yield.
+ */
+export async function collectCashPaymentAction(type: 'ride' | 'parcel', id: string, collectedBy: string) {
+    const db = getDb();
+    const collectionName = type === 'ride' ? 'rides' : 'parcels';
+    const docRef = db.collection(collectionName).doc(id);
+
+    try {
+        await db.runTransaction(async (tx) => {
+            const docSnap = await tx.get(docRef);
+            if (!docSnap.exists) throw new Error(`${type} not found.`);
+            const data = docSnap.data()!;
+            
+            tx.update(docRef, { paymentStatus: 'paid', paidAt: FieldValue.serverTimestamp() });
+
+            const transactionRef = db.collection('transactions').doc();
+            tx.set(transactionRef, {
+                id: transactionRef.id,
+                userId: data.userId,
+                [`${type}Id`]: id,
+                amount: data.fare || data.price,
+                method: 'cash',
+                status: 'completed',
+                type: 'payment',
+                transactionDate: FieldValue.serverTimestamp(),
+                metadata: { reason: `Cash payment collected by admin: ${collectedBy}` }
+            });
+            
+            const partnerId = data.driverId || data.agentId;
+            if(partnerId) {
+                const yieldAmt = Math.floor((data.fare || data.price) * 0.8);
+                const pWalletRef = db.collection('wallets').doc(partnerId);
+                tx.set(pWalletRef, { balance: FieldValue.increment(yieldAmt), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+            }
+        });
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Privileged Refund & Termination Node.
+ */
+export async function refundMissionAction(missionId: string, missionType: 'Ride' | 'Parcel' | 'Food', reason: string) {
+    try {
+        return await cancelMissionAndRefund({ missionId, missionType, reason });
     } catch (error: any) {
         return { success: false, error: error.message };
     }
