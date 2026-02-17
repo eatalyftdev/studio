@@ -39,7 +39,8 @@ import {
     Moon,
     Award,
     CheckCircle2,
-    MapPin
+    MapPin,
+    Shield
 } from 'lucide-react';
 import { format, isToday } from 'date-fns';
 import { Order } from '@/lib/types';
@@ -48,6 +49,7 @@ import { useUserNotifications } from '@/hooks/use-user-notifications';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 
@@ -108,7 +110,7 @@ type AgentProfile = {
 };
 
 const StatNode = ({ label, value, color, icon: Icon }: { label: string, value: string, color?: string, icon?: any }) => (
-    <div className="flex flex-col items-center justify-center p-4 rounded-3xl bg-secondary/30 border border-border/50 shadow-inner group hover:border-primary/30 transition-all duration-500 overflow-hidden relative">
+    <div className="flex flex-col items-center justify-center p-4 rounded-3xl bg-secondary/30 border border-border/50 shadow-inner group hover:border-primary/30 transition-all overflow-hidden relative">
         {Icon && <Icon size={14} className={cn("mb-2 opacity-40", color)} />}
         <p className={cn("text-lg font-black tracking-tighter leading-none relative z-10", color || "text-foreground")}>{value}</p>
         <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground mt-1.5 opacity-60 relative z-10">{label}</p>
@@ -408,8 +410,8 @@ export default function AgentProfilePage() {
 
                         <section className="space-y-6">
                             <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Asset Intelligence</h3>
-                            <div className="p-8 rounded-[2.5rem] bg-card border border-border/50 shadow-sm relative overflow-hidden group">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 relative z-10">
+                            <div className="p-8 rounded-[3rem] bg-card border border-border/50 shadow-sm relative overflow-hidden group">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-10 relative z-10">
                                     <div className="flex items-center gap-5">
                                         <div className="size-14 rounded-2xl bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-inner">
                                             <VehicleIcon type={agent.vehicleDetails.type} />
