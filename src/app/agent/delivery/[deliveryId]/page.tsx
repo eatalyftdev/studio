@@ -1,7 +1,14 @@
 'use client';
 
+/**
+ * @fileOverview Redefined Agent Delivery Terminal.
+ * High-fidelity mission command featuring dual-pane responsive layout,
+ * theme synchronization, and integrated user communication nodes.
+ */
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
+import Image from 'next/image';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, getDoc, updateDoc, onSnapshot, writeBatch, serverTimestamp } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -104,7 +111,6 @@ export default function AgentDeliveryPage() {
                 }
                 setIsLoading(false);
             } else {
-                // Fallback check for food_orders if not in parcels
                 const foodRef = doc(firestore, 'food_orders', deliveryId);
                 const foodSnap = await getDoc(foodRef);
                 if (foodSnap.exists()) {
@@ -182,7 +188,7 @@ export default function AgentDeliveryPage() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={toggleTheme}>
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 hover:bg-secondary" onClick={toggleTheme}>
                         {isDark ? <Sun size={20} /> : <Moon size={20} />}
                     </Button>
                     <Badge variant="outline" className="hidden sm:flex h-10 px-4 rounded-xl border-primary/20 text-primary font-black uppercase text-[10px] bg-primary/5">
