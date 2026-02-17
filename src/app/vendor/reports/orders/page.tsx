@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, doc, getDoc } from 'firebase/firestore';
+import { collection, query, orderBy, doc, getDoc, where } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
 import { MoreHorizontal, ArrowUpDown } from 'lucide-react';
@@ -71,7 +71,10 @@ const getColumns = (
    {
     accessorKey: 'orderDate',
     header: 'Date',
-    cell: ({ row }) => format(row.original.orderDate.toDate(), 'PPP'),
+    cell: ({ row }) => {
+        const d = row.original.orderDate?.toDate?.() || new Date();
+        return format(d, 'PPP');
+    },
   },
   {
     accessorKey: 'status',
@@ -132,7 +135,12 @@ export default function VendorOrderReportsPage() {
 
   const ordersQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, 'vendors', user.uid, 'food_orders'), orderBy('orderDate', 'desc'));
+    // Updated path to top-level collection with vendorId filter
+    return query(
+        collection(firestore, 'food_orders'), 
+        where('vendorId', '==', user.uid),
+        orderBy('orderDate', 'desc')
+    );
   }, [firestore, user]);
 
   const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
@@ -151,21 +159,21 @@ export default function VendorOrderReportsPage() {
   const filteredOrders = orders?.filter(o => o.id !== '_init') || [];
 
   return (
-    <div className="flex-1 space-y-4 p-4 pt-6 md:p-8 bg-background-dark min-h-screen text-white">
+    <div className="flex-1 space-y-4 p-4 pt-6 md:p-8 bg-background min-h-screen">
        <div className="flex items-center justify-between mb-6">
             <h2 className="text-3xl font-bold tracking-tight">Order Reports</h2>
              <Button variant="outline" onClick={() => router.back()}>Back to Dashboard</Button>
        </div>
-      <Card className="bg-surface-dark border-white/5">
+      <Card>
         <CardHeader>
           <CardTitle>All Orders</CardTitle>
-          <CardDescription className="text-white/60">View and manage all historical orders for your restaurant.</CardDescription>
+          <CardDescription>View and manage all historical orders for your restaurant.</CardDescription>
         </CardHeader>
         <CardContent>
-          {filteredOrders ? (
+          {filteredOrders.length > 0 ? (
             <DataTable columns={columns} data={filteredOrders} filterColumn="id" />
           ) : (
-            <p>No orders found.</p>
+            <p className="text-center text-muted-foreground py-10">No orders found.</p>
           )}
         </CardContent>
       </Card>

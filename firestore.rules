@@ -128,7 +128,11 @@ service cloud.firestore {
     }
 
     match /rides/{rideId} {
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid);
+      allow read: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == uid() || 
+        resource.data.get('driverId', '') == uid()
+      );
       allow write: if false; 
     }
 
@@ -140,8 +144,16 @@ service cloud.firestore {
     match /parcels/{parcelId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow get: if true;
-      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
+      allow list: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == uid() || 
+        resource.data.get('agentId', '') == uid()
+      );
+      allow update: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == uid() || 
+        resource.data.get('agentId', '') == uid()
+      );
     }
 
     match /bus/{bookingId} {
@@ -150,9 +162,19 @@ service cloud.firestore {
     }
 
     match /food_orders/{orderId} {
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid);
-      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid);
+      allow create: if isSignedIn();
+      allow read: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == uid() || 
+        resource.data.vendorId == uid() || 
+        resource.data.get('agentId', '') == uid()
+      );
+      allow update: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == uid() || 
+        resource.data.vendorId == uid() || 
+        resource.data.get('agentId', '') == uid()
+      );
     }
 
     match /handyman_jobs/{id} {
@@ -255,13 +277,26 @@ service cloud.firestore {
     ===================================================== */
     
     match /{path=**}/food_orders/{orderId} {
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.vendorId == request.auth.uid || resource.data.agentId == request.auth.uid);
+      allow read: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == uid() || 
+        resource.data.vendorId == uid() || 
+        resource.data.get('agentId', '') == uid()
+      );
     }
     match /{path=**}/rides/{rideId} {
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.driverId == request.auth.uid);
+      allow read: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == uid() || 
+        resource.data.get('driverId', '') == uid()
+      );
     }
     match /{path=**}/parcels/{parcelId} {
-      allow read: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.agentId == request.auth.uid);
+      allow read: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == uid() || 
+        resource.data.get('agentId', '') == uid()
+      );
     }
 
     /* =====================================================

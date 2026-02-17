@@ -4,7 +4,7 @@
 import React, { useMemo, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, collectionGroup } from 'firebase/firestore';
+import { collection, query, where, orderBy } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { ArrowLeft, Package, Utensils, MapPin, ChevronRight, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -80,8 +80,9 @@ export default function AgentOrdersPage() {
 
   const assignedFoodOrdersQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
+    // Changed from collectionGroup to direct collection query for consistency with top-level food_orders
     return query(
-      collectionGroup(firestore, 'food_orders'),
+      collection(firestore, 'food_orders'),
       where('agentId', '==', user.uid),
       where('status', 'in', ['ready', 'out_for_delivery']),
       orderBy('orderDate', 'desc')
