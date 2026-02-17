@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview High-integrity promo code validation engine.
@@ -19,6 +18,7 @@ export type PromoValidationResult = {
         code: string;
         discountType: 'percentage' | 'fixed';
         discountValue: number;
+        creatorId?: string;
     };
 };
 
@@ -126,7 +126,8 @@ const validatePromoFlow = ai.defineFlow(
                     id: promo.id,
                     code: promo.code,
                     discountType: promo.discountType,
-                    discountValue: promo.discountValue
+                    discountValue: promo.discountValue,
+                    creatorId: promo.creatorId || null
                 }
             };
 

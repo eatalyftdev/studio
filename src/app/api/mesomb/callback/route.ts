@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/byte';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
@@ -75,10 +75,14 @@ export async function POST(request: NextRequest) {
             'wallet.points': FieldValue.increment(pointsEarned)
         }, { merge: true });
 
-        // Record usage if promo was applied
+        // Handle Promo Usage and Influencer Referral
         if (paymentData.promoId) {
             const promoRef = db.collection('promo_codes').doc(paymentData.promoId);
+            const promoSnap = await tx.get(promoRef);
+            const promoData = promoSnap.data();
+
             const usageRef = db.collection('promo_usage').doc(`${paymentData.promoId}_${userId}`);
+            
             tx.update(promoRef, { usedCount: FieldValue.increment(1) });
             tx.set(usageRef, {
                 promoId: paymentData.promoId,
@@ -86,6 +90,18 @@ export async function POST(request: NextRequest) {
                 usedCount: FieldValue.increment(1),
                 lastUsedAt: FieldValue.serverTimestamp()
             }, { merge: true });
+
+            // Reward Influencer if code is linked
+            if (promoData?.creatorId) {
+                const influencerRef = db.collection('influencers').doc(promoData.creatorId);
+                const referralReward = Math.round(amount * 0.05);
+                tx.update(influencerRef, {
+                    promoCodesUsed: FieldValue.increment(1),
+                    revenue: FieldValue.increment(referralReward),
+                    balance: FieldValue.increment(referralReward),
+                    lastActivity: FieldValue.serverTimestamp()
+                });
+            }
         }
 
         const txRecord = {

@@ -60,6 +60,9 @@ export async function processWalletPayment({
       // 2. Handle Promo Usage if applicable
       if (promoDetails?.id) {
           const promoRef = db.collection('promo_codes').doc(promoDetails.id);
+          const promoSnap = await tx.get(promoRef);
+          const promoData = promoSnap.data();
+          
           const usageRef = db.collection('promo_usage').doc(`${promoDetails.id}_${userId}`);
           
           tx.update(promoRef, { usedCount: FieldValue.increment(1) });
@@ -69,6 +72,19 @@ export async function processWalletPayment({
               usedCount: FieldValue.increment(1),
               lastUsedAt: Timestamp.now()
           }, { merge: true });
+
+          // INFLUENCER REWARD PROTOCOL
+          if (promoData?.creatorId) {
+              const influencerRef = db.collection('influencers').doc(promoData.creatorId);
+              // Calculate Referral Revenue (5% of order amount)
+              const referralRevenue = Math.round(amount * 0.05);
+              tx.update(influencerRef, {
+                  promoCodesUsed: FieldValue.increment(1),
+                  revenue: FieldValue.increment(referralRevenue),
+                  balance: FieldValue.increment(referralRevenue),
+                  lastActivity: Timestamp.now()
+              });
+          }
       }
 
       // 3. Record Ledger Entry with Tax context

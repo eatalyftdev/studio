@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -13,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
-import { Tag, Plus, Pencil, Trash, Percent, Calendar } from 'lucide-react';
+import { Tag, Plus, Pencil, Trash, Percent, Calendar, Star } from 'lucide-react';
 import { DataTable } from '../users/data-table';
 import { ColumnDef } from '@tanstack/react-table';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +30,12 @@ type PromoCode = {
   isActive: boolean;
   applicableServices: string[];
   validUntil?: any;
+  creatorId?: string;
+};
+
+type Influencer = {
+    id: string;
+    name: string;
 };
 
 const SERVICES = ['Rides', 'Food', 'Parcels', 'Bus', 'Rentals', 'Subscriptions', 'Top-Ups'];
@@ -46,7 +51,13 @@ export default function AdminPromoManager() {
         return query(collection(firestore, 'promo_codes'), orderBy('createdAt', 'desc'));
     }, [firestore]);
 
+    const influencersQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'influencers'));
+    }, [firestore]);
+
     const { data: promos, isLoading } = useCollection<PromoCode>(promoQuery);
+    const { data: influencers } = useCollection<Influencer>(influencersQuery);
 
     const handleSavePromo = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -66,6 +77,7 @@ export default function AdminPromoManager() {
             maxUsesPerUser: Number(formData.get('maxUsesPerUser')) || 1,
             isActive: true,
             applicableServices: selectedServices,
+            creatorId: formData.get('creatorId') || null,
             minimumOrderAmount: Number(formData.get('minOrder')) || 0,
             maximumDiscountAmount: Number(formData.get('maxDiscount')) || null,
             validUntil: formData.get('validUntil') ? Timestamp.fromDate(new Date(formData.get('validUntil') as string)) : null,
@@ -100,7 +112,16 @@ export default function AdminPromoManager() {
             header: 'Promo Code',
             cell: ({ row }) => <span className="font-mono font-black text-primary text-sm">#{row.original.code}</span>
         },
-        { accessorKey: 'name', header: 'Campaign Name' },
+        { 
+            accessorKey: 'name', 
+            header: 'Campaign',
+            cell: ({ row }) => (
+                <div className="flex flex-col">
+                    <span className="font-bold">{row.original.name}</span>
+                    {row.original.creatorId && <span className="text-[8px] font-black text-amber-600 uppercase tracking-widest flex items-center gap-1"><Star size={8} className="fill-current"/> Influencer Code</span>}
+                </div>
+            )
+        },
         { 
             accessorKey: 'discount', 
             header: 'Value',
@@ -183,6 +204,21 @@ export default function AdminPromoManager() {
                             </div>
                         </div>
 
+                        <div className="space-y-2">
+                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Influencer Attribution (Optional)</Label>
+                            <Select name="creatorId" defaultValue={editingPromo?.creatorId}>
+                                <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold">
+                                    <SelectValue placeholder="No Attribution (System Code)" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="none">System Managed (Global)</SelectItem>
+                                    {influencers?.filter(i => i.id !== '_init').map(influencer => (
+                                        <SelectItem key={influencer.id} value={influencer.id}>{influencer.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div className="space-y-2">
                                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Type</Label>
@@ -239,7 +275,7 @@ export default function AdminPromoManager() {
                         </div>
 
                         <DialogFooter className="pt-4">
-                            <Button type="submit" className="w-full h-14 font-black uppercase tracking-widest text-sm shadow-lg shadow-primary/20">
+                            <Button type="submit" className="w-full h-14 font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20">
                                 {editingPromo ? 'Synchronize Campaign' : 'Deploy Global Discount'}
                             </Button>
                         </DialogFooter>
