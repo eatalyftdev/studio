@@ -33,7 +33,7 @@ import {
     UploadCloud,
     ShieldCheck,
     FileText,
-    Activity,
+    Activity as ActivityIcon,
     LogOut,
     Sun,
     Moon,
