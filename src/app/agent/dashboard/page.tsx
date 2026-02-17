@@ -30,7 +30,10 @@ import {
     AlertCircle,
     Camera,
     Loader2,
-    ArrowRight
+    ArrowRight,
+    TrendingUp,
+    Zap,
+    CircleDot
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
@@ -114,7 +117,7 @@ export default function AgentDashboardPage() {
     }
 
     return () => {
-      // Clean up only on unmount
+      // Clean up handled in unmount via presenceStopperRef
     };
   }, [agent?.isOnline, agentLocation, rtdb, firestore, user]);
 
@@ -239,15 +242,18 @@ export default function AgentDashboardPage() {
 
   if (agent?.currentJobId) {
       return (
-          <div className="flex h-screen flex-col items-center justify-center p-8 bg-background-dark text-center gap-6">
-              <div className="size-20 rounded-[2.5rem] bg-primary/10 flex items-center justify-center text-primary animate-bounce shadow-2xl shadow-primary/20">
-                  <Package size={40} />
+          <div className="flex h-screen flex-col items-center justify-center p-8 bg-background-dark text-center gap-10 animate-in fade-in duration-1000">
+              <div className="relative">
+                  <div className="absolute inset-0 bg-primary/20 rounded-[2.5rem] blur-3xl animate-pulse"></div>
+                  <div className="relative size-24 rounded-[2.2rem] bg-primary/10 flex items-center justify-center text-primary border-2 border-primary/20 shadow-2xl">
+                    <Package size={48} className="animate-bounce" />
+                  </div>
               </div>
-              <div className="space-y-2">
-                <h2 className="text-2xl font-black uppercase tracking-tighter text-white">Active Mission</h2>
-                <p className="text-xs text-[#cb9090] font-bold uppercase tracking-widest opacity-60">You have an ongoing delivery node.</p>
+              <div className="space-y-3">
+                <h2 className="text-3xl font-black uppercase tracking-tighter text-white">Mission Active</h2>
+                <p className="text-xs text-[#cb9090] font-bold uppercase tracking-[0.3em] opacity-60">Logistics terminal locked.</p>
               </div>
-              <Button onClick={() => router.push(`/agent/delivery/${agent.currentJobId}`)} className="h-16 px-10 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest shadow-xl shadow-primary/30">
+              <Button onClick={() => router.push(`/agent/delivery/${agent.currentJobId}`)} className="h-16 px-12 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] shadow-2xl shadow-primary/30 active:scale-[0.98] transition-all">
                   Return to Manifest
               </Button>
           </div>
@@ -255,146 +261,204 @@ export default function AgentDashboardPage() {
   }
 
   return (
-    <div className="flex h-full min-h-screen w-full flex-col bg-background-dark text-white font-display antialiased pb-32">
-        <header className="sticky top-0 z-50 bg-background-dark/95 backdrop-blur-xl border-b border-white/5 px-6 py-4 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-                <div className="relative group/avatar">
-                    <Avatar className="size-12 border-2 border-primary p-0.5 shadow-xl">
-                        <AvatarImage src={agent?.photoUrl || PlaceHolderImages.find(p => p.id === 'driver-portrait')?.imageUrl} className="object-cover" />
-                        <AvatarFallback className="font-black bg-secondary text-primary">{agent?.firstName[0]}</AvatarFallback>
-                    </Avatar>
-                    <div className={cn("absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background-dark shadow-lg", agent?.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
-                    <input type="file" id="agent-header-avatar" className="sr-only" onChange={handleAvatarUpload} accept="image/*" disabled={isUploading} />
-                    <Label htmlFor="agent-header-avatar" className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity cursor-pointer">
-                        {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
-                    </Label>
+    <div className="flex min-h-screen w-full flex-col bg-background-dark text-white font-display antialiased transition-all duration-1000">
+        
+        {/* Responsive Global Header */}
+        <header className="sticky top-0 z-50 bg-background-dark/95 backdrop-blur-xl border-b border-white/5 px-6 md:px-10 py-4">
+            <div className="max-w-7xl mx-auto flex items-center justify-between">
+                <div className="flex items-center gap-5">
+                    <div className="relative group/avatar cursor-pointer">
+                        <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full opacity-0 group-hover/avatar:opacity-100 transition-opacity"></div>
+                        <Avatar className="size-14 border-2 border-primary p-0.5 shadow-2xl relative z-10 transition-transform active:scale-95">
+                            <AvatarImage src={agent?.photoUrl || PlaceHolderImages.find(p => p.id === 'driver-portrait')?.imageUrl} className="object-cover" />
+                            <AvatarFallback className="font-black bg-secondary text-primary">{agent?.firstName[0]}</AvatarFallback>
+                        </Avatar>
+                        <div className={cn("absolute -bottom-1 -right-1 size-4.5 rounded-full border-2 border-background-dark shadow-lg z-20", agent?.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
+                        <input type="file" id="agent-avatar-sync" className="sr-only" onChange={handleAvatarUpload} accept="image/*" disabled={isUploading} />
+                        <Label htmlFor="agent-avatar-sync" className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity cursor-pointer z-30">
+                            {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
+                        </Label>
+                    </div>
+                    <div className="flex flex-col">
+                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Fleet Terminal</span>
+                        <h1 className="text-xl md:text-2xl font-black uppercase tracking-tighter leading-none">{agent?.firstName} {agent?.lastName}</h1>
+                    </div>
                 </div>
-                <div>
-                    <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Logistics Pilot</span>
-                    <h1 className="text-xl font-black uppercase tracking-tighter leading-none">{agent?.firstName} {agent?.lastName[0]}.</h1>
+
+                <div className="flex items-center gap-4">
+                    <div className="hidden md:flex items-center gap-3 bg-white/5 px-5 py-2.5 rounded-2xl border border-white/10 shadow-inner">
+                        <span className="text-[10px] font-black uppercase tracking-[0.2em]">{agent?.isOnline ? 'Online' : 'Offline'}</span>
+                        <Switch checked={agent?.isOnline} onCheckedChange={handleStatusChange} className="data-[state=checked]:bg-primary" />
+                    </div>
+                    <Button variant="ghost" size="icon" className="relative size-12 rounded-2xl bg-white/5 hover:bg-white/10 text-white transition-all border border-white/5">
+                        <Bell size={24} />
+                        <span className="absolute top-3 right-3 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background-dark shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>
+                    </Button>
                 </div>
             </div>
-            <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-white/5 hover:bg-white/10 text-white transition-all">
-                <Bell size={20} />
-                <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-background-dark"></span>
-            </Button>
         </header>
 
-        <main className="p-6 space-y-10 max-w-md mx-auto w-full">
-            <section className="bg-white/5 rounded-[2rem] p-6 border border-white/10 shadow-inner flex items-center justify-between group">
-                <div className="space-y-1">
-                    <p className="text-lg font-black uppercase tracking-tighter">{agent?.isOnline ? 'Active on Grid' : 'Offline Mode'}</p>
-                    <p className="text-[10px] font-bold text-[#cb9090] uppercase tracking-widest opacity-60">
-                        {agent?.isOnline ? 'Scanning 20km radius...' : 'Reconnect to receive missions'}
-                    </p>
-                </div>
-                <Switch checked={agent?.isOnline} onCheckedChange={handleStatusChange} className="data-[state=checked]:bg-primary" />
-            </section>
-
-            <section className="space-y-6">
-                <div className="flex items-center justify-between px-1">
-                    <div className="flex flex-col">
-                        <h3 className="text-xl font-black uppercase tracking-tighter">Mission Radar</h3>
-                        <p className="text-[9px] font-black text-[#cb9090] uppercase tracking-[0.2em] opacity-60">Real-time Proximity Audits</p>
-                    </div>
-                    {agent?.isOnline && (
-                        <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-green-500/10 border border-green-500/20 text-green-500 text-[8px] font-black uppercase tracking-widest animate-pulse">
-                            <Activity size={10} /> Live
-                        </div>
-                    )}
-                </div>
-
-                <div className="space-y-4">
-                    {availableRequests.length > 0 ? (
-                        availableRequests.map((request) => (
-                            <div key={request.id} className="bg-card-dark border border-white/5 hover:border-primary/30 transition-all duration-500 rounded-[2.5rem] p-6 shadow-2xl overflow-hidden relative group animate-in slide-in-from-bottom-4">
-                                <div className="flex justify-between items-start mb-6">
-                                    <div className="flex items-center gap-4">
-                                        <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
-                                            <Package size={24} />
-                                        </div>
-                                        <div>
-                                            <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary h-5 mb-1.5">₣{request.price.toLocaleString()}</Badge>
-                                            <h4 className="text-sm font-black uppercase tracking-tighter text-white">#{request.id.substring(0,8).toUpperCase()}</h4>
-                                        </div>
-                                    </div>
-                                    <div className="text-right">
-                                        <p className="text-sm font-black text-white leading-none">
-                                            {agentLocation && request.pickupCoords ? 
-                                                `${haversineDistance(
-                                                    { latitude: agentLocation.latitude, longitude: agentLocation.longitude },
-                                                    { latitude: request.pickupCoords.lat, longitude: request.pickupCoords.lng }
-                                                ).toFixed(1)} km` 
-                                            : 'Near'}
-                                        </p>
-                                        <p className="text-[8px] font-bold text-[#cb9090] uppercase tracking-widest mt-1">Distance</p>
-                                    </div>
-                                </div>
-
-                                <div className="space-y-4 mb-8">
-                                    <div className="flex items-start gap-4">
-                                        <div className="flex flex-col items-center gap-1 pt-1.5">
-                                            <div className="size-2 rounded-full bg-primary shadow-[0_0_8px_rgba(242,13,13,0.6)]"></div>
-                                            <div className="w-px h-10 border-l border-dashed border-white/20"></div>
-                                            <div className="size-2 rounded-full bg-white/20"></div>
-                                        </div>
-                                        <div className="flex flex-col gap-4">
-                                            <div>
-                                                <span className="text-[8px] font-black text-primary uppercase tracking-widest">Pickup Node</span>
-                                                <p className="text-xs font-bold uppercase truncate max-w-[200px] text-white/80">{request.pickupLocation}</p>
-                                            </div>
-                                            <div>
-                                                <span className="text-[8px] font-black text-white/40 uppercase tracking-widest">Target Hub</span>
-                                                <p className="text-xs font-bold uppercase truncate max-w-[200px] text-white/80">{request.dropoffLocation}</p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="flex gap-3">
-                                    <Button variant="ghost" onClick={() => handleReject(request.id)} className="flex-1 h-14 rounded-2xl bg-white/5 hover:bg-destructive/10 text-white/60 hover:text-destructive font-black uppercase tracking-widest text-[10px] border border-white/5 transition-all">
-                                        <X size={16} className="mr-2" /> Decline
-                                    </Button>
-                                    <Button onClick={() => acceptParcel(request)} className="flex-[2] h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/30 transition-all active:scale-95 gap-2 group">
-                                        Accept Mission
-                                        <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
-                                    </Button>
-                                </div>
-                                <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+        <main className="max-w-7xl mx-auto w-full p-6 md:p-10 lg:p-12 space-y-12 pb-40">
+            
+            {/* Command Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+                
+                {/* Status & Analytics Pane */}
+                <div className="lg:col-span-4 space-y-8 animate-in fade-in slide-in-from-left-4 duration-1000">
+                    <section className="bg-white/5 rounded-[2.5rem] p-8 border border-white/10 shadow-inner flex flex-col gap-8">
+                        <div className="flex items-center justify-between">
+                            <div className="space-y-1">
+                                <p className="text-2xl font-black uppercase tracking-tighter">{agent?.isOnline ? 'Broadcasting' : 'Signal Passive'}</p>
+                                <p className="text-[10px] font-bold text-[#cb9090] uppercase tracking-widest opacity-60">
+                                    {agent?.isOnline ? 'Scanning for mission manifests...' : 'Go online to synchronize node'}
+                                </p>
                             </div>
-                        ))
-                    ) : (
-                        <div className="py-24 text-center flex flex-col items-center justify-center p-8 border-2 border-dashed border-white/10 rounded-[3rem] bg-white/5 opacity-30 grayscale">
-                            <Navigation size={48} className="text-muted-foreground mb-6" />
-                            <h3 className="text-xl font-black uppercase tracking-tighter text-white">Radar Passive</h3>
-                            <p className="mt-2 text-[10px] font-bold text-[#cb9090] uppercase tracking-widest max-w-[200px] text-center leading-relaxed">
-                                {agent?.isOnline ? 'Scanning logistics corridors for incoming manifests...' : 'Go online to synchronize with the mission pool.'}
+                            <Switch checked={agent?.isOnline} onCheckedChange={handleStatusChange} className="data-[state=checked]:bg-primary lg:hidden" />
+                        </div>
+                        
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="p-6 rounded-[2rem] bg-white/5 border border-white/10 flex flex-col gap-1 group hover:border-primary/30 transition-all active:scale-[0.98]">
+                                <Star className="size-5 text-amber-500 mb-2 fill-current" />
+                                <p className="text-3xl font-black tracking-tighter">{agent?.rating?.toFixed(1) || '5.0'}</p>
+                                <p className="text-[9px] font-black text-[#cb9090] uppercase tracking-widest opacity-60">Pilot Score</p>
+                            </div>
+                            <div className="p-6 rounded-[2rem] bg-white/5 border border-white/10 flex flex-col gap-1 group hover:border-primary/30 transition-all active:scale-[0.98]">
+                                <TrendingUp className="size-5 text-primary mb-2" />
+                                <p className="text-3xl font-black tracking-tighter">98%</p>
+                                <p className="text-[9px] font-black text-[#cb9090] uppercase tracking-widest opacity-60">Efficiency</p>
+                            </div>
+                        </div>
+
+                        <div className="p-6 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/20 relative overflow-hidden group">
+                            <div className="relative z-10 space-y-4">
+                                <div className="flex justify-between items-start">
+                                    <div className="size-10 rounded-xl bg-white/20 flex items-center justify-center"><Zap size={20}/></div>
+                                    <Badge className="bg-white/20 text-white border-none font-black text-[8px] uppercase px-2 h-5">AM-04 NODE</Badge>
+                                </div>
+                                <div className="space-y-1">
+                                    <span className="text-[9px] font-black uppercase tracking-[0.3em] opacity-60">Wallet Intelligence</span>
+                                    <h3 className="text-3xl font-black tracking-tighter leading-none">₣ 12,450.00</h3>
+                                </div>
+                                <Button className="w-full h-12 rounded-xl bg-white text-primary font-black uppercase tracking-widest text-[9px] shadow-xl hover:scale-[0.98] transition-all">
+                                    Execute Payout
+                                </Button>
+                            </div>
+                            <ShieldCheck className="absolute -right-4 -bottom-4 size-24 opacity-10 rotate-12 transition-transform group-hover:rotate-0" />
+                        </div>
+                    </section>
+
+                    <div className="hidden lg:block p-8 rounded-[3rem] bg-white/5 border border-white/10 text-center space-y-6 shadow-inner">
+                        <div className="size-16 rounded-3xl bg-background-dark mx-auto flex items-center justify-center border border-white/5 shadow-2xl">
+                            <ShieldCheck className="size-10 text-primary" />
+                        </div>
+                        <div className="space-y-2">
+                            <h4 className="text-lg font-black uppercase tracking-tighter">Protocol Shield Active</h4>
+                            <p className="text-[10px] text-[#cb9090] font-medium px-4 leading-relaxed uppercase tracking-widest opacity-60">
+                                Logistics data is end-to-end synchronized with the Eatalyft national grid. Node AM-04 operational.
                             </p>
                         </div>
-                    )}
+                    </div>
                 </div>
-            </section>
 
-            <section className="pt-4 grid grid-cols-2 gap-4">
-                <div className="p-6 rounded-[2rem] bg-white/5 border border-white/10 shadow-sm flex flex-col gap-1 group hover:border-primary/20 transition-all">
-                    <Star className="size-5 text-amber-500 mb-2 fill-current" />
-                    <p className="text-2xl font-black tracking-tighter text-white">{agent?.rating || '5.0'}</p>
-                    <p className="text-[8px] font-black text-[#cb9090] uppercase tracking-widest">Pilot Score</p>
+                {/* Mission Radar Pane */}
+                <div className="lg:col-span-8 space-y-8 animate-in fade-in slide-in-from-right-4 duration-1000">
+                    <div className="flex items-center justify-between px-1">
+                        <div className="flex flex-col">
+                            <h3 className="text-3xl font-black uppercase tracking-tighter">Mission Radar</h3>
+                            <p className="text-[10px] font-black text-[#cb9090] uppercase tracking-[0.2em] opacity-60">Real-time Logistics Corridors</p>
+                        </div>
+                        {agent?.isOnline && (
+                            <Badge variant="outline" className="h-10 px-5 rounded-xl font-black text-[10px] bg-green-500/5 border-green-500/20 text-green-500 uppercase tracking-[0.2em] animate-pulse">
+                                <Activity className="size-3.5 mr-2" /> Live Grid Sync
+                            </Badge>
+                        )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {availableRequests.length > 0 ? (
+                            availableRequests.map((request) => (
+                                <div key={request.id} className="bg-card-dark border border-white/5 hover:border-primary/30 transition-all duration-700 rounded-[2.5rem] p-8 shadow-2xl overflow-hidden relative group active:scale-[0.99] animate-in zoom-in-95">
+                                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary to-transparent opacity-20"></div>
+                                    
+                                    <div className="flex justify-between items-start mb-10 relative z-10">
+                                        <div className="flex items-center gap-5">
+                                            <div className="size-16 rounded-3xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-700 shadow-sm border border-white/5">
+                                                <Package size={32} />
+                                            </div>
+                                            <div>
+                                                <Badge className="bg-primary/90 text-white border-none font-black text-[9px] uppercase px-2 h-5 tracking-widest mb-2 shadow-lg shadow-primary/20">₣{request.price.toLocaleString()}</Badge>
+                                                <h4 className="text-sm font-black uppercase tracking-[0.2em] text-white/40">#{request.id.substring(0,8).toUpperCase()}</h4>
+                                            </div>
+                                        </div>
+                                        <div className="text-right">
+                                            <p className="text-2xl font-black text-white tracking-tighter leading-none">
+                                                {agentLocation && request.pickupCoords ? 
+                                                    `${haversineDistance(
+                                                        { latitude: agentLocation.latitude, longitude: agentLocation.longitude },
+                                                        { latitude: request.pickupCoords.lat, longitude: request.pickupCoords.lng }
+                                                    ).toFixed(1)}km` 
+                                                : '--'}
+                                            </p>
+                                            <p className="text-[9px] font-black text-[#cb9090] uppercase tracking-widest mt-2 opacity-60">Proximity</p>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-10 mb-12 relative pl-2">
+                                        <div className="absolute left-[11px] top-3 bottom-3 w-px border-l-2 border-dashed border-white/10"></div>
+                                        <div className="flex gap-6 items-center relative z-10">
+                                            <div className="size-3 rounded-full bg-primary ring-4 ring-background-dark shadow-neon"></div>
+                                            <div className="flex-1 min-w-0">
+                                                <span className="text-[9px] font-black uppercase text-primary tracking-widest block mb-1">Pickup Hub</span>
+                                                <p className="text-sm font-bold uppercase truncate pr-4 text-white/80">{request.pickupLocation}</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex gap-6 items-center relative z-10">
+                                            <div className="size-3 rounded-none rotate-45 bg-white ring-4 ring-background-dark shadow-xl"></div>
+                                            <div className="flex-1 min-w-0">
+                                                <span className="text-[9px] font-black uppercase text-white/40 tracking-widest block mb-1">Destination Node</span>
+                                                <p className="text-sm font-bold uppercase truncate pr-4 text-white/80">{request.dropoffLocation}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex gap-4 relative z-10">
+                                        <Button variant="ghost" onClick={() => handleReject(request.id)} className="flex-1 h-16 rounded-2xl bg-white/5 hover:bg-destructive/10 text-white/60 hover:text-destructive font-black uppercase tracking-widest text-[11px] border border-white/5 transition-all">Decline</Button>
+                                        <Button onClick={() => acceptParcel(request)} className="flex-[2] h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-2xl shadow-primary/40 group overflow-hidden relative">
+                                            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+                                            <span className="relative z-10">Accept Mission</span>
+                                            <ArrowRight size={18} className="ml-2 group-hover:translate-x-1 transition-transform relative z-10" />
+                                        </Button>
+                                    </div>
+                                    <div className="absolute -right-6 -bottom-6 size-32 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                </div>
+                            ))
+                        ) : (
+                            <div className="col-span-full py-40 text-center flex flex-col items-center justify-center p-10 border-2 border-dashed border-white/10 rounded-[3.5rem] bg-white/5 opacity-30 grayscale group hover:opacity-50 transition-all duration-700">
+                                <div className="relative mb-8">
+                                    <CircleDot className="size-16 text-muted-foreground animate-ping absolute inset-0 opacity-20" />
+                                    <Navigation size={64} className="text-muted-foreground relative z-10" />
+                                </div>
+                                <div className="space-y-2">
+                                    <h3 className="text-3xl font-black uppercase tracking-tighter text-white">Radar Passive</h3>
+                                    <p className="text-xs font-bold text-[#cb9090] uppercase tracking-widest max-w-[280px] mx-auto leading-relaxed">
+                                        {agent?.isOnline ? 'Scanning global logistics corridors for incoming manifests...' : 'Go online to synchronize with the mission pool.'}
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+                    </div>
                 </div>
-                <div className="p-6 rounded-[2rem] bg-white/5 border border-white/10 shadow-sm flex flex-col gap-1 group hover:border-primary/20 transition-all">
-                    <Activity className="size-5 text-primary mb-2" />
-                    <p className="text-2xl font-black tracking-tighter text-white">98%</p>
-                    <p className="text-[8px] font-black text-[#cb9090] uppercase tracking-widest">Sync Accuracy</p>
-                </div>
-            </section>
+            </div>
         </main>
 
-        <div className="fixed bottom-24 left-0 right-0 flex justify-center pointer-events-none px-6">
-            <div className="bg-primary/10 backdrop-blur-xl border border-primary/20 rounded-full px-6 py-2 pointer-events-auto flex items-center gap-3 shadow-2xl">
+        {/* Global Nav failsafe for mobile - Desktop uses sidebar */}
+        <div className="fixed bottom-24 left-0 right-0 flex justify-center pointer-events-none px-6 z-[60]">
+            <div className="bg-primary/10 backdrop-blur-xl border border-primary/20 rounded-full px-6 py-2 pointer-events-auto flex items-center gap-3 shadow-2xl shadow-black/50">
                 <div className="size-2 rounded-full bg-primary animate-pulse"></div>
-                <span className="text-[9px] font-black uppercase tracking-[0.3em] text-primary">AM-04 Core Synchronized</span>
+                <span className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">AM-04 Core Synchronized</span>
             </div>
         </div>
     </div>
   );
 }
+
