@@ -1,19 +1,20 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Download, X, Smartphone, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { usePathname } from 'next/navigation';
 
 /**
  * @fileOverview Smart PWA Install Prompt.
- * Triggers an ergonomic notification to install the Pilot/Agent terminal
+ * Triggers an ergonomic notification to install the Fleet terminal
  * for a high-fidelity native-like experience.
  */
 export default function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isVisible, setIsVisible] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -47,6 +48,9 @@ export default function InstallPrompt() {
 
   if (!isVisible) return null;
 
+  const isProvider = pathname.startsWith('/driver') || pathname.startsWith('/agent');
+  const title = isProvider ? 'Install Fleet Terminal' : 'Install EataLyft Hub';
+
   return (
     <div className="fixed bottom-24 left-4 right-4 z-[100] animate-in slide-in-from-bottom-10 duration-700 max-w-lg mx-auto">
       <div className="bg-background/95 backdrop-blur-2xl border border-primary/20 rounded-[2rem] p-5 shadow-2xl shadow-black/50 flex items-center justify-between gap-4 overflow-hidden relative">
@@ -58,7 +62,7 @@ export default function InstallPrompt() {
           </div>
           <div className="flex flex-col">
             <div className="flex items-center gap-2">
-                <p className="text-foreground font-black uppercase tracking-tighter text-sm">Install Pilot Terminal</p>
+                <p className="text-foreground font-black uppercase tracking-tighter text-sm">{title}</p>
                 <Badge variant="outline" className="text-[8px] h-4 font-black uppercase border-primary/20 text-primary">Native Sync</Badge>
             </div>
             <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest mt-1 opacity-60">

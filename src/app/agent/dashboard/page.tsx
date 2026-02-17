@@ -42,7 +42,8 @@ import {
     Sun,
     Moon,
     Filter,
-    ShieldAlert
+    ShieldAlert,
+    Utensils
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
@@ -169,6 +170,19 @@ export default function AgentDashboardPage() {
       }
     }
   }, [agent?.isOnline, rtdb, firestore, user, agent]);
+
+  // Geospatial Heartbeat: Update location while online
+  useEffect(() => {
+      if (agent?.isOnline && agentLocation && agentProfileRef) {
+          updateDoc(agentProfileRef, {
+              location: {
+                  latitude: agentLocation.latitude,
+                  longitude: agentLocation.longitude
+              },
+              lastSeen: serverTimestamp()
+          }).catch(console.error);
+      }
+  }, [agent?.isOnline, agentLocation, agentProfileRef]);
 
   // Mission Radar Sync
   useEffect(() => {
@@ -384,7 +398,7 @@ export default function AgentDashboardPage() {
                                     <div className="flex justify-between items-start mb-10 relative z-10">
                                         <div className="flex items-center gap-5">
                                             <div className="size-16 rounded-[1.5rem] bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-border/50">
-                                                {request.orderType === 'food' ? <Utensils size={32} /> : <Package size={32} />}
+                                                {request.orderType === 'food' ? <Utensils size={28} /> : <Package size={28} />}
                                             </div>
                                             <div>
                                                 <Badge className="bg-primary text-white border-none font-black text-[9px] uppercase px-3 py-1 tracking-widest mb-2 shadow-lg shadow-primary/20">₣{request.price?.toLocaleString() || '0'}</Badge>

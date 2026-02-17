@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, notFound } from 'next/navigation';
-import { Home, Wallet, History, Settings, QrCode, User as UserIcon, ClipboardList, Activity, Zap, ShieldCheck } from 'lucide-react';
+import { Home, Wallet, History, Settings, User as UserIcon, ClipboardList, Activity, Zap, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useFirestore, useDoc, useMemoFirebase, useFirebaseApp } from '@/firebase';
 import { ReactNode, useState, useEffect, useRef } from 'react';
@@ -14,10 +14,10 @@ import { getDatabase } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
 
 const navItems = [
-  { href: '/agent/dashboard', label: 'Hub', icon: Home },
-  { href: '/agent/orders', label: 'Missions', icon: ClipboardList },
-  { label: 'Active', icon: Zap, isCentral: true },
-  { href: '/agent/history', label: 'History', icon: History },
+  { href: '/agent/dashboard', label: 'Radar', icon: Activity },
+  { href: '/agent/orders', label: 'Tasks', icon: ClipboardList },
+  { label: 'Mission', icon: Zap, isCentral: true },
+  { href: '/agent/history', label: 'Ledger', icon: History },
   { href: '/agent/profile', label: 'Identity', icon: UserIcon },
 ];
 
@@ -128,11 +128,13 @@ export default function AgentLayout({
   return (
     <>
       <Head>
-        <link rel="manifest" href="/agent-manifest.json" />
+        <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#1a0c0c" />
       </Head>
       <div className="min-h-screen bg-background text-foreground font-display transition-colors duration-700">
-        <main>{children}</main>
+        <main className="flex-1">
+            {children}
+        </main>
         
         {showNav && (
           <nav className="fixed bottom-6 left-0 right-0 z-50 px-6 flex justify-center pointer-events-none max-w-lg mx-auto">

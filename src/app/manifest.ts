@@ -1,4 +1,3 @@
-
 import { MetadataRoute } from 'next';
 
 /**
@@ -11,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'EataLyft Technologies Ltd',
     short_name: 'EataLyft',
     description: 'The all-in-one ecosystem for ride-hailing, food delivery, and smart logistics.',
-    // Start URL optimized for Driver/Agent immediate dashboard access
-    start_url: '/driver/dashboard',
+    // Start URL handles role-based redirection automatically via AppInitializer
+    start_url: '/',
     display: 'standalone',
     background_color: '#221010',
     theme_color: '#f20d0d',
