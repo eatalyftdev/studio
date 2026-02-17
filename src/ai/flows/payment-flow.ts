@@ -47,7 +47,7 @@ export async function processWalletPayment({
       // 1. Deduct Balance & Increment Points
       const pointsEarned = Math.floor(amount * 0.1);
       tx.update(walletRef, { 
-        balance: FieldValue.increment(-amount),
+        balance: FieldValue.increment(-amount), 
         points: FieldValue.increment(pointsEarned),
         updatedAt: Timestamp.now() 
       });
@@ -174,14 +174,28 @@ export async function cancelMissionAndRefund({
       const missionData = missionSnap.data()!;
       if (missionData.status === 'cancelled') return { success: true, message: "Mission already terminated." };
 
-      // 1. Update Mission State
+      // 1. Unassign Agent if assigned
+      const agentId = missionData.agentId || missionData.driverId;
+      if (agentId) {
+          const agentCollection = missionType === 'Ride' ? 'drivers' : 'agents';
+          const agentRef = db.collection(agentCollection).doc(agentId);
+          tx.update(agentRef, {
+              availability: 'available',
+              currentJobId: null,
+              updatedAt: Timestamp.now()
+          });
+      }
+
+      // 2. Update Mission State
       tx.update(missionRef, { 
         status: 'cancelled', 
+        agentId: null,
+        driverId: null,
         cancelledAt: Timestamp.now(),
         cancellationReason: reason
       });
 
-      // 2. Settle Refund if paid
+      // 3. Settle Refund if paid
       if (missionData.paymentStatus === 'paid') {
         const amount = Number(missionData.fare || missionData.price || missionData.totalAmount || 0);
         const userId = missionData.userId;

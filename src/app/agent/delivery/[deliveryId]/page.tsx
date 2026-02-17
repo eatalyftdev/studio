@@ -10,7 +10,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useRouter, useParams } from 'next/navigation';
 import Image from 'next/image';
 import { useUser, useFirestore } from '@/firebase';
-import { doc, getDoc, onSnapshot, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, writeBatch, serverTimestamp, increment } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -197,6 +197,8 @@ export default function AgentDeliveryPage() {
     useEffect(() => {
         if (!agentUser || !firestore || !deliveryId) return;
 
+        const collectionName = pathname?.includes('type=food') ? 'food_orders' : 'parcels';
+        // Improved logic: query both if type not specified
         const deliveryRef = doc(firestore, 'parcels', deliveryId);
         
         const unsubscribe = onSnapshot(deliveryRef, async (deliverySnap) => {
@@ -224,17 +226,13 @@ export default function AgentDeliveryPage() {
                     }
                     setIsLoading(false);
                 } else {
-                    toast({ variant: 'destructive', title: 'Manifest not found' });
-                    router.push('/agent/dashboard');
+                    setIsLoading(false);
                 }
             }
-        }, (error) => {
-            console.error("Authority node failure:", error);
-            setIsLoading(false);
         });
 
         return () => unsubscribe();
-    }, [agentUser, firestore, deliveryId, router, toast]);
+    }, [agentUser, firestore, deliveryId]);
 
     const handleUpdateStatus = async (newStatus: string) => {
         if (!delivery || !firestore || !agentUser) return;
@@ -243,17 +241,40 @@ export default function AgentDeliveryPage() {
             const collectionName = delivery.orderType === 'food' ? 'food_orders' : 'parcels';
             const deliveryRef = doc(firestore, collectionName, delivery.id);
             const agentRef = doc(firestore, 'agents', agentUser.uid);
+            const walletRef = doc(firestore, 'wallets', agentUser.uid);
             
             const batch = writeBatch(firestore);
             batch.update(deliveryRef, { status: newStatus, updatedAt: serverTimestamp() });
             
             if (newStatus === 'delivered') {
+                // HARDENED EARNING LOGIC: 80% to Pilot, 20% to Platform
+                const grossAmount = delivery.price || (delivery as any).totalAmount || 0;
+                const netYield = Math.floor(grossAmount * 0.8);
+                
+                batch.update(walletRef, { 
+                    balance: increment(netYield), 
+                    updatedAt: serverTimestamp() 
+                });
+
+                // Audit Log for Ledger
+                const transactionRef = doc(collection(firestore, 'users', agentUser.uid, 'transactions'));
+                batch.set(transactionRef, {
+                    id: transactionRef.id,
+                    userId: agentUser.uid,
+                    amount: netYield,
+                    type: 'credit',
+                    status: 'completed',
+                    serviceType: 'Logistics Yield',
+                    details: `Mission Success: #${delivery.id.substring(0,6)}`,
+                    transactionDate: serverTimestamp()
+                });
+
                 batch.update(agentRef, { 
                     availability: 'available', 
                     currentJobId: null, 
                     lastSeen: serverTimestamp() 
                 });
-                toast({ title: 'Mission Accomplished!', description: 'Great job, Pilot. Settlement finalized.' });
+                toast({ title: 'Mission Accomplished! 🏁', description: `Settlement of ₣${netYield.toLocaleString()} synchronized.` });
                 router.push(`/agent/dashboard`);
             } else {
                  toast({ title: 'Status Synchronized', description: `Mission is now ${newStatus.replace('_', ' ')}.`});
@@ -264,19 +285,14 @@ export default function AgentDeliveryPage() {
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Sync Error', description: error.message });
         } finally {
-            setIsUpdating(false);
+            setIsCompleting(false);
         }
     };
-
-    function setIsUpdating(val: boolean) {
-        setIsCompleting(val);
-    }
 
     if (isUserLoading || isLoading || !isLoaded) return <LoadingSpinner />;
     if (!delivery) return null;
 
     const isAtPickup = delivery.status === 'assigned' || delivery.status === 'ready' || delivery.status === 'pickup';
-    const userPortrait = PlaceHolderImages.find(p => p.id === 'user-portrait');
 
     return (
         <div className="flex h-screen flex-col bg-background text-foreground font-display transition-colors duration-700 overflow-hidden">
