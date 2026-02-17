@@ -42,6 +42,7 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
     const [isDriver, setIsDriver] = useState(false);
 
     const isAuthPage = pathname === '/driver/login' || pathname === '/signup/driver';
+    const isMissionPage = pathname.includes('/driver/ride/');
 
     useEffect(() => {
         if (isUserLoading) return;
@@ -105,6 +106,9 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
     if (isAuthPage) {
         return <main>{children}</main>;
     }
+    
+    // Suppress nav on Active Ride Page
+    const showNav = !isMissionPage;
 
   return (
     <>
@@ -115,69 +119,73 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
       <div className="min-h-screen bg-background text-foreground font-display flex transition-colors duration-700">
         
         {/* Desktop Sidebar Command Node */}
-        <aside className="hidden md:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
-            <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/driver/dashboard')}>
-                <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20 cursor-pointer">
-                    <Car className="text-white" size={24} />
+        {showNav && (
+            <aside className="hidden md:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
+                <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/driver/dashboard')}>
+                    <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20 cursor-pointer">
+                        <Car className="text-white" size={24} />
+                    </div>
+                    <span className="text-xl font-black tracking-tighter uppercase cursor-pointer">Pilot Pro</span>
                 </div>
-                <span className="text-xl font-black tracking-tighter uppercase cursor-pointer">Pilot Pro</span>
-            </div>
 
-            <nav className="flex-1 space-y-2">
-                {navItems.map(item => (
-                    <Link key={item.label} href={item.href} className={cn(
-                        "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] transition-all",
-                        pathname === item.href ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    )}>
-                        <item.icon size={18} />
-                        {item.label}
-                    </Link>
-                ))}
-            </nav>
+                <nav className="flex-1 space-y-2">
+                    {navItems.map(item => (
+                        <Link key={item.label} href={item.href} className={cn(
+                            "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] transition-all",
+                            pathname === item.href ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        )}>
+                            <item.icon size={18} />
+                            {item.label}
+                        </Link>
+                    ))}
+                </nav>
 
-            <div className="pt-6 border-t border-border/50">
-                <Button variant="ghost" onClick={handleLogout} className="w-full justify-start gap-4 px-4 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] text-destructive hover:bg-destructive/10">
-                    <LogOut size={18} />
-                    Disconnect
-                </Button>
-            </div>
-        </aside>
+                <div className="pt-6 border-t border-border/50">
+                    <Button variant="ghost" onClick={handleLogout} className="w-full justify-start gap-4 px-4 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] text-destructive hover:bg-destructive/10">
+                        <LogOut size={18} />
+                        Disconnect
+                    </Button>
+                </div>
+            </aside>
+        )}
 
         {/* Main Operational Flow */}
         <main className="flex-1 flex flex-col min-w-0 relative">
-            <div className="flex-1 overflow-y-auto no-scrollbar pb-32 md:pb-10">
+            <div className="flex-1 overflow-y-auto no-scrollbar">
                 {children}
             </div>
 
             {/* Mobile Ergonomic Navigation */}
-            <nav className="md:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-border/50 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2.5 flex items-center justify-around h-20 max-w-lg mx-auto transition-all duration-700">
-                {navItems.map((item) => {
-                    const isActive = pathname === item.href;
-                    return (
-                        <Link 
-                            key={item.label} 
-                            href={item.href} 
-                            className={cn(
-                                "flex-1 flex flex-col items-center justify-center gap-1.5 h-full transition-all duration-500",
-                                isActive ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100"
-                            )}
-                        >
-                            <div className={cn(
-                                "p-2.5 rounded-2xl transition-all duration-500",
-                                isActive ? "bg-primary/10 shadow-inner" : "bg-transparent"
-                            )}>
-                                <item.icon size={20} className={cn("transition-transform duration-500", isActive && "stroke-[2.5px] scale-110")} />
-                            </div>
-                            <span className={cn(
-                                "text-[8px] font-black uppercase tracking-[0.2em] transition-all duration-500",
-                                isActive ? "text-primary opacity-100" : "text-muted-foreground"
-                            )}>
-                                {item.label}
-                            </span>
-                        </Link>
-                    );
-                })}
-            </nav>
+            {showNav && (
+                <nav className="md:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-border/50 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2.5 flex items-center justify-around h-20 max-w-lg mx-auto transition-all duration-700">
+                    {navItems.map((item) => {
+                        const isActive = pathname === item.href;
+                        return (
+                            <Link 
+                                key={item.label} 
+                                href={item.href} 
+                                className={cn(
+                                    "flex-1 flex flex-col items-center justify-center gap-1.5 h-full transition-all duration-500",
+                                    isActive ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100"
+                                )}
+                            >
+                                <div className={cn(
+                                    "p-2.5 rounded-2xl transition-all duration-500",
+                                    isActive ? "bg-primary/10 shadow-inner" : "bg-transparent"
+                                )}>
+                                    <item.icon size={20} className={cn("transition-transform duration-500", isActive && "stroke-[2.5px] scale-110")} />
+                                </div>
+                                <span className={cn(
+                                    "text-[8px] font-black uppercase tracking-[0.2em] transition-all duration-500",
+                                    isActive ? "text-primary opacity-100" : "text-muted-foreground"
+                                )}>
+                                    {item.label}
+                                </span>
+                            </Link>
+                        );
+                    })}
+                </nav>
+            )}
         </main>
       </div>
     </>

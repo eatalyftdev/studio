@@ -2,14 +2,13 @@
 
 /**
  * @fileOverview Redefined Agent Delivery Terminal.
- * High-fidelity mission command featuring dual-pane responsive layout,
- * live geospatial tracking, and integrated communication nodes.
+ * High-fidelity mission command featuring optimized scroll geometry,
+ * live geospatial tracking, and integrated action dock.
  */
 
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
-import Image from 'next/image';
-import { useUser, useFirestore } from '@/firebase';
+import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc, getDoc, onSnapshot, writeBatch, serverTimestamp, increment } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -33,11 +32,9 @@ import {
     Package,
     Sun,
     Moon,
-    HelpCircle,
     Plus,
     Minus,
     LocateFixed,
-    ShieldAlert,
     Utensils
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -227,7 +224,6 @@ function DeliveryTerminalContent() {
                 }
                 setIsLoading(false);
             } else if (!type) {
-                // Probing fallback logic for un-typed links
                 const foodRef = doc(firestore, 'food_orders', deliveryId);
                 const foodSnap = await getDoc(foodRef);
                 if (foodSnap.exists()) {
@@ -333,113 +329,109 @@ function DeliveryTerminalContent() {
 
             <main className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
                 
-                <section className="flex-1 relative bg-secondary/20 min-h-[40vh] lg:min-h-full">
+                {/* Fixed Map Height on Mobile */}
+                <section className="h-[40vh] lg:flex-1 relative bg-secondary/20 shrink-0 lg:min-h-full">
                     <DeliveryLiveMap delivery={delivery} agent={agentUser} isDark={isDark} onRouteInfo={handleRouteInfo} />
                     <div className="absolute inset-0 bg-gradient-to-b from-background/20 via-transparent to-background/20 pointer-events-none"></div>
                     
                     <div className="absolute right-4 top-4 flex flex-col gap-2 z-10">
-                        <button className="size-12 bg-background/80 backdrop-blur-md rounded-xl flex items-center justify-center border border-border shadow-xl active:scale-90 transition-transform">
-                            <Plus size={24} />
+                        <button className="size-10 bg-background/80 backdrop-blur-md rounded-xl flex items-center justify-center border border-border shadow-xl active:scale-90 transition-transform">
+                            <Plus size={20} />
                         </button>
-                        <button className="size-12 bg-background/80 backdrop-blur-md rounded-xl flex items-center justify-center border border-border shadow-xl active:scale-90 transition-transform">
-                            <Minus size={24} />
+                        <button className="size-10 bg-background/80 backdrop-blur-md rounded-xl flex items-center justify-center border border-border shadow-xl active:scale-90 transition-transform">
+                            <Minus size={20} />
                         </button>
-                        <button className="size-12 bg-primary rounded-xl flex items-center justify-center text-white shadow-neon mt-2 active:scale-90 transition-transform">
-                            <LocateFixed size={24} />
+                        <button className="size-10 bg-primary rounded-xl flex items-center justify-center text-white shadow-neon mt-2 active:scale-90 transition-transform">
+                            <LocateFixed size={20} />
                         </button>
-                    </div>
-
-                    <div className="absolute bottom-6 left-6 flex flex-col gap-2 z-20">
-                        <Badge className="bg-background/80 backdrop-blur-md text-foreground border-border/50 font-black text-[9px] uppercase px-3 py-1.5 shadow-xl">
-                            <Activity size={12} className="mr-1.5 text-primary animate-pulse" /> Grid Sync Active
-                        </Badge>
                     </div>
                 </section>
 
+                {/* Truly Scrollable Info Panel */}
                 <section className={cn(
-                    "w-full lg:w-[420px] bg-background/95 lg:bg-background backdrop-blur-2xl border-t lg:border-t-0 lg:border-l border-border/50 shadow-2xl flex flex-col shrink-0 z-30",
-                    "max-h-[70vh] lg:max-h-full animate-in slide-in-from-bottom-full lg:slide-in-from-right-full duration-1000"
+                    "flex-1 lg:w-[420px] lg:flex-none bg-background border-t lg:border-t-0 lg:border-l border-border/50 shadow-2xl flex flex-col z-30",
+                    "overflow-hidden" // Main container hidden, internal scrolls
                 )}>
-                    <div className="lg:hidden w-12 h-1.5 bg-border/50 rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
-                    
-                    <div className="flex-1 overflow-y-auto no-scrollbar p-8 space-y-10">
-                        <div className="text-center space-y-2">
-                            <div className="inline-flex items-center gap-2 mb-2">
-                                <CheckCircle2 className="text-primary size-6 animate-pulse" />
-                                <h2 className="text-2xl font-black uppercase tracking-tighter leading-none">{delivery.status.replace(/_/g, ' ')}</h2>
-                            </div>
-                            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] opacity-60">Manifest Intelligence Hub</p>
-                        </div>
-
-                        <div className="bg-card rounded-[2.5rem] p-8 border border-border/50 shadow-sm space-y-8 relative overflow-hidden group">
-                            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
-                            
-                            <div className="flex items-center gap-5">
-                                <div className="size-16 rounded-[1.5rem] bg-primary/10 flex items-center justify-center text-primary shadow-sm border border-primary/10 group-hover:scale-110 transition-transform duration-700">
-                                    {delivery.orderType === 'food' ? <Utensils size={32} /> : <Package size={32} />}
+                    <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
+                        <div className="p-8 space-y-10">
+                            <div className="text-center space-y-2">
+                                <div className="inline-flex items-center gap-2 mb-2">
+                                    <CheckCircle2 className="text-primary size-6 animate-pulse" />
+                                    <h2 className="text-2xl font-black uppercase tracking-tighter leading-none">{delivery.status.replace(/_/g, ' ')}</h2>
                                 </div>
-                                <div className="flex-1 min-w-0">
-                                    <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Recipient Node</span>
-                                    <h3 className="text-lg font-black uppercase tracking-tighter truncate text-foreground">{deliveryUser?.firstName} {deliveryUser?.lastName}</h3>
-                                    <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black border border-amber-500/20 mt-2 w-fit">
-                                        <Star size={10} className="fill-current" /> <span>5.0 Verified</span>
+                                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] opacity-60">Manifest Intelligence Hub</p>
+                            </div>
+
+                            <div className="bg-card rounded-[2.5rem] p-8 border border-border/50 shadow-sm space-y-8 relative overflow-hidden group">
+                                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
+                                
+                                <div className="flex items-center gap-5">
+                                    <div className="size-16 rounded-[1.5rem] bg-primary/10 flex items-center justify-center text-primary shadow-sm border border-primary/10">
+                                        {delivery.orderType === 'food' ? <Utensils size={32} /> : <Package size={32} />}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Recipient Node</span>
+                                        <h3 className="text-lg font-black uppercase tracking-tighter truncate text-foreground">{deliveryUser?.firstName} {deliveryUser?.lastName}</h3>
+                                        <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black border border-amber-500/20 mt-2 w-fit">
+                                            <Star size={10} className="fill-current" /> <span>5.0 Verified</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-6 relative pl-2">
+                                    <div className="absolute left-[11px] top-3 bottom-3 w-px border-l-2 border-dashed border-border/50"></div>
+                                    <div className="flex items-start gap-5 relative z-10">
+                                        <div className="size-3 rounded-full bg-primary ring-4 ring-background shadow-lg shadow-primary/40"></div>
+                                        <div className="min-w-0">
+                                            <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest block mb-1">Pick Up Point</span>
+                                            <p className="text-xs font-black uppercase truncate pr-4 text-foreground">{delivery.pickupLocation || 'Verified Kitchen Hub'}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-start gap-5 relative z-10">
+                                        <div className="size-3 rounded-none rotate-45 bg-foreground ring-4 ring-background"></div>
+                                        <div className="min-w-0">
+                                            <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest block mb-1">Final Destination</span>
+                                            <p className="text-xs font-black uppercase truncate pr-4 text-foreground">{delivery.dropoffLocation}</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="pt-6 border-t border-border/10 flex items-center justify-between">
+                                    <div className="flex flex-col">
+                                        <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Est. Settlement</span>
+                                        <span className="text-xl font-black text-primary tracking-tighter">₣ {(delivery.price || (delivery as any).totalAmount || 0).toLocaleString()}</span>
+                                    </div>
+                                    <div className="text-right">
+                                        <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Route Data</span>
+                                        <p className="text-xs font-black uppercase text-foreground">{routeInfo.distance || '--'} • {routeInfo.duration || '--'}</p>
                                     </div>
                                 </div>
                             </div>
 
-                            <div className="space-y-6 relative pl-2">
-                                <div className="absolute left-[11px] top-3 bottom-3 w-px border-l-2 border-dashed border-border/50"></div>
-                                <div className="flex items-start gap-5 relative z-10">
-                                    <div className="size-3 rounded-full bg-primary ring-4 ring-background shadow-lg shadow-primary/40"></div>
-                                    <div className="min-w-0">
-                                        <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest block mb-1">Pick Up Point</span>
-                                        <p className="text-xs font-black uppercase truncate pr-4 text-foreground">{delivery.pickupLocation || 'Verified Kitchen Hub'}</p>
-                                    </div>
+                            <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
+                                <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
+                                    <ShieldCheck size={24} />
                                 </div>
-                                <div className="flex items-start gap-5 relative z-10">
-                                    <div className="size-3 rounded-none rotate-45 bg-foreground ring-4 ring-background"></div>
-                                    <div className="min-w-0">
-                                        <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest block mb-1">Final Destination</span>
-                                        <p className="text-xs font-black uppercase truncate pr-4 text-foreground">{delivery.dropoffLocation}</p>
-                                    </div>
+                                <div className="space-y-1">
+                                    <h4 className="text-sm font-black uppercase tracking-tighter text-foreground">Protocol Sync active</h4>
+                                    <p className="text-[9px] text-muted-foreground font-bold px-4 leading-relaxed uppercase tracking-widest opacity-60">
+                                        Node synchronization confirmed. Every mission manifest is secured by Horizon Cluster Node AM-04.
+                                    </p>
                                 </div>
-                            </div>
-
-                            <div className="pt-6 border-t border-border/10 flex items-center justify-between">
-                                <div className="flex flex-col">
-                                    <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Est. Settlement</span>
-                                    <span className="text-xl font-black text-primary tracking-tighter">₣ {(delivery.price || (delivery as any).totalAmount || 0).toLocaleString()}</span>
-                                </div>
-                                <div className="text-right">
-                                    <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Route Data</span>
-                                    <p className="text-xs font-black uppercase text-foreground">{routeInfo.distance || '--'} • {routeInfo.duration || '--'}</p>
-                                </div>
-                            </div>
-                            <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
-                        </div>
-
-                        <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
-                            <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
-                                <ShieldCheck size={24} />
-                            </div>
-                            <div className="space-y-1">
-                                <h4 className="text-sm font-black uppercase tracking-tighter text-foreground">Protocol Sync active</h4>
-                                <p className="text-[9px] text-muted-foreground font-bold px-4 leading-relaxed uppercase tracking-widest opacity-60">
-                                    Node synchronization confirmed. Every mission manifest is secured by Horizon Cluster Node AM-04.
-                                </p>
                             </div>
                         </div>
                     </div>
 
-                    <div className="p-8 bg-background border-t border-border/50 space-y-4 shrink-0 pb-32 lg:pb-8">
+                    {/* Action Dock: Stickied to bottom of panel, not global nav */}
+                    <div className="p-6 bg-background border-t border-border/50 space-y-4 shrink-0 pb-10">
                         <div className="grid grid-cols-2 gap-4">
-                            <Button asChild variant="outline" className="h-16 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 hover:border-primary/30 flex flex-col gap-1 active:scale-95 group transition-all">
+                            <Button asChild variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 hover:border-primary/30 flex flex-col gap-1 active:scale-95 group transition-all">
                                 <Link href={delivery.chatId ? `/chat/${delivery.chatId}` : '#'}>
                                     <MessageSquare className="size-5 text-primary group-hover:scale-110 transition-transform" />
                                     <span className="text-[10px] font-black uppercase tracking-widest">Secure Chat</span>
                                 </Link>
                             </Button>
-                            <Button variant="outline" className="h-16 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 hover:border-primary/30 flex flex-col gap-1 active:scale-95 group transition-all" asChild>
+                            <Button variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 hover:border-primary/30 flex flex-col gap-1 active:scale-95 group transition-all" asChild>
                                 <a href={`tel:${deliveryUser?.phoneNumber || ''}`}>
                                     <Phone className="size-5 text-primary group-hover:scale-110 transition-transform" />
                                     <span className="text-[10px] font-black uppercase tracking-widest">Direct Proxy</span>
@@ -450,7 +442,7 @@ function DeliveryTerminalContent() {
                         <Button 
                             onClick={() => handleUpdateStatus(isAtPickup ? 'in_transit' : 'delivered')} 
                             disabled={isCompleting}
-                            className="w-full h-20 bg-primary hover:bg-red-600 text-white font-black rounded-3xl text-sm uppercase tracking-[0.2em] shadow-2xl shadow-primary/40 flex items-center justify-between px-10 transition-all active:scale-[0.98] group relative overflow-hidden border border-white/10"
+                            className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-[1.5rem] text-sm uppercase tracking-[0.2em] shadow-2xl shadow-primary/40 flex items-center justify-between px-8 transition-all active:scale-[0.98] group relative overflow-hidden"
                         >
                             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                             <div className="flex flex-col items-start relative z-10 leading-none">
@@ -458,7 +450,7 @@ function DeliveryTerminalContent() {
                                 <span>{isAtPickup ? 'Confirm Pickup' : 'Complete Mission'}</span>
                             </div>
                             <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10 relative z-10 shadow-lg">
-                                <ArrowRight size={24} strokeWidth={3} />
+                                <ArrowRight size={20} strokeWidth={3} />
                             </div>
                         </Button>
                     </div>

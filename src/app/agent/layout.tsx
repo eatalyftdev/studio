@@ -37,6 +37,7 @@ export default function AgentLayout({
     const presenceStopperRef = useRef<(() => void) | null>(null);
 
     const isAuthPage = pathname === '/agent/login' || pathname === '/signup/delivery';
+    const isMissionPage = pathname.includes('/agent/delivery/');
 
     const agentRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -45,7 +46,6 @@ export default function AgentLayout({
 
     const { data: agent } = useDoc<any>(agentRef);
     
-    // Global Agent Role Audit
     useEffect(() => {
         if (isUserLoading) return;
 
@@ -76,7 +76,6 @@ export default function AgentLayout({
         checkAgentRole();
     }, [user, isUserLoading, firestore, router, isAuthPage, pathname]);
 
-    // Presence Hub Handshake
     useEffect(() => {
         if (!firebaseApp || !firestore || !user || !agent || isAuthPage) return;
 
@@ -123,7 +122,8 @@ export default function AgentLayout({
     if (isUserLoading || isCheckingRole) return <LoadingSpinner />;
     if (!isAuthPage && !isAgent) return notFound();
     
-    const showNav = !isAuthPage;
+    // Suppress nav on Mission Pages for full-screen focus
+    const showNav = !isAuthPage && !isMissionPage;
 
   return (
     <>
