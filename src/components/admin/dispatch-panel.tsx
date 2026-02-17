@@ -20,7 +20,9 @@ import {
     ArrowRight,
     Zap,
     ChevronRight,
-    Navigation as NavigationIcon
+    Navigation as NavigationIcon,
+    ShieldAlert,
+    CheckCircle2
 } from 'lucide-react';
 import DriverMap from './driver-map';
 import { Badge } from '../ui/badge';
@@ -65,10 +67,6 @@ type ActiveMission = {
 const PartnerTrackItem = ({ partner, presenceState, onSelect }: { partner: Partner, presenceState?: string, onSelect?: (p: Partner) => void }) => {
     const isTrulyOnline = presenceState === 'online';
     const Icon = partner.role === 'driver' ? Car : (partner.role === 'agent' ? Truck : Activity);
-    
-    function Truck({ size }: { size: number }) {
-        return <Car size={size} />; // Fallback since Truck was causing issues
-    }
 
     return (
         <div 
@@ -179,7 +177,7 @@ export default function DispatchPanel() {
     const { data: activeFood } = useCollection(foodQuery);
     const { data: activeParcels } = useCollection(parcelsQuery);
 
-    const { livePartners, missions } = useMemo(() => {
+    const { livePartners, inactivePartners, missions } = useMemo(() => {
         const partners = [
             ...(drivers?.filter(d => d.id !== '_init').map(d => ({ ...d, role: 'driver' as const })) || []),
             ...(agents?.filter(a => a.id !== '_init').map(a => ({ ...a, role: 'agent' as const })) || [])
@@ -193,6 +191,7 @@ export default function DispatchPanel() {
 
         return {
             livePartners: partners.filter(p => presence[p.role]?.[p.id]?.state === 'online'),
+            inactivePartners: partners.filter(p => presence[p.role]?.[p.id]?.state !== 'online'),
             missions: activeMissions
         };
     }, [drivers, agents, presence, activeRides, activeFood, activeParcels]);
@@ -223,14 +222,17 @@ export default function DispatchPanel() {
         <div className="grid grid-cols-1 lg:grid-cols-3 divide-x divide-border/50">
             <div className="lg:col-span-1 bg-secondary/5 h-full min-h-[600px] flex flex-col">
                 <Tabs defaultValue="online" className="w-full flex-1 flex flex-col">
-                    <TabsList className="grid w-full grid-cols-2 rounded-none bg-secondary/20 h-14 border-b border-border/50 shrink-0 p-1.5">
-                        <TabsTrigger value="online" className="font-black text-[9px] uppercase tracking-[0.1em] rounded-xl gap-1">
+                    <TabsList className="grid w-full grid-cols-3 rounded-none bg-secondary/20 h-14 border-b border-border/50 shrink-0 p-1.5">
+                        <TabsTrigger value="online" className="font-black text-[8px] uppercase tracking-tight rounded-xl gap-1 px-1">
                             <div className="size-1.5 rounded-full bg-green-500 animate-pulse"></div>
-                            Live Partners ({livePartners.length})
+                            Live ({livePartners.length})
                         </TabsTrigger>
-                        <TabsTrigger value="missions" className="font-black text-[9px] uppercase tracking-[0.1em] rounded-xl gap-1">
+                        <TabsTrigger value="missions" className="font-black text-[8px] uppercase tracking-tight rounded-xl gap-1 px-1">
                             <Activity className="size-3 text-primary" />
-                            Manifest ({missions.length})
+                            Active ({missions.length})
+                        </TabsTrigger>
+                        <TabsTrigger value="inactive" className="font-black text-[8px] uppercase tracking-tight rounded-xl gap-1 px-1">
+                            Passive ({inactivePartners.length})
                         </TabsTrigger>
                     </TabsList>
                     
@@ -254,13 +256,17 @@ export default function DispatchPanel() {
                                 </div>
                             )}
                         </TabsContent>
+
+                        <TabsContent value="inactive" className="m-0">
+                            {inactivePartners.map(p => <PartnerTrackItem key={p.id} partner={p} presenceState="offline" />)}
+                        </TabsContent>
                     </div>
                 </Tabs>
             </div>
             <div className="lg:col-span-2 min-h-[600px] relative bg-secondary/5 overflow-hidden">
                 <div className="absolute top-6 left-6 z-10 flex gap-2">
-                    <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-primary/20 text-primary font-black uppercase tracking-[0.3em] text-[10px] px-4 py-2 shadow-2xl">
-                        <NavigationIcon size={12} className="mr-2" /> Geospatial Authority
+                    <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-4 py-2 shadow-2xl">
+                        <NavigationIcon size={12} className="mr-2 text-primary" /> Geospatial Authority
                     </Badge>
                     <Badge className="bg-green-500 text-white border-none font-black text-[9px] uppercase px-3 py-2 border-none shadow-xl animate-pulse">
                         Live RTDB
@@ -310,15 +316,16 @@ export default function DispatchPanel() {
                                 <ArrowRight size={16} className="text-muted-foreground opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
                             </div>
                         ))}
-                        {livePartners.length === 0 && <p className="text-center py-10 text-[10px] font-black uppercase opacity-20">No suitable nodes found</p>}
+                        {livePartners.filter(p => (dispatchingMission?.type === 'ride' ? p.role === 'driver' : p.role === 'agent') && p.availability === 'available').length === 0 && (
+                            <div className="py-10 text-center flex flex-col items-center gap-3 opacity-20">
+                                <ShieldAlert size={32} />
+                                <p className="text-[10px] font-black uppercase tracking-widest">No available nodes found</p>
+                            </div>
+                        )}
                     </div>
                 </div>
             </DialogContent>
         </Dialog>
     </>
 );
-}
-
-function ShieldAlert({ size }: { size: number }) {
-    return <Activity size={size} />; // Fallback
 }

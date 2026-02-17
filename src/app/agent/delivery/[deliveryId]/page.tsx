@@ -6,7 +6,7 @@
  * live geospatial tracking, and integrated communication nodes.
  */
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { useUser, useFirestore } from '@/firebase';
@@ -168,7 +168,7 @@ function DeliveryLiveMap({ delivery, agent, isDark, onRouteInfo }: {
     );
 }
 
-export default function AgentDeliveryPage() {
+function DeliveryTerminalContent() {
     const { user: agentUser, isUserLoading } = useUser();
     const router = useRouter();
     const params = useParams();
@@ -356,7 +356,10 @@ export default function AgentDeliveryPage() {
                     </div>
                 </section>
 
-                <section className="w-full lg:w-[420px] bg-background/95 lg:bg-background backdrop-blur-2xl border-t lg:border-t-0 lg:border-l border-border/50 shadow-2xl flex flex-col shrink-0 z-30 animate-in slide-in-from-bottom-full lg:slide-in-from-right-full duration-1000">
+                <section className={cn(
+                    "w-full lg:w-[420px] bg-background/95 lg:bg-background backdrop-blur-2xl border-t lg:border-t-0 lg:border-l border-border/50 shadow-2xl flex flex-col shrink-0 z-30",
+                    "max-h-[70vh] lg:max-h-full animate-in slide-in-from-bottom-full lg:slide-in-from-right-full duration-1000"
+                )}>
                     <div className="lg:hidden w-12 h-1.5 bg-border/50 rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
                     
                     <div className="flex-1 overflow-y-auto no-scrollbar p-8 space-y-10">
@@ -462,5 +465,13 @@ export default function AgentDeliveryPage() {
                 </section>
             </main>
         </div>
+    );
+}
+
+export default function AgentDeliveryPage() {
+    return (
+        <Suspense fallback={<LoadingSpinner />}>
+            <DeliveryTerminalContent />
+        </Suspense>
     );
 }
