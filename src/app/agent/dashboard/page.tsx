@@ -41,7 +41,6 @@ import { Switch } from '@/components/ui/switch';
 import Link from 'next/link';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Label } from '@/components/ui/label';
-import { updateProfile } from 'firebase/auth';
 
 type AgentProfile = {
   id: string;
@@ -70,7 +69,7 @@ type DeliveryRequest = {
 }
 
 const StatCard = ({ title, value, trend, icon: Icon, color, subValue }: { title: string, value: string, trend: string, icon: any, color: string, subValue?: string }) => (
-    <div className="flex min-w-[160px] flex-1 flex-col gap-3 rounded-[2rem] p-6 bg-card border border-border/50 shadow-sm hover:border-primary/30 transition-all duration-500 group">
+    <div className="flex min-w-[160px] flex-1 flex-col gap-3 rounded-[2.5rem] p-6 bg-card border border-border/50 shadow-sm hover:border-primary/30 transition-all duration-500 group">
         <div className="flex items-center justify-between">
             <div className={cn("p-2 rounded-xl bg-secondary group-hover:bg-primary/10 transition-colors", color)}>
                 <Icon size={20} />
@@ -92,9 +91,7 @@ export default function AgentDashboardPage() {
   const { user, isUserLoading } = useUser();
   const { toast } = useToast();
   const router = useRouter();
-  const pathname = usePathname();
   const { location: agentLocation } = useGeolocation();
-  const { uploadFile, isUploading } = useS3Upload();
 
   const [allRequests, setAllRequests] = useState<DeliveryRequest[]>([]);
   const [rejectedIds, setRejectedIds] = useState<Set<string>>(new Set());
@@ -444,7 +441,7 @@ export default function AgentDashboardPage() {
             </div>
         </main>
 
-        <div className="fixed bottom-24 left-0 right-0 flex justify-center pointer-events-none px-6 z-[60]">
+        <div className="fixed bottom-24 left-0 right-0 flex justify-center pointer-events-none px-6 z-40">
             <div className="bg-card/80 backdrop-blur-xl border border-border/50 rounded-full px-6 py-2.5 pointer-events-auto flex items-center gap-4 shadow-2xl shadow-black/20">
                 <div className="flex items-center gap-2">
                     <ShieldCheck size={14} className="text-primary" />

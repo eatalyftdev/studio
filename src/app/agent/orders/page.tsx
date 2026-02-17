@@ -194,7 +194,7 @@ export default function AgentOrdersPage() {
         )}
       </main>
 
-      <div className="fixed bottom-24 left-0 right-0 flex justify-center pointer-events-none px-6 z-[60]">
+      <div className="fixed bottom-24 left-0 right-0 flex justify-center pointer-events-none px-6 z-40">
             <div className="bg-background/80 backdrop-blur-xl border border-border/50 rounded-full px-6 py-2.5 pointer-events-auto flex items-center gap-4 shadow-2xl shadow-black/10 transition-all duration-700">
                 <div className="flex items-center gap-2">
                     <ShieldCheck size={14} className="text-primary" />
