@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -40,6 +40,12 @@ export default function PayoutsPage() {
     const firestore = useFirestore();
     const router = useRouter();
 
+    useEffect(() => {
+        if (!isUserLoading && !user) {
+            router.push('/vendor/login');
+        }
+    }, [user, isUserLoading, router]);
+
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(collection(firestore, 'vendors', user.uid, 'food_orders'));
@@ -69,7 +75,7 @@ export default function PayoutsPage() {
         };
     }, [orders, payouts]);
 
-    if (isUserLoading || areOrdersLoading || arePayoutsLoading) {
+    if (isUserLoading || areOrdersLoading || arePayoutsLoading || !user) {
         return <LoadingSpinner />;
     }
     
@@ -104,7 +110,6 @@ export default function PayoutsPage() {
                         <div className="text-3xl font-bold">₣{totalRevenue.toLocaleString()}</div>
                         <p className="text-xs text-muted-foreground">From all delivered orders</p>
                     </CardContent>
-                </Card>
             </div>
             <Card>
                 <CardHeader>

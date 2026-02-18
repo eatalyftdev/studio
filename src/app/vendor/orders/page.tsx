@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -14,8 +15,6 @@ import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { 
     User, 
     MoreVertical, 
@@ -55,6 +54,7 @@ import { Badge } from '@/components/ui/badge';
 import { playNotificationSound } from '@/lib/sound';
 import { format } from 'date-fns';
 import Link from 'next/link';
+import { Input } from '@/components/ui/input';
 
 type Order = {
   id: string;
@@ -232,6 +232,12 @@ export default function VendorOrdersPage() {
     const [isMuted, setIsMuted] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
 
+    useEffect(() => {
+        if (!isUserLoading && !user) {
+            router.push('/vendor/login');
+        }
+    }, [user, isUserLoading, router]);
+
     const fetchOrders = useCallback(async (manual = false) => {
         if (!user) return;
         if (manual) setIsRefreshing(true);
@@ -331,8 +337,7 @@ export default function VendorOrdersPage() {
         }
     };
 
-    if (isUserLoading || isLoading) return <LoadingSpinner />;
-    if (!user) { router.push('/vendor/login'); return null; }
+    if (isUserLoading || isLoading || !user) return <LoadingSpinner />;
 
     return (
         <div className="flex-1 flex flex-col bg-background animate-in fade-in duration-700 min-h-screen">
@@ -400,7 +405,7 @@ export default function VendorOrdersPage() {
                             </TabsTrigger>
                         </TabsList>
                         <Badge variant="outline" className="hidden sm:flex h-10 px-5 rounded-xl font-black text-[9px] bg-green-500/5 border-green-500/20 text-green-500 uppercase tracking-[0.2em] animate-pulse shadow-sm">
-                            <ShieldCheck size={14} className="mr-2" /> Processing Node
+                            <ShieldCheck size={14} className="mr-2" /> Terminal Active
                         </Badge>
                     </div>
 

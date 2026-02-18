@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -101,6 +102,12 @@ export default function VendorDashboardPage() {
     const firestore = useFirestore();
     const router = useRouter();
 
+    useEffect(() => {
+        if (!isUserLoading && !user) {
+            router.push('/vendor/login');
+        }
+    }, [user, isUserLoading, router]);
+
     // 1. Fetch Master Intelligence
     const vendorRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -177,8 +184,7 @@ export default function VendorDashboardPage() {
         ? reviewsList.reduce((sum, r) => sum + r.rating, 0) / totalReviews 
         : 4.8;
     
-    if (isUserLoading || areOrdersLoading || areReviewsLoading) return <LoadingSpinner />;
-    if (!user) { router.push('/vendor/login'); return null; }
+    if (isUserLoading || areOrdersLoading || areReviewsLoading || !user) return <LoadingSpinner />;
 
     return (
         <div className="w-full flex flex-col bg-background font-display animate-in fade-in duration-1000 pb-32 lg:pb-10">

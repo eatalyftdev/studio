@@ -1,7 +1,7 @@
 
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit, doc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -52,6 +52,12 @@ export default function VendorWalletPage() {
   const router = useRouter();
   const firestore = useFirestore();
 
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/vendor/login');
+    }
+  }, [user, isUserLoading, router]);
+
   const vendorRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return doc(firestore, `vendors/${user.uid}`);
@@ -65,15 +71,10 @@ export default function VendorWalletPage() {
   const { data: vendorProfile, isLoading: isProfileLoading } = useDoc<VendorProfile>(vendorRef);
   const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
 
-  if (isUserLoading || isProfileLoading || areTransactionsLoading) {
+  if (isUserLoading || isProfileLoading || areTransactionsLoading || !user) {
     return <LoadingSpinner />;
   }
 
-  if (!user) {
-    router.push('/login');
-    return <LoadingSpinner />;
-  }
-  
   const filteredTransactions = transactions?.filter(tx => tx.id !== '_init') || [];
 
   return (
