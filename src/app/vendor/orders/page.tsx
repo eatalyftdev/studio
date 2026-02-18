@@ -2,13 +2,13 @@
 
 /**
  * @fileOverview Universal Vendor Mission Control.
- * High-fidelity terminal for real-time order management and archival auditing.
+ * Re-engineered to use the Railway Food Processing API for manifest retrieval.
  * Synchronized with the EataSync matching grid and RTDB presence.
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { useUser, useCollection, useFirestore, useMemoFirebase, useFirebaseApp } from '@/firebase';
-import { collection, query, where, doc, getDoc, orderBy } from 'firebase/firestore';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useUser, useFirestore, useMemoFirebase, useFirebaseApp } from '@/firebase';
+import { doc, getDoc } from 'firebase/firestore';
 import { getDatabase, ref, onChildAdded, off, remove } from 'firebase/database';
 import { useRouter } from 'next/navigation';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -37,8 +37,17 @@ import {
     PackageX,
     ChevronRight,
     MapPin,
-    ShieldCheck
+    ShieldCheck,
+    RefreshCw
 } from 'lucide-react';
+import { 
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { cn } from '@/lib/utils';
@@ -102,7 +111,15 @@ const OrderCard = ({ order, onStatusChange }: { order: Order, onStatusChange: (o
     }
 
     const StatusIcon = statusConfig[order.status]?.icon || Clock;
-    const dateVal = order.orderDate?.toDate ? order.orderDate.toDate() : (order.orderDate?.seconds ? new Date(order.orderDate.seconds * 1000) : new Date());
+    
+    // API returns standard ISO strings or Dates, client side might have Timestamps
+    const dateVal = useMemo(() => {
+        if (!order.orderDate) return new Date();
+        if (order.orderDate.toDate) return order.orderDate.toDate();
+        if (order.orderDate.seconds) return new Date(order.orderDate.seconds * 1000);
+        return new Date(order.orderDate);
+    }, [order.orderDate]);
+
     const isArchived = order.status === 'delivered' || order.status === 'cancelled';
 
     return (
@@ -186,7 +203,7 @@ const OrderCard = ({ order, onStatusChange }: { order: Order, onStatusChange: (o
                                     <span className="font-bold text-xs uppercase tracking-widest text-primary">Dispatch Pilot</span>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onSelect={() => onStatusChange(order.id, 'delivered')} className="gap-3 py-3 rounded-xl cursor-pointer text-green-500">
-                                    <Package size={16} />
+                                    <PackageCheck size={16} />
                                     <span className="font-black text-xs uppercase tracking-widest">Mark Delivered</span>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onSelect={() => onStatusChange(order.id, 'cancelled')} className="gap-3 py-3 rounded-xl cursor-pointer text-destructive">
@@ -208,18 +225,43 @@ export default function VendorOrdersPage() {
     const firebaseApp = useFirebaseApp();
     const router = useRouter();
     const { toast } = useToast();
+    
+    const [orders, setOrders] = useState<Order[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isRefreshing, setIsRefreshing] = useState(false);
     const [isMuted, setIsMuted] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
 
-    const ordersQuery = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
-        return query(collection(firestore, 'food_orders'), where('vendorId', '==', user.uid), orderBy('orderDate', 'desc'));
-    }, [user, firestore]);
+    const fetchOrders = useCallback(async (manual = false) => {
+        if (!user) return;
+        if (manual) setIsRefreshing(true);
+        else setIsLoading(true);
 
-    const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
+        try {
+            const response = await fetch(`/api/services/food/fetch?vendorId=${user.uid}`);
+            const result = await response.json();
+            
+            if (response.ok) {
+                setOrders(result.orders || []);
+                if (manual) toast({ title: "Manifest Synchronized", description: "Kitchen node updated from processing API." });
+            } else {
+                throw new Error(result.error || "API Handshake failed.");
+            }
+        } catch (error: any) {
+            console.error("Fetch Error:", error);
+            toast({ variant: 'destructive', title: "Fetch Failure", description: error.message });
+        } finally {
+            setIsLoading(false);
+            setIsRefreshing(false);
+        }
+    }, [user, toast]);
+
+    useEffect(() => {
+        if (user) fetchOrders();
+    }, [user, fetchOrders]);
 
     const pendingOrdersCount = useMemo(() => {
-        return orders?.filter(o => o.status === 'pending').length || 0;
+        return orders.filter(o => o.status === 'pending').length || 0;
     }, [orders]);
 
     useEffect(() => {
@@ -244,14 +286,15 @@ export default function VendorOrdersPage() {
                 description: `Received a new order for ₣${newOrder.totalAmount?.toLocaleString()}.`,
             });
             playNotificationSound();
+            fetchOrders(); // Trigger sync when RTDB signals new data
         });
 
         return () => off(pendingOrdersRef, 'child_added', listener);
-    }, [user, firebaseApp, toast]);
+    }, [user, firebaseApp, toast, fetchOrders]);
 
      const { activeOrders, pastOrders } = useMemo(() => {
         const active = ['pending', 'preparing', 'ready', 'out_for_delivery'];
-        const validOrders = orders?.filter(o => o.id !== '_init') || [];
+        const validOrders = orders.filter(o => o.id !== '_init');
         
         const filteredBySearch = validOrders.filter(order => {
             const q = searchQuery.toLowerCase();
@@ -273,17 +316,22 @@ export default function VendorOrdersPage() {
         
         try {
             updateDocumentNonBlocking(orderRef, { status });
+            
+            // UI optimistic update
+            setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
+
             if (status !== 'pending') {
                 const rtdb = getDatabase(firebaseApp);
                 await remove(ref(rtdb, `pending_orders/${user.uid}/${orderId}`));
             }
-            toast({ title: "Manifest Synchronized", description: `Order status: ${status.replace('_', ' ')}.` });
+            
+            toast({ title: "Status Synchronized", description: `Manifest state updated to ${status}.` });
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Sync Failed", description: error.message });
         }
     };
 
-    if (isUserLoading || areOrdersLoading) return <LoadingSpinner />;
+    if (isUserLoading || isLoading) return <LoadingSpinner />;
     if (!user) { router.push('/vendor/login'); return null; }
 
     return (
@@ -296,7 +344,7 @@ export default function VendorOrdersPage() {
                         </div>
                         <div>
                             <h2 className="text-3xl font-black tracking-tighter uppercase text-foreground leading-none">Mission Control</h2>
-                            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-2">Operational Manifest Hub</p>
+                            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-2">Railway Processing API Sync</p>
                         </div>
                     </div>
                     <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
@@ -314,17 +362,28 @@ export default function VendorOrdersPage() {
                                 </button>
                             )}
                         </div>
-                        <Button 
-                            variant="outline" 
-                            size="icon" 
-                            onClick={() => setIsMuted(!isMuted)}
-                            className={cn(
-                                "rounded-2xl border-border/50 h-14 w-14 shrink-0 transition-all",
-                                pendingOrdersCount > 0 && !isMuted ? "bg-primary text-white border-primary animate-bounce shadow-xl shadow-primary/30" : "bg-secondary/50"
-                            )}
-                        >
-                            {isMuted ? <VolumeX size={24}/> : <Volume2 size={24} />}
-                        </Button>
+                        <div className="flex items-center gap-2">
+                            <Button 
+                                variant="outline" 
+                                size="icon" 
+                                onClick={() => fetchOrders(true)}
+                                disabled={isRefreshing}
+                                className="rounded-2xl border-border/50 h-14 w-14 bg-secondary/50 hover:bg-secondary transition-all"
+                            >
+                                <RefreshCw size={24} className={cn(isRefreshing && "animate-spin")} />
+                            </Button>
+                            <Button 
+                                variant="outline" 
+                                size="icon" 
+                                onClick={() => setIsMuted(!isMuted)}
+                                className={cn(
+                                    "rounded-2xl border-border/50 h-14 w-14 shrink-0 transition-all",
+                                    pendingOrdersCount > 0 && !isMuted ? "bg-primary text-white border-primary animate-bounce shadow-xl shadow-primary/30" : "bg-secondary/50"
+                                )}
+                            >
+                                {isMuted ? <VolumeX size={24}/> : <Volume2 size={24} />}
+                            </Button>
+                        </div>
                     </div>
                 </div>
             </header>
@@ -341,7 +400,7 @@ export default function VendorOrdersPage() {
                             </TabsTrigger>
                         </TabsList>
                         <Badge variant="outline" className="hidden sm:flex h-10 px-5 rounded-xl font-black text-[9px] bg-green-500/5 border-green-500/20 text-green-500 uppercase tracking-[0.2em] animate-pulse shadow-sm">
-                            <ShieldCheck size={14} className="mr-2" /> Terminal Active
+                            <ShieldCheck size={14} className="mr-2" /> Processing Node
                         </Badge>
                     </div>
 
@@ -383,7 +442,6 @@ export default function VendorOrdersPage() {
                 </Tabs>
             </main>
 
-            {/* Global Operational Guard */}
             <div className="fixed bottom-24 left-0 right-0 flex justify-center pointer-events-none px-6 z-40 lg:hidden">
                 <div className="bg-background/80 backdrop-blur-xl border border-border/50 rounded-full px-6 py-2.5 pointer-events-auto flex items-center gap-4 shadow-2xl shadow-black/10 transition-all duration-700">
                     <div className="flex items-center gap-2">
