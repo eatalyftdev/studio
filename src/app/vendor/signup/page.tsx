@@ -17,6 +17,7 @@ import { User, Building, MapPin, Phone, Mail, Lock, ArrowRight, Clock, Image as 
 import { cn } from '@/lib/utils';
 import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
 import LoadingSpinner from '@/components/loading-spinner';
+import { Label } from '@/components/ui/label';
 
 const libraries: ("places")[] = ["places"];
 
@@ -248,7 +249,7 @@ export default function VendorSignupPage() {
                 <div className="space-y-2">
                     <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Search Address</Label>
                     <div className="relative group">
-                        <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary" />
+                        <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Autocomplete 
                             onLoad={setAutocomplete} 
                             onPlaceChanged={onPlaceChanged}

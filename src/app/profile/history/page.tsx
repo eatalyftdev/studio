@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -421,7 +420,7 @@ export default function UnifiedHistoryPage() {
 
             <TabsContent value="support" className="m-0">
                 {ticketsLoading ? <div className="py-32 flex justify-center"><LoadingSpinner /></div> : filteredTickets.length > 0 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         {filteredTickets.map(ticket => (
                             <div key={ticket.id} onClick={() => handleNavigateToDetail('support', ticket.id)} className="group relative flex flex-col gap-6 p-8 rounded-[2.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 active:scale-[0.98] shadow-sm hover:shadow-2xl cursor-pointer overflow-hidden">
                                 <div className="flex justify-between items-start relative z-10">
