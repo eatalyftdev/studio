@@ -21,6 +21,11 @@ export async function POST(request: NextRequest) {
     const collectionName = type === 'ride' ? 'rides' : 'parcels';
     const docRef = db.collection(collectionName).doc(id);
 
+    // Fetch Dynamic Commission Split
+    const configSnap = await db.doc('system/settings/parcels/config').get();
+    const yieldPercent = configSnap.exists ? (configSnap.data()?.agentYieldPercent || 65) : 65;
+    const yieldRate = yieldPercent / 100;
+
     await db.runTransaction(async (t) => {
         const docSnap = await t.get(docRef);
         if (!docSnap.exists) {
@@ -58,9 +63,9 @@ export async function POST(request: NextRequest) {
             const payoutRef = db.collection('payouts').doc();
             const grossAmount = data.fare || data.price;
             
-            // Apply 65% yield for Agents (Parcels) and 80% for Pilots (Rides)
-            const yieldRate = data.agentId ? 0.65 : 0.8;
-            const netAmount = Math.floor(grossAmount * yieldRate);
+            // Apply Dynamic yield for Agents (Parcels) and 80% for Pilots (Rides)
+            const rate = data.agentId ? yieldRate : 0.8;
+            const netAmount = Math.floor(grossAmount * rate);
             const commission = grossAmount - netAmount;
 
             t.set(payoutRef, {
@@ -73,7 +78,8 @@ export async function POST(request: NextRequest) {
                 status: 'pending',
                 createdAt: FieldValue.serverTimestamp(),
                 processedAt: null,
-                mesombRef: null
+                mesombRef: null,
+                yieldRateApplied: data.agentId ? yieldPercent : 80
             });
         }
     });

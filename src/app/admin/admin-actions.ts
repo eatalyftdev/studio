@@ -110,6 +110,11 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
     const collectionName = collMap[type];
     const missionRef = db.collection(collectionName).doc(id);
 
+    // Fetch Dynamic Commission Split for Agents
+    const configSnap = await db.doc('system/settings/parcels/config').get();
+    const yieldPercent = configSnap.exists ? (configSnap.data()?.agentYieldPercent || 65) : 65;
+    const yieldRate = yieldPercent / 100;
+
     try {
         if (status === 'completed' || status === 'delivered') {
             return await db.runTransaction(async (tx) => {
@@ -134,27 +139,27 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
                     tx.update(missionRef, { paymentStatus: 'paid' });
                 }
 
-                // 2. Multi-Partner Yield Protocol (Updated to 65% for Agents)
+                // 2. Multi-Partner Yield Protocol (Dynamic Rate for Agents)
                 let agentYield = 0;
                 let vendorYield = 0;
                 
                 if (type === 'food') {
-                    // Vendor gets menu subtotal, agent gets 65% of the remainder
+                    // Vendor gets menu subtotal, agent gets yieldRate of the remainder
                     const menuSubtotal = data.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
                     const deliveryPortion = totalFare - menuSubtotal;
                     
                     vendorYield = menuSubtotal;
-                    agentYield = Math.floor(deliveryPortion * 0.65);
+                    agentYield = Math.floor(deliveryPortion * yieldRate);
 
                     if (data.vendorId) {
                         const vWalletRef = db.collection('wallets').doc(data.vendorId);
                         tx.set(vWalletRef, { balance: FieldValue.increment(vendorYield), updatedAt: Timestamp.now() }, { merge: true });
                     }
                 } else if (type === 'parcel') {
-                    // Agent gets 65% yield for parcels
-                    agentYield = Math.floor(totalFare * 0.65);
+                    // Agent gets dynamic yield for parcels
+                    agentYield = Math.floor(totalFare * yieldRate);
                 } else {
-                    // Standard 80% yield for rides, handyman, nanny
+                    // Standard 80% yield for rides, handyman, nanny (Mobility Pilot Node)
                     agentYield = Math.floor(totalFare * 0.8);
                 }
 
@@ -181,7 +186,8 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
                         status: 'completed',
                         serviceType: type.toUpperCase(),
                         details: `Admin Finalization: #${id.substring(0,6)}`,
-                        transactionDate: Timestamp.now()
+                        transactionDate: Timestamp.now(),
+                        yieldRateApplied: (type === 'food' || type === 'parcel') ? yieldPercent : 80
                     };
                     tx.set(transactionRef, txData);
                     
@@ -216,6 +222,11 @@ export async function collectCashPaymentAction(type: 'ride' | 'parcel', id: stri
     const collectionName = type === 'ride' ? 'rides' : 'parcels';
     const docRef = db.collection(collectionName).doc(id);
 
+    // Fetch Dynamic Commission Split
+    const configSnap = await db.doc('system/settings/parcels/config').get();
+    const yieldPercent = configSnap.exists ? (configSnap.data()?.agentYieldPercent || 65) : 65;
+    const yieldRate = yieldPercent / 100;
+
     try {
         await db.runTransaction(async (tx) => {
             const docSnap = await tx.get(docRef);
@@ -239,9 +250,9 @@ export async function collectCashPaymentAction(type: 'ride' | 'parcel', id: stri
             
             const partnerId = data.driverId || data.agentId;
             if(partnerId) {
-                // Apply 65% for Agents (Parcels) and 80% for Pilots (Rides)
-                const yieldRate = data.agentId ? 0.65 : 0.8;
-                const yieldAmt = Math.floor((data.fare || data.price) * yieldRate);
+                // Apply Dynamic for Agents (Parcels) and 80% for Pilots (Rides)
+                const rate = data.agentId ? yieldRate : 0.8;
+                const yieldAmt = Math.floor((data.fare || data.price) * rate);
                 const pWalletRef = db.collection('wallets').doc(partnerId);
                 tx.set(pWalletRef, { balance: FieldValue.increment(yieldAmt), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
             }

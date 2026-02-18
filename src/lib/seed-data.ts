@@ -108,6 +108,7 @@ export const systemSettingsData = {
     parcels: {
         config: {
             perKmCost: 500,
+            agentYieldPercent: 65,
             weightTiers: [
                 { minWeight: 0, maxWeight: 5, baseFare: 1000, baseKm: 5 },
                 { minWeight: 5, maxWeight: 20, baseFare: 2500, baseKm: 5 }

@@ -40,6 +40,11 @@ export async function POST(request: NextRequest) {
     const agentRef = db.collection('agents').doc(agentId);
     const agentWalletRef = db.collection('wallets').doc(agentId);
 
+    // Fetch Dynamic Commission Split
+    const configSnap = await db.doc('system/settings/parcels/config').get();
+    const yieldPercent = configSnap.exists ? (configSnap.data()?.agentYieldPercent || 65) : 65;
+    const yieldRate = yieldPercent / 100;
+
     const result = await db.runTransaction(async (tx) => {
         const sSnap = await tx.get(serviceRef);
         if (!sSnap.exists) throw new Error("Manifest node not found.");
@@ -77,17 +82,17 @@ export async function POST(request: NextRequest) {
             tx.update(serviceRef, { paymentStatus: 'paid' });
         }
 
-        // 2. PARTNER YIELD CALCULATION (Updated to 65% for Agents)
+        // 2. PARTNER YIELD CALCULATION (Dynamic Rate)
         let agentYield = 0;
         let vendorYield = 0;
 
         if (type === 'food') {
-            // Food Logic: Vendor gets Menu Price, Agent gets 65% of (Total - Menu)
+            // Food Logic: Vendor gets Menu Price, Agent gets Yield% of (Total - Menu)
             const menuSubtotal = sData.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
             const deliveryPortion = totalFare - menuSubtotal;
             
             vendorYield = menuSubtotal;
-            agentYield = Math.floor(deliveryPortion * 0.65);
+            agentYield = Math.floor(deliveryPortion * yieldRate);
 
             // Credit Vendor Wallet
             if (sData.vendorId) {
@@ -98,8 +103,8 @@ export async function POST(request: NextRequest) {
                 }, { merge: true });
             }
         } else {
-            // Parcel Logic: Agent gets 65% of total price
-            agentYield = Math.floor(totalFare * 0.65);
+            // Parcel Logic: Agent gets Yield% of total price
+            agentYield = Math.floor(totalFare * yieldRate);
         }
 
         // 3. Mark Manifest as Delivered with Full Transparency
@@ -109,12 +114,13 @@ export async function POST(request: NextRequest) {
             updatedAt: FieldValue.serverTimestamp(),
             totalFare: totalFare,
             agentYield: agentYield,
-            vendorYield: vendorYield
+            vendorYield: vendorYield,
+            yieldRateApplied: yieldPercent
         });
 
         // 4. Credit Agent Wallet Ledger (Net)
         tx.set(agentWalletRef, { 
-            balance: FieldValue.increment(agentYield),
+            balance: FieldValue.increment(agentYield), 
             updatedAt: FieldValue.serverTimestamp()
         }, { merge: true });
 
