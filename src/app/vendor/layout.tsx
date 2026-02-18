@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { ReactNode, useEffect, useState } from 'react';
@@ -8,8 +7,9 @@ import { usePathname, useRouter, notFound } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import VendorSidebar from '@/components/vendor/vendor-sidebar';
-import { SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
+import { SidebarInset } from '@/components/ui/sidebar';
 import { useIsMobile } from '@/hooks/use-mobile';
+import VendorNav from '@/components/vendor/vendor-nav';
 
 export default function VendorLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
@@ -39,15 +39,20 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
                 return;
             }
             const vendorDocRef = doc(firestore, 'vendors', user.uid);
-            const vendorDoc = await getDoc(vendorDocRef);
-            if (vendorDoc.exists()) {
-                setIsVendor(true);
-            } else {
-                if (!isAuthPage) {
-                   notFound();
+            try {
+                const vendorDoc = await getDoc(vendorDocRef);
+                if (vendorDoc.exists()) {
+                    setIsVendor(true);
+                } else {
+                    if (!isAuthPage) {
+                       notFound();
+                    }
                 }
+            } catch (error) {
+                if (!isAuthPage) notFound();
+            } finally {
+                setIsCheckingRole(false);
             }
-            setIsCheckingRole(false);
         };
 
         checkVendorRole();
@@ -68,7 +73,12 @@ export default function VendorLayout({ children }: { children: ReactNode }) {
     }
     
     if (isMobile) {
-        return <main>{children}</main>
+        return (
+            <main className="flex flex-col min-h-screen">
+                {children}
+                <VendorNav />
+            </main>
+        )
     }
 
     return (
