@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useState } from 'react';
@@ -109,8 +108,7 @@ export default function MissionDetailPage() {
                         return;
                     }
                     if (type === 'food') {
-                        // If food is active, redirect to dashboard or orders
-                        router.replace('/dashboard');
+                        router.replace(`/food/track/${id}`);
                         return;
                     }
                 }
