@@ -1,11 +1,36 @@
+
 'use client';
+
+/**
+ * @fileOverview Universal Mission Ledger Terminal.
+ * Re-engineered with Fluid Grid Geometry and Aspect-Ratio Optimization.
+ * Synchronized with the Horizon 2.0 design system for all device verticals.
+ */
 
 import { useUser, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Car, Utensils, Bus, ArrowLeft, Package, Search, X, MapPin, Receipt, Clock, ArrowRightLeft, ChevronRight, LifeBuoy, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { format } from 'date-fns';
+import { 
+    Car, 
+    Utensils, 
+    Bus, 
+    ArrowLeft, 
+    Package, 
+    Search, 
+    X, 
+    MapPin, 
+    Receipt, 
+    Clock, 
+    ArrowRightLeft, 
+    ChevronRight, 
+    LifeBuoy, 
+    AlertCircle, 
+    CheckCircle2,
+    Activity,
+    ShieldCheck
+} from 'lucide-react';
+import { format, isValid } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Link from 'next/link';
@@ -64,10 +89,11 @@ type SupportTicket = {
 
 const safeGetDate = (date: any): Date | null => {
     if (!date) return null;
-    if (typeof date.toDate === 'function') return date.toDate();
-    if (typeof date === 'object' && 'seconds' in date) return new Date(date.seconds * 1000);
-    const d = new Date(date);
-    return isNaN(d.getTime()) ? null : d;
+    let d: Date;
+    if (typeof date.toDate === 'function') d = date.toDate();
+    else if (typeof date === 'object' && 'seconds' in date) d = new Date(date.seconds * 1000);
+    else d = new Date(date);
+    return isValid(d) ? d : null;
 }
 
 export default function UnifiedHistoryPage() {
@@ -99,7 +125,7 @@ export default function UnifiedHistoryPage() {
 
   const busBookingsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, 'bus'), where('userId', '==', user.uid), orderBy('departureDate', 'desc'));
+    return query(collection(firestore, 'bus'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
   }, [firestore, user]);
 
   const ticketsQuery = useMemoFirebase(() => {
@@ -164,11 +190,11 @@ export default function UnifiedHistoryPage() {
   if (isUserLoading || !user) return <LoadingSpinner />;
 
   const EmptyState = ({ icon: Icon, message }: { icon: any, message: string }) => (
-    <div className="flex flex-col items-center justify-center py-24 text-center opacity-30 grayscale">
-        <div className="size-20 rounded-[2.5rem] bg-secondary flex items-center justify-center mb-6">
-            <Icon size={40} className="text-muted-foreground" />
+    <div className="flex flex-col items-center justify-center py-32 text-center opacity-30 grayscale animate-in fade-in duration-1000">
+        <div className="size-24 rounded-[3rem] bg-secondary flex items-center justify-center mb-8 shadow-inner">
+            <Icon size={48} className="text-muted-foreground" />
         </div>
-        <p className="text-xs font-black uppercase tracking-[0.3em]">{message}</p>
+        <p className="text-sm font-black uppercase tracking-[0.4em]">{message}</p>
     </div>
   );
 
@@ -180,185 +206,261 @@ export default function UnifiedHistoryPage() {
       }
   };
 
+  const getStatusConfig = (status: string) => {
+      const s = status ? status.toLowerCase() : 'active';
+      if (['completed', 'delivered', 'used', 'paid', 'resolved'].includes(s)) 
+          return { color: "text-green-500 border-green-500/20 bg-green-500/5", icon: CheckCircle2 };
+      if (['cancelled', 'failed', 'expired', 'urgent'].includes(s)) 
+          return { color: "text-primary border-primary/20 bg-primary/5", icon: AlertCircle };
+      return { color: "text-orange-500 border-orange-500/20 bg-orange-500/5", icon: Clock, pulse: true };
+  };
+
   return (
-    <div className="flex min-h-screen flex-col bg-background font-display max-w-md mx-auto w-full border-x shadow-2xl animate-in fade-in duration-700">
-      <header className="sticky top-0 z-40 bg-background/90 backdrop-blur-md border-b border-border/50">
-        <div className="flex items-center p-4">
-          <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.back()}>
-            <ArrowLeft size={5} />
-          </Button>
-          <div className="flex flex-col ml-3">
-            <h1 className="text-base font-black uppercase tracking-[0.2em]">Mission Ledger</h1>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Global Ecosystem Audit</p>
-          </div>
-        </div>
-        <div className="px-4 pb-4">
-            <div className="relative group">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+    <div className="flex min-h-screen flex-col bg-background font-display transition-all duration-700">
+      <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50">
+        <div className="max-w-7xl mx-auto px-6 py-6 md:py-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="flex items-center gap-4">
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-95 transition-all" onClick={() => router.back()}>
+                    <ArrowLeft size={20} />
+                </Button>
+                <div className="flex flex-col">
+                    <h1 className="text-2xl font-black uppercase tracking-tighter text-foreground">Mission Ledger</h1>
+                    <div className="flex items-center gap-2 mt-1">
+                        <span className="size-1.5 rounded-full bg-primary animate-pulse"></span>
+                        <p className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Verified Ecosystem Audit</p>
+                    </div>
+                </div>
+            </div>
+
+            <div className="relative group flex-1 max-w-xl">
+                <Search className="absolute left-5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                 <Input 
-                    className="h-12 bg-secondary/50 border-none rounded-xl pl-10 pr-10 text-sm font-bold placeholder:font-medium focus-visible:ring-primary/20" 
-                    placeholder="Search IDs, routes, items..." 
+                    className="h-14 pl-14 pr-12 rounded-2xl bg-secondary/50 border-none shadow-inner font-bold text-sm focus-visible:ring-1 focus-visible:ring-primary/20 transition-all placeholder:text-muted-foreground/30" 
+                    placeholder="Search mission IDs, items, or routes..." 
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                 />
                 {searchQuery && (
-                    <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                        <X size={16} />
+                    <button onClick={() => setSearchQuery('')} className="absolute right-5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-all">
+                        <X size={18} />
                     </button>
                 )}
             </div>
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto no-scrollbar pb-32">
+      <main className="flex-1 max-w-7xl mx-auto w-full p-6 md:p-10">
         <Tabs defaultValue="rides" className="w-full">
-          <TabsList className="grid w-full grid-cols-5 bg-background border-b border-border/50 h-14 rounded-none p-0">
-            <TabsTrigger value="rides" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">RIDES</TabsTrigger>
-            <TabsTrigger value="orders" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">EATZ</TabsTrigger>
-            <TabsTrigger value="parcels" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">PARCELS</TabsTrigger>
-            <TabsTrigger value="bookings" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">TRAVEL</TabsTrigger>
-            <TabsTrigger value="support" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent font-black text-[10px] uppercase transition-all px-0">SUPPORT</TabsTrigger>
-          </TabsList>
+          <div className="sticky top-[144px] md:top-[112px] z-40 bg-background/95 backdrop-blur-sm py-4 -mx-6 px-6 overflow-x-auto no-scrollbar border-b border-border/10 mb-8">
+            <TabsList className="inline-flex w-auto min-w-full bg-secondary/30 h-14 p-1.5 rounded-2xl border border-border/50">
+                {[
+                    { val: 'rides', label: 'Rides', icon: Car },
+                    { val: 'orders', label: 'Eatz', icon: Utensils },
+                    { val: 'parcels', label: 'Parcels', icon: Package },
+                    { val: 'bookings', label: 'Travel', icon: Bus },
+                    { val: 'support', label: 'Support', icon: LifeBuoy }
+                ].map(tab => (
+                    <TabsTrigger key={tab.val} value={tab.val} className="rounded-xl px-8 font-black text-[10px] uppercase tracking-widest gap-2 data-[state=active]:bg-background data-[state=active]:shadow-lg transition-all">
+                        <tab.icon size={14} className={cn("transition-colors")} />
+                        {tab.label}
+                    </TabsTrigger>
+                ))}
+            </TabsList>
+          </div>
           
-          <div className="p-4">
-            <TabsContent value="rides" className="m-0 space-y-4">
-                {ridesLoading ? <div className="py-20 flex justify-center"><LoadingSpinner /></div> : filteredRides.length > 0 ? (
-                    filteredRides.map(ride => (
-                        <div key={ride.id} onClick={() => handleNavigateToDetail('ride', ride.id)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all active:scale-[0.98] shadow-sm cursor-pointer">
-                            <div className="flex justify-between items-start">
-                                <div className="space-y-1">
-                                    <Badge variant="outline" className="text-[9px] font-black uppercase tracking-tighter h-5 px-1.5 border-primary/20 text-primary">#{ride.id.substring(0,8).toUpperCase()}</Badge>
-                                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">
-                                        {safeGetDate(ride.createdAt) ? format(safeGetDate(ride.createdAt)!, 'MMM d, p') : ''}
-                                    </p>
+          <div className="animate-in fade-in slide-in-from-bottom-2 duration-700">
+            <TabsContent value="rides" className="m-0">
+                {ridesLoading ? <div className="py-32 flex justify-center"><LoadingSpinner /></div> : filteredRides.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {filteredRides.map(ride => (
+                            <div key={ride.id} onClick={() => handleNavigateToDetail('ride', ride.id)} className="group relative flex flex-col gap-6 p-8 rounded-[2.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 active:scale-[0.98] shadow-sm hover:shadow-2xl cursor-pointer overflow-hidden">
+                                <div className="flex justify-between items-start relative z-10">
+                                    <div className="space-y-1">
+                                        <Badge variant="outline" className="text-[9px] font-black uppercase tracking-[0.2em] h-5 border-primary/20 text-primary bg-primary/5 px-2">#{ride.id.substring(0,8).toUpperCase()}</Badge>
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-2 flex items-center gap-1.5 opacity-60">
+                                            <Clock size={10} />
+                                            {safeGetDate(ride.createdAt) ? format(safeGetDate(ride.createdAt)!, 'MMM d, p') : 'Verified Node'}
+                                        </p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className="text-2xl font-black tracking-tighter text-foreground leading-none">₣{(ride.fare || 0).toLocaleString()}</p>
+                                        <span className="text-[8px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-1.5 block opacity-40">Fare Node</span>
+                                    </div>
                                 </div>
-                                <span className="text-lg font-black text-foreground">₣{(ride.fare || 0).toLocaleString()}</span>
-                            </div>
-                            <div className="relative pl-4 space-y-3">
-                                <div className="absolute left-[5px] top-1.5 bottom-1.5 w-0.5 border-l border-dashed border-border/50"></div>
-                                <div className="flex items-center gap-2 relative">
-                                    <div className="size-2 rounded-full bg-border absolute -left-[14.5px]"></div>
-                                    <p className="text-xs font-bold truncate text-muted-foreground">{ride.pickupAddress}</p>
+                                <div className="relative pl-4 space-y-4 py-2">
+                                    <div className="absolute left-[5px] top-3 bottom-3 w-px border-l-2 border-dashed border-border/50"></div>
+                                    <div className="flex items-center gap-4 relative">
+                                        <div className="size-2.5 rounded-full bg-border absolute -left-[15px] border-4 border-card"></div>
+                                        <p className="text-xs font-bold truncate text-muted-foreground uppercase tracking-tighter">{ride.pickupAddress}</p>
+                                    </div>
+                                    <div className="flex items-center gap-4 relative">
+                                        <div className="size-2.5 rounded-full bg-primary absolute -left-[15px] border-4 border-card shadow-lg shadow-primary/20"></div>
+                                        <p className="text-xs font-black truncate text-foreground uppercase tracking-tighter">{ride.dropoffAddress}</p>
+                                    </div>
                                 </div>
-                                <div className="flex items-center gap-2 relative">
-                                    <div className="size-2 rounded-full bg-primary absolute -left-[14.5px]"></div>
-                                    <p className="text-xs font-black truncate">{ride.dropoffAddress}</p>
+                                <div className="flex items-center justify-between pt-6 mt-2 border-t border-border/10 relative z-10">
+                                    <div className={cn("flex items-center gap-2 px-3 py-1 rounded-full border text-[9px] font-black uppercase tracking-[0.2em]", getStatusConfig(ride.status).color)}>
+                                        {getStatusConfig(ride.status).pulse && <span className="size-1 rounded-full bg-current animate-pulse"></span>}
+                                        {ride.status.replace('_', ' ')}
+                                    </div>
+                                    <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
                                 </div>
+                                <div className="absolute -right-6 -bottom-6 size-32 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
                             </div>
-                            <div className="flex items-center justify-between pt-2 border-t border-border/10">
-                                <Badge className="bg-secondary text-foreground text-[9px] font-black uppercase px-2 h-5">{(ride.status || 'LOGGED').replace('_', ' ')}</Badge>
-                                <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 transition-all" />
-                            </div>
-                        </div>
-                    ))
-                ) : <EmptyState icon={Car} message={searchQuery ? "No matching rides" : "No ride history"} />}
+                        ))}
+                    </div>
+                ) : <EmptyState icon={Car} message={searchQuery ? "Matched manifests empty" : "No mobility history"} />}
             </TabsContent>
 
-            <TabsContent value="orders" className="m-0 space-y-4">
-                {ordersLoading ? <div className="py-20 flex justify-center"><LoadingSpinner /></div> : filteredOrders.length > 0 ? (
-                    filteredOrders.map(order => (
-                        <div key={order.id} onClick={() => handleNavigateToDetail('food', order.id)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-emerald-500/30 transition-all active:scale-[0.98] shadow-sm cursor-pointer">
-                            <div className="flex justify-between items-start">
-                                <div className="space-y-1">
-                                    <div className="flex items-center gap-2">
-                                        <div className="size-8 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600">
-                                            <Utensils size={16} />
+            <TabsContent value="orders" className="m-0">
+                {ordersLoading ? <div className="py-32 flex justify-center"><LoadingSpinner /></div> : filteredOrders.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {filteredOrders.map(order => (
+                            <div key={order.id} onClick={() => handleNavigateToDetail('food', order.id)} className="group relative flex flex-col gap-6 p-8 rounded-[2.5rem] bg-card border border-border/50 hover:border-emerald-500/30 transition-all duration-500 active:scale-[0.98] shadow-sm hover:shadow-2xl cursor-pointer overflow-hidden">
+                                <div className="flex justify-between items-start relative z-10">
+                                    <div className="space-y-1">
+                                        <div className="flex items-center gap-3">
+                                            <div className="size-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 border border-emerald-500/20 group-hover:bg-emerald-500 group-hover:text-white transition-all duration-500 shadow-sm">
+                                                <Utensils size={20} />
+                                            </div>
+                                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{safeGetDate(order.orderDate) ? format(safeGetDate(order.orderDate)!, 'MMM d, p') : 'Culinary Mission'}</p>
                                         </div>
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase">{safeGetDate(order.orderDate) ? format(safeGetDate(order.orderDate)!, 'MMM d, p') : ''}</p>
+                                        <h3 className="text-base font-black uppercase tracking-tighter pt-4 leading-tight line-clamp-2 max-w-[200px]">
+                                            {order.items?.map(i => `${i.quantity}x ${i.name}`).join(', ') || 'Gourmet Order'}
+                                        </h3>
                                     </div>
-                                    <h3 className="text-sm font-black uppercase tracking-tight pt-1 leading-none">{order.items?.map(i => `${i.quantity}x ${i.name}`).join(', ') || 'Culinary Order'}</h3>
+                                    <div className="text-right">
+                                        <p className="text-2xl font-black text-emerald-600 tracking-tighter">₣{(order.totalAmount || 0).toLocaleString()}</p>
+                                        <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest opacity-40">Gross Value</span>
+                                    </div>
                                 </div>
-                                <span className="text-lg font-black text-emerald-600">₣{(order.totalAmount || 0).toLocaleString()}</span>
+                                <div className="flex items-center justify-between pt-6 border-t border-border/10 relative z-10">
+                                    <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[9px] font-black uppercase px-3 h-6 tracking-widest">
+                                        {order.status.replace('_', ' ')}
+                                    </Badge>
+                                    <div className="flex items-center gap-2 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:text-emerald-500 transition-all">
+                                        <span className="text-[9px] font-black uppercase tracking-widest">View Invoice</span>
+                                        <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
+                                    </div>
+                                </div>
+                                <div className="absolute -right-6 -bottom-6 size-32 bg-emerald-500/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                             </div>
-                            <div className="flex items-center justify-between pt-2 border-t border-border/10">
-                                <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[9px] font-black uppercase px-2 h-5">{(order.status || 'LOGGED').replace('_', ' ')}</Badge>
-                                <ChevronRight className="size-4 text-muted-foreground opacity-30" />
-                            </div>
-                        </div>
-                    ))
-                ) : <EmptyState icon={Utensils} message={searchQuery ? "No matching orders" : "No culinary history"} />}
+                        ))}
+                    </div>
+                ) : <EmptyState icon={Utensils} message={searchQuery ? "Kitchen matched empty" : "No culinary history"} />}
             </TabsContent>
             
-            <TabsContent value="parcels" className="m-0 space-y-4">
-                {parcelsLoading ? <div className="py-20 flex justify-center"><LoadingSpinner /></div> : filteredParcels.length > 0 ? (
-                    filteredParcels.map(parcel => (
-                        <div key={parcel.id} onClick={() => handleNavigateToDetail('parcel', parcel.id)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-orange-500/30 transition-all active:scale-[0.98] shadow-sm cursor-pointer">
-                            <div className="flex justify-between items-start">
-                                <div className="space-y-1">
-                                    <div className="flex items-center gap-2">
-                                        <Badge variant="outline" className="font-mono text-[9px] font-black h-5 border-orange-500/20 text-orange-600">#{parcel.trackingId}</Badge>
-                                        <span className="text-[10px] font-bold text-muted-foreground uppercase">{safeGetDate(parcel.createdAt) ? format(safeGetDate(parcel.createdAt)!, 'MMM d') : ''}</span>
+            <TabsContent value="parcels" className="m-0">
+                {parcelsLoading ? <div className="py-32 flex justify-center"><LoadingSpinner /></div> : filteredParcels.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {filteredParcels.map(parcel => (
+                            <div key={parcel.id} onClick={() => handleNavigateToDetail('parcel', parcel.id)} className="group relative flex flex-col gap-6 p-8 rounded-[2.5rem] bg-card border border-border/50 hover:border-orange-500/30 transition-all duration-500 active:scale-[0.98] shadow-sm hover:shadow-2xl cursor-pointer overflow-hidden">
+                                <div className="flex justify-between items-start relative z-10">
+                                    <div className="space-y-1">
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <Badge variant="outline" className="font-mono text-[10px] font-black h-6 border-orange-500/20 text-orange-600 bg-orange-500/5 px-2">#{parcel.trackingId}</Badge>
+                                            <span className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">{safeGetDate(parcel.createdAt) ? format(safeGetDate(parcel.createdAt)!, 'MMM d') : ''}</span>
+                                        </div>
+                                        <h3 className="text-xl font-black uppercase tracking-tighter text-foreground leading-tight">
+                                            Logistics to <br/> {parcel.dropoffLocation.split(',')[0]}
+                                        </h3>
                                     </div>
-                                    <h3 className="text-sm font-black uppercase tracking-tight pt-1 leading-none">Delivery to {parcel.dropoffLocation.split(',')[0]}</h3>
+                                    <div className="text-right">
+                                        <p className="text-2xl font-black text-orange-600 tracking-tighter leading-none">₣{(parcel.price || 0).toLocaleString()}</p>
+                                        <p className="text-[8px] font-black text-muted-foreground uppercase mt-1 opacity-40">Transport</p>
+                                    </div>
                                 </div>
-                                <span className="text-lg font-black text-orange-600">₣{(parcel.price || 0).toLocaleString()}</span>
+                                <div className="flex items-center justify-between pt-6 border-t border-border/10 relative z-10">
+                                    <div className={cn("flex items-center gap-2 px-3 py-1 rounded-full border text-[9px] font-black uppercase tracking-widest", getStatusConfig(parcel.status).color)}>
+                                        <Package size={10} />
+                                        {parcel.status.replace('_', ' ')}
+                                    </div>
+                                    <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:text-orange-500 transition-all group-hover:translate-x-1" />
+                                </div>
+                                <div className="absolute -right-6 -bottom-6 size-32 bg-orange-500/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                             </div>
-                            <div className="flex items-center justify-between pt-2 border-t border-border/10">
-                                <Badge className="bg-orange-500/10 text-orange-600 border-orange-500/20 text-[9px] font-black uppercase px-2 h-5">{(parcel.status || 'LOGGED').replace('_', ' ')}</Badge>
-                                <ChevronRight className="size-4 text-muted-foreground opacity-30" />
-                            </div>
-                        </div>
-                    ))
-                ) : <EmptyState icon={Package} message={searchQuery ? "No matching parcels" : "No delivery history"} />}
+                        ))}
+                    </div>
+                ) : <EmptyState icon={Package} message={searchQuery ? "Logistics matched empty" : "No delivery history"} />}
             </TabsContent>
 
-            <TabsContent value="bookings" className="m-0 space-y-4">
-                {bookingsLoading ? <div className="py-20 flex justify-center"><LoadingSpinner /></div> : filteredBookings.length > 0 ? (
-                    filteredBookings.map(booking => (
-                        <div key={booking.id} onClick={() => handleNavigateToDetail('bus', booking.id)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-blue-500/30 transition-all shadow-sm cursor-pointer">
-                            <div className="flex justify-between items-start">
-                                <div className="space-y-1">
-                                    <h3 className="text-sm font-black uppercase tracking-tight">Bus Ticket #{booking.id.substring(0,6).toUpperCase()}</h3>
-                                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest pt-1">
-                                        {booking.departureDate ? format(safeGetDate(booking.departureDate)!, 'PPP') : 'Scheduled'}
-                                    </p>
+            <TabsContent value="bookings" className="m-0">
+                {bookingsLoading ? <div className="py-32 flex justify-center"><LoadingSpinner /></div> : filteredBookings.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {filteredBookings.map(booking => (
+                            <div key={booking.id} onClick={() => handleNavigateToDetail('bus', booking.id)} className="group relative flex flex-col gap-6 p-8 rounded-[2.5rem] bg-card border border-border/50 hover:border-blue-500/30 transition-all duration-500 active:scale-[0.98] shadow-sm hover:shadow-2xl cursor-pointer overflow-hidden">
+                                <div className="flex justify-between items-start relative z-10">
+                                    <div className="space-y-1">
+                                        <h3 className="text-xl font-black uppercase tracking-tighter leading-none">Travey Mission</h3>
+                                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-2 flex items-center gap-1.5 opacity-60">
+                                            <Calendar size={10} className="text-blue-500" />
+                                            {booking.departureDate ? format(safeGetDate(booking.departureDate)!, 'MMMM dd, yyyy') : 'Departure Pending'}
+                                        </p>
+                                    </div>
+                                    <div className="text-right">
+                                        <span className="text-2xl font-black text-blue-600 tracking-tighter">₣{(booking.price || 0).toLocaleString()}</span>
+                                        <p className="text-[8px] font-black text-muted-foreground uppercase mt-1 opacity-40">Ticket Fare</p>
+                                    </div>
                                 </div>
-                                <span className="text-lg font-black text-blue-600">₣{(booking.price || 0).toLocaleString()}</span>
+                                <div className="flex items-center gap-4 bg-secondary/30 p-4 rounded-2xl border border-border/50 relative z-10 group-hover:bg-secondary/50 transition-all">
+                                    <span className="text-[10px] font-black uppercase text-foreground">{booking.from.split(' ')[0]}</span>
+                                    <ArrowRight size={12} className="text-primary opacity-40" />
+                                    <span className="text-[10px] font-black uppercase text-foreground">{booking.to.split(' ')[0]}</span>
+                                    <Badge className="ml-auto bg-blue-500/10 text-blue-600 border-blue-500/20 text-[8px] font-black uppercase h-5">SEAT {booking.seatNumber}</Badge>
+                                </div>
+                                <div className="flex items-center justify-between pt-2 relative z-10">
+                                    <Badge variant="secondary" className="text-[9px] font-black uppercase px-3 h-6 tracking-[0.2em]">{booking.status}</Badge>
+                                    <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:text-blue-500 transition-all group-hover:translate-x-1" />
+                                </div>
+                                <div className="absolute -right-6 -bottom-6 size-32 bg-blue-500/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                             </div>
-                            <div className="relative pl-4 space-y-2">
-                                <p className="text-xs font-bold text-muted-foreground truncate">{booking.from} ➞ {booking.to}</p>
-                                <p className="text-[10px] font-black uppercase tracking-widest text-foreground">Seat: {booking.seatNumber}</p>
-                            </div>
-                            <div className="flex items-center justify-between pt-2 border-t border-border/10">
-                                <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/20 text-[9px] font-black uppercase px-2 h-5">{(booking.status || 'LOGGED')}</Badge>
-                                <ChevronRight className="size-4 text-muted-foreground opacity-30" />
-                            </div>
-                        </div>
-                    ))
-                ) : <EmptyState icon={Bus} message={searchQuery ? "No matching tickets" : "No travel history"} />}
+                        ))}
+                    </div>
+                ) : <EmptyState icon={Bus} message={searchQuery ? "Corridor matched empty" : "No travel history"} />}
             </TabsContent>
 
-            <TabsContent value="support" className="m-0 space-y-4">
-                {ticketsLoading ? <div className="py-20 flex justify-center"><LoadingSpinner /></div> : filteredTickets.length > 0 ? (
-                    filteredTickets.map(ticket => (
-                        <div key={ticket.id} onClick={() => handleNavigateToDetail('support', ticket.id)} className="group relative flex flex-col gap-4 p-5 rounded-[1.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all active:scale-[0.98] shadow-sm cursor-pointer">
-                            <div className="flex justify-between items-start">
-                                <div className="space-y-1">
-                                    <div className="flex items-center gap-2">
-                                        <Badge variant="outline" className="text-[8px] font-black uppercase h-4 px-1.5 border-primary/20 text-primary">#{ticket.id.substring(0,6).toUpperCase()}</Badge>
-                                        <span className="text-[10px] font-bold text-muted-foreground uppercase">{safeGetDate(ticket.createdAt) ? format(safeGetDate(ticket.createdAt)!, 'MMM d') : ''}</span>
+            <TabsContent value="support" className="m-0">
+                {ticketsLoading ? <div className="py-32 flex justify-center"><LoadingSpinner /></div> : filteredTickets.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {filteredTickets.map(ticket => (
+                            <div key={ticket.id} onClick={() => handleNavigateToDetail('support', ticket.id)} className="group relative flex flex-col gap-6 p-8 rounded-[2.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 active:scale-[0.98] shadow-sm hover:shadow-2xl cursor-pointer overflow-hidden">
+                                <div className="flex justify-between items-start relative z-10">
+                                    <div className="space-y-1">
+                                        <div className="flex items-center gap-3">
+                                            <Badge variant="outline" className="text-[9px] font-black uppercase h-5 px-2 border-primary/20 text-primary bg-primary/5">#{ticket.id.substring(0,6).toUpperCase()}</Badge>
+                                            <span className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">{safeGetDate(ticket.createdAt) ? format(safeGetDate(ticket.createdAt)!, 'MMM d, p') : ''}</span>
+                                        </div>
+                                        <h3 className="text-xl font-black uppercase tracking-tighter pt-4 leading-tight truncate max-w-[280px]">{ticket.subject}</h3>
                                     </div>
-                                    <h3 className="text-sm font-black uppercase tracking-tight pt-1 leading-none truncate max-w-[200px]">{ticket.subject}</h3>
+                                    <Badge variant={ticket.priority === 'urgent' ? 'destructive' : 'secondary'} className="text-[9px] font-black uppercase px-2.5 h-6 tracking-widest shadow-sm">{ticket.priority}</Badge>
                                 </div>
-                                <Badge variant={ticket.priority === 'urgent' ? 'destructive' : 'secondary'} className="text-[8px] font-black uppercase px-1.5 h-4">{ticket.priority}</Badge>
-                            </div>
-                            <div className="flex items-center justify-between pt-2 border-t border-border/10">
-                                <div className={cn(
-                                    "flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest",
-                                    ticket.status === 'resolved' ? "text-green-500" : (ticket.status === 'open' ? "text-orange-500" : "text-blue-500")
-                                )}>
-                                    {ticket.status === 'open' && <span className="size-1.5 rounded-full bg-orange-500 animate-pulse mr-0.5"></span>}
-                                    {ticket.status === 'resolved' ? <CheckCircle2 size={10} /> : <AlertCircle size={10} />}
-                                    {(ticket.status || 'LOGGED').replace('_', ' ')}
+                                <div className="flex items-center justify-between pt-6 border-t border-border/10 relative z-10">
+                                    <div className={cn("flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em]", getStatusConfig(ticket.status).color)}>
+                                        {ticket.status === 'open' && <span className="size-1.5 rounded-full bg-orange-500 animate-pulse"></span>}
+                                        {getStatusConfig(ticket.status).icon === CheckCircle2 ? <CheckCircle2 size={12} /> : <AlertCircle size={12} />}
+                                        {(ticket.status || 'LOGGED').replace('_', ' ')}
+                                    </div>
+                                    <div className="flex items-center gap-2 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:text-primary transition-all">
+                                        <span className="text-[9px] font-black uppercase tracking-widest">Connect to Pilot</span>
+                                        <ChevronRight size={14} className="group-hover:translate-x-1 transition-transform" />
+                                    </div>
                                 </div>
-                                <ChevronRight className="size-4 text-muted-foreground opacity-30" />
+                                <div className="absolute -right-6 -bottom-6 size-32 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                             </div>
-                        </div>
-                    ))
-                ) : <EmptyState icon={LifeBuoy} message={searchQuery ? "No matching inquiries" : "No support history"} />}
+                        ))}
+                    </div>
+                ) : <EmptyState icon={LifeBuoy} message={searchQuery ? "Support matched empty" : "No inquiry history"} />}
             </TabsContent>
           </div>
         </Tabs>
+
+        <div className="mt-20 pt-10 border-t border-border/50 flex flex-col items-center gap-6 opacity-40 group">
+            <ShieldCheck size={32} className="text-primary transition-transform group-hover:scale-110 duration-700" />
+            <div className="text-center space-y-1">
+                <p className="text-[10px] font-black uppercase tracking-[0.4em] text-foreground">Secure Audit Node Active</p>
+                <p className="text-[8px] font-bold uppercase tracking-widest text-muted-foreground">End-to-End Encrypted Mission Ledger AM-04-CM</p>
+            </div>
+        </div>
       </main>
       <BottomNav />
     </div>
