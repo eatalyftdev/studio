@@ -77,17 +77,17 @@ export async function POST(request: NextRequest) {
             tx.update(serviceRef, { paymentStatus: 'paid' });
         }
 
-        // 2. PARTNER YIELD CALCULATION
+        // 2. PARTNER YIELD CALCULATION (Updated to 65% for Agents)
         let agentYield = 0;
         let vendorYield = 0;
 
         if (type === 'food') {
-            // Food Logic: Vendor gets Menu Price, Agent gets 80% of (Total - Menu)
+            // Food Logic: Vendor gets Menu Price, Agent gets 65% of (Total - Menu)
             const menuSubtotal = sData.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
             const deliveryPortion = totalFare - menuSubtotal;
             
             vendorYield = menuSubtotal;
-            agentYield = Math.floor(deliveryPortion * 0.8);
+            agentYield = Math.floor(deliveryPortion * 0.65);
 
             // Credit Vendor Wallet
             if (sData.vendorId) {
@@ -98,8 +98,8 @@ export async function POST(request: NextRequest) {
                 }, { merge: true });
             }
         } else {
-            // Parcel Logic: Agent gets 80% of total price
-            agentYield = Math.floor(totalFare * 0.8);
+            // Parcel Logic: Agent gets 65% of total price
+            agentYield = Math.floor(totalFare * 0.65);
         }
 
         // 3. Mark Manifest as Delivered with Full Transparency

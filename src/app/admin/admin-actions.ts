@@ -134,24 +134,27 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
                     tx.update(missionRef, { paymentStatus: 'paid' });
                 }
 
-                // 2. Multi-Partner Yield Protocol
+                // 2. Multi-Partner Yield Protocol (Updated to 65% for Agents)
                 let agentYield = 0;
                 let vendorYield = 0;
                 
                 if (type === 'food') {
-                    // Vendor gets menu subtotal, agent gets 80% of the remainder
+                    // Vendor gets menu subtotal, agent gets 65% of the remainder
                     const menuSubtotal = data.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
                     const deliveryPortion = totalFare - menuSubtotal;
                     
                     vendorYield = menuSubtotal;
-                    agentYield = Math.floor(deliveryPortion * 0.8);
+                    agentYield = Math.floor(deliveryPortion * 0.65);
 
                     if (data.vendorId) {
                         const vWalletRef = db.collection('wallets').doc(data.vendorId);
                         tx.set(vWalletRef, { balance: FieldValue.increment(vendorYield), updatedAt: Timestamp.now() }, { merge: true });
                     }
+                } else if (type === 'parcel') {
+                    // Agent gets 65% yield for parcels
+                    agentYield = Math.floor(totalFare * 0.65);
                 } else {
-                    // Standard 80% yield for rides/parcels/etc
+                    // Standard 80% yield for rides, handyman, nanny
                     agentYield = Math.floor(totalFare * 0.8);
                 }
 
@@ -236,7 +239,9 @@ export async function collectCashPaymentAction(type: 'ride' | 'parcel', id: stri
             
             const partnerId = data.driverId || data.agentId;
             if(partnerId) {
-                const yieldAmt = Math.floor((data.fare || data.price) * 0.8);
+                // Apply 65% for Agents (Parcels) and 80% for Pilots (Rides)
+                const yieldRate = data.agentId ? 0.65 : 0.8;
+                const yieldAmt = Math.floor((data.fare || data.price) * yieldRate);
                 const pWalletRef = db.collection('wallets').doc(partnerId);
                 tx.set(pWalletRef, { balance: FieldValue.increment(yieldAmt), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
             }

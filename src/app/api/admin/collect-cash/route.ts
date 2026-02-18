@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
@@ -57,10 +56,12 @@ export async function POST(request: NextRequest) {
         const partnerId = data.driverId || data.agentId;
         if(partnerId) {
             const payoutRef = db.collection('payouts').doc();
-            const commissionRate = 0.2; // Example 20% commission
             const grossAmount = data.fare || data.price;
-            const commission = grossAmount * commissionRate;
-            const netAmount = grossAmount - commission;
+            
+            // Apply 65% yield for Agents (Parcels) and 80% for Pilots (Rides)
+            const yieldRate = data.agentId ? 0.65 : 0.8;
+            const netAmount = Math.floor(grossAmount * yieldRate);
+            const commission = grossAmount - netAmount;
 
             t.set(payoutRef, {
                 id: payoutRef.id,
