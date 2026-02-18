@@ -7,7 +7,7 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { useUser, useFirestore } from '@/firebase';
+import { useUser, useDoc, useFirestore } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -415,10 +415,10 @@ Please synchronize a pilot to this node.`;
                 <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background/20 pointer-events-none"></div>
             </div>
 
-            <div className="relative z-30 bg-background/95 backdrop-blur-2xl border-t border-border/50 rounded-t-[3rem] shadow-[0_-20px_50px_rgba(0,0,0,0.1)] flex flex-col transition-all duration-700 max-h-[60vh] md:max-h-none">
+            <div className="relative z-30 bg-background/95 backdrop-blur-2xl border-t border-border/50 rounded-t-[3rem] shadow-[0_-20px_50px_rgba(0,0,0,0.1)] flex flex-col transition-all duration-700 max-h-[80vh] md:max-h-none overflow-hidden">
                 <div className="w-12 h-1.5 bg-muted rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
                 
-                <div className="flex-1 overflow-y-auto no-scrollbar p-8 space-y-8">
+                <div className="flex-1 overflow-y-auto p-8 space-y-8 pb-40">
                     
                     {/* Live Intelligence HUD */}
                     <section className="bg-card/50 rounded-[2.5rem] p-1 border border-border/50 shadow-inner group">
@@ -451,7 +451,7 @@ Please synchronize a pilot to this node.`;
                         <div className="flex items-center gap-5">
                             <div className="relative shrink-0">
                                 <Avatar className="size-20 border-4 border-background p-0.5 shadow-xl rounded-[1.5rem]">
-                                    <AvatarImage src={driver.photoUrl || driverPortrait?.imageUrl} className="object-cover" />
+                                    <AvatarImage src={driver.photoUrl} className="object-cover" />
                                     <AvatarFallback className="font-black bg-secondary text-primary uppercase text-lg">{driver.firstName[0]}</AvatarFallback>
                                 </Avatar>
                                 {driver.isVerified && (
@@ -516,14 +516,14 @@ Please synchronize a pilot to this node.`;
                         <div className="space-y-6 relative pl-2">
                             <div className="absolute left-[11px] top-3 bottom-3 w-px border-l-2 border-dashed border-border/50"></div>
                             <div className="flex items-start gap-5 relative z-10">
-                                <div className="size-3 rounded-full bg-primary ring-4 ring-background shadow-lg shadow-primary/40"></div>
+                                <div className="size-3 rounded-full bg-primary absolute -left-[11px] top-1.5 border-4 border-card"></div>
                                 <div className="min-w-0">
                                     <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest block mb-1">Pick-Up Corridor</span>
                                     <p className="text-xs font-black uppercase truncate pr-4 text-foreground">{ride.pickupAddress}</p>
                                 </div>
                             </div>
                             <div className="flex items-start gap-5 relative z-10">
-                                <div className="size-3 rounded-full bg-foreground ring-4 ring-background"></div>
+                                <div className="size-3 rounded-none rotate-45 bg-foreground absolute -left-[11px] top-1.5 border-4 border-card"></div>
                                 <div className="min-w-0">
                                     <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest block mb-1">Drop-Off Node</span>
                                     <p className="text-xs font-black uppercase truncate pr-4 text-foreground">{ride.dropoffAddress}</p>
@@ -532,7 +532,7 @@ Please synchronize a pilot to this node.`;
                         </div>
                     </div>
 
-                    <div className="pt-4 flex flex-col items-center gap-4 text-center opacity-40">
+                    <div className="pt-4 flex flex-col items-center gap-4 text-center opacity-40 pb-10">
                         <p className="text-[9px] font-black uppercase tracking-[0.4em] leading-relaxed">
                             Horizon Mobility Protocol • AM-04-CM
                         </p>

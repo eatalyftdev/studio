@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -253,11 +253,11 @@ function FoodTrackingContent() {
             <main className="flex-1 flex flex-col lg:flex-row pointer-events-none relative z-10">
                 <div className={cn(
                     "pointer-events-auto w-full md:w-[420px] mt-auto md:mt-0 bg-background/95 md:bg-background/80 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col transition-all duration-700",
-                    "max-h-[70vh] md:max-h-full overflow-hidden"
+                    "max-h-[85vh] md:max-h-full overflow-hidden"
                 )}>
                     <div className="md:hidden w-12 h-1.5 bg-border/50 rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
                     
-                    <div className="flex-1 overflow-y-auto no-scrollbar pt-4 lg:pt-24 px-6 space-y-10 pb-40">
+                    <div className="flex-1 overflow-y-auto pt-4 lg:pt-24 px-6 space-y-10 pb-40">
                         
                         {/* Intelligence HUB Card */}
                         <section className="bg-card/50 rounded-[2.5rem] p-1 border border-border/50 shadow-inner group">
@@ -337,7 +337,7 @@ function FoodTrackingContent() {
                                     <div key={step.status} className={cn("flex gap-6 relative transition-all duration-700", !isActive && "opacity-20 grayscale")}>
                                         {index < timeline.length - 1 && <div className={cn("absolute left-[1.25rem] top-10 bottom-[-20px] w-px border-l-2 border-dashed transition-colors duration-1000", isActive ? "border-primary" : "border-border/50")}></div>}
                                         <div className={cn("relative z-10 size-10 rounded-2xl flex items-center justify-center shrink-0 border-2 transition-all", isActive ? "bg-primary/10 border-primary text-primary shadow-xl" : "bg-secondary border-border/50 text-muted-foreground")}><StepIcon size={20} /></div>
-                                        <div className="flex-1 min-w-0 pt-1">
+                                        <div className="flex flex-1 min-w-0 pt-1">
                                             <p className={cn("text-base font-black uppercase tracking-tight leading-none", isActive ? "text-foreground" : "text-muted-foreground")}>{step.label}</p>
                                             <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground opacity-60">{isActive ? 'Verified' : 'Node Pending'}</p>
                                         </div>
