@@ -113,7 +113,13 @@ export default function MissionDetailPage() {
                     }
                 }
 
-                if (!isAdmin && data.userId && data.userId !== user.uid) {
+                // SECURITY CHECK UPDATE: Allow Vendor, Agent, and Agency access to manifests
+                const isCustomer = data.userId === user.uid;
+                const isVendor = data.vendorId === user.uid;
+                const isAgent = data.agentId === user.uid || data.driverId === user.uid;
+                const isAgency = data.agencyId === user.uid;
+
+                if (!isAdmin && !isCustomer && !isVendor && !isAgent && !isAgency) {
                     throw new Error("Security Violation: Access denied to this mission ledger.");
                 }
 
