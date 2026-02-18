@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "User": {
@@ -26,6 +25,14 @@
         "createdAt": { "type": "string", "format": "date-time", "description": "The timestamp when the accountant profile was created." }
       },
       "required": ["email", "createdAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "An admin user record. The existence of a document in the admins collection grants admin privileges.",
+      "type": "object",
+      "properties": {
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when admin was created" }
+      }
     },
     "Influencer": {
       "title": "Influencer",
@@ -135,6 +142,10 @@
     "/accountants/{accountId}": {
       "schema": { "$ref": "#/entities/AccountantProfile" },
       "description": "Stores privileged accountant profile nodes."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Collection of admin user UIDs. Presence grants admin rights."
     },
     "/influencers/{influencerId}": {
       "schema": { "$ref": "#/entities/Influencer" },

@@ -185,7 +185,7 @@ export default function UnifiedHistoryPage() {
       <header className="sticky top-0 z-40 bg-background/90 backdrop-blur-md border-b border-border/50">
         <div className="flex items-center p-4">
           <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.back()}>
-            <ArrowLeft className="size-5" />
+            <ArrowLeft size={5} />
           </Button>
           <div className="flex flex-col ml-3">
             <h1 className="text-base font-black uppercase tracking-[0.2em]">Mission Ledger</h1>
@@ -232,7 +232,7 @@ export default function UnifiedHistoryPage() {
                                         {safeGetDate(ride.createdAt) ? format(safeGetDate(ride.createdAt)!, 'MMM d, p') : ''}
                                     </p>
                                 </div>
-                                <span className="text-lg font-black text-foreground">₣{ride.fare.toLocaleString()}</span>
+                                <span className="text-lg font-black text-foreground">₣{(ride.fare || 0).toLocaleString()}</span>
                             </div>
                             <div className="relative pl-4 space-y-3">
                                 <div className="absolute left-[5px] top-1.5 bottom-1.5 w-0.5 border-l border-dashed border-border/50"></div>
@@ -268,7 +268,7 @@ export default function UnifiedHistoryPage() {
                                     </div>
                                     <h3 className="text-sm font-black uppercase tracking-tight pt-1 leading-none">{order.items?.map(i => `${i.quantity}x ${i.name}`).join(', ') || 'Culinary Order'}</h3>
                                 </div>
-                                <span className="text-lg font-black text-emerald-600">₣{order.totalAmount.toLocaleString()}</span>
+                                <span className="text-lg font-black text-emerald-600">₣{(order.totalAmount || 0).toLocaleString()}</span>
                             </div>
                             <div className="flex items-center justify-between pt-2 border-t border-border/10">
                                 <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[9px] font-black uppercase px-2 h-5">{(order.status || 'LOGGED').replace('_', ' ')}</Badge>
@@ -291,7 +291,7 @@ export default function UnifiedHistoryPage() {
                                     </div>
                                     <h3 className="text-sm font-black uppercase tracking-tight pt-1 leading-none">Delivery to {parcel.dropoffLocation.split(',')[0]}</h3>
                                 </div>
-                                <span className="text-lg font-black text-orange-600">₣{parcel.price.toLocaleString()}</span>
+                                <span className="text-lg font-black text-orange-600">₣{(parcel.price || 0).toLocaleString()}</span>
                             </div>
                             <div className="flex items-center justify-between pt-2 border-t border-border/10">
                                 <Badge className="bg-orange-500/10 text-orange-600 border-orange-500/20 text-[9px] font-black uppercase px-2 h-5">{(parcel.status || 'LOGGED').replace('_', ' ')}</Badge>
@@ -313,7 +313,7 @@ export default function UnifiedHistoryPage() {
                                         {booking.departureDate ? format(safeGetDate(booking.departureDate)!, 'PPP') : 'Scheduled'}
                                     </p>
                                 </div>
-                                <span className="text-lg font-black text-blue-600">₣{booking.price?.toLocaleString() || '0'}</span>
+                                <span className="text-lg font-black text-blue-600">₣{(booking.price || 0).toLocaleString()}</span>
                             </div>
                             <div className="relative pl-4 space-y-2">
                                 <p className="text-xs font-bold text-muted-foreground truncate">{booking.from} ➞ {booking.to}</p>
