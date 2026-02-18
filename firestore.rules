@@ -144,12 +144,16 @@ service cloud.firestore {
         resource.data.userId == uid() || 
         resource.data.get('driverId', '') == uid()
       );
-      allow write: if false; 
+      allow update: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == uid() || 
+        resource.data.get('driverId', '') == uid()
+      );
     }
 
     match /driver_requests/{requestId} {
       allow read: if isSignedIn() && (resource.data.driverId == request.auth.uid || isAdmin());
-      allow write: if false;
+      allow update: if isSignedIn() && (resource.data.driverId == request.auth.uid || isAdmin());
     }
 
     match /parcels/{parcelId} {
@@ -171,6 +175,7 @@ service cloud.firestore {
     match /bus/{bookingId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
       allow read: if isSignedIn() && (isAdmin() || isAccountant() || resource.data.userId == request.auth.uid || isAgencyStaff(resource.data.agencyId));
+      allow update: if isAdmin() || isAgencyStaff(resource.data.agencyId);
     }
 
     match /food_orders/{orderId} {
