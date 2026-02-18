@@ -1,9 +1,8 @@
-
 'use client';
 
 import React, { useMemo, useEffect } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
+import { collection, query, where, orderBy } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { DollarSign, Banknote, ArrowRight, ArrowLeft } from 'lucide-react';
@@ -48,29 +47,32 @@ export default function PayoutsPage() {
 
     const ordersQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'vendors', user.uid, 'food_orders'));
+        return query(
+            collection(firestore, 'food_orders'), 
+            where('vendorId', '==', user.uid),
+            where('status', '==', 'delivered')
+        );
     }, [user, firestore]);
 
     const payoutsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'vendors', user.uid, 'payouts'));
+        return query(collection(firestore, 'payout_requests'), where('userId', '==', user.uid), orderBy('requestedAt', 'desc'));
     }, [user, firestore]);
 
     const { data: orders, isLoading: areOrdersLoading } = useCollection<Order>(ordersQuery);
     const { data: payouts, isLoading: arePayoutsLoading } = useCollection<Payout>(payoutsQuery);
     
     const { totalRevenue, totalPaidOut, availableForPayout } = useMemo(() => {
-        const validOrders = orders?.filter(o => o.id !== '_init' && o.status === 'delivered') || [];
+        const validOrders = orders?.filter(o => o.id !== '_init') || [];
         const revenue = validOrders.reduce((acc, order) => acc + order.totalAmount, 0);
 
-        const validPayouts = payouts?.filter(p => p.id !== '_init' && p.status === 'Completed') || [];
-        const paidOut = validPayouts.reduce((acc, payout) => acc + payout.amount, 0);
+        const validPayouts = payouts?.filter(p => p.id !== '_init' && p.status === 'Completed').reduce((acc, payout) => acc + payout.amount, 0) || 0;
 
-        const available = revenue - paidOut;
+        const available = revenue - validPayouts;
 
         return {
             totalRevenue: revenue,
-            totalPaidOut: paidOut,
+            totalPaidOut: validPayouts,
             availableForPayout: available > 0 ? available : 0,
         };
     }, [orders, payouts]);
@@ -82,8 +84,8 @@ export default function PayoutsPage() {
     const filteredPayouts = payouts?.filter(p => p.id !== '_init') || [];
 
     return (
-        <div className="flex-1 space-y-6 p-4 pt-6 md:p-8">
-            <div className="flex items-center justify-between">
+        <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 bg-background min-h-screen">
+            <div className="flex items-center justify-between mb-6">
                 <h2 className="text-3xl font-bold tracking-tight">Payouts & Earnings</h2>
                 <Button variant="outline" onClick={() => router.back()}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
@@ -110,6 +112,7 @@ export default function PayoutsPage() {
                         <div className="text-3xl font-bold">₣{totalRevenue.toLocaleString()}</div>
                         <p className="text-xs text-muted-foreground">From all delivered orders</p>
                     </CardContent>
+                </Card>
             </div>
             <Card>
                 <CardHeader>
@@ -117,7 +120,7 @@ export default function PayoutsPage() {
                     <CardDescription>Transfer your available balance to your linked bank account.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Button disabled={availableForPayout <= 0}>
+                    <Button disabled={availableForPayout <= 0} onClick={() => router.push('/payout/request')}>
                         Request Payout (₣{availableForPayout.toLocaleString()})
                         <ArrowRight className="ml-2 h-4 w-4" />
                     </Button>
