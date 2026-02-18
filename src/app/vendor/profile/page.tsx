@@ -159,7 +159,7 @@ export default function VendorProfilePage() {
       <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-md px-6 py-4 flex items-center justify-between border-b border-border/50">
         <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.back()}>
-                <ArrowLeft className="size-5" />
+                <ArrowLeft size={20} />
             </Button>
             <div>
                 <h1 className="text-sm font-black uppercase tracking-[0.2em] text-foreground">Business Identity</h1>
@@ -179,7 +179,13 @@ export default function VendorProfilePage() {
                 <div className="relative group">
                      <div className="size-32 rounded-[2.5rem] p-1.5 border-2 border-primary/30 border-dashed animate-[spin_20s_linear_infinite] absolute inset-0"></div>
                      <div className="size-32 rounded-[2rem] border-4 border-background shadow-2xl relative z-10 overflow-hidden bg-secondary">
-                        <Image src={vendorProfile.photoUrl || 'https://picsum.photos/seed/restaurant/400/400'} alt={vendorProfile.name} fill className="object-cover" />
+                        <Image 
+                            src={vendorProfile.photoUrl || 'https://picsum.photos/seed/restaurant/400/400'} 
+                            alt={vendorProfile.name} 
+                            fill 
+                            className="object-cover" 
+                            sizes="128px"
+                        />
                         <div className="absolute inset-0 bg-black/10"></div>
                      </div>
                      <input type="file" className="sr-only" id="photo-upload" onChange={handlePhotoUpload} accept="image/*" disabled={isUploading} />
@@ -189,7 +195,7 @@ export default function VendorProfilePage() {
                 </div>
                 
                 <div className="space-y-2">
-                    <h2 className="text-3xl font-black tracking-tighter uppercase text-foreground">{vendorProfile.name}</h2>
+                    <h2 className="text-3xl font-black tracking-tighter uppercase text-foreground leading-none">{vendorProfile.name}</h2>
                     <div className="flex items-center justify-center gap-2">
                         {vendorProfile.isVerified ? (
                            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20">
@@ -234,20 +240,20 @@ export default function VendorProfilePage() {
                 <div className="bg-card rounded-[2rem] p-6 border border-border/50 shadow-sm space-y-6">
                     <div className="space-y-2">
                         <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Business Slogan</Label>
-                        <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...form.register('slogan')} placeholder="Taste the future..." />
+                        <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold text-foreground" {...form.register('slogan')} placeholder="Taste the future..." />
                     </div>
                     <div className="space-y-2">
                         <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Contact Terminal</Label>
                         <div className="relative group">
                             <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                            <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold pl-10" {...form.register('phoneNumber')} />
+                            <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold pl-10 text-foreground" {...form.register('phoneNumber')} />
                         </div>
                     </div>
                     <div className="space-y-2">
                         <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Operational Node</Label>
                         <div className="relative group">
                             <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                            <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold pl-10" {...form.register('address')} />
+                            <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold pl-10 text-foreground" {...form.register('address')} />
                         </div>
                     </div>
                     
@@ -278,14 +284,14 @@ export default function VendorProfilePage() {
                 </div>
                 
                 <Button onClick={handleLogout} variant="ghost" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs text-muted-foreground hover:bg-secondary/50">
-                    <LogOut className="size-4 mr-2" /> Terminate Session
+                    <LogOut size={48} className="size-4 mr-2" /> Terminate Session
                 </Button>
             </section>
         </div>
       </main>
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl p-8">
+        <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl p-8 bg-background">
             <AlertDialogHeader className="mb-4">
                 <AlertDialogTitle className="text-2xl font-black uppercase tracking-tighter text-destructive text-center flex items-center justify-center gap-3">
                     <AlertTriangle className="size-6" /> Nuclear Deletion
@@ -295,16 +301,16 @@ export default function VendorProfilePage() {
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter className="flex-col gap-2">
-                <AlertDialogAction className="w-full h-14 rounded-2xl bg-destructive hover:bg-red-700 font-black uppercase tracking-widest text-xs shadow-xl shadow-destructive/20" onClick={() => { setIsDeleteDialogOpen(false); setIsReauthDialogOpen(true); }}>
+                <Button className="w-full h-14 rounded-2xl bg-destructive hover:bg-red-700 text-white font-black uppercase tracking-widest text-xs shadow-xl shadow-destructive/20" onClick={() => { setIsDeleteDialogOpen(false); setIsReauthDialogOpen(true); }}>
                     Proceed to Authorization
-                </AlertDialogAction>
-                <AlertDialogAction className="w-full h-14 rounded-2xl font-bold uppercase tracking-widest text-xs bg-secondary text-foreground hover:bg-secondary/80">Abort Operation</AlertDialogAction>
+                </Button>
+                <AlertDialogCancel className="w-full h-14 rounded-2xl font-bold uppercase tracking-widest text-xs bg-secondary text-foreground hover:bg-secondary/80 border-none">Abort Operation</AlertDialogCancel>
             </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
       <Dialog open={isReauthDialogOpen} onOpenChange={(open) => setIsReauthDialogOpen(open)}>
-        <DialogContent className="max-w-md rounded-[2.5rem] p-8 border-none shadow-2xl">
+        <DialogContent className="max-w-md rounded-[2.5rem] p-8 border-none shadow-2xl bg-background">
             <DialogHeader className="mb-6">
                 <DialogTitle className="text-xl font-black uppercase tracking-tighter text-foreground">Authorization Required</DialogTitle>
                 <DialogDescription className="text-xs font-bold uppercase tracking-widest text-muted-foreground mt-1">Enter master key to confirm terminal deletion.</DialogDescription>

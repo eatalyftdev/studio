@@ -95,7 +95,6 @@ export default function AssetAuditPage() {
             header: 'Visual Node',
             cell: ({ row }) => {
                 const src = row.original.fileUrl;
-                // Defensive check: Ensure the URL is not malformed (missing bucket)
                 const isUrlMalformed = !src || src.includes('https://.s3');
                 
                 return (
@@ -103,7 +102,13 @@ export default function AssetAuditPage() {
                         {isUrlMalformed ? (
                             <ShieldAlert className="size-5 text-destructive opacity-40" />
                         ) : row.original.mimeType.startsWith('image') ? (
-                            <Image src={src} alt="" fill className="object-cover" />
+                            <Image 
+                                src={src} 
+                                alt="" 
+                                fill 
+                                className="object-cover" 
+                                sizes="48px"
+                            />
                         ) : (
                             <FileText size={20} className="text-muted-foreground" />
                         )}
@@ -155,20 +160,20 @@ export default function AssetAuditPage() {
                         <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon" className="rounded-xl hover:bg-secondary"><MoreHorizontal size={18} /></Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-56 rounded-xl p-2 shadow-2xl">
+                        <DropdownMenuContent align="end" className="w-56 rounded-xl p-2 shadow-2xl bg-background">
                             <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest opacity-60">Audit Command</DropdownMenuLabel>
-                            <DropdownMenuItem onSelect={() => { setSelectedAsset(row.original); setIsAuditOpen(true); }} className="gap-3 py-3">
+                            <DropdownMenuItem onSelect={() => { setSelectedAsset(row.original); setIsAuditOpen(true); }} className="gap-3 py-3 rounded-xl cursor-pointer">
                                 <Eye size={16} /> Inspect Manifest
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem onSelect={() => handleAction(row.original.id, 'approve')} className="text-green-500 font-bold gap-3 py-3">
+                            <DropdownMenuItem onSelect={() => handleAction(row.original.id, 'approve')} className="text-green-500 font-bold gap-3 py-3 rounded-xl cursor-pointer">
                                 <CheckCircle2 size={16} /> Approve Asset
                             </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => handleAction(row.original.id, 'reject')} className="text-destructive font-bold gap-3 py-3">
+                            <DropdownMenuItem onSelect={() => handleAction(row.original.id, 'reject')} className="text-destructive font-bold gap-3 py-3 rounded-xl cursor-pointer">
                                 <XCircle size={16} /> Reject Asset
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem onSelect={() => handleDelete(row.original.id)} className="text-muted-foreground opacity-40 gap-3 py-3">
+                            <DropdownMenuItem onSelect={() => handleDelete(row.original.id)} className="text-muted-foreground opacity-40 gap-3 py-3 rounded-xl cursor-pointer">
                                 <Trash2 size={16} /> Purge Node
                             </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -188,8 +193,8 @@ export default function AssetAuditPage() {
                         <ImageIcon size={28} />
                     </div>
                     <div>
-                        <h2 className="text-3xl font-black uppercase tracking-tighter">Asset Audit</h2>
-                        <p className="text-xs font-bold uppercase tracking-widest mt-1 opacity-60">Global Media & Document Governance</p>
+                        <h2 className="text-3xl font-black uppercase tracking-tighter text-foreground">Asset Audit</h2>
+                        <p className="text-xs font-bold uppercase tracking-widest mt-1 opacity-60 text-muted-foreground">Global Media & Document Governance</p>
                     </div>
                 </div>
                 <Badge variant="outline" className="h-10 px-5 rounded-xl font-black text-[10px] uppercase tracking-[0.3em] bg-background/50 border-primary/20 text-primary">
@@ -199,7 +204,7 @@ export default function AssetAuditPage() {
 
             <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
                 <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 px-8">
-                    <CardTitle className="text-xl font-black uppercase tracking-tight">System Manifest Queue</CardTitle>
+                    <CardTitle className="text-xl font-black uppercase tracking-tight text-foreground">System Manifest Queue</CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
                     {isLoading ? <div className="p-20 flex justify-center"><LoadingSpinner /></div> : (
@@ -211,9 +216,9 @@ export default function AssetAuditPage() {
             </Card>
 
             <Dialog open={isAuditOpen} onOpenChange={setIsAuditOpen}>
-                <DialogContent className="max-w-2xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                <DialogContent className="max-w-2xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
                     <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
-                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
                             <Activity className="text-primary size-6 animate-pulse" /> Manifest Inspection
                         </DialogTitle>
                         <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Audit the integrity of the uploaded asset node.</DialogDescription>
@@ -227,11 +232,17 @@ export default function AssetAuditPage() {
                                     <p className="text-xs font-black uppercase tracking-widest">Malformed Node Link</p>
                                 </div>
                             ) : selectedAsset?.mimeType.startsWith('image') ? (
-                                <Image src={selectedAsset.fileUrl} alt="Inspection" fill className="object-contain" />
+                                <Image 
+                                    src={selectedAsset.fileUrl} 
+                                    alt="Inspection" 
+                                    fill 
+                                    className="object-contain" 
+                                    sizes="(max-width: 768px) 100vw, 600px"
+                                />
                             ) : (
                                 <div className="size-full flex flex-col items-center justify-center gap-4">
                                     <FileText size={64} className="text-muted-foreground opacity-20" />
-                                    <p className="text-xs font-black uppercase tracking-widest opacity-40">Non-Visual Manifest Node</p>
+                                    <p className="text-xs font-black uppercase tracking-widest opacity-40 text-muted-foreground">Non-Visual Manifest Node</p>
                                     <Button variant="outline" className="rounded-xl h-10 font-bold" asChild><a href={selectedAsset?.fileUrl} target="_blank">View Raw Binary</a></Button>
                                 </div>
                             )}
@@ -240,11 +251,11 @@ export default function AssetAuditPage() {
                         <div className="grid grid-cols-2 gap-6 bg-secondary/30 p-6 rounded-[1.5rem] border border-border/50">
                             <div className="space-y-1">
                                 <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Metadata Vertical</span>
-                                <p className="text-sm font-black uppercase tracking-tighter">{selectedAsset?.folder} / {selectedAsset?.mimeType}</p>
+                                <p className="text-sm font-black uppercase tracking-tighter text-foreground">{selectedAsset?.folder} / {selectedAsset?.mimeType}</p>
                             </div>
                             <div className="space-y-1 text-right">
                                 <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Sync Time</span>
-                                <p className="text-sm font-black uppercase tracking-tighter">
+                                <p className="text-sm font-black uppercase tracking-tighter text-foreground">
                                     {selectedAsset?.uploadedAt ? format(selectedAsset.uploadedAt.toDate(), 'PPP p') : 'N/A'}
                                 </p>
                             </div>

@@ -133,6 +133,7 @@ export default function RestaurantMenuPage() {
               fill 
               className="object-cover transition-transform duration-[length:3000ms] scale-110 group-hover:scale-100" 
               priority
+              sizes="100vw"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent"></div>
           <div className="absolute inset-0 bg-black/20 mix-blend-overlay"></div>
@@ -155,7 +156,7 @@ export default function RestaurantMenuPage() {
         <div className="absolute bottom-0 left-0 w-full px-6 md:px-12 pb-12 z-10">
           <div className="max-w-4xl flex flex-col gap-3">
             <div className="flex items-center gap-3">
-                <Badge className="bg-primary text-white font-black text-[10px] px-3 py-1 uppercase tracking-widest border-none shadow-2xl shadow-primary/40">
+                <Badge className="bg-primary text-white border-none font-black text-[10px] px-3 py-1 uppercase tracking-widest border-none shadow-2xl shadow-primary/40">
                     Verified Eatz Hub
                 </Badge>
                 {restaurant.cuisine && restaurant.cuisine.length > 0 && (
@@ -287,7 +288,13 @@ export default function RestaurantMenuPage() {
                                 </div>
                                 
                                 <div className="size-32 md:size-40 shrink-0 rounded-[2rem] bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
-                                    <Image src={item.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl} alt={item.name} fill className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110" />
+                                    <Image 
+                                        src={item.imageUrl || PlaceHolderImages.find(img => img.id === 'restaurant-1')!.imageUrl} 
+                                        alt={item.name} 
+                                        fill 
+                                        className="object-cover transition-transform duration-[length:3000ms] group-hover:scale-110" 
+                                        sizes="(max-width: 768px) 128px, 160px"
+                                    />
                                     <div className="absolute inset-0 bg-black/5 mix-blend-multiply"></div>
                                 </div>
                                 <div className="absolute -right-4 -bottom-4 size-20 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
@@ -325,5 +332,3 @@ export default function RestaurantMenuPage() {
     </div>
   );
 }
-
-    

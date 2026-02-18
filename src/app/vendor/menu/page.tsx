@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -140,7 +141,7 @@ function MenuItemForm({
             <div className="flex flex-col items-center py-6 bg-secondary/30 rounded-[2rem] border border-border/50 shadow-inner relative group">
                 <div className="size-32 rounded-2xl overflow-hidden relative border-2 border-primary/20 shadow-xl bg-background">
                     {syncedImageUrl ? (
-                        <Image src={syncedImageUrl} alt="Preview" fill className="object-cover" />
+                        <Image src={syncedImageUrl} alt="Preview" fill className="object-cover" sizes="128px" />
                     ) : (
                         <div className="w-full h-full flex items-center justify-center opacity-20"><Utensils className="size-12"/></div>
                     )}
@@ -155,13 +156,13 @@ function MenuItemForm({
 
             <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Asset Identity</Label>
-                <Input placeholder="e.g. Signature Truffle Pasta" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...form.register("name")} />
+                <Input placeholder="e.g. Signature Truffle Pasta" className="h-12 bg-secondary/50 border-none rounded-xl font-bold text-foreground" {...form.register("name")} />
                 {form.formState.errors.name && <p className="text-destructive text-[10px] font-bold mt-1 uppercase ml-1">{form.formState.errors.name.message}</p>}
             </div>
              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Settlement (₣)</Label>
-                    <Input placeholder="0.00" type="number" className="h-12 bg-secondary/50 border-none rounded-xl font-black" {...form.register("price")} />
+                    <Input placeholder="0.00" type="number" className="h-12 bg-secondary/50 border-none rounded-xl font-black text-foreground" {...form.register("price")} />
                 </div>
                 <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Classification</Label>
@@ -170,7 +171,7 @@ function MenuItemForm({
                         control={form.control}
                         render={({ field }) => (
                             <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
-                                <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold text-xs uppercase tracking-widest">
+                                <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold text-xs uppercase tracking-widest text-foreground">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -191,7 +192,7 @@ function MenuItemForm({
             </div>
              <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Culinary Description</Label>
-                <Textarea placeholder="Describe ingredients and experience..." rows={4} className="bg-secondary/50 border-none rounded-xl font-medium resize-none" {...form.register("description")} />
+                <Textarea placeholder="Describe ingredients and experience..." rows={4} className="bg-secondary/50 border-none rounded-xl font-medium resize-none text-foreground" {...form.register("description")} />
             </div>
             <div className="flex items-center justify-between p-4 rounded-xl bg-secondary/30 border border-border/50">
                 <div className="flex items-center gap-3">
@@ -269,7 +270,13 @@ export default function VendorMenuPage() {
                                     <div className="flex gap-5 mb-6">
                                         <div className="size-24 shrink-0 rounded-2xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner">
                                             {item.imageUrl ? 
-                                                <Image alt={item.name} src={item.imageUrl} fill className="object-cover group-hover:scale-110 transition-transform duration-700" />
+                                                <Image 
+                                                    alt={item.name} 
+                                                    src={item.imageUrl} 
+                                                    fill 
+                                                    className="object-cover group-hover:scale-110 transition-transform duration-700" 
+                                                    sizes="96px"
+                                                />
                                                 : <div className="w-full h-full flex items-center justify-center opacity-20"><Utensils className="size-10"/></div>
                                             }
                                             <div className="absolute inset-0 bg-black/5 mix-blend-multiply"></div>
@@ -312,7 +319,7 @@ export default function VendorMenuPage() {
                     </div>
                 )}
             </div>
-             <DialogContent className="max-w-md rounded-[2.5rem] p-8 border-none shadow-2xl">
+             <DialogContent className="max-w-md rounded-[2.5rem] p-8 border-none shadow-2xl bg-background">
                 <DialogHeader className="mb-4">
                     <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
                         <Sparkles className="text-primary size-6 animate-pulse" /> Asset {editingItem ? 'Intelligence' : 'Registration'}

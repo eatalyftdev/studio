@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -208,7 +209,7 @@ function FoodPageContent() {
                     <span className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Culinary Hub</span>
                     <div className="flex items-center gap-2 group cursor-pointer">
                         <MapPin size={12} className="text-primary" />
-                        <h2 className="text-sm font-black uppercase tracking-tighter truncate max-w-[150px] md:max-w-[300px]">
+                        <h2 className="text-sm font-black uppercase tracking-tighter truncate max-w-[150px] md:max-w-[300px] text-foreground">
                             {address}
                         </h2>
                         <ChevronDown size={12} className="text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-y-0.5" />
@@ -230,7 +231,7 @@ function FoodPageContent() {
             <div className="relative group flex-1">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                 <Input 
-                    className="h-14 pl-12 pr-12 rounded-2xl bg-secondary/50 border-none shadow-inner font-black uppercase tracking-widest text-[10px] focus-visible:ring-1 focus-visible:ring-primary/20 transition-all" 
+                    className="h-14 pl-12 pr-12 rounded-2xl bg-secondary/50 border-none shadow-inner font-black uppercase tracking-widest text-[10px] focus-visible:ring-1 focus-visible:ring-primary/20 transition-all text-foreground" 
                     placeholder="Search Cravings, Kitchens or Dishes..." 
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -262,7 +263,7 @@ function FoodPageContent() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto w-full px-6 py-10 space-y-16">
+      <main className="max-w-7xl mx-auto w-full p-6 md:p-10 space-y-16">
         
         <section className="space-y-6">
             <div className="flex items-center justify-between px-1">
@@ -291,7 +292,7 @@ function FoodPageContent() {
             <section className="space-y-8">
                 <div className="flex items-center justify-between px-1">
                     <div className="flex flex-col gap-1">
-                        <h3 className="text-3xl font-black uppercase tracking-tighter">
+                        <h3 className="text-3xl font-black uppercase tracking-tighter text-foreground">
                             {searchQuery ? 'Matched Cravings' : 'Global Cravings'}
                         </h3>
                         <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Curated high-fidelity assets</p>
@@ -316,6 +317,7 @@ function FoodPageContent() {
                                             alt={item.name} 
                                             fill 
                                             className="object-cover"
+                                            sizes="(max-width: 768px) 70vw, (max-width: 1200px) 40vw, 22vw"
                                         />
                                         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent"></div>
                                     </div>
@@ -337,7 +339,7 @@ function FoodPageContent() {
         <section className="space-y-8">
             <div className="flex items-center justify-between px-1">
                 <div className="flex flex-col gap-1">
-                    <h3 className="text-3xl font-black uppercase tracking-tighter leading-none">
+                    <h3 className="text-3xl font-black uppercase tracking-tighter leading-none text-foreground">
                         {searchQuery ? 'Matched Hubs' : 'Kitchen Clusters'}
                     </h3>
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Verified partners within 20km proximity</p>
@@ -364,6 +366,7 @@ function FoodPageContent() {
                                             alt={restaurant.name} 
                                             fill 
                                             className="object-cover transition-transform duration-1000 group-hover:scale-110" 
+                                            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                                         />
                                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
                                         
@@ -373,7 +376,7 @@ function FoodPageContent() {
                                         </div>
 
                                         {restaurant.id !== '_init' && restaurant.discount && (
-                                            <Badge variant="destructive" className="absolute top-5 right-5 text-[9px] font-black uppercase tracking-[0.2em] px-3 py-1 shadow-2xl border-none">
+                                            <Badge variant="destructive" className="absolute top-5 right-5 text-[9px] font-black uppercase tracking-widest px-3 py-1 shadow-lg shadow-primary/20 border-none">
                                                 {restaurant.discount}
                                             </Badge>
                                         )}
@@ -453,7 +456,7 @@ export default function FoodPage() {
                   <Utensils size={40} />
               </div>
               <div className="space-y-2">
-                  <h2 className="text-2xl font-black uppercase tracking-tighter">Culinary Registry Offline</h2>
+                  <h2 className="text-2xl font-black uppercase tracking-tighter text-foreground">Culinary Registry Offline</h2>
                   <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
                       Eatz discovery requires a valid Google Maps API key. Please initialize your environment to unlock local nodes.
                   </p>

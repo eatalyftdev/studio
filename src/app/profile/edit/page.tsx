@@ -20,6 +20,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Label } from '@/components/ui/label';
 import { useS3Upload } from '@/hooks/use-s3-upload';
+import Image from 'next/image';
 
 const formSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -136,10 +137,10 @@ export default function EditProfilePage() {
       <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border/50 px-6 py-4">
         <div className="max-w-2xl mx-auto flex items-center justify-between">
             <div className="flex items-center gap-4">
-                <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.back()}>
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                     <ArrowLeft size={20} />
                 </Button>
-                <h1 className="text-xl font-black uppercase tracking-tighter">Edit Identity</h1>
+                <h1 className="text-xl font-black uppercase tracking-tighter text-foreground">Edit Identity</h1>
             </div>
             <Button variant="link" onClick={form.handleSubmit(onSubmit)} className="text-primary font-black uppercase text-xs" disabled={loading}>
                 {loading ? 'Syncing...' : 'Save'}
@@ -153,14 +154,23 @@ export default function EditProfilePage() {
           <div className="flex flex-col items-center gap-6 py-10 bg-secondary/30 rounded-[3rem] border border-border/50 shadow-inner">
               <div className="relative group">
                   <div className="size-32 rounded-full border-4 border-background shadow-2xl relative z-10 overflow-hidden bg-secondary">
-                      <Avatar className="size-full">
-                          <AvatarImage src={user.photoURL ?? ''} className="object-cover" />
-                          <AvatarFallback className="text-3xl font-black">{initials}</AvatarFallback>
-                      </Avatar>
+                      {user.photoURL ? (
+                          <Image 
+                            src={user.photoURL} 
+                            alt="Profile" 
+                            fill 
+                            className="object-cover" 
+                            sizes="128px"
+                          />
+                      ) : (
+                          <Avatar className="size-full">
+                              <AvatarFallback className="text-3xl font-black">{initials}</AvatarFallback>
+                          </Avatar>
+                      )}
                   </div>
                   <input type="file" id="avatar-input" className="sr-only" onChange={handleAvatarUpload} accept="image/*" disabled={isUploading} />
                   <Label htmlFor="avatar-input" className="absolute bottom-1 right-1 size-10 rounded-xl bg-primary text-white shadow-xl border-4 border-background flex items-center justify-center z-20 cursor-pointer hover:scale-110 transition-transform">
-                      {isUploading ? <Loader2 className="size-4 animate-spin" /> : <Camera size={18} />}
+                      {isUploading ? <Loader2 className="size-4 animate-spin" /> : <Camera className="size-4" />}
                   </Label>
               </div>
               <p className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60 text-center">Sync Identity Media</p>
@@ -176,7 +186,7 @@ export default function EditProfilePage() {
                     <FormItem>
                         <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Legal First Name</FormLabel>
                         <FormControl>
-                        <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-base px-6 shadow-inner" {...field} disabled={loading} />
+                        <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-base px-6 shadow-inner text-foreground" {...field} disabled={loading} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -189,7 +199,7 @@ export default function EditProfilePage() {
                     <FormItem>
                         <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Legal Last Name</FormLabel>
                         <FormControl>
-                        <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-base px-6 shadow-inner" {...field} disabled={loading} />
+                        <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-base px-6 shadow-inner text-foreground" {...field} disabled={loading} />
                         </FormControl>
                         <FormMessage />
                     </FormItem>
@@ -204,7 +214,7 @@ export default function EditProfilePage() {
                   <FormItem>
                     <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Communication Proxy</FormLabel>
                     <FormControl>
-                      <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-base px-6 shadow-inner opacity-60" {...field} disabled />
+                      <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold text-base px-6 shadow-inner opacity-60 text-foreground" {...field} disabled />
                     </FormControl>
                      <FormMessage />
                   </FormItem>
