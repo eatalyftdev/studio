@@ -77,8 +77,30 @@ export async function POST(request: NextRequest) {
             tx.update(serviceRef, { paymentStatus: 'paid' });
         }
 
-        // 2. PARTNER YIELD CALCULATION (80% to Agent)
-        const netYield = Math.floor(totalFare * 0.8);
+        // 2. PARTNER YIELD CALCULATION
+        let agentYield = 0;
+        let vendorYield = 0;
+
+        if (type === 'food') {
+            // Food Logic: Vendor gets Menu Price, Agent gets 80% of (Total - Menu)
+            const menuSubtotal = sData.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
+            const deliveryPortion = totalFare - menuSubtotal;
+            
+            vendorYield = menuSubtotal;
+            agentYield = Math.floor(deliveryPortion * 0.8);
+
+            // Credit Vendor Wallet
+            if (sData.vendorId) {
+                const vendorWalletRef = db.collection('wallets').doc(sData.vendorId);
+                tx.set(vendorWalletRef, { 
+                    balance: FieldValue.increment(vendorYield),
+                    updatedAt: FieldValue.serverTimestamp()
+                }, { merge: true });
+            }
+        } else {
+            // Parcel Logic: Agent gets 80% of total price
+            agentYield = Math.floor(totalFare * 0.8);
+        }
 
         // 3. Mark Manifest as Delivered with Full Transparency
         tx.update(serviceRef, {
@@ -86,12 +108,13 @@ export async function POST(request: NextRequest) {
             completedAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
             totalFare: totalFare,
-            agentYield: netYield
+            agentYield: agentYield,
+            vendorYield: vendorYield
         });
 
         // 4. Credit Agent Wallet Ledger (Net)
         tx.set(agentWalletRef, { 
-            balance: FieldValue.increment(netYield),
+            balance: FieldValue.increment(agentYield),
             updatedAt: FieldValue.serverTimestamp()
         }, { merge: true });
 
@@ -103,33 +126,45 @@ export async function POST(request: NextRequest) {
         });
 
         // 6. Record Transaction Ledger Entry (TRANSPARENCY PROTOCOL)
-        // Global Admin Ledger gets the Full Fare
         const transactionRef = db.collection('transactions').doc();
         const txData = {
             id: transactionRef.id,
             userId: sData.userId,
             agentId: agentId,
+            vendorId: sData.vendorId || null,
             amount: totalFare,
-            yield: netYield,
+            agentYield,
+            vendorYield,
             type: 'credit',
             status: 'completed',
-            serviceType: 'Logistics',
-            details: `Logistics Mission: #${serviceId.substring(0,6)}`,
+            serviceType: type.toUpperCase(),
+            details: `${type.toUpperCase()} Mission: #${serviceId.substring(0,6)}`,
             transactionDate: FieldValue.serverTimestamp(),
             relatedId: serviceId
         };
         tx.set(transactionRef, txData);
         
-        // Agent's Personal Ledger gets the same manifest value
+        // Agent's Personal Ledger
         const agentTxRef = db.collection('users').doc(agentId).collection('transactions').doc(transactionRef.id);
         tx.set(agentTxRef, {
             ...txData,
-            details: `Delivery Yield: #${serviceId.substring(0,6)}`,
-            amount: netYield, // The actual wallet credit
-            missionValue: totalFare // For transparency
+            details: `Mission Yield: #${serviceId.substring(0,6)}`,
+            amount: agentYield,
+            missionValue: totalFare
         });
 
-        return { success: true, yield: netYield, totalFare };
+        // Vendor's Personal Ledger (if applicable)
+        if (sData.vendorId) {
+            const vendorTxRef = db.collection('users').doc(sData.vendorId).collection('transactions').doc(transactionRef.id);
+            tx.set(vendorTxRef, {
+                ...txData,
+                details: `Menu Settlement: #${serviceId.substring(0,6)}`,
+                amount: vendorYield,
+                missionValue: totalFare
+            });
+        }
+
+        return { success: true, agentYield, vendorYield, totalFare };
     });
 
     if (result.error === 'PAYMENT_REQUIRED') {
