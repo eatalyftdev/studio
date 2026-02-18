@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Package, ShieldCheck, Zap, ArrowRight, ArrowLeft } from "lucide-react";
+import { Search, Package, ShieldCheck, Zap, ArrowRight, ArrowLeft, Activity } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { findParcelByTrackingId } from "@/ai/flows/track-parcel-flow";
 import Header from "@/components/header";
