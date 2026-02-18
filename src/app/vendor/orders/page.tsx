@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * @fileOverview Universal Vendor Mission Control.
+ * High-fidelity terminal for real-time order management and archival auditing.
+ * Synchronized with the EataSync matching grid and RTDB presence.
+ */
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { useUser, useCollection, useFirestore, useMemoFirebase, useFirebaseApp } from '@/firebase';
 import { collection, query, where, doc, getDoc, orderBy } from 'firebase/firestore';
@@ -10,7 +16,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { 
     User, 
     MoreVertical, 
@@ -294,7 +299,7 @@ export default function VendorOrdersPage() {
                             <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-2">Operational Manifest Hub</p>
                         </div>
                     </div>
-                    <div className="flex items-center gap-3 w-full sm:w-auto">
+                    <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
                         <div className="relative group flex-1 sm:w-80">
                             <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             <Input 
