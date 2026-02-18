@@ -198,20 +198,22 @@ function ParcelTrackingContent() {
             </div>
 
             <header className="fixed top-0 left-0 right-0 z-50 pt-12 px-6 flex items-center justify-between pointer-events-none">
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 pointer-events-auto shadow-sm" onClick={() => router.back()}><ArrowLeft size={20} /></Button>
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 pointer-events-auto shadow-sm active:scale-95 transition-all" onClick={() => router.back()}>
+                    <ArrowLeft size={20} />
+                </Button>
                 <div className="flex flex-col items-center pointer-events-auto bg-card/40 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-border/50 shadow-sm">
                     <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Logistics Hub</span>
                     <h2 className="text-xs font-black uppercase tracking-widest mt-0.5">#{parcel.trackingId}</h2>
                 </div>
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 pointer-events-auto shadow-sm" onClick={() => {}}><Share size={18} /></Button>
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 pointer-events-auto shadow-sm active:scale-95 transition-all" onClick={() => {}}><Share size={18} /></Button>
             </header>
 
             <main className="flex-1 flex flex-col lg:flex-row pointer-events-none relative z-10">
                 <div className={cn(
-                    "pointer-events-auto w-full md:w-[420px] mt-auto md:mt-0 bg-background/95 md:bg-background/80 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col transition-all duration-700",
-                    "max-h-[70vh] md:max-h-full overflow-hidden"
+                    "pointer-events-auto w-full md:w-[420px] mt-auto md:mt-0 transition-all duration-700 bg-background/95 md:bg-background/80 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col",
+                    "max-h-[85vh] md:max-h-full overflow-hidden"
                 )}>
-                    <div className="md:hidden w-12 h-1.5 bg-border/50 rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
+                    <div className="md:hidden w-12 h-1.5 bg-muted rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
                     <div className="flex-1 overflow-y-auto no-scrollbar pt-4 lg:pt-24 px-6 space-y-10 pb-40">
                         <section className="bg-card/50 rounded-[2.5rem] p-8 border border-border/50 shadow-inner relative overflow-hidden">
                             <div className="flex flex-col gap-8 relative z-10">
@@ -258,7 +260,7 @@ function ParcelTrackingContent() {
                                     <div key={step.status} className={cn("flex gap-6 relative", !isActive && "opacity-20 grayscale")}>
                                         {index < timeline.length - 1 && <div className={cn("absolute left-[1.25rem] top-10 bottom-[-20px] w-px border-l-2 border-dashed transition-colors duration-1000", isActive ? "border-primary" : "border-border/50")}></div>}
                                         <div className={cn("relative z-10 size-10 rounded-2xl flex items-center justify-center shrink-0 border-2 transition-all", isActive ? "bg-primary/10 border-primary text-primary shadow-xl" : "bg-secondary border-border/50 text-muted-foreground")}><StepIcon size={20} /></div>
-                                        <div className="flex-1 min-w-0 pt-1">
+                                        <div className="flex flex-1 min-w-0 pt-1">
                                             <p className={cn("text-base font-black uppercase tracking-tight leading-none", isActive ? "text-foreground" : "text-muted-foreground")}>{step.label}</p>
                                             <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground opacity-60">{isActive ? 'Verified' : 'Pending'}</p>
                                         </div>
@@ -274,15 +276,40 @@ function ParcelTrackingContent() {
                     </div>
                 </div>
             </main>
-            <BottomNav />
+            {user && <BottomNav />}
         </div>
     );
 }
 
-export default function ParcelTrackingPage() {
-    return (
-        <Suspense fallback={<LoadingSpinner />}>
-            <ParcelTrackingContent />
-        </Suspense>
-    );
+export default function ParcelHubPage() {
+    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
+    
+    const { isLoaded, loadError } = useLoadScript({ 
+        googleMapsApiKey: isKeyValid ? apiKey : '', 
+        libraries 
+    });
+
+    if (!isKeyValid) {
+        return (
+            <div className="flex min-h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+                <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
+                    <Package size={40} />
+                </div>
+                <div className="space-y-2">
+                    <h2 className="text-2xl font-black uppercase tracking-tighter">Logistics Terminal Offline</h2>
+                    <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
+                        Geospatial intelligence requires a valid Google Maps API key. Please initialize your environment.
+                    </p>
+                </div>
+                <Button variant="outline" className="rounded-xl px-10 h-14 font-black uppercase tracking-widest text-[10px]" onClick={() => window.location.reload()}>
+                    Re-initialize Hub
+                </Button>
+            </div>
+        );
+    }
+
+    if (loadError) return <div className="flex h-svh items-center justify-center text-primary font-black uppercase animate-pulse">Critical Map Node Failure. Verify API Manifest.</div>;
+    if (!isLoaded) return <LoadingSpinner />;
+    return <ParcelTrackingContent />;
 }

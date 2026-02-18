@@ -257,7 +257,7 @@ function FoodTrackingContent() {
                 )}>
                     <div className="md:hidden w-12 h-1.5 bg-border/50 rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
                     
-                    <div className="flex-1 overflow-y-auto pt-4 lg:pt-24 px-6 space-y-10 pb-40">
+                    <div className="flex-1 overflow-y-auto no-scrollbar pt-4 lg:pt-24 px-6 space-y-10 pb-40">
                         
                         {/* Intelligence HUB Card */}
                         <section className="bg-card/50 rounded-[2.5rem] p-1 border border-border/50 shadow-inner group">
@@ -366,7 +366,7 @@ function FoodTrackingContent() {
                     </div>
                 </div>
             </main>
-            <BottomNav />
+            {user && <BottomNav />}
         </div>
     );
 }

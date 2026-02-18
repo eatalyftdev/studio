@@ -205,9 +205,7 @@ function ParcelTrackingContent() {
                     <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Logistics Hub</span>
                     <h2 className="text-xs font-black uppercase tracking-widest mt-0.5">#{parcel.trackingId}</h2>
                 </div>
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm active:scale-95 transition-all">
-                    <Share size={18} />
-                </Button>
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 pointer-events-auto shadow-sm" onClick={() => {}}><Share size={18} /></Button>
             </header>
 
             <main className="flex-1 flex flex-col lg:flex-row pointer-events-none relative z-10">
@@ -216,7 +214,7 @@ function ParcelTrackingContent() {
                     "max-h-[85vh] md:max-h-full overflow-hidden"
                 )}>
                     <div className="md:hidden w-12 h-1.5 bg-muted rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
-                    <div className="flex-1 overflow-y-auto pt-4 lg:pt-24 px-6 space-y-10 pb-40">
+                    <div className="flex-1 overflow-y-auto no-scrollbar pt-4 lg:pt-24 px-6 space-y-10 pb-40">
                         <section className="bg-card/50 rounded-[2.5rem] p-8 border border-border/50 shadow-inner relative overflow-hidden">
                             <div className="flex flex-col gap-8 relative z-10">
                                 <div className="flex items-start justify-between">
@@ -239,7 +237,7 @@ function ParcelTrackingContent() {
                                             </Avatar>
                                             <div className="flex flex-col min-w-0">
                                                 <p className="text-foreground font-black text-lg uppercase tracking-tighter truncate leading-none">{agent.firstName} {agent.lastName[0]}.</p>
-                                                <div className="flex items-center gap-2 text-muted-foreground mt-2">
+                                                <div className="flex items-center gap-2 mt-2">
                                                     <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black border border-amber-500/20"><Star size={10} className="fill-current" /><span>{agent.rating?.toFixed(1) || '5.0'}</span></div>
                                                     <span className="text-[9px] font-black uppercase tracking-widest opacity-60">Pilot Node</span>
                                                 </div>
@@ -247,7 +245,7 @@ function ParcelTrackingContent() {
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <Button size="icon" variant="outline" className="size-12 rounded-2xl bg-background border-border/50 hover:bg-primary hover:text-white transition-all shadow-sm" asChild><a href={`tel:${agent.phoneNumber || ''}`}><Phone size={20}/></a></Button>
-                                            <Button size="icon" className="size-12 rounded-2xl shadow-xl shadow-primary/30 active:scale-90 transition-all" asChild><Link href={parcel.chatId ? `/chat/${parcel.chatId}` : '#'}><MessageSquare size={20}/></Link></Button>
+                                            <Button size="icon" className="size-12 rounded-2xl shadow-xl shadow-primary/30 active:scale-90" asChild><Link href={parcel.chatId ? `/chat/${parcel.chatId}` : '#'}><MessageSquare size={20}/></Link></Button>
                                         </div>
                                     </div>
                                 )}
@@ -278,7 +276,7 @@ function ParcelTrackingContent() {
                     </div>
                 </div>
             </main>
-            <BottomNav />
+            {user && <BottomNav />}
         </div>
     );
 }
