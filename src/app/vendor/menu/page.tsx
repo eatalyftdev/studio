@@ -1,7 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Utensils, Plus, Edit, EyeOff, Sparkles, ChevronRight, Package, Search, Camera, Loader2 } from 'lucide-react';
+/**
+ * @fileOverview Redefined Vendor Asset Management Hub.
+ * High-fidelity terminal for real-time menu synchronization.
+ * Synchronized with the EataSync S3 media protocol and Firestore core.
+ */
+
+import React, { useState, useEffect } from 'react';
+import { Utensils, Plus, Edit, EyeOff, Sparkles, ChevronRight, Package, Search, Camera, Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useForm, Controller } from 'react-hook-form';
@@ -13,9 +19,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { setDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, doc, serverTimestamp } from 'firebase/firestore';
 import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
@@ -44,24 +50,36 @@ const menuItemSchema = z.object({
 
 type MenuItemFormValue = z.infer<typeof menuItemSchema>;
 
-function AddMenuItemForm({ onFormSubmit }: { onFormSubmit: () => void }) {
+function MenuItemForm({ 
+    onFormSubmit, 
+    editingItem = null 
+}: { 
+    onFormSubmit: () => void, 
+    editingItem?: MenuItem | null 
+}) {
     const { user } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
     const { uploadFile, isUploading } = useS3Upload();
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [syncedImageUrl, setSyncedImageUrl] = useState<string | null>(null);
+    const [syncedImageUrl, setSyncedImageUrl] = useState<string | null>(editingItem?.imageUrl || null);
     
     const form = useForm<MenuItemFormValue>({
         resolver: zodResolver(menuItemSchema),
-        defaultValues: {
-            name: '',
-            price: 0,
-            category: 'African Delicacies',
-            description: '',
-            inStock: true,
+        values: {
+            name: editingItem?.name || '',
+            price: editingItem?.price || 0,
+            category: editingItem?.category || 'African Delicacies',
+            description: editingItem?.description || '',
+            inStock: editingItem?.inStock ?? true,
         }
     });
+
+    useEffect(() => {
+        if (editingItem) {
+            setSyncedImageUrl(editingItem.imageUrl || null);
+        }
+    }, [editingItem]);
 
     const handleImageSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -76,27 +94,42 @@ function AddMenuItemForm({ onFormSubmit }: { onFormSubmit: () => void }) {
 
     const onSubmit = async (data: MenuItemFormValue) => {
         if (!user || !firestore) return;
-        if (!syncedImageUrl) {
-            toast({ variant: 'destructive', title: 'Media Required', description: 'Please sync an asset photo before deployment.' });
-            return;
-        }
-
+        
         setIsSubmitting(true);
         try {
-            const menuCollectionRef = collection(firestore, `menu`);
-            const docRef = await addDocumentNonBlocking(menuCollectionRef, {
-                ...data,
-                imageUrl: syncedImageUrl,
-                vendorId: user.uid,
-            });
-            if (docRef) {
-                 setDocumentNonBlocking(docRef, { id: docRef.id }, { merge: true });
+            if (editingItem) {
+                // UPDATE PROTOCOL
+                const itemRef = doc(firestore, 'menu', editingItem.id);
+                updateDocumentNonBlocking(itemRef, {
+                    ...data,
+                    imageUrl: syncedImageUrl || editingItem.imageUrl,
+                    updatedAt: serverTimestamp()
+                });
+                toast({ title: "Asset Synchronized", description: `${data.name} has been updated.` });
+            } else {
+                // CREATE PROTOCOL
+                if (!syncedImageUrl) {
+                    toast({ variant: 'destructive', title: 'Media Required', description: 'Please sync an asset photo before deployment.' });
+                    setIsSubmitting(false);
+                    return;
+                }
+                const menuCollectionRef = collection(firestore, `menu`);
+                const docRef = await addDocumentNonBlocking(menuCollectionRef, {
+                    ...data,
+                    imageUrl: syncedImageUrl,
+                    vendorId: user.uid,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp()
+                });
+                if (docRef) {
+                    setDocumentNonBlocking(docRef, { id: docRef.id }, { merge: true });
+                }
+                toast({ title: "Asset Deployed", description: `${data.name} is now live on the platform.` });
             }
-            toast({ title: "Asset Deployed", description: `${data.name} is now live on the platform.` });
             onFormSubmit();
         } catch (error) {
-            console.error("Error adding menu item:", error);
-            toast({ title: "Deployment Error", description: "Could not add menu item.", variant: "destructive" });
+            console.error("Menu Sync Error:", error);
+            toast({ title: "Deployment Error", description: "Could not synchronize manifest.", variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }
@@ -136,7 +169,7 @@ function AddMenuItemForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                         name="category"
                         control={form.control}
                         render={({ field }) => (
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
                                 <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold text-xs uppercase tracking-widest">
                                     <SelectValue />
                                 </SelectTrigger>
@@ -166,7 +199,7 @@ function AddMenuItemForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                     <Label htmlFor="inStock" className="font-black uppercase tracking-widest text-[10px]">In Stock Status</Label>
                 </div>
                 <Button type="submit" disabled={isSubmitting || isUploading} className="h-12 px-8 font-black uppercase tracking-widest text-xs shadow-lg shadow-primary/20">
-                   {isSubmitting ? 'Syncing...' : 'Deploy Asset'}
+                   {isSubmitting ? 'Syncing...' : (editingItem ? 'Update Asset' : 'Deploy Asset')}
                 </Button>
             </div>
         </form>
@@ -176,7 +209,9 @@ function AddMenuItemForm({ onFormSubmit }: { onFormSubmit: () => void }) {
 export default function VendorMenuPage() {
     const { user } = useUser();
     const firestore = useFirestore();
-    const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
+    const { toast } = useToast();
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
 
     const menuQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
@@ -187,20 +222,36 @@ export default function VendorMenuPage() {
     
     const filteredMenuItems = menuItems?.filter(i => i.id !== '_init') || [];
 
+    const handleEditClick = (item: MenuItem) => {
+        setEditingItem(item);
+        setIsFormOpen(true);
+    };
+
+    const handleAddClick = () => {
+        setEditingItem(null);
+        setIsFormOpen(true);
+    };
+
+    const handleDeleteItem = (item: MenuItem) => {
+        if (!firestore) return;
+        if (confirm(`Are you sure you want to scrub ${item.name} from the registry?`)) {
+            deleteDocumentNonBlocking(doc(firestore, 'menu', item.id));
+            toast({ title: "Asset Purged", description: "Node has been erased from the ecosystem." });
+        }
+    };
+
     return (
-        <Dialog open={isAddMenuOpen} onOpenChange={setIsAddMenuOpen}>
-            <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 bg-background animate-in fade-in duration-700">
+        <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+            <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 bg-background animate-in fade-in duration-700 min-h-screen">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
-                        <h2 className="text-3xl font-black uppercase tracking-tighter text-foreground">Menu Architecture</h2>
-                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-2">Manage your culinary inventory</p>
+                        <h2 className="text-3xl font-black uppercase tracking-tighter text-foreground leading-none">Menu Architecture</h2>
+                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-3">Manage your culinary inventory nodes</p>
                     </div>
-                    <DialogTrigger asChild>
-                        <Button className="h-12 px-8 rounded-xl font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20 gap-2 group">
-                            <Plus className="size-4 group-hover:rotate-90 transition-transform duration-500" />
-                            Register New Asset
-                        </Button>
-                    </DialogTrigger>
+                    <Button onClick={handleAddClick} className="h-12 px-8 rounded-xl font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20 gap-2 group">
+                        <Plus className="size-4 group-hover:rotate-90 transition-transform duration-500" />
+                        Register New Asset
+                    </Button>
                 </div>
 
                 <div className="relative group max-w-md">
@@ -209,7 +260,7 @@ export default function VendorMenuPage() {
                 </div>
 
                 {areMenuItemsLoading ? (
-                    <div className="p-20"><LoadingSpinner /></div>
+                    <div className="p-20 flex justify-center"><LoadingSpinner /></div>
                 ) : filteredMenuItems.length > 0 ? (
                     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                         {filteredMenuItems.map(item => (
@@ -242,8 +293,8 @@ export default function VendorMenuPage() {
                                             </span>
                                         </div>
                                         <div className="flex gap-2">
-                                            <Button size="icon" variant="ghost" className="size-9 rounded-xl hover:bg-secondary"><Edit size={16} /></Button>
-                                            <Button size="icon" variant="ghost" className="size-9 rounded-xl hover:bg-destructive/10 text-destructive"><EyeOff size={16} /></Button>
+                                            <Button size="icon" variant="ghost" className="size-9 rounded-xl hover:bg-secondary" onClick={() => handleEditClick(item)}><Edit size={16} /></Button>
+                                            <Button size="icon" variant="ghost" className="size-9 rounded-xl hover:bg-destructive/10 text-destructive" onClick={() => handleDeleteItem(item)}><Trash2 size={16} /></Button>
                                         </div>
                                     </div>
                                 </CardContent>
@@ -264,10 +315,16 @@ export default function VendorMenuPage() {
              <DialogContent className="max-w-md rounded-[2.5rem] p-8 border-none shadow-2xl">
                 <DialogHeader className="mb-4">
                     <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
-                        <Sparkles className="text-primary size-6 animate-pulse" /> Asset Registration
+                        <Sparkles className="text-primary size-6 animate-pulse" /> Asset {editingItem ? 'Intelligence' : 'Registration'}
                     </DialogTitle>
                 </DialogHeader>
-                 <AddMenuItemForm onFormSubmit={() => setIsAddMenuOpen(false)} />
+                 <MenuItemForm 
+                    editingItem={editingItem}
+                    onFormSubmit={() => {
+                        setIsFormOpen(false);
+                        setEditingItem(null);
+                    }} 
+                />
             </DialogContent>
         </Dialog>
     );
