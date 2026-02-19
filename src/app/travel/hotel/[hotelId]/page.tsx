@@ -39,12 +39,14 @@ import {
     Smartphone,
     Lock,
     Navigation,
-    LocateFixed
+    LocateFixed,
+    Dumbbell,
+    CigaretteOff
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
-import { GoogleMap, useLoadScript, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
 
@@ -86,7 +88,18 @@ const amenityIcons: Record<string, any> = {
     minibar: Coffee,
     service: Activity,
     view: Sparkles,
+    gym: Dumbbell,
+    nonsmoking: CigaretteOff
 };
+
+const AMENITY_OPTIONS = [
+    { id: 'wifi', label: 'Ultra-Fast WiFi', icon: Wifi },
+    { id: 'pool', label: 'Premium Pool', icon: Waves },
+    { id: 'parking', label: 'Secure Parking', icon: Car },
+    { id: 'restaurant', label: 'Gourmet Dining', icon: Utensils },
+    { id: 'gym', label: 'Elite Fitness', icon: Dumbbell },
+    { id: 'nonsmoking', label: 'Non-Smoking', icon: CigaretteOff },
+];
 
 const libraries: ('places')[] = ['places'];
 const mapContainerStyle = { width: '100%', height: '100%' };
@@ -96,6 +109,8 @@ const darkMapStyle = [
   { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
   { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
 ];
+
+const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 
 export default function HotelDetailPage() {
     const params = useParams();
@@ -210,14 +225,14 @@ export default function HotelDetailPage() {
                         <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary ml-1">Amenity Registry</h3>
                         <div className="grid grid-cols-2 gap-3">
                             {hotel.amenities?.map((id) => {
-                                const amenity = Object.values(AMENITY_OPTIONS).find(a => a.id === id) || { label: id, icon: Sparkles };
+                                const amenity = AMENITY_OPTIONS.find(a => a.id === id) || { label: id, icon: Sparkles };
                                 const Icon = amenityIcons[id.toLowerCase()] || Sparkles;
                                 return (
                                     <div key={id} className="flex items-center gap-3 p-4 rounded-2xl bg-secondary/30 border border-border/50 hover:bg-background hover:border-primary/20 transition-all group">
                                         <div className="size-8 rounded-xl bg-background flex items-center justify-center text-primary border border-border/50 group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
                                             <Icon size={16} />
                                         </div>
-                                        <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground group-hover:text-foreground">{id.replace('_', ' ')}</span>
+                                        <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground group-hover:text-foreground">{amenity.label}</span>
                                     </div>
                                 );
                             })}
