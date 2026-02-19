@@ -394,6 +394,34 @@ export async function createAgentAction(data: any) {
     }
 }
 
+export async function createHotelAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: data.hotelName,
+        });
+        const uid = userRecord.uid;
+        const batch = db.batch();
+        batch.set(db.collection('users').doc(uid), {
+            uid, id: uid, firstName: data.managerName.split(' ')[0], lastName: data.managerName.split(' ').slice(1).join(' ') || '', email: data.email, phoneNumber: data.phoneNumber, role: 'hotel_manager', createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('hotels').doc(uid), {
+            id: uid, name: data.hotelName, managerId: uid, email: data.email, phoneNumber: data.phoneNumber,
+            address: data.address, category: data.category, rating: 5.0, isVerified: true, status: 'active', pricePerNight: data.pricePerNight, createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('wallets').doc(uid), {
+            uid, id: uid, balance: 0, points: 0, role: 'hotel', createdAt: Timestamp.now(),
+        });
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
 export async function getAdminDashboardStats() {
     const db = getDb();
     try {

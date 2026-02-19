@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Building, Star, Plus, ShieldCheck, MapPin, Activity, Calendar, Receipt, User, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Building, Star, Plus, ShieldCheck, MapPin, Activity, Calendar, Receipt, User, Trash2, Mail, Lock, Phone, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -19,11 +19,17 @@ import { useToast } from '@/hooks/use-toast';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, doc, query, orderBy, getDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { adminDeleteDocument, adminUpdateDocument } from '../../admin-actions';
+import { adminDeleteDocument, adminUpdateDocument, createHotelAction } from '../../admin-actions';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type Hotel = {
   id: string;
@@ -48,6 +54,159 @@ type HotelBooking = {
     checkOut: any;
     createdAt: any;
 };
+
+const HOTEL_CATEGORIES = [
+    { id: 'hotel', label: 'Hotel' },
+    { id: 'motel', label: 'Motel' },
+    { id: 'resort', label: 'Resort' },
+    { id: 'villa', label: 'Villa' },
+    { id: 'apartment', label: 'Service Apartment' },
+    { id: 'guesthouse', label: 'Guest House' },
+    { id: 'lodge', label: 'Lodge' },
+];
+
+const hotelSchema = z.object({
+  hotelName: z.string().min(2, "Hotel name required"),
+  managerName: z.string().min(3, "Manager name required"),
+  category: z.string().min(1, "Category required"),
+  email: z.string().email("Invalid email"),
+  phoneNumber: z.string().min(9, "Valid phone required"),
+  address: z.string().min(5, "Address required"),
+  pricePerNight: z.coerce.number().min(100, "Min ₣100 per night"),
+  password: z.string().min(8, "Security key required (8 chars)"),
+});
+
+type HotelFormValue = z.infer<typeof hotelSchema>;
+
+function AddHotelForm({ onFormSubmit }: { onFormSubmit: () => void }) {
+    const { toast } = useToast();
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+    
+    const form = useForm<HotelFormValue>({
+        resolver: zodResolver(hotelSchema),
+        defaultValues: {
+            hotelName: '',
+            managerName: '',
+            category: 'hotel',
+            email: '',
+            phoneNumber: '',
+            address: '',
+            pricePerNight: 25000,
+            password: '',
+        }
+    });
+
+    const onSubmit = async (data: HotelFormValue) => {
+        setIsSubmitting(true);
+        try {
+            const result = await createHotelAction(data);
+            if (result.success) {
+                toast({ title: "Hospitality Node Deployed", description: "Hotel partner and manager initialized via Admin SDK." });
+                onFormSubmit();
+            } else {
+                throw new Error(result.error);
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: "Deployment Failure", description: error.message });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField control={form.control} name="hotelName" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Hotel Identity</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="category" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Classification</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl>
+                                    <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                    {HOTEL_CATEGORIES.map(cat => <SelectItem key={cat.id} value={cat.id}>{cat.label}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField control={form.control} name="managerName" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Manager Name</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="pricePerNight" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Base Rate (₣/Night)</FormLabel>
+                            <FormControl><Input type="number" className="h-12 bg-secondary/50 border-none rounded-xl font-black" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField control={form.control} name="email" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Hub Email</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="password" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Access Key</FormLabel>
+                            <FormControl><Input type="password" className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField control={form.control} name="phoneNumber" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Support Mobile</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                    <FormField control={form.control} name="address" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Physical Address</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                </div>
+
+                <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3">
+                    <ShieldCheck className="size-4 text-primary shrink-0 mt-0.5" />
+                    <p className="text-[9px] font-bold text-muted-foreground leading-relaxed uppercase">
+                        Admin SDK Protocol: This operation bypasses client rules to atomically create both database nodes and authentication credentials.
+                    </p>
+                </div>
+
+                <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+                    {isSubmitting ? 'Syncing Network...' : 'Initialize Hotel Hub'}
+                </Button>
+            </form>
+        </Form>
+    );
+}
 
 const IdentityDisplay = ({ userId, collectionName = 'users' }: { userId: string, collectionName?: string }) => {
     const firestore = useFirestore();
@@ -236,6 +395,20 @@ export default function AdminHotelsManagement() {
                     </CardContent>
                 </Card>
             </div>
+
+            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+                <DialogContent className="max-w-xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                    <DialogHeader className="p-8 bg-secondary/30 border-b">
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
+                            <Sparkles className="text-primary size-6 animate-pulse" /> Initialize Hospitality Node
+                        </DialogTitle>
+                        <DialogDescription className="text-xs font-bold uppercase tracking-widest mt-1">Deploy a new hotel partner and manager identity node.</DialogDescription>
+                    </DialogHeader>
+                    <div className="p-8">
+                        <AddHotelForm onFormSubmit={() => setIsCreateOpen(false)} />
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
