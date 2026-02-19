@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -9,15 +10,13 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { collection, query, where, orderBy } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
     ArrowLeft, 
     Car, 
     Clock, 
-    MapPin, 
     ChevronRight, 
-    Filter,
     Activity,
     CheckCircle2,
     XCircle,
@@ -41,6 +40,7 @@ type Ride = {
     fare: number;
     status: 'completed' | 'cancelled' | 'searching' | 'matched' | 'in_progress';
     createdAt: any;
+    driverId: string;
 };
 
 const RideHistoryCard = ({ ride }: { ride: Ride }) => {
@@ -62,7 +62,7 @@ const RideHistoryCard = ({ ride }: { ride: Ride }) => {
 
     return (
         <div 
-            onClick={() => router.push(`/driver/ride/${ride.id}/complete`)}
+            onClick={() => router.push(`/history/ride/${ride.id}`)}
             className="group relative flex flex-col gap-5 p-6 rounded-[2.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 active:scale-[0.98] shadow-sm hover:shadow-xl overflow-hidden cursor-pointer"
         >
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary to-transparent opacity-20"></div>
@@ -141,6 +141,7 @@ export default function DriverHistoryPage() {
         else document.documentElement.classList.remove('dark');
     };
 
+    // Filter by driverId matching current user UID
     const ridesQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(
