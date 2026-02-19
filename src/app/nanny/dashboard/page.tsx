@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -43,11 +42,13 @@ import {
     CheckCircle2,
     Zap,
     LayoutDashboard,
-    QrCode
+    QrCode,
+    History
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format, formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
+import NannyNav from '@/components/nanny/nanny-nav';
 
 type NannyProfile = {
     id: string;
@@ -127,7 +128,7 @@ const JobCard = ({ job, onStatusUpdate }: { job: Job, onStatusUpdate: (id: strin
                 <div className="flex items-center gap-2">
                     <Clock size={14} className="text-muted-foreground" />
                     <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                        {format(dateVal, 'p')} — {format(addHours(dateVal, 3), 'p')}
+                        {format(dateVal, 'p')}
                     </span>
                 </div>
                 
@@ -154,12 +155,6 @@ const JobCard = ({ job, onStatusUpdate }: { job: Job, onStatusUpdate: (id: strin
         </div>
     );
 };
-
-function addHours(date: Date, h: number) {
-    const d = new Date(date);
-    d.setHours(d.getHours() + h);
-    return d;
-}
 
 export default function NannyDashboard() {
     const { user, isUserLoading } = useUser();
@@ -189,7 +184,6 @@ export default function NannyDashboard() {
     const { data: pro, isLoading: isProLoading } = useDoc<NannyProfile>(proRef);
     const { data: jobs, isLoading: isJobsLoading } = useCollection<Job>(jobsQuery);
 
-    // Presence & Node Sync
     useEffect(() => {
         if (!rtdb || !firestore || !user || !pro) return;
         if (pro.isOnline && !presenceStopper) {
@@ -226,7 +220,6 @@ export default function NannyDashboard() {
     return (
         <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
             
-            {/* Desktop Navigation Node */}
             <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
                 <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/dashboard')}>
                     <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20 cursor-pointer">
@@ -237,14 +230,14 @@ export default function NannyDashboard() {
 
                 <nav className="flex-1 space-y-2">
                     {[
-                        { icon: LayoutDashboard, label: 'Dashboard', active: pathname === '/nanny/dashboard', href: '/nanny/dashboard' },
-                        { icon: Calendar, label: 'Manifest', active: false, href: '#' },
-                        { icon: Wallet, label: 'Ledger', active: false, href: '#' },
+                        { icon: LayoutDashboard, label: 'Overview', active: pathname === '/nanny/dashboard', href: '/nanny/dashboard' },
+                        { icon: History, label: 'Mission Ledger', active: pathname === '/nanny/history', href: '/nanny/history' },
+                        { icon: Wallet, label: 'Earnings', active: false, href: '#' },
                         { icon: Activity, label: 'Analytics', active: false, href: '#' },
-                        { icon: Settings, label: 'Node Config', active: false, href: '/profile' },
+                        { icon: Settings, label: 'Node Config', active: false, href: '/nanny/profile' },
                     ].map(item => (
                         <Link key={item.label} href={item.href} className={cn(
-                            "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] transition-all",
+                            "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-bold uppercase tracking-[0.2em] text-[10px] transition-all",
                             item.active ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                         )}>
                             <item.icon size={16} />
@@ -256,7 +249,6 @@ export default function NannyDashboard() {
 
             <main className="flex-1 flex flex-col relative overflow-x-hidden pb-32">
                 
-                {/* Global Header Protocol */}
                 <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
                     <div className="flex items-center gap-4">
                         <div className="relative group active:scale-95 transition-transform">
@@ -288,10 +280,9 @@ export default function NannyDashboard() {
 
                 <div className="p-6 md:p-10 lg:p-12 space-y-12 max-w-5xl mx-auto w-full">
                     
-                    {/* Integrated Financial Node */}
                     <section className="animate-in fade-in slide-in-from-bottom-4 duration-1000">
                         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
-                            <div className="md:col-span-8 p-8 rounded-[2.5rem] bg-gradient-to-br from-primary to-red-900 text-white shadow-2xl shadow-primary/30 relative overflow-hidden group">
+                            <Card className="md:col-span-8 p-8 rounded-[2.5rem] bg-gradient-to-br from-primary to-red-900 text-white shadow-2xl shadow-primary/30 relative overflow-hidden group">
                                 <div className="absolute -right-4 -bottom-4 opacity-10 transition-transform group-hover:scale-110 duration-[2000ms]">
                                     <Zap size={240} className="stroke-[3px]" />
                                 </div>
@@ -309,7 +300,7 @@ export default function NannyDashboard() {
                                         Executive Cash-Out <ArrowRight size={14} className="ml-2" />
                                     </Button>
                                 </div>
-                            </div>
+                            </Card>
                             
                             <div className="md:col-span-4 grid grid-cols-1 gap-6">
                                 <div className="p-6 rounded-[2.5rem] bg-card border border-border/50 shadow-sm flex items-center gap-5 group hover:border-primary/30 transition-all active:scale-[0.98]">
@@ -334,15 +325,14 @@ export default function NannyDashboard() {
                         </div>
                     </section>
 
-                    {/* Mission Terminal */}
                     <section className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-200">
                         <div className="flex items-center justify-between px-1">
                             <div className="flex flex-col">
                                 <h3 className="text-2xl font-black uppercase tracking-tighter text-foreground leading-none">Schedule Hub</h3>
                                 <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Live Mission Queue</p>
                             </div>
-                            <Button variant="link" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] h-auto p-0 hover:no-underline">
-                                Full History <ChevronRight size={12} className="ml-1" />
+                            <Button variant="link" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] h-auto p-0 hover:no-underline" asChild>
+                                <Link href="/nanny/history">Full History <ChevronRight size={12} className="ml-1" /></Link>
                             </Button>
                         </div>
 
@@ -397,7 +387,7 @@ export default function NannyDashboard() {
                                     </div>
                                 </div>
 
-                                <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4">
+                                <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
                                     <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border/50 text-primary shadow-sm">
                                         <ShieldCheck size={24} />
                                     </div>
@@ -412,35 +402,7 @@ export default function NannyDashboard() {
                 </div>
             </main>
 
-            {/* Mobile Ergonomic Navigation */}
-            <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
-                <Link href="/nanny/dashboard" className="flex-1 flex flex-col items-center justify-center gap-1.5 text-primary scale-110">
-                    <LayoutDashboard size={20} className="stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8" />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
-                </Link>
-                <button className="flex-1 flex flex-col items-center justify-center gap-1 opacity-40 hover:opacity-100 transition-opacity">
-                    <Calendar size={20} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Agenda</span>
-                </button>
-                
-                <div className="relative -top-10 group">
-                    <div className="absolute inset-0 bg-primary/40 rounded-full blur-2xl group-hover:bg-primary/60 transition-all duration-500"></div>
-                    <button className="relative bg-primary text-white rounded-[1.5rem] size-16 flex items-center justify-center shadow-2xl shadow-primary/40 border-4 border-background active:scale-90 transition-transform">
-                        <Plus size={28} />
-                    </button>
-                </div>
-
-                <button className="flex-1 flex flex-col items-center justify-center gap-1 opacity-40 hover:opacity-100 transition-opacity">
-                    <Wallet size={20} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Ledger</span>
-                </button>
-                <Link href="/profile" className="flex-1 flex flex-col items-center justify-center gap-1 opacity-40 hover:opacity-100 transition-opacity">
-                    <Settings size={20} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
-                </Link>
-            </nav>
-
-            <div className="lg:hidden fixed bottom-1.5 left-1/2 -translate-x-1/2 w-32 h-1 bg-black/20 dark:bg-white/20 rounded-full z-[60]"></div>
+            <NannyNav />
         </div>
     );
 }

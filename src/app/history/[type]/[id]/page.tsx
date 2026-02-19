@@ -84,6 +84,14 @@ export default function MissionDetailPage() {
                         if (!qSnap.empty) data = qSnap.docs[0].data();
                     }
                     normalizedType = 'Food';
+                } else if (type === 'nanny') {
+                    const jobSnap = await getDoc(doc(firestore, 'nanny_jobs', id));
+                    if (jobSnap.exists()) data = jobSnap.data();
+                    normalizedType = 'Nanny' as any;
+                } else if (type === 'handyman') {
+                    const jobSnap = await getDoc(doc(firestore, 'handyman_jobs', id));
+                    if (jobSnap.exists()) data = jobSnap.data();
+                    normalizedType = 'Handyman' as any;
                 } else if (type === 'transaction') {
                     const q = query(collectionGroup(firestore, 'transactions'), where('id', '==', id));
                     const txSnap = await getDocs(q);
@@ -118,13 +126,15 @@ export default function MissionDetailPage() {
                 const isVendor = data.vendorId === user.uid;
                 const isAgent = data.agentId === user.uid || data.driverId === user.uid;
                 const isAgency = data.agencyId === user.uid;
+                const isNanny = data.nannyId === user.uid;
+                const isHandyman = data.handymanId === user.uid;
 
-                if (!isAdmin && !isCustomer && !isVendor && !isAgent && !isAgency) {
+                if (!isAdmin && !isCustomer && !isVendor && !isAgent && !isAgency && !isNanny && !isHandyman) {
                     throw new Error("Security Violation: Access denied to this mission ledger.");
                 }
 
                 const items: InvoiceItem[] = [];
-                const total = data.fare || data.price || data.amount || data.totalAmount || 0;
+                const total = data.fare || data.price || data.amount || data.totalAmount || data.totalCost || data.estimatedCost || 0;
                 const tax = data.taxAmount || 0;
                 const netAmount = total - tax;
 
@@ -136,7 +146,7 @@ export default function MissionDetailPage() {
                     }));
                 } else {
                     items.push({ 
-                        description: data.details || data.subject || `${normalizedType} Mission execution`, 
+                        description: data.details || data.subject || data.serviceType || data.category || `${normalizedType} Mission execution`, 
                         quantity: 1, 
                         price: netAmount 
                     });
@@ -145,22 +155,22 @@ export default function MissionDetailPage() {
                 setInvoiceData({
                     ...data,
                     id: data.id || id,
-                    date: safeDate(data.createdAt || data.orderDate || data.transactionDate || data.departureDate),
+                    date: safeDate(data.createdAt || data.orderDate || data.transactionDate || data.departureDate || data.scheduledAt),
                     status: data.status || 'Verified',
                     type: normalizedType,
                     customer: {
                         name: data.customerName || (user.displayName || 'Horizon User'),
                         email: data.userEmail || user.email || '',
-                        address: data.pickupLocation || data.pickupAddress || data.deliveryAddress || 'Verified Corridor'
+                        address: data.pickupLocation || data.pickupAddress || data.deliveryAddress || data.address || 'Verified Corridor'
                     },
                     provider: {
-                        name: data.vendorId ? 'Eatz Partner' : (data.driverId ? 'Mobility Pilot' : 'Eatalyft Ecosystem'),
+                        name: data.vendorId ? 'Eatz Partner' : (data.driverId ? 'Mobility Pilot' : (data.nannyId ? 'LyftCare Pro' : 'Eatalyft Ecosystem')),
                         details: data.trackingId ? `Tracking ID: ${data.trackingId}` : (data.rideClass || 'Standard Service Tier')
                     },
                     items,
                     subtotal: netAmount,
                     tax: tax,
-                    fees: 0, // Consolidated into subtotal or tax for transparency
+                    fees: 0, 
                     total: total,
                     taxRate: data.taxRate || undefined,
                     notes: data.message || `Securely processed via Cluster Node-AM-04. GPS Tracking verified.`
