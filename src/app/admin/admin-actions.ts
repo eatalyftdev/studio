@@ -9,6 +9,8 @@ import { getAuth, getDb } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 
+const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+
 /**
  * High-Authority Manual Assignment Protocol.
  */
@@ -163,6 +165,31 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
                     agentYield = Math.floor(totalFare * 0.8);
                 }
 
+                // 3. PROMO INFLUENCER REWARD (85% Influencer / 15% Admin of discount)
+                if (data.promoId) {
+                    const promoSnap = await tx.get(db.collection('promo_codes').doc(data.promoId));
+                    const promo = promoSnap.data();
+                    const discountValue = Number(data.discount || 0);
+
+                    if (promo?.creatorId && promo.creatorId !== 'none' && discountValue > 0) {
+                        const influencerId = promo.creatorId;
+                        const adminCommission = Math.round(discountValue * 0.15);
+                        const influencerYield = discountValue - adminCommission;
+
+                        const influencerRef = db.collection('influencers').doc(influencerId);
+                        const influencerWalletRef = db.collection('wallets').doc(influencerId);
+                        const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
+
+                        tx.update(influencerRef, {
+                            revenue: FieldValue.increment(influencerYield),
+                            balance: FieldValue.increment(influencerYield),
+                            lastActivity: Timestamp.now()
+                        });
+                        tx.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: Timestamp.now() }, { merge: true });
+                        tx.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: Timestamp.now() }, { merge: true });
+                    }
+                }
+
                 const partnerId = data.agentId || data.driverId || data.handymanId || data.nannyId;
                 if (partnerId) {
                     const pWalletRef = db.collection('wallets').doc(partnerId);
@@ -172,7 +199,7 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
                     tx.set(pWalletRef, { balance: FieldValue.increment(agentYield), updatedAt: Timestamp.now() }, { merge: true });
                     tx.update(pProfileRef, { availability: 'available', currentJobId: null, updatedAt: Timestamp.now() });
 
-                    // 3. Record Transparency Ledger
+                    // 4. Record Transparency Ledger
                     const transactionRef = db.collection('transactions').doc();
                     const txData = {
                         id: transactionRef.id,

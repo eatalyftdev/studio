@@ -11,6 +11,8 @@ import { sendNotification } from '@/ai/flows/send-notification-flow';
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
+const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+
 export async function POST(request: NextRequest) {
   const db = getDb();
   
@@ -75,7 +77,7 @@ export async function POST(request: NextRequest) {
             'wallet.points': FieldValue.increment(pointsEarned)
         }, { merge: true });
 
-        // Handle Promo Usage and Influencer Referral
+        // Handle Promo Usage and Influencer Referral (85% Influencer / 15% Admin)
         if (paymentData.promoId) {
             const promoRef = db.collection('promo_codes').doc(paymentData.promoId);
             const promoSnap = await tx.get(promoRef);
@@ -91,16 +93,36 @@ export async function POST(request: NextRequest) {
                 lastUsedAt: FieldValue.serverTimestamp()
             }, { merge: true });
 
-            // Reward Influencer if code is linked and valid
+            // Reward Influencer logic updated to 85% Influencer / 15% Admin of discount
             if (promoData?.creatorId && promoData.creatorId !== 'none') {
-                const influencerRef = db.collection('influencers').doc(promoData.creatorId);
-                const referralReward = Math.round(amount * 0.05);
-                tx.update(influencerRef, {
-                    promoCodesUsed: FieldValue.increment(1),
-                    revenue: FieldValue.increment(referralReward),
-                    balance: FieldValue.increment(referralReward),
-                    lastActivity: FieldValue.serverTimestamp()
-                });
+                const influencerId = promoData.creatorId;
+                const discountAmount = Number(paymentData.discountAmount || 0);
+                
+                if (discountAmount > 0) {
+                    const adminCommission = Math.round(discountAmount * 0.15);
+                    const influencerYield = discountAmount - adminCommission;
+
+                    const influencerRef = db.collection('influencers').doc(influencerId);
+                    const influencerWalletRef = db.collection('wallets').doc(influencerId);
+                    const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
+
+                    tx.update(influencerRef, {
+                        promoCodesUsed: FieldValue.increment(1),
+                        revenue: FieldValue.increment(influencerYield),
+                        balance: FieldValue.increment(influencerYield),
+                        lastActivity: FieldValue.serverTimestamp()
+                    });
+                    
+                    tx.set(influencerWalletRef, { 
+                        balance: FieldValue.increment(influencerYield), 
+                        updatedAt: FieldValue.serverTimestamp() 
+                    }, { merge: true });
+
+                    tx.set(adminWalletRef, { 
+                        balance: FieldValue.increment(adminCommission), 
+                        updatedAt: FieldValue.serverTimestamp() 
+                    }, { merge: true });
+                }
             }
         }
 

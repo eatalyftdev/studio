@@ -5,6 +5,8 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
+const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+
 /**
  * @fileOverview Mission Finalization Node (Agent Authority).
  * Handles manifest termination and partner financial settlement via Admin SDK.
@@ -87,27 +89,46 @@ export async function POST(request: NextRequest) {
         let vendorYield = 0;
 
         if (type === 'food') {
-            // Food Logic: Vendor gets Menu Price, Agent gets Yield% of (Total - Menu)
             const menuSubtotal = sData.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
             const deliveryPortion = totalFare - menuSubtotal;
             
             vendorYield = menuSubtotal;
             agentYield = Math.floor(deliveryPortion * yieldRate);
 
-            // Credit Vendor Wallet
             if (sData.vendorId) {
                 const vendorWalletRef = db.collection('wallets').doc(sData.vendorId);
-                tx.set(vendorWalletRef, { 
-                    balance: FieldValue.increment(vendorYield),
-                    updatedAt: FieldValue.serverTimestamp()
-                }, { merge: true });
+                tx.set(vendorWalletRef, { balance: FieldValue.increment(vendorYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
             }
         } else {
-            // Parcel Logic: Agent gets Yield% of total price
             agentYield = Math.floor(totalFare * yieldRate);
         }
 
-        // 3. Mark Manifest as Delivered with Full Transparency
+        // 3. PROMO INFLUENCER REWARD PROTOCOL (85% Influencer / 15% Admin of applied discount)
+        if (sData.promoId && sData.discount > 0) {
+            const promoSnap = await tx.get(db.collection('promo_codes').doc(sData.promoId));
+            const promo = promoSnap.data();
+
+            if (promo?.creatorId && promo.creatorId !== 'none') {
+                const influencerId = promo.creatorId;
+                const discountValue = Number(sData.discount);
+                const adminCommission = Math.round(discountValue * 0.15);
+                const influencerYield = discountValue - adminCommission;
+
+                const influencerRef = db.collection('influencers').doc(influencerId);
+                const influencerWalletRef = db.collection('wallets').doc(influencerId);
+                const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
+
+                tx.update(influencerRef, {
+                    revenue: FieldValue.increment(influencerYield),
+                    balance: FieldValue.increment(influencerYield),
+                    lastActivity: FieldValue.serverTimestamp()
+                });
+                tx.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                tx.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+            }
+        }
+
+        // 4. Mark Manifest as Delivered with Full Transparency
         tx.update(serviceRef, {
             status: 'delivered',
             completedAt: FieldValue.serverTimestamp(),
@@ -118,20 +139,20 @@ export async function POST(request: NextRequest) {
             yieldRateApplied: yieldPercent
         });
 
-        // 4. Credit Agent Wallet Ledger (Net)
+        // 5. Credit Agent Wallet Ledger (Net)
         tx.set(agentWalletRef, { 
             balance: FieldValue.increment(agentYield), 
             updatedAt: FieldValue.serverTimestamp()
         }, { merge: true });
 
-        // 5. Release Agent Grid Node
+        // 6. Release Agent Grid Node
         tx.update(agentRef, {
             availability: 'available',
             currentJobId: null,
             updatedAt: FieldValue.serverTimestamp()
         });
 
-        // 6. Record Transaction Ledger Entry (TRANSPARENCY PROTOCOL)
+        // 7. Record Transaction Ledger Entry
         const transactionRef = db.collection('transactions').doc();
         const txData = {
             id: transactionRef.id,
@@ -150,37 +171,22 @@ export async function POST(request: NextRequest) {
         };
         tx.set(transactionRef, txData);
         
-        // Agent's Personal Ledger
         const agentTxRef = db.collection('users').doc(agentId).collection('transactions').doc(transactionRef.id);
-        tx.set(agentTxRef, {
-            ...txData,
-            details: `Mission Yield: #${serviceId.substring(0,6)}`,
-            amount: agentYield,
-            missionValue: totalFare
-        });
+        tx.set(agentTxRef, { ...txData, details: `Mission Yield: #${serviceId.substring(0,6)}`, amount: agentYield, missionValue: totalFare });
 
-        // Vendor's Personal Ledger (if applicable)
         if (sData.vendorId) {
             const vendorTxRef = db.collection('users').doc(sData.vendorId).collection('transactions').doc(transactionRef.id);
-            tx.set(vendorTxRef, {
-                ...txData,
-                details: `Menu Settlement: #${serviceId.substring(0,6)}`,
-                amount: vendorYield,
-                missionValue: totalFare
-            });
+            tx.set(vendorTxRef, { ...txData, details: `Menu Settlement: #${serviceId.substring(0,6)}`, amount: vendorYield, missionValue: totalFare });
         }
 
         return { success: true, agentYield, vendorYield, totalFare };
     });
 
-    if (result.error === 'PAYMENT_REQUIRED') {
-        return NextResponse.json(result, { status: 402 });
-    }
-
+    if (result.error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
     return NextResponse.json(result);
 
   } catch (error: any) {
-    console.error("[Agent Complete Authority] Settlement Failure:", error.message);
+    console.error("[Agent Authority] Settlement Failure:", error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

@@ -8,6 +8,8 @@
 import { getDb } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 
+const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
+
 /**
  * Atomic Wallet Payment Node.
  * Deducts funds from user wallet and activates mission server-side.
@@ -73,16 +75,42 @@ export async function processWalletPayment({
               lastUsedAt: Timestamp.now()
           }, { merge: true });
 
-          // INFLUENCER REWARD PROTOCOL
+          // INFLUENCER REWARD PROTOCOL (85% Influencer / 15% Admin of applied discount)
           if (promoData?.creatorId && promoData.creatorId !== 'none') {
-              const influencerRef = db.collection('influencers').doc(promoData.creatorId);
-              // Calculate Referral Revenue (5% of order amount)
-              const referralRevenue = Math.round(amount * 0.05);
+              const influencerId = promoData.creatorId;
+              const discountAmount = promoDetails.discount;
+              
+              const adminCommission = Math.round(discountAmount * 0.15);
+              const influencerYield = discountAmount - adminCommission;
+
+              const influencerRef = db.collection('influencers').doc(influencerId);
+              const influencerWalletRef = db.collection('wallets').doc(influencerId);
+              const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
+
+              // Update Influencer Node
               tx.update(influencerRef, {
                   promoCodesUsed: FieldValue.increment(1),
-                  revenue: FieldValue.increment(referralRevenue),
-                  balance: FieldValue.increment(referralRevenue),
+                  revenue: FieldValue.increment(influencerYield),
+                  balance: FieldValue.increment(influencerYield),
                   lastActivity: Timestamp.now()
+              });
+              tx.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: Timestamp.now() }, { merge: true });
+
+              // Update Admin Node
+              tx.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: Timestamp.now() }, { merge: true });
+
+              // Record Ledger for Split
+              const rewardTxRef = db.collection('transactions').doc();
+              tx.set(rewardTxRef, {
+                  id: rewardTxRef.id,
+                  type: 'promo_reward_split',
+                  influencerId,
+                  discountAmount,
+                  influencerYield,
+                  adminCommission,
+                  promoId: promoDetails.id,
+                  timestamp: Timestamp.now(),
+                  status: 'completed'
               });
           }
       }
