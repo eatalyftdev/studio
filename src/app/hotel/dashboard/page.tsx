@@ -7,6 +7,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { Badge } from '@/components/ui/badge';
 import { BedDouble, Activity, ShieldCheck, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 
 export default function HotelDashboard() {
     const { user } = useUser();
@@ -30,7 +31,7 @@ export default function HotelDashboard() {
             <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-8 py-6 flex items-center justify-between">
                 <div className="flex items-center gap-4">
                     <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-lg border border-primary/20">
-                        <BedDouble size={24} />
+                        < BedDouble size={24} />
                     </div>
                     <div>
                         <h1 className="text-2xl font-black uppercase tracking-tighter leading-none">{displayName}</h1>
