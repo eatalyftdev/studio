@@ -8,7 +8,7 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, getDoc, doc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
@@ -27,7 +27,8 @@ import {
     Sparkles,
     User,
     Sun,
-    Moon
+    Moon,
+    Search
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
