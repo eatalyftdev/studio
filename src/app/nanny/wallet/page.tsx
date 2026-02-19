@@ -10,8 +10,8 @@
  */
 
 import React, { useMemo, useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useRouter, usePathname } from 'next/navigation';
+import { useUser, useDoc, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
 import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -131,7 +131,7 @@ export default function NannyWalletPage() {
   if (!user) return null;
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-background text-foreground font-display antialiased transition-colors duration-700">
+    <div className="flex min-h-screen w-full flex-col bg-background text-foreground font-display antialiased transition-colors duration-700 pb-32">
         <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-4">
                 <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 lg:hidden" onClick={() => router.back()}>
@@ -185,7 +185,7 @@ export default function NannyWalletPage() {
                                     className="w-full sm:w-fit h-16 px-10 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-2xl shadow-primary/40 group/btn relative overflow-hidden"
                                 >
                                     <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover/btn:translate-x-full transition-transform duration-1000"></div>
-                                    <Bolt size={18} className="mr-2 group-hover/btn:scale-110 transition-transform relative z-10" />
+                                    <Zap size={18} className="mr-2 group-hover/btn:scale-110 transition-transform relative z-10" />
                                     <span className="relative z-10">Process Payout</span>
                                 </Button>
                                 <div className="flex items-center gap-3 px-6 h-16 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md">
@@ -275,9 +275,8 @@ export default function NannyWalletPage() {
                     </p>
                 </div>
             </div>
-        </div>
-      </main>
-      <NannyNav />
+        </main>
+        <NannyNav />
     </div>
   );
 }

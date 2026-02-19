@@ -94,7 +94,7 @@ export default function NannyNav() {
                                 </div>
                                 <span className={cn(
                                     "absolute -bottom-6 left-1/2 -translate-x-1/2 text-[8px] font-black uppercase tracking-[0.2em] whitespace-nowrap transition-colors",
-                                    pro?.isOnline ? "text-primary" : "text-muted-foreground opacity-40"
+                                    pro?.isOnline ? "text-primary" : "text-muted-foreground opacity-80"
                                 )}>
                                     {pro?.isOnline ? 'Broadcasting' : 'Passive'}
                                 </span>
@@ -108,7 +108,7 @@ export default function NannyNav() {
                             href={item.href || '#'} 
                             className={cn(
                                 "flex-1 flex flex-col items-center justify-center gap-1.5 h-full transition-all duration-500",
-                                isActive ? "text-primary scale-110" : "text-muted-foreground hover:text-foreground opacity-60 hover:opacity-100"
+                                isActive ? "text-primary scale-110" : "text-muted-foreground hover:text-foreground opacity-80 hover:opacity-100"
                             )}
                         >
                             <div className={cn(
