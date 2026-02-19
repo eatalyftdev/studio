@@ -4,6 +4,7 @@
  * @fileOverview LyftCare Professional Navigation Core.
  * Optimized for mobile ergonomic mission control.
  * Features a floating design and functional presence toggle.
+ * Updated with theme-aware text colors for improved visibility.
  */
 
 import React from 'react';
@@ -63,14 +64,14 @@ export default function NannyNav() {
     const navItems = [
         { href: '/nanny/dashboard', label: 'Hub', icon: LayoutDashboard },
         { href: '/nanny/insights', label: 'Stats', icon: TrendingUp },
-        { label: 'Mission', icon: Zap, isCentral: true, onClick: handleTogglePresence },
+        { label: 'Live', icon: Zap, isCentral: true, onClick: handleTogglePresence },
         { href: '/nanny/wallet', label: 'Earnings', icon: Wallet },
         { href: '/nanny/profile', label: 'Identity', icon: Settings },
     ];
 
     return (
         <nav className="fixed bottom-6 left-6 right-6 z-50 flex justify-center pointer-events-none md:hidden">
-            <div className="bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20 w-full max-w-md pointer-events-auto transition-all duration-700">
+            <div className="bg-background/80 backdrop-blur-2xl border border-border/50 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20 w-full max-w-md pointer-events-auto transition-all duration-700">
                 {navItems.map((item, idx) => {
                     const isActive = item.href && pathname.startsWith(item.href);
                     
@@ -87,13 +88,13 @@ export default function NannyNav() {
                                 )}></div>
                                 <div className={cn(
                                     "relative rounded-[1.5rem] size-16 flex items-center justify-center shadow-2xl border-4 border-background transition-all duration-500",
-                                    pro?.isOnline ? "bg-primary text-white scale-110 shadow-primary/50" : "bg-secondary text-white/40"
+                                    pro?.isOnline ? "bg-primary text-white scale-110 shadow-primary/50" : "bg-secondary text-muted-foreground"
                                 )}>
                                     <item.icon size={32} className={cn(pro?.isOnline && "animate-pulse")} />
                                 </div>
                                 <span className={cn(
-                                    "absolute -bottom-6 left-1/2 -translate-x-1/2 text-[8px] font-black uppercase tracking-[0.2em] whitespace-nowrap",
-                                    pro?.isOnline ? "text-primary" : "text-white/20"
+                                    "absolute -bottom-6 left-1/2 -translate-x-1/2 text-[8px] font-black uppercase tracking-[0.2em] whitespace-nowrap transition-colors",
+                                    pro?.isOnline ? "text-primary" : "text-muted-foreground opacity-40"
                                 )}>
                                     {pro?.isOnline ? 'Broadcasting' : 'Passive'}
                                 </span>
@@ -107,7 +108,7 @@ export default function NannyNav() {
                             href={item.href || '#'} 
                             className={cn(
                                 "flex-1 flex flex-col items-center justify-center gap-1.5 h-full transition-all duration-500",
-                                isActive ? "text-primary scale-110" : "text-white/40 hover:text-white"
+                                isActive ? "text-primary scale-110" : "text-muted-foreground hover:text-foreground opacity-60 hover:opacity-100"
                             )}
                         >
                             <div className={cn(
@@ -118,7 +119,7 @@ export default function NannyNav() {
                             </div>
                             <span className={cn(
                                 "text-[8px] font-black uppercase tracking-[0.2em] transition-all duration-500",
-                                isActive ? "text-primary opacity-100" : "text-white/40"
+                                isActive ? "text-primary opacity-100" : "text-muted-foreground"
                             )}>
                                 {item.label}
                             </span>
