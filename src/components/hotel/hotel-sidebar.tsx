@@ -139,7 +139,7 @@ export default function HotelSidebar() {
                                 pathname.startsWith(item.href) ? "bg-primary text-white shadow-xl shadow-primary/20" : "text-[#8a99af] hover:bg-[#333a48] hover:text-white"
                             )}
                         >
-                            <item.icon className="size-5" />
+                            <item.icon className={cn("size-5", pathname.startsWith(item.href) && "animate-pulse")} />
                             <span>{item.label}</span>
                         </SidebarMenuButton>
                         </Link>
