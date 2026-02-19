@@ -4,7 +4,7 @@
 /**
  * @fileOverview Redefined Pilot Mission Ledger.
  * High-fidelity audit hub for completed and cancelled mobility missions.
- * Synchronized with the Horizon 2.0 design system.
+ * Synchronized with the Horizon 2.0 design system and Cloud Firestore indexes.
  */
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -24,7 +24,8 @@ import {
     ShieldCheck,
     Search,
     Sun,
-    Moon
+    Moon,
+    ShieldAlert
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -134,14 +135,13 @@ export default function DriverHistoryPage() {
     }, []);
 
     const toggleTheme = () => {
-        const newTheme = !isDark;
-        setIsDark(newTheme);
-        localStorage.setItem('theme', newTheme ? 'dark' : 'light');
-        if (newTheme) document.documentElement.classList.add('dark');
+        const newTheme = !isDark ? 'light' : 'dark';
+        setIsDark(!isDark);
+        localStorage.setItem('theme', newTheme);
+        if (newTheme === 'dark') document.documentElement.classList.add('dark');
         else document.documentElement.classList.remove('dark');
     };
 
-    // Filter by driverId matching current user UID
     const ridesQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(
@@ -151,7 +151,7 @@ export default function DriverHistoryPage() {
         );
     }, [user, firestore]);
 
-    const { data: rides, isLoading } = useCollection<Ride>(ridesQuery);
+    const { data: rides, isLoading, error } = useCollection<Ride>(ridesQuery);
 
     const filteredRides = useMemo(() => {
         if (!rides) return [];
@@ -173,6 +173,25 @@ export default function DriverHistoryPage() {
     }, [filteredRides]);
 
     if (isUserLoading || isLoading) return <LoadingSpinner />;
+
+    if (error) {
+        return (
+            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+                <div className="size-20 rounded-[2.5rem] bg-destructive/10 flex items-center justify-center text-destructive">
+                    <ShieldAlert size={40} />
+                </div>
+                <div className="space-y-2">
+                    <h2 className="text-2xl font-black uppercase tracking-tighter">Audit Node Offline</h2>
+                    <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
+                        Protocol error while fetching mission ledger. {error.code === 'failed-precondition' ? 'Mission index synchronization required.' : error.message}
+                    </p>
+                </div>
+                <Button variant="outline" className="rounded-xl px-10 h-14 font-black uppercase tracking-widest text-[10px]" onClick={() => window.location.reload()}>
+                    Retry Sync
+                </Button>
+            </div>
+        );
+    }
 
     return (
         <div className="flex min-h-screen flex-col bg-background text-foreground font-display transition-colors duration-700 pb-32">
