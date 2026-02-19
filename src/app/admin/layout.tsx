@@ -58,7 +58,8 @@ import {
     CreditCard,
     Star,
     Image as ImageIcon,
-    ShieldCheck
+    ShieldCheck,
+    BedDouble
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
@@ -86,6 +87,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/delivery-agents', label: 'Agents', icon: Truck },
           { href: '/admin/management/vendors', label: 'Vendors', icon: Utensils },
           { href: '/admin/management/influencers', label: 'Influencers', icon: Star },
+          { href: '/admin/management/hotels', label: 'Hospitality Hubs', icon: BedDouble },
           { href: '/admin/management/handymen', label: 'Technicians', icon: Wrench },
           { href: '/admin/management/nanny', label: 'Caregivers', icon: Baby },
           { href: '/admin/management/agencies', label: 'Agencies', icon: Building },
