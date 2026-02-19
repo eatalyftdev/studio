@@ -43,12 +43,14 @@ import {
     Zap,
     LayoutDashboard,
     QrCode,
-    History
+    History,
+    TrendingUp
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format, formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
 import NannyNav from '@/components/nanny/nanny-nav';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 
 type NannyProfile = {
     id: string;
@@ -218,7 +220,7 @@ export default function NannyDashboard() {
     const upcomingJobs = filteredJobs.filter(j => j.status === 'requested' || j.status === 'accepted');
 
     return (
-        <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
+        <div className="flex min-h-screen bg-background text-foreground font-display text-foreground selection:bg-primary selection:text-white">
             
             <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
                 <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/dashboard')}>
