@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useUser, useDoc, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -39,7 +39,9 @@ import {
   Maximize,
   LocateFixed,
   Minus,
-  Plus
+  Plus,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
@@ -109,6 +111,7 @@ const darkMapStyle = [
 
 function TravelPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -602,7 +605,7 @@ function TravelPageContent() {
                                     <div className="p-3 min-w-[200px] bg-background text-foreground animate-in zoom-in-95 duration-300">
                                         <div className="flex gap-3 mb-3">
                                             <div className="size-12 rounded-xl bg-secondary relative overflow-hidden shrink-0">
-                                                <Image src={hotel.photoUrl || "https://picsum.photos/seed/hotel/200/200"} alt="" fill className="object-cover"/>
+                                                <Image src={selectedMapHotel.photoUrl || "https://picsum.photos/seed/hotel/200/200"} alt="" fill className="object-cover"/>
                                             </div>
                                             <div className="min-w-0">
                                                 <h4 className="font-black text-xs uppercase tracking-tight truncate">{selectedMapHotel.name}</h4>
@@ -631,12 +634,17 @@ function TravelPageContent() {
                         {hotels.map(hotel => (
                             <div key={hotel.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99]">
                                 <div className="relative aspect-[4/5] w-full overflow-hidden">
-                                    <Image src={hotel.photoUrl || "https://picsum.photos/seed/hotel/600/800"} alt={hotel.name} fill className="object-cover transition-transform duration-[3000ms] group-hover:scale-110 opacity-90" />
-                                    <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent"></div>
+                                    <Image 
+                                        src={hotel.photoUrl || "https://picsum.photos/seed/hotel/600/800"} 
+                                        alt={hotel.name} 
+                                        fill 
+                                        className="object-cover transition-transform duration-[3000ms] group-hover:scale-110" 
+                                    />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
                                     
                                     <div className="absolute top-6 left-6 bg-black/60 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-white/10 shadow-2xl flex items-center gap-2">
-                                    <Star className="text-yellow-400 fill-current h-4 w-4" />
-                                    <span className="text-xs font-black text-white uppercase tracking-tighter">{hotel.rating?.toFixed(1) || '4.9'}</span>
+                                        <Star className="text-yellow-400 fill-current h-4 w-4" />
+                                        <span className="text-xs font-black text-white uppercase tracking-tighter">{hotel.rating?.toFixed(1) || '4.9'}</span>
                                     </div>
 
                                     <div className="absolute top-6 right-6">
@@ -646,12 +654,12 @@ function TravelPageContent() {
                                     </div>
                                     
                                     <div className="absolute bottom-8 left-8 right-8">
-                                        <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-3 truncate">{hotel.name}</h4>
-                                        <p className="text-xs text-white/70 mb-8 line-clamp-2 font-medium leading-relaxed uppercase tracking-widest">{hotel.description || 'Verified luxury hospitality node.'}</p>
+                                        <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-3 truncate drop-shadow-xl">{hotel.name}</h4>
+                                        <p className="text-xs text-white/70 mb-8 line-clamp-2 font-medium leading-relaxed uppercase tracking-widest drop-shadow-md">{hotel.description || 'Verified luxury hospitality node.'}</p>
                                         <div className="flex items-end justify-between border-t border-white/10 pt-6">
                                             <div className="flex flex-col">
                                                 <span className="text-[9px] font-black text-white/40 uppercase tracking-widest mb-1">Per Night Settlement</span>
-                                                <span className="text-3xl font-black text-white tracking-tighter leading-none">₣{(hotel.pricePerNight || 45000).toLocaleString()}</span>
+                                                <span className="text-3xl font-black text-white tracking-tighter leading-none drop-shadow-xl">₣{(hotel.pricePerNight || 45000).toLocaleString()}</span>
                                             </div>
                                             <Button onClick={() => handleBookHotel(hotel)} size="icon" className="rounded-[1.5rem] size-14 bg-white text-primary hover:bg-primary hover:text-white shadow-2xl transition-all active:scale-90">
                                                 <ArrowRight size={28} strokeWidth={3} />
@@ -792,7 +800,7 @@ function TravelPageContent() {
                     <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                 </div>
                  <div className="flex items-center bg-secondary/20 p-6 rounded-[2.5rem] border border-border/50 hover:border-primary/30 cursor-pointer group active:scale-[0.98] transition-all duration-500 shadow-sm relative overflow-hidden">
-                    <div className="size-14 rounded-2xl bg-background flex items-center justify-center shrink-0 border border-border/50 group-hover:bg-primary transition-all duration-700 shadow-inner">
+                    <div className="size-14 rounded-2xl bg-background flex items-center justify-center border border-border/50 group-hover:bg-primary transition-all duration-700 shadow-inner">
                         <BedDouble className="text-muted-foreground group-hover:text-white size-6" />
                     </div>
                     <div className="ml-6 flex-1 min-w-0">
@@ -824,5 +832,9 @@ export default function TravelPage() {
   if (loadError) return <div className="flex h-screen items-center justify-center p-12 text-center uppercase font-black text-primary animate-pulse bg-background">Map Protocol Sync Failure</div>;
   if (!isLoaded) return <LoadingSpinner />;
 
-  return <TravelPageContent />;
+  return (
+    <Suspense fallback={<LoadingSpinner />}>
+        <TravelPageContent />
+    </Suspense>
+  );
 }
