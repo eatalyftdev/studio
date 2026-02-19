@@ -6,10 +6,13 @@ import { useUser, useFirestore } from '@/firebase';
 import { usePathname, useRouter, notFound } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 
+/**
+ * @fileOverview Agency Authorization Guard.
+ * Synchronizes session data with role-based access nodes.
+ */
 export default function AgencyLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
     const router = useRouter();
-    const pathname = usePathname();
     const firestore = useFirestore();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
@@ -28,29 +31,33 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
                 setIsCheckingRole(false);
                 return;
             }
-            const userDocRef = doc(firestore, 'users', user.uid);
+            
             try {
-                const userDoc = await getDoc(userDocRef);
-                if (userDoc.exists()) {
-                    const role = userDoc.data().role;
-                    // Allow both primary managers and sub-agents (branch managers)
+                // 1. Primary Authorization Node: Check 'users' collection for assigned role
+                const userDocRef = doc(firestore, 'users', user.uid);
+                const userSnap = await getDoc(userDocRef);
+                
+                if (userSnap.exists()) {
+                    const role = userSnap.data().role;
+                    // Allow primary agency managers and their designated branch sub-agents
                     if (role === 'agency_manager' || role === 'sub_agent') {
                         setIsAuthorized(true);
-                    } else {
-                        // Fallback check if user is the document ID of an agency
-                        const agencySnap = await getDoc(doc(firestore, 'agencies', user.uid));
-                        if (agencySnap.exists()) {
-                            setIsAuthorized(true);
-                        } else {
-                            notFound();
-                        }
+                        setIsCheckingRole(false);
+                        return;
                     }
+                }
+
+                // 2. Secondary Authorization Node: Check direct 'agencies' collection entry
+                const agencySnap = await getDoc(doc(firestore, 'agencies', user.uid));
+                if (agencySnap.exists()) {
+                    setIsAuthorized(true);
                 } else {
-                    notFound();
+                    // Unauthorized: User node exists but lacks agency clearance
+                    setIsAuthorized(false);
                 }
             } catch (error) {
-                console.error("Error checking agency role:", error);
-                notFound();
+                console.error("[Authorization Hub] Audit failure:", error);
+                setIsAuthorized(false);
             } finally {
                 setIsCheckingRole(false);
             }
@@ -58,7 +65,7 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
 
         checkAgencyRole();
 
-    }, [user, isUserLoading, firestore, router, pathname]);
+    }, [user, isUserLoading, firestore, router]);
 
 
     if (isUserLoading || isCheckingRole) {
@@ -70,7 +77,7 @@ export default function AgencyLayout({ children }: { children: ReactNode }) {
     }
 
     return (
-        <div className="min-h-screen bg-background text-foreground font-display">
+        <div className="min-h-screen bg-background text-foreground font-display transition-colors duration-700">
             {children}
         </div>
     );

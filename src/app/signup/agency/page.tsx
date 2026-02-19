@@ -13,11 +13,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AuthForm } from '@/components/auth-form';
-import { Building, Phone, Mail, Lock, ArrowRight, Users, ShieldCheck, MapPin, Globe, CheckCircle2, Car } from 'lucide-react';
+import { Building, Phone, Mail, Lock, ArrowRight, Users, ShieldCheck, MapPin, Globe, CheckCircle2, Car, Activity } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@/components/ui/badge';
 
 const countries = [
     { 
@@ -27,9 +28,7 @@ const countries = [
             'Ngaoundéré', 'Bertoua', 'Ebolowa', 'Buea', 'Kribi', 'Limbe', 
             'Dschang', 'Foumban', 'Kousseri', 'Edéa', 'Kumbo', 'Nkongsamba', 'Tiko', 'Mbalmayo'
         ] 
-    },
-    { name: 'Nigeria', cities: ['Lagos', 'Abuja', 'Port Harcourt', 'Kano'] },
-    { name: 'Gabon', cities: ['Libreville', 'Port-Gentil', 'Franceville'] }
+    }
 ];
 
 const formSchema = z.object({
@@ -41,11 +40,11 @@ const formSchema = z.object({
   country: z.string().min(1, 'Country is required'),
   cities: z.array(z.string()).min(1, 'Select at least one operating city'),
   fleet: z.object({
-    bus75: z.coerce.number().default(0),
-    bus65: z.coerce.number().default(0),
-    bus50: z.coerce.number().default(0),
-    bus30: z.coerce.number().default(0),
-    bus18: z.coerce.number().default(0),
+    bus75: z.coerce.number().min(0).default(0),
+    bus65: z.coerce.number().min(0).default(0),
+    bus50: z.coerce.number().min(0).default(0),
+    bus30: z.coerce.number().min(0).default(0),
+    bus18: z.coerce.number().min(0).default(0),
   }),
   password: z.string().min(8, 'Password must be at least 8 characters.'),
 });
@@ -87,19 +86,23 @@ export default function AgencySignupPage() {
     }
 
     try {
+      // 1. Create the Auth Node
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
       
-      const [firstName, ...lastNameParts] = data.managerName.split(' ');
-      const lastName = lastNameParts.join(' ');
+      const [firstName = 'Agency', ...lastNameParts] = data.managerName.split(' ');
+      const lastName = lastNameParts.join(' ') || 'Manager';
+      
       await updateProfile(user, { displayName: data.managerName });
 
+      // 2. ATOMIC CLUSTER SYNCHRONIZATION
       const batch = writeBatch(firestore);
       
-      // 1. Central User Identity
+      // Node A: Central User Identity (Role Authorization)
       const userRef = doc(firestore, 'users', user.uid);
       batch.set(userRef, {
           uid: user.uid,
+          id: user.uid,
           role: "agency_manager",
           active: true,
           firstName,
@@ -108,12 +111,14 @@ export default function AgencySignupPage() {
           phoneNumber: data.phoneNumber,
           managedAgencyId: user.uid,
           createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
       });
       
-      // 2. Agency Settlement Wallet
+      // Node B: Financial Settlement Ledger (Wallet)
       const walletRef = doc(firestore, 'wallets', user.uid);
       batch.set(walletRef, {
           uid: user.uid,
+          id: user.uid,
           role: "agency",
           balance: 0,
           points: 0,
@@ -123,7 +128,7 @@ export default function AgencySignupPage() {
           updatedAt: serverTimestamp(),
       });
 
-      // 3. Agency Node Hub
+      // Node C: Agency Hub Core
       const agencyRef = doc(firestore, 'agencies', user.uid);
       batch.set(agencyRef, {
         id: user.uid,
@@ -135,14 +140,19 @@ export default function AgencySignupPage() {
         country: data.country,
         operatingCities: data.cities,
         fleet: data.fleet,
-        status: 'pending',
+        status: 'pending', // Awaiting manual admin audit
         isVerified: false,
         createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
       });
 
       await batch.commit();
       
-      toast({ title: 'Agency Nodes Synchronized', description: "Your transport agency registration is now pending hub verification." });
+      toast({ 
+          title: 'Agency Cluster Deployed 🚀', 
+          description: "Your transport node is now pending administrative audit. Accessing dashboard." 
+      });
+      
       router.push('/agency/dashboard');
 
     } catch (error: any) {
@@ -153,21 +163,21 @@ export default function AgencySignupPage() {
   };
 
   const signupFormFields = (
-    <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="space-y-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <FormField
                 control={form.control}
                 name="agencyName"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Agency Brand Name</FormLabel>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Agency Identity</FormLabel>
                         <FormControl>
                             <div className="relative group">
-                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="Inter-City Express" {...field} />
+                                <Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="Inter-City Express" {...field} />
                                 <Building className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             </div>
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[9px] font-bold uppercase" />
                     </FormItem>
                 )}
             />
@@ -176,33 +186,33 @@ export default function AgencySignupPage() {
                 name="managerName"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Chief Administrator</FormLabel>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Chief Administrator</FormLabel>
                         <FormControl>
                             <div className="relative group">
-                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="Full Name" {...field} />
+                                <Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="Legal Full Name" {...field} />
                                 <Users className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             </div>
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[9px] font-bold uppercase" />
                     </FormItem>
                 )}
             />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <FormField
                 control={form.control}
                 name="phoneNumber"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Operational Mobile</FormLabel>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Operational Mobile</FormLabel>
                         <FormControl>
                             <div className="relative group">
-                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="+237..." type="tel" {...field} />
+                                <Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="+237..." type="tel" {...field} />
                                 <Phone className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             </div>
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[9px] font-bold uppercase" />
                     </FormItem>
                 )}
             />
@@ -211,44 +221,31 @@ export default function AgencySignupPage() {
                 name="headOffice"
                 render={({ field }) => (
                     <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Headquarters Node</FormLabel>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">HQ Terminal Node</FormLabel>
                         <FormControl>
                             <div className="relative group">
-                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="Address / Location" {...field} />
+                                <Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="Address / Location" {...field} />
                                 <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             </div>
                         </FormControl>
-                        <FormMessage />
+                        <FormMessage className="text-[9px] font-bold uppercase" />
                     </FormItem>
                 )}
             />
         </div>
 
-        <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50">
-            <h3 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
-                <Globe size={14} /> Regional Jurisdictions
-            </h3>
-            <FormField
-                control={form.control}
-                name="country"
-                render={({ field }) => (
-                    <FormItem>
-                        <FormControl>
-                            <select 
-                                className="w-full h-12 rounded-xl bg-card border border-border/50 px-4 font-bold text-sm focus:ring-1 focus:ring-primary outline-none text-foreground"
-                                value={field.value}
-                                onChange={(e) => { field.onChange(e.target.value); form.setValue('cities', []); }}
-                            >
-                                {countries.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
-                            </select>
-                        </FormControl>
-                    </FormItem>
-                )}
-            />
+        <div className="space-y-4 p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 shadow-inner">
+            <div className="flex items-center justify-between mb-2">
+                <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary flex items-center gap-2">
+                    <Globe size={14} /> Regional Jurisdiction
+                </h3>
+                <Badge variant="outline" className="text-[8px] font-black border-primary/20 text-primary uppercase">Cameroon Hub</Badge>
+            </div>
+            
             <ScrollArea className="h-48 pt-2">
                 <div className="grid grid-cols-2 gap-3 pr-4">
                     {availableCities.map(city => (
-                        <label key={city} className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all">
+                        <label key={city} className="flex items-center gap-3 p-4 rounded-2xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all group">
                             <Checkbox 
                                 checked={form.watch('cities').includes(city)}
                                 onCheckedChange={(checked) => {
@@ -257,81 +254,101 @@ export default function AgencySignupPage() {
                                     else form.setValue('cities', current.filter(c => c !== city));
                                 }}
                             />
-                            <span className="text-[10px] font-black uppercase tracking-widest truncate">{city}</span>
+                            <span className="text-[10px] font-black uppercase tracking-widest truncate group-hover:text-primary transition-colors">{city}</span>
                         </label>
                     ))}
                 </div>
             </ScrollArea>
         </div>
 
-        <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50">
-            <h3 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
-                <Car size={14} /> Fleet Asset Composition
-            </h3>
+        <div className="space-y-4 p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 shadow-inner">
+            <div className="flex items-center justify-between mb-2">
+                <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary flex items-center gap-2">
+                    <Car size={14} /> Fleet Asset Matrix
+                </h3>
+                <span className="text-[8px] font-black text-muted-foreground uppercase opacity-40">Initialize Inventory</span>
+            </div>
             <div className="grid grid-cols-5 gap-4">
-                <div className="space-y-1">
-                    <Label className="text-[8px] font-black uppercase text-muted-foreground">75 Seat</Label>
-                    <Input type="number" {...form.register('fleet.bus75')} className="h-10 bg-card font-black text-center" />
-                </div>
-                <div className="space-y-1">
-                    <Label className="text-[8px] font-black uppercase text-muted-foreground">65 Seat</Label>
-                    <Input type="number" {...form.register('fleet.bus65')} className="h-10 bg-card font-black text-center" />
-                </div>
-                <div className="space-y-1">
-                    <Label className="text-[8px] font-black uppercase text-muted-foreground">50 Seat</Label>
-                    <Input type="number" {...form.register('fleet.bus50')} className="h-10 bg-card font-black text-center" />
-                </div>
-                <div className="space-y-1">
-                    <Label className="text-[8px] font-black uppercase text-muted-foreground">30 Seat</Label>
-                    <Input type="number" {...form.register('fleet.bus30')} className="h-10 bg-card font-black text-center" />
-                </div>
-                <div className="space-y-1">
-                    <Label className="text-[8px] font-black uppercase text-muted-foreground">18 Seat</Label>
-                    <Input type="number" {...form.register('fleet.bus18')} className="h-10 bg-card font-black text-center" />
-                </div>
+                {['bus75', 'bus65', 'bus50', 'bus30', 'bus18'].map((type) => (
+                    <div key={type} className="space-y-2">
+                        <Label className="text-[8px] font-black uppercase text-muted-foreground block text-center truncate">{type.replace('bus', '')} Seat</Label>
+                        <Input 
+                            type="number" 
+                            {...form.register(`fleet.${type}` as any)} 
+                            className="h-12 bg-card border-none rounded-xl font-black text-center text-sm shadow-sm" 
+                        />
+                    </div>
+                ))}
             </div>
         </div>
 
-        <FormField
-            control={form.control}
-            name="email"
-            render={({ field }) => (
-                <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Corporate Terminal</FormLabel>
-                    <FormControl>
-                        <div className="relative group">
-                            <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="fleet@travey.cm" type="email" {...field} />
-                            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                        </div>
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-            )}
-        />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Corporate Terminal</FormLabel>
+                        <FormControl>
+                            <div className="relative group">
+                                <Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="fleet@travey.cm" type="email" {...field} />
+                                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                            </div>
+                        </FormControl>
+                        <FormMessage className="text-[9px] font-bold uppercase" />
+                    </FormItem>
+                )}
+            />
 
-        <FormField
-            control={form.control}
-            name="password"
-            render={({ field }) => (
-                <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Master Access Key</FormLabel>
-                    <FormControl>
-                        <div className="relative group">
-                            <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
-                            <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                            <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
-                                <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
-                            </button>
-                        </div>
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-            )}
-        />
+            <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                    <FormItem>
+                        <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Master Access Key</FormLabel>
+                        <FormControl>
+                            <div className="relative group">
+                                <Input className="h-14 lg:h-16 pl-12 pr-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
+                                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                                <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
+                                    <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
+                                </button>
+                            </div>
+                        </FormControl>
+                        <FormMessage className="text-[9px] font-bold uppercase" />
+                    </FormItem>
+                )}
+            />
+        </div>
 
-        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-16 rounded-xl shadow-xl shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
-             <span>{loading ? 'SYNCHRONIZING...' : 'INITIALIZE AGENCY NODE'}</span>
-             <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
+        <div className="p-6 rounded-[2rem] bg-primary/5 border border-primary/10 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                    <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20">
+                        <ShieldCheck size={18} />
+                    </div>
+                    <span className="text-xs font-black uppercase tracking-widest text-foreground">Protocol Verification</span>
+                </div>
+                <Badge variant="outline" className="border-primary/20 text-primary text-[8px] font-black h-5 px-2 uppercase">Required</Badge>
+            </div>
+            <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
+                All transport agency nodes must be authorized by the EataLyft national grid. By initializing this node, you agree to the platform's audit protocol and fee structure.
+            </p>
+        </div>
+
+        <Button 
+            onClick={form.handleSubmit(onSubmit)} 
+            className="w-full bg-primary hover:bg-red-600 text-white font-black text-base h-16 lg:h-20 rounded-3xl shadow-2xl shadow-primary/40 active:scale-[0.98] transition-all flex items-center justify-between px-10 group relative overflow-hidden" 
+            disabled={loading}
+        >
+             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+             <div className="flex items-center gap-4 relative z-10">
+                <Activity className={cn("size-6", loading && "animate-pulse")} />
+                <span className="tracking-[0.2em]">{loading ? 'SYNCHRONIZING...' : 'INITIALIZE AGENCY NODE'}</span>
+             </div>
+             <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10 relative z-10">
+                <ArrowRight size={24}/>
+             </div>
         </Button>
     </div>
   );
@@ -345,8 +362,8 @@ export default function AgencySignupPage() {
       googleLoading={false}
       handleGoogleSignIn={() => {}}
       title="Agency Node Entry"
-      subtitle="Register your transport agency with the E-Travey national cluster."
-      heroTitle="E-TRAVEY"
+      subtitle="Register your transport network with the E-Travey national cluster."
+      heroTitle="E-TRAVEY HUB"
       heroSubtitle="Integrated Fleet Intelligence"
       loginUrl="/signup/agency/login"
       signupUrl="/signup/agency"

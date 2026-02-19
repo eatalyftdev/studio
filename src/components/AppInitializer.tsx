@@ -29,6 +29,7 @@ function PwaRedirect() {
                 return;
             }
             
+            // Priority Role Check: Direct Collection Mapping
             const roles = ['agents', 'drivers', 'vendors', 'agencies'];
             for (const role of roles) {
                 const docSnap = await getDoc(doc(firestore, role, user.uid));
@@ -40,7 +41,7 @@ function PwaRedirect() {
                 }
             }
 
-            // Check users collection for role backup
+            // Secondary Role Check: User Identity Meta-Role
             const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
             if (userDocSnap.exists()) {
                 const role = userDocSnap.data().role;
