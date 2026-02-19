@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, query, where, doc, serverTimestamp, Timestamp, getDoc } from 'firebase/firestore';
 import { addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -22,7 +22,8 @@ import {
     LayoutGrid,
     ChevronRight,
     ArrowRight,
-    Activity
+    Activity,
+    Globe
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -58,6 +59,12 @@ type VehicleAsset = {
     firstName: string;
 };
 
+type AgencyProfile = {
+    id: string;
+    name: string;
+    operatingCities: string[];
+};
+
 export default function ScheduleTripPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
@@ -65,11 +72,34 @@ export default function ScheduleTripPage() {
     const { toast } = useToast();
     const [isSaving, setIsSaving] = useState(false);
     const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+    const [resolvedAgencyId, setResolvedAgencyId] = useState<string | null>(null);
+
+    // Resolve the Agency ID (Owner UID) even if the user is a sub-agent
+    useEffect(() => {
+        if (!user || !firestore) return;
+        const resolveId = async () => {
+            const userSnap = await getDoc(doc(firestore, 'users', user.uid));
+            if (userSnap.exists()) {
+                const userData = userSnap.data();
+                setResolvedAgencyId(userData.role === 'sub_agent' ? userData.managedAgencyId : user.uid);
+            } else {
+                setResolvedAgencyId(user.uid);
+            }
+        };
+        resolveId();
+    }, [user, firestore]);
+
+    const agencyRef = useMemoFirebase(() => {
+        if (!resolvedAgencyId || !firestore) return null;
+        return doc(firestore, 'agencies', resolvedAgencyId);
+    }, [resolvedAgencyId, firestore]);
+
+    const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
 
     const vehiclesQuery = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
-        return query(collection(firestore, 'drivers'), where('managedAgencyId', '==', user.uid));
-    }, [user, firestore]);
+        if (!resolvedAgencyId || !firestore) return null;
+        return query(collection(firestore, 'drivers'), where('managedAgencyId', '==', resolvedAgencyId));
+    }, [resolvedAgencyId, firestore]);
 
     const { data: rawVehicles, isLoading: isVehiclesLoading } = useCollection<VehicleAsset>(vehiclesQuery);
     
@@ -90,8 +120,8 @@ export default function ScheduleTripPage() {
     const form = useForm<TripFormValues>({
         resolver: zodResolver(tripSchema),
         defaultValues: {
-            origin: 'Douala (Littoral)',
-            destination: 'Yaoundé (Centre)',
+            origin: '',
+            destination: '',
             departureDate: new Date().toISOString().split('T')[0],
             departureTime: '08:30',
             price: 8500,
@@ -100,6 +130,15 @@ export default function ScheduleTripPage() {
             busClass: 'classic'
         }
     });
+
+    // Dynamically set defaults once agency jurisdictions are loaded
+    useEffect(() => {
+        if (agency?.operatingCities?.length > 0) {
+            const cities = agency.operatingCities;
+            form.setValue('origin', cities[0]);
+            form.setValue('destination', cities[1] || cities[0]);
+        }
+    }, [agency, form]);
 
     const handleVehicleSelect = (v: any) => {
         setSelectedVehicleId(v.id);
@@ -111,7 +150,7 @@ export default function ScheduleTripPage() {
     };
 
     const onSubmit = async (data: TripFormValues) => {
-        if (!user || !firestore || !selectedVehicleId) {
+        if (!resolvedAgencyId || !firestore || !selectedVehicleId) {
             toast({ variant: 'destructive', title: 'Asset Required', description: 'Please select a vehicle to initialize the mission.' });
             return;
         }
@@ -126,7 +165,7 @@ export default function ScheduleTripPage() {
             const departureAt = new Date(year, month - 1, day, hours, minutes);
 
             const tripData = {
-                agencyId: user.uid,
+                agencyId: resolvedAgencyId,
                 origin: data.origin,
                 destination: data.destination,
                 departureAt: Timestamp.fromDate(departureAt),
@@ -158,12 +197,14 @@ export default function ScheduleTripPage() {
         }
     };
 
-    if (isUserLoading || isVehiclesLoading) return <LoadingSpinner />;
+    if (isUserLoading || isVehiclesLoading || isAgencyLoading) return <LoadingSpinner />;
+
+    const operatingCities = agency?.operatingCities || [];
 
     return (
         <div className="min-h-screen bg-background font-display text-foreground flex flex-col animate-in fade-in duration-700">
             <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4">
-                <div className="flex items-center justify-between max-w-4xl mx-auto">
+                <div className="max-w-4xl mx-auto flex items-center justify-between">
                     <div className="flex items-center gap-4">
                         <Button variant="ghost" size="icon" className="rounded-full size-11 bg-secondary/50" onClick={() => router.back()}>
                             <ArrowLeftIcon size={20} />
@@ -199,15 +240,20 @@ export default function ScheduleTripPage() {
                                         <div className="flex-1">
                                             <Label className="text-[9px] font-black text-primary uppercase tracking-[0.3em] mb-2 block ml-1">Departure Terminal</Label>
                                             <div className="relative group/select">
-                                                <select 
-                                                    className="w-full bg-secondary/30 border border-transparent focus:border-primary/30 rounded-2xl h-14 px-5 font-black text-sm uppercase tracking-widest outline-none appearance-none cursor-pointer shadow-inner transition-all hover:bg-secondary/50"
-                                                    {...form.register('origin')}
-                                                >
-                                                    <option>Douala (Littoral)</option>
-                                                    <option>Yaoundé (Centre)</option>
-                                                    <option>Bafoussam (West)</option>
-                                                    <option>Kribi (South)</option>
-                                                </select>
+                                                {operatingCities.length > 0 ? (
+                                                    <select 
+                                                        className="w-full bg-secondary/30 border border-transparent focus:border-primary/30 rounded-2xl h-14 px-5 font-black text-sm uppercase tracking-widest outline-none appearance-none cursor-pointer shadow-inner transition-all hover:bg-secondary/50"
+                                                        {...form.register('origin')}
+                                                    >
+                                                        {operatingCities.map(city => (
+                                                            <option key={`origin-${city}`} value={city}>{city}</option>
+                                                        ))}
+                                                    </select>
+                                                ) : (
+                                                    <div className="h-14 flex items-center px-5 rounded-2xl bg-secondary/30 border border-dashed border-border/50 text-[10px] font-bold uppercase text-muted-foreground">
+                                                        No jurisdictions configured
+                                                    </div>
+                                                )}
                                                 <ChevronRight className="absolute right-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground rotate-90 pointer-events-none" />
                                             </div>
                                         </div>
@@ -221,15 +267,20 @@ export default function ScheduleTripPage() {
                                         <div className="flex-1">
                                             <Label className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.3em] mb-2 block ml-1">Target Corridor</Label>
                                             <div className="relative group/select">
-                                                <select 
-                                                    className="w-full bg-secondary/30 border border-transparent focus:border-primary/30 rounded-2xl h-14 px-5 font-black text-sm uppercase tracking-widest outline-none appearance-none cursor-pointer shadow-inner transition-all hover:bg-secondary/50"
-                                                    {...form.register('destination')}
-                                                >
-                                                    <option>Yaoundé (Centre)</option>
-                                                    <option>Douala (Littoral)</option>
-                                                    <option>Bafoussam (West)</option>
-                                                    <option>Kribi (South)</option>
-                                                </select>
+                                                {operatingCities.length > 0 ? (
+                                                    <select 
+                                                        className="w-full bg-secondary/30 border border-transparent focus:border-primary/30 rounded-2xl h-14 px-5 font-black text-sm uppercase tracking-widest outline-none appearance-none cursor-pointer shadow-inner transition-all hover:bg-secondary/50"
+                                                        {...form.register('destination')}
+                                                    >
+                                                        {operatingCities.map(city => (
+                                                            <option key={`dest-${city}`} value={city}>{city}</option>
+                                                        ))}
+                                                    </select>
+                                                ) : (
+                                                    <div className="h-14 flex items-center px-5 rounded-2xl bg-secondary/30 border border-dashed border-border/50 text-[10px] font-bold uppercase text-muted-foreground">
+                                                        No jurisdictions configured
+                                                    </div>
+                                                )}
                                                 <ChevronRight className="absolute right-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground rotate-90 pointer-events-none" />
                                             </div>
                                         </div>
@@ -260,6 +311,13 @@ export default function ScheduleTripPage() {
                                             </div>
                                         </div>
                                     </div>
+                                    
+                                    {operatingCities.length === 0 && (
+                                        <div className="pt-4 flex items-center gap-3 text-amber-500 animate-in fade-in duration-500">
+                                            <Globe size={14} className="animate-pulse" />
+                                            <p className="text-[9px] font-black uppercase tracking-widest">Configure operating cities in your profile first.</p>
+                                        </div>
+                                    )}
                                 </div>
                             </section>
 
@@ -384,7 +442,7 @@ export default function ScheduleTripPage() {
                     <Button 
                         form="trip-form"
                         type="submit"
-                        disabled={isSaving || !selectedVehicleId}
+                        disabled={isSaving || !selectedVehicleId || operatingCities.length === 0}
                         className="w-full sm:w-auto h-16 px-12 bg-primary hover:bg-red-600 text-white font-black rounded-2xl shadow-2xl shadow-primary/40 flex items-center justify-center gap-4 transition-all active:scale-[0.98] group relative overflow-hidden"
                     >
                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
