@@ -79,7 +79,14 @@ service cloud.firestore {
     match /handymen/{id} { allow read: if true; }
     match /nannies/{id} { allow read: if true; }
     match /blog_posts/{id} { allow read: if true; }
-    match /hotels/{id} { allow read: if true; }
+    
+    // CONSOLIDATED HOSPITALITY RULES
+    match /hotels/{hotelId} { 
+      allow read: if true; 
+      allow create: if isOwner(hotelId) || isAdmin();
+      allow update: if isOwner(hotelId) || isAdmin();
+      allow delete: if isAdmin();
+    }
 
     match /promo_codes/{promoId} {
       allow read: if true;
@@ -113,7 +120,7 @@ service cloud.firestore {
       allow list: if isAdmin() || isAccountant();
       
       match /{allSubcollections=**} {
-        allow read: if isOwner(userId) || isAdmin() || (isAccountant() && path[5] == 'transactions');
+        allow read: if isOwner(userId) || isAdmin() || (isAccountant() && path[path.size()-1] == 'transactions');
         allow write: if isAdmin();
       }
     }
@@ -132,6 +139,12 @@ service cloud.firestore {
       allow create: if isSignedIn();
       allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin() || isAccountant());
       allow update, delete: if isAdmin();
+    }
+
+    match /payment_requests/{id} {
+      allow create: if isSignedIn();
+      allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin() || isAccountant());
+      allow update: if isAdmin();
     }
 
     match /support_tickets/{ticketId} {
@@ -235,12 +248,6 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isOwner(agencyId) || isAdmin();
       allow update: if isAgencyStaff(agencyId) || isAdmin();
-    }
-
-    match /hotels/{hotelId} {
-      allow read: if true;
-      allow create: if isOwner(hotelId) || isAdmin();
-      allow update: if isOwner(hotelId) || isAdmin();
     }
 
     match /trips/{tripId} {
@@ -359,8 +366,8 @@ service cloud.firestore {
        🛡️ 6. ADMIN & ACCOUNTANT AUDIT OVERRIDE
     ===================================================== */
     match /{path=**} {
-      allow read: if isAdmin() || isAccountant();
-      allow write: if isAdmin();
+      allow read: if isAccountant();
+      allow read, write: if isAdmin();
     }
   }
 }
