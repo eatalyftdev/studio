@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ import {
   BedDouble,
   ArrowUpDown,
   PlaneLanding,
-  Calendar,
+  Calendar as CalendarIcon,
   Users,
   Check,
   Search,
@@ -38,7 +38,9 @@ import {
   Building,
   List,
   Maximize,
-  LocateFixed
+  LocateFixed,
+  Minus,
+  Plus
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
@@ -50,6 +52,10 @@ import { GoogleMap, useLoadScript, MarkerF, InfoWindowF, Autocomplete } from '@r
 import { Badge } from '@/components/ui/badge';
 import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { haversineDistance } from '@/lib/utils';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { DateRange } from "react-day-picker";
+import { format, addDays } from "date-fns";
 
 const TRAVEL_LIBRARIES: ('places')[] = ['places'];
 
@@ -114,6 +120,13 @@ function TravelPageContent() {
   const { location: userLocation } = useGeolocation();
   const [address, setAddress] = useState('Locating...');
   const mapRef = useRef<google.maps.Map | null>(null);
+
+  // Real-time states for Stay Duration and Occupancy
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: new Date(),
+    to: addDays(new Date(), 4),
+  });
+  const [occupancy, setOccupancy] = useState({ adults: 2, children: 0, rooms: 1 });
 
   const dealsQuery = useMemoFirebase(() => {
       if (!firestore) return null;
@@ -248,7 +261,7 @@ function TravelPageContent() {
           <div className="relative group flex flex-col gap-2">
             <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">Launch Schedule</Label>
             <div className="relative">
-                <Calendar className="absolute left-5 top-1/2 -translate-y-1/2 h-5 w-5 text-primary" />
+                <CalendarIcon className="absolute left-5 top-1/2 -translate-y-1/2 h-5 w-5 text-primary" />
                 <Input
                 className="pl-14 h-16 text-xs font-black uppercase rounded-2xl bg-secondary/50 border-none shadow-inner"
                 readOnly
@@ -444,17 +457,84 @@ function TravelPageContent() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                  <div className="relative flex flex-col gap-2">
                     <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">Stay Duration</Label>
-                    <div className="relative">
-                        <Calendar className="absolute left-5 top-1/2 -translate-y-1/2 h-5 w-5 text-primary"/>
-                        <Input className="pl-14 h-16 text-xs font-black uppercase rounded-2xl bg-secondary/50 border-none" readOnly value="Oct 24 - Oct 28"/>
-                    </div>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <div className="relative group cursor-pointer">
+                                <CalendarIcon className="absolute left-5 top-1/2 -translate-y-1/2 h-5 w-5 text-primary"/>
+                                <div className="pl-14 h-16 flex items-center text-xs font-black uppercase rounded-2xl bg-secondary/50 border-none shadow-inner">
+                                    {dateRange?.from ? (
+                                        dateRange.to ? (
+                                            <>
+                                                {format(dateRange.from, "MMM dd")} - {format(dateRange.to, "MMM dd")}
+                                            </>
+                                        ) : (
+                                            format(dateRange.from, "MMM dd")
+                                        )
+                                    ) : (
+                                        <span>Select Protocol Dates</span>
+                                    )}
+                                </div>
+                            </div>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0 rounded-3xl border-none shadow-2xl" align="start">
+                            <Calendar
+                                initialFocus
+                                mode="range"
+                                defaultMonth={dateRange?.from}
+                                selected={dateRange}
+                                onSelect={setDateRange}
+                                numberOfMonths={2}
+                                className="rounded-3xl"
+                            />
+                        </PopoverContent>
+                    </Popover>
                 </div>
                 <div className="relative flex flex-col gap-2">
                     <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">Occupancy Nodes</Label>
-                    <div className="relative">
-                        <Users className="absolute left-5 top-1/2 -translate-y-1/2 h-5 w-5 text-primary"/>
-                        <Input className="pl-14 h-16 text-xs font-black uppercase rounded-2xl bg-secondary/50 border-none" readOnly value="2 Guests, 1 Room"/>
-                    </div>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <div className="relative group cursor-pointer">
+                                <Users className="absolute left-5 top-1/2 -translate-y-1/2 h-5 w-5 text-primary"/>
+                                <div className="pl-14 h-16 flex items-center text-xs font-black uppercase rounded-2xl bg-secondary/50 border-none shadow-inner">
+                                    {occupancy.adults + occupancy.children} Guests, {occupancy.rooms} Room{occupancy.rooms > 1 ? 's' : ''}
+                                </div>
+                            </div>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-80 p-6 rounded-[2.5rem] border-border/50 shadow-2xl" align="start">
+                            <div className="space-y-6">
+                                <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Occupancy Manifest</h4>
+                                <div className="space-y-4">
+                                    {[
+                                        { label: 'Adults', key: 'adults', sub: 'Ages 13+' },
+                                        { label: 'Children', key: 'children', sub: 'Ages 2-12' },
+                                        { label: 'Rooms', key: 'rooms', sub: 'Manifest nodes' }
+                                    ].map((item) => (
+                                        <div key={item.key} className="flex items-center justify-between">
+                                            <div>
+                                                <p className="text-sm font-black uppercase tracking-tighter">{item.label}</p>
+                                                <p className="text-[8px] font-bold text-muted-foreground uppercase">{item.sub}</p>
+                                            </div>
+                                            <div className="flex items-center gap-3 bg-secondary/50 rounded-xl p-1 border border-border/50">
+                                                <button 
+                                                    onClick={() => setOccupancy(prev => ({ ...prev, [item.key]: Math.max(item.key === 'adults' || item.key === 'rooms' ? 1 : 0, prev[item.key as keyof typeof occupancy] - 1) }))}
+                                                    className="size-8 rounded-lg bg-background flex items-center justify-center hover:bg-primary hover:text-white transition-all shadow-sm"
+                                                >
+                                                    <Minus size={14} />
+                                                </button>
+                                                <span className="w-6 text-center font-black text-xs">{occupancy[item.key as keyof typeof occupancy]}</span>
+                                                <button 
+                                                    onClick={() => setOccupancy(prev => ({ ...prev, [item.key]: prev[item.key as keyof typeof occupancy] + 1 }))}
+                                                    className="size-8 rounded-lg bg-primary text-white flex items-center justify-center hover:bg-red-600 transition-all shadow-lg"
+                                                >
+                                                    <Plus size={14} />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </PopoverContent>
+                    </Popover>
                 </div>
                 <div className="sm:col-span-2 lg:col-span-1 flex flex-col justify-end">
                     <Button 
@@ -507,7 +587,7 @@ function TravelPageContent() {
                                     position={{ lat: hotel.location?.latitude || 0, lng: hotel.location?.longitude || 0 }}
                                     onClick={() => setSelectedMapHotel(hotel)}
                                     icon={{
-                                        url: '/hotel-pin.svg', // Assuming you have a specific icon or use standard
+                                        url: '/hotel-pin.svg', 
                                         scaledSize: new window.google.maps.Size(40, 40),
                                     }}
                                 />
