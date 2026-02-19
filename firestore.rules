@@ -126,6 +126,15 @@ service cloud.firestore {
       allow update: if isAdmin() || (isSignedIn() && resource.data.hotelId == uid());
     }
 
+    match /rooms/{roomId} {
+      allow read: if true;
+      allow write: if isSignedIn() && (
+        (request.method == 'create' && request.resource.data.hotelId == uid()) ||
+        (resource.data.hotelId == uid()) ||
+        isAdmin()
+      );
+    }
+
     match /system_assets/{assetId} {
       allow read: if isSignedIn() && (resource.data.ownerId == uid() || isAdmin() || isAccountant());
       allow write: if isAdmin();
