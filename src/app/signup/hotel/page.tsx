@@ -2,7 +2,8 @@
 
 /**
  * @fileOverview Elite Hospitality Onboarding Terminal.
- * Synchronized with the Horizon Global Grid.
+ * Synchronized with the Horizon Global Grid and S3 Media Protocol.
+ * Now includes atomic wallet initialization.
  */
 
 import { useState, useCallback } from 'react';
@@ -18,7 +19,29 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AuthForm } from '@/components/auth-form';
-import { Building, Phone, Mail, Lock, ArrowRight, User, ShieldCheck, MapPin, Globe, CheckCircle2, BedDouble, Wifi, Utensils, CigaretteOff, Waves, Dumbbell, Car, LocateFixed, Sparkles } from 'lucide-react';
+import { 
+    Building, 
+    Phone, 
+    Mail, 
+    Lock, 
+    ArrowRight, 
+    User, 
+    ShieldCheck, 
+    MapPin, 
+    Globe, 
+    CheckCircle2, 
+    BedDouble, 
+    Wifi, 
+    Utensils, 
+    CigaretteOff, 
+    Waves, 
+    Dumbbell, 
+    Car, 
+    LocateFixed, 
+    Sparkles,
+    Loader2,
+    Activity
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -31,8 +54,12 @@ const libraries: ("places")[] = ["places"];
 const mapContainerStyle = { width: '100%', height: '250px', borderRadius: '1.5rem' };
 const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 const mapOptions = {
-    disableDefaultUI: true, zoomControl: true,
-    styles: [{ elementType: "geometry", stylers: [{ color: "#242f3e" }] }, { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] }],
+    disableDefaultUI: true, 
+    zoomControl: true,
+    styles: [
+        { elementType: "geometry", stylers: [{ color: "#242f3e" }] }, 
+        { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] }
+    ],
 };
 
 const AMENITIES = [
@@ -75,9 +102,15 @@ export default function HotelSignupPage() {
   const form = useForm<HotelFormValue>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      hotelName: '', managerName: '', email: '', phoneNumber: '',
-      address: '', latitude: defaultCenter.lat, longitude: defaultCenter.lng,
-      amenities: [], password: '',
+      hotelName: '', 
+      managerName: '', 
+      email: '', 
+      phoneNumber: '',
+      address: '', 
+      latitude: defaultCenter.lat, 
+      longitude: defaultCenter.lng,
+      amenities: [], 
+      password: '',
     },
   });
 
@@ -101,6 +134,7 @@ export default function HotelSignupPage() {
     }
 
     try {
+      // 1. Create the Auth Node
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
       
@@ -109,30 +143,59 @@ export default function HotelSignupPage() {
       
       await updateProfile(user, { displayName: data.managerName });
 
+      // 2. ATOMIC CLUSTER SYNCHRONIZATION
       const batch = writeBatch(firestore);
       
+      // Node A: Primary Identity Node
       batch.set(doc(firestore, 'users', user.uid), {
-          uid: user.uid, id: user.uid, role: "hotel_manager", active: true,
-          firstName, lastName, email: data.email, phoneNumber: data.phoneNumber,
-          createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+          uid: user.uid, 
+          id: user.uid, 
+          role: "hotel_manager", 
+          active: true,
+          firstName, 
+          lastName, 
+          email: data.email, 
+          phoneNumber: data.phoneNumber,
+          createdAt: serverTimestamp(), 
+          updatedAt: serverTimestamp()
       });
       
+      // Node B: Financial Settlement Ledger (Wallet)
       batch.set(doc(firestore, 'wallets', user.uid), {
-          uid: user.uid, id: user.uid, role: "hotel", balance: 0, points: 0, currency: "₣",
-          status: "active", createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+          uid: user.uid, 
+          id: user.uid, 
+          role: "hotel", 
+          balance: 0, 
+          points: 0, 
+          currency: "₣",
+          status: "active", 
+          createdAt: serverTimestamp(), 
+          updatedAt: serverTimestamp(),
       });
 
+      // Node C: Hospitality Hub Profile
       batch.set(doc(firestore, 'hotels', user.uid), {
-        id: user.uid, name: data.hotelName, managerId: user.uid,
-        email: data.email, phoneNumber: data.phoneNumber, address: data.address,
+        id: user.uid, 
+        name: data.hotelName, 
+        managerId: user.uid,
+        email: data.email, 
+        phoneNumber: data.phoneNumber, 
+        address: data.address,
         location: { latitude: data.latitude, longitude: data.longitude },
-        amenities: data.amenities, status: 'pending', isVerified: false,
-        createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+        amenities: data.amenities, 
+        status: 'pending', 
+        isVerified: false,
+        createdAt: serverTimestamp(), 
+        updatedAt: serverTimestamp()
       });
 
       await batch.commit();
       
-      toast({ title: 'Hospitality Cluster Deployed 🏨', description: "Verification protocol initiated. Accessing dashboard." });
+      toast({ 
+          title: 'Hospitality Node Initialized 🏨', 
+          description: "Welcome to the elite hospitality registry. Verification is pending." 
+      });
+      
       router.push('/hotel/dashboard');
 
     } catch (error: any) {
@@ -150,14 +213,24 @@ export default function HotelSignupPage() {
             <FormField control={form.control} name="hotelName" render={({ field }) => (
                 <FormItem>
                     <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Establishment Name</FormLabel>
-                    <FormControl><div className="relative group"><Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="Eatalyft Palace" {...field} /><Building className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" /></div></FormControl>
+                    <FormControl>
+                        <div className="relative group">
+                            <Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="Eatalyft Palace" {...field} />
+                            <Building className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                        </div>
+                    </FormControl>
                     <FormMessage className="text-[9px] font-bold uppercase" />
                 </FormItem>
             )} />
             <FormField control={form.control} name="managerName" render={({ field }) => (
                 <FormItem>
                     <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Hub Administrator</FormLabel>
-                    <FormControl><div className="relative group"><Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="Legal Full Name" {...field} /><User className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" /></div></FormControl>
+                    <FormControl>
+                        <div className="relative group">
+                            <Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="Legal Full Name" {...field} />
+                            <User className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                        </div>
+                    </FormControl>
                     <FormMessage className="text-[9px] font-bold uppercase" />
                 </FormItem>
             )} />
@@ -170,7 +243,9 @@ export default function HotelSignupPage() {
                     <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Search Terminal</Label>
                     <div className="relative group">
                         <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                        <Autocomplete onLoad={setAutocomplete} onPlaceChanged={onPlaceChanged} fields={['formatted_address', 'geometry']}><Input className="h-14 pl-12 rounded-2xl bg-background border-border/50 font-bold text-sm" placeholder="Search physical address..." {...form.register('address')} /></Autocomplete>
+                        <Autocomplete onLoad={setAutocomplete} onPlaceChanged={onPlaceChanged} fields={['formatted_address', 'geometry']}>
+                            <Input className="h-14 pl-12 rounded-2xl bg-background border-border/50 font-bold text-sm" placeholder="Search physical address..." {...form.register('address')} />
+                        </Autocomplete>
                     </div>
                 </div>
                 <div className="relative overflow-hidden rounded-[1.5rem] border border-border/50 shadow-lg">
@@ -200,16 +275,47 @@ export default function HotelSignupPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <FormField control={form.control} name="email" render={({ field }) => (
-                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Corporate Email</FormLabel><FormControl><Input className="h-14 lg:h-16 rounded-2xl bg-secondary/50 border-none font-bold" type="email" {...field} /></FormControl></FormItem>
+                <FormItem>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Corporate Email</FormLabel>
+                    <FormControl><Input className="h-14 lg:h-16 rounded-2xl bg-secondary/50 border-none font-bold" type="email" {...field} /></FormControl>
+                </FormItem>
             )} />
             <FormField control={form.control} name="password" render={({ field }) => (
-                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Access Key</FormLabel><FormControl><Input type="password" className="h-14 lg:h-16 rounded-2xl bg-secondary/50 border-none font-bold" {...field} /></FormControl></FormItem>
+                <FormItem>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Access Key</FormLabel>
+                    <FormControl>
+                        <div className="relative group">
+                            <Input type={showPassword ? 'text' : 'password'} className="h-14 lg:h-16 rounded-2xl bg-secondary/50 border-none font-bold pr-12" {...field} />
+                            <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
+                                <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
+                            </button>
+                        </div>
+                    </FormControl>
+                </FormItem>
             )} />
+        </div>
+
+        <div className="p-6 rounded-[2rem] bg-primary/5 border border-primary/10 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                    <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20">
+                        <ShieldCheck size={18} />
+                    </div>
+                    <span className="text-xs font-black uppercase tracking-widest text-foreground">Protocol Verification</span>
+                </div>
+                <Badge variant="outline" className="border-primary/20 text-primary text-[8px] font-black h-5 px-2 uppercase">Required</Badge>
+            </div>
+            <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
+                Hospitality nodes are end-to-end synchronized with the EataPay financial grid. Verification required for booking manifest authorization.
+            </p>
         </div>
 
         <Button onClick={form.handleSubmit(onSubmit)} className="w-full bg-primary hover:bg-red-600 text-white font-black text-base h-16 lg:h-20 rounded-3xl shadow-2xl active:scale-[0.98] transition-all flex items-center justify-between px-10 group relative overflow-hidden" disabled={loading}>
              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-             <div className="flex items-center gap-4 relative z-10">{loading ? <Loader2 className="animate-spin" /> : <BedDouble />}<span>{loading ? 'SYNCHRONIZING...' : 'INITIALIZE HOTEL NODE'}</span></div>
+             <div className="flex items-center gap-4 relative z-10">
+                {loading ? <Loader2 className="animate-spin size-6" /> : <Activity className="size-6" />}
+                <span>{loading ? 'SYNCHRONIZING...' : 'INITIALIZE HOTEL NODE'}</span>
+             </div>
              <ArrowRight size={24} className="relative z-10 group-hover:translate-x-1 transition-transform" />
         </Button>
     </div>

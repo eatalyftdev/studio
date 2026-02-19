@@ -73,7 +73,11 @@ service cloud.firestore {
     match /handymen/{id} { allow read: if true; }
     match /nannies/{id} { allow read: if true; }
     match /blog_posts/{id} { allow read: if true; }
-    match /hotels/{id} { allow read: if true; }
+    match /hotels/{id} { 
+      allow read: if true; 
+      allow create: if isSignedIn(); 
+      allow update: if isOwner(id) || isAdmin(); 
+    }
 
     match /promo_codes/{promoId} {
       allow read: if true;
@@ -107,7 +111,7 @@ service cloud.firestore {
       allow list: if isAdmin() || isAccountant();
       
       match /{allSubcollections=**} {
-        allow read: if isOwner(userId) || isAdmin() || (isAccountant() && path[path.size()-1] == 'transactions');
+        allow read: if isOwner(userId) || isAdmin() || isAccountant();
         allow write: if isAdmin();
       }
     }
@@ -272,13 +276,6 @@ service cloud.firestore {
        }
     }
 
-    match /hotels/{hotelId} { 
-      allow read: if true; 
-      allow create: if isOwner(hotelId) || isAdmin();
-      allow update: if isOwner(hotelId) || isAdmin();
-      allow delete: if isAdmin();
-    }
-
     match /menu/{itemId} {
       allow read: if true;
       allow write: if isSignedIn() && (
@@ -307,37 +304,7 @@ service cloud.firestore {
     }
 
     /* =====================================================
-       🛡️ 4. COLLECTION GROUP RULES (Unified Audit)
-    ===================================================== */
-    
-    match /{path=**}/food_orders/{orderId} {
-      allow read: if isSignedIn() && (
-        isAdmin() || 
-        isAccountant() ||
-        resource.data.userId == uid() || 
-        resource.data.vendorId == uid() || 
-        resource.data.get('agentId', '') == uid()
-      );
-    }
-    match /{path=**}/rides/{rideId} {
-      allow read: if isSignedIn() && (
-        isAdmin() || 
-        isAccountant() ||
-        resource.data.userId == uid() || 
-        resource.data.get('driverId', '') == uid()
-      );
-    }
-    match /{path=**}/parcels/{parcelId} {
-      allow read: if isSignedIn() && (
-        isAdmin() || 
-        isAccountant() ||
-        resource.data.userId == uid() || 
-        resource.data.get('agentId', '') == uid()
-      );
-    }
-
-    /* =====================================================
-       💸 5. FINANCIAL CORE (Restricted)
+       💸 4. FINANCIAL CORE (Restricted)
     ==================================================== */
 
     match /wallets/{walletId} {
@@ -357,7 +324,7 @@ service cloud.firestore {
     }
 
     /* =====================================================
-       🛡️ 6. ADMIN & ACCOUNTANT AUDIT OVERRIDE
+       🛡️ 5. AUDIT & OVERRIDE
     ===================================================== */
     match /{path=**} {
       allow read: if isAccountant();
