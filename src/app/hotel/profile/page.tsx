@@ -7,6 +7,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, updateDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { signOut, updateProfile } from 'firebase/auth';
@@ -60,7 +61,7 @@ const libraries: ("places")[] = ["places"];
 const mapContainerStyle = { width: '100%', height: '300px', borderRadius: '2rem' };
 const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 const mapOptions = {
-    disableDefaultUI: true,
+    disableDefaultUI: true, 
     zoomControl: true,
     styles: [
         { elementType: "geometry", stylers: [{ color: "#242f3e" }] }, 
@@ -77,11 +78,21 @@ const AMENITIES = [
     { id: 'nonsmoking', label: 'Non-Smoking', icon: CigaretteOff },
 ];
 
+const HOTEL_CATEGORIES = [
+    { id: 'hotel', label: 'Hotel' },
+    { id: 'motel', label: 'Motel' },
+    { id: 'resort', label: 'Resort' },
+    { id: 'villa', label: 'Villa' },
+    { id: 'apartment', label: 'Service Apartment' },
+    { id: 'guesthouse', label: 'Guest House' },
+    { id: 'lodge', label: 'Lodge' },
+];
+
 const profileSchema = z.object({
     name: z.string().min(2, "Hotel name required"),
     slogan: z.string().optional(),
     description: z.string().min(10, "Minimum description required"),
-    phoneNumber: z.string().min(9, "Valid phone required"),
+    phoneNumber: z.string().min(1, "Valid phone required"),
     address: z.string().min(5, "Address required"),
     amenities: z.array(z.string()),
     latitude: z.number(),
@@ -247,14 +258,18 @@ export default function HotelProfilePage() {
                                             <FormField control={form.control} name="name" render={({ field }) => (
                                                 <FormItem>
                                                     <FormLabel className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Establishment Name</FormLabel>
-                                                    <FormControl><Input className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" {...field} /></FormControl>
+                                                    <FormControl>
+                                                        <Input className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" {...field} />
+                                                    </FormControl>
                                                     <FormMessage />
                                                 </FormItem>
                                             )} />
                                             <FormField control={form.control} name="slogan" render={({ field }) => (
                                                 <FormItem>
                                                     <FormLabel className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Brand Slogan</FormLabel>
-                                                    <FormControl><Input className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" placeholder="Optional identifier..." {...field} /></FormControl>
+                                                    <FormControl>
+                                                        <Input className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" placeholder="Optional identifier..." {...field} />
+                                                    </FormControl>
                                                     <FormMessage />
                                                 </FormItem>
                                             )} />
