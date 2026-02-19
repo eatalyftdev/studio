@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "User": {
@@ -15,6 +16,35 @@
         "fcmToken": { "type": "string" }
       },
       "required": ["id", "firstName", "lastName", "email"]
+    },
+    "Ride": {
+      "title": "Ride",
+      "description": "A mobility mission manifest.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "driverId": { "type": "string" },
+        "status": { "type": "string" },
+        "fare": { "type": "number" },
+        "pickupAddress": { "type": "string" },
+        "dropoffAddress": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Parcel": {
+      "title": "Parcel",
+      "description": "A logistics delivery manifest.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "trackingId": { "type": "string" },
+        "userId": { "type": "string" },
+        "agentId": { "type": "string" },
+        "status": { "type": "string" },
+        "price": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
     },
     "Influencer": {
       "title": "Influencer",
@@ -97,20 +127,6 @@
         "cuisine": { "type": "array", "items": { "type": "string" } },
         "rating": { "type": "number" }
       }
-    },
-    "PayoutRequest": {
-      "title": "Payout Request",
-      "description": "A financial withdrawal request from a partner node.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "userName": { "type": "string" },
-        "amount": { "type": "number" },
-        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected"] },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["userId", "amount", "status"]
     }
   },
   "auth": {
@@ -120,6 +136,14 @@
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/User" },
       "description": "Stores individual user profiles."
+    },
+    "/rides/{rideId}": {
+      "schema": { "$ref": "#/entities/Ride" },
+      "description": "Stores all mobility mission manifests."
+    },
+    "/parcels/{parcelId}": {
+      "schema": { "$ref": "#/entities/Parcel" },
+      "description": "Stores all logistics delivery manifests."
     },
     "/influencers/{influencerId}": {
       "schema": { "$ref": "#/entities/Influencer" },
