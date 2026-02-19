@@ -349,10 +349,11 @@ service cloud.firestore {
     }
 
     /* =====================================================
-       🛡️ 6. ADMIN OVERRIDE (GOD MODE FALLBACK)
+       🛡️ 6. ADMIN & ACCOUNTANT AUDIT OVERRIDE
     ===================================================== */
     match /{path=**} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin() || isAccountant();
+      allow write: if isAdmin();
     }
   }
 }
