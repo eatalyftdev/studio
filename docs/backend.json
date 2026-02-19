@@ -33,6 +33,24 @@
       },
       "required": ["name", "category", "address", "managerId"]
     },
+    "Room": {
+      "title": "Room",
+      "description": "A specific room unit within a hotel hub.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "hotelId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "price1": { "type": "number", "description": "Price for 1 person." },
+        "price2": { "type": "number", "description": "Price for 2 people." },
+        "beds": { "type": "number" },
+        "amenities": { "type": "array", "items": { "type": "string" } },
+        "accessType": { "type": "string", "enum": ["card", "key", "digital", "code"] },
+        "imageUrls": { "type": "array", "items": { "type": "string", "format": "uri" } }
+      },
+      "required": ["hotelId", "name", "price1", "price2"]
+    },
     "HotelBooking": {
       "title": "Hotel Booking",
       "description": "A hospitality reservation manifest.",
@@ -61,6 +79,10 @@
     "/hotels/{hotelId}": {
       "schema": { "$ref": "#/entities/Hotel" },
       "description": "Stores hotel partner profiles."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Stores global room inventory nodes."
     },
     "/hotel_bookings/{bookingId}": {
       "schema": { "$ref": "#/entities/HotelBooking" },
