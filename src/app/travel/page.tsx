@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -56,6 +55,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { DateRange } from "react-day-picker";
 import { format, addDays } from "date-fns";
+import { useToast } from '@/hooks/use-toast';
 
 const TRAVEL_LIBRARIES: ('places')[] = ['places'];
 
@@ -111,6 +111,7 @@ function TravelPageContent() {
   const router = useRouter();
   const { user } = useUser();
   const firestore = useFirestore();
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('Flights');
   const [tripType, setTripType] = useState('Round Trip');
   const [stayType, setStayType] = useState('all');
@@ -601,7 +602,7 @@ function TravelPageContent() {
                                     <div className="p-3 min-w-[200px] bg-background text-foreground animate-in zoom-in-95 duration-300">
                                         <div className="flex gap-3 mb-3">
                                             <div className="size-12 rounded-xl bg-secondary relative overflow-hidden shrink-0">
-                                                <Image src={selectedMapHotel.photoUrl || "https://picsum.photos/seed/hotel/200/200"} alt="" fill className="object-cover"/>
+                                                <Image src={hotel.photoUrl || "https://picsum.photos/seed/hotel/200/200"} alt="" fill className="object-cover"/>
                                             </div>
                                             <div className="min-w-0">
                                                 <h4 className="font-black text-xs uppercase tracking-tight truncate">{selectedMapHotel.name}</h4>
