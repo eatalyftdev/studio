@@ -6,7 +6,7 @@ import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 
 export type UserNotificationItem = {
     id: string;
-    type: 'ride' | 'parcel' | 'food' | 'transaction' | 'bus';
+    type: 'ride' | 'parcel' | 'food' | 'transaction' | 'bus' | 'hotel';
     title: string;
     subtitle: string;
     status: string;
@@ -38,11 +38,16 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
         (firestore && userId) ? query(collection(firestore, 'bus'), where('userId', '==', userId), orderBy('createdAt', 'desc'), limit(limitCount)) : null, 
     [firestore, userId, limitCount]);
 
+    const hotelQuery = useMemoFirebase(() => 
+        (firestore && userId) ? query(collection(firestore, 'hotel_bookings'), where('userId', '==', userId), orderBy('createdAt', 'desc'), limit(limitCount)) : null, 
+    [firestore, userId, limitCount]);
+
     const { data: rides, isLoading: ridesLoading } = useCollection(ridesQuery);
     const { data: parcels, isLoading: parcelsLoading } = useCollection(parcelsQuery);
     const { data: orders, isLoading: ordersLoading } = useCollection(ordersQuery);
     const { data: transactions, isLoading: transactionsLoading } = useCollection(transactionsQuery);
     const { data: busBookings, isLoading: busLoading } = useCollection(busQuery);
+    const { data: hotelBookings, isLoading: hotelLoading } = useCollection(hotelQuery);
 
     const activities = useMemo(() => {
         const merged: UserNotificationItem[] = [];
@@ -130,10 +135,24 @@ export function useUserNotifications(userId: string | undefined, limitCount: num
             });
         });
 
-        return merged.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()).slice(0, limitCount);
-    }, [rides, parcels, orders, transactions, busBookings, limitCount]);
+        hotelBookings?.filter(h => h.id !== '_init').forEach(h => {
+            const date = getSafeDate(h.createdAt);
+            if (date) merged.push({
+                id: h.id,
+                type: 'hotel',
+                title: 'Stay Reservation',
+                subtitle: `Booking at ${h.hotelName} verified`,
+                status: h.status || 'booked',
+                timestamp: date,
+                amount: h.totalAmount,
+                relatedId: h.id
+            });
+        });
 
-    const isLoading = ridesLoading || parcelsLoading || ordersLoading || transactionsLoading || busLoading;
+        return merged.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()).slice(0, limitCount);
+    }, [rides, parcels, orders, transactions, busBookings, hotelBookings, limitCount]);
+
+    const isLoading = ridesLoading || parcelsLoading || ordersLoading || transactionsLoading || busLoading || hotelLoading;
 
     return { activities, isLoading };
 }

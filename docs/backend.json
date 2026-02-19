@@ -25,125 +25,29 @@
         "name": { "type": "string" },
         "category": { "type": "string", "enum": ["hotel", "motel", "resort", "villa", "apartment", "guesthouse", "lodge"] },
         "address": { "type": "string" },
-        "location": {
-          "type": "object",
-          "properties": {
-            "latitude": { "type": "number" },
-            "longitude": { "type": "number" }
-          }
-        },
-        "amenities": { "type": "array", "items": { "type": "string" } },
         "rating": { "type": "number" },
         "isVerified": { "type": "boolean" },
         "status": { "type": "string", "enum": ["active", "pending", "suspended"] },
-        "managerId": { "type": "string" }
+        "managerId": { "type": "string" },
+        "pricePerNight": { "type": "number" }
       },
       "required": ["name", "category", "address", "managerId"]
     },
-    "AccountantProfile": {
-      "title": "Accountant Profile",
-      "description": "Represents an accountant's profile in the system.",
-      "type": "object",
-      "properties": {
-        "name": { "type": "string", "description": "The accountant's full name." },
-        "email": { "type": "string", "format": "email", "description": "The accountant's email address." },
-        "createdAt": { "type": "string", "format": "date-time", "description": "The timestamp when the accountant profile was created." }
-      },
-      "required": ["email", "createdAt"]
-    },
-    "Admin": {
-      "title": "Admin",
-      "description": "An admin user record. The existence of a document in the admins collection grants admin privileges.",
-      "type": "object",
-      "properties": {
-        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when admin was created" }
-      }
-    },
-    "Driver": {
-      "title": "Driver Profile",
-      "description": "Represents a driver's profile in the system.",
-      "type": "object",
-      "properties": {
-        "name": { "type": "string" },
-        "email": { "type": "string", "format": "email" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["name", "email", "createdAt"]
-    },
-    "Agent": {
-      "title": "Agent Profile",
-      "description": "Represents an agent's profile in the system.",
-      "type": "object",
-      "properties": {
-        "name": { "type": "string" },
-        "email": { "type": "string", "format": "email" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["name", "email", "createdAt"]
-    },
-    "Handyman": {
-      "title": "Handyman Profile",
-      "description": "Represents a handyman's profile in the system.",
-      "type": "object",
-      "properties": {
-        "name": { "type": "string" },
-        "email": { "type": "string", "format": "email" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["name", "email", "createdAt"]
-    },
-    "Nanny": {
-      "title": "Nanny Profile",
-      "description": "Represents a nanny's profile in the system.",
-      "type": "object",
-      "properties": {
-        "name": { "type": "string" },
-        "email": { "type": "string", "format": "email" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["name", "email", "createdAt"]
-    },
-    "Agency": {
-      "title": "Agency",
-      "description": "Represents a transport agency managing inter-city missions.",
+    "HotelBooking": {
+      "title": "Hotel Booking",
+      "description": "A hospitality reservation manifest.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
-        "name": { "type": "string" },
-        "ownerId": { "type": "string" },
-        "email": { "type": "string", "format": "email" },
-        "phoneNumber": { "type": "string" },
-        "isVerified": { "type": "boolean" },
-        "status": { "type": "string", "enum": ["active", "pending", "suspended"] },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "userId": { "type": "string" },
+        "hotelId": { "type": "string" },
+        "hotelName": { "type": "string" },
+        "checkIn": { "type": "string", "format": "date-time" },
+        "checkOut": { "type": "string", "format": "date-time" },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["booked", "checked_in", "completed", "cancelled"] }
       },
-      "required": ["name", "ownerId", "createdAt"]
-    },
-    "Vendor": {
-      "title": "Vendor",
-      "description": "Represents a culinary or business partner.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "email": { "type": "string", "format": "email" },
-        "rating": { "type": "number" }
-      }
-    },
-    "Transaction": {
-      "title": "Transaction",
-      "description": "Represents a financial transaction in the system.",
-      "type": "object",
-      "properties": {
-        "transactionId": { "type": "string" },
-        "type": { "type": "string", "enum": ["ride", "food", "parcel", "wallet_topup", "withdrawal", "deposit", "commission_payment", "other"] },
-        "amount": { "type": "number" },
-        "timestamp": { "type": "string", "format": "date-time" },
-        "status": { "type": "string", "enum": ["completed", "pending", "failed", "cancelled"] },
-        "associatedEntityId": { "type": "string" },
-        "description": { "type": "string" }
-      },
-      "required": ["transactionId", "type", "amount", "timestamp", "status"]
+      "required": ["userId", "hotelId", "checkIn", "checkOut", "totalAmount"]
     }
   },
   "auth": {
@@ -154,41 +58,13 @@
       "schema": { "$ref": "#/entities/User" },
       "description": "Stores individual user profiles."
     },
-    "/accountants/{accountId}": {
-      "schema": { "$ref": "#/entities/AccountantProfile" },
-      "description": "Stores privileged accountant profile nodes."
-    },
-    "/admins/{adminId}": {
-      "schema": { "$ref": "#/entities/Admin" },
-      "description": "Collection of admin user UIDs. Presence grants admin rights."
-    },
-    "/drivers/{driverId}": {
-      "schema": { "$ref": "#/entities/Driver" },
-      "description": "Stores driver profiles."
-    },
-    "/agents/{agentId}": {
-      "schema": { "$ref": "#/entities/Agent" },
-      "description": "Stores agent profiles."
-    },
-    "/handymen/{handymanId}": {
-      "schema": { "$ref": "#/entities/Handyman" },
-      "description": "Stores handyman profiles."
-    },
-    "/nannies/{nannyId}": {
-      "schema": { "$ref": "#/entities/Nanny" },
-      "description": "Stores nanny profiles."
-    },
-    "/agencies/{agencyId}": {
-      "schema": { "$ref": "#/entities/Agency" },
-      "description": "Stores agency profiles."
-    },
     "/hotels/{hotelId}": {
       "schema": { "$ref": "#/entities/Hotel" },
       "description": "Stores hotel partner profiles."
     },
-    "/transactions/{transactionId}": {
-      "schema": { "$ref": "#/entities/Transaction" },
-      "description": "Stores all financial transactions."
+    "/hotel_bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/HotelBooking" },
+      "description": "Stores all hospitality reservations."
     }
   }
 }
