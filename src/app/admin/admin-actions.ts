@@ -96,7 +96,7 @@ export async function adminAssignMissionAction(payload: {
 }
 
 /**
- * High-Authority Status Update with Wallet-Deduction Logic.
+ * High-Authority Status Update with Wallet-Deduction and Refund Logic.
  * Implements Transparency Protocol: Records full fare to ledgers.
  */
 export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food' | 'handyman' | 'nanny', id: string, status: string) {
@@ -118,6 +118,20 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
     const yieldRate = yieldPercent / 100;
 
     try {
+        // --- CANCELLATION & REFUND PROTOCOL ---
+        if (status === 'cancelled') {
+            const missionTypeCapitalized = type.charAt(0).toUpperCase() + type.slice(1) as 'Ride' | 'Parcel' | 'Food';
+            // Handymen/Nannies are currently not handled by the atomic refund flow, using standard cancellation
+            if (['ride', 'parcel', 'food'].includes(type)) {
+                return await cancelMissionAndRefund({
+                    missionId: id,
+                    missionType: missionTypeCapitalized,
+                    reason: 'Administrative/User Cancellation via Admin SDK'
+                });
+            }
+        }
+
+        // --- COMPLETION & SETTLEMENT PROTOCOL ---
         if (status === 'completed' || status === 'delivered') {
             return await db.runTransaction(async (tx) => {
                 const snap = await tx.get(missionRef);
