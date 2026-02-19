@@ -1,11 +1,10 @@
-
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth, useCollection } from '@/firebase';
-import { doc, serverTimestamp, collection, query, where, updateDoc } from 'firebase/firestore';
-import { signOut } from 'firebase/auth';
+import { doc, serverTimestamp, collection, query, where, updateDoc, getDoc } from 'firebase/firestore';
+import { signOut, updateProfile } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -37,7 +36,8 @@ import {
     Sun,
     Moon,
     Camera,
-    Loader2
+    Loader2,
+    Wallet
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -48,13 +48,14 @@ import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useS3Upload } from '@/hooks/use-s3-upload';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
 
 const CAMEROON_CITIES = [
     'Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua', 
@@ -144,18 +145,34 @@ export default function AgencyProfilePage() {
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isDarkTheme, setIsDarkTheme] = useState(false);
+    const [resolvedAgencyId, setResolvedAgencyId] = useState<string | null>(null);
+
+    // Resolve the Agency ID (Owner UID) even if the user is a sub-agent
+    useEffect(() => {
+        if (!user || !firestore) return;
+        const resolveId = async () => {
+            const userSnap = await getDoc(doc(firestore, 'users', user.uid));
+            if (userSnap.exists()) {
+                const userData = userSnap.data();
+                setResolvedAgencyId(userData.role === 'sub_agent' ? userData.managedAgencyId : user.uid);
+            } else {
+                setResolvedAgencyId(user.uid);
+            }
+        };
+        resolveId();
+    }, [user, firestore]);
 
     const agencyRef = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
-        return doc(firestore, 'agencies', user.uid);
-    }, [user, firestore]);
+        if (!resolvedAgencyId || !firestore) return null;
+        return doc(firestore, 'agencies', resolvedAgencyId);
+    }, [resolvedAgencyId, firestore]);
 
     const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
 
     const tripsQuery = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
-        return query(collection(firestore, 'trips'), where('agencyId', '==', user.uid));
-    }, [user, firestore]);
+        if (!resolvedAgencyId || !firestore) return null;
+        return query(collection(firestore, 'trips'), where('agencyId', '==', resolvedAgencyId));
+    }, [resolvedAgencyId, firestore]);
 
     const { data: trips, isLoading: isTripsLoading } = useCollection<Trip>(tripsQuery);
 
@@ -242,7 +259,7 @@ export default function AgencyProfilePage() {
 
     return (
         <div className="min-h-screen bg-background text-foreground selection:bg-primary selection:text-white font-display">
-            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
+            <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
@@ -259,7 +276,7 @@ export default function AgencyProfilePage() {
                 </div>
             </header>
 
-            <main className="max-w-7xl mx-auto p-6 md:p-10 lg:p-12 pb-32">
+            <main className="max-w-7xl mx-auto p-6 md:p-10 lg:p-12 pb-40">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
                     
                     <aside className="lg:col-span-4 space-y-8 animate-in fade-in slide-in-from-left-4 duration-1000">
@@ -274,7 +291,8 @@ export default function AgencyProfilePage() {
                                             <AvatarImage src={agency.logoUrl || user?.photoURL || ''} className="object-cover" />
                                             <AvatarFallback className="font-black text-4xl bg-secondary text-primary uppercase">{agency.name[0]}</AvatarFallback>
                                         </Avatar>
-                                        <div className="absolute bottom-2 right-2 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-20 hover:scale-110 transition-transform">
+                                        {agency.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 z-20 border-4 border-background size-10" />}
+                                        <div className="absolute bottom-2 right-2 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-30 hover:scale-110 transition-transform">
                                             {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
                                         </div>
                                     </Label>
@@ -312,8 +330,10 @@ export default function AgencyProfilePage() {
                                 </div>
 
                                 <div className="hidden lg:flex w-full flex-col gap-4 mt-10 pt-10 border-t border-border/10">
-                                    <Button className="w-full bg-primary hover:bg-red-600 text-white font-black h-14 rounded-2xl shadow-xl shadow-primary/20 transition-all active:scale-[0.98] uppercase tracking-widest text-xs gap-3" onClick={() => setIsEditDialogOpen(true)}>
-                                        <Edit size={18} /> Edit Business Profile
+                                    <Button asChild className="w-full bg-primary hover:bg-red-600 text-white font-black h-14 rounded-2xl shadow-xl shadow-primary/20 transition-all active:scale-[0.98] uppercase tracking-widest text-xs gap-3">
+                                        <Link href="/agency/wallet">
+                                            <Wallet size={18} /> EataPay Earnings Ledger
+                                        </Link>
                                     </Button>
                                     <Button variant="outline" className="w-full h-14 rounded-2xl border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white" onClick={handleLogout}>
                                         <LogOut size={16} className="mr-2" /> Disconnect Session
@@ -348,7 +368,7 @@ export default function AgencyProfilePage() {
                                 <MenuNode icon={MapPin} label="Office Hubs" sub={`${agency.officeHubs?.length || 0} Operational cities`} href="/agency/hubs" />
                                 <MenuNode icon={Clock} label="Operational Hours" sub="Manage service availability" />
                                 <MenuNode icon={BarChart3} label="Audit Analytics" sub="Review growth and revenue streams" href="/agency/insights" />
-                                <MenuNode icon={Lock} label="Security Core" sub="Configure encrypted access" />
+                                <MenuNode icon={Wallet} label="Earnings Hub" sub="Manage wallet and request payouts" href="/agency/wallet" />
                             </div>
                         </section>
                     </div>
@@ -400,24 +420,17 @@ export default function AgencyProfilePage() {
                                 <ScrollArea className="h-48 rounded-2xl border border-border/50 bg-secondary/30 p-4">
                                     <div className="grid grid-cols-2 gap-3">
                                         {CAMEROON_CITIES.map(city => (
-                                            <FormField
-                                                key={city}
-                                                control={form.control}
-                                                name="operatingCities"
-                                                render={({ field }) => (
-                                                    <label className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all">
-                                                        <Checkbox
-                                                            checked={field.value?.includes(city)}
-                                                            onCheckedChange={(checked) => {
-                                                                const current = field.value || [];
-                                                                if (checked) field.onChange([...current, city]);
-                                                                else field.onChange(current.filter(c => c !== city));
-                                                            }}
-                                                        />
-                                                        <span className="text-[10px] font-black uppercase tracking-widest truncate">{city}</span>
-                                                    </label>
-                                                )}
-                                            />
+                                            <label key={city} className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all">
+                                                <Checkbox
+                                                    checked={form.watch('operatingCities').includes(city)}
+                                                    onCheckedChange={(checked) => {
+                                                        const current = form.getValues('operatingCities') || [];
+                                                        if (checked) form.setValue('operatingCities', [...current, city]);
+                                                        else form.setValue('operatingCities', current.filter(c => c !== city));
+                                                    }}
+                                                />
+                                                <span className="text-[10px] font-black uppercase tracking-widest truncate">{city}</span>
+                                            </label>
                                         ))}
                                     </div>
                                 </ScrollArea>

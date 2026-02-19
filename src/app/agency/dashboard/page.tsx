@@ -234,6 +234,7 @@ export default function AgencyDashboard() {
                         { icon: QrCode, label: 'Ticket Scanner', active: pathname === '/agency/scan', href: '/agency/scan' },
                         { icon: Activity, label: 'Manage Missions', active: pathname === '/agency/trips', href: '/agency/trips' },
                         { icon: Bus, label: 'Fleet Registry', active: pathname === '/agency/fleet', href: '/agency/fleet' },
+                        { icon: Wallet, label: 'Earnings Ledger', active: pathname === '/agency/wallet', href: '/agency/wallet' },
                         { icon: BarChart3, label: 'Audit Insights', active: pathname === '/agency/insights', href: '/agency/insights' },
                         { icon: Settings, label: 'Configurations', active: pathname === '/agency/profile', href: '/agency/profile' },
                     ].map(item => (
@@ -299,13 +300,15 @@ export default function AgencyDashboard() {
                                 icon={Activity} 
                                 color="text-blue-500"
                             />
-                            <StatCard 
-                                title="Gross Settlement" 
-                                value={`₣${totalRevenue.toLocaleString()}`} 
-                                trend="+8.2%" 
-                                icon={Wallet} 
-                                color="text-emerald-500"
-                            />
+                            <Link href="/agency/wallet" className="flex-1 flex">
+                                <StatCard 
+                                    title="Gross Settlement" 
+                                    value={`₣${totalRevenue.toLocaleString()}`} 
+                                    trend="+8.2%" 
+                                    icon={Wallet} 
+                                    color="text-emerald-500"
+                                />
+                            </Link>
                         </div>
                     </section>
 
