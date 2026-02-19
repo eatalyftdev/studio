@@ -97,7 +97,7 @@ service cloud.firestore {
     }
 
     match /accountants/{accountId} {
-      allow get: if isSignedIn() && (request.auth.uid == accountId || isAdmin() || isAccountant());
+      allow get: if isSignedIn() && (request.auth.uid == accountId || isAdmin());
       allow list: if isAdmin() || isAccountant();
       allow write: if isAdmin();
     }
@@ -117,8 +117,13 @@ service cloud.firestore {
     
     match /hotel_bookings/{bookingId} {
       allow create: if isSignedIn();
-      allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin() || isAccountant());
-      allow update: if isAdmin();
+      allow read: if isSignedIn() && (
+        resource.data.userId == uid() || 
+        resource.data.hotelId == uid() || 
+        isAdmin() || 
+        isAccountant()
+      );
+      allow update: if isAdmin() || (isSignedIn() && resource.data.hotelId == uid());
     }
 
     match /payout_requests/{requestId} {
