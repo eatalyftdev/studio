@@ -167,7 +167,7 @@ function TravelPageContent() {
           );
       }
 
-      // 3. Geospatial Filter Sync (200km)
+      // 3. Geospatial Filter Sync (200km Radius)
       if (userLocation) {
           filteredHotels = filteredHotels.filter(hotel => {
               if (!hotel.location?.latitude || !hotel.location?.longitude) return true;
@@ -217,8 +217,8 @@ function TravelPageContent() {
     return `${first}${last}`.toUpperCase();
   };
 
-  const handleBookHotel = (hotel: Hotel) => {
-      router.push(`/checkout?type=Hotel&fare=${hotel.pricePerNight || 45000}&hotelId=${hotel.id}&name=${encodeURIComponent(hotel.name)}`);
+  const handleHotelSelect = (hotelId: string) => {
+      router.push(`/travel/hotel/${hotelId}`);
   };
 
   const renderFlightsTab = () => (
@@ -586,7 +586,7 @@ function TravelPageContent() {
                         <h3 className="text-2xl md:text-3xl font-black uppercase tracking-tighter">
                             {isHotelMapView ? 'Grid Map Intelligence' : 'Elite Hospitality Hubs'}
                         </h3>
-                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified {stayType !== 'all' ? stayType : 'stay'} nodes</p>
+                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified {stayType !== 'all' ? stayType : 'stay'} nodes • 200km discovery active</p>
                     </div>
                     {!isHotelMapView && (
                         <Button variant="ghost" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline flex items-center gap-2 group p-0" asChild>
@@ -639,8 +639,8 @@ function TravelPageContent() {
                                                 <span className="text-[8px] font-black text-muted-foreground uppercase">Settlement</span>
                                                 <span className="text-sm font-black text-primary">₣{(selectedMapHotel.pricePerNight || 45000).toLocaleString()}</span>
                                             </div>
-                                            <Button size="sm" onClick={() => handleBookHotel(selectedMapHotel)} className="h-8 rounded-lg text-[9px] font-black uppercase tracking-widest px-3">
-                                                Book Mission
+                                            <Button size="sm" onClick={() => handleHotelSelect(selectedMapHotel.id)} className="h-8 rounded-lg text-[9px] font-black uppercase tracking-widest px-3">
+                                                Audit Hub
                                             </Button>
                                         </div>
                                     </div>
@@ -651,7 +651,7 @@ function TravelPageContent() {
                 ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 pb-10">
                         {hotels.map(hotel => (
-                            <div key={hotel.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99]">
+                            <div key={hotel.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99]" onClick={() => handleHotelSelect(hotel.id)}>
                                 <div className="relative aspect-[4/5] w-full overflow-hidden">
                                     <Image 
                                         src={hotel.photoUrl || "https://picsum.photos/seed/hotel/600/800"} 
@@ -680,7 +680,7 @@ function TravelPageContent() {
                                                 <span className="text-[9px] font-black text-white/40 uppercase tracking-widest mb-1">Per Night Settlement</span>
                                                 <span className="text-3xl font-black text-white tracking-tighter leading-none drop-shadow-xl">₣{(hotel.pricePerNight || 45000).toLocaleString()}</span>
                                             </div>
-                                            <Button onClick={() => handleBookHotel(hotel)} size="icon" className="rounded-[1.5rem] size-14 bg-white text-primary hover:bg-primary hover:text-white shadow-2xl transition-all active:scale-90">
+                                            <Button size="icon" className="rounded-[1.5rem] size-14 bg-white text-primary hover:bg-primary hover:text-white shadow-2xl transition-all active:scale-90">
                                                 <ArrowRight size={28} strokeWidth={3} />
                                             </Button>
                                         </div>
