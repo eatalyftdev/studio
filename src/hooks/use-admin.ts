@@ -11,6 +11,7 @@ export function useAdmin() {
   const { user, isUserLoading, userError } = useUser();
   const firestore = useFirestore();
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isAccountant, setIsAccountant] = useState(false);
   const [adminSetupComplete, setAdminSetupComplete] = useState(true);
   const [isCheckingAdmin, setIsCheckingAdmin] = useState(true);
   const [adminProfile, setAdminProfile] = useState<any>(null);
@@ -24,44 +25,56 @@ export function useAdmin() {
 
     if (!user) {
       setIsAdmin(false);
+      setIsAccountant(false);
       setAdminSetupComplete(false);
       setIsCheckingAdmin(false);
       return;
     }
     
-    const checkAdminStatus = async () => {
+    const checkAuthStatus = async () => {
       if (!firestore) {
         setIsAdmin(false);
+        setIsAccountant(false);
         setIsCheckingAdmin(false);
         return;
       }
       
-      const adminRef = doc(firestore, 'admins', user.uid);
       try {
-        const adminDoc = await getDoc(adminRef);
-        if (adminDoc.exists()) {
-            setIsAdmin(true);
-            setAdminProfile(adminDoc.data());
-        } else if (user.uid === SUPER_ADMIN_UID) {
-            setIsAdmin(true);
-        } else {
-            setIsAdmin(false);
-        }
+        const [adminSnap, accountantSnap, userSnap] = await Promise.all([
+            getDoc(doc(firestore, 'admins', user.uid)),
+            getDoc(doc(firestore, 'accountants', user.uid)),
+            getDoc(doc(firestore, 'users', user.uid))
+        ]);
+
+        const userData = userSnap.exists() ? userSnap.data() : {};
+        const role = userData.role || '';
+
+        const adminResolved = adminSnap.exists() || role === 'admin' || user.uid === SUPER_ADMIN_UID;
+        const accountantResolved = accountantSnap.exists() || role === 'accountant';
+
+        setIsAdmin(adminResolved || accountantResolved); // Accountants pass the admin layout guard
+        setIsAccountant(accountantResolved);
+        
+        if (adminSnap.exists()) setAdminProfile(adminSnap.data());
+        else if (accountantSnap.exists()) setAdminProfile(accountantSnap.data());
+
       } catch (error) {
-        console.error("Error checking admin status:", error);
+        console.error("Error checking administrative status:", error);
         setIsAdmin(false);
+        setIsAccountant(false);
       } finally {
         setIsCheckingAdmin(false);
       }
     };
     
-    checkAdminStatus();
+    checkAuthStatus();
     setAdminSetupComplete(true);
 
   }, [user, isUserLoading, firestore]);
 
   return {
-    isAdmin,
+    isAdmin, // Returns true for both Admins and Accountants to satisfy layout guards
+    isAccountant,
     adminSetupComplete,
     user,
     adminProfile,
