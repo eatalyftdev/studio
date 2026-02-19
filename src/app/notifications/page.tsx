@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Bell,
   CheckCheck,
+  CheckCircle2,
   ChevronRight,
   Settings,
   Car,
@@ -27,10 +28,12 @@ import { formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
+import { useToast } from '@/hooks/use-toast';
 
 export default function NotificationsPage() {
     const router = useRouter();
     const { user } = useUser();
+    const { toast } = useToast();
     const { activities, isLoading } = useUserNotifications(user?.uid, 50);
     const [activeFilter, setFilter] = useState<'all' | 'ride' | 'food' | 'parcel' | 'transaction' | 'bus'>('all');
     const [lastReadTimestamp, setLastReadTimestamp] = useState<number>(0);
