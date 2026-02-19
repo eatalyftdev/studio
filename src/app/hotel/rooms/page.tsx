@@ -29,7 +29,8 @@ import {
     Activity,
     ShieldCheck,
     X,
-    ChevronRight
+    ChevronRight,
+    Smartphone
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -45,6 +46,7 @@ import { useToast } from '@/hooks/use-toast';
 import { setDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where, doc, serverTimestamp, arrayUnion, arrayRemove, orderBy } from 'firebase/firestore';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
@@ -73,13 +75,9 @@ const AMENITY_OPTIONS = [
     { id: 'ac', label: 'Air Conditioning', icon: Wind },
     { id: 'tv', label: 'Smart TV', icon: Tv },
     { id: 'minibar', label: 'Mini Bar', icon: Coffee },
-    { id: 'service', label: 'Room Service', icon: BellDoubleIcon },
+    { id: 'service', label: 'Room Service', icon: Activity },
     { id: 'view', label: 'City View', icon: Sparkles },
 ];
-
-function BellDoubleIcon(props: any) {
-    return <Activity {...props} />;
-}
 
 const roomSchema = z.object({
   name: z.string().min(1, "Room identifier is required"),
@@ -160,100 +158,149 @@ function RoomManifestForm({ onFormSubmit, editingItem = null }: { onFormSubmit: 
     };
 
     return (
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 pt-4 max-h-[70vh] overflow-y-auto no-scrollbar px-1">
-            <section className="space-y-4">
-                <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1">Asset Visualization</Label>
-                <div className="grid grid-cols-3 gap-4">
-                    {syncedImages.map((url, i) => (
-                        <div key={i} className="aspect-square rounded-2xl relative overflow-hidden border border-border group">
-                            <Image src={url} alt="" fill className="object-cover" />
-                            <button type="button" onClick={() => handleRemoveImage(url)} className="absolute top-1 right-1 size-6 rounded-lg bg-destructive text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                <X size={14} />
-                            </button>
-                        </div>
-                    ))}
-                    <Label className="aspect-square rounded-2xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-secondary/50 transition-all">
-                        <input type="file" className="sr-only" onChange={handleImageSync} accept="image/*" disabled={isUploading} />
-                        {isUploading ? <Loader2 className="animate-spin size-5 text-primary" /> : <Camera size={24} className="text-muted-foreground" />}
-                        <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground">Add Media</span>
-                    </Label>
-                </div>
-            </section>
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 pt-4 max-h-[70vh] overflow-y-auto no-scrollbar px-1">
+                <section className="space-y-4">
+                    <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1">Asset Visualization</Label>
+                    <div className="grid grid-cols-3 gap-4">
+                        {syncedImages.map((url, i) => (
+                            <div key={i} className="aspect-square rounded-2xl relative overflow-hidden border border-border group">
+                                <Image src={url} alt="" fill className="object-cover" />
+                                <button type="button" onClick={() => handleRemoveImage(url)} className="absolute top-1 right-1 size-6 rounded-lg bg-destructive text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <X size={14} />
+                                </button>
+                            </div>
+                        ))}
+                        <Label className="aspect-square rounded-2xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-secondary/50 transition-all">
+                            <input type="file" className="sr-only" onChange={handleImageSync} accept="image/*" disabled={isUploading} />
+                            {isUploading ? <Loader2 className="animate-spin size-5 text-primary" /> : <Camera size={24} className="text-muted-foreground" />}
+                            <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground">Add Media</span>
+                        </Label>
+                    </div>
+                </section>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Room Identity</Label>
-                    <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="e.g. Presidential Suite A1" {...form.register('name')} />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField
+                        control={form.control}
+                        name="name"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Room Identity</FormLabel>
+                                <FormControl>
+                                    <Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="e.g. Presidential Suite A1" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="beds"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Bed Manifest</FormLabel>
+                                <FormControl>
+                                    <Input type="number" className="h-12 bg-secondary/50 border-none rounded-xl font-black" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
                 </div>
-                <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Bed Manifest</Label>
-                    <Input type="number" className="h-12 bg-secondary/50 border-none rounded-xl font-black" {...form.register('beds')} />
-                </div>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Price (1 Pax) ₣</Label>
-                    <Input type="number" className="h-12 bg-secondary/50 border-none rounded-xl font-black text-primary" {...form.register('price1')} />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField
+                        control={form.control}
+                        name="price1"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Price (1 Pax) ₣</FormLabel>
+                                <FormControl>
+                                    <Input type="number" className="h-12 bg-secondary/50 border-none rounded-xl font-black text-primary" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="price2"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Price (2 Pax) ₣</FormLabel>
+                                <FormControl>
+                                    <Input type="number" className="h-12 bg-secondary/50 border-none rounded-xl font-black text-primary" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
                 </div>
-                <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Price (2 Pax) ₣</Label>
-                    <Input type="number" className="h-12 bg-secondary/50 border-none rounded-xl font-black text-primary" {...form.register('price2')} />
-                </div>
-            </div>
 
-            <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Access Protocol</Label>
-                <Controller
-                    name="accessType"
+                <FormField
                     control={form.control}
+                    name="accessType"
                     render={({ field }) => (
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl>
-                                <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold uppercase text-[10px] tracking-widest">
-                                    <SelectValue />
-                                </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                                <SelectItem value="card">RFID Key Card</SelectItem>
-                                <SelectItem value="key">Traditional Key</SelectItem>
-                                <SelectItem value="digital">Mobile App Sync</SelectItem>
-                                <SelectItem value="code">Digital PIN Pad</SelectItem>
-                            </SelectContent>
-                        </Select>
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Access Protocol</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl>
+                                    <SelectTrigger className="h-12 bg-secondary/50 border-none rounded-xl font-bold uppercase text-[10px] tracking-widest">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                    <SelectItem value="card">RFID Key Card</SelectItem>
+                                    <SelectItem value="key">Traditional Key</SelectItem>
+                                    <SelectItem value="digital">Mobile App Sync</SelectItem>
+                                    <SelectItem value="code">Digital PIN Pad</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                        </FormItem>
                     )}
                 />
-            </div>
 
-            <div className="space-y-4">
-                <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1">Amenity Registry</Label>
-                <div className="grid grid-cols-2 gap-3">
-                    {AMENITY_OPTIONS.map(opt => (
-                        <label key={opt.id} className="flex items-center gap-3 p-4 rounded-2xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all group">
-                            <Checkbox 
-                                checked={form.watch('amenities').includes(opt.id)}
-                                onCheckedChange={(checked) => {
-                                    const curr = form.getValues('amenities');
-                                    if (checked) form.setValue('amenities', [...curr, opt.id]);
-                                    else form.setValue('amenities', curr.filter(a => a !== opt.id));
-                                }}
-                            />
-                            <opt.icon size={14} className="text-primary opacity-40 group-hover:opacity-100" />
-                            <span className="text-[10px] font-black uppercase tracking-widest">{opt.label}</span>
-                        </label>
-                    ))}
+                <div className="space-y-4">
+                    <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1">Amenity Registry</Label>
+                    <div className="grid grid-cols-2 gap-3">
+                        {AMENITY_OPTIONS.map(opt => (
+                            <label key={opt.id} className="flex items-center gap-3 p-4 rounded-2xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all group">
+                                <Checkbox 
+                                    checked={form.watch('amenities').includes(opt.id)}
+                                    onCheckedChange={(checked) => {
+                                        const curr = form.getValues('amenities');
+                                        if (checked) form.setValue('amenities', [...curr, opt.id], { shouldValidate: true });
+                                        else form.setValue('amenities', curr.filter(a => a !== opt.id), { shouldValidate: true });
+                                    }}
+                                />
+                                <opt.icon size={14} className="text-primary opacity-40 group-hover:opacity-100" />
+                                <span className="text-[10px] font-black uppercase tracking-widest">{opt.label}</span>
+                            </label>
+                        ))}
+                    </div>
+                    {form.formState.errors.amenities && <p className="text-destructive text-[9px] font-bold uppercase ml-1">{form.formState.errors.amenities.message}</p>}
                 </div>
-            </div>
 
-            <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Unit Description</Label>
-                <Textarea className="bg-secondary/50 border-none rounded-2xl font-medium p-4 resize-none leading-relaxed" rows={4} placeholder="Describe the room environment..." {...form.register('description')} />
-            </div>
+                <FormField
+                    control={form.control}
+                    name="description"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Unit Description</FormLabel>
+                            <FormControl>
+                                <Textarea className="bg-secondary/50 border-none rounded-2xl font-medium p-4 resize-none leading-relaxed" rows={4} placeholder="Describe the room environment..." {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
 
-            <Button type="submit" disabled={isSubmitting || isUploading} className="w-full h-16 rounded-[1.5rem] bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-xs shadow-xl shadow-primary/20">
-                {isSubmitting ? 'Synchronizing Cluster...' : (editingItem ? 'Update Asset Node' : 'Initialize Asset Node')}
-            </Button>
-        </form>
+                <Button type="submit" disabled={isSubmitting || isUploading} className="w-full h-16 rounded-[1.5rem] bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-xs shadow-xl shadow-primary/20">
+                    {isSubmitting ? 'Synchronizing Cluster...' : (editingItem ? 'Update Asset Node' : 'Initialize Asset Node')}
+                </Button>
+            </form>
+        </Form>
     )
 }
 
@@ -270,6 +317,11 @@ export default function HotelRoomsPage() {
     }, [user, firestore]);
 
     const { data: rooms, isLoading: areRoomsLoading } = useCollection<Room>(roomsQuery);
+
+    const handleEditClick = (item: Room) => {
+        setEditingItem(item);
+        setIsFormOpen(true);
+    };
 
     const handleDelete = (item: Room) => {
         if (!firestore) return;
@@ -325,7 +377,7 @@ export default function HotelRoomsPage() {
                                         <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-2 flex items-center gap-2">
                                             {room.accessType === 'card' && <CreditCard size={10} />}
                                             {room.accessType === 'key' && <Key size={10} />}
-                                            {room.accessType === 'digital' && <SmartphoneIcon size={10} />}
+                                            {room.accessType === 'digital' && <Smartphone size={10} />}
                                             {room.accessType === 'code' && <Lock size={10} />}
                                             Access Type: {room.accessType}
                                         </p>
@@ -392,9 +444,5 @@ export default function HotelRoomsPage() {
 }
 
 function LayoutGridIcon(props: any) {
-    return <Activity {...props} />;
-}
-
-function SmartphoneIcon(props: any) {
     return <Activity {...props} />;
 }
