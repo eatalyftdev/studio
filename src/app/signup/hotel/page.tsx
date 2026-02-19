@@ -3,7 +3,7 @@
 /**
  * @fileOverview Elite Hospitality Onboarding Terminal.
  * Synchronized with the Horizon Global Grid and S3 Media Protocol.
- * Now includes atomic wallet initialization.
+ * Includes category selection and atomic wallet initialization.
  */
 
 import { useState, useCallback } from 'react';
@@ -40,7 +40,8 @@ import {
     LocateFixed, 
     Sparkles,
     Loader2,
-    Activity
+    Activity,
+    Tags
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -49,6 +50,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
 import LoadingSpinner from '@/components/loading-spinner';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const libraries: ("places")[] = ["places"];
 const mapContainerStyle = { width: '100%', height: '250px', borderRadius: '1.5rem' };
@@ -71,9 +73,20 @@ const AMENITIES = [
     { id: 'nonsmoking', label: 'Non-Smoking', icon: CigaretteOff },
 ];
 
+const HOTEL_CATEGORIES = [
+    { id: 'hotel', label: 'Hotel' },
+    { id: 'motel', label: 'Motel' },
+    { id: 'resort', label: 'Resort' },
+    { id: 'villa', label: 'Villa' },
+    { id: 'apartment', label: 'Service Apartment' },
+    { id: 'guesthouse', label: 'Guest House' },
+    { id: 'lodge', label: 'Lodge' },
+];
+
 const formSchema = z.object({
   hotelName: z.string().min(2, 'Hotel name is required'),
   managerName: z.string().min(3, 'Manager name is required'),
+  category: z.string().min(1, 'Category selection required'),
   email: z.string().email('Please enter a valid email.'),
   phoneNumber: z.string().min(9, 'Valid phone number is required'),
   address: z.string().min(5, 'Physical address required'),
@@ -104,6 +117,7 @@ export default function HotelSignupPage() {
     defaultValues: {
       hotelName: '', 
       managerName: '', 
+      category: 'hotel',
       email: '', 
       phoneNumber: '',
       address: '', 
@@ -177,6 +191,7 @@ export default function HotelSignupPage() {
       batch.set(doc(firestore, 'hotels', user.uid), {
         id: user.uid, 
         name: data.hotelName, 
+        category: data.category,
         managerId: user.uid,
         email: data.email, 
         phoneNumber: data.phoneNumber, 
@@ -222,19 +237,41 @@ export default function HotelSignupPage() {
                     <FormMessage className="text-[9px] font-bold uppercase" />
                 </FormItem>
             )} />
-            <FormField control={form.control} name="managerName" render={({ field }) => (
+            <FormField control={form.control} name="category" render={({ field }) => (
                 <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Hub Administrator</FormLabel>
-                    <FormControl>
-                        <div className="relative group">
-                            <Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="Legal Full Name" {...field} />
-                            <User className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                        </div>
-                    </FormControl>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Property Category</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                            <SelectTrigger className="h-14 lg:h-16 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner pl-12">
+                                <Tags className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground" />
+                                <SelectValue placeholder="Select Category" />
+                            </SelectTrigger>
+                        </FormControl>
+                        <SelectContent className="rounded-2xl border-border shadow-2xl">
+                            {HOTEL_CATEGORIES.map(cat => (
+                                <SelectItem key={cat.id} value={cat.id} className="font-bold text-xs uppercase py-3 cursor-pointer">
+                                    {cat.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                     <FormMessage className="text-[9px] font-bold uppercase" />
                 </FormItem>
             )} />
         </div>
+
+        <FormField control={form.control} name="managerName" render={({ field }) => (
+            <FormItem>
+                <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Hub Administrator</FormLabel>
+                <FormControl>
+                    <div className="relative group">
+                        <Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="Legal Full Name" {...field} />
+                        <User className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                    </div>
+                </FormControl>
+                <FormMessage className="text-[9px] font-bold uppercase" />
+            </FormItem>
+        )} />
 
         <section className="space-y-4">
             <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1 flex items-center gap-2"><MapPin size={14} /> Geospatial Node</h3>
