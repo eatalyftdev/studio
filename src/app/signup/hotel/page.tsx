@@ -6,14 +6,14 @@
  * Includes category selection and atomic wallet initialization.
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
-import { useAuth, useFirestore } from '@/firebase';
+import { useAuth, useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -107,7 +107,7 @@ export default function HotelSignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [autocomplete, setAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
 
-  const { isLoaded } = useLoadScript({
+  const { isLoaded, loadError } = useLoadScript({
     googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
     libraries,
   });
@@ -198,7 +198,7 @@ export default function HotelSignupPage() {
         address: data.address,
         location: { latitude: data.latitude, longitude: data.longitude },
         amenities: data.amenities, 
-        status: 'pending', 
+        status: 'active', 
         isVerified: false,
         createdAt: serverTimestamp(), 
         updatedAt: serverTimestamp()
@@ -208,7 +208,7 @@ export default function HotelSignupPage() {
       
       toast({ 
           title: 'Hospitality Node Initialized 🏨', 
-          description: "Welcome to the elite hospitality registry. Verification is pending." 
+          description: "Welcome to the elite hospitality registry. Redirecting to dashboard." 
       });
       
       router.push('/hotel/dashboard');

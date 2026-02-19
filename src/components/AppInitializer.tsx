@@ -30,13 +30,15 @@ function PwaRedirect() {
             }
             
             // Priority Role Check: Direct Collection Mapping
-            const roles = ['agents', 'drivers', 'vendors', 'agencies'];
+            const roles = ['agents', 'drivers', 'vendors', 'agencies', 'hotels'];
             for (const role of roles) {
                 const docSnap = await getDoc(doc(firestore, role, user.uid));
                 if (docSnap.exists()) {
-                    const prefix = role.replace('agencies', 'agency').replace('s', '');
-                    const dashboardPath = `/${prefix}/dashboard`;
-                    router.replace(dashboardPath);
+                    let path = `/${role.replace('agencies', 'agency').replace('s', '')}/dashboard`;
+                    // Manual override for special paths
+                    if (role === 'hotels') path = '/hotel/dashboard';
+                    
+                    router.replace(path);
                     return;
                 }
             }
@@ -47,6 +49,10 @@ function PwaRedirect() {
                 const role = userDocSnap.data().role;
                 if (role === 'agency_manager' || role === 'sub_agent') {
                     router.replace('/agency/dashboard');
+                    return;
+                }
+                if (role === 'hotel_manager') {
+                    router.replace('/hotel/dashboard');
                     return;
                 }
             }
