@@ -1,0 +1,228 @@
+
+'use client';
+
+/**
+ * @fileOverview Elite Hospitality Onboarding Terminal.
+ * Synchronized with the Horizon Global Grid.
+ */
+
+import { useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { useAuth, useFirestore } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { AuthForm } from '@/components/auth-form';
+import { Building, Phone, Mail, Lock, ArrowRight, User, ShieldCheck, MapPin, Globe, CheckCircle2, BedDouble, Wifi, Utensils, CigaretteOff, Waves, Dumbbell, Car, LocateFixed } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@/components/ui/badge';
+import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
+import LoadingSpinner from '@/components/loading-spinner';
+
+const libraries: ("places")[] = ["places"];
+const mapContainerStyle = { width: '100%', height: '250px', borderRadius: '1.5rem' };
+const defaultCenter = { lat: 4.04827, lng: 9.70428 };
+const mapOptions = {
+    disableDefaultUI: true, zoomControl: true,
+    styles: [{ elementType: "geometry", stylers: [{ color: "#242f3e" }] }, { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] }],
+};
+
+const AMENITIES = [
+    { id: 'wifi', label: 'Ultra-Fast WiFi', icon: Wifi },
+    { id: 'pool', label: 'Premium Pool', icon: Waves },
+    { id: 'parking', label: 'Secure Parking', icon: Car },
+    { id: 'restaurant', label: 'Gourmet Dining', icon: Utensils },
+    { id: 'gym', label: 'Elite Fitness', icon: Dumbbell },
+    { id: 'nonsmoking', label: 'Non-Smoking', icon: CigaretteOff },
+];
+
+const formSchema = z.object({
+  hotelName: z.string().min(2, 'Hotel name is required'),
+  managerName: z.string().min(3, 'Manager name is required'),
+  email: z.string().email('Please enter a valid business email.'),
+  phoneNumber: z.string().min(9, 'Valid phone number is required'),
+  address: z.string().min(5, 'Physical address required'),
+  latitude: z.number(),
+  longitude: z.number(),
+  amenities: z.array(z.string()).min(1, 'Select at least one amenity node'),
+  password: z.string().min(8, 'Security key must be at least 8 chars.'),
+});
+
+type HotelFormValue = z.infer<typeof formSchema>;
+
+export default function HotelSignupPage() {
+  const router = useRouter();
+  const auth = useAuth();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [autocomplete, setAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
+
+  const { isLoaded } = useLoadScript({
+    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+    libraries,
+  });
+
+  const form = useForm<HotelFormValue>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      hotelName: '', managerName: '', email: '', phoneNumber: '',
+      address: '', latitude: defaultCenter.lat, longitude: defaultCenter.lng,
+      amenities: [], password: '',
+    },
+  });
+
+  const onPlaceChanged = () => {
+    if (autocomplete !== null) {
+      const place = autocomplete.getPlace();
+      if (place.formatted_address) form.setValue('address', place.formatted_address);
+      if (place.geometry?.location) {
+        form.setValue('latitude', place.geometry.location.lat());
+        form.setValue('longitude', place.geometry.location.lng());
+      }
+    }
+  };
+
+  const onSubmit = async (data: HotelFormValue) => {
+    setLoading(true);
+    if (!auth || !firestore) {
+      toast({ variant: 'destructive', title: 'Service Error', description: 'Firebase not initialized.' });
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+      const user = userCredential.user;
+      
+      const [firstName = 'Hotel', ...lastNameParts] = data.managerName.split(' ');
+      const lastName = lastNameParts.join(' ') || 'Manager';
+      
+      await updateProfile(user, { displayName: data.managerName });
+
+      const batch = writeBatch(firestore);
+      
+      batch.set(doc(firestore, 'users', user.uid), {
+          uid: user.uid, id: user.uid, role: "hotel_manager", active: true,
+          firstName, lastName, email: data.email, phoneNumber: data.phoneNumber,
+          createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+      });
+      
+      batch.set(doc(firestore, 'wallets', user.uid), {
+          uid: user.uid, id: user.uid, role: "hotel", balance: 0, points: 0, currency: "₣",
+          status: "active", createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      });
+
+      batch.set(doc(firestore, 'hotels', user.uid), {
+        id: user.uid, name: data.hotelName, managerId: user.uid,
+        email: data.email, phoneNumber: data.phoneNumber, address: data.address,
+        location: { latitude: data.latitude, longitude: data.longitude },
+        amenities: data.amenities, status: 'pending', isVerified: false,
+        createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+      });
+
+      await batch.commit();
+      
+      toast({ title: 'Hospitality Cluster Deployed 🏨', description: "Verification protocol initiated. Accessing dashboard." });
+      router.push('/hotel/dashboard');
+
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Onboarding Failed', description: error.message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isLoaded) return <LoadingSpinner />;
+
+  const signupFormFields = (
+    <div className="space-y-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <FormField control={form.control} name="hotelName" render={({ field }) => (
+                <FormItem>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Establishment Name</FormLabel>
+                    <FormControl><div className="relative group"><Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="Eatalyft Palace" {...field} /><Building className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" /></div></FormControl>
+                    <FormMessage className="text-[9px] font-bold uppercase" />
+                </FormItem>
+            )} />
+            <FormField control={form.control} name="managerName" render={({ field }) => (
+                <FormItem>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Hub Administrator</FormLabel>
+                    <FormControl><div className="relative group"><Input className="h-14 lg:h-16 pl-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="Legal Full Name" {...field} /><User className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" /></div></FormControl>
+                    <FormMessage className="text-[9px] font-bold uppercase" />
+                </FormItem>
+            )} />
+        </div>
+
+        <section className="space-y-4">
+            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1 flex items-center gap-2"><MapPin size={14} /> Geospatial Node</h3>
+            <div className="bg-secondary/30 rounded-[2rem] p-5 border border-border/50 shadow-inner space-y-6">
+                <div className="space-y-2">
+                    <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Search Terminal</Label>
+                    <div className="relative group">
+                        <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                        <Autocomplete onLoad={setAutocomplete} onPlaceChanged={onPlaceChanged} fields={['formatted_address', 'geometry']}><Input className="h-14 pl-12 rounded-2xl bg-background border-border/50 font-bold text-sm" placeholder="Search physical address..." {...form.register('address')} /></Autocomplete>
+                    </div>
+                </div>
+                <div className="relative overflow-hidden rounded-[1.5rem] border border-border/50 shadow-lg">
+                    <GoogleMap mapContainerStyle={mapContainerStyle} center={{ lat: form.watch('latitude'), lng: form.watch('longitude') }} zoom={15} options={mapOptions}>
+                        <MarkerF position={{ lat: form.watch('latitude'), lng: form.watch('longitude') }} />
+                    </GoogleMap>
+                </div>
+            </div>
+        </section>
+
+        <div className="space-y-4 p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 shadow-inner">
+            <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary flex items-center gap-2"><Sparkles size={14} /> Amenity Registry</h3>
+            <div className="grid grid-cols-2 gap-3 pt-2">
+                {AMENITIES.map(amenity => (
+                    <label key={amenity.id} className="flex items-center gap-3 p-4 rounded-2xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all group">
+                        <Checkbox checked={form.watch('amenities').includes(amenity.id)} onCheckedChange={(checked) => {
+                            const current = form.getValues('amenities');
+                            if (checked) form.setValue('amenities', [...current, amenity.id]);
+                            else form.setValue('amenities', current.filter(id => id !== amenity.id));
+                        }} />
+                        <amenity.icon size={14} className="text-primary opacity-40 group-hover:opacity-100 transition-opacity" />
+                        <span className="text-[10px] font-black uppercase tracking-widest truncate">{amenity.label}</span>
+                    </label>
+                ))}
+            </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <FormField control={form.control} name="email" render={({ field }) => (
+                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Corporate Email</FormLabel><FormControl><Input className="h-14 lg:h-16 rounded-2xl bg-secondary/50 border-none font-bold" type="email" {...field} /></FormControl></FormItem>
+            )} />
+            <FormField control={form.control} name="password" render={({ field }) => (
+                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Access Key</FormLabel><FormControl><Input type="password" className="h-14 lg:h-16 rounded-2xl bg-secondary/50 border-none font-bold" {...field} /></FormControl></FormItem>
+            )} />
+        </div>
+
+        <Button onClick={form.handleSubmit(onSubmit)} className="w-full bg-primary hover:bg-red-600 text-white font-black text-base h-16 lg:h-20 rounded-3xl shadow-2xl active:scale-[0.98] transition-all flex items-center justify-between px-10 group relative overflow-hidden" disabled={loading}>
+             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+             <div className="flex items-center gap-4 relative z-10">{loading ? <Loader2 className="animate-spin" /> : <BedDouble />}<span>{loading ? 'SYNCHRONIZING...' : 'INITIALIZE HOTEL NODE'}</span></div>
+             <ArrowRight size={24} className="relative z-10 group-hover:translate-x-1 transition-transform" />
+        </Button>
+    </div>
+  );
+
+  return (
+    <AuthForm
+      form={form} activeTab="signup" formFields={signupFormFields}
+      loading={loading} googleLoading={false} handleGoogleSignIn={() => {}}
+      title="Hotel Onboarding" subtitle="Register your property with the Eatalyft hospitality cluster."
+      heroTitle="ELITE STAYS" heroSubtitle="High-Fidelity Hospitality"
+      loginUrl="/login/hotel" signupUrl="/signup/hotel"
+    />
+  );
+}

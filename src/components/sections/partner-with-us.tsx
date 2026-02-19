@@ -1,3 +1,4 @@
+
 'use client';
 
 import Image from "next/image";
@@ -5,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import Link from "next/link";
-import { ArrowRight, Car, Store, Truck, Building, Wrench, Baby } from "lucide-react";
+import { ArrowRight, Car, Store, Truck, Building, Wrench, Baby, BedDouble } from "lucide-react";
 import { useUser, useFirestore } from "@/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
@@ -108,6 +109,15 @@ export default function PartnerWithUsSection() {
             href: '/vendor/signup',
             icon: <Store className="size-5 text-primary" />,
             action: user ? handleBecomePartner : null
+        },
+        {
+            id: 'hotel',
+            title: 'Register Elite Hotel',
+            description: 'Connect your property to the Horizon network. Managed high-fidelity bookings instantly.',
+            image: { imageUrl: 'https://picsum.photos/seed/hotel/600/400', imageHint: 'luxury hotel' },
+            href: '/signup/hotel',
+            icon: <BedDouble className="size-5 text-primary" />,
+            action: null
         },
         {
             id: 'agency',

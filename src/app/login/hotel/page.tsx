@@ -1,0 +1,152 @@
+
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { signInWithEmailAndPassword, User } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { useAuth, useFirestore } from '@/firebase';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { useToast } from '@/hooks/use-toast';
+import Link from 'next/link';
+import { AuthForm } from '@/components/auth-form';
+import { Mail, Lock, ArrowRight, BedDouble, ShieldCheck } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const formSchema = z.object({
+  email: z.string().email({ message: 'Please enter a valid business email.' }),
+  password: z.string().min(1, { message: 'Password is required.' }),
+});
+
+type UserFormValue = z.infer<typeof formSchema>;
+
+export default function HotelLoginPage() {
+  const router = useRouter();
+  const auth = useAuth();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const form = useForm<UserFormValue>({
+    resolver: zodResolver(formSchema),
+    defaultValues: { email: '', password: '' },
+  });
+
+  const handleLoginSuccess = async (user: User) => {
+    if (!firestore) return;
+    
+    const hotelDocRef = doc(firestore, 'hotels', user.uid);
+    const hotelSnap = await getDoc(hotelDocRef);
+    if (hotelSnap.exists()) {
+      router.replace('/hotel/dashboard');
+      return;
+    }
+    
+    // Check users collection for role backup
+    const userRef = doc(firestore, 'users', user.uid);
+    const userSnap = await getDoc(userRef);
+    if (userSnap.exists() && userSnap.data().role === 'hotel_manager') {
+        router.replace('/hotel/dashboard');
+        return;
+    }
+    
+    toast({ variant: 'destructive', title: 'Access Denied', description: 'Not a registered hotel partner.' });
+    if (auth) await auth.signOut();
+  };
+
+  const onSubmit = async (data: UserFormValue) => {
+    setLoading(true);
+    if (!auth) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Auth not initialized.' });
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+      await handleLoginSuccess(userCredential.user);
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Login Failed', description: error.message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loginFormFields = (
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground ml-1">Business Terminal ID</FormLabel>
+              <FormControl>
+                <div className="relative group">
+                    <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="manager@hotel.cm" {...field} />
+                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                </div>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="password"
+          render={({ field }) => (
+            <FormItem>
+              <div className="flex justify-between items-center ml-1">
+                <FormLabel className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Master Access Key</FormLabel>
+                <Link href="/forgot-password" title="Recover Password" className="text-xs text-primary font-bold hover:underline">Forgot?</Link>
+              </div>
+              <FormControl>
+                 <div className="relative group">
+                    <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showPassword ? 'text' : 'password'} {...field} />
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                    <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
+                        <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
+                    </button>
+                </div>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        
+        <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3 mt-4">
+            <ShieldCheck className="size-4 text-primary shrink-0 mt-0.5" />
+            <p className="text-[9px] font-bold text-muted-foreground leading-relaxed uppercase">
+                Secure handshake initialized. Authorization required for hospitality manifest access.
+            </p>
+        </div>
+
+        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-14 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
+             <span>{loading ? 'AUTHORIZING...' : 'OPEN HUB'}</span>
+             <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
+        </Button>
+    </form>
+  )
+
+  return (
+    <AuthForm
+      form={form}
+      activeTab="login"
+      formFields={loginFormFields}
+      loading={loading}
+      googleLoading={false}
+      handleGoogleSignIn={() => {}}
+      title="Hotel Access"
+      subtitle="Access the Eatalyft hospitality management node."
+      heroTitle="ELITE HOSPITALITY"
+      heroSubtitle="Strategic Partner Terminal"
+      loginUrl="/login/hotel"
+      signupUrl="/signup/hotel"
+    />
+  );
+}

@@ -79,6 +79,7 @@ service cloud.firestore {
     match /handymen/{id} { allow read: if true; }
     match /nannies/{id} { allow read: if true; }
     match /blog_posts/{id} { allow read: if true; }
+    match /hotels/{id} { allow read: if true; }
 
     match /promo_codes/{promoId} {
       allow read: if true;
@@ -234,6 +235,12 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isOwner(agencyId) || isAdmin();
       allow update: if isAgencyStaff(agencyId) || isAdmin();
+    }
+
+    match /hotels/{hotelId} {
+      allow read: if true;
+      allow create: if isOwner(hotelId) || isAdmin();
+      allow update: if isOwner(hotelId) || isAdmin();
     }
 
     match /trips/{tripId} {

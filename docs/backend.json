@@ -11,11 +11,34 @@
         "lastName": { "type": "string" },
         "email": { "type": "string", "format": "email" },
         "phoneNumber": { "type": "string" },
-        "role": { "type": "string", "enum": ["user", "admin", "driver", "agent", "vendor", "agency_manager", "sub_agent", "handyman", "nanny", "influencer", "accountant"] },
+        "role": { "type": "string", "enum": ["user", "admin", "driver", "agent", "vendor", "agency_manager", "sub_agent", "handyman", "nanny", "influencer", "accountant", "hotel_manager"] },
         "managedAgencyId": { "type": "string", "description": "The ID of the agency this user is assigned to (for sub_agents)." },
         "fcmToken": { "type": "string" }
       },
       "required": ["id", "firstName", "lastName", "email"]
+    },
+    "Hotel": {
+      "title": "Hotel",
+      "description": "Represents a hospitality partner node.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "latitude": { "type": "number" },
+            "longitude": { "type": "number" }
+          }
+        },
+        "amenities": { "type": "array", "items": { "type": "string" } },
+        "rating": { "type": "number" },
+        "isVerified": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "pending", "suspended"] },
+        "managerId": { "type": "string" }
+      },
+      "required": ["name", "address", "managerId"]
     },
     "AccountantProfile": {
       "title": "Accountant Profile",
@@ -158,6 +181,10 @@
     "/agencies/{agencyId}": {
       "schema": { "$ref": "#/entities/Agency" },
       "description": "Stores agency profiles."
+    },
+    "/hotels/{hotelId}": {
+      "schema": { "$ref": "#/entities/Hotel" },
+      "description": "Stores hotel partner profiles."
     },
     "/transactions/{transactionId}": {
       "schema": { "$ref": "#/entities/Transaction" },
