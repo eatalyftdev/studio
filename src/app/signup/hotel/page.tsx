@@ -8,7 +8,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
@@ -214,6 +214,7 @@ export default function HotelSignupPage() {
       router.push('/hotel/dashboard');
 
     } catch (error: any) {
+      console.error("[Hospitality Onboarding] Fatal Error:", error);
       toast({ variant: 'destructive', title: 'Onboarding Failed', description: error.message });
     } finally {
       setLoading(false);
@@ -223,7 +224,7 @@ export default function HotelSignupPage() {
   if (!isLoaded) return <LoadingSpinner />;
 
   const signupFormFields = (
-    <div className="space-y-8">
+    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <FormField control={form.control} name="hotelName" render={({ field }) => (
                 <FormItem>
@@ -284,6 +285,7 @@ export default function HotelSignupPage() {
                             <Input className="h-14 pl-12 rounded-2xl bg-background border-border/50 font-bold text-sm" placeholder="Search physical address..." {...form.register('address')} />
                         </Autocomplete>
                     </div>
+                    <FormMessage className="text-[9px] font-bold uppercase ml-1" />
                 </div>
                 <div className="relative overflow-hidden rounded-[1.5rem] border border-border/50 shadow-lg">
                     <GoogleMap mapContainerStyle={mapContainerStyle} center={{ lat: form.watch('latitude'), lng: form.watch('longitude') }} zoom={15} options={mapOptions}>
@@ -300,21 +302,23 @@ export default function HotelSignupPage() {
                     <label key={amenity.id} className="flex items-center gap-3 p-4 rounded-2xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all group">
                         <Checkbox checked={form.watch('amenities').includes(amenity.id)} onCheckedChange={(checked) => {
                             const current = form.getValues('amenities');
-                            if (checked) form.setValue('amenities', [...current, amenity.id]);
-                            else form.setValue('amenities', current.filter(id => id !== amenity.id));
+                            if (checked) form.setValue('amenities', [...current, amenity.id], { shouldValidate: true });
+                            else form.setValue('amenities', current.filter(id => id !== amenity.id), { shouldValidate: true });
                         }} />
                         <amenity.icon size={14} className="text-primary opacity-40 group-hover:opacity-100 transition-opacity" />
                         <span className="text-[10px] font-black uppercase tracking-widest truncate">{amenity.label}</span>
                     </label>
                 ))}
             </div>
+            <FormMessage className="text-[9px] font-bold uppercase text-destructive" />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <FormField control={form.control} name="email" render={({ field }) => (
                 <FormItem>
                     <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Corporate Email</FormLabel>
-                    <FormControl><Input className="h-14 lg:h-16 rounded-2xl bg-secondary/50 border-none font-bold" type="email" {...field} /></FormControl>
+                    <FormControl><Input className="h-14 lg:h-16 rounded-2xl bg-secondary/50 border-none font-bold shadow-inner px-6" type="email" {...field} /></FormControl>
+                    <FormMessage className="text-[9px] font-bold uppercase" />
                 </FormItem>
             )} />
             <FormField control={form.control} name="password" render={({ field }) => (
@@ -322,12 +326,13 @@ export default function HotelSignupPage() {
                     <FormLabel className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Access Key</FormLabel>
                     <FormControl>
                         <div className="relative group">
-                            <Input type={showPassword ? 'text' : 'password'} className="h-14 lg:h-16 rounded-2xl bg-secondary/50 border-none font-bold pr-12" {...field} />
+                            <Input type={showPassword ? 'text' : 'password'} className="h-14 lg:h-16 rounded-2xl bg-secondary/50 border-none font-bold pr-12 shadow-inner px-6" {...field} />
                             <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
                                 <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
                             </button>
                         </div>
                     </FormControl>
+                    <FormMessage className="text-[9px] font-bold uppercase" />
                 </FormItem>
             )} />
         </div>
@@ -347,7 +352,7 @@ export default function HotelSignupPage() {
             </p>
         </div>
 
-        <Button onClick={form.handleSubmit(onSubmit)} className="w-full bg-primary hover:bg-red-600 text-white font-black text-base h-16 lg:h-20 rounded-3xl shadow-2xl active:scale-[0.98] transition-all flex items-center justify-between px-10 group relative overflow-hidden" disabled={loading}>
+        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-base h-16 lg:h-20 rounded-3xl shadow-2xl active:scale-[0.98] transition-all flex items-center justify-between px-10 group relative overflow-hidden" disabled={loading}>
              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
              <div className="flex items-center gap-4 relative z-10">
                 {loading ? <Loader2 className="animate-spin size-6" /> : <Activity className="size-6" />}
@@ -355,7 +360,7 @@ export default function HotelSignupPage() {
              </div>
              <ArrowRight size={24} className="relative z-10 group-hover:translate-x-1 transition-transform" />
         </Button>
-    </div>
+    </form>
   );
 
   return (
