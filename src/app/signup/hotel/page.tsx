@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -19,7 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AuthForm } from '@/components/auth-form';
-import { Building, Phone, Mail, Lock, ArrowRight, User, ShieldCheck, MapPin, Globe, CheckCircle2, BedDouble, Wifi, Utensils, CigaretteOff, Waves, Dumbbell, Car, LocateFixed } from 'lucide-react';
+import { Building, Phone, Mail, Lock, ArrowRight, User, ShieldCheck, MapPin, Globe, CheckCircle2, BedDouble, Wifi, Utensils, CigaretteOff, Waves, Dumbbell, Car, LocateFixed, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -48,7 +47,7 @@ const AMENITIES = [
 const formSchema = z.object({
   hotelName: z.string().min(2, 'Hotel name is required'),
   managerName: z.string().min(3, 'Manager name is required'),
-  email: z.string().email('Please enter a valid business email.'),
+  email: z.string().email('Please enter a valid email.'),
   phoneNumber: z.string().min(9, 'Valid phone number is required'),
   address: z.string().min(5, 'Physical address required'),
   latitude: z.number(),
