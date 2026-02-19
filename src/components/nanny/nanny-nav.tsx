@@ -16,7 +16,8 @@ import {
     Zap,
     Settings,
     History,
-    LayoutDashboard
+    LayoutDashboard,
+    TrendingUp
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -61,9 +62,9 @@ export default function NannyNav() {
 
     const navItems = [
         { href: '/nanny/dashboard', label: 'Hub', icon: LayoutDashboard },
-        { href: '/nanny/history', label: 'Ledger', icon: History },
+        { href: '/nanny/insights', label: 'Stats', icon: TrendingUp },
         { label: 'Mission', icon: Zap, isCentral: true, onClick: handleTogglePresence },
-        { href: '/nanny/chats', label: 'Comms', icon: MessageSquare },
+        { href: '/nanny/wallet', label: 'Earnings', icon: Wallet },
         { href: '/nanny/profile', label: 'Identity', icon: Settings },
     ];
 

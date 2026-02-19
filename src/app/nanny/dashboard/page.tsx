@@ -44,7 +44,8 @@ import {
     LayoutDashboard,
     QrCode,
     History,
-    TrendingUp
+    TrendingUp,
+    Search
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -64,6 +65,11 @@ type NannyProfile = {
     jobsCompleted: number;
     ratePerHour: number;
     profileImageUrl?: string;
+};
+
+type WalletData = {
+    balance: number;
+    points: number;
 };
 
 type Job = {
@@ -103,9 +109,9 @@ const JobCard = ({ job, onStatusUpdate }: { job: Job, onStatusUpdate: (id: strin
                     )}>
                         {job.status.replace('_', ' ')}
                     </Badge>
-                    {isActive && <span className="text-[10px] font-bold text-primary italic opacity-60">Started 22m ago</span>}
+                    {isActive && <span className="text-[10px] font-bold text-primary italic opacity-60">Active Node</span>}
                 </div>
-                {!isActive && <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-40">2.4 km away</p>}
+                {!isActive && <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-40">Grid Synced</p>}
             </div>
             
             <div className="flex gap-5 relative z-10">
@@ -173,6 +179,11 @@ export default function NannyDashboard() {
         return doc(firestore, 'nannies', user.uid);
     }, [user, firestore]);
 
+    const walletRef = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return doc(firestore, 'wallets', user.uid);
+    }, [user, firestore]);
+
     const jobsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
         return query(
@@ -184,6 +195,7 @@ export default function NannyDashboard() {
     }, [user, firestore]);
 
     const { data: pro, isLoading: isProLoading } = useDoc<NannyProfile>(proRef);
+    const { data: wallet, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
     const { data: jobs, isLoading: isJobsLoading } = useCollection<Job>(jobsQuery);
 
     useEffect(() => {
@@ -212,7 +224,7 @@ export default function NannyDashboard() {
             .then(() => toast({ title: "Mission Synchronized", description: `Manifest updated to ${status.toUpperCase()}.` }));
     };
 
-    if (isUserLoading || isProLoading || isJobsLoading) return <LoadingSpinner />;
+    if (isUserLoading || isProLoading || isJobsLoading || isWalletLoading) return <LoadingSpinner />;
     if (!pro) return <div className="p-20 text-center uppercase font-black opacity-20">Identity Node Expired</div>;
 
     const filteredJobs = jobs?.filter(j => j.id !== '_init') || [];
@@ -220,7 +232,7 @@ export default function NannyDashboard() {
     const upcomingJobs = filteredJobs.filter(j => j.status === 'requested' || j.status === 'accepted');
 
     return (
-        <div className="flex min-h-screen bg-background text-foreground font-display text-foreground selection:bg-primary selection:text-white">
+        <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
             
             <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
                 <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/dashboard')}>
@@ -233,10 +245,10 @@ export default function NannyDashboard() {
                 <nav className="flex-1 space-y-2">
                     {[
                         { icon: LayoutDashboard, label: 'Overview', active: pathname === '/nanny/dashboard', href: '/nanny/dashboard' },
+                        { icon: TrendingUp, label: 'Care Analytics', active: pathname === '/nanny/insights', href: '/nanny/insights' },
                         { icon: History, label: 'Mission Ledger', active: pathname === '/nanny/history', href: '/nanny/history' },
-                        { icon: Wallet, label: 'Earnings', active: false, href: '#' },
-                        { icon: Activity, label: 'Analytics', active: false, href: '#' },
-                        { icon: Settings, label: 'Node Config', active: false, href: '/nanny/profile' },
+                        { icon: Wallet, label: 'Earnings', active: pathname === '/nanny/wallet', href: '/nanny/wallet' },
+                        { icon: Settings, label: 'Identity', active: pathname === '/nanny/profile', href: '/nanny/profile' },
                     ].map(item => (
                         <Link key={item.label} href={item.href} className={cn(
                             "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-bold uppercase tracking-[0.2em] text-[10px] transition-all",
@@ -253,7 +265,7 @@ export default function NannyDashboard() {
                 
                 <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                        <div className="relative group active:scale-95 transition-transform">
+                        <Link href="/nanny/profile" className="relative group active:scale-95 transition-transform">
                             <div className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 group-hover:border-primary transition-all overflow-hidden shadow-xl">
                                 <Avatar className="size-full rounded-xl">
                                     <AvatarImage src={pro.profileImageUrl || ''} className="object-cover" />
@@ -261,7 +273,7 @@ export default function NannyDashboard() {
                                 </Avatar>
                             </div>
                             <div className={cn("absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background", pro.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
-                        </div>
+                        </Link>
                         <div className="flex flex-col">
                             <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.3em] opacity-60">Verified Partner</span>
                             <h1 className="text-lg font-black uppercase tracking-tighter leading-none">Hello, {pro.firstName}</h1>
@@ -291,38 +303,38 @@ export default function NannyDashboard() {
                                 <div className="relative z-10 flex flex-col h-full justify-between gap-8">
                                     <div className="flex justify-between items-start">
                                         <div className="space-y-1">
-                                            <p className="text-[10px] font-black uppercase tracking-[0.4em] opacity-60">Daily Settlement</p>
-                                            <h2 className="text-5xl md:text-6xl font-black tracking-tighter leading-none">₣450.00</h2>
+                                            <p className="text-white/40 text-[10px] font-black uppercase tracking-[0.4em] opacity-60">Daily Settlement</p>
+                                            <h2 className="text-5xl md:text-6xl font-black tracking-tighter leading-none">₣{wallet?.balance?.toLocaleString() || '0.00'}</h2>
                                         </div>
                                         <div className="size-14 rounded-2xl bg-white/20 backdrop-blur-xl flex items-center justify-center border border-white/10 shadow-xl">
                                             <Wallet size={28} />
                                         </div>
                                     </div>
-                                    <Button variant="secondary" className="w-fit h-12 px-8 rounded-xl bg-white text-primary font-black uppercase tracking-widest text-[10px] shadow-2xl active:scale-95 transition-all">
-                                        Executive Cash-Out <ArrowRight size={14} className="ml-2" />
+                                    <Button variant="secondary" className="w-fit h-12 px-8 rounded-xl bg-white text-primary font-black uppercase tracking-widest text-[10px] shadow-xl active:scale-95 transition-all" asChild>
+                                        <Link href="/nanny/wallet">Executive Cash-Out <ArrowRight size={14} className="ml-2" /></Link>
                                     </Button>
                                 </div>
                             </Card>
                             
                             <div className="md:col-span-4 grid grid-cols-1 gap-6">
-                                <div className="p-6 rounded-[2.5rem] bg-card border border-border/50 shadow-sm flex items-center gap-5 group hover:border-primary/30 transition-all active:scale-[0.98]">
+                                <Link href="/nanny/history" className="group p-6 rounded-[2.5rem] bg-card border border-border/50 shadow-sm flex items-center gap-5 hover:border-primary/30 transition-all active:scale-[0.98]">
                                     <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary transition-all group-hover:bg-primary group-hover:text-white">
                                         <LayoutGrid size={24} />
                                     </div>
                                     <div>
-                                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Total Tasks</p>
-                                        <p className="text-2xl font-black tracking-tighter">08</p>
+                                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">History</p>
+                                        <p className="text-2xl font-black tracking-tighter">{pro.jobsCompleted || 0}</p>
                                     </div>
-                                </div>
-                                <div className="p-6 rounded-[2.5rem] bg-card border border-border/50 shadow-sm flex items-center gap-5 group hover:border-primary/30 transition-all active:scale-[0.98]">
+                                </Link>
+                                <Link href="/nanny/insights" className="group p-6 rounded-[2.5rem] bg-card border border-border/50 shadow-sm flex items-center gap-5 hover:border-primary/30 transition-all active:scale-[0.98]">
                                     <div className="size-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 transition-all group-hover:bg-emerald-500 group-hover:text-white">
                                         <Star size={24} className="fill-current" />
                                     </div>
                                     <div>
-                                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Hub Score</p>
-                                        <p className="text-2xl font-black tracking-tighter">4.98</p>
+                                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Insights</p>
+                                        <p className="text-2xl font-black tracking-tighter">{pro.rating?.toFixed(1) || '5.0'}</p>
                                     </div>
-                                </div>
+                                </Link>
                             </div>
                         </div>
                     </section>
@@ -334,7 +346,7 @@ export default function NannyDashboard() {
                                 <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Live Mission Queue</p>
                             </div>
                             <Button variant="link" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] h-auto p-0 hover:no-underline" asChild>
-                                <Link href="/nanny/history">Full History <ChevronRight size={12} className="ml-1" /></Link>
+                                <Link href="/nanny/history">Full Ledger <ChevronRight size={12} className="ml-1" /></Link>
                             </Button>
                         </div>
 

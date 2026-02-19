@@ -44,7 +44,9 @@ import {
     Loader2,
     Camera,
     Trash2,
-    Baby
+    Baby,
+    Wallet,
+    TrendingUp
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -241,8 +243,8 @@ export default function NannyProfilePage() {
                         <ArrowLeft size={20} />
                     </Button>
                     <div className="flex flex-col">
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Care Provider</span>
-                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Identity Terminal</h1>
+                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Partner Hub</span>
+                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Identity Manager</h1>
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
@@ -298,10 +300,12 @@ export default function NannyProfilePage() {
                                 <div className="w-full h-px bg-border/50 my-10"></div>
 
                                 <div className="w-full flex flex-col gap-4">
-                                    <Button className="w-full bg-primary hover:bg-red-600 text-white font-black h-16 rounded-[1.5rem] shadow-xl shadow-primary/20 uppercase tracking-widest text-xs gap-3" onClick={() => setIsEditDialogOpen(true)}>
-                                        <Edit size={18} /> Edit Business Profile
+                                    <Button asChild className="w-full bg-primary hover:bg-red-600 text-white font-black h-16 rounded-[1.5rem] shadow-xl shadow-primary/20 uppercase tracking-widest text-xs gap-3">
+                                        <Link href="/nanny/wallet">
+                                            <Wallet size={18} /> EataPay Ledger
+                                        </Link>
                                     </Button>
-                                    <Button variant="outline" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white" onClick={handleLogout}>
+                                    <Button onClick={handleLogout} variant="ghost" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white" onClick={handleLogout}>
                                         <LogOut size={18} className="mr-2" /> Disconnect Session
                                     </Button>
                                 </div>
@@ -310,6 +314,35 @@ export default function NannyProfilePage() {
                     </aside>
 
                     <div className="lg:col-span-8 space-y-12">
+                        <section className="space-y-6">
+                            <div className="flex items-center justify-between px-1">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary">Operational Config</h3>
+                                <ActivityIcon size={14} className="text-primary animate-pulse" />
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <Link href="/nanny/insights" className="flex items-center justify-between p-6 rounded-[2rem] bg-card border border-border/50 hover:border-primary/30 transition-all group shadow-sm active:scale-95">
+                                    <div className="flex items-center gap-4">
+                                        <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-inner"><TrendingUp size={22}/></div>
+                                        <div>
+                                            <p className="font-black text-sm uppercase tracking-tighter">Performance Audit</p>
+                                            <p className="text-[9px] font-bold text-muted-foreground uppercase opacity-60">Visualize mission throughput</p>
+                                        </div>
+                                    </div>
+                                    <ChevronRight size={18} className="text-muted-foreground opacity-20 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+                                </Link>
+                                <Link href="/nanny/wallet" className="flex items-center justify-between p-6 rounded-[2rem] bg-card border border-border/50 hover:border-primary/30 transition-all group shadow-sm active:scale-95">
+                                    <div className="flex items-center gap-4">
+                                        <div className="size-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 group-hover:bg-emerald-500 group-hover:text-white transition-all shadow-inner"><Wallet size={22}/></div>
+                                        <div>
+                                            <p className="font-black text-sm uppercase tracking-tighter">Earnings Ledger</p>
+                                            <p className="text-[9px] font-bold text-muted-foreground uppercase opacity-60">Manage EataPay settlements</p>
+                                        </div>
+                                    </div>
+                                    <ChevronRight size={18} className="text-muted-foreground opacity-20 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+                                </Link>
+                            </div>
+                        </section>
+
                         <section className="space-y-6">
                             <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary">Professional Narrative</h3>
                             <div className={cn("p-10 rounded-[3rem] shadow-inner relative overflow-hidden group hover:border-primary/30 transition-all duration-700", isDark ? "bg-white/5 border border-white/10" : "bg-white border border-slate-200")}>
@@ -347,43 +380,6 @@ export default function NannyProfilePage() {
                                         <Baby className="size-8 text-muted-foreground" />
                                     </div>
                                 ))}
-                            </div>
-                        </section>
-
-                        <section className="space-y-8 pb-10">
-                            <div className="flex items-center justify-between px-1">
-                                <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary">Family Feedback</h3>
-                                <button className="text-[9px] font-black text-muted-foreground uppercase tracking-widest hover:text-primary transition-colors">Audit All Logs</button>
-                            </div>
-                            <div className="flex gap-6 overflow-x-auto no-scrollbar pb-6 snap-x">
-                                {displayReviews.length > 0 ? displayReviews.map(review => (
-                                    <div key={review.id} className={cn(
-                                        "min-w-[300px] bg-card p-8 rounded-[3rem] border border-border/50 shadow-xl snap-center relative overflow-hidden group hover:border-primary/30 transition-all",
-                                        isDark ? "bg-white/5 border-white/5" : "bg-white border-slate-200"
-                                    )}>
-                                        <Quote className="absolute right-8 top-8 size-8 text-primary opacity-5 group-hover:opacity-10 transition-opacity" />
-                                        <div className="flex items-center gap-4 mb-8 relative z-10">
-                                            <Avatar className="size-12 border-2 border-primary/10 rounded-2xl shadow-md">
-                                                <AvatarImage src={review.userAvatar} />
-                                                <AvatarFallback className="font-black bg-secondary text-primary text-xs">{review.userName[0]}</AvatarFallback>
-                                            </Avatar>
-                                            <div>
-                                                <p className="font-black text-sm uppercase tracking-tighter text-foreground">{review.userName}</p>
-                                                <div className="flex gap-0.5 mt-1">
-                                                    {Array.from({length: 5}).map((_, i) => (
-                                                        <Star key={i} size={10} className={cn(i < review.rating ? "text-amber-500 fill-current" : "text-border")} />
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <p className="text-sm text-muted-foreground italic font-medium leading-relaxed">"{review.comment}"</p>
-                                    </div>
-                                )) : (
-                                    <div className="w-full py-20 text-center opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[3rem] bg-secondary/10 flex flex-col items-center justify-center gap-4">
-                                        <MessageSquare size={48} className="text-muted-foreground" />
-                                        <span className="text-[10px] font-black uppercase tracking-[0.3em]">No testimonials in cluster</span>
-                                    </div>
-                                )}
                             </div>
                         </section>
                     </div>
