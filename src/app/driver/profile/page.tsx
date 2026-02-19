@@ -3,6 +3,7 @@
 /**
  * @fileOverview Redefined Lyft Pilot Professional Terminal.
  * Featuring the EataSync S3 media protocol for high-fidelity identity management.
+ * Includes direct integration with the EataPay wallet ledger.
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -33,7 +34,8 @@ import {
     X,
     MapPin,
     Sun,
-    Moon
+    Moon,
+    Wallet
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -91,9 +93,9 @@ export default function DriverProfilePage() {
 
     const toggleTheme = () => {
         const newTheme = !isDark ? 'dark' : 'light';
-        setIsDark(!isDark);
-        localStorage.setItem('theme', newTheme);
-        if (newTheme === 'dark') document.documentElement.classList.add('dark');
+        setIsDark(newTheme);
+        localStorage.setItem('theme', newTheme ? 'dark' : 'light');
+        if (newTheme) document.documentElement.classList.add('dark');
         else document.documentElement.classList.remove('dark');
     };
 
@@ -210,7 +212,8 @@ export default function DriverProfilePage() {
                                             <AvatarImage src={driver.photoUrl} className="object-cover" />
                                             <AvatarFallback className="font-black text-4xl bg-secondary text-primary uppercase">{driver.firstName[0]}</AvatarFallback>
                                         </Avatar>
-                                        <div className="absolute bottom-2 right-2 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-20 hover:scale-110 transition-transform">
+                                        {driver.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 z-20 border-4 border-background size-10" />}
+                                        <div className="absolute bottom-2 right-2 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-30 hover:scale-110 transition-transform">
                                             {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera className="size-4" />}
                                         </div>
                                     </Label>
@@ -237,6 +240,13 @@ export default function DriverProfilePage() {
                                 <div className="w-full h-px bg-border/50 my-12"></div>
 
                                 <div className="w-full space-y-4">
+                                    <Button asChild className="w-full h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-xl shadow-primary/30 group/btn gap-3">
+                                        <Link href="/driver/wallet">
+                                            <Wallet size={18} />
+                                            EataPay Earnings Ledger
+                                            <ChevronRight size={16} className="ml-1 group-hover/btn:translate-x-1 transition-transform" />
+                                        </Link>
+                                    </Button>
                                     <div className="flex items-center gap-4 px-6 py-4 rounded-2xl bg-secondary/30 border border-border/50 text-left group hover:border-primary/30 transition-all cursor-pointer">
                                         <Mail className="size-4 text-primary" />
                                         <div className="flex flex-col min-w-0">
@@ -347,7 +357,7 @@ export default function DriverProfilePage() {
                         </section>
 
                         <div className="p-10 rounded-[3rem] bg-secondary/30 border border-border/50 text-center space-y-6">
-                            <div className="size-16 rounded-[1.5rem] bg-background mx-auto flex items-center justify-center border border-border shadow-inner">
+                            <div className="size-16 rounded-[1.5rem] bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
                                 <ShieldCheck size={32} />
                             </div>
                             <div className="space-y-2">

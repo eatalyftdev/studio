@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { ReactNode, useState, useEffect, useRef } from 'react';
@@ -30,8 +29,8 @@ import { startRtdbPresence } from '@/lib/presence-rtdb';
 
 const navItems = [
   { href: '/driver/dashboard', label: 'Radar', icon: Activity },
+  { href: '/driver/map', label: 'Grid Map', icon: MapIcon },
   { href: '/driver/history', label: 'History', icon: History },
-  { href: '/driver/wallet', label: 'Wallet', icon: Wallet },
   { href: '/driver/profile', label: 'Identity', icon: Settings },
 ];
 
