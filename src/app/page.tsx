@@ -3,6 +3,7 @@ import HeroSection from '@/components/sections/hero';
 import AboutSection from '@/components/sections/about';
 import ServicesSection from '@/components/sections/services';
 import RestaurantsSection from '@/components/sections/restaurants';
+import HotelsSection from '@/components/sections/hotels';
 import OffersSection from '@/components/sections/offers';
 import ReviewsSection from '@/components/sections/reviews';
 import DownloadAppSection from '@/components/sections/download-app';
@@ -49,6 +50,7 @@ export default function Home() {
         <AboutSection />
         <ServicesSection />
         <TripsSection />
+        <HotelsSection />
         <RestaurantsSection />
         <HandymenSection />
         <NanniesSection />

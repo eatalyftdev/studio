@@ -1,4 +1,3 @@
-
 'use client';
 
 import Image from "next/image";
@@ -152,11 +151,14 @@ export default function PartnerWithUsSection() {
     <section id="partner" className="py-16 lg:py-24 bg-secondary">
       <div className="container mx-auto px-4 md:px-6">
         <div className="text-center mb-12">
-          <h2 className="text-4xl font-bold font-headline text-foreground">
-            Grow With Eatalyft
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[10px] font-black uppercase tracking-widest mb-4">
+            Join the Grid
+          </div>
+          <h2 className="text-4xl md:text-5xl font-black font-headline text-foreground uppercase tracking-tight">
+            Grow With <span className="text-primary">Eatalyft</span>
           </h2>
-          <p className="text-lg text-muted-foreground mt-2 font-body max-w-2xl mx-auto">
-            Join our thriving ecosystem of partners and unlock new opportunities for your business and career.
+          <p className="text-lg text-muted-foreground mt-4 font-medium max-w-2xl mx-auto uppercase tracking-widest text-xs opacity-60">
+            Join our thriving ecosystem of partners and unlock new opportunities.
           </p>
         </div>
 
@@ -170,36 +172,37 @@ export default function PartnerWithUsSection() {
           <CarouselContent className="-ml-4">
             {partnerOptions.map((option) => (
               <CarouselItem key={option.id} className="pl-4 md:basis-1/2 lg:basis-1/3">
-                <Card className="overflow-hidden group bg-card h-full flex flex-col border-none shadow-md hover:shadow-xl transition-all duration-300">
+                <Card className="overflow-hidden group bg-card h-full flex flex-col border-none shadow-md hover:shadow-xl transition-all duration-700 rounded-[2.5rem]">
                     <div className="relative h-64 w-full overflow-hidden">
                         {option.image && (
                             <Image 
                                 src={option.image.imageUrl}
                                 alt={option.title}
                                 fill
-                                className="object-cover group-hover:scale-110 transition-transform duration-700"
+                                className="object-cover group-hover:scale-110 transition-transform duration-1000"
                                 data-ai-hint={option.image.imageHint}
                             />
                         )}
-                        <div className="absolute top-4 left-4 bg-background/90 backdrop-blur-md p-2 rounded-lg shadow-lg">
+                        <div className="absolute inset-0 bg-gradient-to-t from-card via-transparent to-transparent opacity-60"></div>
+                        <div className="absolute top-6 left-6 bg-background/90 backdrop-blur-md p-2.5 rounded-2xl shadow-xl border border-white/10">
                             {option.icon}
                         </div>
                     </div>
-                    <CardHeader className="flex-1">
-                        <CardTitle className="font-headline text-2xl uppercase tracking-tighter">{option.title}</CardTitle>
-                        <CardDescription className="text-muted-foreground leading-relaxed font-medium">
+                    <CardHeader className="flex-1 p-8">
+                        <CardTitle className="font-black text-2xl uppercase tracking-tighter group-hover:text-primary transition-colors">{option.title}</CardTitle>
+                        <CardDescription className="text-muted-foreground leading-relaxed font-medium uppercase tracking-widest text-[10px] opacity-60 mt-2">
                             {option.description}
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="pt-0">
+                    <CardContent className="p-8 pt-0">
                         {option.action ? (
-                            <Button onClick={option.action} className="w-full group/btn font-black uppercase tracking-widest text-[10px] h-12 rounded-xl">
-                                Register Now <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
+                            <Button onClick={option.action} className="w-full group/btn font-black uppercase tracking-widest text-[10px] h-14 rounded-2xl shadow-xl shadow-primary/20">
+                                Register Hub <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
                             </Button>
                         ) : (
-                            <Button asChild className="w-full group/btn font-black uppercase tracking-widest text-[10px] h-12 rounded-xl">
+                            <Button asChild className="w-full group/btn font-black uppercase tracking-widest text-[10px] h-14 rounded-2xl shadow-xl shadow-primary/20">
                                 <Link href={option.href}>
-                                    Join the Network <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
+                                    Initialize Node <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover/btn:translate-x-1" />
                                 </Link>
                             </Button>
                         )}
@@ -208,9 +211,9 @@ export default function PartnerWithUsSection() {
               </CarouselItem>
             ))}
           </CarouselContent>
-          <div className="flex justify-center gap-4 mt-8">
-            <CarouselPrevious className="relative inset-0 translate-y-0" />
-            <CarouselNext className="relative inset-0 translate-y-0" />
+          <div className="flex justify-center gap-4 mt-12">
+            <CarouselPrevious className="relative inset-0 translate-y-0 h-12 w-12 rounded-xl bg-background border-border hover:bg-primary hover:text-white transition-all shadow-sm" />
+            <CarouselNext className="relative inset-0 translate-y-0 h-12 w-12 rounded-xl bg-background border-border hover:bg-primary hover:text-white transition-all shadow-sm" />
           </div>
         </Carousel>
       </div>

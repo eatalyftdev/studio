@@ -32,7 +32,8 @@ import {
   Share,
   Car,
   Activity,
-  ShieldAlert
+  ShieldAlert,
+  MapPin
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
@@ -41,9 +42,9 @@ import Link from 'next/link';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
-import { PromoBanner } from '@/components/dashboard/promo-banner';
 import { Badge } from '@/components/ui/badge';
-import { collection, query, where, orderBy } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { haversineDistance } from '@/lib/utils';
 
 const TRAVEL_LIBRARIES: ('places')[] = ['places'];
 
@@ -61,6 +62,19 @@ type TravelDeal = {
   order: number;
 };
 
+type Hotel = {
+    id: string;
+    name: string;
+    address: string;
+    rating: number;
+    isVerified: boolean;
+    status: string;
+    location?: { latitude: number; longitude: number };
+    photoUrl?: string;
+    pricePerNight?: number;
+    description?: string;
+};
+
 function TravelPageContent() {
   const router = useRouter();
   const { user } = useUser();
@@ -68,7 +82,7 @@ function TravelPageContent() {
   const [activeTab, setActiveTab] = useState('Flights');
   const [tripType, setTripType] = useState('Round Trip');
   const [stayType, setStayType] = useState('All Stays');
-  const { location } = useGeolocation();
+  const { location: userLocation } = useGeolocation();
   const [address, setAddress] = useState('Locating...');
 
   const dealsQuery = useMemoFirebase(() => {
@@ -76,20 +90,36 @@ function TravelPageContent() {
       return query(collection(firestore, 'travel_deals'), where('isActive', '==', true), orderBy('order', 'asc'));
   }, [firestore]);
 
+  const hotelsRegistryQuery = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return query(collection(firestore, 'hotels'), where('status', '==', 'active'), limit(20));
+  }, [firestore]);
+
   const { data: allDeals, isLoading: areDealsLoading } = useCollection<TravelDeal>(dealsQuery);
+  const { data: rawHotels, isLoading: areHotelsLoading } = useCollection<Hotel>(hotelsRegistryQuery);
 
   const { deals, hotels } = useMemo(() => {
-      const filtered = allDeals?.filter(d => d.id !== '_init') || [];
+      const filteredDeals = allDeals?.filter(d => d.id !== '_init') || [];
+      const validHotels = rawHotels?.filter(h => h.id !== '_init') || [];
+      
+      let filteredHotels = validHotels;
+      if (userLocation) {
+          filteredHotels = validHotels.filter(hotel => {
+              if (!hotel.location?.latitude || !hotel.location?.longitude) return true;
+              return haversineDistance(userLocation, hotel.location) <= 200;
+          });
+      }
+
       return {
-          deals: filtered.filter(d => d.type === 'flight'),
-          hotels: filtered.filter(d => d.type === 'hotel')
+          deals: filteredDeals.filter(d => d.type === 'flight'),
+          hotels: filteredHotels
       };
-  }, [allDeals]);
+  }, [allDeals, rawHotels, userLocation]);
 
   useEffect(() => {
-    if (location && window.google) {
+    if (userLocation && window.google) {
       const geocoder = new window.google.maps.Geocoder();
-      geocoder.geocode({ location: { lat: location.latitude, lng: location.longitude } }, (results, status) => {
+      geocoder.geocode({ location: { lat: userLocation.latitude, lng: userLocation.longitude } }, (results, status) => {
         if (status === 'OK' && results && results[0]) {
           setAddress(results[0].address_components.find(c => c.types.includes('locality'))?.long_name || 'Cameroon Hub');
         } else {
@@ -97,14 +127,14 @@ function TravelPageContent() {
         }
       });
     }
-  }, [location]);
+  }, [userLocation]);
 
   const getInitials = (displayName: string | null) => {
     if (!displayName) return 'U';
     const names = displayName.split(' ');
-    return `${names[0]?.[0] ?? ''}${
-      names[names.length - 1]?.[0] ?? ''
-    }`.toUpperCase();
+    const first = names[0] ? names[0].charAt(0) : '';
+    const last = names.length > 1 && names[names.length - 1] ? names[names.length - 1].charAt(0) : '';
+    return `${first}${last}`.toUpperCase();
   };
 
   const renderFlightsTab = () => (
@@ -153,7 +183,7 @@ function TravelPageContent() {
           </div>
 
           <div className="relative group">
-            <PlaneLanding className="absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={20} />
+            <PlaneLanding className="absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors size={20}" />
             <Input
               className="h-16 pl-14 pr-16 text-sm font-bold rounded-2xl bg-secondary/50 border-none shadow-inner"
               placeholder="Destination Hub"
@@ -253,7 +283,7 @@ function TravelPageContent() {
                         <div className="flex items-end justify-between border-t border-white/10 pt-6">
                         <div className="flex flex-col">
                             {deal.originalPrice && (
-                            <span className="text-[10px] font-bold text-white/40 line-through tracking-widest uppercase mb-1">
+                            <span className="text-[9px] font-bold text-white/40 line-through tracking-widest uppercase mb-1">
                                 ₣{deal.originalPrice.toLocaleString()}
                             </span>
                             )}
@@ -293,7 +323,7 @@ function TravelPageContent() {
 
             <div className="p-10 rounded-[3rem] bg-secondary/30 border border-border/50 text-center space-y-6 shadow-inner">
                 <div className="size-16 rounded-[1.5rem] bg-background mx-auto flex items-center justify-center border border-border shadow-inner">
-                    <ShieldCheck className="size-10 text-primary" />
+                    <ShieldCheck size={10} className="text-primary" />
                 </div>
                 <div className="space-y-2">
                     <h4 className="text-lg font-black uppercase tracking-tighter">Horizon Secure</h4>
@@ -375,7 +405,7 @@ function TravelPageContent() {
                 <div className="flex items-center justify-between px-1">
                     <div className="flex flex-col gap-1">
                         <h3 className="text-2xl md:text-3xl font-black uppercase tracking-tighter">Elite Hospitality Hubs</h3>
-                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">High-fidelity hospitality nodes</p>
+                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">High-fidelity hospitality nodes within 200km</p>
                     </div>
                     <Button variant="ghost" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline flex items-center gap-2 group p-0">
                         Explore All <ArrowRight className="size-3 group-hover:translate-x-1 transition-transform"/></Button>
@@ -384,21 +414,21 @@ function TravelPageContent() {
                     {hotels.map(hotel => (
                         <div key={hotel.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99]">
                             <div className="relative aspect-[4/5] w-full overflow-hidden">
-                                <Image src={hotel.imageUrl} alt={hotel.title} fill className="object-cover transition-transform duration-[3000ms] group-hover:scale-110 opacity-90" />
+                                <Image src={hotel.photoUrl || "https://picsum.photos/seed/hotel/600/800"} alt={hotel.name} fill className="object-cover transition-transform duration-[3000ms] group-hover:scale-110 opacity-90" />
                                 <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent"></div>
                                 
                                 <div className="absolute top-6 left-6 bg-black/60 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-white/10 shadow-2xl flex items-center gap-2">
                                 <Star className="text-yellow-400 fill-current h-4 w-4" />
-                                <span className="text-xs font-black text-white uppercase tracking-tighter">4.9</span>
+                                <span className="text-xs font-black text-white uppercase tracking-tighter">{hotel.rating?.toFixed(1) || '4.9'}</span>
                                 </div>
                                 
                                 <div className="absolute bottom-8 left-8 right-8">
-                                    <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-3 truncate">{hotel.title}</h4>
-                                    <p className="text-xs text-white/70 mb-8 line-clamp-2 font-medium leading-relaxed uppercase tracking-widest">{hotel.description}</p>
+                                    <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-3 truncate">{hotel.name}</h4>
+                                    <p className="text-xs text-white/70 mb-8 line-clamp-2 font-medium leading-relaxed uppercase tracking-widest">{hotel.description || 'Verified luxury hospitality node.'}</p>
                                     <div className="flex items-end justify-between border-t border-white/10 pt-6">
                                         <div className="flex flex-col">
                                             <span className="text-[9px] font-black text-white/40 uppercase tracking-widest mb-1">Per Night Settlement</span>
-                                            <span className="text-3xl font-black text-white tracking-tighter leading-none">₣{hotel.discountedPrice.toLocaleString()}</span>
+                                            <span className="text-3xl font-black text-white tracking-tighter leading-none">₣{(hotel.pricePerNight || 45000).toLocaleString()}</span>
                                         </div>
                                         <Button size="icon" className="rounded-[1.5rem] size-14 bg-white text-primary hover:bg-primary hover:text-white shadow-2xl transition-all active:scale-90">
                                             <ArrowRight size={28} strokeWidth={3} />
@@ -409,6 +439,12 @@ function TravelPageContent() {
                             <div className="absolute -right-10 -bottom-10 size-32 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000"></div>
                         </div>
                     ))}
+                    {!areHotelsLoading && hotels.length === 0 && (
+                        <div className="col-span-full py-20 text-center opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[3rem]">
+                            <BedDouble size={64} className="mx-auto mb-4" />
+                            <p className="text-[10px] font-black uppercase tracking-widest">No local hubs within 200km</p>
+                        </div>
+                    )}
                 </div>
              </div>
         </div>
