@@ -187,7 +187,7 @@ function TravelPageContent() {
   };
 
   const renderFlightsTab = () => (
-    <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-1000">
+    <div key="flights-tab-content" className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-1000">
       <div className="px-6 md:px-0 space-y-8 bg-card/50 backdrop-blur-xl border border-border/50 p-8 rounded-[3rem] shadow-sm">
         <RadioGroup
           value={tripType}
@@ -387,7 +387,7 @@ function TravelPageContent() {
   );
 
   const renderHotelsTab = () => (
-    <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-1000">
+    <div key="hotels-tab-content" className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-1000">
         <div className="px-6 md:px-0 space-y-8 bg-card/50 backdrop-blur-xl border border-border/50 p-8 rounded-[3rem] shadow-sm">
             <div className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -430,7 +430,7 @@ function TravelPageContent() {
                     <Input 
                         className="h-16 pl-14 pr-16 text-sm font-bold rounded-2xl bg-secondary/50 border-none shadow-inner" 
                         placeholder="Destination Hub (e.g. Douala)" 
-                        value={hotelSearchTerm}
+                        value={hotelSearchTerm || ""}
                         onChange={(e) => setHotelSearchTerm(e.target.value)}
                     />
                     <div className="absolute inset-y-0 right-5 flex items-center">
