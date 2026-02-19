@@ -8,7 +8,7 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
 import { collection, query, where, orderBy, getDoc, doc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
@@ -67,7 +67,7 @@ const ClientIdentityNode = ({ userId }: { userId: string }) => {
         <div className="flex items-center gap-3">
             <Avatar className="size-8 border border-border/50 rounded-lg">
                 <AvatarImage src={client.photoURL} />
-                <AvatarFallback className="text-[10px] font-black bg-secondary text-primary uppercase">{client.firstName[0]}</AvatarFallback>
+                <AvatarFallback className="font-black bg-secondary text-primary uppercase">{client.firstName[0]}</AvatarFallback>
             </Avatar>
             <span className="font-bold text-xs uppercase tracking-tighter truncate max-w-[120px]">{client.firstName} {client.lastName}</span>
         </div>
@@ -132,7 +132,7 @@ const JobHistoryCard = ({ job }: { job: Job }) => {
                 </div>
             </div>
             
-            <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+            <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
         </div>
     );
 };
