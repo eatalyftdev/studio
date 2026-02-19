@@ -1,14 +1,12 @@
-
 'use client';
 
 import React from 'react';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { BedDouble, Users, Wallet, Star, Calendar, Activity, ShieldCheck, MapPin } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { BedDouble, Activity, ShieldCheck, Sparkles } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 export default function HotelDashboard() {
     const { user } = useUser();
@@ -22,91 +20,72 @@ export default function HotelDashboard() {
     const { data: hotel, isLoading } = useDoc<any>(hotelRef);
 
     if (isLoading) return <LoadingSpinner />;
-    if (!hotel) return <div className="p-20 text-center uppercase font-black opacity-20">Identity Node Missing</div>;
+    
+    // Fallback name if hotel document is still replicating
+    const displayName = hotel?.name || user?.displayName || 'Hospitality Partner';
 
     return (
-        <div className="w-full flex flex-col bg-background font-display animate-in fade-in duration-1000 pb-32">
+        <div className="w-full min-h-screen flex flex-col bg-background font-display animate-in fade-in duration-1000 pb-32">
+            {/* Professional Header Node */}
             <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-8 py-6 flex items-center justify-between">
                 <div className="flex items-center gap-4">
                     <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-lg border border-primary/20">
                         <BedDouble size={24} />
                     </div>
                     <div>
-                        <h1 className="text-2xl font-black uppercase tracking-tighter leading-none">{hotel.name}</h1>
+                        <h1 className="text-2xl font-black uppercase tracking-tighter leading-none">{displayName}</h1>
                         <p className="text-[10px] font-black text-primary uppercase tracking-[0.3em] mt-1.5 flex items-center gap-2">
                             <Activity size={10} className="animate-pulse" /> 
-                            Mission Terminal Active
+                            Management Terminal Active
                         </p>
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
                     <Badge variant="outline" className="h-10 px-5 rounded-xl font-black text-[10px] border-primary/20 text-primary bg-primary/5 uppercase tracking-widest">
-                        <ShieldCheck size={14} className="mr-2" /> Protocol Node AM-04
+                        <ShieldCheck size={14} className="mr-2" /> Node AM-04 Verified
                     </Badge>
                 </div>
             </header>
 
-            <main className="max-w-7xl mx-auto w-full p-8 md:p-12 space-y-12">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                    <Card className="rounded-[2.5rem] bg-card border border-border/50 p-8 shadow-sm group hover:border-primary/30 transition-all">
-                        <div className="flex justify-between items-start mb-6">
-                            <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-inner"><Users size={28}/></div>
-                            <Badge className="bg-green-500/10 text-green-500 font-black text-[10px]">+12%</Badge>
-                        </div>
-                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Active Occupancy</p>
-                        <h3 className="text-4xl font-black tracking-tighter mt-1">24 <span className="text-lg opacity-40">Nodes</span></h3>
-                    </Card>
-                    <Card className="rounded-[2.5rem] bg-card border border-border/50 p-8 shadow-sm group hover:border-primary/30 transition-all">
-                        <div className="flex justify-between items-start mb-6">
-                            <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-inner"><Wallet size={28}/></div>
-                            <Badge className="bg-blue-500/10 text-blue-500 font-black text-[10px]">EataPay</Badge>
-                        </div>
-                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Settled Revenue</p>
-                        <h3 className="text-4xl font-black tracking-tighter mt-1">₣1.2M</h3>
-                    </Card>
-                    <Card className="rounded-[2.5rem] bg-card border border-border/50 p-8 shadow-sm group hover:border-primary/30 transition-all">
-                        <div className="flex justify-between items-start mb-6">
-                            <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-inner"><Star size={28}/></div>
-                            <Badge className="bg-amber-500/10 text-amber-500 font-black text-[10px]">Elite</Badge>
-                        </div>
-                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Guest Verdict</p>
-                        <h3 className="text-4xl font-black tracking-tighter mt-1">4.9</h3>
-                    </Card>
+            <main className="flex-1 flex flex-col items-center justify-center p-8 md:p-12 text-center max-w-2xl mx-auto space-y-10">
+                <div className="relative">
+                    <div className="absolute inset-0 bg-primary/10 rounded-full blur-[100px] animate-pulse"></div>
+                    <div className="relative size-32 rounded-[3rem] bg-secondary flex items-center justify-center border-2 border-dashed border-border group overflow-hidden">
+                        <Sparkles size={48} className="text-muted-foreground opacity-20 group-hover:opacity-40 group-hover:scale-110 transition-all duration-1000" />
+                    </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-                    <div className="lg:col-span-8 space-y-8">
-                        <Card className="rounded-[3rem] border border-border/50 bg-card overflow-hidden shadow-sm">
-                            <CardHeader className="p-8 bg-secondary/30 border-b border-border/10">
-                                <CardTitle className="text-xl font-black uppercase tracking-tight flex items-center gap-3"><Calendar size={20} className="text-primary"/> Reservation Manifest</CardTitle>
-                            </CardHeader>
-                            <CardContent className="p-20 text-center opacity-20 grayscale">
-                                <Users size={64} className="mx-auto mb-4" />
-                                <p className="text-[10px] font-black uppercase tracking-widest">Scanning Grid for Bookings...</p>
-                            </CardContent>
-                        </Card>
+                <div className="space-y-4">
+                    <h2 className="text-4xl font-black uppercase tracking-tighter text-foreground leading-none">
+                        Command Deck <br/> <span className="text-primary">Under Construction</span>
+                    </h2>
+                    <p className="text-sm font-medium text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
+                        The Hospitality Management Manifest is being synchronized with the national grid. 
+                        Live reservations, asset control, and financial auditing modules will be initialized shortly.
+                    </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full pt-6">
+                    <div className="p-6 rounded-[2rem] bg-secondary/30 border border-border/50 text-left space-y-2 group hover:border-primary/30 transition-all">
+                        <span className="text-[9px] font-black text-primary uppercase tracking-widest">Protocol 01</span>
+                        <h4 className="font-black text-sm uppercase">Guest Ledger</h4>
+                        <p className="text-[10px] font-bold text-muted-foreground opacity-60 uppercase">Real-time occupancy tracking</p>
                     </div>
-                    <div className="lg:col-span-4 space-y-8">
-                        <Card className="rounded-[3rem] border border-border/50 bg-card p-8 space-y-8">
-                            <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary">Identity Node</h3>
-                            <div className="space-y-6">
-                                <div className="flex items-center gap-4">
-                                    <MapPin size={18} className="text-primary" />
-                                    <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground truncate">{hotel.address}</p>
-                                </div>
-                                <div className="space-y-3">
-                                    <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground opacity-40">Active Nodes (Amenities)</p>
-                                    <div className="flex flex-wrap gap-2">
-                                        {hotel.amenities?.map((a: string) => (
-                                            <Badge key={a} variant="secondary" className="text-[8px] font-black uppercase tracking-tighter bg-secondary/50">{a}</Badge>
-                                        ))}
-                                    </div>
-                                </div>
-                            </div>
-                        </Card>
+                    <div className="p-6 rounded-[2rem] bg-secondary/30 border border-border/50 text-left space-y-2 group hover:border-primary/30 transition-all">
+                        <span className="text-[9px] font-black text-primary uppercase tracking-widest">Protocol 02</span>
+                        <h4 className="font-black text-sm uppercase">Asset Manager</h4>
+                        <p className="text-[10px] font-bold text-muted-foreground opacity-60 uppercase">Room nodes & rates sync</p>
                     </div>
                 </div>
+
+                <Button variant="outline" className="rounded-xl h-12 px-8 font-black uppercase tracking-widest text-[10px] border-border" asChild>
+                    <Link href="/dashboard">Back to Main Hub</Link>
+                </Button>
             </main>
+
+            <div className="fixed bottom-10 left-0 right-0 flex justify-center opacity-20 hover:opacity-40 transition-opacity">
+                <p className="text-[10px] font-black uppercase tracking-[0.4em]">Eatalyft Hospitality Core v2.0.4</p>
+            </div>
         </div>
     );
 }
