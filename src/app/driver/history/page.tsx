@@ -10,7 +10,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy } from 'firebase/firestore';
+import { collection, query, where, orderBy, collectionGroup } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
     ArrowLeft, 
@@ -39,7 +39,7 @@ type Ride = {
     pickupAddress: string;
     dropoffAddress: string;
     fare: number;
-    status: 'completed' | 'cancelled' | 'searching' | 'matched' | 'in_progress';
+    status: 'completed' | 'cancelled' | 'searching' | 'matched' | 'in_progress' | 'driver_arriving';
     createdAt: any;
     driverId: string;
 };
@@ -54,12 +54,16 @@ const RideHistoryCard = ({ ride }: { ride: Ride }) => {
         cancelled: { color: "text-destructive bg-destructive/10 border-destructive/20", icon: XCircle },
         in_progress: { color: "text-blue-500 bg-blue-500/10 border-blue-500/20", icon: Activity },
         matched: { color: "text-orange-500 bg-orange-500/10 border-orange-500/20", icon: Clock },
+        driver_arriving: { color: "text-orange-500 bg-orange-500/10 border-orange-500/20", icon: Clock },
     };
 
     const config = statusConfig[ride.status] || { color: "text-muted-foreground bg-secondary", icon: Clock };
     const StatusIcon = config.icon;
 
-    const dateVal = ride.createdAt?.toDate ? ride.createdAt.toDate() : (ride.createdAt?.seconds ? new Date(ride.createdAt.seconds * 1000) : new Date());
+    const dateVal = useMemo(() => {
+        if (!ride.createdAt) return new Date();
+        return ride.createdAt.toDate ? ride.createdAt.toDate() : (ride.createdAt.seconds ? new Date(ride.createdAt.seconds * 1000) : new Date(ride.createdAt));
+    }, [ride.createdAt]);
 
     return (
         <div 
@@ -81,7 +85,7 @@ const RideHistoryCard = ({ ride }: { ride: Ride }) => {
                             <span className="text-[10px] font-mono font-black text-muted-foreground uppercase tracking-widest opacity-60">Ref: #{ride.id.substring(0, 8).toUpperCase()}</span>
                         </div>
                         <h3 className="text-sm font-black uppercase tracking-tight pt-1 leading-none text-foreground">
-                            {ride.dropoffAddress?.split(',')[0] || 'Unknown'} Mission
+                            {ride.dropoffAddress?.split(',')[0] || 'Horizon'} Mission
                         </h3>
                     </div>
                 </div>
@@ -144,8 +148,9 @@ export default function DriverHistoryPage() {
 
     const ridesQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
+        // Using collectionGroup + indexed query for maximum robustness across root/sub collections
         return query(
-            collection(firestore, 'rides'),
+            collectionGroup(firestore, 'rides'),
             where('driverId', '==', user.uid),
             orderBy('createdAt', 'desc')
         );
@@ -159,8 +164,8 @@ export default function DriverHistoryPage() {
         const q = searchQuery.toLowerCase().trim();
         if (!q) return valid;
         return valid.filter(r => 
-            r.pickupAddress?.toLowerCase().includes(q) || 
-            r.dropoffAddress?.toLowerCase().includes(q) ||
+            (r.pickupAddress || '').toLowerCase().includes(q) || 
+            (r.dropoffAddress || '').toLowerCase().includes(q) ||
             r.id.toLowerCase().includes(q)
         );
     }, [rides, searchQuery]);
