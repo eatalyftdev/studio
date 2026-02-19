@@ -1,16 +1,14 @@
-
 'use client';
 
 /**
  * @fileOverview Redefined Pilot Mission Ledger.
- * High-fidelity audit hub for completed and cancelled mobility missions.
- * Synchronized with the Horizon 2.0 design system and Cloud Firestore indexes.
+ * High-fidelity audit hub powered by the Rides API Authority.
+ * Synchronized with the Horizon 2.0 design system.
  */
 
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, collectionGroup } from 'firebase/firestore';
+import { useUser } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
     ArrowLeft, 
@@ -25,7 +23,8 @@ import {
     Search,
     Sun,
     Moon,
-    ShieldAlert
+    ShieldAlert,
+    RefreshCw
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -33,6 +32,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
 
 type Ride = {
     id: string;
@@ -61,8 +61,7 @@ const RideHistoryCard = ({ ride }: { ride: Ride }) => {
     const StatusIcon = config.icon;
 
     const dateVal = useMemo(() => {
-        if (!ride.createdAt) return new Date();
-        return ride.createdAt.toDate ? ride.createdAt.toDate() : (ride.createdAt.seconds ? new Date(ride.createdAt.seconds * 1000) : new Date(ride.createdAt));
+        return new Date(ride.createdAt);
     }, [ride.createdAt]);
 
     return (
@@ -128,8 +127,13 @@ const RideHistoryCard = ({ ride }: { ride: Ride }) => {
 
 export default function DriverHistoryPage() {
     const { user, isUserLoading } = useUser();
-    const firestore = useFirestore();
     const router = useRouter();
+    const { toast } = useToast();
+    
+    const [rides, setRides] = useState<Ride[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isRefreshing, setIsRefreshing] = useState(false);
+    const [error, setError] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [isDark, setIsDark] = useState(false);
 
@@ -137,6 +141,36 @@ export default function DriverHistoryPage() {
         const theme = localStorage.getItem('theme') || 'light';
         setIsDark(theme === 'dark');
     }, []);
+
+    const fetchHistory = useCallback(async (manual = false) => {
+        if (!user) return;
+        if (manual) setIsRefreshing(true);
+        else setIsLoading(true);
+        setError(null);
+
+        try {
+            const response = await fetch(`/api/rides/fetch?driverId=${user.uid}`);
+            const result = await response.json();
+
+            if (response.ok) {
+                setRides(result.rides || []);
+                if (manual) toast({ title: "Audit Synchronized", description: "Mission ledger updated from Rides API." });
+            } else {
+                throw new Error(result.error || "Authority Handshake failed.");
+            }
+        } catch (err: any) {
+            console.error("Fetch Error:", err);
+            setError(err.message);
+            toast({ variant: 'destructive', title: "Audit Node Offline", description: err.message });
+        } finally {
+            setIsLoading(false);
+            setIsRefreshing(false);
+        }
+    }, [user, toast]);
+
+    useEffect(() => {
+        if (user) fetchHistory();
+    }, [user, fetchHistory]);
 
     const toggleTheme = () => {
         const newTheme = !isDark ? 'light' : 'dark';
@@ -146,20 +180,7 @@ export default function DriverHistoryPage() {
         else document.documentElement.classList.remove('dark');
     };
 
-    const ridesQuery = useMemoFirebase(() => {
-        if (!user || !firestore) return null;
-        // Using collectionGroup + indexed query for maximum robustness across root/sub collections
-        return query(
-            collectionGroup(firestore, 'rides'),
-            where('driverId', '==', user.uid),
-            orderBy('createdAt', 'desc')
-        );
-    }, [user, firestore]);
-
-    const { data: rides, isLoading, error } = useCollection<Ride>(ridesQuery);
-
     const filteredRides = useMemo(() => {
-        if (!rides) return [];
         const valid = rides.filter(r => r.id !== '_init');
         const q = searchQuery.toLowerCase().trim();
         if (!q) return valid;
@@ -179,25 +200,6 @@ export default function DriverHistoryPage() {
 
     if (isUserLoading || isLoading) return <LoadingSpinner />;
 
-    if (error) {
-        return (
-            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
-                <div className="size-20 rounded-[2.5rem] bg-destructive/10 flex items-center justify-center text-destructive">
-                    <ShieldAlert size={40} />
-                </div>
-                <div className="space-y-2">
-                    <h2 className="text-2xl font-black uppercase tracking-tighter">Audit Node Offline</h2>
-                    <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
-                        Protocol error while fetching mission ledger. {error.code === 'failed-precondition' ? 'Mission index synchronization required.' : error.message}
-                    </p>
-                </div>
-                <Button variant="outline" className="rounded-xl px-10 h-14 font-black uppercase tracking-widest text-[10px]" onClick={() => window.location.reload()}>
-                    Retry Sync
-                </Button>
-            </div>
-        );
-    }
-
     return (
         <div className="flex min-h-screen flex-col bg-background text-foreground font-display transition-colors duration-700 pb-32">
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
@@ -210,9 +212,20 @@ export default function DriverHistoryPage() {
                         <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Mission Ledger</h1>
                     </div>
                 </div>
-                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={toggleTheme}>
-                    {isDark ? <Sun size={20} /> : <Moon size={20} />}
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button 
+                        variant="outline" 
+                        size="icon" 
+                        onClick={() => fetchHistory(true)}
+                        disabled={isRefreshing}
+                        className="rounded-2xl border-border/50 h-11 w-11 bg-secondary/50 hover:bg-secondary transition-all"
+                    >
+                        <RefreshCw size={18} className={cn(isRefreshing && "animate-spin")} />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={toggleTheme}>
+                        {isDark ? <Sun size={20} /> : <Moon size={20} />}
+                    </Button>
+                </div>
             </header>
 
             <main className="max-w-4xl mx-auto w-full p-6 space-y-8">
@@ -240,7 +253,7 @@ export default function DriverHistoryPage() {
                         </TabsList>
                         <div className="flex items-center gap-2">
                             <span className="size-2 rounded-full bg-green-500 animate-pulse"></span>
-                            <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Verified Cluster Log</span>
+                            <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Rides API Verified</span>
                         </div>
                     </div>
 
@@ -274,7 +287,7 @@ export default function DriverHistoryPage() {
                     <div className="space-y-1">
                         <h4 className="text-sm font-black uppercase tracking-widest text-foreground">Operational Audit Active</h4>
                         <p className="text-[9px] text-muted-foreground font-bold px-4 leading-relaxed uppercase tracking-widest opacity-60">
-                            Every mission is synchronized with the EataPay financial grid. Node verification AM-04 active.
+                            Every mission is synchronized with the EataPay financial grid via the Rides API. Node verification AM-04 active.
                         </p>
                     </div>
                 </div>
