@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -105,7 +106,8 @@ service cloud.firestore {
       allow list: if isAdmin() || isAccountant();
       
       match /{allSubcollections=**} {
-        // Corrected path indexing for accountant transactions audit
+        // Corrected path indexing: path[5] is the subcollection name
+        // e.g. /users/UID/transactions/TXID -> path[5] == 'transactions'
         allow read: if isOwner(userId) || isAdmin() || (isAccountant() && path[5] == 'transactions');
         allow write: if isAdmin();
       }
@@ -244,7 +246,7 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isOwner(driverId) || isAdmin();
       match /{allSubcollections=**} {
-        allow read: if isOwner(driverId) || isAdmin();
+        allow read: if isOwner(driverId) || isAdmin() || isAccountant();
         allow write: if isAdmin();
       }
     }
@@ -253,7 +255,7 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isOwner(agentId) || isAdmin();
       match /{allSubcollections=**} {
-        allow read: if isOwner(agentId) || isAdmin();
+        allow read: if isOwner(agentId) || isAdmin() || isAccountant();
         allow write: if isAdmin();
       }
     }
@@ -261,7 +263,7 @@ service cloud.firestore {
     match /vendors/{vendorId} {
        allow create, update: if (isSignedIn() && (request.resource.data.ownerId == uid() || vendorId == uid())) || isAdmin();
        match /{subcollection}/{docId=**} {
-         allow read, write: if isOwner(vendorId) || isAdmin();
+         allow read, write: if isOwner(vendorId) || isAdmin() || isAccountant();
        }
     }
 
@@ -278,7 +280,7 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isOwner(proId) || isAdmin();
       match /{allSubcollections=**} {
-        allow read: if isOwner(proId) || isAdmin();
+        allow read: if isOwner(proId) || isAdmin() || isAccountant();
         allow write: if isAdmin();
       }
     }
@@ -287,7 +289,7 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isOwner(proId) || isAdmin();
       match /{allSubcollections=**} {
-        allow read: if isOwner(proId) || isAdmin();
+        allow read: if isOwner(proId) || isAdmin() || isAccountant();
         allow write: if isAdmin();
       }
     }
@@ -334,6 +336,11 @@ service cloud.firestore {
 
     match /transactions/{id} {
       allow read: if isAdmin() || isAccountant() || (isSignedIn() && resource.data.userId == uid());
+      allow write: if isAdmin();
+    }
+
+    match /mesomb_events/{id} {
+      allow read: if isAdmin() || isAccountant();
       allow write: if isAdmin();
     }
 
