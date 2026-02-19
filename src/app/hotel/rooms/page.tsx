@@ -6,7 +6,7 @@
  * Synchronized with the EataSync S3 media protocol and Firestore core.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
     BedDouble, 
     Plus, 
@@ -27,7 +27,9 @@ import {
     Tv,
     Coffee,
     Activity,
-    ShieldCheck
+    ShieldCheck,
+    X,
+    ChevronRight
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -40,9 +42,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { setDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { setDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, serverTimestamp, arrayUnion, arrayRemove } from 'firebase/firestore';
+import { collection, query, where, doc, serverTimestamp, arrayUnion, arrayRemove, orderBy } from 'firebase/firestore';
 import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
@@ -323,7 +325,7 @@ export default function HotelRoomsPage() {
                                         <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-2 flex items-center gap-2">
                                             {room.accessType === 'card' && <CreditCard size={10} />}
                                             {room.accessType === 'key' && <Key size={10} />}
-                                            {room.accessType === 'digital' && <Smartphone size={10} />}
+                                            {room.accessType === 'digital' && <SmartphoneIcon size={10} />}
                                             {room.accessType === 'code' && <Lock size={10} />}
                                             Access Type: {room.accessType}
                                         </p>
@@ -341,7 +343,7 @@ export default function HotelRoomsPage() {
                                 </div>
 
                                 <div className="pt-6 border-t border-border/10 flex items-center justify-between gap-3">
-                                    <Button variant="ghost" size="icon" className="size-10 rounded-xl hover:bg-secondary" onClick={() => { setEditingItem(room); setIsFormOpen(true); }}><Edit size={16} /></Button>
+                                    <Button variant="ghost" size="icon" className="size-10 rounded-xl hover:bg-secondary" onClick={() => handleEditClick(room)}><Edit size={16} /></Button>
                                     <Button variant="ghost" size="icon" className="size-10 rounded-xl text-destructive hover:bg-destructive/5" onClick={() => handleDelete(room)}><Trash2 size={16} /></Button>
                                     <Button className="flex-1 h-10 rounded-xl font-black text-[9px] uppercase tracking-widest gap-2">
                                         Audit Node <ChevronRight size={12} />
@@ -377,7 +379,10 @@ export default function HotelRoomsPage() {
                     <div className="p-8">
                         <RoomManifestForm 
                             editingItem={editingItem}
-                            onFormSubmit={() => { setIsFormOpen(false); setEditingItem(null); }} 
+                            onFormSubmit={() => {
+                                setIsFormOpen(false);
+                                setEditingItem(null);
+                            }} 
                         />
                     </div>
                 </DialogContent>
@@ -390,6 +395,6 @@ function LayoutGridIcon(props: any) {
     return <Activity {...props} />;
 }
 
-function Smartphone(props: any) {
+function SmartphoneIcon(props: any) {
     return <Activity {...props} />;
 }
