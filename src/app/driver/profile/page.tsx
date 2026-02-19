@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
@@ -92,7 +93,7 @@ export default function DriverProfilePage() {
     }, []);
 
     const toggleTheme = () => {
-        const newTheme = !isDark ? 'dark' : 'light';
+        const newTheme = !isDark;
         setIsDark(newTheme);
         localStorage.setItem('theme', newTheme ? 'dark' : 'light');
         if (newTheme) document.documentElement.classList.add('dark');
@@ -356,7 +357,7 @@ export default function DriverProfilePage() {
                             </div>
                         </section>
 
-                        <div className="p-10 rounded-[3rem] bg-secondary/30 border border-border/50 text-center space-y-6">
+                        <div className="p-10 rounded-[3rem] bg-secondary/30 border border-border/50 text-center space-y-6 shadow-inner">
                             <div className="size-16 rounded-[1.5rem] bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
                                 <ShieldCheck size={32} />
                             </div>
