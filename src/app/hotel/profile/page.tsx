@@ -54,6 +54,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
+import { Card, CardContent } from '@/components/ui/card';
 
 const libraries: ("places")[] = ["places"];
 const mapContainerStyle = { width: '100%', height: '300px', borderRadius: '2rem' };
@@ -62,7 +63,7 @@ const mapOptions = {
     disableDefaultUI: true,
     zoomControl: true,
     styles: [
-        { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+        { elementType: "geometry", stylers: [{ color: "#242f3e" }] }, 
         { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] }
     ],
 };
