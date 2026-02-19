@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -33,7 +34,8 @@ import {
   Car,
   Activity,
   ShieldAlert,
-  MapPin
+  MapPin,
+  Building
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
@@ -66,6 +68,7 @@ type Hotel = {
     id: string;
     name: string;
     address: string;
+    category: string;
     rating: number;
     isVerified: boolean;
     status: string;
@@ -73,7 +76,19 @@ type Hotel = {
     photoUrl?: string;
     pricePerNight?: number;
     description?: string;
+    amenities?: string[];
 };
+
+const HOTEL_FILTER_OPTIONS = [
+    { id: 'all', label: 'All Stays' },
+    { id: 'hotel', label: 'Hotels' },
+    { id: 'motel', label: 'Motels' },
+    { id: 'resort', label: 'Resorts' },
+    { id: 'villa', label: 'Villas' },
+    { id: 'apartment', label: 'Apartments' },
+    { id: 'guesthouse', label: 'Guest Houses' },
+    { id: 'lodge', label: 'Lodges' },
+];
 
 function TravelPageContent() {
   const router = useRouter();
@@ -81,7 +96,7 @@ function TravelPageContent() {
   const firestore = useFirestore();
   const [activeTab, setActiveTab] = useState('Flights');
   const [tripType, setTripType] = useState('Round Trip');
-  const [stayType, setStayType] = useState('All Stays');
+  const [stayType, setStayType] = useState('all');
   const { location: userLocation } = useGeolocation();
   const [address, setAddress] = useState('Locating...');
 
@@ -92,7 +107,7 @@ function TravelPageContent() {
 
   const hotelsRegistryQuery = useMemoFirebase(() => {
       if (!firestore) return null;
-      return query(collection(firestore, 'hotels'), where('status', '==', 'active'), limit(20));
+      return query(collection(firestore, 'hotels'), where('status', '==', 'active'), limit(50));
   }, [firestore]);
 
   const { data: allDeals, isLoading: areDealsLoading } = useCollection<TravelDeal>(dealsQuery);
@@ -103,8 +118,15 @@ function TravelPageContent() {
       const validHotels = rawHotels?.filter(h => h.id !== '_init') || [];
       
       let filteredHotels = validHotels;
+
+      // 1. Category Filter Sync
+      if (stayType !== 'all') {
+          filteredHotels = filteredHotels.filter(h => h.category === stayType);
+      }
+
+      // 2. Geospatial Filter Sync (200km)
       if (userLocation) {
-          filteredHotels = validHotels.filter(hotel => {
+          filteredHotels = filteredHotels.filter(hotel => {
               if (!hotel.location?.latitude || !hotel.location?.longitude) return true;
               return haversineDistance(userLocation, hotel.location) <= 200;
           });
@@ -114,7 +136,7 @@ function TravelPageContent() {
           deals: filteredDeals.filter(d => d.type === 'flight'),
           hotels: filteredHotels
       };
-  }, [allDeals, rawHotels, userLocation]);
+  }, [allDeals, rawHotels, userLocation, stayType]);
 
   useEffect(() => {
     if (userLocation && window.google) {
@@ -340,14 +362,24 @@ function TravelPageContent() {
   const renderHotelsTab = () => (
     <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-1000">
         <div className="px-6 md:px-0 space-y-8 bg-card/50 backdrop-blur-xl border border-border/50 p-8 rounded-[3rem] shadow-sm">
-            <RadioGroup value={stayType} onValueChange={setStayType} className="flex flex-wrap gap-3">
-                {['All Stays', 'Hotels', 'Resorts', 'Villas'].map(type => (
-                    <Label key={type} className={cn("relative h-10 cursor-pointer items-center justify-center rounded-full border border-border/50 px-6 text-[10px] font-black uppercase tracking-widest text-muted-foreground transition-all flex", stayType === type && "border-primary bg-primary/10 text-primary shadow-sm")}>
-                        {type}
-                        <RadioGroupItem value={type} className="sr-only"/>
-                    </Label>
-                ))}
-            </RadioGroup>
+            <div className="space-y-4">
+                <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Asset Classification</Label>
+                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
+                    {HOTEL_FILTER_OPTIONS.map(opt => (
+                        <Button
+                            key={opt.id}
+                            variant={stayType === opt.id ? 'default' : 'secondary'}
+                            onClick={() => setStayType(opt.id)}
+                            className={cn(
+                                "h-10 shrink-0 px-6 rounded-full font-black text-[10px] uppercase tracking-widest transition-all",
+                                stayType === opt.id ? "shadow-lg shadow-primary/30 border-none" : "bg-card border border-border/50 text-muted-foreground hover:bg-secondary"
+                            )}
+                        >
+                            {opt.label}
+                        </Button>
+                    ))}
+                </div>
+            </div>
 
              <div className="relative pt-2">
                 <div className="relative group">
@@ -421,6 +453,12 @@ function TravelPageContent() {
                                 <Star className="text-yellow-400 fill-current h-4 w-4" />
                                 <span className="text-xs font-black text-white uppercase tracking-tighter">{hotel.rating?.toFixed(1) || '4.9'}</span>
                                 </div>
+
+                                <div className="absolute top-6 right-6">
+                                    <Badge className="bg-primary/90 backdrop-blur-md text-white border-none font-black text-[8px] uppercase tracking-widest px-3 h-6 shadow-xl">
+                                        {hotel.category || 'Hotel'}
+                                    </Badge>
+                                </div>
                                 
                                 <div className="absolute bottom-8 left-8 right-8">
                                     <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-3 truncate">{hotel.name}</h4>
@@ -440,9 +478,14 @@ function TravelPageContent() {
                         </div>
                     ))}
                     {!areHotelsLoading && hotels.length === 0 && (
-                        <div className="col-span-full py-20 text-center opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[3rem]">
-                            <BedDouble size={64} className="mx-auto mb-4" />
-                            <p className="text-[10px] font-black uppercase tracking-widest">No local hubs within 200km</p>
+                        <div className="col-span-full py-20 text-center flex flex-col items-center justify-center p-10 border-2 border-dashed border-border/50 rounded-[3.5rem] bg-secondary/10 opacity-30 grayscale group hover:opacity-50 transition-all duration-700">
+                            <BedDouble size={64} className="text-muted-foreground mb-6" />
+                            <div className="space-y-2">
+                                <h3 className="text-2xl font-black uppercase tracking-tighter">No Hubs Matched</h3>
+                                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest max-w-[250px] mx-auto leading-relaxed">
+                                    {stayType !== 'all' ? `No verified ${stayType} nodes found in this corridor.` : 'No verified hospitality hubs found within your 200km discovery radius.'}
+                                </p>
+                            </div>
                         </div>
                     )}
                 </div>

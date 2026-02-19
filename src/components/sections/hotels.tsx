@@ -1,8 +1,9 @@
+
 'use client';
 
 import React from "react";
 import Image from "next/image";
-import { Star, MapPin, ArrowRight, BedDouble, ShieldCheck, Wifi, Waves, Car } from "lucide-react";
+import { Star, MapPin, ArrowRight, BedDouble, ShieldCheck, Wifi, Waves, Car, Sparkles, Building } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Carousel,
@@ -24,6 +25,7 @@ type Hotel = {
   id: string;
   name: string;
   address: string;
+  category: string;
   rating: number;
   isVerified: boolean;
   status: string;
@@ -112,18 +114,16 @@ export default function HotelsSection() {
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent" />
                         
-                        <div className="absolute top-6 left-6 flex items-center gap-2 bg-black/60 backdrop-blur-md border border-white/10 px-3 py-1.5 rounded-2xl shadow-2xl">
+                        <div className="absolute top-6 left-6 flex items-center gap-2 bg-black/60 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-white/10 shadow-2xl">
                             <Star className="size-3.5 text-yellow-400 fill-current" />
                             <span className="font-black text-white text-[11px] uppercase tracking-tighter">{hotel.rating?.toFixed(1) || '4.9'}</span>
                         </div>
 
-                        {hotel.isVerified && (
-                            <div className="absolute top-6 right-6">
-                                <Badge className="bg-primary text-white border-none font-black text-[8px] uppercase tracking-[0.2em] px-3 py-1 shadow-xl">
-                                    <ShieldCheck size={10} className="mr-1.5" /> Verified
-                                </Badge>
-                            </div>
-                        )}
+                        <div className="absolute top-6 right-6">
+                            <Badge className="bg-primary text-white border-none font-black text-[8px] uppercase tracking-widest px-3 h-6 shadow-xl">
+                                {hotel.category || 'Hotel'}
+                            </Badge>
+                        </div>
 
                         <div className="absolute bottom-8 left-8 right-8 space-y-4">
                             <div className="space-y-1">
