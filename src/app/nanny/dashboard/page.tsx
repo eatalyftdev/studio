@@ -6,14 +6,14 @@
  * 
  * - Dual-Pane Responsive Architecture.
  * - RTDB Presence Monitoring.
- * - Real-time Mission Manifest.
+ * - Real-time Mission Manifest with Firestore Sync.
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, updateDoc, serverTimestamp, getDoc } from 'firebase/firestore';
-import { getDatabase, ref, onValue, off } from 'firebase/database';
+import { collection, query, where, orderBy, limit, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { getDatabase } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useToast } from '@/hooks/use-toast';
@@ -47,11 +47,17 @@ import {
     TrendingUp,
     Search
 } from 'lucide-react';
+import { 
+  Card, 
+  CardContent, 
+  CardHeader, 
+  CardTitle, 
+  CardDescription 
+} from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { format, formatDistanceToNow } from 'date-fns';
+import { format } from 'date-fns';
 import Link from 'next/link';
 import NannyNav from '@/components/nanny/nanny-nav';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 
 type NannyProfile = {
     id: string;
@@ -81,6 +87,7 @@ type Job = {
     scheduledAt: any;
     totalCost: number;
     createdAt: any;
+    chatId?: string;
 };
 
 const serviceIcons: Record<string, any> = {
@@ -89,7 +96,7 @@ const serviceIcons: Record<string, any> = {
     both: ShieldCheck,
 };
 
-const JobCard = ({ job, onStatusUpdate }: { job: Job, onStatusUpdate: (id: string, s: Job['status']) => void }) => {
+const JobCard = ({ job, onStatusUpdate, isNext = false }: { job: Job, onStatusUpdate: (id: string, s: Job['status']) => void, isNext?: boolean }) => {
     const Icon = serviceIcons[job.serviceType] || Baby;
     const dateVal = job.scheduledAt?.toDate ? job.scheduledAt.toDate() : new Date();
     const isActive = job.status === 'in_progress';
@@ -97,27 +104,20 @@ const JobCard = ({ job, onStatusUpdate }: { job: Job, onStatusUpdate: (id: strin
     return (
         <div className={cn(
             "group relative p-6 rounded-[2.5rem] border-2 transition-all duration-700 overflow-hidden",
-            isActive 
+            isNext || isActive
                 ? "bg-primary/5 border-primary shadow-2xl shadow-primary/10" 
                 : "bg-card border-border/50 hover:border-primary/30 shadow-sm"
         )}>
-            <div className="flex justify-between items-start mb-6">
-                <div className="flex items-center gap-2">
-                    <Badge variant={isActive ? "default" : "secondary"} className={cn(
-                        "text-[9px] font-black uppercase tracking-widest px-3 h-6",
-                        isActive ? "bg-primary animate-pulse" : "bg-secondary text-muted-foreground"
-                    )}>
-                        {job.status.replace('_', ' ')}
-                    </Badge>
-                    {isActive && <span className="text-[10px] font-bold text-primary italic opacity-60">Active Node</span>}
+            {(isNext || isActive) && (
+                <div className="absolute top-0 right-0 px-4 py-1.5 bg-primary text-white text-[9px] font-black italic rounded-bl-2xl shadow-lg uppercase tracking-widest animate-pulse">
+                    {isActive ? 'ACTIVE NOW' : 'NEXT UP'}
                 </div>
-                {!isActive && <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-40">Grid Synced</p>}
-            </div>
+            )}
             
             <div className="flex gap-5 relative z-10">
                 <div className={cn(
                     "size-14 rounded-2xl flex items-center justify-center shrink-0 shadow-sm transition-all duration-700 group-hover:scale-110",
-                    isActive ? "bg-primary text-white shadow-primary/20" : "bg-secondary text-primary"
+                    isNext || isActive ? "bg-primary text-white shadow-primary/20" : "bg-secondary text-primary"
                 )}>
                     <Icon size={28} />
                 </div>
@@ -136,7 +136,7 @@ const JobCard = ({ job, onStatusUpdate }: { job: Job, onStatusUpdate: (id: strin
                 <div className="flex items-center gap-2">
                     <Clock size={14} className="text-muted-foreground" />
                     <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                        {format(dateVal, 'p')}
+                        {format(dateVal, 'p')} • {format(dateVal, 'MMM d')}
                     </span>
                 </div>
                 
@@ -149,12 +149,18 @@ const JobCard = ({ job, onStatusUpdate }: { job: Job, onStatusUpdate: (id: strin
                     </Button>
                 ) : (
                     <div className="flex gap-2">
-                        <Button variant="ghost" size="icon" className="size-10 rounded-xl bg-secondary/50 hover:bg-primary hover:text-white transition-all">
-                            <Navigation size={16} />
+                        <Button asChild variant="ghost" size="icon" className="size-10 rounded-xl bg-secondary/50 hover:bg-primary hover:text-white transition-all">
+                            <Link href={`/nanny/mission/${job.id}`}>
+                                <Navigation size={16} />
+                            </Link>
                         </Button>
-                        <Button variant="ghost" size="icon" className="size-10 rounded-xl bg-secondary/50 hover:bg-primary hover:text-white transition-all">
-                            <MessageSquare size={16} />
-                        </Button>
+                        {job.chatId && (
+                            <Button asChild variant="ghost" size="icon" className="size-10 rounded-xl bg-secondary/50 hover:bg-primary hover:text-white transition-all">
+                                <Link href={`/chat/${job.chatId}`}>
+                                    <MessageSquare size={16} />
+                                </Link>
+                            </Button>
+                        )}
                     </div>
                 )}
             </div>
@@ -189,6 +195,7 @@ export default function NannyDashboard() {
         return query(
             collection(firestore, 'nanny_jobs'), 
             where('nannyId', '==', user.uid), 
+            where('status', 'in', ['requested', 'accepted', 'in_progress']),
             orderBy('scheduledAt', 'asc'), 
             limit(10)
         );
@@ -221,7 +228,13 @@ export default function NannyDashboard() {
         if (!firestore) return;
         const jobRef = doc(firestore, 'nanny_jobs', jobId);
         updateDoc(jobRef, { status, updatedAt: serverTimestamp() })
-            .then(() => toast({ title: "Mission Synchronized", description: `Manifest updated to ${status.toUpperCase()}.` }));
+            .then(() => {
+                toast({ title: "Mission Synchronized", description: `Manifest updated to ${status.toUpperCase()}.` });
+                if (status === 'completed') {
+                    // Logic to reset availability
+                    if (proRef) updateDoc(proRef, { availability: 'available', currentJobId: null });
+                }
+            });
     };
 
     if (isUserLoading || isProLoading || isJobsLoading || isWalletLoading) return <LoadingSpinner />;
@@ -251,7 +264,7 @@ export default function NannyDashboard() {
                         { icon: Settings, label: 'Identity', active: pathname === '/nanny/profile', href: '/nanny/profile' },
                     ].map(item => (
                         <Link key={item.label} href={item.href} className={cn(
-                            "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-bold uppercase tracking-[0.2em] text-[10px] transition-all",
+                            "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-bold uppercase tracking-widest text-[10px] transition-all",
                             item.active ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                         )}>
                             <item.icon size={16} />
@@ -356,7 +369,7 @@ export default function NannyDashboard() {
                                     <JobCard key={job.id} job={job} onStatusUpdate={handleJobStatus} />
                                 ))}
                                 {upcomingJobs.map(job => (
-                                    <JobCard key={job.id} job={job} onStatusUpdate={handleJobStatus} />
+                                    <JobCard key={job.id} job={job} onStatusUpdate={handleJobStatus} isNext={upcomingJobs.indexOf(job) === 0} />
                                 ))}
                                 {filteredJobs.length === 0 && (
                                     <div className="py-32 text-center flex flex-col items-center gap-6 opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[3rem]">
