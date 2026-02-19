@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useUser, useDoc, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
+import { useUser, useDoc, useCollection, useMemoFirebase, useAuth, useFirestore } from '@/firebase';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -109,6 +109,8 @@ const darkMapStyle = [
   { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
 ];
 
+const defaultCenter = { lat: 4.04827, lng: 9.70428 };
+
 function TravelPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -124,6 +126,7 @@ function TravelPageContent() {
   const { location: userLocation } = useGeolocation();
   const [address, setAddress] = useState('Locating...');
   const mapRef = useRef<google.maps.Map | null>(null);
+  const [isDark, setIsDark] = useState(false);
 
   // Real-time states for Stay Duration and Occupancy
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
@@ -179,6 +182,15 @@ function TravelPageContent() {
   }, [allDeals, rawHotels, userLocation, stayType, hotelSearchTerm]);
 
   useEffect(() => {
+    setIsDark(document.documentElement.classList.contains('dark'));
+    const observer = new MutationObserver(() => {
+        setIsDark(document.documentElement.classList.contains('dark'));
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     if (userLocation && window.google) {
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location: { lat: userLocation.latitude, lng: userLocation.longitude } }, (results, status) => {
@@ -190,6 +202,12 @@ function TravelPageContent() {
       });
     }
   }, [userLocation]);
+
+  const mapOptions = useMemo(() => ({
+    disableDefaultUI: true,
+    zoomControl: false,
+    styles: isDark ? darkMapStyle : [],
+  }), [isDark]);
 
   const getInitials = (displayName: string | null) => {
     if (!displayName) return 'U';
@@ -404,7 +422,7 @@ function TravelPageContent() {
   );
 
   const renderHotelsTab = () => (
-    <div key="hotels-tab-content" className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-1000">
+    <div key="hotels-tab-content" className="space-y-10 animate-in fade-in duration-1000">
         <div className="px-6 md:px-0 space-y-8 bg-card/50 backdrop-blur-xl border border-border/50 p-8 rounded-[3rem] shadow-sm">
             <div className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -571,8 +589,9 @@ function TravelPageContent() {
                         <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified {stayType !== 'all' ? stayType : 'stay'} nodes</p>
                     </div>
                     {!isHotelMapView && (
-                        <Button variant="ghost" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline flex items-center gap-2 group p-0">
-                            Explore All <ArrowRight className="size-3 group-hover:translate-x-1 transition-transform"/></Button>
+                        <Button variant="ghost" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] hover:underline flex items-center gap-2 group p-0" asChild>
+                            <Link href="/travel">Explore All <ArrowRight className="size-3 group-hover:translate-x-1 transition-transform"/></Link>
+                        </Button>
                     )}
                 </div>
 
