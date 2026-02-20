@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -51,7 +50,8 @@ import {
   Moon,
   Plane,
   Heart,
-  Globe
+  Globe,
+  ArrowRightLeft
 } from 'lucide-react';
 import {
   Select,
@@ -68,7 +68,7 @@ import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { GoogleMap, useLoadScript, MarkerF, InfoWindowF, Autocomplete } from '@react-google-maps/api';
 import { Badge } from '@/components/ui/badge';
-import { collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc } from 'firebase/firestore';
 import { haversineDistance } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -302,29 +302,10 @@ function TravelPageContent() {
           </div>
         </div>
       </div>
-
-      <section className="space-y-10">
-        <div className="flex flex-col gap-1 px-1">
-            <h3 className="text-3xl font-black uppercase tracking-tighter leading-none">Global City <span className="text-primary">Registry</span></h3>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Top mission hubs authorized by administration</p>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
-            {topCities?.filter(c => c.id !== '_init').map((city) => (
-                <div key={city.id} className="group relative aspect-square rounded-[2rem] overflow-hidden bg-secondary border border-border/50 shadow-sm hover:shadow-2xl transition-all duration-700 cursor-pointer">
-                    <Image src={city.imageUrl} alt={city.name} fill className="object-cover opacity-80 group-hover:scale-110 group-hover:opacity-100 transition-all duration-1000" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
-                    <div className="absolute bottom-6 left-6 right-6">
-                        <h4 className="text-xl font-black text-white uppercase tracking-tighter leading-none">{city.name}</h4>
-                        <p className="text-[8px] font-black text-white/60 uppercase tracking-widest mt-1.5">{city.country || 'HUB NODE'}</p>
-                    </div>
-                </div>
-            ))}
-        </div>
-      </section>
     </div>
   );
 
-  const renderHotelsTab = () => (
+  const renderHotelsTabForm = () => (
     <div key="hotels-tab-content" className="space-y-10 animate-in fade-in duration-1000">
         <div className="px-6 md:px-0 space-y-8 bg-card/50 backdrop-blur-xl border border-border/50 p-8 rounded-[3rem] shadow-sm relative overflow-hidden">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
@@ -348,7 +329,7 @@ function TravelPageContent() {
                     <BedDouble className="absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={20} />
                     <Input className="h-16 pl-14 pr-16 text-sm font-bold rounded-2xl bg-secondary/50 border-none shadow-inner" placeholder="Destination Hub (e.g. Douala)" value={hotelSearchTerm || ""} onChange={(e) => setHotelSearchTerm(e.target.value)} />
                     <div className="absolute inset-y-0 right-5 flex items-center">
-                        <Button variant="ghost" size="icon" className="size-12 rounded-xl hover:bg-primary/10 text-primary transition-all"><LocateFixed className="size-6"/></Button>
+                        <Button variant="ghost" size="icon" className="size-12 rounded-xl hover:bg-primary/10 text-primary transition-all" onClick={() => setHotelSearchTerm('')}><X className="size-6"/></Button>
                     </div>
                 </div>
             </div>
@@ -411,70 +392,100 @@ function TravelPageContent() {
                 </div>
             </div>
         </div>
-        
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-             <div className="lg:col-span-12 space-y-10">
-                <div className="flex items-center justify-between px-1">
-                    <div className="flex flex-col gap-1">
-                        <h3 className="text-3xl font-black uppercase tracking-tighter">
-                            {isHotelMapView ? 'Grid Map Intelligence' : 'Elite Hospitality Hubs'}
-                        </h3>
-                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified {stayType !== 'all' ? stayType : 'stay'} nodes • 200km discovery active</p>
-                    </div>
-                </div>
+    </div>
+  );
 
-                {isHotelMapView ? (
-                    <div className="h-[600px] w-full rounded-[3rem] overflow-hidden border border-border/50 shadow-2xl relative">
-                        <GoogleMap onLoad={(m) => { mapRef.current = m; }} mapContainerStyle={mapContainerStyle} center={userLocation ? { lat: userLocation.latitude, lng: userLocation.longitude } : defaultCenter} zoom={10} options={mapOptions}>
-                            {hotels.map(hotel => (
-                                <MarkerF key={hotel.id} position={{ lat: hotel.location?.latitude || 0, lng: hotel.location?.longitude || 0 }} onClick={() => setSelectedMapHotel(hotel)} icon={{ url: '/hotel-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />
-                            ))}
-                            {selectedMapHotel && (
-                                <InfoWindowF position={{ lat: selectedMapHotel.location?.latitude || 0, lng: selectedMapHotel.location?.longitude || 0 }} onCloseClick={() => setSelectedMapHotel(null)}>
-                                    <div className="p-3 min-w-[220px] bg-background text-foreground animate-in zoom-in-95 duration-300">
-                                        <div className="flex gap-3 mb-3">
-                                            <div className="size-12 rounded-xl bg-secondary relative overflow-hidden shrink-0"><Image src={selectedMapHotel.photoUrl || "https://picsum.photos/seed/hotel/200/200"} alt="" fill className="object-cover"/></div>
-                                            <div className="min-w-0">
-                                                <h4 className="font-black text-xs uppercase tracking-tight truncate">{selectedMapHotel.name}</h4>
-                                                <div className="flex items-center gap-1 mt-1"><Star className="size-3 text-amber-500 fill-current" /><span className="text-[10px] font-black">{selectedMapHotel.rating?.toFixed(1) || '4.9'}</span></div>
-                                            </div>
-                                        </div>
-                                        <div className="flex items-end justify-between border-t border-border/50 pt-3">
-                                            <div className="flex flex-col"><span className="text-[8px] font-black text-muted-foreground uppercase">Settlement</span><span className="text-sm font-black text-primary">₣{(selectedMapHotel.pricePerNight || 45000).toLocaleString()}</span></div>
-                                            <Button size="sm" onClick={() => handleHotelSelect(selectedMapHotel.id)} className="h-8 rounded-lg text-[9px] font-black uppercase tracking-widest px-3">Audit Hub</Button>
-                                        </div>
-                                    </div>
-                                </InfoWindowF>
-                            )}
-                        </GoogleMap>
-                    </div>
-                ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 pb-10">
-                        {hotels.map(hotel => (
-                            <div key={hotel.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99]" onClick={() => handleHotelSelect(hotel.id)}>
-                                <div className="relative aspect-[4/5] w-full overflow-hidden">
-                                    <Image src={hotel.photoUrl || "https://picsum.photos/seed/hotel/600/800"} alt={hotel.name} fill className="object-cover transition-transform duration-[3000ms] group-hover:scale-110" />
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
-                                    <div className="absolute top-6 left-6 bg-black/60 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-white/10 shadow-2xl flex items-center gap-2"><Star className="text-yellow-400 fill-current h-4 w-4" /><span className="text-xs font-black text-white uppercase tracking-tighter">{hotel.rating?.toFixed(1) || '4.9'}</span></div>
-                                    <div className="absolute top-6 right-6"><Badge className="bg-primary/90 backdrop-blur-md text-white border-none font-black text-[8px] uppercase tracking-widest px-3 h-6 shadow-xl">{hotel.category || 'Hotel'}</Badge></div>
-                                    <div className="absolute bottom-8 left-8 right-8">
-                                        <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-3 truncate drop-shadow-xl">{hotel.name}</h4>
-                                        <p className="text-xs text-white/70 mb-8 line-clamp-2 font-medium leading-relaxed uppercase tracking-widest drop-shadow-md">{hotel.description || 'Verified luxury hospitality node.'}</p>
-                                        <div className="flex items-end justify-between border-t border-white/10 pt-6">
-                                            <div className="flex flex-col"><span className="text-[9px] font-black text-white/40 uppercase tracking-widest mb-1">Nightly Settlement</span><span className="text-3xl font-black text-white tracking-tighter leading-none drop-shadow-xl">₣{(hotel.pricePerNight || 45000).toLocaleString()}</span></div>
-                                            <Button size="icon" className="rounded-[1.5rem] size-14 bg-white text-primary hover:bg-primary hover:text-white shadow-2xl transition-all active:scale-90"><ArrowRight size={28} strokeWidth={3} /></Button>
-                                        </div>
+  const renderHotelResults = () => (
+    <div className="space-y-10 animate-in fade-in duration-1000">
+        <div className="flex flex-col gap-1 px-1">
+            <h3 className="text-3xl font-black uppercase tracking-tighter">
+                {isHotelMapView ? 'Grid Map Intelligence' : 'Elite Hospitality Hubs'}
+            </h3>
+            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified {stayType !== 'all' ? stayType : 'stay'} nodes • 200km discovery active</p>
+        </div>
+
+        {isHotelMapView ? (
+            <div className="h-[600px] w-full rounded-[3rem] overflow-hidden border border-border/50 shadow-2xl relative">
+                <GoogleMap onLoad={(m) => { mapRef.current = m; }} mapContainerStyle={mapContainerStyle} center={userLocation ? { lat: userLocation.latitude, lng: userLocation.longitude } : defaultCenter} zoom={10} options={mapOptions}>
+                    {hotels.map(hotel => (
+                        <MarkerF key={hotel.id} position={{ lat: hotel.location?.latitude || 0, lng: hotel.location?.longitude || 0 }} onClick={() => setSelectedMapHotel(hotel)} icon={{ url: '/hotel-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />
+                    ))}
+                    {selectedMapHotel && (
+                        <InfoWindowF position={{ lat: selectedMapHotel.location?.latitude || 0, lng: selectedMapHotel.location?.longitude || 0 }} onCloseClick={() => setSelectedMapHotel(null)}>
+                            <div className="p-3 min-w-[220px] bg-background text-foreground animate-in zoom-in-95 duration-300">
+                                <div className="flex gap-3 mb-3">
+                                    <div className="size-12 rounded-xl bg-secondary relative overflow-hidden shrink-0"><Image src={selectedMapHotel.photoUrl || "https://picsum.photos/seed/hotel/200/200"} alt="" fill className="object-cover"/></div>
+                                    <div className="min-w-0">
+                                        <h4 className="font-black text-xs uppercase tracking-tight truncate">{selectedMapHotel.name}</h4>
+                                        <div className="flex items-center gap-1 mt-1"><Star className="size-3 text-amber-500 fill-current" /><span className="text-[10px] font-black">{selectedMapHotel.rating?.toFixed(1) || '4.9'}</span></div>
                                     </div>
                                 </div>
-                                <div className="absolute -right-10 -bottom-10 size-32 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000"></div>
+                                <div className="flex items-end justify-between border-t border-border/50 pt-3">
+                                    <div className="flex flex-col"><span className="text-[8px] font-black text-muted-foreground uppercase">Settlement</span><span className="text-sm font-black text-primary">₣{(selectedMapHotel.pricePerNight || 45000).toLocaleString()}</span></div>
+                                    <Button size="sm" onClick={() => handleHotelSelect(selectedMapHotel.id)} className="h-8 rounded-lg text-[9px] font-black uppercase tracking-widest px-3">Audit Hub</Button>
+                                </div>
                             </div>
-                        ))}
+                        </InfoWindowF>
+                    )}
+                </GoogleMap>
+            </div>
+        ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 pb-10">
+                {hotels.map(hotel => (
+                    <div key={hotel.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99]" onClick={() => handleHotelSelect(hotel.id)}>
+                        <div className="relative aspect-[4/5] w-full overflow-hidden">
+                            <Image src={hotel.photoUrl || "https://picsum.photos/seed/hotel/600/800"} alt={hotel.name} fill className="object-cover transition-transform duration-[3000ms] group-hover:scale-110" />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+                            <div className="absolute top-6 left-6 bg-black/60 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-white/10 shadow-2xl flex items-center gap-2"><Star className="text-yellow-400 fill-current h-4 w-4" /><span className="text-xs font-black text-white uppercase tracking-tighter">{hotel.rating?.toFixed(1) || '4.9'}</span></div>
+                            <div className="absolute top-6 right-6"><Badge className="bg-primary/90 backdrop-blur-md text-white border-none font-black text-[8px] uppercase tracking-widest px-3 h-6 shadow-xl">{hotel.category || 'Hotel'}</Badge></div>
+                            <div className="absolute bottom-8 left-8 right-8">
+                                <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-3 truncate drop-shadow-xl">{hotel.name}</h4>
+                                <p className="text-xs text-white/70 mb-8 line-clamp-2 font-medium leading-relaxed uppercase tracking-widest drop-shadow-md">{hotel.description || 'Verified luxury hospitality node.'}</p>
+                                <div className="flex items-end justify-between border-t border-white/10 pt-6">
+                                    <div className="flex flex-col"><span className="text-[9px] font-black text-white/40 uppercase tracking-widest mb-1">Nightly Settlement</span><span className="text-3xl font-black text-white tracking-tighter leading-none drop-shadow-xl">₣{(hotel.pricePerNight || 45000).toLocaleString()}</span></div>
+                                    <Button size="icon" className="rounded-[1.5rem] size-14 bg-white text-primary hover:bg-primary hover:text-white shadow-2xl transition-all active:scale-90"><ArrowRight size={28} strokeWidth={3} /></Button>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="absolute -right-10 -bottom-10 size-32 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000"></div>
                     </div>
-                )}
-             </div>
-        </div>
+                ))}
+            </div>
+        )}
     </div>
-  )
+  );
+
+  const renderTopCities = () => (
+    <section className="space-y-10 mt-16 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-300">
+        <div className="flex flex-col gap-1 px-1">
+            <h3 className="text-3xl font-black uppercase tracking-tighter leading-none text-foreground">Global City <span className="text-primary">Registry</span></h3>
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Top mission hubs authorized by administration</p>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
+            {topCities?.filter(c => c.id !== '_init').map((city) => (
+                <div 
+                    key={city.id} 
+                    onClick={() => {
+                        if (activeTab === 'Flights') {
+                            toast({ title: "Flight Node Active", description: `${city.name} hub selected for flight manifest.` });
+                        } else {
+                            setHotelSearchTerm(city.name);
+                            toast({ title: "Hospitality Node Sync", description: `Filtering stays in ${city.name} terminal.` });
+                        }
+                    }}
+                    className="group relative aspect-square rounded-[2rem] overflow-hidden bg-secondary border border-border/50 shadow-sm hover:shadow-2xl transition-all duration-700 cursor-pointer active:scale-95"
+                >
+                    <Image src={city.imageUrl} alt={city.name} fill className="object-cover opacity-80 group-hover:scale-110 group-hover:opacity-100 transition-all duration-1000" sizes="(max-width: 768px) 50vw, 25vw" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+                    <div className="absolute bottom-6 left-6 right-6">
+                        <h4 className="text-xl font-black text-white uppercase tracking-tighter leading-none">{city.name}</h4>
+                        <p className="text-[8px] font-black text-white/60 uppercase tracking-widest mt-1.5">{city.country || 'HUB NODE'}</p>
+                    </div>
+                </div>
+            ))}
+        </div>
+    </section>
+  );
 
   return (
     <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden bg-background text-foreground font-display max-w-7xl mx-auto border-x border-border/50 shadow-2xl animate-in fade-in duration-700">
@@ -518,7 +529,12 @@ function TravelPageContent() {
         </div>
 
         <div className="max-w-7xl mx-auto px-2 md:px-8">
-            {activeTab === 'Flights' ? renderFlightsTab() : renderHotelsTab()}
+            {activeTab === 'Flights' ? renderFlightsTab() : renderHotelsTabForm()}
+            
+            {/* Display Top Cities Globally for both tabs */}
+            {renderTopCities()}
+
+            {activeTab === 'Hotels' && renderHotelResults()}
         </div>
       </main>
       <div className="md:hidden"><BottomNav /></div>
