@@ -68,6 +68,7 @@ service cloud.firestore {
       allow create: if isSignedIn(); 
     }
     match /travel_deals/{id} { allow read: if true; }
+    match /destinations/{id} { allow read: if true; allow write: if isAdmin(); }
     match /partners/{id} { allow read: if true; }
     match /faqs/{id} { allow read: if true; }
     match /vendors/{id} { allow read: if true; }
@@ -84,7 +85,11 @@ service cloud.firestore {
     
     match /rooms/{roomId} {
       allow read: if true;
-      allow write: if isSignedIn() && (request.resource.data.hotelId == uid() || resource.data.hotelId == uid() || isAdmin());
+      allow write: if isSignedIn() && (
+        (request.method == 'create' && request.resource.data.hotelId == uid()) ||
+        (resource.data.hotelId == uid()) ||
+        isAdmin()
+      );
     }
 
     match /promo_codes/{promoId} {
@@ -106,7 +111,7 @@ service cloud.firestore {
     }
 
     match /accountants/{accountId} {
-      allow get: if isSignedIn() && (request.auth.uid == accountId || isAdmin());
+      allow get: if isSignedIn() && (request.auth.uid == accountId || isAdmin() || isAccountant());
       allow list: if isAdmin() || isAccountant();
       allow write: if isAdmin();
     }
@@ -135,6 +140,16 @@ service cloud.firestore {
       allow update: if isAdmin() || (isSignedIn() && resource.data.hotelId == uid());
     }
 
+    match /system_assets/{assetId} {
+      allow read: if isSignedIn() && (resource.data.ownerId == uid() || isAdmin() || isAccountant());
+      allow write: if isAdmin();
+    }
+    
+    match /influencers/{influencerId} {
+      allow read: if isSignedIn() && (uid() == influencerId || isAdmin() || isAccountant());
+      allow write: if isAdmin();
+    }
+    
     match /payout_requests/{requestId} {
       allow create: if isSignedIn();
       allow read: if isSignedIn() && (resource.data.userId == uid() || isAdmin() || isAccountant());
@@ -155,6 +170,181 @@ service cloud.firestore {
       match /replies/{replyId} {
         allow read, create: if isSignedIn() && (get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.userId == request.auth.uid || isAdmin() || isAccountant());
       }
+    }
+
+    match /rides/{rideId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && (
+        isAdmin() || 
+        isAccountant() ||
+        resource.data.userId == uid() || 
+        resource.data.get('driverId', '') == uid()
+      );
+      allow update: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == uid() || 
+        resource.data.get('driverId', '') == uid()
+      );
+    }
+
+    match /driver_requests/{requestId} {
+      allow read: if isSignedIn() && (resource.data.driverId == request.auth.uid || isAdmin() || isAccountant());
+      allow update: if isSignedIn() && (resource.data.driverId == request.auth.uid || isAdmin());
+    }
+
+    match /parcels/{parcelId} {
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow get: if true;
+      allow list: if isSignedIn() && (
+        isAdmin() || 
+        isAccountant() ||
+        resource.data.userId == uid() || 
+        resource.data.get('agentId', '') == uid()
+      );
+      allow update: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == uid() || 
+        resource.data.get('agentId', '') == uid()
+      );
+    }
+
+    match /bus/{bookingId} {
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn() && (isAdmin() || isAccountant() || resource.data.userId == request.auth.uid || isAgencyStaff(resource.data.agencyId));
+      allow update: if isAdmin() || isAgencyStaff(resource.data.agencyId);
+    }
+
+    match /food_orders/{orderId} {
+      allow create: if isSignedIn();
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && (
+        isAdmin() || 
+        isAccountant() ||
+        resource.data.userId == uid() || 
+        resource.data.vendorId == uid() || 
+        resource.data.get('agentId', '') == uid()
+      );
+      allow update: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.userId == uid() || 
+        resource.data.vendorId == uid() || 
+        resource.data.get('agentId', '') == uid()
+      );
+    }
+
+    match /handyman_jobs/{id} {
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn() && (isAdmin() || isAccountant() || resource.data.userId == request.auth.uid || resource.data.handymanId == request.auth.uid);
+      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.handymanId == request.auth.uid);
+    }
+
+    match /nanny_jobs/{id} {
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn() && (isAdmin() || isAccountant() || resource.data.userId == request.auth.uid || resource.data.nannyId == request.auth.uid);
+      allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.nannyId == request.auth.uid);
+    }
+
+    match /chats/{chatId} {
+      allow read: if isSignedIn() && (uid() in resource.data.participants || isAdmin() || isAccountant());
+      allow create: if isSignedIn() && (uid() in request.resource.data.participants);
+      allow update: if isSignedIn() && (uid() in resource.data.participants || isAdmin());
+      
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin() || isAccountant());
+        allow create: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+      }
+    }
+
+    /* =====================================================
+       💼 3. OPERATIONAL & PARTNER ROLES
+    ===================================================== */
+
+    match /agencies/{agencyId} {
+      allow read: if true;
+      allow create: if isOwner(agencyId) || isAdmin();
+      allow update: if isAgencyStaff(agencyId) || isAdmin();
+    }
+
+    match /trips/{tripId} {
+      allow read: if true;
+      allow create: if isSignedIn() && (isAgencyStaff(request.resource.data.agencyId) || isAdmin());
+      allow update: if isSignedIn() && (
+        isAgencyStaff(resource.data.agencyId) ||
+        isAdmin() ||
+        request.resource.data.keys().hasOnly(resource.data.keys().concat(['occupancy', 'bookedSeats', 'pendingSeats', 'updatedAt']))
+      );
+    }
+    
+    match /drivers/{driverId} {
+      allow read: if true;
+      allow create, update: if isOwner(driverId) || isAdmin();
+      match /{allSubcollections=**} {
+        allow read: if isOwner(driverId) || isAdmin() || isAccountant();
+        allow write: if isAdmin();
+      }
+    }
+    
+    match /agents/{agentId} {
+      allow read: if true;
+      allow create, update: if isOwner(agentId) || isAdmin();
+      match /{allSubcollections=**} {
+        allow read: if isOwner(agentId) || isAdmin() || isAccountant();
+        allow write: if isAdmin();
+      }
+    }
+    
+    match /vendors/{vendorId} {
+       allow create, update: if (isSignedIn() && (request.resource.data.ownerId == uid() || vendorId == uid())) || isAdmin();
+       match /{subcollection}/{docId=**} {
+         allow read, write: if isOwner(vendorId) || isAdmin() || isAccountant();
+       }
+    }
+
+    match /menu/{itemId} {
+      allow read: if true;
+      allow write: if isSignedIn() && (
+        (request.method == 'create' && request.resource.data.vendorId == uid()) ||
+        (resource.data.vendorId == uid()) ||
+        isAdmin()
+      );
+    }
+
+    match /handymen/{proId} {
+      allow read: if true;
+      allow create, update: if isOwner(proId) || isAdmin();
+      match /{allSubcollections=**} {
+        allow read: if isOwner(proId) || isAdmin() || isAccountant();
+        allow write: if isAdmin();
+      }
+    }
+
+    match /nannies/{proId} {
+      allow read: if true;
+      allow create, update: if isOwner(proId) || isAdmin();
+      match /{allSubcollections=**} {
+        allow read: if isOwner(proId) || isAdmin() || isAccountant();
+        allow write: if isAdmin();
+      }
+    }
+
+    /* =====================================================
+       💸 4. FINANCIAL CORE (Restricted)
+    ==================================================== */
+
+    match /wallets/{walletId} {
+      allow read: if isSignedIn() && (uid() == walletId || isAdmin() || isAccountant());
+      allow create: if isSignedIn() && uid() == walletId;
+      allow write: if isAdmin();
+    }
+
+    match /transactions/{id} {
+      allow read: if isAdmin() || isAccountant() || (isSignedIn() && resource.data.userId == uid());
+      allow write: if isAdmin();
+    }
+
+    match /mesomb_events/{id} {
+      allow read: if isAdmin() || isAccountant();
+      allow write: if isAdmin();
     }
 
     /* =====================================================

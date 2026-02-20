@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -59,7 +60,8 @@ import {
     Image as ImageIcon,
     ShieldCheck,
     BedDouble,
-    Calendar
+    Calendar,
+    MapPin
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
@@ -110,6 +112,7 @@ const AdminSidebar = () => {
       {
         label: 'Content & Engagement',
         items: [
+          { href: '/admin/management/destinations', label: 'Top Cities', icon: MapPin },
           { href: '/admin/management/faqs', label: 'FAQ Hub', icon: FileQuestion },
           { href: '/admin/management/blog', label: 'Editorial Hub', icon: FileText },
           { href: '/admin/management/travel-deals', label: 'Corridor Ads', icon: Plane },
