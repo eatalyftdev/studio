@@ -1,9 +1,10 @@
+
 'use client';
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, ArrowUpDown, Utensils, ShieldCheck, Wallet, Edit, Trash, Store, User, BadgeCheck, UserCheck, UserX, Plus, Camera, MapPin, Phone, Mail, Lock, Clock, Sparkles, Map as MapIcon, LocateFixed } from 'lucide-react';
+import { MoreHorizontal, ArrowUpDown, Utensils, ShieldCheck, Wallet, Edit, Trash, Store, User, BadgeCheck, UserCheck, UserX, Plus, Camera, MapPin, Phone, Mail, Lock, Clock, Sparkles, Map as MapIcon, LocateFixed, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -24,7 +25,7 @@ import { collection, query, doc, writeBatch, updateDoc, getDoc } from 'firebase/
 import LoadingSpinner from '@/components/loading-spinner';
 import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -36,6 +37,8 @@ import { cn } from '@/lib/utils';
 import { createVendorAction } from './vendor-actions';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
 import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
+import { useS3Upload } from '@/hooks/use-s3-upload';
+import Image from 'next/image';
 
 const libraries: ("places")[] = ["places"];
 
@@ -81,7 +84,7 @@ const vendorSchema = z.object({
   address: z.string().min(5, "Address required"),
   latitude: z.number(),
   longitude: z.number(),
-  photoUrl: z.string().url("Invalid photo URL").optional().or(z.literal('')),
+  photoUrl: z.string().optional().or(z.literal('')),
   slogan: z.string().optional(),
   estimatedPrepTime: z.coerce.number().min(1).default(25),
   cuisine: z.string().optional(),
@@ -91,8 +94,10 @@ type VendorFormValue = z.infer<typeof vendorSchema>;
 
 function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const { toast } = useToast();
+    const { uploadFile, isUploading } = useS3Upload();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
     const [autocomplete, setAutocomplete] = React.useState<google.maps.places.Autocomplete | null>(null);
+    const [syncedPhotoUrl, setSyncedPhotoUrl] = React.useState<string | null>(null);
     
     const form = useForm<VendorFormValue>({
         resolver: zodResolver(vendorSchema),
@@ -110,6 +115,17 @@ function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
             cuisine: 'African, Gourmet',
         }
     });
+
+    const handlePhotoSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const result = await uploadFile(file, 'vendors');
+        if (result) {
+            setSyncedPhotoUrl(result.publicUrl);
+            form.setValue('photoUrl', result.publicUrl);
+            toast({ title: "Visual Node Synced" });
+        }
+    };
 
     const onPlaceChanged = () => {
         if (autocomplete !== null) {
@@ -143,6 +159,7 @@ function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
         try {
             const result = await createVendorAction({
                 ...data,
+                photoUrl: syncedPhotoUrl,
                 cuisine: data.cuisine ? data.cuisine.split(',').map(c => c.trim()) : []
             });
 
@@ -162,6 +179,28 @@ function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4 max-h-[70vh] overflow-y-auto no-scrollbar px-1">
+                
+                <div className="flex flex-col items-center py-6 bg-secondary/30 rounded-[2rem] border border-border/50 shadow-inner relative group">
+                    <div className="size-32 rounded-2xl overflow-hidden relative border-2 border-primary/20 shadow-xl bg-background flex items-center justify-center">
+                        {syncedPhotoUrl ? (
+                            <Image 
+                                src={syncedPhotoUrl} 
+                                alt="Vendor" 
+                                fill 
+                                className="object-cover" 
+                                unoptimized={syncedPhotoUrl.startsWith('blob:')}
+                            />
+                        ) : (
+                            <Store size={32} className="text-muted-foreground opacity-20" />
+                        )}
+                        {isUploading && <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-20"><Loader2 className="animate-spin text-white" /></div>}
+                    </div>
+                    <input type="file" id="vendor-photo-upload" className="sr-only" onChange={handlePhotoSync} accept="image/*" disabled={isUploading} />
+                    <Label htmlFor="vendor-photo-upload" className="mt-4 px-5 h-10 rounded-xl bg-primary text-white font-black uppercase text-[8px] tracking-[0.2em] cursor-pointer hover:bg-red-600 transition-all shadow-lg active:scale-95 flex items-center gap-2">
+                        <Camera size={14} /> {isUploading ? 'SYNCING...' : 'SYNC PHOTO'}
+                    </Label>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <FormField control={form.control} name="name" render={({ field }) => (
                         <FormItem>
@@ -236,13 +275,6 @@ function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                 </section>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <FormField control={form.control} name="photoUrl" render={({ field }) => (
-                        <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Visual Node URL</FormLabel>
-                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-mono text-[10px]" placeholder="https://..." {...field} /></FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )} />
                     <FormField control={form.control} name="estimatedPrepTime" render={({ field }) => (
                         <FormItem>
                             <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Prep Velocity (Mins)</FormLabel>
@@ -250,17 +282,16 @@ function AddVendorForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                             <FormMessage />
                         </FormItem>
                     )} />
+                    <FormField control={form.control} name="cuisine" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Cuisine Taxonomy (CSV)</FormLabel>
+                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="African, Gourmet, BBQ" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
                 </div>
 
-                <FormField control={form.control} name="cuisine" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Cuisine Taxonomy (CSV)</FormLabel>
-                        <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" placeholder="African, Gourmet, BBQ" {...field} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )} />
-
-                <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+                <Button type="submit" disabled={isSubmitting || isUploading} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
                     {isSubmitting ? 'Synchronizing Cluster...' : 'Deploy Vendor Node'}
                 </Button>
             </form>
@@ -287,13 +318,16 @@ const getColumns = (
     header: 'Culinary Partner',
     cell: ({ row }) => {
         const vendor = row.original;
-        const fallbackImage = PlaceHolderImages.find(p => p.id === 'restaurant-1');
+        const logo = vendor.photoUrl;
+        const isUrlMalformed = !logo || logo.includes('https://.s3') || !logo.startsWith('http');
+        const finalLogo = isUrlMalformed ? null : logo;
+        
         return (
             <div className="flex items-center gap-3">
                  <div className="relative">
                     <Avatar className="h-9 w-9 border border-border/50">
-                        <AvatarImage src={vendor.photoUrl || fallbackImage?.imageUrl} alt={vendor.name} />
-                        <AvatarFallback>{vendor.name?.[0]}</AvatarFallback>
+                        <AvatarImage src={finalLogo || ""} alt={vendor.name} className="object-cover" />
+                        <AvatarFallback className="font-black bg-secondary text-primary uppercase text-xs">{vendor.name?.[0]}</AvatarFallback>
                     </Avatar>
                     {vendor.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 h-4 w-4"/>}
                 </div>
@@ -538,7 +572,7 @@ export default function VendorsPage() {
             <AlertDialogContent className="rounded-2xl border-none shadow-2xl">
                 <AlertDialogHeader>
                     <AlertDialogTitle className="font-black uppercase tracking-tighter text-xl text-destructive text-center">Execute Nuclear Wipe</AlertDialogTitle>
-                    <AlertDialogDescription className="text-center font-medium leading-relaxed">
+                    <AlertDialogDescription className="text-center font-medium leading-relaxed mt-2">
                         This will permanently erase <strong>{vendorToDelete?.name}</strong> and all associated partner records. This action is terminal.
                     </AlertDialogDescription>
                 </AlertDialogHeader>

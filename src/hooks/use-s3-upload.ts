@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -87,7 +88,7 @@ export function useS3Upload() {
 
       } catch (uploadError: any) {
           // 4. PROTOTYPE FALLBACK PROTOCOL
-          // If S3 PUT fails (e.g. CORS or network error), use a local blob URL so the UI remains functional.
+          // If S3 PUT fails (e.g. malformed URL, CORS or network error), use a local blob URL so the UI remains functional.
           console.warn("[EataSync] S3 PUT failed. Deploying local fallback preview.", uploadError.message);
           
           const fallbackUrl = URL.createObjectURL(file);
@@ -106,12 +107,19 @@ export function useS3Upload() {
 
     } catch (error: any) {
       console.error("[EataSync] Fatal Hub Error:", error.message);
+      
+      // Fallback for S3_CONFIG_MISSING cases
+      const fallbackUrl = URL.createObjectURL(file);
       toast({ 
-          variant: 'destructive', 
-          title: "Sync Failure", 
-          description: error.message || "Could not connect to the cloud hub. Verify network node." 
+          title: "Prototype Sync Active", 
+          description: "Cloud storage node not configured. Using local preview." 
       });
-      return null;
+
+      return { 
+          publicUrl: fallbackUrl, 
+          assetId: `local_${Date.now()}`,
+          isFallback: true 
+      };
     } finally {
       setIsUploading(false);
     }

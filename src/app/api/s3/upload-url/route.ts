@@ -29,8 +29,8 @@ export async function POST(request: NextRequest) {
     }
 
     // CRITICAL: Prevent malformed URL generation if BUCKET_NAME is missing
-    if (!BUCKET_NAME || BUCKET_NAME.trim() === '') {
-        console.error("[AWS SDK] AWS_S3_BUCKET_NAME is not defined in environment.");
+    if (!BUCKET_NAME || BUCKET_NAME.trim() === '' || BUCKET_NAME === 'undefined') {
+        console.error("[AWS SDK] AWS_S3_BUCKET_NAME is not defined or invalid in environment.");
         return NextResponse.json({ 
             error: "Cloud storage node offline. Bucket name missing in server environment.",
             code: "S3_CONFIG_MISSING"

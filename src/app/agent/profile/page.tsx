@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -42,7 +43,8 @@ import {
     MapPin,
     Shield,
     ArrowLeft,
-    Zap
+    Zap,
+    ShieldAlert
 } from 'lucide-react';
 import { format, isToday } from 'date-fns';
 import { Order } from '@/lib/types';
@@ -218,6 +220,8 @@ export default function AgentProfilePage() {
         return <div className="text-center p-20 uppercase font-black opacity-20">Pilot Node Offline</div>;
     }
 
+    const isUrlValid = (url?: string) => !!url && url.startsWith('http') && !url.includes('https://.s3');
+
     return (
         <div className="relative flex min-h-screen w-full flex-col bg-background text-foreground font-display antialiased transition-colors duration-700">
             <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-md px-6 py-4 flex items-center justify-between border-b border-border/50">
@@ -257,7 +261,7 @@ export default function AgentProfilePage() {
                                     <Label htmlFor="agent-photo-sync" className="cursor-pointer">
                                         <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl animate-pulse opacity-40"></div>
                                         <Avatar className="size-40 border-4 border-background shadow-2xl relative z-10 rounded-[2.5rem]">
-                                            <AvatarImage src={agent.photoUrl} className="object-cover" />
+                                            <AvatarImage src={isUrlValid(agent.photoUrl) ? agent.photoUrl : ""} className="object-cover" />
                                             <AvatarFallback className="font-black text-4xl bg-secondary text-primary">{agent.firstName[0]}</AvatarFallback>
                                         </Avatar>
                                         {agent.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 z-20 border-4 border-background size-10" />}
@@ -353,19 +357,33 @@ export default function AgentProfilePage() {
                             <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest ml-1 opacity-60">Max size: 5MB per visual node (JPEG, PNG, WEBP)</p>
                             
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-                                {agent.documents?.map((docUrl, i) => (
-                                    <div key={i} className="aspect-square rounded-[2rem] bg-card border border-border/50 overflow-hidden relative group shadow-sm hover:border-primary/30 transition-all duration-700">
-                                        <Image src={docUrl} alt="Document Node" fill className="object-cover opacity-20 group-hover:opacity-100 transition-all duration-1000 group-hover:scale-110" />
-                                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
-                                            <ShieldCheck size={24} className="text-white" />
-                                            <span className="text-[8px] font-black text-white uppercase tracking-widest">Verified</span>
+                                {agent.documents?.map((docUrl, i) => {
+                                    const isValid = isUrlValid(docUrl);
+                                    return (
+                                        <div key={i} className="aspect-square rounded-[2rem] bg-card border border-border/50 overflow-hidden relative group shadow-sm hover:border-primary/30 transition-all duration-700">
+                                            <Image 
+                                                src={isValid ? docUrl : `https://picsum.photos/seed/${i}/400/400`} 
+                                                alt="Document Node" 
+                                                fill 
+                                                className="object-cover opacity-20 group-hover:opacity-100 transition-all duration-1000 group-hover:scale-110" 
+                                                unoptimized={docUrl?.startsWith('blob:')}
+                                            />
+                                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
+                                                <ShieldCheck size={24} className="text-white" />
+                                                <span className="text-[8px] font-black text-white uppercase tracking-widest">Verified</span>
+                                            </div>
+                                            {!isValid && (
+                                                <div className="absolute top-2 right-2 z-20">
+                                                    <ShieldAlert size={12} className="text-primary" />
+                                                </div>
+                                            )}
+                                            <div className="relative z-10 flex flex-col items-center gap-2">
+                                                <FileText size={24} className="text-primary group-hover:opacity-0 transition-opacity" />
+                                                <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground group-hover:opacity-0 transition-opacity">Node AM-04-ID</span>
+                                            </div>
                                         </div>
-                                        <div className="relative z-10 flex flex-col items-center gap-2">
-                                            <FileText size={24} className="text-primary group-hover:opacity-0 transition-opacity" />
-                                            <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground group-hover:opacity-0 transition-opacity">Node AM-04-ID</span>
-                                        </div>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                                 
                                 {(!agent.documents || agent.documents.length < 3) && Array.from({length: 3 - (agent.documents?.length || 0)}).map((_, i) => (
                                     <div key={`empty-${i}`} className="aspect-square rounded-[2rem] bg-secondary/20 border border-border/50 flex flex-col items-center justify-center gap-3 p-4 opacity-20 grayscale">
@@ -375,33 +393,6 @@ export default function AgentProfilePage() {
                                         <span className="text-[8px] font-black uppercase tracking-widest text-center leading-relaxed">Awaiting <br/> Manifest</span>
                                     </div>
                                 ))}
-                            </div>
-                        </section>
-
-                        <section className="space-y-6">
-                            <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Asset Intelligence</h3>
-                            <div className="p-8 rounded-[3rem] bg-card border border-border/50 shadow-sm relative overflow-hidden group">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-10 relative z-10">
-                                    <div className="flex items-center gap-5">
-                                        <div className="size-14 rounded-2xl bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-inner">
-                                            <Bike size={24}/>
-                                        </div>
-                                        <div className="flex flex-col">
-                                            <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Fleet Model</span>
-                                            <span className="text-base font-black uppercase tracking-tighter">{agent.vehicleDetails.model}</span>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-5">
-                                        <div className="size-14 rounded-2xl bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-inner">
-                                            <ShieldCheck size={24} />
-                                        </div>
-                                        <div className="flex flex-col">
-                                            <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Digital Plate</span>
-                                            <span className="text-base font-black uppercase tracking-tighter font-mono">{agent.vehicleDetails.licensePlate}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000"></div>
                             </div>
                         </section>
 

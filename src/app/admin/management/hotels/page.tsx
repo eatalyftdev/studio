@@ -1,9 +1,10 @@
+
 'use client';
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Building, Star, Plus, ShieldCheck, MapPin, Activity, Calendar, Receipt, User, Trash2, Mail, Lock, Phone, Sparkles } from 'lucide-react';
+import { MoreHorizontal, Building, Star, Plus, ShieldCheck, MapPin, Activity, Calendar, Receipt, User, Trash2, Mail, Lock, Phone, Sparkles, Camera, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -30,6 +31,8 @@ import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useS3Upload } from '@/hooks/use-s3-upload';
+import Image from 'next/image';
 
 type Hotel = {
   id: string;
@@ -41,18 +44,7 @@ type Hotel = {
   status: 'active' | 'pending' | 'suspended';
   managerId: string;
   pricePerNight: number;
-};
-
-type HotelBooking = {
-    id: string;
-    userId: string;
-    hotelId: string;
-    hotelName: string;
-    totalAmount: number;
-    status: string;
-    checkIn: any;
-    checkOut: any;
-    createdAt: any;
+  photoUrl?: string;
 };
 
 const HOTEL_CATEGORIES = [
@@ -74,13 +66,16 @@ const hotelSchema = z.object({
   address: z.string().min(5, "Address required"),
   pricePerNight: z.coerce.number().min(100, "Min ₣100 per night"),
   password: z.string().min(8, "Security key required (8 chars)"),
+  photoUrl: z.string().optional().or(z.literal('')),
 });
 
 type HotelFormValue = z.infer<typeof hotelSchema>;
 
 function AddHotelForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const { toast } = useToast();
+    const { uploadFile, isUploading } = useS3Upload();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const [syncedPhotoUrl, setSyncedPhotoUrl] = React.useState<string | null>(null);
     
     const form = useForm<HotelFormValue>({
         resolver: zodResolver(hotelSchema),
@@ -93,13 +88,25 @@ function AddHotelForm({ onFormSubmit }: { onFormSubmit: () => void }) {
             address: '',
             pricePerNight: 25000,
             password: '',
+            photoUrl: '',
         }
     });
+
+    const handlePhotoSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const result = await uploadFile(file, 'hotels');
+        if (result) {
+            setSyncedPhotoUrl(result.publicUrl);
+            form.setValue('photoUrl', result.publicUrl);
+            toast({ title: "Visual Node Synced" });
+        }
+    };
 
     const onSubmit = async (data: HotelFormValue) => {
         setIsSubmitting(true);
         try {
-            const result = await createHotelAction(data);
+            const result = await createHotelAction({ ...data, photoUrl: syncedPhotoUrl });
             if (result.success) {
                 toast({ title: "Hospitality Node Deployed", description: "Hotel partner and manager initialized via Admin SDK." });
                 onFormSubmit();
@@ -115,7 +122,29 @@ function AddHotelForm({ onFormSubmit }: { onFormSubmit: () => void }) {
 
     return (
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4 max-h-[70vh] overflow-y-auto no-scrollbar px-1">
+                
+                <div className="flex flex-col items-center py-6 bg-secondary/30 rounded-[2rem] border border-border/50 shadow-inner relative group">
+                    <div className="size-32 rounded-2xl overflow-hidden relative border-2 border-primary/20 shadow-xl bg-background flex items-center justify-center">
+                        {syncedPhotoUrl ? (
+                            <Image 
+                                src={syncedPhotoUrl} 
+                                alt="Hotel" 
+                                fill 
+                                className="object-cover" 
+                                unoptimized={syncedPhotoUrl.startsWith('blob:')}
+                            />
+                        ) : (
+                            <Building size={32} className="text-muted-foreground opacity-20" />
+                        )}
+                        {isUploading && <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-20"><Loader2 className="animate-spin text-white" /></div>}
+                    </div>
+                    <input type="file" id="hotel-node-upload" className="sr-only" onChange={handlePhotoSync} accept="image/*" disabled={isUploading} />
+                    <Label htmlFor="hotel-node-upload" className="mt-4 px-5 h-10 rounded-xl bg-primary text-white font-black uppercase text-[8px] tracking-[0.2em] cursor-pointer hover:bg-red-600 transition-all shadow-lg active:scale-95 flex items-center gap-2">
+                        <Camera size={14} /> {isUploading ? 'SYNCING...' : 'SYNC HERO'}
+                    </Label>
+                </div>
+
                 <div className="grid grid-cols-2 gap-4">
                     <FormField control={form.control} name="hotelName" render={({ field }) => (
                         <FormItem>
@@ -176,31 +205,7 @@ function AddHotelForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                     )} />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                    <FormField control={form.control} name="phoneNumber" render={({ field }) => (
-                        <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Support Mobile</FormLabel>
-                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )} />
-                    <FormField control={form.control} name="address" render={({ field }) => (
-                        <FormItem>
-                            <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Physical Address</FormLabel>
-                            <FormControl><Input className="h-12 bg-secondary/50 border-none rounded-xl font-bold" {...field} /></FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    )} />
-                </div>
-
-                <div className="p-4 rounded-xl bg-primary/5 border border-primary/10 flex items-start gap-3">
-                    <ShieldCheck className="size-4 text-primary shrink-0 mt-0.5" />
-                    <p className="text-[9px] font-bold text-muted-foreground leading-relaxed uppercase">
-                        Admin SDK Protocol: This operation bypasses client rules to atomically create both database nodes and authentication credentials.
-                    </p>
-                </div>
-
-                <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+                <Button type="submit" disabled={isSubmitting || isUploading} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
                     {isSubmitting ? 'Syncing Network...' : 'Initialize Hotel Hub'}
                 </Button>
             </form>
@@ -238,10 +243,7 @@ export default function AdminHotelsManagement() {
     const [isCreateOpen, setIsCreateOpen] = React.useState(false);
 
     const hotelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'hotels'), orderBy('name', 'asc')) : null, [firestore]);
-    const bookingsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'hotel_bookings'), orderBy('createdAt', 'desc')) : null, [firestore]);
-
     const { data: hotels, isLoading: isHotelsLoading } = useCollection<Hotel>(hotelsQuery);
-    const { data: bookings, isLoading: isBookingsLoading } = useCollection<HotelBooking>(bookingsQuery);
 
     const handleStatusUpdate = async (id: string, status: string) => {
         const result = await adminUpdateDocument('hotels', id, { status });
@@ -257,17 +259,26 @@ export default function AdminHotelsManagement() {
         {
             accessorKey: 'name',
             header: 'Hospitality Hub',
-            cell: ({ row }) => (
-                <div className="flex items-center gap-3">
-                    <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm border border-primary/10 shrink-0">
-                        <Building size={20} />
+            cell: ({ row }) => {
+                const photo = row.original.photoUrl;
+                const isUrlMalformed = !photo || photo.includes('https://.s3') || !photo.startsWith('http');
+                const finalPhoto = isUrlMalformed ? null : photo;
+
+                return (
+                    <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm border border-primary/10 shrink-0 overflow-hidden">
+                            <Avatar className="size-full rounded-none">
+                                <AvatarImage src={finalPhoto || ""} className="object-cover" />
+                                <AvatarFallback className="bg-transparent"><Building size={20} /></AvatarFallback>
+                            </Avatar>
+                        </div>
+                        <div className="flex flex-col min-w-0">
+                            <span className="font-black text-sm uppercase tracking-tighter truncate">{row.original.name}</span>
+                            <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">{row.original.category}</span>
+                        </div>
                     </div>
-                    <div className="flex flex-col min-w-0">
-                        <span className="font-black text-sm uppercase tracking-tighter truncate">{row.original.name}</span>
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">{row.original.category}</span>
-                    </div>
-                </div>
-            )
+                );
+            }
         },
         {
             accessorKey: 'managerId',
@@ -307,43 +318,6 @@ export default function AdminHotelsManagement() {
         }
     ];
 
-    const bookingColumns: ColumnDef<HotelBooking>[] = [
-        {
-            accessorKey: 'id',
-            header: 'Manifest ID',
-            cell: ({ row }) => <span className="font-mono text-[10px] font-black uppercase">#{row.original.id.substring(0,8)}</span>
-        },
-        {
-            accessorKey: 'hotelName',
-            header: 'Hub Node',
-            cell: ({ row }) => <span className="text-xs font-black uppercase tracking-tighter text-foreground">{row.original.hotelName}</span>
-        },
-        {
-            accessorKey: 'userId',
-            header: 'Guest',
-            cell: ({ row }) => <IdentityDisplay userId={row.original.userId} />
-        },
-        {
-            accessorKey: 'checkIn',
-            header: 'Cycle Period',
-            cell: ({ row }) => {
-                const start = row.original.checkIn?.toDate?.() || new Date();
-                const end = row.original.checkOut?.toDate?.() || new Date();
-                return <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">{format(start, 'MMM d')} ➞ {format(end, 'MMM d')}</span>;
-            }
-        },
-        {
-            accessorKey: 'totalAmount',
-            header: 'Settlement',
-            cell: ({ row }) => <span className="font-black text-primary">₣{row.original.totalAmount.toLocaleString()}</span>
-        },
-        {
-            accessorKey: 'status',
-            header: 'State',
-            cell: ({ row }) => <Badge variant="outline" className="capitalize text-[8px] font-black h-5 px-2">{row.original.status}</Badge>
-        }
-    ];
-
     return (
         <div className="w-full space-y-10 animate-in fade-in duration-700">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
@@ -366,35 +340,19 @@ export default function AdminHotelsManagement() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-10">
-                <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
-                    <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 px-8">
-                        <div className="flex items-center gap-3">
-                            <Building className="text-primary size-5" />
-                            <CardTitle className="text-xl font-black uppercase tracking-tight">Authorized Stays</CardTitle>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="p-0">
-                        {isHotelsLoading ? <div className="p-20 flex justify-center"><LoadingSpinner /></div> : (
-                            <DataTable columns={hotelColumns} data={hotels?.filter(h => h.id !== '_init') || []} filterColumn="name" />
-                        )}
-                    </CardContent>
-                </Card>
-
-                <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
-                    <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 px-8">
-                        <div className="flex items-center gap-3">
-                            <Calendar className="text-primary size-5" />
-                            <CardTitle className="text-xl font-black uppercase tracking-tight">Global Reservations Manifest</CardTitle>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="p-0">
-                        {isBookingsLoading ? <div className="p-20 flex justify-center"><LoadingSpinner /></div> : (
-                            <DataTable columns={bookingColumns} data={bookings?.filter(b => b.id !== '_init') || []} filterColumn="hotelName" />
-                        )}
-                    </CardContent>
-                </Card>
-            </div>
+            <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
+                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6 px-8">
+                    <div className="flex items-center gap-3">
+                        <Building className="text-primary size-5" />
+                        <CardTitle className="text-xl font-black uppercase tracking-tight">Authorized Stays</CardTitle>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                    {isHotelsLoading ? <div className="p-20 flex justify-center"><LoadingSpinner /></div> : (
+                        <DataTable columns={hotelColumns} data={hotels?.filter(h => h.id !== '_init') || []} filterColumn="name" />
+                    )}
+                </CardContent>
+            </Card>
 
             <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
                 <DialogContent className="max-w-xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">

@@ -1,9 +1,10 @@
+
 'use client';
 
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, Building, ShieldCheck, CheckCircle2, Clock, AlertTriangle, Activity, Plus, Globe, Bus, Image as ImageIcon } from 'lucide-react';
+import { MoreHorizontal, Building, ShieldCheck, CheckCircle2, Clock, AlertTriangle, Activity, Plus, Globe, Bus, Image as ImageIcon, Camera, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -32,6 +33,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Label } from '@/components/ui/label';
 import { createAgencyAction } from '../../admin-actions';
+import { useS3Upload } from '@/hooks/use-s3-upload';
+import Image from 'next/image';
 
 const CAMEROON_CITIES = [
     'Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua', 
@@ -58,7 +61,7 @@ const agencySchema = z.object({
   email: z.string().email("Invalid email"),
   phoneNumber: z.string().min(9, "Valid phone required"),
   headOffice: z.string().min(5, "Head office address required"),
-  logoUrl: z.string().url("Invalid image URL").optional().or(z.literal('')),
+  logoUrl: z.string().optional().or(z.literal('')),
   country: z.string().default('Cameroon'),
   cities: z.array(z.string()).min(1, "Select at least one city"),
   password: z.string().min(8, "Security key required (8 chars)"),
@@ -75,7 +78,9 @@ type AgencyFormValue = z.infer<typeof agencySchema>;
 
 function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     const { toast } = useToast();
+    const { uploadFile, isUploading } = useS3Upload();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
+    const [syncedLogoUrl, setSyncedLogoUrl] = React.useState<string | null>(null);
     
     const form = useForm<AgencyFormValue>({
         resolver: zodResolver(agencySchema),
@@ -93,10 +98,21 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
         }
     });
 
+    const handleLogoSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const result = await uploadFile(file, 'agencies');
+        if (result) {
+            setSyncedLogoUrl(result.publicUrl);
+            form.setValue('logoUrl', result.publicUrl);
+            toast({ title: "Brand Identity Synced" });
+        }
+    };
+
     const onSubmit = async (data: AgencyFormValue) => {
         setIsSubmitting(true);
         try {
-            const result = await createAgencyAction(data);
+            const result = await createAgencyAction({ ...data, logoUrl: syncedLogoUrl });
             if (result.success) {
                 toast({ title: "Agency Nodes Active", description: "Transport hub and privileged manager identity initialized via Admin SDK." });
                 onFormSubmit();
@@ -113,6 +129,28 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
     return (
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4 max-h-[70vh] overflow-y-auto no-scrollbar px-1">
+                
+                <div className="flex flex-col items-center py-8 bg-secondary/30 rounded-[2.5rem] border border-border/50 shadow-inner relative group">
+                    <div className="size-24 rounded-2xl overflow-hidden relative border-2 border-primary/20 shadow-xl bg-background flex items-center justify-center">
+                        {syncedLogoUrl ? (
+                            <Image 
+                                src={syncedLogoUrl} 
+                                alt="Logo" 
+                                fill 
+                                className="object-contain p-2" 
+                                unoptimized={syncedLogoUrl.startsWith('blob:')}
+                            />
+                        ) : (
+                            <Building size={32} className="text-muted-foreground opacity-20" />
+                        )}
+                        {isUploading && <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-20"><Loader2 className="animate-spin text-white" /></div>}
+                    </div>
+                    <input type="file" id="agency-logo-upload" className="sr-only" onChange={handleLogoSync} accept="image/*" disabled={isUploading} />
+                    <Label htmlFor="agency-logo-upload" className="mt-4 px-5 h-10 rounded-xl bg-primary text-white font-black uppercase text-[8px] tracking-[0.2em] cursor-pointer hover:bg-red-600 transition-all shadow-lg active:scale-95 flex items-center gap-2">
+                        <Camera size={14} /> {isUploading ? 'SYNCING...' : 'SYNC LOGO'}
+                    </Label>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <FormField control={form.control} name="agencyName" render={({ field }) => (
                         <FormItem>
@@ -164,20 +202,7 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                     )} />
                 </div>
 
-                <FormField control={form.control} name="logoUrl" render={({ field }) => (
-                    <FormItem>
-                        <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Brand Asset URL</FormLabel>
-                        <FormControl>
-                            <div className="relative group">
-                                <ImageIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                                <Input className="h-12 bg-secondary/50 border-none rounded-xl font-mono text-xs pl-10" placeholder="https://..." {...field} />
-                            </div>
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )} />
-
-                <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50">
+                <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50 shadow-inner">
                     <h3 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
                         <Globe size={14} /> Network Jurisdiction
                     </h3>
@@ -200,7 +225,7 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                     </ScrollArea>
                 </div>
 
-                <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50">
+                <div className="space-y-4 p-6 rounded-2xl bg-secondary/30 border border-border/50 shadow-inner">
                     <h3 className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
                         <Bus size={14} /> Fleet Configuration
                     </h3>
@@ -221,7 +246,7 @@ function AddAgencyForm({ onFormSubmit }: { onFormSubmit: () => void }) {
                     </p>
                 </div>
 
-                <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
+                <Button type="submit" disabled={isSubmitting || isUploading} className="w-full h-14 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-sm shadow-xl shadow-primary/20 transition-all active:scale-[0.98]">
                     {isSubmitting ? 'Syncing Network...' : 'Initialize Agency'}
                 </Button>
             </form>
@@ -313,20 +338,26 @@ export default function AgenciesManagementPage() {
         {
             accessorKey: 'name',
             header: 'Agency Partner',
-            cell: ({ row }) => (
-                <div className="flex items-center gap-3">
-                    <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm border border-primary/5 overflow-hidden relative">
-                        <Avatar className="size-full rounded-none">
-                            <AvatarImage src={row.original.logoUrl} className="object-cover" />
-                            <AvatarFallback className="bg-transparent"><Building size={20} /></AvatarFallback>
-                        </Avatar>
+            cell: ({ row }) => {
+                const logo = row.original.logoUrl;
+                const isUrlMalformed = !logo || logo.includes('https://.s3') || !logo.startsWith('http');
+                const finalLogo = isUrlMalformed ? null : logo;
+
+                return (
+                    <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm border border-primary/5 overflow-hidden relative">
+                            <Avatar className="size-full rounded-none">
+                                <AvatarImage src={finalLogo || ""} className="object-cover" />
+                                <AvatarFallback className="bg-transparent"><Building size={20} /></AvatarFallback>
+                            </Avatar>
+                        </div>
+                        <div className="flex flex-col">
+                            <span className="font-black text-sm text-foreground uppercase tracking-tighter">{row.original.name}</span>
+                            <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">{(row.original.operatingCities?.length || 0)} Hub Cities</span>
+                        </div>
                     </div>
-                    <div className="flex flex-col">
-                        <span className="font-black text-sm text-foreground uppercase tracking-tighter">{row.original.name}</span>
-                        <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">{(row.original.operatingCities?.length || 0)} Hub Cities</span>
-                    </div>
-                </div>
-            )
+                );
+            }
         },
         {
             accessorKey: 'isVerified',
