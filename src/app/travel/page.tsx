@@ -1,9 +1,10 @@
+
 'use client';
 
 /**
  * @fileOverview Redefined Horizon Travel Intelligence Hub.
  * Integrated multi-vertical search engine for Flights and Hotels.
- * Synchronized with the live Destinations Registry in Firestore.
+ * Synchronized with the live Destinations Registry and Aviation Grid.
  */
 
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
@@ -51,7 +52,8 @@ import {
   Plane,
   Heart,
   Globe,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Briefcase
 } from 'lucide-react';
 import {
   Select,
@@ -62,13 +64,12 @@ import {
 } from "@/components/ui/select";
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import LoadingSpinner from '@/components/loading-spinner';
 import { GoogleMap, useLoadScript, MarkerF, InfoWindowF, Autocomplete } from '@react-google-maps/api';
 import { Badge } from '@/components/ui/badge';
-import { collection, query, where, orderBy, limit, doc } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import { haversineDistance } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -78,18 +79,27 @@ import { useToast } from '@/hooks/use-toast';
 
 const TRAVEL_LIBRARIES: ('places')[] = ['places'];
 
-type TravelDeal = {
-  id: string;
-  type: 'flight' | 'hotel';
-  title: string;
-  description: string;
-  city: string;
-  originalPrice?: number;
-  discountedPrice: number;
-  discountTag?: string;
-  imageUrl: string;
-  isActive: boolean;
-  order: number;
+type Flight = {
+    id: string;
+    aviatorId: string;
+    origin: string;
+    destination: string;
+    originCode: string;
+    destCode: string;
+    departureAt: any;
+    arrivalAt: any;
+    price: number;
+    status: string;
+    aircraft: string;
+    stops: number;
+};
+
+type Aviator = {
+    id: string;
+    name: string;
+    logoUrl: string;
+    code: string;
+    isVerified: boolean;
 };
 
 type Hotel = {
@@ -103,8 +113,6 @@ type Hotel = {
     location?: { latitude: number; longitude: number };
     photoUrl?: string;
     pricePerNight?: number;
-    description?: string;
-    amenities?: string[];
 };
 
 type Destination = {
@@ -119,12 +127,9 @@ type Destination = {
 const HOTEL_FILTER_OPTIONS = [
     { id: 'all', label: 'All Stays' },
     { id: 'hotel', label: 'Hotels' },
-    { id: 'motel', label: 'Motels' },
     { id: 'resort', label: 'Resorts' },
     { id: 'villa', label: 'Villas' },
     { id: 'apartment', label: 'Apartments' },
-    { id: 'guesthouse', label: 'Guest Houses' },
-    { id: 'lodge', label: 'Lodges' },
 ];
 
 const TRIP_CLASSES = [
@@ -143,9 +148,34 @@ const darkMapStyle = [
   { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
 ];
 
+const AviatorBadge = ({ aviatorId }: { aviatorId: string }) => {
+    const firestore = useFirestore();
+    const [aviator, setAviator] = useState<Aviator | null>(null);
+
+    useEffect(() => {
+        if (!firestore || !aviatorId) return;
+        getDoc(doc(firestore, 'aviators', aviatorId)).then(snap => {
+            if (snap.exists()) setAviator({ id: snap.id, ...snap.data() } as Aviator);
+        });
+    }, [firestore, aviatorId]);
+
+    if (!aviator) return <div className="h-6 w-20 bg-secondary animate-pulse rounded-lg"></div>;
+
+    return (
+        <div className="flex items-center gap-2 group">
+            <div className="size-8 rounded-lg bg-white p-1 border border-border/50 shadow-sm overflow-hidden flex items-center justify-center shrink-0">
+                <img src={aviator.logoUrl} alt={aviator.name} className="max-h-full max-w-full object-contain" />
+            </div>
+            <div className="flex flex-col min-w-0">
+                <span className="text-[10px] font-black uppercase tracking-tighter truncate text-foreground">{aviator.name}</span>
+                <span className="text-[8px] font-bold text-muted-foreground uppercase">{aviator.code} Terminal</span>
+            </div>
+        </div>
+    );
+};
+
 function TravelPageContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { user } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -159,7 +189,6 @@ function TravelPageContent() {
   const [selectedMapHotel, setSelectedMapHotel] = useState<Hotel | null>(null);
   const { location: userLocation } = useGeolocation();
   const [address, setAddress] = useState('Locating Terminal...');
-  const mapRef = useRef<google.maps.Map | null>(null);
   const [isDark, setIsDark] = useState(false);
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
@@ -167,6 +196,17 @@ function TravelPageContent() {
     to: addDays(new Date(), 4),
   });
   const [occupancy, setOccupancy] = useState({ adults: 2, children: 0, rooms: 1 });
+
+  // --- DATA NODES ---
+  const flightsQuery = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return query(collection(firestore, 'flights'), limit(20));
+  }, [firestore]);
+
+  const aviatorsQuery = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return query(collection(firestore, 'aviators'), limit(10));
+  }, [firestore]);
 
   const hotelsRegistryQuery = useMemoFirebase(() => {
       if (!firestore) return null;
@@ -178,38 +218,25 @@ function TravelPageContent() {
       return query(collection(firestore, 'destinations'), where('isActive', '==', true), orderBy('order', 'asc'), limit(8));
   }, [firestore]);
 
+  const { data: rawFlights, isLoading: areFlightsLoading } = useCollection<Flight>(flightsQuery);
+  const { data: aviators, isLoading: areAviatorsLoading } = useCollection<Aviator>(aviatorsQuery);
   const { data: rawHotels, isLoading: areHotelsLoading } = useCollection<Hotel>(hotelsRegistryQuery);
   const { data: topCities, isLoading: areDestsLoading } = useCollection<Destination>(destsQuery);
 
   const { hotels } = useMemo(() => {
       const validHotels = rawHotels?.filter(h => h.id !== '_init') || [];
-      
       let filteredHotels = validHotels;
-
       if (stayType !== 'all') filteredHotels = filteredHotels.filter(h => h.category === stayType);
       if (hotelSearchTerm.trim()) {
           const q = hotelSearchTerm.toLowerCase();
           filteredHotels = filteredHotels.filter(h => h.name.toLowerCase().includes(q) || h.address.toLowerCase().includes(q));
       }
-      if (userLocation) {
-          filteredHotels = filteredHotels.filter(hotel => {
-              if (!hotel.location?.latitude || !hotel.location?.longitude) return true;
-              return haversineDistance(userLocation, hotel.location) <= 200;
-          });
-      }
-
       return { hotels: filteredHotels };
-  }, [rawHotels, userLocation, stayType, hotelSearchTerm]);
+  }, [rawHotels, stayType, hotelSearchTerm]);
 
   useEffect(() => {
     setIsDark(document.documentElement.classList.contains('dark'));
   }, []);
-
-  const mapOptions = useMemo(() => ({
-    disableDefaultUI: true,
-    zoomControl: false,
-    styles: isDark ? darkMapStyle : [],
-  }), [isDark]);
 
   useEffect(() => {
     if (userLocation && window.google) {
@@ -224,9 +251,11 @@ function TravelPageContent() {
     }
   }, [userLocation]);
 
-  const handleHotelSelect = (hotelId: string) => {
-      router.push(`/travel/hotel/${hotelId}`);
-  };
+  const mapOptions = useMemo(() => ({
+    disableDefaultUI: true,
+    zoomControl: false,
+    styles: isDark ? darkMapStyle : [],
+  }), [isDark]);
 
   const renderFlightsTab = () => (
     <div key="flights-tab-content" className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-1000">
@@ -296,6 +325,100 @@ function TravelPageContent() {
           </div>
         </div>
       </div>
+
+      {/* Flight Results manifest */}
+      <section className="space-y-8">
+        <div className="flex items-center justify-between px-1">
+            <div className="flex flex-col gap-1">
+                <h3 className="text-3xl font-black uppercase tracking-tighter">Live Air Manifest</h3>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Real-time corridor availability</p>
+            </div>
+            <div className="flex items-center gap-2">
+                <Badge variant="outline" className="h-8 px-4 rounded-xl border-primary/20 text-primary font-black uppercase text-[9px] bg-primary/5">
+                    <Activity size={14} className="mr-2 animate-pulse" /> Grid Active
+                </Badge>
+            </div>
+        </div>
+
+        <div className="space-y-4">
+            {rawFlights?.filter(f => f.id !== '_init').map((flight) => (
+                <div key={flight.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[2.5rem] p-8 shadow-sm hover:shadow-xl active:scale-[0.99] overflow-hidden cursor-pointer">
+                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary to-transparent opacity-20"></div>
+                    
+                    <div className="flex flex-col lg:flex-row items-center justify-between gap-10">
+                        <div className="w-full lg:w-1/4">
+                            <AviatorBadge aviatorId={flight.aviatorId} />
+                        </div>
+
+                        <div className="flex-1 flex items-center justify-center gap-10 w-full">
+                            <div className="text-center space-y-1">
+                                <p className="text-2xl font-black text-foreground tracking-tighter leading-none">{flight.originCode}</p>
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">{flight.origin}</p>
+                            </div>
+
+                            <div className="flex-1 flex flex-col items-center gap-2 max-w-[200px]">
+                                <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">
+                                    {flight.stops === 0 ? 'Non-Stop' : `${flight.stops} Stop`} • {flight.aircraft || 'Node-787'}
+                                </span>
+                                <div className="relative w-full h-[2px] bg-border/50 rounded-full flex items-center justify-center">
+                                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-primary/40 to-transparent"></div>
+                                    <div className="size-2 bg-primary rounded-full shadow-neon absolute left-0"></div>
+                                    <div className="size-2 bg-primary rounded-full shadow-neon absolute right-0"></div>
+                                    <div className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2">
+                                        <Plane size={14} className="text-primary rotate-90" />
+                                    </div>
+                                </div>
+                                <span className="text-[9px] font-black text-primary uppercase tracking-widest">
+                                    {format(flight.departureAt?.toDate() || new Date(), 'H:mm')} - {format(flight.arrivalAt?.toDate() || new Date(), 'H:mm')}
+                                </span>
+                            </div>
+
+                            <div className="text-center space-y-1">
+                                <p className="text-2xl font-black text-foreground tracking-tighter leading-none">{flight.destCode}</p>
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">{flight.destination}</p>
+                            </div>
+                        </div>
+
+                        <div className="w-full lg:w-1/4 flex items-center justify-between lg:justify-end gap-10 border-t lg:border-t-0 pt-6 lg:pt-0 border-border/10">
+                            <div className="text-right">
+                                <p className="text-2xl font-black text-primary tracking-tighter leading-none">₣{flight.price.toLocaleString()}</p>
+                                <p className="text-[8px] font-black text-muted-foreground uppercase tracking-widest mt-1 opacity-40">Final Settlement</p>
+                            </div>
+                            <Button className="h-14 px-8 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/20 active:scale-95 group transition-all">
+                                AUTHORIZE <ArrowRight size={14} className="ml-2 transition-transform group-hover:translate-x-1" />
+                            </Button>
+                        </div>
+                    </div>
+                    <div className="absolute -right-6 -bottom-6 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000"></div>
+                </div>
+            ))}
+        </div>
+      </section>
+
+      {/* Registered Aviators horizontal registry */}
+      <section className="space-y-8 mt-16 animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-300">
+        <div className="flex items-center justify-between px-1">
+            <div className="flex flex-col">
+                <h3 className="text-2xl font-black uppercase tracking-tighter">Registered Aviators</h3>
+                <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified Air Transport Partners</p>
+            </div>
+            <div className="size-10 rounded-xl bg-primary/5 flex items-center justify-center text-primary border border-primary/10 shadow-inner">
+                <ShieldCheck size={20} />
+            </div>
+        </div>
+        <div className="flex gap-6 overflow-x-auto no-scrollbar pb-4 snap-x">
+            {aviators?.filter(a => a.id !== '_init').map((aviator) => (
+                <div key={aviator.id} className="min-w-[200px] flex flex-col items-center justify-center p-8 bg-card border border-border/50 rounded-[2.5rem] snap-center hover:border-primary/30 transition-all duration-500 shadow-sm group cursor-pointer active:scale-95">
+                    <div className="size-20 rounded-2xl bg-white p-3 border border-border/50 shadow-inner mb-4 transition-transform group-hover:scale-110 duration-500 flex items-center justify-center overflow-hidden">
+                        <img src={aviator.logoUrl} alt={aviator.name} className="max-h-full max-w-full object-contain grayscale group-hover:grayscale-0 transition-all duration-700" />
+                    </div>
+                    <h4 className="font-black text-sm uppercase tracking-tighter text-foreground text-center leading-none">{aviator.name}</h4>
+                    <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-2">IATA: {aviator.code}</p>
+                    <Badge variant="outline" className="mt-4 border-primary/20 text-primary text-[7px] font-black uppercase h-4 px-1.5 opacity-0 group-hover:opacity-100 transition-opacity">Certified Pilot</Badge>
+                </div>
+            ))}
+        </div>
+      </section>
     </div>
   );
 
@@ -525,7 +648,6 @@ function TravelPageContent() {
         <div className="max-w-7xl mx-auto px-2 md:px-8">
             {activeTab === 'Flights' ? renderFlightsTab() : renderHotelsTabForm()}
             
-            {/* Display Top Cities Globally for both tabs */}
             {renderTopCities()}
 
             {activeTab === 'Hotels' && renderHotelResults()}

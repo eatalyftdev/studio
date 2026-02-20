@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -15,6 +16,8 @@ import {
   travelDealsData,
   promoCodesData,
   driversSeedData,
+  aviatorsSeedData,
+  flightsSeedData
 } from '@/lib/seed-data';
 
 export default function SeedPage() {
@@ -80,12 +83,11 @@ export default function SeedPage() {
         totalDocs++;
       });
 
-      // --- PILOT NODES (NEW) ---
+      // --- PILOT NODES ---
       driversSeedData.forEach(driver => {
           batch.set(doc(firestore, 'drivers', driver.id), driver);
           totalDocs++;
           
-          // Seed wallets for pilots
           batch.set(doc(firestore, 'wallets', driver.id), {
               id: driver.id,
               uid: driver.id,
@@ -97,6 +99,17 @@ export default function SeedPage() {
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
           });
+          totalDocs++;
+      });
+
+      // --- AVIATION NODES ---
+      aviatorsSeedData.forEach(aviator => {
+          batch.set(doc(firestore, 'aviators', aviator.id), aviator);
+          totalDocs++;
+      });
+
+      flightsSeedData.forEach(flight => {
+          batch.set(doc(firestore, 'flights', flight.id), flight);
           totalDocs++;
       });
 
@@ -138,11 +151,11 @@ export default function SeedPage() {
           totalDocs++;
       });
 
-      // --- ROOT COLLECTIONS (Placeholder _init nodes) ---
+      // --- ROOT COLLECTIONS ---
       const rootCollections = [
         'users', 'drivers', 'agents', 'vendors', 'handyman', 'bus', 'wallets', 
         'transactions', 'logs', 'rides', 'parcels', 'food_orders', 'support_tickets',
-        'testimonials', 'promo_codes', 'partners', 'travel_deals'
+        'testimonials', 'promo_codes', 'partners', 'travel_deals', 'aviators', 'flights'
       ];
 
       rootCollections.forEach(colName => {
@@ -154,7 +167,7 @@ export default function SeedPage() {
 
       toast({
         title: "Ecosystem Initialized!",
-        description: `Successfully synchronized ${totalDocs} manifest nodes including elite pilots.`,
+        description: `Successfully synchronized ${totalDocs} manifest nodes.`,
       });
     } catch (error: any) {
       console.error("Initialization Failure:", error);
@@ -179,7 +192,7 @@ export default function SeedPage() {
         </CardHeader>
         <CardContent className="p-8 text-center">
           <p className="text-xs font-medium text-muted-foreground leading-relaxed mb-8">
-            Click the button below to initialize the ecosystem. This operation will deploy verified pilot nodes, promo codes, and core system parameters to your live cluster.
+            Click the button below to initialize the ecosystem. This operation will deploy verified pilot nodes, aviators, flight manifests, and core system parameters.
           </p>
           <Button
             onClick={handleSeed}

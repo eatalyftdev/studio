@@ -1,3 +1,4 @@
+
 import { Timestamp } from "firebase/firestore";
 
 // Using a static reference for seeding, but components should rely on serverTimestamp() during live writes
@@ -171,27 +172,60 @@ export const driversSeedData = [
         },
         location: { latitude: 3.848, longitude: 11.502 }, // Yaoundé Node
         createdAt: SEED_TS,
+    }
+];
+
+export const aviatorsSeedData = [
+    {
+        id: "aviator-qc",
+        name: "Camair-Co",
+        code: "QC",
+        country: "Cameroon",
+        isVerified: true,
+        logoUrl: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=200&auto=format&fit=crop",
+        createdAt: SEED_TS
     },
     {
-        id: "pilot-3",
-        firstName: "Samuel",
-        lastName: "Abena",
-        email: "pilot3@eatalyft.cm",
-        phoneNumber: "+237670000003",
-        isOnline: true,
+        id: "aviator-horizon",
+        name: "Horizon Air",
+        code: "HZ",
+        country: "Cameroon",
         isVerified: true,
-        availability: 'available',
-        accountStatus: 'active',
-        rating: 4.7,
-        totalTrips: 210,
-        vehicleDetails: {
-            model: "Hyundai Elantra",
-            color: "White",
-            licensePlate: "LT-441-XX",
-            type: "lyftgo"
-        },
-        location: { latitude: 4.05, longitude: 9.71 }, // Douala Node 2
-        createdAt: SEED_TS,
+        logoUrl: "https://images.unsplash.com/photo-1569154941061-e231b4725ef1?q=80&w=200&auto=format&fit=crop",
+        createdAt: SEED_TS
+    }
+];
+
+export const flightsSeedData = [
+    {
+        id: "flight-1",
+        aviatorId: "aviator-qc",
+        origin: "Douala",
+        originCode: "DLA",
+        destination: "Paris",
+        destCode: "CDG",
+        departureAt: Timestamp.fromDate(addDays(new Date(), 2)),
+        arrivalAt: Timestamp.fromDate(addDays(new Date(), 2)),
+        price: 450000,
+        status: "scheduled",
+        aircraft: "Boeing 787",
+        stops: 0,
+        createdAt: SEED_TS
+    },
+    {
+        id: "flight-2",
+        aviatorId: "aviator-horizon",
+        origin: "Yaoundé",
+        originCode: "NSI",
+        destination: "Douala",
+        destCode: "DLA",
+        departureAt: Timestamp.fromDate(addDays(new Date(), 1)),
+        arrivalAt: Timestamp.fromDate(addDays(new Date(), 1)),
+        price: 35000,
+        status: "scheduled",
+        aircraft: "Dash 8-400",
+        stops: 0,
+        createdAt: SEED_TS
     }
 ];
 
@@ -211,14 +245,6 @@ export const partnersData = [
         isActive: true,
         order: 2,
         createdAt: SEED_TS
-    },
-    {
-        id: "partner-flutterwave",
-        name: "Flutterwave",
-        logoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Flutterwave_Logo.png/1200px-Flutterwave_Logo.png",
-        isActive: true,
-        order: 3,
-        createdAt: SEED_TS
     }
 ];
 
@@ -229,24 +255,6 @@ export const testimonialsData = [
         userRole: "Logistics Manager",
         content: "EataLyft has completely transformed our supply chain logistics in Douala. The real-time tracking is unparalleled.",
         rating: 5,
-        isActive: true,
-        createdAt: SEED_TS
-    },
-    {
-        id: "test-2",
-        userName: "Sarah Enow",
-        userRole: "Digital Entrepreneur",
-        content: "The EataPay wallet is so convenient. I pay for my lunch and my rides home without ever needing cash.",
-        rating: 5,
-        isActive: true,
-        createdAt: SEED_TS
-    },
-    {
-        id: "test-3",
-        userName: "Samuel E.",
-        userRole: "Frequent Traveler",
-        content: "Finally, a reliable ride-hailing service in Cameroon. The pilots are professional and the cars are top-notch.",
-        rating: 4,
         isActive: true,
         createdAt: SEED_TS
     }
@@ -266,20 +274,6 @@ export const travelDealsData = [
         isActive: true,
         order: 1,
         createdAt: SEED_TS
-    },
-    {
-        id: "deal-santorini",
-        type: "hotel",
-        title: "Mystique Cliffside Stay",
-        description: "Perfect getaway for elite relaxation. Unmatched views.",
-        city: "Santorini, Greece",
-        originalPrice: 680,
-        discountedPrice: 420,
-        discountTag: "SUMMER SALE",
-        imageUrl: "https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?q=80&w=1080&auto=format&fit=crop",
-        isActive: true,
-        order: 2,
-        createdAt: SEED_TS
     }
 ];
 
@@ -292,28 +286,6 @@ export const promoCodesData = [
         discountType: 'percentage',
         discountValue: 50,
         applicableServices: ["Rides", "Food", "Parcels"],
-        isActive: true,
-        createdAt: SEED_TS
-    },
-    {
-        id: "promo-express",
-        code: "FASTMOVE",
-        name: "Express Discount",
-        description: "Flat ₣1,000 off on all logistics and parcel deliveries.",
-        discountType: 'fixed',
-        discountValue: 1000,
-        applicableServices: ["Parcels"],
-        isActive: true,
-        createdAt: SEED_TS
-    },
-    {
-        id: "promo-vip",
-        code: "ELITE",
-        name: "VIP Travel",
-        description: "10% off on all inter-city VIP bus bookings.",
-        discountType: 'percentage',
-        discountValue: 10,
-        applicableServices: ["Bus"],
         isActive: true,
         createdAt: SEED_TS
     }
@@ -343,3 +315,4 @@ export const nannyJobsData = [{ id: "_init" }];
 export const categoriesData = [{ id: "_init" }];
 export const itemsData = [{ id: "_init" }];
 export const chatsData = [{ id: "_init" }];
+export const aviatorsData = [{ id: "_init" }];

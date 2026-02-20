@@ -61,6 +61,40 @@
       },
       "required": ["name", "imageUrl"]
     },
+    "Aviator": {
+      "title": "Aviator",
+      "description": "Represents a registered airline or charter partner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "logoUrl": { "type": "string", "format": "uri" },
+        "code": { "type": "string", "description": "IATA Code (e.g. QC, AF)" },
+        "country": { "type": "string" },
+        "isVerified": { "type": "boolean" }
+      },
+      "required": ["name", "code"]
+    },
+    "Flight": {
+      "title": "Flight",
+      "description": "A scheduled aviation mission manifest.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "aviatorId": { "type": "string" },
+        "origin": { "type": "string" },
+        "destination": { "type": "string" },
+        "originCode": { "type": "string" },
+        "destCode": { "type": "string" },
+        "departureAt": { "type": "string", "format": "date-time" },
+        "arrivalAt": { "type": "string", "format": "date-time" },
+        "price": { "type": "number" },
+        "status": { "type": "string", "enum": ["scheduled", "boarding", "in_air", "landed", "cancelled"] },
+        "aircraft": { "type": "string" },
+        "stops": { "type": "number" }
+      },
+      "required": ["aviatorId", "origin", "destination", "departureAt", "price"]
+    },
     "Influencer": {
       "title": "Influencer",
       "description": "Profile data for an EATALYFT influencer.",
@@ -175,6 +209,14 @@
     "/destinations/{destId}": {
       "schema": { "$ref": "#/entities/Destination" },
       "description": "Stores featured travel destination hubs."
+    },
+    "/aviators/{aviatorId}": {
+      "schema": { "$ref": "#/entities/Aviator" },
+      "description": "Stores registered airline partner nodes."
+    },
+    "/flights/{flightId}": {
+      "schema": { "$ref": "#/entities/Flight" },
+      "description": "Stores scheduled aviation mission manifests."
     }
   }
 }

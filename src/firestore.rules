@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -65,6 +66,8 @@ service cloud.firestore {
     match /reviews/{id} { allow read: if true; allow create: if isSignedIn(); }
     match /travel_deals/{id} { allow read: if true; }
     match /destinations/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /aviators/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /flights/{id} { allow read: if true; allow write: if isAdmin(); }
     match /partners/{id} { allow read: if true; }
     match /faqs/{id} { allow read: if true; }
     match /vendors/{id} { allow read: if true; }
