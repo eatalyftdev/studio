@@ -1,9 +1,9 @@
-
 'use client';
 
 /**
  * @fileOverview Featured City Nodes Section.
  * Visualizes the top travel corridors available within the ecosystem.
+ * Synchronized with the live Destinations Registry in Firestore.
  */
 
 import React from "react";

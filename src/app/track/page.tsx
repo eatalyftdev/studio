@@ -1,9 +1,8 @@
-
 'use client';
 
 /**
  * @fileOverview Universal Mission Tracking Interface.
- * Flexible terminal synchronized with all ecosystem mission types (Parcel, Ride, Travel).
+ * Flexible terminal synchronized with all ecosystem mission types (Parcel, Ride, Travel, Hotel).
  * Identifies mission signatures and routes to appropriate high-fidelity tracking hubs.
  */
 
@@ -11,7 +10,7 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Package, ShieldCheck, Zap, ArrowRight, Activity, Car, Plane, Bus } from "lucide-react";
+import { Search, Package, ShieldCheck, Zap, ArrowRight, Activity, Car, Plane, Bus, BedDouble } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { findParcelByTrackingId } from "@/ai/flows/track-parcel-flow";
 import Header from "@/components/header";
@@ -35,9 +34,8 @@ export default function TrackOrderPage() {
 
     setIsSearching(true);
     try {
-      // 1. Identify Vertical Signature
+      // 1. Identify Vertical Signature: Logistics Protocol
       if (id.startsWith('EAT-')) {
-          // LOGISTICS PROTOCOL
           const result = await findParcelByTrackingId({ trackingId: id });
           if (result.parcelId) {
             router.push(`/track/${result.parcelId}`);
@@ -45,16 +43,23 @@ export default function TrackOrderPage() {
           }
       }
 
-      // 2. Direct Hub Verification (Generic Search)
+      // 2. Direct Hub Verification (Multi-Vertical Search)
       if (firestore) {
-          // Check for Bus/Travel Manifests
+          // A. Check for Inter-City Travel Manifests
           const busSnap = await getDoc(doc(firestore, 'bus', id));
           if (busSnap.exists()) {
               router.push(`/history/bus/${id}`);
               return;
           }
 
-          // Check for Ride Manifests
+          // B. Check for Stay Manifests (Hotel Bookings)
+          const hotelSnap = await getDoc(doc(firestore, 'hotel_bookings', id));
+          if (hotelSnap.exists()) {
+              router.push(`/history/hotel/${id}`);
+              return;
+          }
+
+          // C. Check for Mobility Manifests
           const rideSnap = await getDoc(doc(firestore, 'rides', id));
           if (rideSnap.exists()) {
               router.push(`/ride/${id}`);
@@ -68,6 +73,7 @@ export default function TrackOrderPage() {
         description: `Mission manifest ${id} not found in current grid cycle.`,
       });
     } catch (error) {
+        console.error("[Tracking Authority] Audit failure:", error);
         toast({ variant: 'destructive', title: 'Authority Hub Offline' });
     } finally {
         setIsSearching(false);
@@ -86,7 +92,7 @@ export default function TrackOrderPage() {
                 
                 <CardHeader className="p-10 pb-6 text-center space-y-4">
                     <div className="flex items-center justify-center gap-4 mx-auto mb-2 opacity-40">
-                        <Car size={24}/> <Package size={24}/> <Plane size={24}/> <Bus size={24}/>
+                        <Car size={24}/> <Package size={24}/> <Plane size={24}/> <Bus size={24}/> <BedDouble size={24} />
                     </div>
                     <div className="space-y-2">
                         <CardTitle className="text-4xl font-black uppercase tracking-tighter text-foreground">Track <br/> <span className="text-primary">Mission Node</span></CardTitle>
@@ -124,7 +130,7 @@ export default function TrackOrderPage() {
                         <div className="space-y-1">
                             <p className="text-[10px] font-black uppercase tracking-widest">Protocol Support</p>
                             <p className="text-[9px] font-medium text-muted-foreground leading-relaxed uppercase opacity-60">
-                                This terminal supports inter-city bus vouchers, logistics tracking codes, and ride-matching identifiers.
+                                This terminal supports stay manifests, inter-city vouchers, logistics tracking codes, and mobility identifiers.
                             </p>
                         </div>
                     </div>

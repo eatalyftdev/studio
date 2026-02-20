@@ -3,12 +3,12 @@
 /**
  * @fileOverview Redefined Horizon Travel Intelligence Hub.
  * Integrated multi-vertical search engine for Flights and Hotels.
- * Featuring the Horizon 2.0 glass-morphic design language.
+ * Synchronized with the live Destinations Registry in Firestore.
  */
 
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useUser, useDoc, useCollection, useMemoFirebase, useAuth, useFirestore } from '@/firebase';
+import { useUser, useDoc, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -112,6 +112,8 @@ type Destination = {
     name: string;
     imageUrl: string;
     country: string;
+    order: number;
+    isActive: boolean;
 };
 
 const HOTEL_FILTER_OPTIONS = [
@@ -160,17 +162,11 @@ function TravelPageContent() {
   const mapRef = useRef<google.maps.Map | null>(null);
   const [isDark, setIsDark] = useState(false);
 
-  // Real-time states for Stay Duration and Occupancy
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
     from: new Date(),
     to: addDays(new Date(), 4),
   });
   const [occupancy, setOccupancy] = useState({ adults: 2, children: 0, rooms: 1 });
-
-  const dealsQuery = useMemoFirebase(() => {
-      if (!firestore) return null;
-      return query(collection(firestore, 'travel_deals'), where('isActive', '==', true), orderBy('order', 'asc'));
-  }, [firestore]);
 
   const hotelsRegistryQuery = useMemoFirebase(() => {
       if (!firestore) return null;
@@ -182,12 +178,10 @@ function TravelPageContent() {
       return query(collection(firestore, 'destinations'), where('isActive', '==', true), orderBy('order', 'asc'), limit(8));
   }, [firestore]);
 
-  const { data: allDeals, isLoading: areDealsLoading } = useCollection<TravelDeal>(dealsQuery);
   const { data: rawHotels, isLoading: areHotelsLoading } = useCollection<Hotel>(hotelsRegistryQuery);
   const { data: topCities, isLoading: areDestsLoading } = useCollection<Destination>(destsQuery);
 
-  const { deals, hotels } = useMemo(() => {
-      const filteredDeals = allDeals?.filter(d => d.id !== '_init') || [];
+  const { hotels } = useMemo(() => {
       const validHotels = rawHotels?.filter(h => h.id !== '_init') || [];
       
       let filteredHotels = validHotels;
@@ -204,8 +198,8 @@ function TravelPageContent() {
           });
       }
 
-      return { deals: filteredDeals.filter(d => d.type === 'flight'), hotels: filteredHotels };
-  }, [allDeals, rawHotels, userLocation, stayType, hotelSearchTerm]);
+      return { hotels: filteredHotels };
+  }, [rawHotels, userLocation, stayType, hotelSearchTerm]);
 
   useEffect(() => {
     setIsDark(document.documentElement.classList.contains('dark'));
@@ -352,7 +346,7 @@ function TravelPageContent() {
                     </Popover>
                 </div>
                 <div className="relative flex flex-col gap-2">
-                    <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">Occupancy Nodes</Label>
+                    <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Occupancy Nodes</Label>
                     <Popover>
                         <PopoverTrigger asChild>
                             <div className="relative group cursor-pointer">
@@ -412,7 +406,7 @@ function TravelPageContent() {
                     ))}
                     {selectedMapHotel && (
                         <InfoWindowF position={{ lat: selectedMapHotel.location?.latitude || 0, lng: selectedMapHotel.location?.longitude || 0 }} onCloseClick={() => setSelectedMapHotel(null)}>
-                            <div className="p-3 min-w-[220px] bg-background text-foreground animate-in zoom-in-95 duration-300">
+                            <div className="p-3 min-w-[220px] bg-background text-foreground animate-in fade-in zoom-in-95 duration-300">
                                 <div className="flex gap-3 mb-3">
                                     <div className="size-12 rounded-xl bg-secondary relative overflow-hidden shrink-0"><Image src={selectedMapHotel.photoUrl || "https://picsum.photos/seed/hotel/200/200"} alt="" fill className="object-cover"/></div>
                                     <div className="min-w-0">
@@ -459,7 +453,7 @@ function TravelPageContent() {
     <section className="space-y-10 mt-16 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-300">
         <div className="flex flex-col gap-1 px-1">
             <h3 className="text-3xl font-black uppercase tracking-tighter leading-none text-foreground">Global City <span className="text-primary">Registry</span></h3>
-            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Top mission hubs authorized by administration</p>
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] opacity-60">Top mission hubs authorized by administration</p>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
             {topCities?.filter(c => c.id !== '_init').map((city) => (
@@ -473,10 +467,10 @@ function TravelPageContent() {
                             toast({ title: "Hospitality Node Sync", description: `Filtering stays in ${city.name} terminal.` });
                         }
                     }}
-                    className="group relative aspect-square rounded-[2rem] overflow-hidden bg-secondary border border-border/50 shadow-sm hover:shadow-2xl transition-all duration-700 cursor-pointer active:scale-95"
+                    className="group relative aspect-square rounded-[2rem] overflow-hidden bg-secondary border border-border/50 shadow-sm hover:shadow-2xl transition-all duration-1000 cursor-pointer active:scale-95"
                 >
                     <Image src={city.imageUrl} alt={city.name} fill className="object-cover opacity-80 group-hover:scale-110 group-hover:opacity-100 transition-all duration-1000" sizes="(max-width: 768px) 50vw, 25vw" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+                    <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent" />
                     <div className="absolute bottom-6 left-6 right-6">
                         <h4 className="text-xl font-black text-white uppercase tracking-tighter leading-none">{city.name}</h4>
                         <p className="text-[8px] font-black text-white/60 uppercase tracking-widest mt-1.5">{city.country || 'HUB NODE'}</p>
