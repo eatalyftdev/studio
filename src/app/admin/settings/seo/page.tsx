@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
@@ -14,7 +15,7 @@ import { useAdmin } from '@/hooks/use-admin';
 import { useDoc, useFirestore, setDocumentNonBlocking, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
-import { Globe, Search, Image as ImageIcon, Twitter, Camera, Loader2, Rocket, ShieldCheck, ChevronRight } from 'lucide-react';
+import { Globe, Search, Image as ImageIcon, Twitter, Camera, Loader2, Rocket, ShieldCheck, ChevronRight, ShieldAlert } from 'lucide-react';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
@@ -58,6 +59,17 @@ export default function SeoSettingsPage() {
     },
   });
 
+  const isAuthorizedHost = (url?: string) => {
+      if (!url || !url.startsWith('http')) return false;
+      const authorized = ['placehold.co', 'images.unsplash.com', 'picsum.photos', 'lh3.googleusercontent.com', 'github.com', 'raw.githubusercontent.com', 'amazonaws.com'];
+      try {
+          const hostname = new URL(url).hostname;
+          return authorized.some(h => hostname.endsWith(h));
+      } catch {
+          return false;
+      }
+  };
+
   const handleAssetUpload = async (field: 'logoUrl' | 'faviconUrl' | 'ogImage', e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -84,6 +96,10 @@ export default function SeoSettingsPage() {
   };
 
   if (isLoading) return <LoadingSpinner />;
+
+  const logoUrl = form.watch('logoUrl');
+  const faviconUrl = form.watch('faviconUrl');
+  const ogImageUrl = form.watch('ogImage');
 
   return (
     <div className="flex-1 space-y-8 p-4 pt-6 md:p-10 animate-in fade-in duration-1000">
@@ -169,10 +185,13 @@ export default function SeoSettingsPage() {
                         <div className="space-y-4">
                             <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Corporate Logo</Label>
                             <div className="relative group aspect-square max-w-[200px] rounded-[2rem] bg-secondary/50 border-2 border-dashed border-border flex flex-col items-center justify-center overflow-hidden hover:border-primary/30 transition-all">
-                                {form.watch('logoUrl') ? (
-                                    <Image src={form.watch('logoUrl')!} alt="Logo Preview" fill className="object-contain p-6" />
+                                {isAuthorizedHost(logoUrl) ? (
+                                    <Image src={logoUrl!} alt="Logo Preview" fill className="object-contain p-6" unoptimized />
                                 ) : (
-                                    <Rocket size={32} className="text-muted-foreground opacity-20" />
+                                    <div className="flex flex-col items-center gap-2 opacity-20">
+                                        <Rocket size={32} />
+                                        <span className="text-[8px] font-black uppercase">No Node</span>
+                                    </div>
                                 )}
                                 <input type="file" id="logo-upload" className="sr-only" onChange={(e) => handleAssetUpload('logoUrl', e)} accept="image/*" />
                                 <Label htmlFor="logo-upload" className="absolute inset-0 z-20 cursor-pointer"></Label>
@@ -185,10 +204,13 @@ export default function SeoSettingsPage() {
                         <div className="space-y-4">
                             <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Site Favicon</Label>
                             <div className="relative group size-32 rounded-2xl bg-secondary/50 border-2 border-dashed border-border flex flex-col items-center justify-center overflow-hidden hover:border-primary/30 transition-all">
-                                {form.watch('faviconUrl') ? (
-                                    <Image src={form.watch('faviconUrl')!} alt="Favicon Preview" fill className="object-contain p-4" />
+                                {isAuthorizedHost(faviconUrl) ? (
+                                    <Image src={faviconUrl!} alt="Favicon Preview" fill className="object-contain p-4" unoptimized />
                                 ) : (
-                                    <Globe size={24} className="text-muted-foreground opacity-20" />
+                                    <div className="flex flex-col items-center gap-2 opacity-20">
+                                        <Globe size={24} />
+                                        <span className="text-[8px] font-black uppercase text-center leading-none">No <br/> Favicon</span>
+                                    </div>
                                 )}
                                 <input type="file" id="favicon-upload" className="sr-only" onChange={(e) => handleAssetUpload('faviconUrl', e)} accept="image/*" />
                                 <Label htmlFor="favicon-upload" className="absolute inset-0 z-20 cursor-pointer"></Label>
@@ -207,10 +229,13 @@ export default function SeoSettingsPage() {
                             <FormLabel className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Social Share Media (OG Image)</FormLabel>
                             <div className="flex flex-col gap-4">
                                 <div className="relative group aspect-video w-full rounded-[2rem] bg-secondary/50 border-2 border-dashed border-border flex flex-col items-center justify-center overflow-hidden hover:border-primary/30 transition-all">
-                                    {field.value ? (
-                                        <Image src={field.value} alt="OG Preview" fill className="object-cover opacity-60 group-hover:opacity-100 transition-all" />
+                                    {field.value && isAuthorizedHost(field.value) ? (
+                                        <Image src={field.value} alt="OG Preview" fill className="object-cover opacity-60 group-hover:opacity-100 transition-all" unoptimized />
                                     ) : (
-                                        <ImageIcon size={48} className="text-muted-foreground opacity-20" />
+                                        <div className="flex flex-col items-center gap-3 text-muted-foreground opacity-20">
+                                            <ImageIcon size={48} />
+                                            <span className="text-[8px] font-black uppercase tracking-[0.2em]">Asset Pending</span>
+                                        </div>
                                     )}
                                     <input type="file" id="og-upload" className="sr-only" onChange={(e) => handleAssetUpload('ogImage', e)} accept="image/*" />
                                     <Label htmlFor="og-upload" className="absolute inset-0 z-20 cursor-pointer"></Label>
