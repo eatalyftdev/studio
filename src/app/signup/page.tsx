@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -60,10 +61,8 @@ export default function SignupPage() {
     }
   });
 
-  // Only auto-redirect if NOT currently in the middle of a registration process
   useEffect(() => {
     if (!isUserLoading && currentUser && !loading) {
-        // Double check if profile exists before redirecting
         if (firestore) {
             getDoc(doc(firestore, 'users', currentUser.uid)).then(snap => {
                 if (snap.exists()) {
@@ -117,6 +116,12 @@ export default function SignupPage() {
         });
 
         await batch.commit();
+
+        // Welcome Email Dispatch
+        await fetch('/api/email/register', {
+            method: 'POST',
+            body: JSON.stringify({ email: user.email, name: firstName })
+        }).catch(console.error);
       }
 
       router.replace('/dashboard');
@@ -140,19 +145,15 @@ export default function SignupPage() {
     }
 
     try {
-      // 1. Create the Auth account
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
 
       if (user) {
-        // 2. Update the public display name
         await updateProfile(user, {
           displayName: `${data.firstName} ${data.lastName}`,
         });
 
-        // 3. Initialize Identity and Wallet Nodes ATOMICALLY
         const batch = writeBatch(firestore);
-        
         const userRef = doc(firestore, 'users', user.uid);
         batch.set(userRef, {
           id: user.uid,
@@ -179,31 +180,29 @@ export default function SignupPage() {
             updatedAt: serverTimestamp(),
         });
         
-        // 4. Commit to Firestore BEFORE redirecting
         await batch.commit();
         
-        // 5. Send verification and redirect
+        // Protocol Sync: Welcome Email Dispatch
+        await fetch('/api/email/register', {
+            method: 'POST',
+            body: JSON.stringify({ email: data.email, name: data.firstName })
+        }).catch(console.error);
+
         await sendEmailVerification(user).catch(err => console.warn("Verification email skip:", err));
         
         toast({ 
             title: 'Account Initialized', 
-            description: 'Identity nodes synchronized. Please verify your email.' 
+            description: 'Identity nodes synchronized. Welcome briefing dispatched to your email.' 
         });
         
         router.push('/verify-email');
       }
     } catch (error: any) {
-      console.error("Signup Protocol Error:", error);
-      
-      // If we failed at Firestore stage but Auth was created, sign them out
-      if (auth.currentUser) {
-          await auth.signOut();
-      }
-
+      if (auth.currentUser) await auth.signOut();
       toast({
         variant: 'destructive',
         title: 'Signup Failed',
-        description: error.message || 'The network rejected the registration request.',
+        description: error.message,
       });
       setLoading(false);
     }
@@ -236,8 +235,7 @@ export default function SignupPage() {
                         <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Last Name</FormLabel>
                         <FormControl>
                             <div className="relative group">
-                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="Doe" {...field} />
-                                <UserIcon className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                                <Input className="h-14 rounded-xl border-border bg-card transition-all focus:border-primary px-6" placeholder="Doe" {...field} />
                             </div>
                         </FormControl>
                         <FormMessage />
@@ -292,26 +290,6 @@ export default function SignupPage() {
                     <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                     <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
                         <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
-                    </button>
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="confirmPassword"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Verify Key</FormLabel>
-              <FormControl>
-                 <div className="relative group">
-                    <Input className="h-14 pl-12 pr-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="••••••••" type={showConfirmPassword ? 'text' : 'password'} {...field} />
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                    <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
-                        <ArrowRight className={cn("size-5 transition-transform", showConfirmPassword && "rotate-180")} />
                     </button>
                 </div>
               </FormControl>

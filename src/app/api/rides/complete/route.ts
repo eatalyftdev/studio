@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
@@ -6,7 +7,7 @@ import { calculateRideFare } from '@/lib/fare';
 /**
  * @fileOverview REST API: Ride Finalization & Financial Settlement.
  * Privileged settlement node powered by Admin SDK.
- * Implements Transparency Protocol: Records full fare to global and pilot ledgers.
+ * Integrated with Mailgun Invoice Dispatch.
  */
 
 export const runtime = "nodejs";
@@ -34,13 +35,11 @@ export async function POST(request: NextRequest) {
         
         if (ride.driverId !== driverId) throw new Error("Authorization Violation: Manifest pilot mismatch.");
 
-        // 1. Calculate Fare Intelligence
         const totalFare = calculateRideFare({ 
             distanceMeters: distanceMeters || 0, 
             durationMinutes: durationMinutes || 0 
         });
         
-        // 2. ATOMIC CUSTOMER SETTLEMENT (If not paid)
         if (ride.paymentStatus !== 'paid' && ride.paymentMethod === 'wallet') {
             const customerWalletRef = db.collection('wallets').doc(ride.userId);
             const customerWalletSnap = await tx.get(customerWalletRef);
@@ -55,7 +54,6 @@ export async function POST(request: NextRequest) {
                 };
             }
 
-            // Deduct from customer
             tx.update(customerWalletRef, { 
                 balance: FieldValue.increment(-totalFare), 
                 updatedAt: FieldValue.serverTimestamp() 
@@ -66,10 +64,9 @@ export async function POST(request: NextRequest) {
             tx.update(rideRef, { paymentStatus: 'paid' });
         }
 
-        const commission = Math.round(totalFare * 0.2); // 20% Platform Fee
+        const commission = Math.round(totalFare * 0.2);
         const pilotEarnings = totalFare - commission;
 
-        // 3. Credit Pilot Wallet (Net)
         const pilotWalletRef = db.collection('wallets').doc(driverId);
         const pilotRef = db.collection('drivers').doc(driverId);
 
@@ -85,8 +82,6 @@ export async function POST(request: NextRequest) {
             updatedAt: FieldValue.serverTimestamp()
         });
 
-        // 4. Record Ledger Entries (TRANSPARENCY PROTOCOL)
-        // Global Admin Ledger
         const globalTxRef = db.collection('transactions').doc();
         const txData = {
             id: globalTxRef.id,
@@ -96,23 +91,12 @@ export async function POST(request: NextRequest) {
             yield: pilotEarnings,
             type: 'debit',
             status: 'completed',
-            serviceType: 'Mobility',
+            serviceType: 'Ride',
             details: `Mobility Mission: ${ride.id.substring(0,6)}`,
             transactionDate: FieldValue.serverTimestamp()
         };
         tx.set(globalTxRef, txData);
 
-        // Pilot Personal Ledger
-        const pilotTxRef = db.collection('users').doc(driverId).collection('transactions').doc(globalTxRef.id);
-        tx.set(pilotTxRef, {
-            ...txData,
-            type: 'credit',
-            details: `Ride Yield: ${ride.id.substring(0,6)}`,
-            amount: pilotEarnings, // Wallet credit
-            missionValue: totalFare // Transparency
-        });
-
-        // 5. Finalize Manifest
         tx.update(rideRef, {
             status: 'completed',
             fare: totalFare,
@@ -123,11 +107,21 @@ export async function POST(request: NextRequest) {
             paymentStatus: 'paid'
         });
 
-        return { success: true, fare: totalFare };
+        return { success: true, fare: totalFare, userId: ride.userId };
     });
 
-    if (result.error === 'PAYMENT_REQUIRED') {
-        return NextResponse.json(result, { status: 402 });
+    if (result.success) {
+        // Asynchronous Invoice Dispatch
+        const userDoc = await db.collection('users').doc(result.userId).get();
+        const userEmail = userDoc.data()?.email;
+        if (userEmail) {
+            const baseUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000';
+            fetch(`${baseUrl}/api/email/invoice`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ missionId: rideId, missionType: 'Ride', email: userEmail })
+            }).catch(console.error);
+        }
     }
 
     return NextResponse.json(result);
