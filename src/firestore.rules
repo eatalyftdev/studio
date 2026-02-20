@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -338,11 +337,6 @@ service cloud.firestore {
 
     match /transactions/{id} {
       allow read: if isAdmin() || isAccountant() || (isSignedIn() && resource.data.userId == uid());
-      allow write: if isAdmin();
-    }
-
-    match /mesomb_events/{id} {
-      allow read: if isAdmin() || isAccountant();
       allow write: if isAdmin();
     }
 
