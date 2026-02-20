@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -6,6 +5,7 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarInset, SidebarHeader, 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAdmin } from '@/hooks/use-admin';
 import Link from 'next/link';
+import Image from 'next/image';
 import { 
     LayoutDashboard, 
     Users, 
@@ -64,7 +64,7 @@ import {
     MapPin
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useAuth } from '@/firebase';
+import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Input } from '@/components/ui/input';
@@ -79,6 +79,14 @@ import { playNotificationSound } from '@/lib/sound';
 const AdminSidebar = () => {
     const pathname = usePathname();
     const { user } = useAdmin();
+    const firestore = useFirestore();
+
+    // Dynamic Branding Sync
+    const seoConfigRef = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return doc(firestore, 'system/settings/seo', 'config');
+    }, [firestore]);
+    const { data: seoConfig } = useDoc<any>(seoConfigRef);
 
     const menuGroups = useMemo(() => [
       {
@@ -150,11 +158,19 @@ const AdminSidebar = () => {
     return (
       <Sidebar collapsible="icon" className="border-r border-border/50 bg-[#1c2434] text-white">
         <SidebarHeader className="py-6 px-6">
-          <Link href="/admin/dashboard" className="flex items-center gap-3">
-            <div className="size-10 bg-primary rounded-lg flex items-center justify-center shadow-lg shadow-primary/20">
-                <span className="text-2xl font-black italic text-white">E</span>
-            </div>
-            <span className="text-xl font-black tracking-tighter group-data-[collapsible=icon]:hidden text-white uppercase">EATALYFT</span>
+          <Link href="/admin/dashboard" className="flex items-center gap-3 group">
+            {seoConfig?.logoUrl ? (
+                <div className="relative size-10 transition-transform group-hover:scale-105">
+                    <Image src={seoConfig.logoUrl} alt="Admin Logo" fill className="object-contain" unoptimized />
+                </div>
+            ) : (
+                <div className="size-10 bg-primary rounded-lg flex items-center justify-center shadow-lg shadow-primary/20">
+                    <span className="text-2xl font-black italic text-white">E</span>
+                </div>
+            )}
+            <span className="text-xl font-black tracking-tighter group-data-[collapsible=icon]:hidden text-white uppercase truncate max-w-[120px]">
+                {seoConfig?.title?.split('|')[0] || 'EATALYFT'}
+            </span>
           </Link>
         </SidebarHeader>
         <SidebarContent className="px-4">

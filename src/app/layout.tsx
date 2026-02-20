@@ -1,4 +1,3 @@
-
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
@@ -8,6 +7,7 @@ import { CartProvider } from '@/context/cart-context';
 import AppInitializer from '@/components/AppInitializer';
 import CookieConsent from '@/components/CookieConsent';
 import InstallPrompt from '@/components/InstallPrompt';
+import { getDb } from '@/ai/firebase';
 
 export const viewport: Viewport = {
   themeColor: '#221010',
@@ -18,57 +18,68 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-export const metadata: Metadata = {
-  title: {
-    default: 'EataLyft Technologies Ltd | One App, Infinite Moves',
-    template: '%s | EataLyft Technologies Ltd',
-  },
-  description: 'The all-in-one ecosystem for ride-hailing, food delivery, parcel logistics, and smart services in Cameroon. One tap to unlock your world.',
-  keywords: ['ride hailing cameroon', 'food delivery douala', 'parcel delivery africa', 'logistics management', 'eatalyft', 'smart mobility', 'on-demand services'],
-  authors: [{ name: 'EataLyft Technologies Ltd' }],
-  metadataBase: new URL('https://eatalyft.cm'),
-  applicationName: 'EataLyft Technologies Ltd',
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: 'black-translucent',
-    title: 'EataLyft',
-  },
-  formatDetection: {
-    telephone: false,
-  },
-  alternates: {
-    canonical: '/',
-  },
-  openGraph: {
-    type: 'website',
-    locale: 'en_US',
-    url: 'https://eatalyft.cm',
-    siteName: 'EataLyft Horizon',
-    title: 'EataLyft Technologies Ltd | One App, Infinite Moves',
-    description: 'Rides, food, and logistics unified in one smart ecosystem.',
-    images: [
-      {
-        url: '/favicon.png',
-        width: 512,
-        height: 512,
-        alt: 'EataLyft Technologies Ltd - One App, Infinite Moves',
-      },
-    ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'EataLyft Technologies Ltd | One App, Infinite Moves',
-    description: 'Your world of convenience in a single tap.',
-    images: ['/favicon.png'],
-    creator: '@eatalyft',
-  },
-  manifest: '/manifest.json',
-  icons: {
-    icon: '/favicon.ico',
-    shortcut: '/favicon.ico',
-    apple: '/favicon.png',
-  },
-};
+/**
+ * @fileOverview Universal Layout & Metadata Engine.
+ * Dynamically synchronizes website identity with the Firestore SEO manifest.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const db = getDb();
+  let seoData: any = {};
+  
+  try {
+      const snap = await db.doc('system/settings/seo/config').get();
+      if (snap.exists) {
+          seoData = snap.data();
+      }
+  } catch (error) {
+      console.warn("[Metadata Engine] Registry latent, using fallback nodes.");
+  }
+
+  const title = seoData.title || 'EataLyft Technologies Ltd | One App, Infinite Moves';
+  const description = seoData.description || 'The all-in-one ecosystem for ride-hailing, food delivery, and smart logistics.';
+  const keywords = seoData.keywords || 'ride-hailing, food delivery, cameroon, logistics';
+  const ogImage = seoData.ogImage || '/favicon.png';
+  const favicon = seoData.faviconUrl || '/favicon.ico';
+
+  return {
+    title: {
+      default: title,
+      template: `%s | ${title.split('|')[0].trim()}`,
+    },
+    description,
+    keywords: keywords.split(',').map((k: string) => k.trim()),
+    authors: [{ name: 'EataLyft Technologies Ltd' }],
+    metadataBase: new URL('https://eatalyft.cm'),
+    applicationName: 'EataLyft',
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: 'black-translucent',
+      title: 'EataLyft',
+    },
+    icons: {
+      icon: favicon,
+      shortcut: favicon,
+      apple: seoData.logoUrl || '/favicon.png',
+    },
+    openGraph: {
+      type: 'website',
+      locale: 'en_US',
+      url: 'https://eatalyft.cm',
+      siteName: 'EataLyft Horizon',
+      title,
+      description,
+      images: [{ url: ogImage }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [ogImage],
+      creator: seoData.twitterHandle || '@eatalyft',
+    },
+    manifest: '/manifest.json',
+  };
+}
 
 export default function RootLayout({
   children,

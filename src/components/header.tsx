@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, User as UserIcon, LogOut, Sun, Moon, Globe } from "lucide-react";
+import { Menu, User as UserIcon, LogOut, Sun, Moon, Globe, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useUser, useAuth, useFirestore } from "@/firebase";
+import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { signOut } from "firebase/auth";
 import {
   DropdownMenu,
@@ -89,6 +90,13 @@ export default function Header() {
   const { t } = useTranslation();
   const [dashboardUrl, setDashboardUrl] = useState<string | null>(null);
 
+  // Dynamic Branding Sync
+  const seoConfigRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/seo', 'config');
+  }, [firestore]);
+  const { data: seoConfig } = useDoc<any>(seoConfigRef);
+
   useEffect(() => {
     setIsClient(true);
 
@@ -116,7 +124,11 @@ export default function Header() {
                         setDashboardUrl('/driver/dashboard');
                         break;
                     case 'agency_manager':
+                    case 'sub_agent':
                         setDashboardUrl('/agency/dashboard');
+                        break;
+                    case 'hotel_manager':
+                        setDashboardUrl('/hotel/dashboard');
                         break;
                     default:
                         setDashboardUrl('/dashboard');
@@ -171,9 +183,15 @@ export default function Header() {
     >
       <div className="container mx-auto flex h-16 items-center justify-between px-4 md:px-6">
         <Link href="/#home" className="flex items-center gap-2 group" prefetch={false}>
-          <span className="text-xl md:text-2xl font-extrabold font-headline text-foreground tracking-tighter transition-all duration-300 group-hover:text-primary group-hover:scale-105">
-            EataLyft Technologies Ltd
-          </span>
+          {seoConfig?.logoUrl ? (
+              <div className="relative h-10 w-32 transition-transform duration-300 group-hover:scale-105">
+                  <Image src={seoConfig.logoUrl} alt={seoConfig?.title || "Eatalyft"} fill className="object-contain object-left" unoptimized />
+              </div>
+          ) : (
+              <span className="text-xl md:text-2xl font-extrabold font-headline text-foreground tracking-tighter transition-all duration-300 group-hover:text-primary group-hover:scale-105">
+                EataLyft Technologies Ltd
+              </span>
+          )}
         </Link>
         
         <nav className="hidden items-center gap-1 md:flex">
