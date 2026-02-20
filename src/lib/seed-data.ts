@@ -1,4 +1,3 @@
-
 import { Timestamp } from "firebase/firestore";
 
 // Using a static reference for seeding, but components should rely on serverTimestamp() during live writes
@@ -41,19 +40,26 @@ export const systemSettingsData = {
     },
     email: {
       config: {
-        smtp: { host: "", port: 0, username: "", password: "", secure: false },
+        smtp: { host: "", port: 587, user: "", pass: "" },
+        mailgun: { apiKey: "", domain: "", fromEmail: "noreply@eatalyft.cm", baseUrl: "https://api.mailgun.net/v3" },
+        provider: "mailgun",
         updatedAt: SEED_TS,
       },
     },
     email_templates: {
         welcome: {
-            subject: "Welcome to EataLyft!",
-            htmlContent: "<h1>Welcome!</h1><p>Thanks for joining EataLyft Technologies Ltd.</p>",
+            subject: "Welcome to EataLyft! 🚀",
+            htmlContent: "<h1>Welcome to the Hub!</h1><p>Thanks for joining Cameroon's elite mobility ecosystem.</p>",
             updatedAt: SEED_TS,
         },
         password_reset: {
-            subject: "Your Password Reset Request",
-            htmlContent: "<h1>Password Reset</h1><p>Click here to reset your EataLyft account password.</p>",
+            subject: "Security Alert: Reset Your Access Key 🔐",
+            htmlContent: "<h1>Reset Your Master Key</h1><p>Follow the protocol to establish new credentials.</p>",
+            updatedAt: SEED_TS,
+        },
+        invoice: {
+            subject: "Financial Finality: Mission Invoice 🧾",
+            htmlContent: "<h1>Mission Complete</h1><p>A settlement manifest has been verified for your account.</p>",
             updatedAt: SEED_TS,
         }
     },
@@ -326,3 +332,4 @@ export const itemsData = [{ id: "_init" }];
 export const chatsData = [{ id: "_init" }];
 export const aviatorsData = [{ id: "_init" }];
 export const destinationsData = [{ id: "_init" }];
+export const emailLogsData = [{ id: "_init" }];

@@ -61,7 +61,8 @@ import {
     ShieldCheck,
     BedDouble,
     Calendar,
-    MapPin
+    MapPin,
+    Mail
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -75,6 +76,7 @@ import { Badge } from '@/components/ui/badge';
 import { useAdminActivities } from '@/hooks/use-admin-activities';
 import { formatDistanceToNow } from 'date-fns';
 import { playNotificationSound } from '@/lib/sound';
+import { doc } from 'firebase/firestore';
 
 const AdminSidebar = () => {
     const pathname = usePathname();
@@ -135,6 +137,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/promotions', label: 'Promo Codes', icon: Tag },
           { href: '/admin/management/broadcasts', label: 'Push Hub', icon: Megaphone },
           { href: '/admin/management/tickets', label: 'Support Nexus', icon: LifeBuoy },
+          { href: '/admin/management/email-logs', label: 'Email Registry', icon: Mail },
           { href: '/admin/management/messages', label: 'Inter-App Comms', icon: MessageSquare },
           { href: '/admin/management/transactions', label: 'Ledger Audit', icon: ReceiptText },
         ],
@@ -144,6 +147,7 @@ const AdminSidebar = () => {
         items: [
           { href: '/admin/management/assets', label: 'Asset Audit', icon: ShieldCheck },
           { href: '/admin/settings/system', label: 'System Config', icon: Settings },
+          { href: '/admin/settings/email', label: 'Email Control', icon: Mail },
           { href: '/admin/settings/rides', label: 'Mobility Fare', icon: Navigation },
           { href: '/admin/settings/parcels', label: 'Logistics Fare', icon: Weight },
           { href: '/admin/settings/payments', label: 'Payment Gateway', icon: Zap },

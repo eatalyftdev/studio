@@ -1,23 +1,13 @@
-
 /**
  * @fileOverview High-Fidelity Mailgun Integration Node.
  * Manages secure communication handshakes and administrative logging.
+ * Synchronized with Firestore configuration for real-time flexibility.
  */
 
 import Mailgun from 'mailgun.js';
 import FormData from 'form-data';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
-
-const API_KEY = process.env.MAILGUN_API_KEY || '';
-const DOMAIN = process.env.MAILGUN_DOMAIN || '';
-const FROM_EMAIL = process.env.MAILGUN_FROM_EMAIL || `EataLyft <noreply@${DOMAIN}>`;
-
-const mailgun = new Mailgun(FormData);
-const mg = mailgun.client({
-  username: 'api',
-  key: API_KEY,
-});
 
 export type EmailPayload = {
   to: string;
@@ -29,23 +19,41 @@ export type EmailPayload = {
 
 /**
  * Dispatches an email via the Mailgun grid and records the event in the ecosystem ledger.
+ * This node prioritizes database configuration over environment variables for dynamic control.
  */
 export async function sendEmail({ to, subject, html, templateName, metadata }: EmailPayload) {
-  if (!API_KEY || !DOMAIN) {
-    console.warn("[Mailgun] Credentials latent. Discarding dispatch node for:", to);
-    return { success: false, error: "CREDENTIALS_MISSING" };
-  }
-
+  const db = getDb();
+  
   try {
-    const response = await mg.messages.create(DOMAIN, {
-      from: FROM_EMAIL,
+    // 1. Synchronize Configuration Manifest
+    const configSnap = await db.doc('system/settings/email/config').get();
+    const config = configSnap.data();
+
+    // Strategy: Priority 1 (Firestore Config) -> Priority 2 (Env Vars)
+    const apiKey = config?.mailgun?.apiKey || process.env.MAILGUN_API_KEY || '';
+    const domain = config?.mailgun?.domain || process.env.MAILGUN_DOMAIN || '';
+    const fromEmail = config?.mailgun?.fromEmail || process.env.MAILGUN_FROM_EMAIL || `EataLyft <noreply@${domain}>`;
+
+    if (!apiKey || !domain) {
+      console.warn("[Mailgun] Credentials latent in both Registry and Environment. Discarding node for:", to);
+      return { success: false, error: "CREDENTIALS_MISSING" };
+    }
+
+    // 2. Execute Dispatch Handshake
+    const mailgun = new Mailgun(FormData);
+    const mg = mailgun.client({
+      username: 'api',
+      key: apiKey,
+    });
+
+    const response = await mg.messages.create(domain, {
+      from: fromEmail,
       to: [to],
       subject: subject,
       html: html,
     });
 
-    // Administrative Logging Node
-    const db = getDb();
+    // 3. Administrative Logging Node
     await db.collection('email_logs').add({
       recipient: to,
       subject,
@@ -62,8 +70,7 @@ export async function sendEmail({ to, subject, html, templateName, metadata }: E
   } catch (error: any) {
     console.error("[Mailgun] Dispatch Failure:", error.message);
     
-    // Log Failure
-    const db = getDb();
+    // Log Failure Manifest
     await db.collection('email_logs').add({
       recipient: to,
       subject,
