@@ -1,10 +1,8 @@
-
 /**
  * @fileOverview Universal Email Template Registry.
  * Brand-aligned HTML nodes for the Horizon 2.0 ecosystem.
  */
 
-const LOGO_URL = "https://eatalyft.cm/logo-color.png"; // Replace with actual synced logo node
 const ACCENT_COLOR = "#f20d0d";
 
 const baseLayout = (content: string) => `
@@ -22,6 +20,10 @@ const baseLayout = (content: string) => `
     .badge { display: inline-block; padding: 4px 12px; background: #fef2f2; color: ${ACCENT_COLOR}; border-radius: 8px; font-size: 10px; font-weight: 800; text-transform: uppercase; margin-bottom: 16px; }
     h1 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -0.02em; text-transform: uppercase; }
     p { margin: 0 0 16px; color: #475569; }
+    .ledger-table { width: 100%; border-collapse: collapse; margin: 24px 0; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; }
+    .ledger-row td { padding: 12px 24px; font-size: 12px; border-bottom: 1px solid #f1f5f9; }
+    .label { font-weight: 800; color: #64748b; text-transform: uppercase; font-size: 10px; }
+    .value { text-align: right; font-weight: 800; }
   </style>
 </head>
 <body>
@@ -58,18 +60,20 @@ export const templates = {
     <a href="${resetUrl}" class="button">Reset Access Key</a>
   `),
 
-  invoice: (data: { type: string, id: string, amount: number, date: string, route?: string }) => baseLayout(`
+  invoice: (data: { type: string, id: string, amount: number, tax?: number, fees?: number, date: string, route?: string }) => baseLayout(`
     <div class="badge">Financial Finality</div>
     <h2>Mission Complete: #${data.id.substring(0,8).toUpperCase()}</h2>
     <p>A settlement for your ${data.type} mission has been verified and recorded in the global ledger.</p>
-    <div style="background: #f8fafc; padding: 24px; border-radius: 16px; margin: 24px 0; border: 1px solid #e2e8f0;">
+    <div class="ledger-table">
       <table style="width: 100%; border-collapse: collapse;">
-        <tr><td style="font-size: 10px; font-weight: 800; color: #64748b; padding-bottom: 4px;">Vertical</td><td style="text-align: right; font-weight: 800; font-size: 12px;">${data.type.toUpperCase()}</td></tr>
-        <tr><td style="font-size: 10px; font-weight: 800; color: #64748b; padding-bottom: 4px;">Date</td><td style="text-align: right; font-weight: 800; font-size: 12px;">${data.date}</td></tr>
-        ${data.route ? `<tr><td style="font-size: 10px; font-weight: 800; color: #64748b; padding-bottom: 4px;">Corridor</td><td style="text-align: right; font-weight: 800; font-size: 12px;">${data.route}</td></tr>` : ''}
-        <tr style="border-top: 1px solid #e2e8f0;"><td style="padding-top: 12px; font-weight: 900; color: ${ACCENT_COLOR};">TOTAL</td><td style="padding-top: 12px; text-align: right; font-weight: 900; color: ${ACCENT_COLOR}; font-size: 18px;">₣${data.amount.toLocaleString()}</td></tr>
+        <tr class="ledger-row"><td class="label">Vertical</td><td class="value">${data.type.toUpperCase()}</td></tr>
+        <tr class="ledger-row"><td class="label">Manifest Sync</td><td class="value">${data.date}</td></tr>
+        ${data.route ? `<tr class="ledger-row"><td class="label">Corridor</td><td class="value">${data.route}</td></tr>` : ''}
+        ${data.tax ? `<tr class="ledger-row"><td class="label">Platform Tax</td><td class="value" style="color: ${ACCENT_COLOR};">₣${data.tax.toLocaleString()}</td></tr>` : ''}
+        ${data.fees ? `<tr class="ledger-row"><td class="label">Logistics & Insurance</td><td class="value">₣${data.fees.toLocaleString()}</td></tr>` : ''}
+        <tr style="background: #f8fafc;"><td style="padding: 20px 24px; font-weight: 900; color: #1c2434;">TOTAL SETTLEMENT</td><td style="padding: 20px 24px; text-align: right; font-weight: 900; color: ${ACCENT_COLOR}; font-size: 20px;">₣${data.amount.toLocaleString()}</td></tr>
       </table>
     </div>
-    <a href="https://eatalyft.cm/history/${data.type.toLowerCase()}/${data.id}" class="button">View Full Manifest</a>
+    <a href="https://eatalyft.cm/history/${data.type.toLowerCase()}/${data.id}" class="button">View Official Manifest</a>
   `)
 };

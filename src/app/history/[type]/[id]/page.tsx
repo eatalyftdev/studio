@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
-import { doc, getDoc, collectionGroup, query, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import InvoiceView, { type InvoiceData, type InvoiceItem } from '@/components/invoice-view';
 import BusTicketView from '@/components/bus-ticket-view';
@@ -19,16 +19,12 @@ export default function MissionDetailPage() {
     const { isAdmin, isLoading: isAdminLoading } = useAdmin();
     const firestore = useFirestore();
     
-    const [invoiceData, setInvoiceData] = setInvoiceDataState(null);
+    const [invoiceData, setInvoiceData] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     const type = params.type as string;
     const id = params.id as string;
-
-    function setInvoiceDataState(initial: any): [any, React.Dispatch<React.SetStateAction<any>>] {
-        return useState(initial);
-    }
 
     const safeDate = (val: any): Date => {
         if (!val) return new Date();
@@ -53,41 +49,57 @@ export default function MissionDetailPage() {
 
                 let data: any = null;
                 let normalizedType: InvoiceData['type'] = 'Ride';
+                let collectionName = '';
 
                 if (type === 'ride') {
-                    const rideSnap = await getDoc(doc(firestore, 'rides', id));
-                    if (rideSnap.exists()) data = rideSnap.data();
+                    collectionName = 'rides';
                     normalizedType = 'Ride';
                 } else if (type === 'parcel') {
-                    const parcelSnap = await getDoc(doc(firestore, 'parcels', id));
-                    if (parcelSnap.exists()) data = parcelSnap.data();
+                    collectionName = 'parcels';
                     normalizedType = 'Parcel';
                 } else if (type === 'bus') {
-                    const busSnap = await getDoc(doc(firestore, 'bus', id));
-                    if (busSnap.exists()) {
-                        data = { id: busSnap.id, ...busSnap.data() };
-                    }
+                    collectionName = 'bus';
                     normalizedType = 'Bus';
                 } else if (type === 'food') {
-                    const foodSnap = await getDoc(doc(firestore, 'food_orders', id));
-                    if (foodSnap.exists()) data = foodSnap.data();
+                    collectionName = 'food_orders';
                     normalizedType = 'Food';
                 } else if (type === 'flight') {
-                    const flightSnap = await getDoc(doc(firestore, 'flights', id));
-                    if (flightSnap.exists()) data = flightSnap.data();
-                    normalizedType = 'Ride'; // Reuse ride layout for generic flight manifest
+                    collectionName = 'flights';
+                    normalizedType = 'Ride';
                 } else if (type === 'hotel') {
-                    const hotelSnap = await getDoc(doc(firestore, 'hotel_bookings', id));
-                    if (hotelSnap.exists()) data = hotelSnap.data();
-                    normalizedType = 'Ride'; // Reuse ride layout
+                    collectionName = 'hotel_bookings';
+                    normalizedType = 'Ride';
                 }
 
-                if (!data) throw new Error("Mission record not found in ecosystem cluster.");
+                if (!collectionName) throw new Error("Invalid vertical identifier.");
+
+                const missionSnap = await getDoc(doc(firestore, collectionName, id));
+                if (!missionSnap.exists()) throw new Error("Mission record not found in ecosystem cluster.");
+                data = missionSnap.data();
+
+                // --- STATE AUDIT & REDIRECTION PROTOCOL ---
+                const status = (data.status || 'pending').toLowerCase();
+                const isFinalized = ['completed', 'delivered', 'used', 'resolved', 'closed', 'cancelled'].includes(status);
+
+                if (!isFinalized && !isAdmin) {
+                    // Redirect to active mission terminal based on vertical
+                    if (type === 'food') {
+                        router.replace(`/food/track/${id}`);
+                        return;
+                    } else if (type === 'ride') {
+                        router.replace(`/ride/${id}`);
+                        return;
+                    } else if (type === 'parcel') {
+                        router.replace(`/track/${id}`);
+                        return;
+                    }
+                }
 
                 const items: InvoiceItem[] = [];
-                const total = data.fare || data.price || data.amount || data.totalAmount || data.totalCost || data.estimatedCost || 0;
+                const total = data.totalAmount || data.fare || data.price || data.totalCost || data.estimatedCost || 0;
                 const tax = data.taxAmount || 0;
-                const netAmount = total - tax;
+                const fees = data.deliveryFee || data.fees || 0;
+                const netAmount = total - tax - fees;
 
                 if (data.items && Array.isArray(data.items)) {
                     data.items.forEach((i: any) => items.push({ 
@@ -106,7 +118,7 @@ export default function MissionDetailPage() {
                 setInvoiceData({
                     ...data,
                     id: data.id || id,
-                    date: safeDate(data.createdAt || data.orderDate || data.transactionDate || data.departureDate || data.scheduledAt),
+                    date: safeDate(data.createdAt || data.orderDate || data.transactionDate || data.departureDate || data.scheduledAt || data.completedAt),
                     status: data.status || 'Verified',
                     type: normalizedType,
                     customer: {
@@ -121,7 +133,7 @@ export default function MissionDetailPage() {
                     items,
                     subtotal: netAmount,
                     tax: tax,
-                    fees: 0, 
+                    fees: fees, 
                     total: total,
                     taxRate: data.taxRate || undefined,
                     notes: data.message || `Securely processed via Cluster Node-AM-04. GPS Tracking verified.`

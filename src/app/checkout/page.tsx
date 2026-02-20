@@ -1,10 +1,11 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,10 +16,9 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { doc, onSnapshot, serverTimestamp, collection, addDoc, updateDoc } from 'firebase/firestore';
+import { onSnapshot, serverTimestamp, collection, addDoc, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
-import LoadingSpinner from '@/components/loading-spinner';
 import { useCart } from '@/context/cart-context';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import BottomNav from '@/components/bottom-nav';
@@ -125,39 +125,47 @@ function CheckoutFlow() {
 
       let missionId = searchParams.get('rideId') || searchParams.get('parcelId') || searchParams.get('tripId') || searchParams.get('bookingId');
       
+      const commonData = {
+          subtotal: subtotal,
+          taxAmount: platformTax,
+          taxRate: taxConfig?.rate || 0,
+          deliveryFee: deliveryFee,
+          discountAmount: discount,
+          totalAmount: totalAmount,
+          paymentMethod: paymentMethod,
+          paymentStatus: 'pending',
+          updatedAt: serverTimestamp()
+      };
+
       // 1. MANIFEST INITIALIZATION PROTOCOL
       try {
           if (serviceType === 'Food' && !missionId) {
               const vendorId = searchParams.get('vendorId');
               const orderRef = await addDoc(collection(firestore, 'food_orders'), {
+                  ...commonData,
                   userId: user.uid,
                   vendorId: vendorId,
                   items: cart.map(i => ({ name: i.name, quantity: i.quantity, price: i.price })),
-                  totalAmount: totalAmount,
                   status: 'pending',
-                  paymentStatus: 'pending',
-                  paymentMethod: paymentMethod,
-                  orderDate: serverTimestamp(),
-                  updatedAt: serverTimestamp()
+                  orderDate: serverTimestamp()
               });
               missionId = orderRef.id;
           } else if (serviceType === 'Bus' && !missionId) {
               const tripId = searchParams.get('tripId');
               const seats = searchParams.get('seats')?.split(',') || [];
               const bookingRef = await addDoc(collection(firestore, 'bus'), {
+                  ...commonData,
                   userId: user.uid,
                   tripId: tripId,
                   seatNumbers: seats,
                   price: totalAmount,
                   status: 'booked',
-                  paymentStatus: 'pending',
-                  paymentMethod: paymentMethod,
-                  createdAt: serverTimestamp(),
-                  updatedAt: serverTimestamp()
+                  createdAt: serverTimestamp()
               });
               missionId = bookingRef.id;
           } else if (serviceType === 'Handyman' && !missionId) {
               const jobRef = await addDoc(collection(firestore, 'handyman_jobs'), {
+                  ...commonData,
                   userId: user.uid,
                   handymanId: searchParams.get('proId'),
                   category: searchParams.get('category'),
@@ -165,39 +173,31 @@ function CheckoutFlow() {
                   address: searchParams.get('addr'),
                   scheduledAt: new Date(searchParams.get('date') || Date.now()),
                   status: 'requested',
-                  paymentStatus: 'pending',
-                  paymentMethod: paymentMethod,
                   estimatedCost: totalAmount,
-                  createdAt: serverTimestamp(),
-                  updatedAt: serverTimestamp()
+                  createdAt: serverTimestamp()
               });
               missionId = jobRef.id;
           } else if (serviceType === 'Nanny' && !missionId) {
               const jobRef = await addDoc(collection(firestore, 'nanny_jobs'), {
+                  ...commonData,
                   userId: user.uid,
                   nannyId: searchParams.get('proId'),
                   serviceType: searchParams.get('category'),
                   address: searchParams.get('addr'),
                   scheduledAt: new Date(searchParams.get('date') || Date.now()),
                   status: 'requested',
-                  paymentStatus: 'pending',
-                  paymentMethod: paymentMethod,
                   totalCost: totalAmount,
-                  createdAt: serverTimestamp(),
-                  updatedAt: serverTimestamp()
+                  createdAt: serverTimestamp()
               });
               missionId = jobRef.id;
           } else if (serviceType === 'Hotel' && !missionId) {
               const bookingRef = await addDoc(collection(firestore, 'hotel_bookings'), {
+                  ...commonData,
                   userId: user.uid,
                   hotelId: searchParams.get('hotelId'),
                   hotelName: searchParams.get('name'),
-                  totalAmount: totalAmount,
                   status: 'booked',
-                  paymentStatus: 'pending',
-                  paymentMethod: paymentMethod,
-                  createdAt: serverTimestamp(),
-                  updatedAt: serverTimestamp()
+                  createdAt: serverTimestamp()
               });
               missionId = bookingRef.id;
           }
@@ -472,10 +472,10 @@ function CheckoutFlow() {
                                         </div>
                                     )}
                                     {platformTax > 0 && (
-                                        <div className="flex justify-between items-center text-sm">
+                                        <div className="flex justify-between items-center text-sm text-primary">
                                             <div className="flex items-center gap-3">
-                                                <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground"><ShieldCheck size={16}/></div>
-                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Platform Fee ({taxConfig?.rate}%)</span>
+                                                <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><ShieldCheck size={16}/></div>
+                                                <span className="text-[10px] font-black uppercase tracking-widest">Platform Tax ({taxConfig?.rate}%)</span>
                                             </div>
                                             <span className="font-black">₣{platformTax.toLocaleString()}</span>
                                         </div>

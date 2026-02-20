@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo } from 'react';
@@ -93,7 +92,7 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
 
   return (
     <div className="w-full bg-background min-h-screen animate-in fade-in duration-[length:700ms]">
-      <div className="sticky top-0 z-50 bg-background/80 backdrop-blur-md border-b border-border/50 px-6 py-4 flex items-center justify-between print:hidden">
+      <div className="sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border/50 px-6 py-4 flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
             <div className="size-10 rounded-xl bg-primary flex items-center justify-center shadow-lg shadow-primary/20">
                 <Receipt className="text-white size-5" />
@@ -243,18 +242,18 @@ export default function InvoiceView({ data }: { data: InvoiceData }) {
 
             <div className="w-full md:w-80 space-y-4">
                 <div className="flex justify-between items-center px-1">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Subtotal Ledger</span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Asset Subtotal</span>
                     <span className="font-bold text-sm text-foreground">₣{data.subtotal.toLocaleString()}</span>
                 </div>
-                {data.tax !== undefined && (
+                {data.tax !== undefined && data.tax > 0 && (
                     <div className="flex justify-between items-center px-1 text-primary">
                         <span className="text-[10px] font-black uppercase tracking-widest">Platform Tax {data.taxRate ? `(${data.taxRate}%)` : ''}</span>
                         <span className="font-black text-sm">₣{data.tax.toLocaleString()}</span>
                     </div>
                 )}
-                {data.fees !== undefined && (
+                {data.fees !== undefined && data.fees > 0 && (
                     <div className="flex justify-between items-center px-1">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Processing & Protection</span>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Logistics & Insurance</span>
                         <span className="font-bold text-sm text-foreground">₣{data.fees.toLocaleString()}</span>
                     </div>
                 )}
