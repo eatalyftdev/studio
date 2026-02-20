@@ -112,7 +112,6 @@ const OrderCard = ({ order, onStatusChange }: { order: Order, onStatusChange: (o
 
     const StatusIcon = statusConfig[order.status]?.icon || Clock;
     
-    // API returns standard ISO strings or Dates, client side might have Timestamps
     const dateVal = useMemo(() => {
         if (!order.orderDate) return new Date();
         if (order.orderDate.toDate) return order.orderDate.toDate();
@@ -292,7 +291,7 @@ export default function VendorOrdersPage() {
                 description: `Received a new order for ₣${newOrder.totalAmount?.toLocaleString()}.`,
             });
             playNotificationSound();
-            fetchOrders(); // Trigger sync when RTDB signals new data
+            fetchOrders(); 
         });
 
         return () => off(pendingOrdersRef, 'child_added', listener);
@@ -321,6 +320,26 @@ export default function VendorOrdersPage() {
         const orderRef = doc(firestore, 'food_orders', orderId);
         
         try {
+            // IF DISPATCHING: Trigger actual assignment protocol instead of just setting a ghost status
+            if (status === 'out_for_delivery') {
+                const token = await user.getIdToken();
+                const response = await fetch('/api/services/assign', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ serviceId: orderId, type: 'food' })
+                });
+                
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message || 'No agents available on the grid.');
+                
+                toast({ title: "Authority Dispatched", description: "A logistics agent has been assigned to this order." });
+                fetchOrders(); // Refresh to see the new status and agent
+                return;
+            }
+
             updateDocumentNonBlocking(orderRef, { status });
             
             // UI optimistic update

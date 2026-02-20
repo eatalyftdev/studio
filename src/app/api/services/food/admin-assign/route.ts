@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 /**
  * @fileOverview Food Admin Dispatch Override.
  * Privileged node to force agent pairing.
+ * Enforces One-Active-Job protocol.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -27,6 +28,11 @@ export async function POST(request: NextRequest) {
         const aSnap = await tx.get(agentRef);
 
         if (!oSnap.exists || !aSnap.exists) throw new Error("Manifest or Agent node invalid.");
+
+        // STRICT CHECK: Ensure agent is not busy
+        if (aSnap.data()?.availability !== 'available') {
+            throw new Error("Agent is currently busy with another delivery.");
+        }
 
         tx.update(orderRef, {
             agentId: agentId,

@@ -3,6 +3,7 @@
 /**
  * @fileOverview Redefined Agent Command Hub.
  * Implements Transparency Protocol: Displays Gross Mission Volume alongside Net Earnings.
+ * Enforces One-Active-Job rule: Automatically scans for and assigns both Food and Parcel missions.
  */
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -229,14 +230,22 @@ export default function AgentDashboardPage() {
         toast({ title: `EataSync Node: ${availability.toUpperCase()}` });
 
         if (isOnline) {
-            const pendingQuery = query(
-                collection(firestore, 'parcels'),
-                where('status', '==', 'requested'),
-                limit(5)
-            );
-            const snap = await getDocs(pendingQuery);
-            if (!snap.empty) {
-                autoAssignParcel({ parcelId: snap.docs[0].id }).catch(console.error);
+            // ONE-ACTIVE-JOB Protocol: Search for available manifests in both pools
+            const parcelsQuery = query(collection(firestore, 'parcels'), where('status', '==', 'requested'), limit(1));
+            const foodQuery = query(collection(firestore, 'food_orders'), where('status', '==', 'ready'), limit(1));
+            
+            const [pSnap, fSnap] = await Promise.all([getDocs(parcelsQuery), getDocs(foodQuery)]);
+            
+            if (!pSnap.empty) {
+                autoAssignParcel({ parcelId: pSnap.docs[0].id }).catch(console.error);
+            } else if (!fSnap.empty) {
+                // Trigger dispatch authority for food
+                const token = await user.getIdToken();
+                fetch('/api/services/assign', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ serviceId: fSnap.docs[0].id, type: 'food' })
+                }).catch(console.error);
             }
         }
     } catch (e: any) {
@@ -255,7 +264,7 @@ export default function AgentDashboardPage() {
 
         if (!parcelSnap.exists()) throw new Error('Mission node expired.');
         if (parcelSnap.data()?.agentId) throw new Error('Mission already claimed.');
-        if (agentSnap.data()?.availability !== 'available') throw new Error('Terminal busy.');
+        if (agentSnap.data()?.availability !== 'available') throw new Error('Terminal busy. You can only handle one mission at a time.');
 
         tx.update(parcelRef, {
           status: request.orderType === 'food' ? 'out_for_delivery' : 'assigned',
@@ -292,7 +301,7 @@ export default function AgentDashboardPage() {
               </div>
               <div className="space-y-3">
                 <h2 className="text-3xl font-black uppercase tracking-tighter text-foreground">Mission Locked</h2>
-                <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-[0.3em] opacity-60">Logistics terminal AM-04 occupied.</p>
+                <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-[0.3em] opacity-60">Logistics terminal AM-04 occupied. Complete current manifest to unlock radar.</p>
               </div>
               <Button onClick={() => router.push(`/agent/delivery/${agent.currentJobId}`)} className="h-16 px-12 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] shadow-2xl shadow-primary/30 active:scale-[0.98] transition-all">
                   Return to Manifest
@@ -395,7 +404,7 @@ export default function AgentDashboardPage() {
                         </div>
                         {agent?.isOnline && (
                             <Badge variant="outline" className="h-10 px-5 rounded-xl font-black text-[9px] bg-primary/5 border-primary/20 text-primary uppercase tracking-[0.2em] animate-pulse">
-                                <Activity size={14} className="mr-2" /> Live Dispatch
+                                <Activity size={14} className="mr-2 animate-pulse" /> Live Dispatch
                             </Badge>
                         )}
                     </div>

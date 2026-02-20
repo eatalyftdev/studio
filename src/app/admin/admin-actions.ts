@@ -13,6 +13,7 @@ const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 
 /**
  * High-Authority Manual Assignment Protocol.
+ * Enforces One-Active-Job rule: Checks agent availability before dispatch.
  */
 export async function adminAssignMissionAction(payload: {
     missionId: string;
@@ -42,6 +43,11 @@ export async function adminAssignMissionAction(payload: {
             const pData = pSnap.data()!;
 
             if (mData[idField]) throw new Error("Mission already assigned.");
+            
+            // STRICT CHECK: Ensure partner is not busy
+            if (pData.availability !== 'available') {
+                throw new Error(`Partner is currently occupied with mission ${pData.currentJobId?.substring(0,8)}.`);
+            }
 
             // 1. Resolve Identities for Chat Sync
             const userSnap = await tx.get(db.collection('users').doc(mData.userId));

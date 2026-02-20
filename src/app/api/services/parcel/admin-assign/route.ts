@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 /**
  * @fileOverview Parcel Admin Dispatch Node.
  * High-authority override to manually pair an agent with a manifest.
- * Establishes communication link between User and Agent.
+ * Enforces One-Active-Job protocol.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -28,6 +28,11 @@ export async function POST(request: NextRequest) {
         const aSnap = await tx.get(agentRef);
 
         if (!pSnap.exists || !aSnap.exists) throw new Error("Manifest or Agent node invalid.");
+
+        // STRICT CHECK: Ensure agent is not busy
+        if (aSnap.data()?.availability !== 'available') {
+            throw new Error("Agent is currently busy with another parcel.");
+        }
 
         const pData = pSnap.data()!;
         const aData = aSnap.data()!;

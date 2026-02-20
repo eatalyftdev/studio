@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -9,6 +8,7 @@ export const dynamic = 'force-dynamic';
 /**
  * @fileOverview High-Authority Admin Dispatch Node.
  * Bypasses standard availability logic to force mission pairing.
+ * Now enforces the One-Active-Job rule.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -34,6 +34,11 @@ export async function POST(request: NextRequest) {
         const pSnap = await tx.get(partnerRef);
 
         if (!sSnap.exists || !pSnap.exists) throw new Error("Manifest or Partner node invalid.");
+
+        // STRICT CHECK: Ensure partner is not busy
+        if (pSnap.data()?.availability !== 'available') {
+            throw new Error("Partner is currently busy with another mission.");
+        }
 
         const idField = type === 'ride' ? 'driverId' : 'agentId';
         const nextStatus = type === 'ride' ? 'matched' : (type === 'parcel' ? 'assigned' : 'out_for_delivery');
