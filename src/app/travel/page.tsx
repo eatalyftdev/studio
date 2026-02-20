@@ -53,6 +53,13 @@ import {
   Heart,
   Globe
 } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -125,14 +132,14 @@ const TRIP_CLASSES = [
 ];
 
 const mapContainerStyle = { width: '100%', height: '100%', borderRadius: '2rem' };
+const defaultCenter = { lat: 4.04827, lng: 9.70428 };
+
 const darkMapStyle = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
   { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
 ];
-
-const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 
 function TravelPageContent() {
   const router = useRouter();
@@ -247,7 +254,11 @@ function TravelPageContent() {
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="rounded-2xl border-border/50">
-                    {TRIP_CLASSES.map(tc => <SelectItem key={idx} value={tc.id} className="font-bold text-xs uppercase py-2 cursor-pointer">{tc.label}</SelectItem>)}
+                    {TRIP_CLASSES.map((tc, idx) => (
+                        <SelectItem key={idx} value={tc.id} className="font-bold text-xs uppercase py-2 cursor-pointer">
+                            {tc.label}
+                        </SelectItem>
+                    ))}
                 </SelectContent>
             </Select>
         </div>
@@ -420,7 +431,7 @@ function TravelPageContent() {
                             ))}
                             {selectedMapHotel && (
                                 <InfoWindowF position={{ lat: selectedMapHotel.location?.latitude || 0, lng: selectedMapHotel.location?.longitude || 0 }} onCloseClick={() => setSelectedMapHotel(null)}>
-                                    <div className="p-3 min-w-[200px] bg-background text-foreground animate-in zoom-in-95 duration-300">
+                                    <div className="p-3 min-w-[220px] bg-background text-foreground animate-in zoom-in-95 duration-300">
                                         <div className="flex gap-3 mb-3">
                                             <div className="size-12 rounded-xl bg-secondary relative overflow-hidden shrink-0"><Image src={selectedMapHotel.photoUrl || "https://picsum.photos/seed/hotel/200/200"} alt="" fill className="object-cover"/></div>
                                             <div className="min-w-0">
@@ -466,7 +477,7 @@ function TravelPageContent() {
   )
 
   return (
-    <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden bg-background text-foreground font-display max-w-7xl mx-auto border-x border-border/50 shadow-2xl animate-in fade-in duration-1000">
+    <div className="relative flex h-full min-h-screen w-full flex-col overflow-x-hidden bg-background text-foreground font-display max-w-7xl mx-auto border-x border-border/50 shadow-2xl animate-in fade-in duration-700">
       <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-8 py-6 flex items-center justify-between">
         <div className="flex items-center gap-6">
           <Link href="/profile" className="relative group active:scale-95 transition-transform shrink-0">
