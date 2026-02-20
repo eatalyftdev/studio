@@ -1,5 +1,10 @@
 'use client';
 
+/**
+ * @fileOverview Redefined Vendor Professional Terminal.
+ * Featuring the EataSync S3 media protocol for high-fidelity profile management.
+ */
+
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
@@ -151,7 +156,7 @@ export default function VendorProfilePage() {
   };
 
   if (isUserLoading || isProfileLoading) return <LoadingSpinner />;
-  if (!vendorProfile) return <div className="p-20 text-center font-black uppercase tracking-widest opacity-20 text-foreground">Identity Severed</div>;
+  if (!vendorProfile) return <div className="p-20 text-center font-black uppercase tracking-widest opacity-20 text-foreground">Identity Node Offline</div>;
 
   const isUrlValid = (url?: string) => !!url && url.startsWith('http') && !url.includes('https://.s3');
   const photoUrl = isUrlValid(vendorProfile.photoUrl) ? vendorProfile.photoUrl : 'https://picsum.photos/seed/restaurant/400/400';
@@ -279,7 +284,7 @@ export default function VendorProfilePage() {
                     </div>
                     <div className="space-y-1">
                         <h4 className="text-sm font-black uppercase tracking-widest text-foreground">Protocol Guard</h4>
-                        <p className="text-[9px] text-muted-foreground font-medium px-4 leading-relaxed">Identity and financial records are protected by the Horizon node cluster. Manual account termination is a terminal operation.</p>
+                        <p className="text-[9px] text-muted-foreground font-medium px-4 leading-relaxed uppercase tracking-widest">Identity and financial records protected. Node AM-04 active.</p>
                     </div>
                     <Button variant="outline" className="w-full h-14 rounded-2xl border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white" onClick={() => setIsDeleteDialogOpen(true)}>
                         <X size={14} className="mr-2" /> Execute Nuclear Wipe
@@ -287,12 +292,13 @@ export default function VendorProfilePage() {
                 </div>
                 
                 <Button onClick={handleLogout} variant="ghost" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs text-muted-foreground hover:bg-secondary/50">
-                    <LogOut size={48} className="size-4 mr-2" /> Terminate Session
+                    <LogOut className="size-4 mr-2" /> Terminate Session
                 </Button>
-            </div>
-        </main>
+            </section>
+        </div>
+      </main>
 
-        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl p-8 bg-background">
             <AlertDialogHeader className="mb-4">
                 <AlertDialogTitle className="text-2xl font-black uppercase tracking-tighter text-destructive text-center flex items-center justify-center gap-3">
