@@ -98,11 +98,17 @@ export default function AdminDestinationsManager() {
         { 
             accessorKey: 'imageUrl', 
             header: 'Visual',
-            cell: ({ row }) => (
-                <div className="size-12 rounded-xl bg-secondary overflow-hidden border border-border relative">
-                    <Image src={row.original.imageUrl} alt="" fill className="object-cover" sizes="48px" />
-                </div>
-            )
+            cell: ({ row }) => {
+                const src = row.original.imageUrl;
+                const isValid = src && src.startsWith('http') && !src.includes('https://.s3');
+                const finalSrc = isValid ? src : `https://picsum.photos/seed/${row.original.id}/48/48`;
+
+                return (
+                    <div className="size-12 rounded-xl bg-secondary overflow-hidden border border-border relative">
+                        <Image src={finalSrc} alt="" fill className="object-cover" sizes="48px" unoptimized={!isValid} />
+                    </div>
+                );
+            }
         },
         { accessorKey: 'name', header: 'City Name', cell: ({ row }) => <span className="font-black uppercase tracking-tighter">{row.original.name}</span> },
         { accessorKey: 'country', header: 'Jurisdiction' },
@@ -128,6 +134,10 @@ export default function AdminDestinationsManager() {
     ];
 
     if (isLoading) return <LoadingSpinner />;
+
+    const currentHero = previewImageUrl || editingDest?.imageUrl;
+    const isValidHero = currentHero && currentHero.startsWith('http') && !currentHero.includes('https://.s3');
+    const heroSrc = isValidHero ? currentHero : `https://picsum.photos/seed/hero/800/450`;
 
     return (
         <div className="space-y-6 animate-in fade-in duration-700">
@@ -157,7 +167,7 @@ export default function AdminDestinationsManager() {
                     <form onSubmit={handleSave} className="space-y-5 pt-4">
                         <div className="flex flex-col items-center py-6 bg-secondary/30 rounded-2xl border border-border/50 relative overflow-hidden">
                             <div className="size-32 rounded-2xl overflow-hidden relative border-2 border-primary/20 shadow-xl bg-background">
-                                <Image src={previewImageUrl || editingDest?.imageUrl || 'https://placehold.co/400x400/f20d0d/white.png?text=CITY'} alt="" fill className="object-cover" />
+                                <Image src={heroSrc} alt="" fill className="object-cover" unoptimized={!isValidHero} />
                                 {isUploading && <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-20"><Loader2 className="animate-spin text-white" /></div>}
                             </div>
                             <input type="file" id="city-photo" className="sr-only" onChange={handleImageSync} accept="image/*" disabled={isUploading} />

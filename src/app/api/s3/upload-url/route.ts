@@ -14,7 +14,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
-const VALID_FOLDERS = ['users', 'drivers', 'agents', 'vendors', 'handyman', 'nannies', 'hotels', 'blog', 'system', 'temp', 'partners', 'travel', 'menu'];
+const VALID_FOLDERS = ['users', 'drivers', 'agents', 'vendors', 'handyman', 'nannies', 'hotels', 'blog', 'system', 'temp', 'partners', 'travel', 'menu', 'agencies'];
 
 export async function POST(request: NextRequest) {
   try {

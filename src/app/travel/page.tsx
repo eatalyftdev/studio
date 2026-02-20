@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -187,7 +188,7 @@ function TravelPageContent() {
   const [hotelSearchTerm, setHotelSearchTerm] = useState('');
   const [selectedMapHotel, setSelectedMapHotel] = useState<Hotel | null>(null);
   const { location: userLocation } = useGeolocation();
-  const [address, setAddress] = useState('Locating Terminal...');
+  const [address, setAddress] = setAddressState('Locating Terminal...');
   const [isDark, setIsDark] = useState(false);
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>({
@@ -195,6 +196,10 @@ function TravelPageContent() {
     to: addDays(new Date(), 4),
   });
   const [occupancy, setOccupancy] = useState({ adults: 2, children: 0, rooms: 1 });
+
+  function setAddressState(initial: string): [string, React.Dispatch<React.SetStateAction<string>>] {
+      return useState(initial);
+  }
 
   // --- DATA NODES ---
   const flightsQuery = useMemoFirebase(() => {
@@ -567,27 +572,39 @@ function TravelPageContent() {
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified destination nodes authorized by administration</p>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
-                    {topCities?.filter(c => c.id !== '_init').map((city) => (
-                        <div 
-                            key={city.id} 
-                            onClick={() => {
-                                if (activeTab === 'Flights') {
-                                    toast({ title: "Flight Node Active", description: `${city.name} hub selected.` });
-                                } else {
-                                    setHotelSearchTerm(city.name);
-                                    toast({ title: "Hospitality Node Sync", description: `Filtering stays in ${city.name}.` });
-                                }
-                            }}
-                            className="group relative aspect-square rounded-[2rem] overflow-hidden bg-secondary border border-border/50 shadow-sm hover:shadow-2xl transition-all duration-1000 cursor-pointer active:scale-95"
-                        >
-                            <Image src={city.imageUrl || "https://picsum.photos/seed/" + city.id + "/600/600"} alt={city.name} fill className="object-cover opacity-80 group-hover:scale-110 group-hover:opacity-100 transition-all duration-1000" sizes="(max-width: 768px) 50vw, 25vw" />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent" />
-                            <div className="absolute bottom-6 left-6 right-6">
-                                <h4 className="text-xl font-black text-white uppercase tracking-tighter leading-none">{city.name}</h4>
-                                <p className="text-[8px] font-black text-white/60 uppercase tracking-widest mt-1.5">{city.country || 'HUB NODE'}</p>
+                    {topCities?.filter(c => c.id !== '_init').map((city) => {
+                        const isValidImage = city.imageUrl && city.imageUrl.startsWith('http') && !city.imageUrl.includes('.s3.amazonaws.com/');
+                        const finalImageUrl = isValidImage ? city.imageUrl : `https://picsum.photos/seed/${city.id}/600/600`;
+
+                        return (
+                            <div 
+                                key={city.id} 
+                                onClick={() => {
+                                    if (activeTab === 'Flights') {
+                                        toast({ title: "Flight Node Active", description: `${city.name} hub selected.` });
+                                    } else {
+                                        setHotelSearchTerm(city.name);
+                                        toast({ title: "Hospitality Node Sync", description: `Filtering stays in ${city.name}.` });
+                                    }
+                                }}
+                                className="group relative aspect-square rounded-[2rem] overflow-hidden bg-secondary border border-border/50 shadow-sm hover:shadow-2xl transition-all duration-1000 cursor-pointer active:scale-95"
+                            >
+                                <Image 
+                                    src={finalImageUrl} 
+                                    alt={city.name} 
+                                    fill 
+                                    className="object-cover opacity-80 group-hover:scale-110 group-hover:opacity-100 transition-all duration-1000" 
+                                    sizes="(max-width: 768px) 50vw, 25vw"
+                                    unoptimized={!isValidImage}
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent" />
+                                <div className="absolute bottom-6 left-6 right-6">
+                                    <h4 className="text-xl font-black text-white uppercase tracking-tighter leading-none">{city.name}</h4>
+                                    <p className="text-[8px] font-black text-white/60 uppercase tracking-widest mt-1.5">{city.country || 'HUB NODE'}</p>
+                                </div>
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             </section>
 
@@ -598,22 +615,33 @@ function TravelPageContent() {
                         <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified stay nodes • 200km discovery active</p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 pb-10">
-                        {hotels.map(hotel => (
-                            <div key={hotel.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99]" onClick={() => handleHotelSelect(hotel.id)}>
-                                <div className="relative aspect-[4/5] w-full overflow-hidden">
-                                    <Image src={hotel.photoUrl || "https://picsum.photos/seed/hotel/600/800"} alt={hotel.name} fill className="object-cover transition-transform duration-[3000ms] group-hover:scale-110" />
-                                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
-                                    <div className="absolute top-6 left-6 bg-black/60 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-white/10 shadow-2xl flex items-center gap-2"><Star className="text-yellow-400 fill-current h-4 w-4" /><span className="text-xs font-black text-white uppercase tracking-tighter">{hotel.rating?.toFixed(1) || '4.9'}</span></div>
-                                    <div className="absolute bottom-8 left-8 right-8">
-                                        <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-3 truncate drop-shadow-xl">{hotel.name}</h4>
-                                        <div className="flex items-end justify-between border-t border-white/10 pt-6">
-                                            <div className="flex flex-col"><span className="text-[8px] font-black text-white/40 uppercase tracking-widest mb-1">Nightly Settlement</span><span className="text-3xl font-black text-white tracking-tighter leading-none drop-shadow-xl">₣{(hotel.pricePerNight || 45000).toLocaleString()}</span></div>
-                                            <Button size="icon" className="rounded-[1.5rem] size-14 bg-white text-primary hover:bg-primary hover:text-white shadow-2xl transition-all active:scale-90"><ArrowRight size={28} strokeWidth={3} /></Button>
+                        {hotels.map(hotel => {
+                            const isValidPhoto = hotel.photoUrl && hotel.photoUrl.startsWith('http') && !hotel.photoUrl.includes('.s3.amazonaws.com/');
+                            const finalPhotoUrl = isValidPhoto ? hotel.photoUrl : "https://picsum.photos/seed/" + hotel.id + "/600/800";
+
+                            return (
+                                <div key={hotel.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] shadow-sm hover:shadow-2xl overflow-hidden active:scale-[0.99]" onClick={() => handleHotelSelect(hotel.id)}>
+                                    <div className="relative aspect-[4/5] w-full overflow-hidden">
+                                        <Image 
+                                            src={finalPhotoUrl} 
+                                            alt={hotel.name} 
+                                            fill 
+                                            className="object-cover transition-transform duration-[3000ms] group-hover:scale-110" 
+                                            unoptimized={!isValidPhoto}
+                                        />
+                                        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+                                        <div className="absolute top-6 left-6 bg-black/60 backdrop-blur-md px-4 py-1.5 rounded-2xl border border-white/10 shadow-2xl flex items-center gap-2"><Star className="text-yellow-400 fill-current h-4 w-4" /><span className="text-xs font-black text-white uppercase tracking-tighter">{hotel.rating?.toFixed(1) || '4.9'}</span></div>
+                                        <div className="absolute bottom-8 left-8 right-8">
+                                            <h4 className="text-2xl font-black text-white uppercase tracking-tighter leading-none mb-3 truncate drop-shadow-xl">{hotel.name}</h4>
+                                            <div className="flex items-end justify-between border-t border-white/10 pt-6">
+                                                <div className="flex flex-col"><span className="text-[8px] font-black text-white/40 uppercase tracking-widest mb-1">Nightly Settlement</span><span className="text-3xl font-black text-white tracking-tighter leading-none drop-shadow-xl">₣{(hotel.pricePerNight || 45000).toLocaleString()}</span></div>
+                                                <div className="size-14 rounded-[1.5rem] bg-white text-primary flex items-center justify-center shadow-2xl group-hover:translate-x-1 transition-transform"><ArrowRight size={28} strokeWidth={3} /></div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
             )}

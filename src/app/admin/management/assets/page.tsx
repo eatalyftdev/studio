@@ -95,7 +95,8 @@ export default function AssetAuditPage() {
             header: 'Visual Node',
             cell: ({ row }) => {
                 const src = row.original.fileUrl;
-                const isUrlMalformed = !src || src.includes('https://.s3');
+                // Optimized Check: Ensure URL is fully formed and not missing bucket prefix
+                const isUrlMalformed = !src || src.includes('https://.s3') || !src.startsWith('http');
                 
                 return (
                     <div className="size-12 rounded-xl bg-secondary/50 border border-border/50 overflow-hidden relative shadow-inner flex items-center justify-center">
@@ -108,6 +109,7 @@ export default function AssetAuditPage() {
                                 fill 
                                 className="object-cover" 
                                 sizes="48px"
+                                unoptimized={src.startsWith('blob:')}
                             />
                         ) : (
                             <FileText size={20} className="text-muted-foreground" />
@@ -226,7 +228,7 @@ export default function AssetAuditPage() {
                     
                     <div className="p-8 space-y-8">
                         <div className="aspect-video relative rounded-[2rem] overflow-hidden bg-secondary border border-border/50 shadow-inner group flex items-center justify-center">
-                            {selectedAsset?.fileUrl.includes('https://.s3') ? (
+                            {(!selectedAsset?.fileUrl || selectedAsset.fileUrl.includes('https://.s3') || !selectedAsset.fileUrl.startsWith('http')) ? (
                                 <div className="flex flex-col items-center gap-4 text-destructive">
                                     <ShieldAlert size={48} />
                                     <p className="text-xs font-black uppercase tracking-widest">Malformed Node Link</p>
@@ -238,6 +240,7 @@ export default function AssetAuditPage() {
                                     fill 
                                     className="object-contain" 
                                     sizes="(max-width: 768px) 100vw, 600px"
+                                    unoptimized={selectedAsset.fileUrl.startsWith('blob:')}
                                 />
                             ) : (
                                 <div className="size-full flex flex-col items-center justify-center gap-4">
