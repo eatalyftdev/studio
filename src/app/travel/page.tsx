@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -181,7 +180,7 @@ function TravelPageContent() {
   const { toast } = useToast();
   
   const [activeTab, setActiveTab] = useState('Flights');
-  const [tripType, setTripType] = useState('Round Trip');
+  const [tripType, setTripType] = setTripTypeState('Round Trip');
   const [travelClass, setTravelClass] = useState('economy');
   const [stayType, setStayType] = useState('all');
   const [isHotelMapView, setIsHotelMapView] = useState(false);
@@ -198,6 +197,10 @@ function TravelPageContent() {
   const [occupancy, setOccupancy] = useState({ adults: 2, children: 0, rooms: 1 });
 
   function setAddressState(initial: string): [string, React.Dispatch<React.SetStateAction<string>>] {
+      return useState(initial);
+  }
+
+  function setTripTypeState(initial: string): [string, React.Dispatch<React.SetStateAction<string>>] {
       return useState(initial);
   }
 
@@ -512,7 +515,7 @@ function TravelPageContent() {
                     </Popover>
                 </div>
                 <div className="sm:col-span-2 lg:col-span-1 flex flex-col justify-end">
-                    <Button onClick={() => toast({ title: "Scanning Grid...", description: "Identifying authorized hospitality nodes." })} className="w-full h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-xs shadow-xl shadow-primary/30 transition-all active:scale-95 gap-3 group">
+                    <Button onClick={() => toast({ title: "Scanning Grid...", description: "Identifying authorized hospitality nodes." })} className="w-full h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-xs shadow-xl shadow-primary/20 transition-all active:scale-95 gap-3 group">
                         <Search size={18} className="group-hover:scale-110 transition-transform" />
                         Search Hubs
                     </Button>
@@ -626,7 +629,7 @@ function TravelPageContent() {
                                             src={finalPhotoUrl} 
                                             alt={hotel.name} 
                                             fill 
-                                            className="object-cover transition-transform duration-[3000ms] group-hover:scale-110" 
+                                            className="object-cover transition-transform duration-3000 group-hover:scale-110" 
                                             unoptimized={!isValidPhoto}
                                         />
                                         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
