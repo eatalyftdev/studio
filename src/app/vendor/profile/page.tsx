@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -154,6 +153,9 @@ export default function VendorProfilePage() {
   if (isUserLoading || isProfileLoading) return <LoadingSpinner />;
   if (!vendorProfile) return <div className="p-20 text-center font-black uppercase tracking-widest opacity-20 text-foreground">Identity Severed</div>;
 
+  const isUrlValid = (url?: string) => !!url && url.startsWith('http') && !url.includes('https://.s3');
+  const photoUrl = isUrlValid(vendorProfile.photoUrl) ? vendorProfile.photoUrl : 'https://picsum.photos/seed/restaurant/400/400';
+
   return (
     <div className="flex min-h-screen flex-col bg-background font-display animate-in fade-in duration-700">
       <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-md px-6 py-4 flex items-center justify-between border-b border-border/50">
@@ -180,11 +182,12 @@ export default function VendorProfilePage() {
                      <div className="size-32 rounded-[2.5rem] p-1.5 border-2 border-primary/30 border-dashed animate-[spin_20s_linear_infinite] absolute inset-0"></div>
                      <div className="size-32 rounded-[2rem] border-4 border-background shadow-2xl relative z-10 overflow-hidden bg-secondary">
                         <Image 
-                            src={vendorProfile.photoUrl || 'https://picsum.photos/seed/restaurant/400/400'} 
+                            src={photoUrl} 
                             alt={vendorProfile.name} 
                             fill 
                             className="object-cover" 
                             sizes="128px"
+                            unoptimized={vendorProfile.photoUrl?.startsWith('blob:')}
                         />
                         <div className="absolute inset-0 bg-black/10"></div>
                      </div>
@@ -286,11 +289,10 @@ export default function VendorProfilePage() {
                 <Button onClick={handleLogout} variant="ghost" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs text-muted-foreground hover:bg-secondary/50">
                     <LogOut size={48} className="size-4 mr-2" /> Terminate Session
                 </Button>
-            </section>
-        </div>
-      </main>
+            </div>
+        </main>
 
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl p-8 bg-background">
             <AlertDialogHeader className="mb-4">
                 <AlertDialogTitle className="text-2xl font-black uppercase tracking-tighter text-destructive text-center flex items-center justify-center gap-3">

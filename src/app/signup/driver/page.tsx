@@ -13,9 +13,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AuthForm } from '@/components/auth-form';
-import { User, Car, Phone, Mail, Lock, ArrowRight, Hash, ShieldCheck, Activity, Globe } from 'lucide-react';
+import { User, Car, Phone, Mail, Lock, ArrowRight, Hash, ShieldCheck, Activity, Globe, Camera, Loader2, UploadCloud } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { useS3Upload } from '@/hooks/use-s3-upload';
+import { Label } from '@/components/ui/label';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 const formSchema = z.object({
   fullName: z.string().min(3, 'Full name is required'),
@@ -33,8 +36,12 @@ export default function DriverSignupPage() {
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { uploadFile, isUploading } = useS3Upload();
+  
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [syncedAvatarUrl, setSyncedAvatarUrl] = useState<string | null>(null);
+  const [syncedDocs, setSyncedDocs] = useState<string[]>([]);
 
   const form = useForm<DriverFormValue>({
     resolver: zodResolver(formSchema),
@@ -47,6 +54,26 @@ export default function DriverSignupPage() {
       licensePlate: '',
     },
   });
+
+  const handleAvatarSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const result = await uploadFile(file, 'drivers');
+      if (result) {
+          setSyncedAvatarUrl(result.publicUrl);
+          toast({ title: "Visual Node Synced" });
+      }
+  };
+
+  const handleDocSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const result = await uploadFile(file, 'drivers');
+      if (result) {
+          setSyncedDocs(prev => [...prev, result.publicUrl]);
+          toast({ title: "Credential Logged" });
+      }
+  };
 
   const onSubmit = async (data: DriverFormValue) => {
     setLoading(true);
@@ -62,11 +89,10 @@ export default function DriverSignupPage() {
       
       const [firstName, ...lastNameParts] = data.fullName.split(' ');
       const lastName = lastNameParts.join(' ');
-      await updateProfile(user, { displayName: data.fullName });
+      await updateProfile(user, { displayName: data.fullName, photoURL: syncedAvatarUrl });
 
       const batch = writeBatch(firestore);
       
-      // 1. Initialize Central Identity Node
       const userRef = doc(firestore, 'users', user.uid);
       batch.set(userRef, {
           uid: user.uid,
@@ -76,10 +102,10 @@ export default function DriverSignupPage() {
           lastName,
           email: data.email,
           phoneNumber: data.phoneNumber,
+          photoURL: syncedAvatarUrl,
           createdAt: serverTimestamp(),
       });
       
-      // 2. Initialize Settlement Ledger
       const walletRef = doc(firestore, 'wallets', user.uid);
       batch.set(walletRef, {
           uid: user.uid,
@@ -92,7 +118,6 @@ export default function DriverSignupPage() {
           updatedAt: serverTimestamp(),
       });
 
-      // 3. Initialize Pilot Professional Hub - AUTO ONLINE ON SIGNUP
       const driverRef = doc(firestore, 'drivers', user.uid);
       batch.set(driverRef, {
         id: user.uid,
@@ -100,6 +125,8 @@ export default function DriverSignupPage() {
         lastName,
         email: data.email,
         phoneNumber: data.phoneNumber,
+        photoUrl: syncedAvatarUrl,
+        documents: syncedDocs,
         vehicleDetails: {
             type: 'car',
             model: data.vehicleModel,
@@ -128,10 +155,25 @@ export default function DriverSignupPage() {
 
   const signupFormFields = (
     <div className="space-y-8">
+        <section className="flex flex-col items-center py-8 bg-secondary/30 rounded-[2.5rem] border border-border/50 shadow-inner relative group">
+            <div className="size-28 rounded-[2rem] overflow-hidden relative border-2 border-primary/20 shadow-xl bg-background flex items-center justify-center">
+                {syncedAvatarUrl ? (
+                    <Image src={syncedAvatarUrl} alt="Avatar" fill className="object-cover" unoptimized={syncedAvatarUrl.startsWith('blob:')} />
+                ) : (
+                    <User size={32} className="text-muted-foreground opacity-20" />
+                )}
+                {isUploading && <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-20"><Loader2 className="animate-spin text-white" /></div>}
+            </div>
+            <input type="file" id="pilot-avatar-sync" className="sr-only" onChange={handleAvatarSync} accept="image/*" disabled={isUploading} />
+            <Label htmlFor="pilot-avatar-sync" className="mt-4 px-5 h-10 rounded-xl bg-primary text-white font-black uppercase text-[8px] tracking-[0.2em] cursor-pointer hover:bg-red-600 transition-all shadow-lg active:scale-95 flex items-center gap-2">
+                <Camera size={14} /> {isUploading ? 'SYNCING...' : 'SYNC PORTRAIT'}
+            </Label>
+        </section>
+
         <section className="space-y-4">
             <div className="flex items-center gap-2 px-1">
                 <User size={14} className="text-primary" />
-                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Identity Node</h3>
+                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Identity Manifest</h3>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
@@ -158,6 +200,28 @@ export default function DriverSignupPage() {
                         </FormItem>
                     )}
                 />
+            </div>
+        </section>
+
+        <section className="space-y-4">
+            <div className="flex items-center justify-between px-1">
+                <div className="flex items-center gap-2">
+                    <FileText size={14} className="text-primary" />
+                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Credentials Hub</h3>
+                </div>
+                <Badge variant="outline" className="text-[8px] font-black">{syncedDocs.length} NODES</Badge>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+                {syncedDocs.map((url, i) => (
+                    <div key={i} className="aspect-square rounded-2xl relative overflow-hidden border border-border">
+                        <Image src={url} alt="" fill className="object-cover" unoptimized={url.startsWith('blob:')} />
+                    </div>
+                ))}
+                <label className="aspect-square rounded-2xl border-2 border-dashed border-border/50 flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-secondary transition-all">
+                    <input type="file" className="sr-only" onChange={handleDocSync} accept="image/*" disabled={isUploading} />
+                    <UploadCloud size={20} className="text-muted-foreground" />
+                    <span className="text-[7px] font-black uppercase">Add Proof</span>
+                </label>
             </div>
         </section>
 
@@ -243,14 +307,14 @@ export default function DriverSignupPage() {
                 <Badge variant="outline" className="border-primary/20 text-primary text-[8px] font-black h-5 px-2 uppercase">Required</Badge>
             </div>
             <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest">
-                By initializing this node, you agree to undergo a high-fidelity biometric and background audit as per the Eatalyft Security Core mandate. Every mission is tracked via the national grid.
+                By initializing this node, you agree to undergo a high-fidelity biometric and background audit as per the Eatalyft Security Core mandate.
             </p>
         </div>
 
-        <Button onClick={form.handleSubmit(onSubmit)} className="w-full bg-primary hover:bg-red-600 text-white font-black text-base h-16 lg:h-20 rounded-2xl shadow-2xl shadow-primary/40 active:scale-[0.98] transition-all flex items-center justify-between px-10 group relative overflow-hidden" disabled={loading}>
+        <Button onClick={form.handleSubmit(onSubmit)} className="w-full bg-primary hover:bg-red-600 text-white font-black text-base h-16 lg:h-20 rounded-3xl shadow-2xl shadow-primary/40 active:scale-[0.98] transition-all flex items-center justify-between px-10 group relative overflow-hidden" disabled={loading || isUploading}>
              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
              <div className="flex items-center gap-4 relative z-10">
-                <Activity className={cn("size-6", loading && "animate-pulse")} />
+                {loading ? <Loader2 className="animate-spin size-6" /> : <Activity className="size-6" />}
                 <span className="tracking-[0.2em]">{loading ? 'SYNCHRONIZING...' : 'INITIALIZE PILOT NODE'}</span>
              </div>
              <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10 relative z-10">
