@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -63,6 +64,13 @@ export default function TrackOrderPage() {
           const rideSnap = await getDoc(doc(firestore, 'rides', id));
           if (rideSnap.exists()) {
               router.push(`/ride/${id}`);
+              return;
+          }
+
+          // D. Check for Flight Manifests
+          const flightSnap = await getDoc(doc(firestore, 'flights', id));
+          if (flightSnap.exists()) {
+              router.push(`/history/flight/${id}`);
               return;
           }
       }

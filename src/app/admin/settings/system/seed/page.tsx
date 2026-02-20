@@ -17,7 +17,8 @@ import {
   promoCodesData,
   driversSeedData,
   aviatorsSeedData,
-  flightsSeedData
+  flightsSeedData,
+  destinationsSeedData
 } from '@/lib/seed-data';
 
 export default function SeedPage() {
@@ -81,6 +82,16 @@ export default function SeedPage() {
       adminsData.forEach(admin => {
         batch.set(doc(firestore, 'admins', admin.id), admin);
         totalDocs++;
+      });
+
+      // --- DISCOVERY HUB (Destinations) ---
+      destinationsSeedData.forEach(dest => {
+          batch.set(doc(firestore, 'destinations', dest.id), {
+              ...dest,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+          });
+          totalDocs++;
       });
 
       // --- PILOT NODES ---
@@ -155,7 +166,7 @@ export default function SeedPage() {
       const rootCollections = [
         'users', 'drivers', 'agents', 'vendors', 'handyman', 'bus', 'wallets', 
         'transactions', 'logs', 'rides', 'parcels', 'food_orders', 'support_tickets',
-        'testimonials', 'promo_codes', 'partners', 'travel_deals', 'aviators', 'flights'
+        'testimonials', 'promo_codes', 'partners', 'travel_deals', 'aviators', 'flights', 'destinations'
       ];
 
       rootCollections.forEach(colName => {

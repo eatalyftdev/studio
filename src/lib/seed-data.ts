@@ -130,6 +130,15 @@ export const adminsData = [
   }
 ];
 
+export const destinationsSeedData = [
+    { id: 'dest-dla', name: 'Douala', country: 'Cameroon', imageUrl: 'https://images.unsplash.com/photo-1593113598332-cd288d649433?q=80&w=1080&auto=format&fit=crop', order: 1, isActive: true },
+    { id: 'dest-yde', name: 'Yaoundé', country: 'Cameroon', imageUrl: 'https://images.unsplash.com/photo-1523841589119-b444fe055952?q=80&w=1080&auto=format&fit=crop', order: 2, isActive: true },
+    { id: 'dest-par', name: 'Paris', country: 'France', imageUrl: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?q=80&w=1080&auto=format&fit=crop', order: 3, isActive: true },
+    { id: 'dest-dxb', name: 'Dubai', country: 'UAE', imageUrl: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?q=80&w=1080&auto=format&fit=crop', order: 4, isActive: true },
+    { id: 'dest-lon', name: 'London', country: 'UK', imageUrl: 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?q=80&w=1080&auto=format&fit=crop', order: 5, isActive: true },
+    { id: 'dest-ny', name: 'New York', country: 'USA', imageUrl: 'https://images.unsplash.com/photo-1496442226666-8d4d0e62e6e9?q=80&w=1080&auto=format&fit=crop', order: 6, isActive: true },
+];
+
 export const driversSeedData = [
     {
         id: "pilot-1",
@@ -182,7 +191,7 @@ export const aviatorsSeedData = [
         code: "QC",
         country: "Cameroon",
         isVerified: true,
-        logoUrl: "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=200&auto=format&fit=crop",
+        logoUrl: "https://placehold.co/200x200/f20d0d/white.png?text=CAM",
         createdAt: SEED_TS
     },
     {
@@ -191,7 +200,7 @@ export const aviatorsSeedData = [
         code: "HZ",
         country: "Cameroon",
         isVerified: true,
-        logoUrl: "https://images.unsplash.com/photo-1569154941061-e231b4725ef1?q=80&w=200&auto=format&fit=crop",
+        logoUrl: "https://placehold.co/200x200/1c2434/white.png?text=HOR",
         createdAt: SEED_TS
     }
 ];
@@ -316,3 +325,4 @@ export const categoriesData = [{ id: "_init" }];
 export const itemsData = [{ id: "_init" }];
 export const chatsData = [{ id: "_init" }];
 export const aviatorsData = [{ id: "_init" }];
+export const destinationsData = [{ id: "_init" }];
