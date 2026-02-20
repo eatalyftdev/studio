@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -10,11 +11,11 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { 
     ArrowLeft, Wallet, Sparkles, Receipt, ShieldCheck, Smartphone, Loader2, ArrowRight, Tag,
-    SmartphoneNfc, Activity, Star, Truck, Car, Bus, Utensils, X
+    SmartphoneNfc, Activity, Star, Truck, Car, Bus, Utensils, X, CircleDollarSign, Wrench, Baby, BedDouble
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
-import { doc, onSnapshot, serverTimestamp, collection, addDoc } from 'firebase/firestore';
+import { doc, onSnapshot, serverTimestamp, collection, addDoc, updateDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { validatePromoAction } from '@/ai/flows/promo-flow';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -24,6 +25,12 @@ import BottomNav from '@/components/bottom-nav';
 import { autoAssignParcel } from '@/ai/flows/auto-assign-flow';
 import { processWalletPayment } from '@/ai/flows/payment-flow';
 import { initiateRailwayPayment } from '@/lib/payment';
+
+const paymentMethods = [
+    { id: 'wallet', name: 'EataPay', icon: Wallet, sub: 'Digital Balance' },
+    { id: 'momo', name: 'MoMo Pay', icon: SmartphoneNfc, sub: 'Mobile Money' },
+    { id: 'cash', name: 'Cash / COD', icon: CircleDollarSign, sub: 'Direct Settlement' },
+];
 
 function CheckoutFlow() {
   const router = useRouter();
@@ -42,7 +49,7 @@ function CheckoutFlow() {
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
 
-  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'momo'>('wallet');
+  const [paymentMethod, setPaymentMethod] = useState<'wallet' | 'momo' | 'cash'>('wallet');
   const [momoNumber, setMomoNumber] = useState('');
   const [momoService, setMomoService] = useState<'MTN' | 'ORANGE'>('MTN');
 
@@ -118,9 +125,9 @@ function CheckoutFlow() {
 
       let missionId = searchParams.get('rideId') || searchParams.get('parcelId') || searchParams.get('tripId') || searchParams.get('bookingId');
       
-      // ORCHESTRATION: Create the manifest document if it doesn't exist yet (Food/Bus)
-      if (serviceType === 'Food' && !missionId) {
-          try {
+      // 1. MANIFEST INITIALIZATION PROTOCOL
+      try {
+          if (serviceType === 'Food' && !missionId) {
               const vendorId = searchParams.get('vendorId');
               const orderRef = await addDoc(collection(firestore, 'food_orders'), {
                   userId: user.uid,
@@ -129,19 +136,12 @@ function CheckoutFlow() {
                   totalAmount: totalAmount,
                   status: 'pending',
                   paymentStatus: 'pending',
+                  paymentMethod: paymentMethod,
                   orderDate: serverTimestamp(),
                   updatedAt: serverTimestamp()
               });
               missionId = orderRef.id;
-          } catch (e: any) {
-              toast({ variant: 'destructive', title: "Order Sync Failure", description: e.message });
-              setIsProcessing(false);
-              return;
-          }
-      }
-
-      if (serviceType === 'Bus' && !missionId) {
-          try {
+          } else if (serviceType === 'Bus' && !missionId) {
               const tripId = searchParams.get('tripId');
               const seats = searchParams.get('seats')?.split(',') || [];
               const bookingRef = await addDoc(collection(firestore, 'bus'), {
@@ -149,25 +149,68 @@ function CheckoutFlow() {
                   tripId: tripId,
                   seatNumbers: seats,
                   price: totalAmount,
-                  status: 'pending',
+                  status: 'booked',
                   paymentStatus: 'pending',
+                  paymentMethod: paymentMethod,
                   createdAt: serverTimestamp(),
                   updatedAt: serverTimestamp()
               });
               missionId = bookingRef.id;
-          } catch (e: any) {
-              toast({ variant: 'destructive', title: "Booking Sync Failure", description: e.message });
-              setIsProcessing(false);
-              return;
+          } else if (serviceType === 'Handyman' && !missionId) {
+              const jobRef = await addDoc(collection(firestore, 'handyman_jobs'), {
+                  userId: user.uid,
+                  handymanId: searchParams.get('proId'),
+                  category: searchParams.get('category'),
+                  description: searchParams.get('desc'),
+                  address: searchParams.get('addr'),
+                  scheduledAt: new Date(searchParams.get('date') || Date.now()),
+                  status: 'requested',
+                  paymentStatus: 'pending',
+                  paymentMethod: paymentMethod,
+                  estimatedCost: totalAmount,
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp()
+              });
+              missionId = jobRef.id;
+          } else if (serviceType === 'Nanny' && !missionId) {
+              const jobRef = await addDoc(collection(firestore, 'nanny_jobs'), {
+                  userId: user.uid,
+                  nannyId: searchParams.get('proId'),
+                  serviceType: searchParams.get('category'),
+                  address: searchParams.get('addr'),
+                  scheduledAt: new Date(searchParams.get('date') || Date.now()),
+                  status: 'requested',
+                  paymentStatus: 'pending',
+                  paymentMethod: paymentMethod,
+                  totalCost: totalAmount,
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp()
+              });
+              missionId = jobRef.id;
+          } else if (serviceType === 'Hotel' && !missionId) {
+              const bookingRef = await addDoc(collection(firestore, 'hotel_bookings'), {
+                  userId: user.uid,
+                  hotelId: searchParams.get('hotelId'),
+                  hotelName: searchParams.get('name'),
+                  totalAmount: totalAmount,
+                  status: 'booked',
+                  paymentStatus: 'pending',
+                  paymentMethod: paymentMethod,
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp()
+              });
+              missionId = bookingRef.id;
           }
+      } catch (e: any) {
+          toast({ variant: 'destructive', title: "Manifest Sync Failure", description: e.message });
+          setIsProcessing(false);
+          return;
       }
 
-      if (!missionId) {
-          missionId = `UNLINKED_${Date.now()}`;
-      }
-
+      if (!missionId) missionId = `UNLINKED_${Date.now()}`;
       const missionMetadata = { type: serviceType, id: missionId };
 
+      // 2. SETTLEMENT PROTOCOL EXECUTION
       if (paymentMethod === 'wallet') {
           setPaymentStatus('finalizing');
           try {
@@ -181,28 +224,15 @@ function CheckoutFlow() {
               });
 
               if (result.success) {
-                  if (serviceType === 'Ride') {
-                      router.push(`/ride/${missionId}`);
-                  } else if (serviceType === 'Parcel') {
-                      autoAssignParcel({ parcelId: missionId }).catch(console.error);
-                      router.push(`/parcel/${missionId}`);
-                  } else if (serviceType === 'Food') {
-                      clearCart();
-                      router.push('/dashboard');
-                  } else if (serviceType === 'Bus') {
-                      router.push(`/bus/success/${missionId}`);
-                  }
-
+                  finalizeMissionRedirection(missionId);
                   toast({ title: "Settlement Confirmed" });
-              } else {
-                  throw new Error(result.error);
-              }
+              } else throw new Error(result.error);
           } catch (error: any) {
-              toast({ variant: 'destructive', title: "Settlement Failed", description: error.message });
+              toast({ variant: 'destructive', title: "Wallet Error", description: error.message });
               setPaymentStatus('idle');
               setIsProcessing(false);
           }
-      } else {
+      } else if (paymentMethod === 'momo') {
           setPaymentStatus('waiting_ussd');
           try {
               const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
@@ -233,16 +263,10 @@ function CheckoutFlow() {
               const unsub = onSnapshot(requestRef, (snap) => {
                   const state = snap.data();
                   if (state?.status === 'SUCCESS') {
-                      toast({ title: "Ecosystem Sync Complete", description: "Payment verified and mission activated." });
-                      if (serviceType === 'Food') clearCart();
                       unsub();
-                      
-                      if (serviceType === 'Ride') router.push(`/ride/${missionId}`);
-                      else if (serviceType === 'Parcel') router.push(`/parcel/${missionId}`);
-                      else if (serviceType === 'Bus') router.push(`/bus/success/${missionId}`);
-                      else router.push('/dashboard');
+                      finalizeMissionRedirection(missionId!);
                   } else if (state?.status === 'FAILED') {
-                      toast({ variant: 'destructive', title: "Settlement Failed", description: state.failureReason || "Gateway rejected the USSD prompt." });
+                      toast({ variant: 'destructive', title: "Settlement Failed", description: state.failureReason || "Gateway rejected the prompt." });
                       setPaymentStatus('idle');
                       setIsProcessing(false);
                       unsub();
@@ -253,6 +277,45 @@ function CheckoutFlow() {
               setPaymentStatus('idle');
               setIsProcessing(false);
           }
+      } else {
+          // CASH / COD PROTOCOL
+          setPaymentStatus('finalizing');
+          try {
+              const collMap: Record<string, string> = {
+                  'Ride': 'rides', 'Parcel': 'parcels', 'Food': 'food_orders',
+                  'Bus': 'bus', 'Handyman': 'handyman_jobs', 'Nanny': 'nanny_jobs', 'Hotel': 'hotel_bookings'
+              };
+              const missionRef = doc(firestore, collMap[serviceType], missionId);
+              await updateDoc(missionRef, {
+                  paymentMethod: 'cash',
+                  paymentStatus: 'pending',
+                  updatedAt: serverTimestamp()
+              });
+              finalizeMissionRedirection(missionId);
+              toast({ title: "Cash Manifest Synchronized", description: "Proceed with your mission." });
+          } catch (error: any) {
+              toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
+              setPaymentStatus('idle');
+              setIsProcessing(false);
+          }
+      }
+  };
+
+  const finalizeMissionRedirection = (missionId: string) => {
+      if (serviceType === 'Food') clearCart();
+      
+      switch(serviceType) {
+          case 'Ride': router.push(`/ride/${missionId}`); break;
+          case 'Parcel': 
+            autoAssignParcel({ parcelId: missionId }).catch(console.error);
+            router.push(`/parcel/${missionId}`); 
+            break;
+          case 'Bus': router.push(`/bus/success/${missionId}`); break;
+          case 'Handyman': 
+          case 'Nanny':
+          case 'Hotel':
+          case 'Food':
+          default: router.push('/dashboard'); break;
       }
   };
 
@@ -262,6 +325,9 @@ function CheckoutFlow() {
           case 'Food': return <Utensils size={20} />;
           case 'Parcel': return <Truck size={20} />;
           case 'Bus': return <Bus size={20} />;
+          case 'Handyman': return <Wrench size={20} />;
+          case 'Nanny': return <Baby size={20} />;
+          case 'Hotel': return <BedDouble size={20} />;
           default: return <Activity size={20} />;
       }
   };
@@ -275,7 +341,7 @@ function CheckoutFlow() {
             <Button variant="ghost" size="icon" className="rounded-full size-11 bg-secondary/50" onClick={() => router.back()}>
                 <ArrowLeft size={20} />
             </Button>
-            <div>
+            <div className="flex flex-col">
                 <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Settlement Hub</span>
                 <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Checkout</h1>
             </div>
@@ -316,39 +382,27 @@ function CheckoutFlow() {
 
                     <section className="space-y-6">
                         <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Payment Protocol</h3>
-                        <RadioGroup value={paymentMethod} onValueChange={(val: any) => setPaymentMethod(val)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <Label className={cn(
-                                "flex flex-col items-start gap-6 p-8 rounded-[2.5rem] border-2 transition-all duration-500 cursor-pointer group relative overflow-hidden",
-                                paymentMethod === 'wallet' ? "border-primary bg-primary/5" : "border-border/50 bg-card hover:bg-secondary/50",
-                                !hasBalance && "opacity-40"
-                            )}>
-                                <div className="flex justify-between items-start w-full relative z-10">
-                                    <div className={cn("size-12 rounded-2xl flex items-center justify-center transition-all duration-500", paymentMethod === 'wallet' ? "bg-primary text-white" : "bg-secondary")}>
-                                        <Wallet size={24} />
+                        <RadioGroup value={paymentMethod} onValueChange={(val: any) => setPaymentMethod(val)} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {paymentMethods.map(m => (
+                                <Label key={m.id} className={cn(
+                                    "flex flex-col items-start gap-6 p-6 rounded-[2.5rem] border-2 transition-all duration-500 cursor-pointer group relative overflow-hidden",
+                                    paymentMethod === m.id ? "border-primary bg-primary/5" : "border-border/50 bg-card hover:border-primary/20",
+                                    m.id === 'wallet' && !hasBalance && "opacity-40"
+                                )}>
+                                    <div className="flex justify-between items-start w-full relative z-10">
+                                        <div className={cn("size-10 rounded-xl flex items-center justify-center transition-all duration-500", paymentMethod === m.id ? "bg-primary text-white" : "bg-secondary")}>
+                                            <m.icon size={20} />
+                                        </div>
+                                        <RadioGroupItem value={m.id} disabled={m.id === 'wallet' && !hasBalance} />
                                     </div>
-                                    <RadioGroupItem value="wallet" disabled={!hasBalance} />
-                                </div>
-                                <div className="space-y-1 relative z-10">
-                                    <span className="text-lg font-black uppercase tracking-tighter text-foreground">EataPay Wallet</span>
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Balance: ₣{walletData?.balance?.toLocaleString() || '0.00'}</p>
-                                </div>
-                            </Label>
-
-                            <Label className={cn(
-                                "flex flex-col items-start gap-6 p-8 rounded-[2.5rem] border-2 transition-all duration-500 cursor-pointer group relative overflow-hidden",
-                                paymentMethod === 'momo' ? "border-primary bg-primary/5" : "border-border/50 bg-card hover:bg-secondary/50"
-                            )}>
-                                <div className="flex justify-between items-start w-full relative z-10">
-                                    <div className={cn("size-12 rounded-2xl flex items-center justify-center transition-all duration-500", paymentMethod === 'momo' ? "bg-primary text-white" : "bg-secondary")}>
-                                        <SmartphoneNfc size={24} />
+                                    <div className="space-y-1 relative z-10">
+                                        <span className="text-sm font-black uppercase tracking-tighter text-foreground">{m.name}</span>
+                                        <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
+                                            {m.id === 'wallet' ? `₣${walletData?.balance?.toLocaleString() || '0.00'}` : m.sub}
+                                        </p>
                                     </div>
-                                    <RadioGroupItem value="momo" />
-                                </div>
-                                <div className="space-y-1 relative z-10">
-                                    <span className="text-lg font-black uppercase tracking-tighter text-foreground">Direct MoMo</span>
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Railway Payment Service</p>
-                                </div>
-                            </Label>
+                                </Label>
+                            ))}
                         </RadioGroup>
 
                         {paymentMethod === 'momo' && (
@@ -452,14 +506,14 @@ function CheckoutFlow() {
                                 >
                                     <div className="flex flex-col items-start">
                                         <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isProcessing ? "Finalizing" : "Authorize"}</span>
-                                        <span className="text-lg uppercase tracking-[0.2em]">{paymentMethod === 'wallet' ? "Use Wallet" : "Railway Sync"}</span>
+                                        <span className="text-lg uppercase tracking-[0.2em]">{paymentMethod === 'wallet' ? "Use Wallet" : (paymentMethod === 'cash' ? "Cash Mission" : "Railway Sync")}</span>
                                     </div>
                                     <ArrowRight size={24} className="group-hover:translate-x-1 transition-transform" />
                                 </Button>
                                 
                                 <div className="flex items-center justify-center gap-3 opacity-40">
                                     <ShieldCheck size={16} className="text-primary" />
-                                    <span className="text-[9px] font-black uppercase tracking-[0.4em]">Railway Integrated Proxy</span>
+                                    <span className="text-[9px] font-black uppercase tracking-[0.4em]">Protocol Sync Active</span>
                                 </div>
                             </div>
                         </section>

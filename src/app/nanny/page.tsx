@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -5,10 +6,10 @@
  * Fully dynamic architecture synchronized with the live caregiver registry.
  */
 
-import React, { useState, useMemo, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useMemo, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, doc } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/provider';
 import { addDays, format } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -42,7 +43,6 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useGeolocation } from '@/hooks/use-geolocation';
 import { Input } from '@/components/ui/input';
-import { setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
@@ -52,18 +52,6 @@ import { Badge } from '@/components/ui/badge';
 const serviceTypes = [
     { id: 'cleaning', label: 'Cleaning', icon: Sparkles, color: 'text-blue-500' },
     { id: 'nanny', label: 'Nanny', icon: Baby, color: 'text-primary' }
-];
-
-const Iron = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M3 12h18"/><path d="M16 12a4 4 0 0 1-8 0"/><path d="M12 12v-2"/><path d="M20.9 12.6c0-2.3.9-4.4 2.1-5.6"/><path d="M3.1 12.6c0-2.3-.9-4.4-2.1-5.6"/></svg>
-);
-
-const specialRequirements = [
-    { id: 'deep-clean', label: 'Deep Clean', icon: Sparkles, service: 'cleaning' },
-    { id: 'ironing', label: 'Ironing', icon: Iron, service: 'cleaning' },
-    { id: 'laundry', label: 'Laundry', icon: Shirt, service: 'cleaning' },
-    { id: 'pet-friendly', label: 'Pet Friendly', icon: PawPrint, service: 'nanny' },
-    { id: 'cooking', label: 'Cooking', icon: ChefHat, service: 'nanny' },
 ];
 
 const timeSlots = ['09:00', '10:00', '11:00', '13:00'];
@@ -113,15 +101,12 @@ function NannyPageContent() {
     const [address, setAddress] = useState('Locating Node...');
     const [service, setService] = useState('cleaning');
     const [duration, setDuration] = useState(4);
-    const [selectedReqs, setSelectedReqs] = useState<string[]>(['deep-clean']);
     const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null);
-    const [loading, setLoading] = useState(false);
     
     const dates = useMemo(generateDates, []);
     const [selectedDate, setSelectedDate] = useState(dates[0].fullDate);
     const [selectedTime, setSelectedTime] = useState('10:00');
 
-    // --- REAL-TIME INTEL SYNC: Fetch Caregivers by Type ---
     const nanniesQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'nannies'), where('serviceType', 'in', [service, 'both']));
@@ -146,66 +131,23 @@ function NannyPageContent() {
         }
       }, [location]);
 
-    const handleReqToggle = (id: string) => {
-        setSelectedReqs(prev => prev.includes(id) ? prev.filter(r => r !== id) : [...prev, id]);
-    };
-    
-    const handleBooking = async () => {
+    const handleBooking = () => {
         if (!selectedProvider) {
             toast({ variant: 'destructive', title: 'Professional Node Required', description: 'Please select an available provider.' });
             return;
         }
-        setLoading(true);
-    
-        if (!firestore || !user) return;
 
-        try {
-            const jobRef = doc(collection(firestore, 'nanny_jobs'));
-            const chatRef = doc(collection(firestore, 'chats'));
-            
-            const scheduledDateTime = new Date(selectedDate);
-            const [hours, minutes] = selectedTime.split(':');
-            scheduledDateTime.setHours(parseInt(hours, 10), parseInt(minutes, 10));
-        
-            // 1. Initialize Communication Node
-            const chatData = {
-                id: chatRef.id,
-                participants: [user.uid, selectedProvider.id],
-                participantsData: {
-                    [user.uid]: { name: user.displayName || 'User', avatarUrl: user.photoURL || '', role: 'user' },
-                    [selectedProvider.id]: { name: `${selectedProvider.firstName} ${selectedProvider.lastName}`, avatarUrl: selectedProvider.profileImageUrl || '', role: 'nanny' }
-                },
-                nannyJobId: jobRef.id,
-                lastMessage: null,
-                createdAt: serverTimestamp(),
-            };
-            await addDocumentNonBlocking(collection(firestore, 'chats'), chatData);
+        const params = new URLSearchParams({
+            type: 'Nanny',
+            proId: selectedProvider.id,
+            category: service,
+            addr: address,
+            date: selectedDate.toISOString(),
+            time: selectedTime,
+            fare: (duration * (selectedProvider?.rates?.standard || selectedProvider?.ratePerHour || 0)).toString()
+        });
 
-            // 2. Register Care Mission
-            const jobData = {
-                id: jobRef.id,
-                userId: user.uid,
-                nannyId: selectedProvider.id,
-                serviceType: service,
-                duration: duration,
-                specialRequirements: selectedReqs,
-                address: address,
-                scheduledAt: scheduledDateTime,
-                status: 'requested',
-                totalCost: duration * (selectedProvider?.rates?.standard || selectedProvider?.ratePerHour || 0),
-                createdAt: serverTimestamp(),
-                chatId: chatRef.id
-            };
-        
-            setDocumentNonBlocking(jobRef, jobData, {});
-        
-            toast({ title: 'Protocol Active', description: `Initializing mission with ${selectedProvider.firstName}.` });
-            router.push('/dashboard');
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Sync Failure', description: error.message });
-        } finally {
-            setLoading(false);
-        }
+        router.push(`/checkout?${params.toString()}`);
     }
 
     const estimate = duration * (selectedProvider?.rates?.standard || selectedProvider?.ratePerHour || 0);
@@ -255,34 +197,6 @@ function NannyPageContent() {
                                 ))}
                             </RadioGroup>
                         </section>
-
-                        {selectedProvider && (
-                            <section className="space-y-8 animate-in zoom-in-95 duration-700">
-                                <div className="flex flex-col gap-6">
-                                    <div className="flex items-center justify-between px-1">
-                                        <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-primary leading-none">Settlement Rates</h3>
-                                        <Badge variant="outline" className="text-[8px] font-black uppercase h-5 px-2 border-primary/20 text-primary">Protocol V2.0</Badge>
-                                    </div>
-                                    
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <SettlementRateNode label="Standard Care" rate={selectedProvider.rates?.standard || selectedProvider.ratePerHour} icon={Baby} />
-                                        <SettlementRateNode label="Sanitization" rate={selectedProvider.rates?.install || Math.round(selectedProvider.ratePerHour * 1.2)} icon={Sparkles} />
-                                        <SettlementRateNode label="Emergency" rate={selectedProvider.rates?.emergency || Math.round(selectedProvider.ratePerHour * 2.5)} icon={Zap} per="FIX" />
-                                        <SettlementRateNode label="Consultation" rate={selectedProvider.rates?.consultation || Math.round(selectedProvider.ratePerHour * 0.5)} icon={Briefcase} />
-                                    </div>
-
-                                    {selectedProvider.bio && (
-                                        <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 relative overflow-hidden group">
-                                            <Quote className="absolute left-6 top-6 size-10 text-primary opacity-5" />
-                                            <p className="text-sm font-medium italic text-muted-foreground leading-relaxed relative z-10 pl-6">
-                                                "{selectedProvider.bio}"
-                                            </p>
-                                            <div className="absolute -right-4 -bottom-4 size-20 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                                        </div>
-                                    )}
-                                </div>
-                            </section>
-                        )}
 
                         <section className="space-y-4">
                             <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] ml-1">Geospatial Sync</h3>
@@ -341,21 +255,6 @@ function NannyPageContent() {
                                     </div>
                                 ))}
                             </div>
-                            <div className="grid grid-cols-4 gap-3">
-                                {timeSlots.map(time => (
-                                    <Button 
-                                        key={time} 
-                                        variant={selectedTime === time ? 'default' : 'secondary'} 
-                                        onClick={() => setSelectedTime(time)} 
-                                        className={cn(
-                                            'h-12 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                                            selectedTime === time ? "shadow-lg shadow-primary/20" : "bg-card border border-border/50 text-muted-foreground"
-                                        )}
-                                    >
-                                        {time}
-                                    </Button>
-                                ))}
-                            </div>
                         </section>
                     </div>
 
@@ -389,11 +288,6 @@ function NannyPageContent() {
                                                         <AvatarImage src={provider.profileImageUrl} className="object-cover" />
                                                         <AvatarFallback className="font-black bg-secondary text-primary text-xl uppercase">{provider.firstName[0]}</AvatarFallback>
                                                     </Avatar>
-                                                    {provider.isVerified && (
-                                                        <div className="absolute -bottom-1 -right-1 bg-primary text-white rounded-full p-1.5 border-4 border-background shadow-lg">
-                                                            <ShieldCheck size={14} strokeWidth={3} />
-                                                        </div>
-                                                    )}
                                                 </div>
                                                 <div className="flex flex-1 min-w-0">
                                                     <div className="flex flex-col">
@@ -405,7 +299,6 @@ function NannyPageContent() {
                                                             </div>
                                                             <span className="text-[9px] font-black uppercase tracking-widest opacity-60">({provider.jobsCompleted} Jobs)</span>
                                                         </div>
-                                                        <p className="text-[9px] font-black text-primary uppercase tracking-[0.2em] mt-3">Expert Hub Care Partner</p>
                                                     </div>
                                                 </div>
                                                 <div className="text-right flex flex-col items-end gap-1">
@@ -413,13 +306,6 @@ function NannyPageContent() {
                                                     <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">PER HOUR</span>
                                                 </div>
                                             </div>
-                                            <div className="flex gap-3 pt-4 border-t border-border/10 relative z-10">
-                                                <Button variant="ghost" className="flex-1 h-12 rounded-xl font-black uppercase tracking-widest text-[9px] hover:bg-primary/5 hover:text-primary transition-all">Node Resume</Button>
-                                                <div className={cn('size-12 rounded-xl border-2 flex items-center justify-center transition-all', selectedProviderId === provider.id ? 'border-primary bg-primary text-white shadow-lg' : 'border-border/50 text-transparent')}>
-                                                    <Check size={20} strokeWidth={3} />
-                                                </div>
-                                            </div>
-                                            <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
                                         </div>
                                     ))
                                 ) : (
@@ -431,52 +317,30 @@ function NannyPageContent() {
                                 </div>
                             </section>
 
-                            <section className="bg-primary rounded-[2.5rem] p-8 text-white shadow-2xl shadow-primary/20 relative overflow-hidden group">
+                            <section className="bg-primary rounded-[2.5rem] p-8 text-white shadow-2xl shadow-primary/30 relative overflow-hidden group">
                                 <div className="relative z-10 space-y-8">
                                     <div className="flex justify-between items-start">
                                         <div className="size-12 rounded-2xl bg-white/20 flex items-center justify-center">
                                             <Sparkles size={24} />
                                         </div>
                                         <div className="text-right">
-                                            <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Total Settlement</span>
+                                            <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Total Estimate</span>
                                             <h2 className="text-4xl font-black tracking-tighter">₣{estimate.toLocaleString()}</h2>
                                         </div>
                                     </div>
                                     
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="p-4 rounded-2xl bg-white/10 border border-white/10">
-                                            <span className="text-[8px] font-black uppercase tracking-widest opacity-60">Rewards Pool</span>
-                                            <p className="text-lg font-black tracking-tighter">+{Math.floor(estimate * 0.1)} Pts</p>
-                                        </div>
-                                        <div className="p-4 rounded-2xl bg-white/10 border border-white/10">
-                                            <span className="text-[8px] font-black uppercase tracking-widest opacity-60">Auth Node</span>
-                                            <p className="text-lg font-black tracking-tighter">AM-04</p>
-                                        </div>
-                                    </div>
-
                                     <Button 
                                         onClick={handleBooking} 
-                                        disabled={!selectedProvider || loading} 
+                                        disabled={!selectedProvider} 
                                         className="w-full h-16 bg-white text-primary hover:bg-slate-100 font-black rounded-2xl shadow-xl flex items-center justify-between px-8 transition-all active:scale-[0.98] group/btn overflow-hidden relative"
                                     >
-                                        <span className="relative z-10 tracking-[0.2em] uppercase text-xs">{loading ? 'SYNCING...' : 'COMMIT BOOKING'}</span>
+                                        <span className="relative z-10 tracking-[0.2em] uppercase text-xs">INITIATE BOOKING</span>
                                         <div className="p-2 rounded-xl bg-primary/10 group/btn:translate-x-1 transition-transform border border-primary/5">
                                             <ArrowRight size={20} />
                                         </div>
                                     </Button>
                                 </div>
-                                <div className="absolute -right-10 -bottom-10 size-48 bg-white/5 rounded-full blur-[80px]"></div>
                             </section>
-
-                            <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 flex items-start gap-4">
-                                <Shield className="size-5 text-primary shrink-0 mt-0.5" />
-                                <div className="space-y-1">
-                                    <h4 className="text-xs font-black uppercase tracking-widest text-foreground">Protocol Guide</h4>
-                                    <p className="text-[9px] text-muted-foreground leading-relaxed font-medium uppercase tracking-widest opacity-60">
-                                        All caregivers undergo a high-fidelity biometric audit. Every mission is protected by the Eatalyft Security Core.
-                                    </p>
-                                </div>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -520,5 +384,5 @@ export default function NannyPage() {
   if (loadError) return <div className="p-20 text-center uppercase font-black text-primary animate-pulse">Critical Map Node Failure</div>;
   if (!isLoaded) return <LoadingSpinner />;
 
-  return <NannyPageContent />;
+  return <Suspense fallback={<LoadingSpinner />}><NannyPageContent /></Suspense>;
 }

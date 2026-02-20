@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -26,7 +27,8 @@ import {
   Star,
   Zap,
   Navigation,
-  ShieldCheck
+  ShieldCheck,
+  SmartphoneNfc
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -45,7 +47,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup node required.'),
   dropoffLocation: z.string().min(1, 'Destination node required.'),
-  paymentMethod: z.enum(['wallet', 'cash']),
+  paymentMethod: z.enum(['wallet', 'cash', 'momo']),
   serviceClass: z.string(),
 });
 
@@ -53,6 +55,7 @@ type RideFormValue = z.infer<typeof formSchema>;
 
 const paymentMethods = [
     { id: 'wallet', name: 'EataPay', icon: Wallet },
+    { id: 'momo', name: 'MoMo', icon: SmartphoneNfc },
     { id: 'cash', name: 'Cash', icon: CircleDollarSign },
 ];
 
@@ -175,7 +178,7 @@ function RidePageContent() {
   
   const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
   const selectedClassId = form.watch('serviceClass');
-  const selectedTier = rideConfig?.tiers.find(t => t.id === selectedClassId) || (rideConfig?.tiers[0]);
+  const selectedTier = rideConfig?.tiers.find(t => i => t.id === selectedClassId) || (rideConfig?.tiers[0]);
 
   const baseFare = useMemo(() => {
     if (!selectedTier || distanceInKm === 0) return 0;
@@ -197,7 +200,16 @@ function RidePageContent() {
     }
 
     if (data.paymentMethod === 'wallet' && (walletData?.balance ?? 0) < finalFare) {
-        toast({ variant: 'destructive', title: 'Insufficient Balance', description: 'Please top-up your wallet or select Cash payment.' });
+        toast({ variant: 'destructive', title: 'Insufficient Balance', description: 'Please top-up your wallet or select another method.' });
+        return;
+    }
+
+    // Direct redirection to checkout for all payments except simple searching if already created.
+    // For prototype, we'll request the ride first if not created, but standardizing on checkout is better.
+    // However, Rides flow usually wants a "Searching" state.
+    // If MoMo is selected, we definitely go to checkout.
+    if (data.paymentMethod === 'momo') {
+        router.push(`/checkout?type=Ride&fare=${finalFare}&pickup=${encodeURIComponent(data.pickupLocation)}&dropoff=${encodeURIComponent(data.dropoffLocation)}&lat1=${pickupPosition.latitude}&lng1=${pickupPosition.longitude}&lat2=${dropoffPosition.latitude}&lng2=${dropoffPosition.longitude}&class=${data.serviceClass}`);
         return;
     }
   
@@ -209,7 +221,7 @@ function RidePageContent() {
         fare: finalFare,
         distanceKm: distanceInKm,
         etaMinutes: duration ? parseInt(duration) : 0,
-        paymentMethod: data.paymentMethod,
+        paymentMethod: data.paymentMethod as 'wallet' | 'cash',
         serviceClass: selectedClassId,
         ...(appliedPromo && { 
             promoId: appliedPromo.promo.id,
@@ -430,15 +442,15 @@ function RidePageContent() {
                                         name="paymentMethod"
                                         control={form.control}
                                         render={({ field }) => (
-                                        <RadioGroup onValueChange={field.onChange} value={field.value} className="grid grid-cols-2 gap-3">
+                                        <RadioGroup onValueChange={field.onChange} value={field.value} className="grid grid-cols-3 gap-3">
                                             {paymentMethods.map(method => (
                                                 <Label key={method.id} className={cn(
-                                                    "flex items-center justify-center gap-3 cursor-pointer p-4 h-14 rounded-2xl border-2 transition-all duration-500",
+                                                    "flex flex-col items-center justify-center gap-2 cursor-pointer p-3 rounded-2xl border-2 transition-all duration-500",
                                                     field.value === method.id ? "bg-primary/5 border-primary text-primary" : "bg-card border-transparent text-muted-foreground hover:bg-secondary"
                                                 )}>
                                                     <RadioGroupItem value={method.id} className="sr-only" />
                                                     <method.icon size={18} />
-                                                    <span className="text-[10px] font-black uppercase tracking-widest">{method.name}</span>
+                                                    <span className="text-[9px] font-black uppercase tracking-widest">{method.name}</span>
                                                 </Label>
                                             ))}
                                         </RadioGroup>
@@ -450,7 +462,7 @@ function RidePageContent() {
                     </section>
                 </div>
 
-                <div className="p-6 md:p-8 bg-background/95 border-t border-border/50 shrink-0 shadow-[0_-10px_40px_rgba(0,0,0,0.1)]">
+                <div className="p-6 md:p-8 bg-background/95 backdrop-blur-xl border-t border-border/50 shrink-0 shadow-[0_-10px_40px_rgba(0,0,0,0.1)]">
                     <div className="flex justify-between items-center bg-card/50 p-5 rounded-[2.5rem] border border-border/50 shadow-inner">
                         <div className="flex flex-col">
                             <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] block mb-1">Final Total</span>
@@ -462,7 +474,7 @@ function RidePageContent() {
                         <Button 
                             onClick={form.handleSubmit(onSubmit)} 
                             disabled={isBooking || finalFare <= 0} 
-                            className="h-16 px-10 rounded-3xl bg-primary hover:bg-red-600 active:scale-[0.98] transition-all shadow-2xl shadow-primary/40 flex items-center gap-4 group overflow-hidden relative"
+                            className="h-16 px-10 rounded-3xl bg-primary hover:bg-red-600 active:scale-[0.98] transition-all shadow-2xl shadow-primary/40 flex items-center gap-4 group overflow-hidden relative border border-white/10"
                         >
                             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                             <span className="text-[11px] font-black uppercase tracking-[0.2em] relative z-10 text-white">{isBooking ? 'LOCKING' : 'INITIALIZE'}</span>

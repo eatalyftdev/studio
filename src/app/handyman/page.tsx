@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -8,7 +9,7 @@
 import React, { useState, useMemo, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where, doc, serverTimestamp, getDocs, setDoc } from 'firebase/firestore';
+import { collection, query, where, doc } from 'firebase/firestore';
 import { useMemoFirebase } from '@/firebase/provider';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -87,13 +88,12 @@ function HandymanPageContent() {
   const { toast } = useToast();
   const { location } = useGeolocation();
   
-  const [address, setAddress] = setAddressState('Locating Terminal...');
+  const [address, setAddress] = useState('Locating Terminal...');
   const [selectedCategory, setSelectedCategory] = useState<ServiceCategory['id']>('repair');
   const [description, setDescription] = useState('');
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedTime, setSelectedTime] = useState('10:00 - 12:00');
   const [selectedHandymanId, setSelectedHandymanId] = useState<string | null>(searchParams.get('proId'));
-  const [loading, setLoading] = useState(false);
 
   const dates = useMemo(generateDates, []);
 
@@ -121,11 +121,7 @@ function HandymanPageContent() {
     }
   }, [location, address]);
 
-  function setAddressState(initial: string): [string, React.Dispatch<React.SetStateAction<string>>] {
-      return useState(initial);
-  }
-
-  const handleRequest = async () => {
+  const handleBooking = () => {
     if (!selectedHandyman) {
         toast({ variant: 'destructive', title: 'Asset Required', description: 'Please select a professional node.' });
         return;
@@ -134,75 +130,19 @@ function HandymanPageContent() {
         toast({ variant: 'destructive', title: 'Manifest Required', description: 'Please detail the technical problem.' });
         return;
     }
-    setLoading(true);
 
-    if (!firestore || !user) return;
+    const params = new URLSearchParams({
+        type: 'Handyman',
+        proId: selectedHandyman.id,
+        category: selectedCategory,
+        desc: description,
+        addr: address,
+        date: selectedDate.toISOString(),
+        time: selectedTime,
+        fare: (selectedHandyman.ratePerHour * 2).toString() // Basic 2-hour estimate
+    });
 
-    try {
-        const jobRef = doc(collection(firestore, 'handyman_jobs'));
-        
-        // 1. Resolve or Create Communication Node (Deduplicated)
-        const chatCol = collection(firestore, 'chats');
-        const q = query(chatCol, where('participants', 'array-contains', user.uid));
-        const chatSnap = await getDocs(q);
-        
-        let targetChatId;
-        const existingChat = chatSnap.docs.find(d => {
-            const participants = d.data().participants as string[];
-            return participants.includes(selectedHandyman.id);
-        });
-
-        if (existingChat) {
-            targetChatId = existingChat.id;
-            await updateDoc(doc(firestore, 'chats', targetChatId), {
-                handymanJobId: jobRef.id,
-                updatedAt: serverTimestamp()
-            });
-        } else {
-            const newChatRef = doc(chatCol);
-            targetChatId = newChatRef.id;
-            await setDoc(newChatRef, {
-                id: targetChatId,
-                participants: [user.uid, selectedHandyman.id],
-                participantsData: {
-                    [user.uid]: { name: user.displayName || 'User', avatarUrl: user.photoURL || '', role: 'user' },
-                    [selectedHandyman.id]: { name: `${selectedHandyman.firstName} ${selectedHandyman.lastName}`, avatarUrl: selectedHandyman.profileImageUrl || '', role: 'handyman' }
-                },
-                handymanJobId: jobRef.id,
-                category: selectedCategory,
-                lastMessage: null,
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp()
-            });
-        }
-
-        const scheduledDateTime = new Date(selectedDate);
-        const [startTime] = selectedTime.split(' - ');
-        const [hours, minutes] = startTime.split(':');
-        scheduledDateTime.setHours(parseInt(hours, 10), parseInt(minutes, 10));
-
-        // 2. Register Technical Mission
-        await setDoc(jobRef, {
-            id: jobRef.id,
-            userId: user.uid,
-            handymanId: selectedHandyman.id,
-            category: selectedCategory,
-            description: description,
-            address: address,
-            scheduledAt: scheduledDateTime,
-            createdAt: serverTimestamp(),
-            status: 'requested',
-            estimatedCost: selectedHandyman.ratePerHour * 2,
-            chatId: targetChatId
-        });
-
-        toast({ title: 'Mission Initialized', description: `Coordinating with ${selectedHandyman.firstName} via FixHub Core.` });
-        router.push('/dashboard');
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Sync Failure', description: error.message });
-    } finally {
-        setLoading(false);
-    }
+    router.push(`/checkout?${params.toString()}`);
   }
 
   const estimate = selectedHandyman ? (selectedHandyman.ratePerHour * 2) : 0;
@@ -380,11 +320,11 @@ function HandymanPageContent() {
                             </div>
                             
                             <Button 
-                                onClick={handleRequest} 
-                                disabled={loading || !selectedHandyman} 
+                                onClick={handleBooking} 
+                                disabled={!selectedHandyman} 
                                 className="w-full h-16 bg-white text-primary hover:bg-slate-100 font-black rounded-2xl shadow-xl flex items-center justify-between px-8 transition-all active:scale-[0.98] group/btn overflow-hidden relative"
                             >
-                                <span className="tracking-[0.2em] uppercase text-xs">{loading ? 'LOCKING...' : 'INITIATE MISSION'}</span>
+                                <span className="tracking-[0.2em] uppercase text-xs">INITIATE MISSION</span>
                                 <ArrowRight size={20} className="transition-transform group-hover/btn:translate-x-1" />
                             </Button>
                         </div>
@@ -410,7 +350,7 @@ export default function HandymanPage() {
       return (
           <div className="flex min-h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
               <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
-                  <ShieldAlert size={40} />
+                  <Wrench size={40} />
               </div>
               <div className="space-y-2">
                   <h2 className="text-2xl font-black uppercase tracking-tighter">Technical Manifest Offline</h2>
