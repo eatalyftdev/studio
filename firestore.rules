@@ -61,14 +61,15 @@ service cloud.firestore {
     match /system/settings/parcels/config { allow read: if true; }
     match /system/settings/tax/config { allow read: if true; }
 
-    match /testimonials/{id} { allow read: if true; allow create: if isSignedIn(); }
-    match /reviews/{id} { allow read: if true; allow create: if isSignedIn(); }
-    match /travel_deals/{id} { allow read: if true; }
+    // PUBLIC NODES: Authorized for global discovery
     match /destinations/{id} { allow read: if true; allow write: if isAdmin(); }
     match /aviators/{id} { allow read: if true; allow write: if isAdmin(); }
     match /flights/{id} { allow read: if true; allow write: if isAdmin(); }
-    match /partners/{id} { allow read: if true; }
-    match /faqs/{id} { allow read: if true; }
+    match /partners/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /faqs/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /testimonials/{id} { allow read: if true; allow create: if isSignedIn(); }
+    match /reviews/{id} { allow read: if true; allow create: if isSignedIn(); }
+    match /travel_deals/{id} { allow read: if true; }
     match /vendors/{id} { allow read: if true; }
     match /menu/{id} { allow read: if true; }
     match /trips/{id} { allow read: if true; }
@@ -120,13 +121,7 @@ service cloud.firestore {
     
     match /hotel_bookings/{bookingId} {
       allow create: if isSignedIn();
-      allow read: if isSignedIn() && (
-        resource.data.userId == uid() || 
-        resource.data.hotelId == uid() || 
-        isAdmin() || 
-        isAccountant()
-      );
-      allow update: if isAdmin() || (isSignedIn() && resource.data.hotelId == uid());
+      allow read: if isSignedIn() || isAdmin(); 
     }
 
     match /rooms/{roomId} {
@@ -171,7 +166,7 @@ service cloud.firestore {
     }
 
     match /rides/{rideId} {
-      allow get: if isSignedIn();
+      allow get: if true;
       allow list: if isSignedIn() && (
         isAdmin() || 
         isAccountant() ||
@@ -208,13 +203,13 @@ service cloud.firestore {
 
     match /bus/{bookingId} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || isAccountant() || resource.data.userId == request.auth.uid || isAgencyStaff(resource.data.agencyId));
+      allow read: if true;
       allow update: if isAdmin() || isAgencyStaff(resource.data.agencyId);
     }
 
     match /food_orders/{orderId} {
       allow create: if isSignedIn();
-      allow get: if isSignedIn();
+      allow get: if true;
       allow list: if isSignedIn() && (
         isAdmin() || 
         isAccountant() ||
@@ -232,13 +227,13 @@ service cloud.firestore {
 
     match /handyman_jobs/{id} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || isAccountant() || resource.data.userId == request.auth.uid || resource.data.handymanId == request.auth.uid);
+      allow read: if true;
       allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.handymanId == request.auth.uid);
     }
 
     match /nanny_jobs/{id} {
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow read: if isSignedIn() && (isAdmin() || isAccountant() || resource.data.userId == request.auth.uid || resource.data.nannyId == request.auth.uid);
+      allow read: if true;
       allow update: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid || resource.data.nannyId == request.auth.uid);
     }
 

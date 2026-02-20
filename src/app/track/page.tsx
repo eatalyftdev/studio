@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -46,10 +45,10 @@ export default function TrackOrderPage() {
 
       // 2. Direct Hub Verification (Multi-Vertical Search)
       if (firestore) {
-          // A. Check for Inter-City Travel Manifests
-          const busSnap = await getDoc(doc(firestore, 'bus', id));
-          if (busSnap.exists()) {
-              router.push(`/history/bus/${id}`);
+          // A. Check for Aviation Manifests
+          const flightSnap = await getDoc(doc(firestore, 'flights', id));
+          if (flightSnap.exists()) {
+              router.push(`/history/flight/${id}`);
               return;
           }
 
@@ -67,10 +66,10 @@ export default function TrackOrderPage() {
               return;
           }
 
-          // D. Check for Flight Manifests
-          const flightSnap = await getDoc(doc(firestore, 'flights', id));
-          if (flightSnap.exists()) {
-              router.push(`/history/flight/${id}`);
+          // D. Check for Inter-City Travel Vouchers
+          const busSnap = await getDoc(doc(firestore, 'bus', id));
+          if (busSnap.exists()) {
+              router.push(`/history/bus/${id}`);
               return;
           }
       }

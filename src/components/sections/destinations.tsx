@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/carousel";
 import { Button } from "@/components/ui/button";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
-import { collection, query, where, orderBy, limit } from "firebase/firestore";
+import { collection, query, orderBy, limit } from "firebase/firestore";
 import Link from "next/link";
 
 type Destination = {
@@ -37,7 +37,6 @@ export default function DestinationsSection() {
     if (!firestore) return null;
     return query(
         collection(firestore, 'destinations'), 
-        where('isActive', '==', true),
         orderBy('order', 'asc'),
         limit(10)
     );
@@ -58,10 +57,10 @@ export default function DestinationsSection() {
                 <Globe size={12} /> Global Discovery
             </div>
             <h2 className="text-4xl md:text-5xl font-black font-headline text-foreground uppercase tracking-tight leading-none">
-              Featured <br/> <span className="text-primary">Destinations</span>
+              Explore Our <br/> <span className="text-primary">Ecosystem Hubs</span>
             </h2>
             <p className="text-lg text-muted-foreground font-medium max-w-md">
-              Explore Cameroon and beyond through our verified inter-city corridors.
+              Synchronized travel manifests for regional and international corridors.
             </p>
           </div>
           <Button variant="outline" className="rounded-xl font-black uppercase tracking-widest text-[10px] h-12 px-8 border-border hover:bg-secondary group" asChild>
@@ -83,7 +82,7 @@ export default function DestinationsSection() {
                   <Link href="/travel" className="block h-full group/card">
                     <div className="relative h-[450px] w-full overflow-hidden rounded-[3rem] shadow-sm hover:shadow-2xl transition-all duration-1000 active:scale-[0.98]">
                         <Image
-                          src={dest.imageUrl}
+                          src={dest.imageUrl || "https://picsum.photos/seed/" + dest.id + "/600/800"}
                           alt={dest.name}
                           fill
                           className="object-cover transition-transform duration-[3000ms] group-hover/card:scale-110"
@@ -93,13 +92,13 @@ export default function DestinationsSection() {
                         <div className="absolute bottom-10 left-8 right-8 space-y-2">
                             <div className="flex items-center gap-2 text-white/60 mb-2">
                                 <MapPin size={14} className="text-primary" />
-                                <span className="text-[10px] font-black uppercase tracking-widest">{dest.country || 'Cameroon'}</span>
+                                <span className="text-[10px] font-black uppercase tracking-widest">{dest.country || 'HUB NODE'}</span>
                             </div>
                             <h3 className="text-4xl font-black text-white uppercase tracking-tighter leading-none group-hover/card:text-primary transition-colors">
                                 {dest.name}
                             </h3>
                             <div className="pt-6 border-t border-white/10 flex items-center justify-between opacity-0 group-hover/card:opacity-100 transition-opacity duration-700">
-                                <span className="text-[9px] font-black text-white uppercase tracking-widest">Discover Node</span>
+                                <span className="text-[9px] font-black text-white uppercase tracking-widest">Activate Node</span>
                                 <div className="size-10 rounded-2xl bg-white text-primary flex items-center justify-center shadow-xl group-hover/card:translate-x-1 transition-transform">
                                     <ArrowRight size={20} strokeWidth={3} />
                                 </div>

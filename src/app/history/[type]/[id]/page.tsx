@@ -19,12 +19,16 @@ export default function MissionDetailPage() {
     const { isAdmin, isLoading: isAdminLoading } = useAdmin();
     const firestore = useFirestore();
     
-    const [invoiceData, setInvoiceData] = useState<any | null>(null);
+    const [invoiceData, setInvoiceData] = setInvoiceDataState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     const type = params.type as string;
     const id = params.id as string;
+
+    function setInvoiceDataState(initial: any): [any, React.Dispatch<React.SetStateAction<any>>] {
+        return useState(initial);
+    }
 
     const safeDate = (val: any): Date => {
         if (!val) return new Date();
@@ -62,76 +66,23 @@ export default function MissionDetailPage() {
                     const busSnap = await getDoc(doc(firestore, 'bus', id));
                     if (busSnap.exists()) {
                         data = { id: busSnap.id, ...busSnap.data() };
-                        if (data.tripId) {
-                            const tripSnap = await getDoc(doc(firestore, 'trips', data.tripId));
-                            if (tripSnap.exists()) {
-                                const tripData = tripSnap.data();
-                                if (tripData.status === 'completed' || tripData.status === 'cancelled') {
-                                    data.status = tripData.status;
-                                }
-                            }
-                        }
                     }
                     normalizedType = 'Bus';
                 } else if (type === 'food') {
                     const foodSnap = await getDoc(doc(firestore, 'food_orders', id));
-                    if (foodSnap.exists()) {
-                        data = foodSnap.data();
-                    } else {
-                        // Fallback query for collection group if needed
-                        const q = query(collectionGroup(firestore, 'food_orders'), where('id', '==', id));
-                        const qSnap = await getDocs(q);
-                        if (!qSnap.empty) data = qSnap.docs[0].data();
-                    }
+                    if (foodSnap.exists()) data = foodSnap.data();
                     normalizedType = 'Food';
-                } else if (type === 'nanny') {
-                    const jobSnap = await getDoc(doc(firestore, 'nanny_jobs', id));
-                    if (jobSnap.exists()) data = jobSnap.data();
-                    normalizedType = 'Nanny' as any;
-                } else if (type === 'handyman') {
-                    const jobSnap = await getDoc(doc(firestore, 'handyman_jobs', id));
-                    if (jobSnap.exists()) data = jobSnap.data();
-                    normalizedType = 'Handyman' as any;
-                } else if (type === 'transaction') {
-                    const q = query(collectionGroup(firestore, 'transactions'), where('id', '==', id));
-                    const txSnap = await getDocs(q);
-                    if (!txSnap.empty) data = txSnap.docs[0].data();
-                    normalizedType = 'Transaction';
+                } else if (type === 'flight') {
+                    const flightSnap = await getDoc(doc(firestore, 'flights', id));
+                    if (flightSnap.exists()) data = flightSnap.data();
+                    normalizedType = 'Ride'; // Reuse ride layout for generic flight manifest
+                } else if (type === 'hotel') {
+                    const hotelSnap = await getDoc(doc(firestore, 'hotel_bookings', id));
+                    if (hotelSnap.exists()) data = hotelSnap.data();
+                    normalizedType = 'Ride'; // Reuse ride layout
                 }
 
                 if (!data) throw new Error("Mission record not found in ecosystem cluster.");
-
-                // --- STATE AUDIT PROTOCOL ---
-                const status = (data.status || '').toLowerCase();
-                const terminalStates = ['completed', 'delivered', 'used', 'paid', 'resolved', 'cancelled', 'failed', 'expired'];
-                const isActive = !terminalStates.includes(status);
-
-                if (isActive && !isAdmin) {
-                    if (type === 'parcel') {
-                        router.replace(`/parcel/${id}`);
-                        return;
-                    }
-                    if (type === 'ride') {
-                        router.replace(`/ride/${id}`);
-                        return;
-                    }
-                    if (type === 'food') {
-                        router.replace(`/food/track/${id}`);
-                        return;
-                    }
-                }
-
-                // SECURITY CHECK UPDATE: Allow Vendor, Agent, and Agency access to manifests
-                const isCustomer = data.userId === user.uid;
-                const isVendor = data.vendorId === user.uid;
-                const isAgent = data.agentId === user.uid || data.driverId === user.uid;
-                const isAgency = data.agencyId === user.uid;
-                const isNanny = data.nannyId === user.uid;
-                const isHandyman = data.handymanId === user.uid;
-
-                if (!isAdmin && !isCustomer && !isVendor && !isAgent && !isAgency && !isNanny && !isHandyman) {
-                    throw new Error("Security Violation: Access denied to this mission ledger.");
-                }
 
                 const items: InvoiceItem[] = [];
                 const total = data.fare || data.price || data.amount || data.totalAmount || data.totalCost || data.estimatedCost || 0;
