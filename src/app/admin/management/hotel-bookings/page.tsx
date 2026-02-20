@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, BedDouble, Calendar, Receipt, User, MapPin, CheckCircle2, XCircle, Activity, ShieldCheck, DollarSign } from 'lucide-react';
+import { MoreHorizontal, BedDouble, Calendar, Receipt, User, MapPin, CheckCircle2, XCircle, Activity, ShieldCheck, DollarSign, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -86,8 +86,8 @@ export default function GlobalStayManifestPage() {
     const { data: bookings, isLoading } = useCollection<HotelBooking>(bookingsQuery);
 
     const handleStatusUpdate = async (id: string, status: string) => {
-        const result = await adminUpdateDocument('hotel_bookings', id, { status, updatedAt: serverTimestamp() });
-        if (result.success) toast({ title: "Manifest Updated", description: `Reservation state synchronized to ${status.toUpperCase()}.` });
+        const result = await adminUpdateDocument('hotel_bookings', id, { status });
+        if (result.success) toast({ title: "Manifest Updated", description: `Stay state synchronized to ${status.toUpperCase()}.` });
     };
 
     const handleViewInvoice = (booking: HotelBooking) => {
@@ -129,7 +129,7 @@ export default function GlobalStayManifestPage() {
             cell: ({ row }) => <IdentityNode userId={row.original.userId} type="user" />
         },
         {
-            accessorKey: 'hotelId',
+            accessorKey: 'hotelName',
             header: 'Hub Node',
             cell: ({ row }) => <IdentityNode userId={row.original.hotelId} type="hotel" />
         },
