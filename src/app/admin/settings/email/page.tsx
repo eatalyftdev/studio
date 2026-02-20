@@ -24,6 +24,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { Mail, Server, FileText, Send, ChevronRight, Sparkles, Zap, ShieldCheck, Globe, Key } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import Link from 'next/link';
 
 const mailgunSchema = z.object({
   apiKey: z.string().min(1, 'API Key required'),
