@@ -14,9 +14,10 @@ import { useAdmin } from '@/hooks/use-admin';
 import { useDoc, useFirestore, setDocumentNonBlocking, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
-import { Globe, Search, Image as ImageIcon, Twitter, Camera, Loader2, Rocket, ShieldCheck } from 'lucide-react';
+import { Globe, Search, Image as ImageIcon, Twitter, Camera, Loader2, Rocket, ShieldCheck, ChevronRight } from 'lucide-react';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Badge } from '@/components/ui/badge';
+import { Label } from '@/components/ui/label';
 import Image from 'next/image';
 
 const seoSchema = z.object({
@@ -123,7 +124,7 @@ export default function SeoSettingsPage() {
                         render={({ field }) => (
                         <FormItem>
                             <FormLabel className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Meta Title Node</FormLabel>
-                            <FormControl><Input className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" {...field} placeholder="Eatalyft Horizon | One App, Infinite Moves" /></FormControl>
+                            <FormControl><Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold px-6 shadow-inner" {...field} placeholder="Eatalyft Horizon | One App, Infinite Moves" /></FormControl>
                             <FormDescription className="text-[10px] font-bold uppercase">Optimal length: 50-60 characters.</FormDescription>
                             <FormMessage />
                         </FormItem>
