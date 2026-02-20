@@ -96,17 +96,13 @@ export default function VendorProfilePage() {
 
       const result = await uploadFile(file, 'vendors');
       if (result) {
-          // Sync to Vendor Doc
           await updateDoc(vendorRef, {
               photoUrl: result.publicUrl,
               updatedAt: serverTimestamp()
           });
-          // Sync to Central User Identity
           const userRef = doc(firestore!, 'users', user.uid);
           await updateDoc(userRef, { photoURL: result.publicUrl });
-          // Sync to Auth Profile
           await updateProfile(user, { photoURL: result.publicUrl });
-          
           toast({ title: "Hero Image Synchronized", description: "Business visual manifest updated." });
       }
   };
@@ -150,7 +146,7 @@ export default function VendorProfilePage() {
     } catch (error: any) {
          toast({ variant: "destructive", title: "Deletion Failed", description: error.message });
     } finally {
-        setLoading(false);
+        setIsDeleting(false);
         setReauthPassword('');
     }
   };
@@ -192,7 +188,7 @@ export default function VendorProfilePage() {
                             fill 
                             className="object-cover" 
                             sizes="128px"
-                            unoptimized={vendorProfile.photoUrl?.startsWith('blob:')}
+                            unoptimized={photoUrl.startsWith('blob:') || photoUrl.startsWith('data:')}
                         />
                         <div className="absolute inset-0 bg-black/10"></div>
                      </div>
@@ -292,7 +288,7 @@ export default function VendorProfilePage() {
                 </div>
                 
                 <Button onClick={handleLogout} variant="ghost" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs text-muted-foreground hover:bg-secondary/50">
-                    <LogOut className="size-4 mr-2" /> Terminate Session
+                    <LogOut size={16} className="mr-2" /> Terminate Session
                 </Button>
             </section>
         </div>
