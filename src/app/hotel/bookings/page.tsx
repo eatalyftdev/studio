@@ -51,8 +51,8 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
-import { adminUpdateDocument, adminDeleteDocument } from '@/app/admin/admin-actions';
-import { setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { adminUpdateDocument } from '@/app/admin/admin-actions';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useForm, Controller } from 'react-hook-form';
@@ -65,6 +65,15 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+
+const AMENITIES = [
+    { id: 'wifi', label: 'WiFi', icon: Wifi },
+    { id: 'ac', label: 'A/C', icon: Wind },
+    { id: 'tv', label: 'Smart TV', icon: Tv },
+    { id: 'minibar', label: 'Mini Bar', icon: Coffee },
+    { id: 'service', label: 'Service', icon: Activity },
+    { id: 'gym', label: 'Gym', icon: Dumbbell },
+];
 
 type Booking = {
     id: string;
@@ -92,15 +101,6 @@ type Room = {
     status: 'available' | 'maintenance' | 'occupied';
     updatedAt: any;
 };
-
-const AMENITY_OPTIONS = [
-    { id: 'wifi', label: 'WiFi', icon: Wifi },
-    { id: 'ac', label: 'A/C', icon: Wind },
-    { id: 'tv', label: 'Smart TV', icon: Tv },
-    { id: 'minibar', label: 'Mini Bar', icon: Coffee },
-    { id: 'service', label: 'Service', icon: Activity },
-    { id: 'gym', label: 'Gym', icon: Dumbbell },
-];
 
 const roomSchema = z.object({
   name: z.string().min(1, "Room identifier is required"),
@@ -271,8 +271,8 @@ export default function HotelBookingsPage() {
                         <p className="text-[10px] font-black text-primary uppercase tracking-[0.3em] mt-2">Grid Protocol AM-04-HUB</p>
                     </div>
                 </div>
-                <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <div className="relative group flex-1 sm:w-64">
+                <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                    <div className="relative group flex-1 sm:w-64 max-w-xs">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Input 
                             className="h-12 pl-11 rounded-2xl bg-secondary/50 border-none shadow-inner font-bold text-sm focus-visible:ring-primary/20" 
@@ -378,13 +378,13 @@ export default function HotelBookingsPage() {
                                             <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest px-3 py-2 text-muted-foreground opacity-60">Mission Protocol</DropdownMenuLabel>
                                             <DropdownMenuSeparator className="opacity-50" />
                                             {booking.status === 'booked' && (
-                                                <DropdownMenuItem onSelect={() => handleStatusUpdate(booking.id, 'checked_in')} className="gap-4 py-4 rounded-2xl cursor-pointer text-orange-500 font-bold hover:bg-orange-50 transition-all">
+                                                <DropdownMenuItem onSelect={() => handleStatusUpdate(booking.id, 'checked_in')} className="gap-4 py-4 rounded-2xl cursor-pointer text-orange-500 font-bold hover:bg-orange transition-all">
                                                     <div className="size-10 rounded-xl bg-orange-500/10 flex items-center justify-center"><Clock size={18} /></div>
                                                     Authorize Arrival
                                                 </DropdownMenuItem>
                                             )}
                                             {booking.status === 'checked_in' && (
-                                                <DropdownMenuItem onSelect={() => handleStatusUpdate(booking.id, 'completed')} className="gap-4 py-4 rounded-2xl cursor-pointer text-green-500 font-black hover:bg-green-50 transition-all">
+                                                <DropdownMenuItem onSelect={() => handleStatusUpdate(booking.id, 'completed')} className="gap-4 py-4 rounded-2xl cursor-pointer text-green-500 font-black hover:bg-green transition-all">
                                                     <div className="size-10 rounded-xl bg-green-500/10 flex items-center justify-center"><CheckCircle2 size={18} /></div>
                                                     Commit Settlement
                                                 </DropdownMenuItem>
@@ -536,7 +536,7 @@ function RoomManifestForm({ editingItem, syncedImages, setSyncedImages, handleIm
                                     }}
                                 />
                                 <opt.icon size={14} className="text-primary opacity-40 group-hover:opacity-100 transition-opacity" />
-                                <span className="text-[9px] font-black uppercase tracking-widest truncate">{opt.label}</span>
+                                <span className="text-[10px] font-black uppercase tracking-widest truncate">{opt.label}</span>
                             </label>
                         ))}
                     </div>
