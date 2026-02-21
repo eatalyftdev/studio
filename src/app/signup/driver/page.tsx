@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AuthForm } from '@/components/auth-form';
-import { User, Car, Phone, Mail, Lock, ArrowRight, Hash, ShieldCheck, Activity, Globe, Camera, Loader2, UploadCloud } from 'lucide-react';
+import { User, Car, Phone, Mail, Lock, ArrowRight, Hash, ShieldCheck, Activity, Globe, Camera, Loader2, UploadCloud, FileText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { useS3Upload } from '@/hooks/use-s3-upload';
