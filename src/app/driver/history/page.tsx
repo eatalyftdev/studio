@@ -1,14 +1,15 @@
 'use client';
 
 /**
- * @fileOverview Redefined Pilot Mission Ledger.
- * High-fidelity audit hub powered by the Rides API Authority.
+ * @fileOverview Redefined Pilot Mission & Reputation Ledger.
+ * High-fidelity audit hub powered by the Rides API and Reviews Registry.
  * Synchronized with the Horizon 2.0 design system.
  */
 
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, where, orderBy, limit } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
     ArrowLeft, 
@@ -23,16 +24,18 @@ import {
     Search,
     Sun,
     Moon,
-    ShieldAlert,
+    Star,
+    MessageSquare,
     RefreshCw
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { format, formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 type Ride = {
     id: string;
@@ -41,7 +44,15 @@ type Ride = {
     fare: number;
     status: 'completed' | 'cancelled' | 'searching' | 'matched' | 'in_progress' | 'driver_arriving';
     createdAt: any;
-    driverId: string;
+};
+
+type Review = {
+    id: string;
+    userName: string;
+    rating: number;
+    comment: string;
+    userAvatar?: string;
+    createdAt?: any;
 };
 
 const RideHistoryCard = ({ ride }: { ride: Ride }) => {
@@ -70,7 +81,6 @@ const RideHistoryCard = ({ ride }: { ride: Ride }) => {
             className="group relative flex flex-col gap-5 p-6 rounded-[2.5rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 active:scale-[0.98] shadow-sm hover:shadow-xl overflow-hidden cursor-pointer"
         >
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary to-transparent opacity-20"></div>
-            
             <div className="flex justify-between items-start relative z-10">
                 <div className="flex items-center gap-4">
                     <div className={cn(
@@ -93,7 +103,6 @@ const RideHistoryCard = ({ ride }: { ride: Ride }) => {
                     <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-[0.2em] mt-1.5 opacity-60">Pilot Yield</p>
                 </div>
             </div>
-
             <div className="relative pl-4 space-y-3">
                 <div className="absolute left-[5px] top-1.5 bottom-1.5 w-0.5 border-l border-dashed border-border/50"></div>
                 <div className="flex items-center gap-3 relative">
@@ -105,7 +114,6 @@ const RideHistoryCard = ({ ride }: { ride: Ride }) => {
                     <p className="text-xs font-black truncate text-foreground uppercase tracking-tighter">{ride.dropoffAddress?.split(',')[0] || 'Destination Hub'}</p>
                 </div>
             </div>
-
             <div className="flex items-center justify-between pt-2 mt-1 border-t border-border/10 relative z-10">
                 <div className={cn(
                     "flex items-center gap-1.5 px-3 py-1 rounded-full border text-[9px] font-black uppercase tracking-widest",
@@ -114,26 +122,22 @@ const RideHistoryCard = ({ ride }: { ride: Ride }) => {
                     <StatusIcon size={10} />
                     {ride.status.replace('_', ' ')}
                 </div>
-                <div className="flex items-center gap-2">
-                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest opacity-40">{format(dateVal, 'MMM d, p')}</span>
-                    <ChevronRight className="size-4 text-muted-foreground opacity-30 group-hover:opacity-100 group-hover:text-primary transition-all" />
-                </div>
+                <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest opacity-40">{format(dateVal, 'MMM d, p')}</span>
             </div>
-            
-            <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+            <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
         </div>
     );
 };
 
 export default function DriverHistoryPage() {
     const { user, isUserLoading } = useUser();
+    const firestore = useFirestore();
     const router = useRouter();
     const { toast } = useToast();
     
     const [rides, setRides] = useState<Ride[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
-    const [error, setError] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [isDark, setIsDark] = useState(false);
 
@@ -146,27 +150,28 @@ export default function DriverHistoryPage() {
         if (!user) return;
         if (manual) setIsRefreshing(true);
         else setIsLoading(true);
-        setError(null);
 
         try {
             const response = await fetch(`/api/rides/fetch?driverId=${user.uid}`);
             const result = await response.json();
-
             if (response.ok) {
                 setRides(result.rides || []);
-                if (manual) toast({ title: "Audit Synchronized", description: "Mission ledger updated from Rides API." });
-            } else {
-                throw new Error(result.error || "Authority Handshake failed.");
-            }
+                if (manual) toast({ title: "Audit Synchronized" });
+            } else throw new Error(result.error);
         } catch (err: any) {
-            console.error("Fetch Error:", err);
-            setError(err.message);
-            toast({ variant: 'destructive', title: "Audit Node Offline", description: err.message });
+            toast({ variant: 'destructive', title: "Fetch Failure", description: err.message });
         } finally {
             setIsLoading(false);
             setIsRefreshing(false);
         }
     }, [user, toast]);
+
+    const reviewsQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(collection(firestore, 'reviews'), where('targetId', '==', user.uid), orderBy('createdAt', 'desc'));
+    }, [user, firestore]);
+
+    const { data: reviews, isLoading: areReviewsLoading } = useCollection<Review>(reviewsQuery);
 
     useEffect(() => {
         if (user) fetchHistory();
@@ -191,35 +196,27 @@ export default function DriverHistoryPage() {
         );
     }, [rides, searchQuery]);
 
-    const { completedRides, cancelledRides } = useMemo(() => {
-        return {
-            completedRides: filteredRides.filter(r => r.status === 'completed'),
-            cancelledRides: filteredRides.filter(r => r.status === 'cancelled')
-        };
-    }, [filteredRides]);
+    const { completedCount, cancelledCount } = useMemo(() => ({
+        completedCount: filteredRides.filter(r => r.status === 'completed').length,
+        cancelledCount: filteredRides.filter(r => r.status === 'cancelled').length,
+    }), [filteredRides]);
 
-    if (isUserLoading || isLoading) return <LoadingSpinner />;
+    if (isUserLoading || isLoading || areReviewsLoading) return <LoadingSpinner />;
 
     return (
-        <div className="flex min-h-screen flex-col bg-background text-foreground font-display transition-colors duration-700 pb-32">
+        <div className="flex min-h-screen flex-col bg-background text-foreground font-display transition-colors duration-700 pb-40">
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
                     </Button>
                     <div className="flex flex-col">
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Pilot Audit</span>
-                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Mission Ledger</h1>
+                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Pilot Hub</span>
+                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Activity Ledger</h1>
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Button 
-                        variant="outline" 
-                        size="icon" 
-                        onClick={() => fetchHistory(true)}
-                        disabled={isRefreshing}
-                        className="rounded-2xl border-border/50 h-11 w-11 bg-secondary/50 hover:bg-secondary transition-all"
-                    >
+                    <Button variant="outline" size="icon" onClick={() => fetchHistory(true)} disabled={isRefreshing} className="rounded-2xl border-border/50 size-11 bg-secondary/50">
                         <RefreshCw size={18} className={cn(isRefreshing && "animate-spin")} />
                     </Button>
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={toggleTheme}>
@@ -228,53 +225,72 @@ export default function DriverHistoryPage() {
                 </div>
             </header>
 
-            <main className="max-w-4xl mx-auto w-full p-6 space-y-8">
-                <section className="space-y-6">
-                    <div className="relative group">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={20} />
-                        <Input 
-                            className="h-14 pl-12 pr-6 rounded-[1.5rem] bg-secondary/50 border-none shadow-inner font-black uppercase tracking-[0.3em] text-[10px] focus-visible:ring-1 focus-visible:ring-primary/20" 
-                            placeholder="Search manifest ID or route..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                        />
-                    </div>
-                </section>
+            <main className="max-w-4xl mx-auto w-full p-6 space-y-10">
+                <div className="relative group">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary" size={20} />
+                    <Input className="h-14 pl-12 pr-6 rounded-[1.5rem] bg-secondary/50 border-none shadow-inner font-bold text-sm uppercase tracking-widest focus-visible:ring-primary/20" placeholder="Filter manifest..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+                </div>
 
                 <Tabs defaultValue="completed" className="w-full">
-                    <div className="flex items-center justify-between mb-8 px-1">
-                        <TabsList className="bg-secondary/30 h-12 p-1.5 rounded-2xl border border-border/50 inline-flex gap-1">
-                            <TabsTrigger value="completed" className="rounded-xl font-black text-[9px] uppercase tracking-widest px-6 data-[state=active]:bg-background data-[state=active]:shadow-lg h-full transition-all">
-                                Completed ({completedRides.length})
-                            </TabsTrigger>
-                            <TabsTrigger value="cancelled" className="rounded-xl font-black text-[9px] uppercase tracking-widest px-6 data-[state=active]:bg-background data-[state=active]:shadow-lg h-full transition-all">
-                                Cancelled ({cancelledRides.length})
-                            </TabsTrigger>
+                    <div className="flex items-center justify-between mb-8 overflow-x-auto no-scrollbar pb-2">
+                        <TabsList className="bg-secondary/30 h-12 p-1.5 rounded-2xl border border-border/50 inline-flex gap-1 shrink-0">
+                            <TabsTrigger value="completed" className="rounded-xl font-black text-[9px] uppercase tracking-widest px-6 data-[state=active]:bg-background data-[state=active]:shadow-lg h-full transition-all">Completed ({completedCount})</TabsTrigger>
+                            <TabsTrigger value="cancelled" className="rounded-xl font-black text-[9px] uppercase tracking-widest px-6 data-[state=active]:bg-background data-[state=active]:shadow-lg h-full transition-all">Cancelled ({cancelledCount})</TabsTrigger>
+                            <TabsTrigger value="reviews" className="rounded-xl font-black text-[9px] uppercase tracking-widest px-6 data-[state=active]:bg-background data-[state=active]:shadow-lg h-full transition-all">Reviews</TabsTrigger>
                         </TabsList>
-                        <div className="flex items-center gap-2">
-                            <span className="size-2 rounded-full bg-green-500 animate-pulse"></span>
-                            <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Rides API Verified</span>
-                        </div>
                     </div>
 
                     <TabsContent value="completed" className="m-0 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-700">
-                        {completedRides.length > 0 ? (
-                            completedRides.map(ride => <RideHistoryCard key={ride.id} ride={ride} />)
+                        {filteredRides.filter(r => r.status === 'completed').length > 0 ? (
+                            filteredRides.filter(r => r.status === 'completed').map(ride => <RideHistoryCard key={ride.id} ride={ride} />)
                         ) : (
-                            <div className="py-32 text-center flex flex-col items-center gap-6 opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[3rem] bg-secondary/10">
-                                <Receipt size={64} className="text-muted-foreground mb-2" />
-                                <h3 className="text-xl font-black uppercase tracking-tighter">No finished missions</h3>
+                            <div className="py-24 text-center opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[2.5rem] flex flex-col items-center justify-center gap-4 bg-secondary/10">
+                                <Receipt size={48} className="text-muted-foreground" />
+                                <p className="text-[10px] font-black uppercase tracking-[0.3em]">No finished missions</p>
                             </div>
                         )}
                     </TabsContent>
 
                     <TabsContent value="cancelled" className="m-0 space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-700">
-                        {cancelledRides.length > 0 ? (
-                            cancelledRides.map(ride => <RideHistoryCard key={ride.id} ride={ride} />)
+                        {filteredRides.filter(r => r.status === 'cancelled').length > 0 ? (
+                            filteredRides.filter(r => r.status === 'cancelled').map(ride => <RideHistoryCard key={ride.id} ride={ride} />)
                         ) : (
-                            <div className="py-32 text-center flex flex-col items-center gap-6 opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[3rem] bg-secondary/10">
-                                <Activity size={64} className="text-muted-foreground mb-2" />
-                                <h3 className="text-xl font-black uppercase tracking-tighter">No aborted missions</h3>
+                            <div className="py-24 text-center opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[2.5rem] flex flex-col items-center justify-center gap-4 bg-secondary/10">
+                                <XCircle size={48} className="text-muted-foreground" />
+                                <p className="text-[10px] font-black uppercase tracking-[0.3em]">No cancelled missions</p>
+                            </div>
+                        )}
+                    </TabsContent>
+
+                    <TabsContent value="reviews" className="m-0 space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-700">
+                        {reviews?.filter(r => r.id !== '_init').map((review) => (
+                            <div key={review.id} className="group relative flex flex-col gap-6 bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[2.5rem] p-8 shadow-sm">
+                                <div className="flex justify-between items-start">
+                                    <div className="flex items-center gap-4">
+                                        <Avatar className="size-12 border-2 border-primary/10 rounded-2xl shadow-md">
+                                            <AvatarImage src={review.userAvatar} className="object-cover" />
+                                            <AvatarFallback className="font-black bg-secondary text-primary uppercase text-xs">{review.userName[0]}</AvatarFallback>
+                                        </Avatar>
+                                        <div>
+                                            <p className="font-black text-sm uppercase tracking-tighter text-foreground truncate max-w-[150px]">{review.userName}</p>
+                                            <div className="flex gap-0.5 mt-1">
+                                                {Array.from({length: 5}).map((_, i) => (
+                                                    <Star key={i} size={10} className={cn(i < review.rating ? "text-amber-500 fill-amber-500" : "text-border")} />
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest opacity-40">
+                                        {review.createdAt ? formatDistanceToNow(review.createdAt.toDate(), { addSuffix: true }) : 'Verified Verdict'}
+                                    </span>
+                                </div>
+                                <p className="text-sm text-muted-foreground italic font-medium leading-relaxed pl-4 border-l-2 border-primary/20">"{review.comment}"</p>
+                            </div>
+                        ))}
+                        {(!reviews || reviews.filter(r => r.id !== '_init').length === 0) && (
+                            <div className="py-24 text-center opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[2.5rem] flex flex-col items-center justify-center gap-4 bg-secondary/10">
+                                <MessageSquare size={48} className="text-muted-foreground" />
+                                <p className="text-[10px] font-black uppercase tracking-[0.3em]">No feedback nodes in cluster</p>
                             </div>
                         )}
                     </TabsContent>
@@ -287,7 +303,7 @@ export default function DriverHistoryPage() {
                     <div className="space-y-1">
                         <h4 className="text-sm font-black uppercase tracking-widest text-foreground">Operational Audit Active</h4>
                         <p className="text-[9px] text-muted-foreground font-bold px-4 leading-relaxed uppercase tracking-widest opacity-60">
-                            Every mission is synchronized with the EataPay financial grid via the Rides API. Node verification AM-04 active.
+                            Every mission is synchronized with the EataPay financial grid. Node verification AM-04 active.
                         </p>
                     </div>
                 </div>
