@@ -305,7 +305,7 @@ function DriverGridMapContent() {
             
             {/* MISSION DISPATCH BOTTOM SHEET */}
             {activeRequestNode && rideManifest ? (
-                <div className="relative z-40 bg-background dark:bg-background-dark rounded-t-[3rem] shadow-[0_-15px_50px_rgba(0,0,0,0.2)] dark:shadow-[0_-15px_50px_rgba(0,0,0,0.8)] border-t border-border/50 dark:border-white/10 w-full animate-in slide-in-from-bottom-full duration-700">
+                <div className="relative z-40 bg-background dark:bg-background-dark rounded-t-[3rem] shadow-[0_-15px_50px_rgba(0,0,0,0.2)] dark:shadow-[0_-15px_50px_rgba(0,0,0,0.8)] border-t border-border/50 dark:border-white/10 w-full animate-in slide-in-from-bottom-full duration-700 pb-32 md:pb-6">
                     <div className="w-full flex justify-center pt-4 pb-2">
                         <div className="h-1.5 w-16 rounded-full bg-border dark:bg-white/10 animate-pulse"></div>
                     </div>
@@ -367,7 +367,7 @@ function DriverGridMapContent() {
                     </div>
                 </div>
             ) : (
-                <div className="relative z-40 bg-background/95 dark:bg-background-dark/95 backdrop-blur-xl rounded-t-[3rem] p-8 text-center border-t border-border/50 dark:border-white/5 shadow-2xl">
+                <div className="relative z-40 bg-background/95 dark:bg-background-dark/95 backdrop-blur-xl rounded-t-[3rem] p-8 text-center border-t border-border/50 dark:border-white/5 shadow-2xl pb-32 md:pb-8">
                     <div className="flex flex-col items-center gap-3 opacity-40 grayscale group hover:opacity-100 hover:grayscale-0 transition-all duration-700">
                         <Activity className="size-10 text-primary animate-pulse" />
                         <div className="space-y-1">
