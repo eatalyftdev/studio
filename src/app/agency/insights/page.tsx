@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo } from 'react';
@@ -35,6 +34,7 @@ import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import AgencyNav from '@/components/agency/agency-nav';
 
 type BusTrip = {
     id: string;
@@ -80,7 +80,7 @@ export default function AgencyInsightsPage() {
             totalPassengers += (t.occupancy || 0);
             totalCap += (t.totalSeats || 1);
             
-            if (t.status === 'completed' || t.status === 'departed') {
+            if (t.status === 'departed' || t.status === 'completed') {
                 totalRevenue += (t.occupancy || 0) * (t.price || 0);
             }
 
@@ -111,7 +111,7 @@ export default function AgencyInsightsPage() {
 
     return (
         <div className="flex min-h-screen bg-background text-foreground font-display selection:bg-primary selection:text-white">
-            <main className="flex-1 max-w-5xl mx-auto w-full p-6 md:p-10 space-y-10 pb-32">
+            <main className="flex-1 max-w-5xl mx-auto w-full p-6 md:p-10 lg:p-12 space-y-10 pb-40">
                 
                 <header className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
@@ -249,24 +249,7 @@ export default function AgencyInsightsPage() {
                 </section>
             </main>
 
-            <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
-                <Link href="/agency/dashboard" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/dashboard' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <LayoutDashboard size={20} className={cn(pathname === '/agency/dashboard' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
-                </Link>
-                <Link href="/agency/trips" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/trips' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Activity size={20} className={cn(pathname === '/agency/trips' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Missions</span>
-                </Link>
-                <Link href="/agency/fleet" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/fleet' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Bus size={20} className={cn(pathname === '/agency/fleet' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
-                </Link>
-                <Link href="/agency/profile" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/profile' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Settings size={20} className={cn(pathname === '/agency/profile' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
-                </Link>
-            </nav>
+            <AgencyNav />
         </div>
     );
 }

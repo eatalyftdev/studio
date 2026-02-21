@@ -1,9 +1,8 @@
-
 'use client';
 
 import React, { useState, useMemo } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import { collection, query, where, orderBy, deleteDoc, doc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -35,6 +34,7 @@ import { format } from 'date-fns';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { sendBusTripNotification } from '@/ai/flows/bus-notification-flow';
+import AgencyNav from '@/components/agency/agency-nav';
 
 type BusTrip = {
     id: string;
@@ -132,7 +132,7 @@ export default function AgencyMissionsPage() {
             </aside>
 
             <main className="flex-1 flex flex-col relative overflow-x-hidden pb-32">
-                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                     <div className="flex items-center gap-4">
                         <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 lg:hidden" onClick={() => router.back()}>
                             <ArrowLeft size={20} />
@@ -173,7 +173,7 @@ export default function AgencyMissionsPage() {
                                                         <span className="text-2xl font-black uppercase tracking-tighter">{trip.destination.split(' ')[0]}</span>
                                                     </div>
                                                     <div className="flex items-center gap-3 mt-2">
-                                                        <Badge variant="outline" className="text-[10px] font-black uppercase tracking-widest border-primary/20 text-primary">
+                                                        <Badge variant="outline" className="text-[10px] font-black uppercase tracking-widest border-primary/20 text-primary px-2 h-5 bg-primary/5">
                                                             Bus #{trip.busNumber || 'TBD'}
                                                         </Badge>
                                                         <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">
@@ -183,7 +183,7 @@ export default function AgencyMissionsPage() {
                                                 </div>
                                             </div>
 
-                                            <div className="flex items-center gap-10 bg-secondary/30 px-8 py-4 rounded-3xl border border-border/50">
+                                            <div className="flex items-center gap-10 bg-secondary/30 px-8 py-4 rounded-3xl border border-border/50 shadow-inner">
                                                 <div className="text-center">
                                                     <p className="text-xl font-black text-primary leading-none">{booked}</p>
                                                     <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-1.5">Booked</p>
@@ -249,11 +249,11 @@ export default function AgencyMissionsPage() {
                                                     <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Load Factor ({percent.toFixed(0)}%)</span>
                                                 </div>
                                                 <div className="flex items-center gap-2">
-                                                    {isFull && <Badge className="bg-emerald-500 text-white font-black text-[8px] h-4 uppercase border-none">MANIFEST FULL</Badge>}
+                                                    {isFull && <Badge className="bg-emerald-500 text-white font-black text-[8px] h-4 uppercase border-none px-1.5">MANIFEST FULL</Badge>}
                                                     <span className="text-[10px] font-black uppercase tracking-tighter">{booked}/{total} <span className="opacity-40">Seats Secured</span></span>
                                                 </div>
                                             </div>
-                                            <div className="w-full h-3 bg-secondary rounded-full overflow-hidden shadow-inner border border-border/20">
+                                            <div className="w-full h-3 bg-secondary rounded-full overflow-hidden shadow-inner border border-border/20 p-0.5">
                                                 <div 
                                                     className={cn(
                                                         "h-full rounded-full transition-all duration-[2000ms] ease-out",
@@ -284,32 +284,7 @@ export default function AgencyMissionsPage() {
                 </div>
             </main>
 
-            <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
-                <Link href="/agency/dashboard" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/dashboard' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <LayoutDashboard size={20} className={cn(pathname === '/agency/dashboard' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
-                </Link>
-                <Link href="/agency/trips" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/trips' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Activity size={20} className={cn(pathname === '/agency/trips' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Missions</span>
-                </Link>
-
-                <Link href="/agency/scan" className="relative -top-10 group transition-all">
-                    <div className="absolute inset-0 bg-primary/40 rounded-full blur-2xl group-hover:bg-primary/60 transition-all duration-500"></div>
-                    <div className="relative bg-primary text-white rounded-[1.5rem] size-16 flex items-center justify-center shadow-2xl shadow-primary/40 border-4 border-background">
-                        <QrCode size={28} />
-                    </div>
-                </Link>
-
-                <Link href="/agency/fleet" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/fleet' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Bus size={20} className={cn(pathname === '/agency/fleet' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
-                </Link>
-                <Link href="/agency/profile" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/profile' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Settings size={20} className={cn(pathname === '/agency/profile' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
-                </Link>
-            </nav>
+            <AgencyNav />
         </div>
     );
 }

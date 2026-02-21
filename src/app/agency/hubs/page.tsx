@@ -33,6 +33,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
+import AgencyNav from '@/components/agency/agency-nav';
 
 type OfficeHub = {
     city: string;
@@ -112,7 +113,7 @@ export default function AgencyHubsPage() {
 
     return (
         <div className="min-h-screen bg-background text-foreground font-display selection:bg-primary selection:text-white">
-            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
@@ -128,7 +129,7 @@ export default function AgencyHubsPage() {
                 </Button>
             </header>
 
-            <main className="max-w-5xl mx-auto p-6 md:p-10 space-y-10 pb-32">
+            <main className="max-w-5xl mx-auto p-6 md:p-10 lg:p-12 space-y-10 pb-32">
                 <section className="flex flex-col gap-2">
                     <h2 className="text-3xl font-black uppercase tracking-tight leading-none">Network Geometry</h2>
                     <p className="text-sm font-medium text-muted-foreground uppercase tracking-widest opacity-60">
@@ -246,24 +247,7 @@ export default function AgencyHubsPage() {
                 </DialogContent>
             </Dialog>
 
-            <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
-                <Link href="/agency/dashboard" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/dashboard' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <LayoutDashboard size={20} className={cn(pathname === '/agency/dashboard' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
-                </Link>
-                <Link href="/agency/trips" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/trips' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Activity size={20} className={cn(pathname === '/agency/trips' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Missions</span>
-                </Link>
-                <Link href="/agency/fleet" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/fleet' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Bus size={20} className={cn(pathname === '/agency/fleet' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
-                </Link>
-                <Link href="/agency/profile" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/profile' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Settings size={20} className={cn(pathname === '/agency/profile' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
-                </Link>
-            </nav>
+            <AgencyNav />
         </div>
     );
 }

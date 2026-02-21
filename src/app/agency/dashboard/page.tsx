@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -24,7 +23,8 @@ import {
     Truck,
     MoreVertical,
     Megaphone,
-    QrCode
+    QrCode,
+    LayoutGrid
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -36,6 +36,7 @@ import { format } from 'date-fns';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { sendBusTripNotification } from '@/ai/flows/bus-notification-flow';
+import AgencyNav from '@/components/agency/agency-nav';
 
 type AgencyProfile = {
     id: string;
@@ -301,7 +302,7 @@ export default function AgencyDashboard() {
                                     const departureAt = trip.departureAt?.toDate ? trip.departureAt.toDate() : new Date();
                                     
                                     return (
-                                        <div key={trip.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2rem] p-6 shadow-sm hover:shadow-xl overflow-hidden">
+                                        <div key={trip.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2.5rem] p-6 shadow-sm hover:shadow-xl overflow-hidden">
                                             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-6">
                                                 <div className="flex items-center gap-4 flex-1">
                                                     <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
@@ -379,7 +380,7 @@ export default function AgencyDashboard() {
                     </div>
                 </div>
             </main>
-            <BottomNav />
+            <AgencyNav />
         </div>
     );
 }
