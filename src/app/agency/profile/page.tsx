@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -29,7 +28,9 @@ import {
     Globe,
     Save,
     Sun,
-    Moon
+    Moon,
+    Mail,
+    Phone
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
