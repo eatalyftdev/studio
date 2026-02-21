@@ -37,7 +37,8 @@ import {
     Moon,
     Camera,
     Loader2,
-    Wallet
+    Wallet,
+    FileText
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -151,9 +152,9 @@ export default function AgencyProfilePage() {
     useEffect(() => {
         if (!user || !firestore) return;
         const resolveId = async () => {
-            const userSnap = await getDoc(doc(firestore, 'users', user.uid));
-            if (userSnap.exists()) {
-                const userData = userSnap.data();
+            const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
+            if (userDocSnap.exists()) {
+                const userData = userDocSnap.data();
                 setResolvedAgencyId(userData.role === 'sub_agent' ? userData.managedAgencyId : user.uid);
             } else {
                 setResolvedAgencyId(user.uid);
@@ -286,7 +287,7 @@ export default function AgencyProfilePage() {
                                 <div className="relative group/avatar cursor-pointer">
                                     <input type="file" className="sr-only" id="logo-upload" onChange={handleLogoUpload} accept="image/*" disabled={isUploading} />
                                     <Label htmlFor="logo-upload" className="cursor-pointer">
-                                        <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl animate-pulse"></div>
+                                        <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl animate-pulse opacity-40"></div>
                                         <Avatar className="size-40 border-4 border-background shadow-2xl relative z-10 rounded-[2.5rem]">
                                             <AvatarImage src={agency.logoUrl || user?.photoURL || ''} className="object-cover" />
                                             <AvatarFallback className="font-black text-4xl bg-secondary text-primary uppercase">{agency.name[0]}</AvatarFallback>
@@ -363,7 +364,7 @@ export default function AgencyProfilePage() {
                                 <Activity size={14} className="text-primary animate-pulse" />
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <MenuNode icon={Info} label="Company Intelligence" sub="Audit legal and registration data" />
+                                <MenuNode icon={FileText} label="Company Intelligence" sub="Audit legal and registration data" href="/agency/intelligence" />
                                 <MenuNode icon={Bus} label="Fleet Inventory" sub={`${totalFleet} Total verified assets`} href="/agency/fleet" />
                                 <MenuNode icon={MapPin} label="Office Hubs" sub={`${agency.officeHubs?.length || 0} Operational cities`} href="/agency/hubs" />
                                 <MenuNode icon={Clock} label="Operational Hours" sub="Manage service availability" />
