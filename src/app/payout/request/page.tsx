@@ -34,6 +34,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import Link from 'next/link';
 
 type WalletData = {
     balance: number;
@@ -249,11 +250,11 @@ function PayoutRequestContent() {
                 </div>
             </section>
 
-            <footer className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] p-8 bg-background/90 backdrop-blur-2xl border-t border-border/50 z-[60] shadow-2xl">
+            <footer className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] p-8 bg-background/90 backdrop-blur-xl border-t border-border/50 z-[60] shadow-2xl">
                 <Button 
                     onClick={handleRequest}
                     disabled={isSubmitting || parseFloat(amount) <= 0}
-                    className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-full text-base uppercase tracking-[0.2em] shadow-2xl shadow-primary/30 flex items-center justify-center gap-4 transition-all active:scale-[0.98] group relative overflow-hidden"
+                    className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-full text-base uppercase tracking-[0.2em] shadow-2xl shadow-primary/40 flex items-center justify-center gap-4 transition-all active:scale-[0.98] group relative overflow-hidden"
                 >
                     <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                     {isSubmitting ? 'Syncing...' : 'Initialize Payout'}
