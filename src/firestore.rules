@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -61,12 +60,14 @@ service cloud.firestore {
     match /system/settings/rides/config { allow read: if true; }
     match /system/settings/parcels/config { allow read: if true; }
     match /system/settings/tax/config { allow read: if true; }
+    match /system/settings/finance/config { allow read: if true; }
 
+    // PUBLIC NODES: Authorized for global discovery
     match /destinations/{id} { allow read: if true; allow write: if isAdmin(); }
     match /aviators/{id} { allow read: if true; allow write: if isAdmin(); }
     match /flights/{id} { allow read: if true; allow write: if isAdmin(); }
-    match /partners/{id} { allow read: if true; }
-    match /faqs/{id} { allow read: if true; }
+    match /partners/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /faqs/{id} { allow read: if true; allow write: if isAdmin(); }
     match /testimonials/{id} { allow read: if true; allow create: if isSignedIn(); }
     match /reviews/{id} { allow read: if true; allow create: if isSignedIn(); }
     match /travel_deals/{id} { allow read: if true; }
@@ -121,7 +122,7 @@ service cloud.firestore {
     
     match /hotel_bookings/{bookingId} {
       allow create: if isSignedIn();
-      allow read: if isSignedIn() || isAdmin();
+      allow read: if isSignedIn() || isAdmin(); 
     }
 
     match /rooms/{roomId} {

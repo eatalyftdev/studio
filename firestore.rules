@@ -259,6 +259,16 @@ service cloud.firestore {
       allow update: if isAgencyStaff(agencyId) || isAdmin();
     }
 
+    match /fleet/{agencyId} {
+      allow read: if true;
+      allow write: if isAgencyStaff(agencyId) || isAdmin();
+      
+      match /assets/{assetId} {
+        allow read: if true;
+        allow write: if isAgencyStaff(agencyId) || isAdmin();
+      }
+    }
+
     match /trips/{tripId} {
       allow read: if true;
       allow create: if isSignedIn() && (isAgencyStaff(request.resource.data.agencyId) || isAdmin());
@@ -333,11 +343,6 @@ service cloud.firestore {
 
     match /transactions/{id} {
       allow read: if isAdmin() || isAccountant() || (isSignedIn() && resource.data.userId == uid());
-      allow write: if isAdmin();
-    }
-
-    match /mesomb_events/{id} {
-      allow read: if isAdmin() || isAccountant();
       allow write: if isAdmin();
     }
 
