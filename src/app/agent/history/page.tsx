@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -12,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, where, limit } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
@@ -324,7 +324,7 @@ export default function AgentHistoryPage() {
                                 <div className="relative group flex-1 max-w-xs">
                                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                     <Input 
-                                        className="h-11 pl-11 rounded-2xl bg-secondary/50 border-none shadow-inner font-bold text-xs uppercase tracking-widest focus-visible:ring-primary/20" 
+                                        className="h-11 pl-11 rounded-2xl bg-secondary/50 border-none shadow-inner font-bold text-sm uppercase tracking-widest focus-visible:ring-primary/20" 
                                         placeholder="Filter Log..." 
                                         value={searchQuery}
                                         onChange={e => setSearchQuery(e.target.value)}
