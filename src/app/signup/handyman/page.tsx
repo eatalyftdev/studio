@@ -20,6 +20,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { createHandymanAction } from '@/app/admin/admin-actions';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Badge } from '@/components/ui/badge';
+import { Label } from '@/components/ui/label';
 import Image from 'next/image';
 
 const libraries: ("places")[] = ["places"];
