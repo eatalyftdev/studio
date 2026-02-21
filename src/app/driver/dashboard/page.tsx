@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { collection, query, where, orderBy, limit, doc, onSnapshot, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
+import { useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection, useFirestore } from '@/firebase';
 import { getDatabase } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
