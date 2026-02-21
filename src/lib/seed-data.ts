@@ -31,6 +31,12 @@ export const systemSettingsData = {
         updatedAt: SEED_TS
       }
     },
+    finance: {
+        config: {
+            payoutFee: 150,
+            updatedAt: SEED_TS,
+        }
+    },
     maintenance: {
       main: {
         enabled: false,

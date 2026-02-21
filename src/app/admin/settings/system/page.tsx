@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -13,7 +12,7 @@ import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase
 import { doc, serverTimestamp, collection, query } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
-import { AlertTriangle, Power, Settings, Globe, Sparkles, Database, Percent, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Power, Settings, Globe, Sparkles, Database, Percent, ShieldCheck, DollarSign } from 'lucide-react';
 
 type MaintenanceConfig = {
     enabled: boolean;
@@ -36,6 +35,10 @@ type TaxConfig = {
     rate: number;
 }
 
+type FinanceConfig = {
+    payoutFee: number;
+}
+
 export default function SystemSettingsPage() {
   const { toast } = useToast();
   const firestore = useFirestore();
@@ -43,15 +46,18 @@ export default function SystemSettingsPage() {
   const maintenanceRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/maintenance', 'main') : null, [firestore]);
   const frontendRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/frontend', 'config') : null, [firestore]);
   const taxRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/tax', 'config') : null, [firestore]);
+  const financeRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/finance', 'config') : null, [firestore]);
   const featuresQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'system/settings/features')) : null, [firestore]);
 
   const { data: maintenance, isLoading: isMainLoading } = useDoc<MaintenanceConfig>(maintenanceRef);
   const { data: frontend, isLoading: isFrontLoading } = useDoc<FrontendConfig>(frontendRef);
   const { data: tax, isLoading: isTaxLoading } = useDoc<TaxConfig>(taxRef);
+  const { data: finance, isLoading: isFinanceLoading } = useDoc<FinanceConfig>(financeRef);
   const { data: features, isLoading: isFeatLoading } = useCollection<FeatureFlag>(featuresQuery);
 
   const [localAppName, setLocalAppName] = useState('');
   const [localTaxRate, setLocalTaxRate] = useState<number>(5);
+  const [localPayoutFee, setLocalPayoutFee] = useState<number>(150);
 
   const handleMaintenanceToggle = (checked: boolean) => {
     if (!maintenanceRef) return;
@@ -76,6 +82,12 @@ export default function SystemSettingsPage() {
     setDocumentNonBlocking(taxRef, { rate: Number(localTaxRate), updatedAt: serverTimestamp() }, { merge: true });
     toast({ title: "Tax Rate Adjusted", description: `Global platform charge set to ${localTaxRate}%.` });
   };
+
+  const handleSavePayoutFee = () => {
+    if (!financeRef) return;
+    setDocumentNonBlocking(financeRef, { payoutFee: Number(localPayoutFee), updatedAt: serverTimestamp() }, { merge: true });
+    toast({ title: "Payout Fee Synchronized", description: `Settlement surcharge updated to ₣${localPayoutFee}.` });
+  };
   
   const handleFeatureToggle = (flagId: string, enabled: boolean) => {
     if (!firestore) return;
@@ -84,7 +96,7 @@ export default function SystemSettingsPage() {
     toast({ title: "Protocol Adjusted", description: `Feature node ${flagId} has been updated.` });
   };
 
-  if (isMainLoading || isFrontLoading || isFeatLoading || isTaxLoading) return <LoadingSpinner />;
+  if (isMainLoading || isFrontLoading || isFeatLoading || isTaxLoading || isFinanceLoading) return <LoadingSpinner />;
 
   return (
     <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 animate-in fade-in duration-700">
@@ -152,10 +164,38 @@ export default function SystemSettingsPage() {
                             />
                             <Button variant="outline" className="h-12 px-6 rounded-xl font-black uppercase tracking-widest text-[10px]" onClick={handleSaveTaxRate}>Commit</Button>
                         </div>
-                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed px-1">
-                            This rate applies to the subtotal of every Ride, Food, Parcel, and Travel mission.
-                        </p>
                     </div>
+                </CardContent>
+            </Card>
+
+            <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2rem]">
+                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
+                    <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
+                            <DollarSign size={20} />
+                        </div>
+                        <div>
+                            <CardTitle className="text-lg font-black uppercase tracking-tight">Financial Protocols</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Global settlement and payout surcharges</CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-8 space-y-6">
+                   <div className="space-y-3">
+                     <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Universal Payout Fee (₣)</Label>
+                     <div className="flex items-center gap-3">
+                        <Input 
+                            type="number"
+                            className="h-12 bg-secondary/50 border-none rounded-xl font-black text-xl" 
+                            defaultValue={finance?.payoutFee || 150} 
+                            onChange={(e) => setLocalPayoutFee(Number(e.target.value))}
+                        />
+                        <Button variant="outline" className="h-12 px-6 rounded-xl font-black uppercase tracking-widest text-[10px]" onClick={handleSavePayoutFee}>Sync Fee</Button>
+                     </div>
+                     <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed px-1">
+                        This fixed amount is deducted from every external settlement (Bank/MoMo).
+                     </p>
+                   </div>
                 </CardContent>
             </Card>
             

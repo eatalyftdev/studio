@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -76,6 +75,8 @@ export default function SeedPage() {
       batch.set(doc(firestore, 'system/settings/rides', 'config'), systemSettingsData.rides.config);
       totalDocs++;
       batch.set(doc(firestore, 'system/settings/parcels', 'config'), systemSettingsData.parcels.config);
+      totalDocs++;
+      batch.set(doc(firestore, 'system/settings/finance', 'config'), systemSettingsData.finance.config);
       totalDocs++;
 
       // --- SYSTEM ADMINS ---

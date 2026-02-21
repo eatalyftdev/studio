@@ -3,10 +3,7 @@
 /**
  * @fileOverview Universal Payout Request Terminal.
  * High-fidelity, role-adaptive withdrawal node for all ecosystem partners.
- * 
- * - Real-time Wallet & Fee calculation.
- * - Multi-channel settlement protocol (EataPay, Bank, MoMo).
- * - iOS-inspired premium design system.
+ * Now synchronized with the global dynamic payout fee protocol.
  */
 
 import React, { useState, useMemo, useEffect, Suspense } from 'react';
@@ -41,10 +38,14 @@ type WalletData = {
     points: number;
 };
 
+type FinanceConfig = {
+    payoutFee: number;
+};
+
 const PAYOUT_METHODS = [
-    { id: 'eatapay', name: 'EataPay Wallet', sub: 'Instant Transfer • No Fee', icon: Wallet, fee: 0 },
-    { id: 'bank', name: 'Bank Transfer', sub: '2-3 Business Days • ₣50 Fee', icon: Building, fee: 50 },
-    { id: 'momo', name: 'Mobile Money (MoMo)', sub: 'Within 1 Hour • ₣25 Fee', icon: Smartphone, fee: 25 },
+    { id: 'eatapay', name: 'EataPay Wallet', sub: 'Instant Transfer • No Fee', icon: Wallet, hasFee: false },
+    { id: 'bank', name: 'Bank Transfer', sub: '2-3 Business Days', icon: Building, hasFee: true },
+    { id: 'momo', name: 'Mobile Money (MoMo)', sub: 'Within 1 Hour', icon: Smartphone, hasFee: true },
 ];
 
 function PayoutRequestContent() {
@@ -63,14 +64,25 @@ function PayoutRequestContent() {
         return doc(firestore, 'wallets', user.uid);
     }, [user, firestore]);
 
+    const financeRef = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return doc(firestore, 'system/settings/finance', 'config');
+    }, [firestore]);
+
     const { data: wallet, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
+    const { data: financeSettings, isLoading: isFinanceLoading } = useDoc<FinanceConfig>(financeRef);
 
     const selectedMethodConfig = useMemo(() => 
         PAYOUT_METHODS.find(m => m.id === method) || PAYOUT_METHODS[0]
     , [method]);
 
-    const fees = selectedMethodConfig.fee;
-    const netAmount = Math.max(0, parseFloat(amount || '0') - fees);
+    // Apply the dynamic system fee only to external methods
+    const platformFee = useMemo(() => {
+        if (!selectedMethodConfig.hasFee) return 0;
+        return financeSettings?.payoutFee ?? 150;
+    }, [selectedMethodConfig, financeSettings]);
+
+    const netAmount = Math.max(0, parseFloat(amount || '0') - platformFee);
     const balance = wallet?.balance || 0;
 
     const handleMax = () => setAmount(balance.toString());
@@ -91,7 +103,6 @@ function PayoutRequestContent() {
 
         setIsSubmitting(true);
         try {
-            // Check user role first
             const userSnap = await (await import('firebase/firestore')).getDoc(doc(firestore, 'users', user.uid));
             const role = userSnap.data()?.role || 'provider';
 
@@ -99,7 +110,7 @@ function PayoutRequestContent() {
             await addDoc(requestRef, {
                 userId: user.uid,
                 amount: numAmount,
-                fee: fees,
+                fee: platformFee,
                 netAmount: netAmount,
                 status: 'pending',
                 role: role,
@@ -117,12 +128,12 @@ function PayoutRequestContent() {
         }
     };
 
-    if (isUserLoading || isWalletLoading) return <LoadingSpinner />;
+    if (isUserLoading || isWalletLoading || isFinanceLoading) return <LoadingSpinner />;
 
     return (
-        <main className="w-full max-w-[430px] min-h-screen bg-background-light dark:bg-background-dark relative overflow-hidden flex flex-col mx-auto shadow-2xl animate-in fade-in duration-700">
+        <main className="w-full max-w-[430px] min-h-screen bg-background relative overflow-hidden flex flex-col mx-auto shadow-2xl animate-in fade-in duration-700">
             {/* Header */}
-            <header className="pt-12 px-6 pb-6 sticky top-0 z-50 bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-xl border-b border-border/10 flex items-center justify-between">
+            <header className="pt-12 px-6 pb-6 sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/10 flex items-center justify-between">
                 <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.back()}>
                     <ChevronLeft className="text-primary size-6" />
                 </Button>
@@ -137,7 +148,7 @@ function PayoutRequestContent() {
                     <div className="absolute left-1/4 bottom-0 size-32 bg-black/10 rounded-full blur-3xl"></div>
                     
                     <div className="relative z-10 space-y-1">
-                        <p className="text-white/60 text-[9px] font-black uppercase tracking-[0.4em]">Withdrawable Liquidity</p>
+                        <p className="text-white/40 text-[9px] font-black uppercase tracking-[0.4em]">Withdrawable Liquidity</p>
                         <div className="flex items-baseline gap-2">
                             <span className="text-3xl font-light text-white/80">₣</span>
                             <span className="text-5xl font-black text-white tracking-tighter">{balance.toLocaleString()}</span>
@@ -183,6 +194,7 @@ function PayoutRequestContent() {
                         {PAYOUT_METHODS.map((m) => {
                             const Icon = m.icon;
                             const isActive = method === m.id;
+                            const methodFee = m.hasFee ? (financeSettings?.payoutFee || 150) : 0;
                             return (
                                 <Label key={m.id} className={cn(
                                     "relative flex items-center p-5 rounded-[1.5rem] border-2 transition-all duration-500 cursor-pointer overflow-hidden group",
@@ -197,7 +209,9 @@ function PayoutRequestContent() {
                                     </div>
                                     <div className="flex-1">
                                         <h3 className="font-black text-sm uppercase tracking-tight">{m.name}</h3>
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60 mt-0.5">{m.sub}</p>
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60 mt-0.5">
+                                            {m.sub} {m.hasFee && `• ₣${methodFee} Fee`}
+                                        </p>
                                     </div>
                                     <div className={cn(
                                         "size-6 rounded-full border-2 flex items-center justify-center transition-all",
@@ -233,8 +247,8 @@ function PayoutRequestContent() {
                         <span className="font-black text-sm uppercase tracking-tighter">₣ {(parseFloat(amount) || 0).toLocaleString()}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Protocol Fee</span>
-                        <span className="font-black text-sm text-primary">₣ {fees.toLocaleString()}</span>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Protocol Sync Fee</span>
+                        <span className="font-black text-sm text-primary">₣ {platformFee.toLocaleString()}</span>
                     </div>
                     <div className="h-px bg-border/50 border-dashed"></div>
                     <div className="flex justify-between items-end">
