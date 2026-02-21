@@ -33,7 +33,7 @@ export const systemSettingsData = {
     },
     finance: {
         config: {
-            payoutFee: 150,
+            payoutFeePercent: 2.5,
             updatedAt: SEED_TS,
         }
     },

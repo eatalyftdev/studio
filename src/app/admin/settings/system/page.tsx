@@ -36,7 +36,7 @@ type TaxConfig = {
 }
 
 type FinanceConfig = {
-    payoutFee: number;
+    payoutFeePercent: number;
 }
 
 export default function SystemSettingsPage() {
@@ -57,7 +57,7 @@ export default function SystemSettingsPage() {
 
   const [localAppName, setLocalAppName] = useState('');
   const [localTaxRate, setLocalTaxRate] = useState<number>(5);
-  const [localPayoutFee, setLocalPayoutFee] = useState<number>(150);
+  const [localPayoutFee, setLocalPayoutFee] = useState<number>(2.5);
 
   const handleMaintenanceToggle = (checked: boolean) => {
     if (!maintenanceRef) return;
@@ -85,8 +85,8 @@ export default function SystemSettingsPage() {
 
   const handleSavePayoutFee = () => {
     if (!financeRef) return;
-    setDocumentNonBlocking(financeRef, { payoutFee: Number(localPayoutFee), updatedAt: serverTimestamp() }, { merge: true });
-    toast({ title: "Payout Fee Synchronized", description: `Settlement surcharge updated to ₣${localPayoutFee}.` });
+    setDocumentNonBlocking(financeRef, { payoutFeePercent: Number(localPayoutFee), updatedAt: serverTimestamp() }, { merge: true });
+    toast({ title: "Payout Fee Synchronized", description: `Settlement surcharge updated to ${localPayoutFee}%.` });
   };
   
   const handleFeatureToggle = (flagId: string, enabled: boolean) => {
@@ -182,18 +182,19 @@ export default function SystemSettingsPage() {
                 </CardHeader>
                 <CardContent className="p-8 space-y-6">
                    <div className="space-y-3">
-                     <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Universal Payout Fee (₣)</Label>
+                     <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Universal Payout Fee (%)</Label>
                      <div className="flex items-center gap-3">
                         <Input 
                             type="number"
+                            step="0.1"
                             className="h-12 bg-secondary/50 border-none rounded-xl font-black text-xl" 
-                            defaultValue={finance?.payoutFee || 150} 
+                            defaultValue={finance?.payoutFeePercent || 2.5} 
                             onChange={(e) => setLocalPayoutFee(Number(e.target.value))}
                         />
                         <Button variant="outline" className="h-12 px-6 rounded-xl font-black uppercase tracking-widest text-[10px]" onClick={handleSavePayoutFee}>Sync Fee</Button>
                      </div>
                      <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed px-1">
-                        This fixed amount is deducted from every external settlement (Bank/MoMo).
+                        This percentage is deducted from every external settlement (Bank/MoMo).
                      </p>
                    </div>
                 </CardContent>

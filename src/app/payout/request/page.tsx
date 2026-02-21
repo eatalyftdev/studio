@@ -3,12 +3,12 @@
 /**
  * @fileOverview Universal Payout Request Terminal.
  * High-fidelity, role-adaptive withdrawal node for all ecosystem partners.
- * Now synchronized with the global dynamic payout fee protocol.
+ * Redesigned with Horizon 2.0 premium styling and percentage-based fee logic.
  */
 
-import React, { useState, useMemo, useEffect, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import React, { useState, useMemo, Suspense } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, collection, serverTimestamp, addDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { 
-    ArrowLeft, 
     Wallet, 
     Building, 
     Smartphone, 
@@ -26,7 +25,7 @@ import {
     History,
     ShieldCheck,
     Zap,
-    Circle
+    CircleDollarSign
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -39,7 +38,7 @@ type WalletData = {
 };
 
 type FinanceConfig = {
-    payoutFee: number;
+    payoutFeePercent: number;
 };
 
 const PAYOUT_METHODS = [
@@ -76,13 +75,15 @@ function PayoutRequestContent() {
         PAYOUT_METHODS.find(m => m.id === method) || PAYOUT_METHODS[0]
     , [method]);
 
-    // Apply the dynamic system fee only to external methods
-    const platformFee = useMemo(() => {
+    // Apply the dynamic percentage fee only to external methods
+    const platformFeePercent = financeSettings?.payoutFeePercent ?? 2.5;
+    const platformFeeAmount = useMemo(() => {
         if (!selectedMethodConfig.hasFee) return 0;
-        return financeSettings?.payoutFee ?? 150;
-    }, [selectedMethodConfig, financeSettings]);
+        const rawAmount = parseFloat(amount || '0');
+        return Math.round(rawAmount * (platformFeePercent / 100));
+    }, [selectedMethodConfig, platformFeePercent, amount]);
 
-    const netAmount = Math.max(0, parseFloat(amount || '0') - platformFee);
+    const netAmount = Math.max(0, parseFloat(amount || '0') - platformFeeAmount);
     const balance = wallet?.balance || 0;
 
     const handleMax = () => setAmount(balance.toString());
@@ -110,7 +111,8 @@ function PayoutRequestContent() {
             await addDoc(requestRef, {
                 userId: user.uid,
                 amount: numAmount,
-                fee: platformFee,
+                fee: platformFeeAmount,
+                feePercent: platformFeePercent,
                 netAmount: netAmount,
                 status: 'pending',
                 role: role,
@@ -131,157 +133,198 @@ function PayoutRequestContent() {
     if (isUserLoading || isWalletLoading || isFinanceLoading) return <LoadingSpinner />;
 
     return (
-        <main className="w-full max-w-[430px] min-h-screen bg-background relative overflow-hidden flex flex-col mx-auto shadow-2xl animate-in fade-in duration-700">
-            {/* Header */}
-            <header className="pt-12 px-6 pb-6 sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/10 flex items-center justify-between">
-                <Button variant="ghost" size="icon" className="rounded-full size-10 bg-secondary/50" onClick={() => router.back()}>
-                    <ChevronLeft className="text-primary size-6" />
-                </Button>
-                <h1 className="text-lg font-black uppercase tracking-tighter">Payout Request</h1>
-                <div className="size-10" />
+        <div className="min-h-screen bg-background text-foreground font-display selection:bg-primary selection:text-white transition-colors duration-700">
+            {/* Professional Header Hub */}
+            <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4">
+                <div className="max-w-7xl mx-auto flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                        <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
+                            <ChevronLeft size={24} className="text-primary" />
+                        </Button>
+                        <div className="flex flex-col">
+                            <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Financial Node</span>
+                            <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Settlement Request</h1>
+                        </div>
+                    </div>
+                    <Badge variant="outline" className="h-10 px-5 rounded-xl font-black text-[10px] uppercase tracking-[0.3em] bg-background border-primary/20 text-primary">
+                        <ShieldCheck size={14} className="mr-2 animate-pulse" /> Protocol AM-04
+                    </Badge>
+                </div>
             </header>
 
-            <section className="flex-1 px-6 pb-32 space-y-10 pt-6">
-                {/* Balance Card */}
-                <div className="p-8 rounded-[2.5rem] bg-gradient-to-br from-primary to-[#b80a0a] shadow-2xl shadow-primary/20 relative overflow-hidden group">
-                    <div className="absolute -right-4 -top-4 size-24 bg-white/10 rounded-full blur-2xl group-hover:scale-110 transition-transform duration-1000"></div>
-                    <div className="absolute left-1/4 bottom-0 size-32 bg-black/10 rounded-full blur-3xl"></div>
+            <main className="max-w-7xl mx-auto w-full p-6 md:p-10 lg:p-12 space-y-12">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
                     
-                    <div className="relative z-10 space-y-1">
-                        <p className="text-white/40 text-[9px] font-black uppercase tracking-[0.4em]">Withdrawable Liquidity</p>
-                        <div className="flex items-baseline gap-2">
-                            <span className="text-3xl font-light text-white/80">₣</span>
-                            <span className="text-5xl font-black text-white tracking-tighter">{balance.toLocaleString()}</span>
-                        </div>
-                        <div className="pt-6 flex items-center gap-2">
-                            <Badge className="bg-white/20 text-white border-none font-black text-[8px] uppercase tracking-widest px-3 py-1 backdrop-blur-md">
-                                <ShieldCheck size={10} className="mr-1.5" /> Verified Provider Node
-                            </Badge>
-                        </div>
-                    </div>
-                </div>
+                    {/* Finance Ledger Column */}
+                    <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
+                        
+                        {/* Liquidity Overview */}
+                        <section className="p-10 rounded-[3rem] bg-gradient-to-br from-[#1c2434] via-primary to-red-900 text-white shadow-2xl relative overflow-hidden group">
+                            <div className="absolute -right-10 -top-10 size-64 bg-white/10 rounded-full blur-[80px] group-hover:scale-110 transition-transform duration-1000"></div>
+                            
+                            <div className="relative z-10 space-y-1">
+                                <p className="text-white/40 text-[10px] font-black uppercase tracking-[0.4em]">Available Liquidity</p>
+                                <div className="flex items-baseline gap-3">
+                                    <span className="text-white/60 text-2xl font-black">₣</span>
+                                    <h2 className="text-6xl md:text-7xl font-black tracking-tighter leading-none">
+                                        {balance.toLocaleString()}
+                                    </h2>
+                                </div>
+                                <div className="pt-8 flex flex-wrap gap-3">
+                                    <Badge className="bg-white/20 text-white border-none font-black text-[9px] uppercase tracking-widest px-3 py-1 backdrop-blur-md">
+                                        <ShieldCheck size={10} className="mr-1.5" /> Verified Provider Node
+                                    </Badge>
+                                    <Badge variant="outline" className="border-white/20 text-white font-black text-[9px] uppercase tracking-widest px-3 py-1">
+                                        <Clock size={10} className="mr-1.5" /> Fast Settlement Active
+                                    </Badge>
+                                </div>
+                            </div>
+                        </section>
 
-                {/* Input Section */}
-                <div className="space-y-4">
-                    <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Settlement Amount</Label>
-                    <div className="relative group">
-                        <div className="absolute inset-y-0 left-6 flex items-center pointer-events-none">
-                            <span className="text-2xl font-black text-primary">₣</span>
-                        </div>
-                        <input 
-                            className="w-full bg-card border-2 border-border/50 focus:border-primary/50 rounded-3xl py-8 pl-14 pr-24 text-4xl font-black tracking-tighter transition-all outline-none shadow-inner" 
-                            type="number"
-                            value={amount}
-                            onChange={(e) => setAmount(e.target.value)}
-                        />
-                        <button 
-                            onClick={handleMax}
-                            className="absolute right-4 top-1/2 -translate-y-1/2 px-5 py-2.5 bg-primary/10 text-primary text-[10px] font-black uppercase tracking-widest rounded-2xl hover:bg-primary hover:text-white transition-all active:scale-90"
-                        >
-                            MAX
-                        </button>
-                    </div>
-                </div>
-
-                {/* Payout Methods */}
-                <div className="space-y-6">
-                    <div className="flex justify-between items-center px-1">
-                        <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Select Protocol</Label>
-                        <span className="text-[9px] text-primary font-black uppercase tracking-widest cursor-pointer hover:underline">+ Link Account</span>
-                    </div>
-                    
-                    <RadioGroup value={method} onValueChange={setMethod} className="space-y-3">
-                        {PAYOUT_METHODS.map((m) => {
-                            const Icon = m.icon;
-                            const isActive = method === m.id;
-                            const methodFee = m.hasFee ? (financeSettings?.payoutFee || 150) : 0;
-                            return (
-                                <Label key={m.id} className={cn(
-                                    "relative flex items-center p-5 rounded-[1.5rem] border-2 transition-all duration-500 cursor-pointer overflow-hidden group",
-                                    isActive ? "border-primary bg-primary/5" : "border-border/50 bg-card hover:border-primary/20"
-                                )}>
-                                    <RadioGroupItem value={m.id} className="sr-only" />
-                                    <div className={cn(
-                                        "size-12 rounded-xl flex items-center justify-center mr-5 transition-all duration-500 shadow-sm",
-                                        isActive ? "bg-primary text-white" : "bg-secondary text-muted-foreground"
-                                    )}>
-                                        <Icon size={24} />
+                        {/* Request Terminal */}
+                        <section className="space-y-8">
+                            <div className="space-y-4">
+                                <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Settlement Magnitude</Label>
+                                <div className="relative group">
+                                    <div className="absolute inset-y-0 left-8 flex items-center pointer-events-none">
+                                        <span className="text-3xl font-black text-primary">₣</span>
                                     </div>
-                                    <div className="flex-1">
-                                        <h3 className="font-black text-sm uppercase tracking-tight">{m.name}</h3>
-                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60 mt-0.5">
-                                            {m.sub} {m.hasFee && `• ₣${methodFee} Fee`}
-                                        </p>
-                                    </div>
-                                    <div className={cn(
-                                        "size-6 rounded-full border-2 flex items-center justify-center transition-all",
-                                        isActive ? "border-primary bg-primary text-white shadow-lg" : "border-border/50"
-                                    )}>
-                                        {isActive && <CheckCircle2 size={14} strokeWidth={3} />}
-                                    </div>
-                                    <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                                </Label>
-                            )
-                        })}
-                    </RadioGroup>
+                                    <input 
+                                        className="w-full bg-secondary/30 border-2 border-border/50 focus:border-primary/50 rounded-[2.5rem] py-10 pl-16 pr-28 text-5xl font-black tracking-tighter transition-all outline-none shadow-inner" 
+                                        type="number"
+                                        value={amount}
+                                        onChange={(e) => setAmount(e.target.value)}
+                                    />
+                                    <button 
+                                        onClick={handleMax}
+                                        className="absolute right-6 top-1/2 -translate-y-1/2 h-14 px-8 bg-primary/10 text-primary text-[10px] font-black uppercase tracking-[0.2em] rounded-2xl hover:bg-primary hover:text-white transition-all active:scale-90 shadow-sm"
+                                    >
+                                        MAX LOAD
+                                    </button>
+                                </div>
+                            </div>
 
-                    {method !== 'eatapay' && (
-                        <div className="space-y-3 animate-in slide-in-from-top-2 duration-500">
-                            <Label className="text-[10px] font-black uppercase tracking-widest text-primary ml-1">
-                                {method === 'bank' ? 'Account Node Details' : 'Mobile Money Proxy'}
-                            </Label>
-                            <Input 
-                                className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner"
-                                placeholder={method === 'bank' ? "IBAN / Account Number" : "6XX XXX XXX"}
-                                value={methodDetails}
-                                onChange={(e) => setMethodDetails(e.target.value)}
-                            />
+                            <div className="space-y-6">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Transmission Protocol</h3>
+                                <RadioGroup value={method} onValueChange={setMethod} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    {PAYOUT_METHODS.map((m) => {
+                                        const Icon = m.icon;
+                                        const isActive = method === m.id;
+                                        const feeDisplay = m.hasFee ? `${platformFeePercent}%` : 'FREE';
+                                        return (
+                                            <Label key={m.id} className={cn(
+                                                "relative flex flex-col items-center text-center gap-4 p-8 rounded-[2.5rem] border-2 transition-all duration-500 cursor-pointer overflow-hidden group active:scale-[0.98]",
+                                                isActive ? "border-primary bg-primary/5 shadow-2xl shadow-primary/5" : "border-border/50 bg-card hover:border-primary/20 shadow-sm"
+                                            )}>
+                                                <RadioGroupItem value={m.id} className="sr-only" />
+                                                <div className={cn(
+                                                    "size-14 rounded-2xl flex items-center justify-center transition-all duration-500 shadow-sm",
+                                                    isActive ? "bg-primary text-white" : "bg-secondary text-muted-foreground"
+                                                )}>
+                                                    <Icon size={28} />
+                                                </div>
+                                                <div className="flex flex-col items-center">
+                                                    <h3 className="font-black text-sm uppercase tracking-tighter leading-none">{m.name}</h3>
+                                                    <Badge variant="outline" className={cn(
+                                                        "mt-3 text-[8px] font-black uppercase tracking-widest border-none px-2 h-5",
+                                                        m.hasFee ? "bg-primary/10 text-primary" : "bg-green-500/10 text-green-500"
+                                                    )}>
+                                                        {feeDisplay} SYNC
+                                                    </Badge>
+                                                </div>
+                                                {isActive && (
+                                                    <div className="absolute top-4 right-4">
+                                                        <CheckCircle2 size={18} className="text-primary animate-in zoom-in duration-300" />
+                                                    </div>
+                                                )}
+                                                <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                            </Label>
+                                        )
+                                    })}
+                                </RadioGroup>
+
+                                {method !== 'eatapay' && (
+                                    <div className="space-y-4 p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 shadow-inner animate-in slide-in-from-top-4 duration-700">
+                                        <Label className="text-[10px] font-black uppercase tracking-widest text-primary ml-1">
+                                            {method === 'bank' ? 'Account Node Identifier' : 'Mobile Money Proxy'}
+                                        </Label>
+                                        <div className="relative group">
+                                            <Input 
+                                                className="h-16 bg-background border-border/50 rounded-2xl font-black text-lg px-6 focus-visible:ring-primary/20 shadow-sm"
+                                                placeholder={method === 'bank' ? "IBAN / Account Number" : "6XX XXX XXX"}
+                                                value={methodDetails}
+                                                onChange={(e) => setMethodDetails(e.target.value)}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </section>
+                    </div>
+
+                    {/* Right Pane: Summary & Audit */}
+                    <div className="lg:col-span-5 space-y-8 lg:sticky lg:top-28 animate-in fade-in slide-in-from-right-4 duration-1000 delay-200">
+                        <section className="space-y-6">
+                            <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Manifest Audit</h3>
+                            <div className="rounded-[3rem] bg-card p-10 space-y-8 border border-border/50 shadow-2xl relative overflow-hidden group">
+                                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
+                                
+                                <div className="space-y-6">
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Gross Withdrawal</span>
+                                        <span className="font-black text-foreground">₣ {(parseFloat(amount) || 0).toLocaleString()}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center text-sm">
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Protocol Fee ({platformFeePercent}%)</span>
+                                            <Zap size={10} className="text-primary animate-pulse" />
+                                        </div>
+                                        <span className="font-black text-primary">₣ {platformFeeAmount.toLocaleString()}</span>
+                                    </div>
+                                    <div className="h-px bg-border/50 border-dashed"></div>
+                                    <div className="flex justify-between items-end">
+                                        <div className="flex flex-col">
+                                            <span className="text-primary font-black uppercase tracking-[0.2em] text-[10px]">Net Settlement</span>
+                                            <span className="text-[8px] font-bold text-muted-foreground uppercase opacity-40">Verified Payout</span>
+                                        </div>
+                                        <span className="text-4xl font-black text-foreground tracking-tighter leading-none">₣ {netAmount.toLocaleString()}</span>
+                                    </div>
+                                </div>
+
+                                <Button 
+                                    onClick={handleRequest}
+                                    disabled={isSubmitting || parseFloat(amount) <= 0}
+                                    className="w-full h-20 bg-primary hover:bg-red-600 text-white font-black rounded-3xl text-sm uppercase tracking-[0.3em] shadow-2xl shadow-primary/40 flex items-center justify-between px-8 transition-all active:scale-[0.98] group relative overflow-hidden"
+                                >
+                                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+                                    <span className="relative z-10">{isSubmitting ? 'SYNCHRONIZING...' : 'AUTHORIZE PAYOUT'}</span>
+                                    <ArrowRight size={24} className="relative z-10 group-hover:translate-x-1 transition-transform" />
+                                </Button>
+                                
+                                <div className="flex items-center justify-center gap-3 opacity-20">
+                                    <ShieldCheck size={16} className="text-primary" />
+                                    <span className="text-[9px] font-black uppercase tracking-[0.4em]">Node Cluster Sync Active</span>
+                                </div>
+                            </div>
+                        </section>
+
+                        <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-6 shadow-inner">
+                            <div className="size-14 rounded-2xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm group hover:border-primary/20 transition-all">
+                                <History size={28} className="text-muted-foreground group-hover:text-primary transition-colors" />
+                            </div>
+                            <div className="space-y-2">
+                                <h4 className="text-sm font-black uppercase tracking-tighter">Settlement Ledger</h4>
+                                <p className="text-[10px] text-muted-foreground font-medium px-4 leading-relaxed uppercase tracking-widest opacity-60">
+                                    Payouts are processed via the primary financial hub. Audit logs are end-to-end encrypted.
+                                </p>
+                            </div>
+                            <Button variant="outline" className="w-full h-12 rounded-xl border-border bg-transparent font-black uppercase tracking-widest text-[9px] hover:bg-secondary" asChild>
+                                <Link href="/profile/history">View Audit Ledger</Link>
+                            </Button>
                         </div>
-                    )}
-                </div>
-
-                {/* Transaction Summary */}
-                <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 space-y-5 shadow-inner">
-                    <div className="flex justify-between items-center">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Gross Withdrawal</span>
-                        <span className="font-black text-sm uppercase tracking-tighter">₣ {(parseFloat(amount) || 0).toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Protocol Sync Fee</span>
-                        <span className="font-black text-sm text-primary">₣ {platformFee.toLocaleString()}</span>
-                    </div>
-                    <div className="h-px bg-border/50 border-dashed"></div>
-                    <div className="flex justify-between items-end">
-                        <span className="font-black text-sm uppercase tracking-[0.2em] text-foreground">Net Settlement</span>
-                        <span className="text-3xl font-black text-primary tracking-tighter leading-none">₣ {netAmount.toLocaleString()}</span>
                     </div>
                 </div>
-
-                <div className="text-center">
-                    <Link href="/profile/history" className="inline-flex items-center gap-2 text-[10px] font-black text-muted-foreground uppercase tracking-widest hover:text-primary transition-colors py-2">
-                        <History size={14} /> View Audit Ledger
-                    </Link>
-                </div>
-            </section>
-
-            <footer className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] p-8 bg-background/90 backdrop-blur-xl border-t border-border/50 z-[60] shadow-2xl">
-                <Button 
-                    onClick={handleRequest}
-                    disabled={isSubmitting || parseFloat(amount) <= 0}
-                    className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-full text-base uppercase tracking-[0.2em] shadow-2xl shadow-primary/40 flex items-center justify-center gap-4 transition-all active:scale-[0.98] group relative overflow-hidden"
-                >
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-                    {isSubmitting ? 'Syncing...' : 'Initialize Payout'}
-                    <ArrowRight size={20} className="group-hover:translate-x-1 transition-transform" />
-                </Button>
-                <p className="mt-6 text-[8px] font-black text-center text-muted-foreground uppercase tracking-[0.3em] px-4 leading-relaxed opacity-40">
-                    Encrypted by EataPay. Node verification AM-04 active.
-                </p>
-            </footer>
-
-            {/* Decorative Auras */}
-            <div className="fixed -bottom-24 -left-24 size-64 bg-primary/5 rounded-full blur-[100px] pointer-events-none -z-10"></div>
-            <div className="fixed top-1/2 -right-24 size-48 bg-primary/5 rounded-full blur-[80px] pointer-events-none -z-10"></div>
+            </div>
         </main>
     );
 }
