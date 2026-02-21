@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -14,7 +13,8 @@ import {
     UploadCloud,
     Image as ImageIcon,
     Loader2,
-    CheckCircle2
+    CheckCircle2,
+    Clock
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,7 +23,8 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { useUser, useFirestore } from '@/firebase';
-import { doc, collection, addDoc, serverTimestamp, setDoc, increment, writeBatch } from 'firebase/firestore';
+import { doc, collection, serverTimestamp, increment, writeBatch } from 'firebase/firestore';
+import { Badge } from '@/components/ui/badge';
 
 export default function DeployAssetPage() {
     const router = useRouter();
@@ -59,11 +60,12 @@ export default function DeployAssetPage() {
         const capacityType = formData.get('type') as string;
         const model = formData.get('model') as string;
         const plate = formData.get('plate') as string;
+        const year = formData.get('year') as string;
         
         try {
             const batch = writeBatch(firestore);
             
-            // 1. Individual Asset Node
+            // 1. Individual Asset Node - Initialized as PENDING VERIFICATION
             const fleetCol = collection(firestore, 'fleet', user.uid, 'assets');
             const assetData = {
                 firstName: model,
@@ -73,10 +75,11 @@ export default function DeployAssetPage() {
                     licensePlate: plate,
                     type: capacityType,
                     seater: Number(capacityType),
-                    year: formData.get('year') as string,
+                    year: year,
                 },
-                status: 'available',
+                status: 'pending_verification',
                 isOnline: false,
+                agencyId: user.uid,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp()
             };
@@ -94,7 +97,7 @@ export default function DeployAssetPage() {
 
             await batch.commit();
 
-            toast({ title: "Asset Node Deployed", description: "Vehicle synchronized and fleet ledger incremented." });
+            toast({ title: "Asset Node Deployed", description: "Vehicle synchronized. Awaiting administrative audit." });
             router.push('/agency/fleet');
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Sync Failure', description: error.message });
@@ -117,10 +120,15 @@ export default function DeployAssetPage() {
             </header>
 
             <main className="flex-1 max-w-2xl mx-auto w-full px-6 py-10 space-y-12">
-                <section className="space-y-2">
-                    <h2 className="text-3xl font-black uppercase tracking-tight leading-none">Vehicle Intelligence</h2>
+                <section className="space-y-4">
+                    <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-xl bg-orange-500/10 flex items-center justify-center text-orange-500 border border-orange-500/20">
+                            <Clock size={20} />
+                        </div>
+                        <h2 className="text-3xl font-black uppercase tracking-tight leading-none">Awaiting Audit</h2>
+                    </div>
                     <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest leading-relaxed opacity-60">
-                        Provide the high-fidelity parameters required to synchronize this asset with the E-Travey network nodes.
+                        Provide the high-fidelity parameters required to synchronize this asset. New nodes will be processed by the administrative cluster before mission activation.
                     </p>
                 </section>
 
@@ -204,12 +212,12 @@ export default function DeployAssetPage() {
                         </div>
                     </div>
 
-                    <div className="p-6 rounded-[2rem] bg-secondary/30 border border-border/50 flex items-start gap-4">
+                    <div className="p-6 rounded-[2rem] bg-primary/5 border border-primary/10 flex items-start gap-4">
                         <Info className="size-5 text-primary shrink-0 mt-0.5" />
                         <div className="space-y-1">
                             <p className="text-[10px] font-black uppercase tracking-widest text-foreground">Operational Protocol</p>
                             <p className="text-[9px] font-medium text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
-                                All newly deployed assets are subject to physical inspection at the primary hub node within 72 hours of registration.
+                                Assets will appear in your registry as "Pending" until verified by the administration. This ensures ecosystem-wide quality assurance.
                             </p>
                         </div>
                     </div>
@@ -228,7 +236,7 @@ export default function DeployAssetPage() {
                     >
                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                         <div className="flex flex-col items-start leading-none relative z-10">
-                            <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isSaving ? 'Processing...' : 'Action Required'}</span>
+                            <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isSaving ? 'Processing...' : 'Ready for Audit'}</span>
                             <span className="text-sm font-black uppercase tracking-[0.2em]">{isSaving ? 'Synchronizing Node...' : 'Commit Asset Deployment'}</span>
                         </div>
                         <div className="p-2 rounded-xl bg-white/20 group-hover:translate-x-1 transition-transform border border-white/10 relative z-10">

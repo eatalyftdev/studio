@@ -146,6 +146,7 @@ const AdminSidebar = () => {
         label: 'Core Infrastructure',
         items: [
           { href: '/admin/management/assets', label: 'Asset Audit', icon: ShieldCheck },
+          { href: '/admin/management/fleet', label: 'Fleet Audit', icon: Bus },
           { href: '/admin/settings/system', label: 'System Config', icon: Settings },
           { href: '/admin/settings/email', label: 'Email Control', icon: Mail },
           { href: '/admin/settings/rides', label: 'Mobility Fare', icon: Navigation },

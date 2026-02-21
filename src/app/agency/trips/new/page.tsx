@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -24,7 +23,8 @@ import {
     ChevronRight,
     ArrowRight,
     Activity,
-    Globe
+    Globe,
+    ShieldAlert
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -58,6 +58,7 @@ type VehicleAsset = {
         seater?: number;
     };
     firstName: string;
+    status: string;
 };
 
 type AgencyProfile = {
@@ -98,8 +99,11 @@ export default function ScheduleTripPage() {
 
     const vehiclesQuery = useMemoFirebase(() => {
         if (!resolvedAgencyId || !firestore) return null;
-        // Fetch from new path: /fleet/{agencyId}/assets/
-        return query(collection(firestore, 'fleet', resolvedAgencyId, 'assets'));
+        // Fetch from fleet root path and strictly filter for VERIFIED AVAILABLE assets
+        return query(
+            collection(firestore, 'fleet', resolvedAgencyId, 'assets'),
+            where('status', '==', 'available')
+        );
     }, [resolvedAgencyId, firestore]);
 
     const { data: rawVehicles, isLoading: isVehiclesLoading } = useCollection<VehicleAsset>(vehiclesQuery);
@@ -141,7 +145,7 @@ export default function ScheduleTripPage() {
 
     const onSubmit = async (data: TripFormValues) => {
         if (!resolvedAgencyId || !firestore || !selectedVehicleId) {
-            toast({ variant: 'destructive', title: 'Asset Required', description: 'Please select a vehicle to initialize the mission.' });
+            toast({ variant: 'destructive', title: 'Asset Required', description: 'Please select a verified available vehicle node.' });
             return;
         }
 
@@ -192,7 +196,7 @@ export default function ScheduleTripPage() {
     const operatingCities = agency?.operatingCities || [];
 
     return (
-        <div className="min-h-screen bg-background font-display text-foreground flex flex-col animate-in fade-in duration-700">
+        <div className="min-h-screen bg-background text-foreground font-display text-foreground flex flex-col animate-in fade-in duration-700">
             <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4">
                 <div className="max-w-4xl mx-auto flex items-center justify-between">
                     <div className="flex items-center gap-4">
@@ -312,7 +316,10 @@ export default function ScheduleTripPage() {
                             </section>
 
                             <section className="space-y-4">
-                                <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Fleet Asset Assignment</h2>
+                                <div className="flex items-center justify-between px-1">
+                                    <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Fleet Asset Assignment</h2>
+                                    <Badge variant="outline" className="text-[8px] font-black text-primary border-primary/20">VERIFIED NODES ONLY</Badge>
+                                </div>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     {vehicles.map((v: any) => (
                                         <div key={v.id} onClick={() => handleVehicleSelect(v)} className={cn("p-5 rounded-[2rem] border-2 transition-all cursor-pointer relative overflow-hidden group", selectedVehicleId === v.id ? "bg-primary/5 border-primary shadow-xl shadow-primary/10" : "bg-card border-border/50 hover:border-primary/30")}>
@@ -331,9 +338,13 @@ export default function ScheduleTripPage() {
                                             {selectedVehicleId === v.id && <div className="absolute top-4 right-4 text-primary animate-in zoom-in duration-300"><CheckCircle2 size={20} /></div>}
                                         </div>
                                     ))}
-                                    {vehicles.length === 0 && (
-                                        <div className="col-span-full py-10 text-center opacity-30 grayscale border-2 border-dashed border-border/50 rounded-2xl">
-                                            <p className="text-[10px] font-black uppercase tracking-widest">No assets in registry</p>
+                                    {vehicles.length === 0 && !isVehiclesLoading && (
+                                        <div className="col-span-full py-16 text-center opacity-40 grayscale border-2 border-dashed border-border/50 rounded-[2.5rem] bg-secondary/10 flex flex-col items-center gap-4">
+                                            <ShieldAlert size={32} className="text-primary" />
+                                            <div className="space-y-1">
+                                                <p className="text-[10px] font-black uppercase tracking-widest">No Verified Assets</p>
+                                                <p className="text-[8px] font-bold uppercase tracking-tighter px-10 leading-relaxed">Please ensure your fleet nodes are verified by administration in the Fleet Audit terminal.</p>
+                                            </div>
                                         </div>
                                     )}
                                 </div>
