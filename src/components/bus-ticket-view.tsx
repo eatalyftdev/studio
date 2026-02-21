@@ -2,11 +2,12 @@
 
 import React, { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Download, Share, Bus, QrCode, Info, CheckCircle2, Ticket, Clock, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Download, Share, Bus, QrCode, Info, CheckCircle2, Ticket, Clock, AlertTriangle, Building2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 interface BusTicketViewProps {
     data: {
@@ -20,6 +21,8 @@ interface BusTicketViewProps {
         busClass?: string;
         seatNumber?: string;
         price: number;
+        logoUrl?: string;
+        provider?: { name: string };
     };
     onBack: () => void;
 }
@@ -120,13 +123,21 @@ export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
                 <div className="bg-card rounded-[2.5rem] shadow-2xl overflow-hidden ticket-shape relative border border-border/50">
                     {/* QR Code Node - Structured for Agency Verification */}
                     <div className="p-10 flex flex-col items-center justify-center bg-white dark:bg-[#2d1b1b]">
-                        <div className="w-52 h-52 bg-white p-3 rounded-3xl shadow-inner border border-slate-100 mb-6 relative group">
+                        <div className="w-52 h-52 bg-white p-3 rounded-3xl shadow-inner border border-slate-100 mb-6 relative group flex items-center justify-center">
                             <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity rounded-3xl"></div>
                             <img 
                                 alt="Boarding Manifest QR" 
                                 className="w-full h-full object-contain mix-blend-multiply dark:mix-blend-normal" 
                                 src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(qrPayload)}&color=ec1313&bgcolor=ffffff`}
                             />
+                            {data.logoUrl && (
+                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                    <Avatar className="size-12 border-2 border-white bg-white shadow-lg">
+                                        <AvatarImage src={data.logoUrl} className="object-contain" />
+                                        <AvatarFallback className="bg-primary text-white font-black">E</AvatarFallback>
+                                    </Avatar>
+                                </div>
+                            )}
                         </div>
                         <div className="text-center space-y-1">
                             <p className="text-[10px] font-black text-primary uppercase tracking-[0.4em]">Eatalyft Verified</p>
@@ -141,6 +152,18 @@ export default function BusTicketView({ data, onBack }: BusTicketViewProps) {
 
                     {/* Mission Details Node */}
                     <div className="p-8 space-y-10">
+                        {/* Carrier Info */}
+                        <div className="flex items-center gap-4 bg-secondary/30 p-4 rounded-2xl border border-border/50">
+                            <Avatar className="size-10 rounded-xl bg-white border border-border/50 shadow-sm p-1">
+                                <AvatarImage src={data.logoUrl} className="object-contain" />
+                                <AvatarFallback className="bg-secondary text-primary font-black"><Building2 size={18} /></AvatarFallback>
+                            </Avatar>
+                            <div className="flex flex-col">
+                                <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Authorized Carrier</span>
+                                <span className="text-sm font-black uppercase tracking-tighter text-foreground leading-none mt-1">{data.provider?.name || 'Carrier Partner'}</span>
+                            </div>
+                        </div>
+
                         {/* Route Nodes */}
                         <div className="flex items-center justify-between px-2">
                             <div className="flex flex-col">

@@ -8,6 +8,7 @@ import { ShieldCheck, Building2, Globe, MapPin, ArrowRight } from "lucide-react"
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 type Agency = {
     id: string;
@@ -15,6 +16,7 @@ type Agency = {
     operatingCities: string[];
     isVerified: boolean;
     headOffice: string;
+    logoUrl?: string;
 };
 
 export default function AgenciesSection() {
@@ -55,9 +57,10 @@ export default function AgenciesSection() {
                 <Card key={agency.id} className="bg-card border-border/50 hover:border-primary/30 transition-all duration-700 group rounded-[2.5rem] shadow-sm overflow-hidden active:scale-[0.98]">
                     <CardContent className="p-8 flex flex-col gap-6">
                         <div className="flex justify-between items-start">
-                            <div className="size-14 rounded-2xl bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-border/50">
-                                <Building2 size={28} />
-                            </div>
+                            <Avatar className="size-14 rounded-2xl border-2 border-border/50 group-hover:border-primary/30 transition-all duration-500 shadow-sm p-1 bg-white">
+                                <AvatarImage src={agency.logoUrl} className="object-contain" />
+                                <AvatarFallback className="bg-secondary text-primary font-black"><Building2 size={24} /></AvatarFallback>
+                            </Avatar>
                             <div className="flex flex-col items-end gap-2">
                                 <Badge className="bg-blue-500 text-white border-none font-black text-[8px] uppercase tracking-widest px-2 py-0.5 shadow-lg shadow-blue-500/20">
                                     <ShieldCheck size={10} className="mr-1" /> Verified
@@ -78,7 +81,7 @@ export default function AgenciesSection() {
                         <div className="pt-6 border-t border-border/10 flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <div className="size-2 rounded-full bg-green-500"></div>
-                                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                                <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">
                                     {agency.operatingCities?.length || 0} HUB CITIES
                                 </span>
                             </div>

@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import Image from 'next/image';
-import { Bus, ArrowRight, ArrowRightLeft, Users, Clock, ShieldCheck, Sparkles } from 'lucide-react';
+import { Bus, ArrowRight, ArrowRightLeft, Users, Clock, ShieldCheck, Sparkles, Building2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   Carousel,
@@ -14,10 +14,11 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 type Trip = {
     id: string;
@@ -30,6 +31,33 @@ type Trip = {
     departureAt: any;
     busNumber?: string;
     busClass?: string;
+    agencyId: string;
+};
+
+const AgencyBadge = ({ agencyId }: { agencyId: string }) => {
+    const firestore = useFirestore();
+    const [agency, setAgency] = useState<any>(null);
+
+    useEffect(() => {
+        if (!firestore || !agencyId) return;
+        getDoc(doc(firestore, 'agencies', agencyId)).then(snap => {
+            if (snap.exists()) setAgency(snap.data());
+        }).catch(() => {});
+    }, [firestore, agencyId]);
+
+    if (!agency) return <div className="h-6 w-20 bg-secondary animate-pulse rounded-xl"></div>;
+
+    return (
+        <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-secondary/50 border border-border/50 group-hover:bg-primary/10 group-hover:border-primary/20 transition-all duration-500">
+            <Avatar className="size-4 rounded-lg bg-white border border-border/20 shadow-sm">
+                <AvatarImage src={agency.logoUrl} className="object-contain" />
+                <AvatarFallback className="bg-transparent"><Building2 size={8} /></AvatarFallback>
+            </Avatar>
+            <span className="text-[9px] font-black text-foreground uppercase tracking-widest truncate max-w-[80px]">
+                {agency.name}
+            </span>
+        </div>
+    );
 };
 
 export default function TripsSection() {
@@ -123,8 +151,8 @@ export default function TripsSection() {
                                                 <div className="pt-6 border-t border-border/10">
                                                     <div className="flex justify-between items-end mb-3 px-1">
                                                         <div className="flex items-center gap-2">
-                                                            <Users size={12} className="text-muted-foreground" />
-                                                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Load Factor ({percent.toFixed(0)}%)</span>
+                                                            <AgencyBadge agencyId={trip.agencyId} />
+                                                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">LF: {percent.toFixed(0)}%</span>
                                                         </div>
                                                         <span className="text-xl font-black tracking-tighter text-foreground">₣{trip.price.toLocaleString()}</span>
                                                     </div>

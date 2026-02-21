@@ -48,6 +48,7 @@ type AgencyProfile = {
     operatingCities: string[];
     fleet: { bus75: number; bus65: number; bus50: number; bus30: number; bus18: number; };
     isVerified: boolean;
+    logoUrl?: string;
 };
 
 type BusTrip = {
@@ -101,9 +102,9 @@ export default function AgencyDashboard() {
     useEffect(() => {
         if (!user || !firestore) return;
         const resolveId = async () => {
-            const userSnap = await getDoc(doc(firestore, 'users', user.uid));
-            if (userSnap.exists()) {
-                const userData = userSnap.data();
+            const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
+            if (userDocSnap.exists()) {
+                const userData = userDocSnap.data();
                 setResolvedAgencyId(userData.role === 'sub_agent' ? userData.managedAgencyId : user.uid);
             } else {
                 setResolvedAgencyId(user.uid);
@@ -250,11 +251,11 @@ export default function AgencyDashboard() {
             </aside>
 
             <main className="flex-1 flex flex-col relative overflow-x-hidden pb-32">
-                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between">
+                <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                     <div className="flex items-center gap-4">
                         <Link href="/agency/profile" className="size-12 rounded-2xl p-0.5 border-2 border-primary/20 relative group active:scale-95 transition-transform">
                             <Avatar className="size-full rounded-xl">
-                                <AvatarImage src={user?.photoURL || ''} />
+                                <AvatarImage src={agency.logoUrl || user?.photoURL || ''} className="object-cover" />
                                 <AvatarFallback className="font-black bg-secondary text-primary">{agency.name[0]}</AvatarFallback>
                             </Avatar>
                             {agency.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 size-4 border-2 border-background" />}
@@ -271,7 +272,7 @@ export default function AgencyDashboard() {
                         </Button>
                         <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary">
                             <Bell size={20} />
-                            <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-background"></span>
+                            {pendingOrdersCount > 0 && <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-background"></span>}
                         </Button>
                     </div>
                 </header>

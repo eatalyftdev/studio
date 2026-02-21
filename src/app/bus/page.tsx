@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import { collection, query, where, orderBy, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -39,6 +39,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 type Trip = {
     id: string;
@@ -70,21 +71,25 @@ const MAJOR_HUBS = [
 
 const AgencyBadge = ({ agencyId }: { agencyId: string }) => {
     const firestore = useFirestore();
-    const [name, setName] = useState('...');
+    const [agency, setAgency] = useState<any>(null);
 
     useEffect(() => {
         if (!firestore || !agencyId) return;
         getDoc(doc(firestore, 'agencies', agencyId)).then(snap => {
-            if (snap.exists()) setName(snap.data().name);
-            else setName('Carrier Partner');
-        }).catch(() => setName('Carrier Partner'));
+            if (snap.exists()) setAgency(snap.data());
+        }).catch(() => {});
     }, [firestore, agencyId]);
 
+    if (!agency) return <div className="h-6 w-20 bg-secondary animate-pulse rounded-xl"></div>;
+
     return (
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-secondary/50 border border-border/50 group-hover:bg-primary/10 group-hover:border-primary/20 transition-all duration-500">
-            <Building2 size={10} className="text-primary" />
-            <span className="text-[9px] font-black text-foreground uppercase tracking-widest truncate max-w-[100px]">
-                {name}
+        <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-secondary/50 border border-border/50 group-hover:bg-primary/10 group-hover:border-primary/20 transition-all duration-500">
+            <Avatar className="size-4 rounded-lg bg-white border border-border/20 shadow-sm">
+                <AvatarImage src={agency.logoUrl} className="object-contain" />
+                <AvatarFallback className="bg-transparent"><Building2 size={8} /></AvatarFallback>
+            </Avatar>
+            <span className="text-[9px] font-black text-foreground uppercase tracking-widest truncate max-w-[80px]">
+                {agency.name}
             </span>
         </div>
     );
@@ -279,7 +284,7 @@ function TripCard({ trip }: { trip: Trip }) {
     const isHigh = percent > 80;
 
     return (
-        <Link href={`/bus/${trip.id}/book`} className="group relative block bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] p-8 shadow-sm hover:shadow-2xl active:scale-[0.98] overflow-hidden">
+        <Link href={`/bus/${trip.id}/book`} className="group relative block bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] p-8 shadow-sm hover:shadow-xl active:scale-[0.98] overflow-hidden">
             <div className="flex flex-col justify-between h-full gap-8">
                 <div className="flex justify-between items-start">
                     <div className="size-16 rounded-[1.5rem] bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-border/50">

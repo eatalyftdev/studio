@@ -95,6 +95,21 @@ export default function MissionDetailPage() {
                     }
                 }
 
+                // --- ENHANCED BUS DATA SYNC (Fetch Agency Logo) ---
+                if (type === 'bus' && data.tripId) {
+                    const tripSnap = await getDoc(doc(firestore, 'trips', data.tripId));
+                    if (tripSnap.exists()) {
+                        const tripData = tripSnap.data();
+                        if (tripData.agencyId) {
+                            const agencySnap = await getDoc(doc(firestore, 'agencies', tripData.agencyId));
+                            if (agencySnap.exists()) {
+                                data.agencyLogo = agencySnap.data().logoUrl;
+                                data.agencyName = agencySnap.data().name;
+                            }
+                        }
+                    }
+                }
+
                 const items: InvoiceItem[] = [];
                 const total = data.totalAmount || data.fare || data.price || data.totalCost || data.estimatedCost || 0;
                 const tax = data.taxAmount || 0;
@@ -127,9 +142,10 @@ export default function MissionDetailPage() {
                         address: data.pickupLocation || data.pickupAddress || data.deliveryAddress || data.address || 'Verified Corridor'
                     },
                     provider: {
-                        name: data.vendorId ? 'Eatz Partner' : (data.driverId ? 'Mobility Pilot' : (data.nannyId ? 'LyftCare Pro' : 'Eatalyft Ecosystem')),
+                        name: data.agencyName || (data.vendorId ? 'Eatz Partner' : (data.driverId ? 'Mobility Pilot' : (data.nannyId ? 'LyftCare Pro' : 'Eatalyft Ecosystem'))),
                         details: data.trackingId ? `Tracking ID: ${data.trackingId}` : (data.rideClass || 'Standard Service Tier')
                     },
+                    logoUrl: data.agencyLogo || null,
                     items,
                     subtotal: netAmount,
                     tax: tax,
