@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth } from '@/ai/firebase';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
@@ -85,6 +86,9 @@ export async function POST(request: NextRequest) {
         }
 
         // 2. PARTNER YIELD CALCULATION (Dynamic Rate)
+        // User specifically wants "delivery fee" collected. 
+        // For Food: totalFare includes menu + delivery. Agent gets delivery portion.
+        // For Parcel: totalFare IS the delivery fee.
         let agentYield = 0;
         let vendorYield = 0;
 
@@ -93,6 +97,7 @@ export async function POST(request: NextRequest) {
             const deliveryPortion = totalFare - menuSubtotal;
             
             vendorYield = menuSubtotal;
+            // Agent gets designated yieldRate of the delivery portion
             agentYield = Math.floor(deliveryPortion * yieldRate);
 
             if (sData.vendorId) {
@@ -100,6 +105,7 @@ export async function POST(request: NextRequest) {
                 tx.set(vendorWalletRef, { balance: FieldValue.increment(vendorYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
             }
         } else {
+            // For Parcels, the entire fare is the logistics fee
             agentYield = Math.floor(totalFare * yieldRate);
         }
 
@@ -133,7 +139,6 @@ export async function POST(request: NextRequest) {
             status: 'delivered',
             completedAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
-            totalFare: totalFare,
             agentYield: agentYield,
             vendorYield: vendorYield,
             yieldRateApplied: yieldPercent
