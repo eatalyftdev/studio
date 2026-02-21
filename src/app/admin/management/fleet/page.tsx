@@ -1,9 +1,11 @@
+
 'use client';
 
 /**
  * @fileOverview High-Authority Fleet Audit Terminal.
  * Administrator-level oversight for all transport agency assets.
  * Synchronizes with the /fleet root collection via Admin SDK.
+ * Utilizes collectionGroup('assets') for global searching.
  */
 
 import React, { useState, useMemo } from 'react';
@@ -88,8 +90,9 @@ export default function AdminFleetAuditPage() {
     const handleAction = async (asset: FleetAsset, status: string) => {
         if (!firestore) return;
         try {
-            const assetRef = `fleet/${asset.agencyId}/assets/${asset.id}`;
-            await adminUpdateDocument(assetRef.split('/')[0], asset.id, { status, updatedAt: new Date() });
+            // Path structure: fleet/{agencyId}/assets/{assetId}
+            const assetRefPath = `fleet/${asset.agencyId}/assets/${asset.id}`;
+            await adminUpdateDocument(assetRefPath.split('/')[0], asset.id, { status, updatedAt: new Date() });
             toast({ title: "Node Protocol Updated", description: `Asset set to ${status.toUpperCase()}.` });
             setIsAuditOpen(false);
         } catch (error: any) {
@@ -112,19 +115,23 @@ export default function AdminFleetAuditPage() {
             )
         },
         {
-            accessorKey: 'vehicleDetails.model',
-            header: 'Fleet Asset',
+            accessorKey: 'vehicleDetails.licensePlate',
+            header: 'Plate ID',
             cell: ({ row }) => (
-                <div className="flex flex-col">
-                    <span className="font-black text-sm uppercase tracking-tighter text-foreground">{row.original.vehicleDetails.model}</span>
-                    <span className="text-[10px] font-mono font-bold text-primary tracking-widest">{row.original.vehicleDetails.licensePlate}</span>
-                </div>
+                <span className="font-mono text-[10px] font-black uppercase text-primary tracking-widest">
+                    {row.original.vehicleDetails.licensePlate}
+                </span>
             )
         },
         {
-            accessorKey: 'agencyId',
-            header: 'Parent Carrier',
-            cell: ({ row }) => <AgencyDisplay agencyId={row.original.agencyId} />
+            accessorKey: 'vehicleDetails.model',
+            header: 'Model manifest',
+            cell: ({ row }) => (
+                <div className="flex flex-col">
+                    <span className="font-black text-sm uppercase tracking-tighter text-foreground">{row.original.vehicleDetails.model}</span>
+                    <AgencyDisplay agencyId={row.original.agencyId} />
+                </div>
+            )
         },
         {
             accessorKey: 'status',
@@ -188,7 +195,7 @@ export default function AdminFleetAuditPage() {
                 <CardContent className="p-0">
                     {isLoading ? <div className="p-20 flex justify-center"><LoadingSpinner /></div> : (
                         <div className="overflow-x-auto no-scrollbar">
-                            <DataTable columns={columns} data={filteredAssets} filterColumn="vehicleDetails_model" />
+                            <DataTable columns={columns} data={filteredAssets} filterColumn="vehicleDetails_licensePlate" />
                         </div>
                     )}
                 </CardContent>
