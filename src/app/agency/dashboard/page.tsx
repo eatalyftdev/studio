@@ -217,6 +217,7 @@ export default function AgencyDashboard() {
     if (!agency) return null;
 
     const trips = liveTrips?.filter(t => t.id !== '_init') || [];
+    const pendingOrdersCount = trips.filter(t => t.status === 'boarding').length;
 
     return (
         <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
