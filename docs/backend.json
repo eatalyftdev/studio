@@ -123,6 +123,27 @@
       },
       "required": ["id", "name", "email", "phoneNumber"]
     },
+    "FleetAsset": {
+      "title": "FleetAsset",
+      "description": "A vehicle node owned by a transport agency.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "firstName": { "type": "string", "description": "Model identifier." },
+        "photoUrl": { "type": "string" },
+        "vehicleDetails": {
+          "type": "object",
+          "properties": {
+            "model": { "type": "string" },
+            "licensePlate": { "type": "string" },
+            "type": { "type": "string" },
+            "seater": { "type": "number" }
+          }
+        },
+        "status": { "type": "string" },
+        "isOnline": { "type": "boolean" }
+      }
+    },
     "Vendor": {
       "title": "Vendor",
       "description": "Represents a culinary or business partner.",
@@ -174,13 +195,13 @@
       "schema": { "$ref": "#/entities/Agency" },
       "description": "Stores transport agency profiles."
     },
+    "/fleet/{agencyId}/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/FleetAsset" },
+      "description": "Stores agency-specific vehicle nodes."
+    },
     "/vendors/{vendorId}": {
       "schema": { "$ref": "#/entities/Vendor" },
       "description": "Stores culinary business partner profiles."
-    },
-    "/chats/{chatId}": {
-      "schema": { "$ref": "#/entities/Chat" },
-      "description": "Stores secure communication manifests."
     }
   }
 }

@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -74,13 +75,12 @@ export default function ScheduleTripPage() {
     const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
     const [resolvedAgencyId, setResolvedAgencyId] = useState<string | null>(null);
 
-    // Resolve the Agency ID (Owner UID) even if the user is a sub-agent
     useEffect(() => {
         if (!user || !firestore) return;
         const resolveId = async () => {
-            const userSnap = await getDoc(doc(firestore, 'users', user.uid));
-            if (userSnap.exists()) {
-                const userData = userSnap.data();
+            const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
+            if (userDocSnap.exists()) {
+                const userData = userDocSnap.data();
                 setResolvedAgencyId(userData.role === 'sub_agent' ? userData.managedAgencyId : user.uid);
             } else {
                 setResolvedAgencyId(user.uid);
@@ -98,23 +98,14 @@ export default function ScheduleTripPage() {
 
     const vehiclesQuery = useMemoFirebase(() => {
         if (!resolvedAgencyId || !firestore) return null;
-        return query(collection(firestore, 'drivers'), where('managedAgencyId', '==', resolvedAgencyId));
+        // Fetch from new path: /fleet/{agencyId}/assets/
+        return query(collection(firestore, 'fleet', resolvedAgencyId, 'assets'));
     }, [resolvedAgencyId, firestore]);
 
     const { data: rawVehicles, isLoading: isVehiclesLoading } = useCollection<VehicleAsset>(vehiclesQuery);
     
     const vehicles = useMemo(() => {
-        const filtered = rawVehicles?.filter(v => v.id !== '_init') || [];
-        
-        const placeholders = [
-            { id: 'p75', firstName: 'Classic Hub 01', vehicleDetails: { model: '75-Seater High Deck', licensePlate: 'TBD', type: 'classic', seater: 75 } },
-            { id: 'p65', firstName: 'VIP Hub 01', vehicleDetails: { model: '65-Seater VIP Luxury', licensePlate: 'TBD', type: 'vip', seater: 65 } },
-            { id: 'p50', firstName: 'Liner Hub 01', vehicleDetails: { model: '50-Seater Business', licensePlate: 'TBD', type: '50', seater: 50 } },
-            { id: 'p30', firstName: 'Shuttle Node 01', vehicleDetails: { model: '30-Seater Coaster', licensePlate: 'TBD', type: '30', seater: 30 } },
-            { id: 'p18', firstName: 'Express Van 01', vehicleDetails: { model: '18-Seater Executive', licensePlate: 'TBD', type: '18', seater: 18 } }
-        ];
-
-        return [...filtered, ...placeholders];
+        return rawVehicles?.filter(v => v.id !== '_init') || [];
     }, [rawVehicles]);
 
     const form = useForm<TripFormValues>({
@@ -131,7 +122,6 @@ export default function ScheduleTripPage() {
         }
     });
 
-    // Dynamically set defaults once agency jurisdictions are loaded
     useEffect(() => {
         if (agency?.operatingCities?.length > 0) {
             const cities = agency.operatingCities;
@@ -341,6 +331,11 @@ export default function ScheduleTripPage() {
                                             {selectedVehicleId === v.id && <div className="absolute top-4 right-4 text-primary animate-in zoom-in duration-300"><CheckCircle2 size={20} /></div>}
                                         </div>
                                     ))}
+                                    {vehicles.length === 0 && (
+                                        <div className="col-span-full py-10 text-center opacity-30 grayscale border-2 border-dashed border-border/50 rounded-2xl">
+                                            <p className="text-[10px] font-black uppercase tracking-widest">No assets in registry</p>
+                                        </div>
+                                    )}
                                 </div>
                             </section>
 
@@ -446,7 +441,7 @@ export default function ScheduleTripPage() {
                         className="w-full sm:w-auto h-16 px-12 bg-primary hover:bg-red-600 text-white font-black rounded-2xl shadow-2xl shadow-primary/40 flex items-center justify-center gap-4 transition-all active:scale-[0.98] group relative overflow-hidden"
                     >
                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-                        <Zap size={20} className="relative z-10 group-hover:scale-110 transition-transform" />
+                        <Zap size={20} className="relative z-10 group-hover:scale-110 group-hover:rotate-12 transition-transform" />
                         <span className="text-sm uppercase tracking-[0.2em] relative z-10">{isSaving ? 'SYNCHRONIZING...' : 'INITIALIZE MISSION'}</span>
                         <ArrowRight size={20} className="relative z-10 group-hover:translate-x-1 transition-transform" />
                     </Button>

@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState } from 'react';
@@ -43,7 +44,7 @@ export default function DeployAssetPage() {
         const file = e.target.files?.[0];
         if (!file) return;
 
-        const result = await uploadFile(file, 'system'); 
+        const result = await uploadFile(file, 'agencies'); 
         if (result) {
             setAssetImageUrl(result.publicUrl);
             toast({ title: "Asset Node Synchronized", description: "Vehicle media successfully deployed to the hub." });
@@ -62,14 +63,10 @@ export default function DeployAssetPage() {
         const formData = new FormData(e.currentTarget);
         
         try {
-            const fleetCol = collection(firestore, 'drivers'); // Fleet assets share driver collection structure
+            // New path: /fleet/{agencyId}/assets/
+            const fleetCol = collection(firestore, 'fleet', user.uid, 'assets');
             const data = {
-                managedAgencyId: user.uid,
                 firstName: formData.get('model') as string,
-                lastName: 'Asset',
-                role: 'fleet_asset',
-                isOnline: false,
-                availability: 'offline',
                 photoUrl: assetImageUrl,
                 vehicleDetails: {
                     model: formData.get('model') as string,
@@ -78,7 +75,10 @@ export default function DeployAssetPage() {
                     seater: Number(formData.get('type')),
                     year: formData.get('year') as string,
                 },
+                status: 'available',
+                isOnline: false,
                 createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp()
             };
 
             const docRef = await addDoc(fleetCol, data);

@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -255,6 +256,11 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isOwner(agencyId) || isAdmin();
       allow update: if isAgencyStaff(agencyId) || isAdmin();
+    }
+
+    match /fleet/{agencyId}/assets/{assetId} {
+      allow read: if true;
+      allow write: if isAgencyStaff(agencyId) || isAdmin();
     }
 
     match /trips/{tripId} {

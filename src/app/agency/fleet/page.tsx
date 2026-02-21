@@ -1,9 +1,10 @@
+
 'use client';
 
 /**
  * @fileOverview Redefined Agency Fleet Registry.
  * High-fidelity terminal for individual asset management and visual manifest synchronization.
- * Integrates with EataSync S3 for vehicle media management.
+ * Synchronized with the EataSync S3 media protocol and the new /fleet root path.
  */
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -55,9 +56,6 @@ type FleetAsset = {
     id: string;
     firstName: string; // Model name
     lastName: string;
-    role: string;
-    isOnline: boolean;
-    availability: string;
     photoUrl?: string;
     vehicleDetails: {
         model: string;
@@ -66,9 +64,11 @@ type FleetAsset = {
         seater: number;
         year?: string;
     };
+    status: string;
+    isOnline: boolean;
 };
 
-const EditAssetForm = ({ asset, onComplete }: { asset: FleetAsset, onComplete: () => void }) => {
+const EditAssetForm = ({ asset, onComplete, agencyId }: { asset: FleetAsset, onComplete: () => void, agencyId: string }) => {
     const { firestore } = useFirebase();
     const { toast } = useToast();
     const { uploadFile, isUploading } = useS3Upload();
@@ -104,7 +104,7 @@ const EditAssetForm = ({ asset, onComplete }: { asset: FleetAsset, onComplete: (
         };
 
         try {
-            await updateDoc(doc(firestore, 'drivers', asset.id), updates);
+            await updateDoc(doc(firestore, 'fleet', agencyId, 'assets', asset.id), updates);
             toast({ title: "Asset Synchronized", description: "Vehicle manifest has been updated in the cloud registry." });
             onComplete();
         } catch (error: any) {
@@ -176,11 +176,7 @@ export default function AgencyFleetPage() {
 
     const fleetQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(
-            collection(firestore, 'drivers'),
-            where('managedAgencyId', '==', user.uid),
-            where('role', '==', 'fleet_asset')
-        );
+        return query(collection(firestore, 'fleet', user.uid, 'assets'));
     }, [user, firestore]);
 
     const { data: assets, isLoading: areAssetsLoading } = useCollection<FleetAsset>(fleetQuery);
@@ -197,9 +193,9 @@ export default function AgencyFleetPage() {
     }, [assets, searchQuery]);
 
     const handleDelete = async (assetId: string) => {
-        if (!firestore || !confirm('Execute nuclear wipe for this asset? This action is terminal.')) return;
+        if (!user || !firestore || !confirm('Execute nuclear wipe for this asset? This action is terminal.')) return;
         try {
-            await deleteDoc(doc(firestore, 'drivers', assetId));
+            await deleteDoc(doc(firestore, 'fleet', user.uid, 'assets', assetId));
             toast({ title: "Node Erased", description: "Vehicle has been purged from the fleet registry." });
         } catch (error: any) {
             toast({ variant: 'destructive', title: "Wipe Failed", description: error.message });
@@ -207,6 +203,7 @@ export default function AgencyFleetPage() {
     };
 
     if (isUserLoading || areAssetsLoading) return <LoadingSpinner />;
+    if (!user) return null;
 
     return (
         <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
@@ -344,7 +341,7 @@ export default function AgencyFleetPage() {
                     </DialogHeader>
                     <div className="p-8">
                         {editingAsset && (
-                            <EditAssetForm asset={editingAsset} onComplete={() => setEditingAsset(null)} />
+                            <EditAssetForm asset={editingAsset} agencyId={user.uid} onComplete={() => setEditingAsset(null)} />
                         )}
                     </div>
                 </DialogContent>
