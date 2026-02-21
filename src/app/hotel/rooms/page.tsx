@@ -30,7 +30,8 @@ import {
     ShieldCheck,
     X,
     ChevronRight,
-    Smartphone
+    Smartphone,
+    UploadCloud
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -45,7 +46,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { setDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, serverTimestamp, arrayUnion, arrayRemove, orderBy } from 'firebase/firestore';
+import { collection, query, where, doc, serverTimestamp, arrayUnion, arrayRemove, orderBy, updateDoc, addDoc } from 'firebase/firestore';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import Image from 'next/image';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -113,14 +114,16 @@ function RoomManifestForm({ onFormSubmit, editingItem = null }: { onFormSubmit: 
     });
 
     const handleImageSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
+        const files = e.target.files;
+        if (!files || files.length === 0) return;
 
-        const result = await uploadFile(file, 'hotels');
-        if (result) {
-            setSyncedImages(prev => [...prev, result.publicUrl]);
-            toast({ title: "Asset Node Synchronized" });
+        for (let i = 0; i < files.length; i++) {
+            const result = await uploadFile(files[i], 'hotels');
+            if (result) {
+                setSyncedImages(prev => [...prev, result.publicUrl]);
+            }
         }
+        toast({ title: "Asset Nodes Synchronized", description: `${files.length} visual(s) logged.` });
     };
 
     const handleRemoveImage = (url: string) => {
@@ -145,8 +148,10 @@ function RoomManifestForm({ onFormSubmit, editingItem = null }: { onFormSubmit: 
                 toast({ title: "Manifest Updated" });
             } else {
                 const roomsCol = collection(firestore, 'rooms');
-                const docRef = await addDocumentNonBlocking(roomsCol, { ...roomData, createdAt: serverTimestamp() });
-                if (docRef) setDocumentNonBlocking(docRef, { id: docRef.id }, { merge: true });
+                const docRef = await addDoc(roomsCol, { ...roomData, createdAt: serverTimestamp() });
+                if (docRef) {
+                    await updateDoc(docRef, { id: docRef.id });
+                }
                 toast({ title: "Asset Node Deployed" });
             }
             onFormSubmit();
@@ -165,14 +170,14 @@ function RoomManifestForm({ onFormSubmit, editingItem = null }: { onFormSubmit: 
                     <div className="grid grid-cols-3 gap-4">
                         {syncedImages.map((url, i) => (
                             <div key={i} className="aspect-square rounded-2xl relative overflow-hidden border border-border group">
-                                <Image src={url} alt="" fill className="object-cover" />
+                                <Image src={url} alt="" fill className="object-cover" unoptimized={url.startsWith('blob:')} />
                                 <button type="button" onClick={() => handleRemoveImage(url)} className="absolute top-1 right-1 size-6 rounded-lg bg-destructive text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                                     <X size={14} />
                                 </button>
                             </div>
                         ))}
                         <Label className="aspect-square rounded-2xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-secondary/50 transition-all">
-                            <input type="file" className="sr-only" onChange={handleImageSync} accept="image/*" disabled={isUploading} />
+                            <input type="file" className="sr-only" onChange={handleImageSync} accept="image/*" disabled={isUploading} multiple />
                             {isUploading ? <Loader2 className="animate-spin size-5 text-primary" /> : <Camera size={24} className="text-muted-foreground" />}
                             <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground">Add Media</span>
                         </Label>
@@ -271,7 +276,7 @@ function RoomManifestForm({ onFormSubmit, editingItem = null }: { onFormSubmit: 
                                     onCheckedChange={(checked) => {
                                         const curr = form.getValues('amenities');
                                         if (checked) form.setValue('amenities', [...curr, opt.id], { shouldValidate: true });
-                                        else form.setValue('amenities', curr.filter(a => a !== opt.id), { shouldValidate: true });
+                                        else form.setValue('amenities', curr.filter((a: string) => a !== opt.id), { shouldValidate: true });
                                     }}
                                 />
                                 <opt.icon size={14} className="text-primary opacity-40 group-hover:opacity-100" />
@@ -408,7 +413,7 @@ export default function HotelRoomsPage() {
                 </div>
             ) : (
                 <div className="py-40 text-center opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[3rem] bg-secondary/10 flex flex-col items-center justify-center gap-6">
-                    <LayoutGridIcon size={64} className="text-muted-foreground" />
+                    <Activity size={64} className="text-muted-foreground" />
                     <div className="space-y-2">
                         <h3 className="text-2xl font-black uppercase tracking-tighter">Inventory Quiescent</h3>
                         <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest max-w-[250px] mx-auto leading-relaxed">
@@ -441,8 +446,4 @@ export default function HotelRoomsPage() {
             </Dialog>
         </div>
     );
-}
-
-function LayoutGridIcon(props: any) {
-    return <Activity {...props} />;
 }

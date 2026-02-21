@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -9,7 +8,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useUser, useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, query, where, orderBy, doc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, orderBy, doc, getDoc, serverTimestamp, updateDoc, addDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
     Calendar, 
@@ -41,7 +40,8 @@ import {
     Loader2,
     Key,
     Smartphone,
-    Lock
+    Lock,
+    X
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -51,7 +51,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
-import { adminUpdateDocument, adminDeleteDocument, adminUpdateUserAuth } from '@/app/admin/admin-actions';
+import { adminUpdateDocument, adminDeleteDocument } from '@/app/admin/admin-actions';
 import { setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -139,7 +139,7 @@ const IdentityNode = ({ userId }: { userId: string }) => {
                 <span className="text-sm font-black uppercase tracking-tighter truncate text-foreground leading-none">
                     {profile.firstName} {profile.lastName}
                 </span>
-                <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
+                <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
                     Verified Guest node
                 </span>
             </div>
@@ -208,10 +208,16 @@ export default function HotelBookingsPage() {
     };
 
     const handleImageSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const result = await uploadFile(file, 'hotels');
-        if (result) setSyncedImages(prev => [...prev, result.publicUrl]);
+        const files = e.target.files;
+        if (!files || files.length === 0) return;
+
+        for (let i = 0; i < files.length; i++) {
+            const result = await uploadFile(files[i], 'hotels');
+            if (result) {
+                setSyncedImages(prev => [...prev, result.publicUrl]);
+            }
+        }
+        toast({ title: "Visual Nodes Synchronized" });
     };
 
     const onSubmitRoom = async (data: RoomFormValue) => {
@@ -461,14 +467,14 @@ function RoomManifestForm({ editingItem, syncedImages, setSyncedImages, handleIm
                     <div className="grid grid-cols-3 gap-4">
                         {syncedImages.map((url: string, i: number) => (
                             <div key={i} className="aspect-square rounded-2xl relative overflow-hidden border border-border group shadow-sm">
-                                <Image src={url} alt="" fill className="object-cover" />
-                                <button type="button" onClick={() => setSyncedImages(prev => prev.filter(img => img !== url))} className="absolute top-1 right-1 size-6 rounded-lg bg-destructive text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Image src={url} alt="" fill className="object-cover" unoptimized={url.startsWith('blob:')} />
+                                <button type="button" onClick={() => setSyncedImages((prev: string[]) => prev.filter(img => img !== url))} className="absolute top-1 right-1 size-6 rounded-lg bg-destructive text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                                     <X size={14} />
                                 </button>
                             </div>
                         ))}
                         <Label className="aspect-square rounded-2xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-secondary/50 transition-all">
-                            <input type="file" className="sr-only" onChange={handleImageSync} accept="image/*" disabled={isUploading} />
+                            <input type="file" className="sr-only" onChange={handleImageSync} accept="image/*" disabled={isUploading} multiple />
                             {isUploading ? <Loader2 className="animate-spin size-5 text-primary" /> : <Camera size={24} className="text-muted-foreground opacity-40" />}
                             <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground">Add Media</span>
                         </Label>
@@ -519,17 +525,17 @@ function RoomManifestForm({ editingItem, syncedImages, setSyncedImages, handleIm
                 <div className="space-y-4">
                     <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1">Amenity Nodes</Label>
                     <div className="grid grid-cols-2 gap-3">
-                        {AMENITY_OPTIONS.map(opt => (
+                        {AMENITIES.map(opt => (
                             <label key={opt.id} className="flex items-center gap-3 p-4 rounded-2xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all group shadow-sm">
                                 <Checkbox 
                                     checked={form.watch('amenities').includes(opt.id)}
                                     onCheckedChange={(checked) => {
                                         const curr = form.getValues('amenities');
                                         if (checked) form.setValue('amenities', [...curr, opt.id]);
-                                        else form.setValue('amenities', curr.filter(a => a !== opt.id));
+                                        else form.setValue('amenities', curr.filter((id: string) => id !== opt.id));
                                     }}
                                 />
-                                <opt.icon size={14} className="text-primary opacity-40 group-hover:opacity-100" />
+                                <opt.icon size={14} className="text-primary opacity-40 group-hover:opacity-100 transition-opacity" />
                                 <span className="text-[9px] font-black uppercase tracking-widest truncate">{opt.label}</span>
                             </label>
                         ))}
