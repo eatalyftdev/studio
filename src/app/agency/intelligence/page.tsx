@@ -33,6 +33,7 @@ import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Label } from '@/components/ui/label';
 import Image from 'next/image';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 type AgencyProfile = {
     id: string;
@@ -150,7 +151,7 @@ export default function AgencyIntelligencePage() {
                             isUploading && "opacity-60 cursor-not-allowed"
                         )}>
                             <input type="file" className="sr-only" onChange={handleFileUpload} accept="image/*,application/pdf" disabled={isUploading} />
-                            {isUploading ? <Loader2 className="animate-spin size-4" /> : <UploadCloud className="size-4 group-hover:scale-110 transition-transform" />}
+                            {isUploading ? <Loader2 className="animate-spin size-4" /> : <UploadCloud size={40} className="size-4 group-hover:scale-110 transition-transform" />}
                             <span>{isUploading ? 'SYNCHRONIZING...' : 'UPLOAD PROOF'}</span>
                         </Label>
                     </div>
