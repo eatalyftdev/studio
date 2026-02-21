@@ -20,6 +20,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { createNannyAction } from '@/app/admin/admin-actions';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Badge } from '@/components/ui/badge';
+import { Label } from '@/components/ui/label';
 import Image from 'next/image';
 
 const libraries: ("places")[] = ["places"];
@@ -297,7 +298,7 @@ export default function NannySignupPage() {
         )} />
 
         <div className="p-6 rounded-[2rem] bg-primary/5 border border-primary/10 flex items-start gap-4 mt-2">
-            <ShieldCheck className="size-5 text-primary shrink-0 mt-0.5" />
+            <ShieldCheck size={5} text-primary shrink-0 mt-0.5" />
             <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
                 End-to-end mission encryption active. Every care shift is recorded in the platform ledger. Node AM-04 active.
             </p>
