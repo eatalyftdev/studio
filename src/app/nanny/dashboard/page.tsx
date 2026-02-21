@@ -182,6 +182,11 @@ export default function NannyDashboard() {
 
     const proRef = useMemoFirebase(() => {
         if (!user || !firestore) return null;
+        return doc(firestore, 'handymen', user.uid); // Keep using unified collection name if preferred or standard nannies
+    }, [user, firestore]);
+
+    const careRef = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
         return doc(firestore, 'nannies', user.uid);
     }, [user, firestore]);
 
@@ -201,7 +206,7 @@ export default function NannyDashboard() {
         );
     }, [user, firestore]);
 
-    const { data: pro, isLoading: isProLoading } = useDoc<NannyProfile>(proRef);
+    const { data: pro, isLoading: isProLoading } = useDoc<NannyProfile>(careRef);
     const { data: wallet, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
     const { data: jobs, isLoading: isJobsLoading } = useCollection<Job>(jobsQuery);
 
@@ -215,11 +220,11 @@ export default function NannyDashboard() {
             setPresenceStopper(null);
         }
         return () => { if (presenceStopper) presenceStopper(); };
-    }, [pro?.isOnline, rtdb, firestore, user]);
+    }, [pro?.isOnline, rtdb, firestore, user, pro]);
 
     const handleStatusChange = (checked: boolean) => {
-        if (!proRef) return;
-        updateDoc(proRef, { isOnline: checked, availability: checked ? 'available' : 'offline', updatedAt: serverTimestamp() })
+        if (!careRef) return;
+        updateDoc(careRef, { isOnline: checked, availability: checked ? 'available' : 'offline', updatedAt: serverTimestamp() })
             .then(() => toast({ title: `Care Node: ${checked ? 'ACTIVE' : 'OFFLINE'}` }))
             .catch(e => toast({ variant: 'destructive', title: 'Sync Error', description: e.message }));
     };
@@ -231,8 +236,7 @@ export default function NannyDashboard() {
             .then(() => {
                 toast({ title: "Mission Synchronized", description: `Manifest updated to ${status.toUpperCase()}.` });
                 if (status === 'completed') {
-                    // Logic to reset availability
-                    if (proRef) updateDoc(proRef, { availability: 'available', currentJobId: null });
+                    if (careRef) updateDoc(careRef, { availability: 'available', currentJobId: null });
                 }
             });
     };
@@ -252,7 +256,7 @@ export default function NannyDashboard() {
                     <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20 cursor-pointer">
                         <span className="text-white font-black italic text-2xl">E</span>
                     </div>
-                    <span className="text-xl font-black tracking-tighter uppercase cursor-pointer">CareHub Pro</span>
+                    <span className="text-xl font-black tracking-tighter uppercase cursor-pointer">LyftCare Pro</span>
                 </div>
 
                 <nav className="flex-1 space-y-2">
@@ -264,7 +268,7 @@ export default function NannyDashboard() {
                         { icon: Settings, label: 'Identity', active: pathname === '/nanny/profile', href: '/nanny/profile' },
                     ].map(item => (
                         <Link key={item.label} href={item.href} className={cn(
-                            "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-bold uppercase tracking-widest text-[10px] transition-all",
+                            "w-full flex items-center gap-4 px-4 h-12 rounded-xl font-bold uppercase tracking-[0.2em] text-[10px] transition-all",
                             item.active ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                         )}>
                             <item.icon size={16} />
@@ -288,7 +292,7 @@ export default function NannyDashboard() {
                             <div className={cn("absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background", pro.isOnline ? "bg-green-500" : "bg-slate-500")}></div>
                         </Link>
                         <div className="flex flex-col">
-                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.3em] opacity-60">Verified Partner</span>
+                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.3em] opacity-60">Verified {pro.serviceType || 'Care'} Partner</span>
                             <h1 className="text-lg font-black uppercase tracking-tighter leading-none">Hello, {pro.firstName}</h1>
                         </div>
                     </div>

@@ -20,30 +20,27 @@ import {
     ShieldCheck, 
     Award, 
     CheckCircle2, 
-    ChevronRight,
-    MapPin,
+    ChevronRight, 
     Activity as ActivityIcon,
-    Save,
-    X,
-    Moon,
-    Sun,
-    Sparkles,
-    UploadCloud,
-    Quote,
-    Wrench,
-    Bolt,
-    MessageSquare,
-    Settings,
     LogOut,
     Briefcase,
-    Hammer,
-    Paintbrush,
-    Scissors,
-    User,
     Shield,
     Loader2,
     Camera,
+    UploadCloud,
+    FileText,
+    Key,
+    Phone,
+    Mail,
+    Wrench,
+    X,
+    Settings,
+    Quote,
     Trash2,
+    Sun,
+    Moon,
+    MapPin,
+    MessageSquare,
     Baby,
     Wallet,
     TrendingUp
@@ -51,7 +48,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { formatDistanceToNow } from 'date-fns';
+import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -60,6 +57,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import NannyNav from '@/components/nanny/nanny-nav';
 import Image from 'next/image';
 import { useS3Upload } from '@/hooks/use-s3-upload';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type NannyProfile = {
     id: string;
@@ -151,7 +149,7 @@ export default function NannyProfilePage() {
     }, [pro]);
 
     const toggleTheme = () => {
-        const newTheme = !isDark;
+        const newTheme = !isDark ? 'light' : 'dark';
         setIsDark(newTheme);
         localStorage.setItem('theme', newTheme ? 'dark' : 'light');
         if (newTheme) document.documentElement.classList.add('dark');
@@ -178,7 +176,7 @@ export default function NannyProfilePage() {
 
     const handleAvatarSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (!file || !proRef) return;
+        if (!file || !proRef || !user) return;
 
         const result = await uploadFile(file, 'nannies');
         if (result) {
@@ -186,7 +184,7 @@ export default function NannyProfilePage() {
                 profileImageUrl: result.publicUrl,
                 updatedAt: serverTimestamp()
             });
-            const userRef = doc(firestore!, 'users', user!.uid);
+            const userRef = doc(firestore!, 'users', user.uid);
             await updateDoc(userRef, { photoURL: result.publicUrl });
             
             toast({ title: "Care Identity Synced", description: "Your professional visual node has been updated." });
@@ -305,7 +303,7 @@ export default function NannyProfilePage() {
                                             <Wallet size={18} /> EataPay Ledger
                                         </Link>
                                     </Button>
-                                    <Button onClick={handleLogout} variant="ghost" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white" onClick={handleLogout}>
+                                    <Button onClick={handleLogout} variant="outline" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white" onClick={handleLogout}>
                                         <LogOut size={18} className="mr-2" /> Disconnect Session
                                     </Button>
                                 </div>
@@ -409,6 +407,19 @@ export default function NannyProfilePage() {
                                     <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Legal Last Name</Label>
                                     <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold px-6 shadow-inner" value={formData.lastName} onChange={e => setFormData({...formData, lastName: e.target.value})} />
                                 </div>
+                            </div>
+                            <div className="space-y-3">
+                                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Care Category</Label>
+                                <Select onValueChange={(v) => setFormData({...formData, serviceType: v})} defaultValue={formData.serviceType} value={formData.serviceType}>
+                                    <SelectTrigger className="h-14 rounded-xl bg-secondary/50 border-none font-bold px-6 shadow-inner uppercase text-[10px] tracking-widest">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="nanny">Nanny Services</SelectItem>
+                                        <SelectItem value="cleaning">Professional Cleaning</SelectItem>
+                                        <SelectItem value="both">Hybrid Care</SelectItem>
+                                    </SelectContent>
+                                </Select>
                             </div>
                             <div className="space-y-3">
                                 <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Professional Narrative</Label>

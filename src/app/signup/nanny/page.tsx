@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { AuthForm } from '@/components/auth-form';
-import { User, Baby, Phone, Mail, Lock, ArrowRight, Sparkles, LocateFixed, MapPin, ShieldCheck, Camera, Loader2, UploadCloud, FileText } from 'lucide-react';
+import { User, Baby, Phone, Mail, Lock, ArrowRight, Sparkles, LocateFixed, MapPin, ShieldCheck, Camera, Loader2, UploadCloud, FileText, Activity, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { GoogleMap, useLoadScript, Autocomplete, MarkerF } from '@react-google-maps/api';
@@ -49,7 +49,7 @@ const formSchema = z.object({
   lastName: z.string().min(1, 'Last name required'),
   email: z.string().email('Invalid email'),
   phoneNumber: z.string().min(9, 'Valid phone required'),
-  serviceType: z.string().min(1, 'Service required'),
+  serviceType: z.string().min(1, 'Please select your professional category'),
   ratePerHour: z.coerce.number().min(500, 'Min ₣500/hr'),
   password: z.string().min(8, 'Password must be at least 8 characters.'),
   address: z.string().min(5, 'Operational address required'),
@@ -173,10 +173,22 @@ export default function NannySignupPage() {
 
         <div className="grid grid-cols-2 gap-4">
             <FormField control={form.control} name="firstName" render={({ field }) => (
-                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">First Name</FormLabel><FormControl><Input className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">First Name</FormLabel>
+                    <FormControl>
+                        <Input className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
             )} />
             <FormField control={form.control} name="lastName" render={({ field }) => (
-                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Last Name</FormLabel><FormControl><Input className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Last Name</FormLabel>
+                    <FormControl>
+                        <Input className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
             )} />
         </div>
 
@@ -205,7 +217,7 @@ export default function NannySignupPage() {
         <section className="space-y-4 p-5 rounded-[2rem] bg-secondary/30 border border-border/50 shadow-inner">
             <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1 flex items-center gap-2">Care Hub Location</h3>
             <div className="relative mb-4 group">
-                <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary" />
+                <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                 <Autocomplete onLoad={setAutocomplete} onPlaceChanged={onPlaceChanged} fields={['formatted_address', 'geometry']}>
                     <Input className="h-12 pl-10 rounded-xl bg-background border-border/50 font-bold text-sm shadow-inner" placeholder="Search care address..." {...form.register('address')} />
                 </Autocomplete>
@@ -222,31 +234,66 @@ export default function NannySignupPage() {
                 <FormItem>
                     <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Care Segment</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl><SelectTrigger className="h-14 rounded-xl bg-card border-border font-bold shadow-inner"><SelectValue /></SelectTrigger></FormControl>
+                        <FormControl>
+                            <SelectTrigger className="h-14 rounded-xl bg-card border-border font-bold shadow-inner">
+                                <SelectValue placeholder="Select Role" />
+                            </SelectTrigger>
+                        </FormControl>
                         <SelectContent className="rounded-2xl shadow-2xl">
                             <SelectItem value="nanny">Nanny Services</SelectItem>
                             <SelectItem value="cleaning">Professional Cleaning</SelectItem>
                             <SelectItem value="both">Hybrid Care</SelectItem>
                         </SelectContent>
                     </Select>
+                    <FormMessage />
                 </FormItem>
             )} />
             <FormField control={form.control} name="ratePerHour" render={({ field }) => (
-                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Rate (₣/hr)</FormLabel><FormControl><Input type="number" className="h-14 pl-6 rounded-xl border-border bg-card font-black shadow-inner" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Rate (₣/hr)</FormLabel>
+                    <FormControl>
+                        <Input type="number" className="h-14 pl-6 rounded-xl border-border bg-card font-black shadow-inner" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
             )} />
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <FormField control={form.control} name="phoneNumber" render={({ field }) => (
-                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Mobile Contact</FormLabel><FormControl><Input className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" placeholder="+237..." {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Mobile Contact</FormLabel>
+                    <FormControl>
+                        <Input className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" placeholder="+237..." {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
             )} />
             <FormField control={form.control} name="email" render={({ field }) => (
-                <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Business Email</FormLabel><FormControl><Input className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem>
+                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Business Email</FormLabel>
+                    <FormControl>
+                        <Input className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
             )} />
         </div>
 
         <FormField control={form.control} name="password" render={({ field }) => (
-            <FormItem><FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Access Key</FormLabel><FormControl><Input type="password" className="h-14 pl-6 rounded-xl border-border bg-card font-bold shadow-inner" {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem>
+                <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Access Key</FormLabel>
+                <FormControl>
+                    <div className="relative group">
+                        <Input type={showPassword ? 'text' : 'password'} className="h-14 lg:h-16 pl-12 pr-12 rounded-2xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="••••••••" {...field} />
+                        <Lock className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                        <button type="button" className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors" onClick={() => setShowPassword(!showPassword)}>
+                            <ArrowRight className={cn("size-5 transition-transform", showPassword && "rotate-180")} />
+                        </button>
+                    </div>
+                </FormControl>
+                <FormMessage />
+            </FormItem>
         )} />
 
         <div className="p-6 rounded-[2rem] bg-primary/5 border border-primary/10 flex items-start gap-4 mt-2">
@@ -276,8 +323,8 @@ export default function NannySignupPage() {
       googleLoading={false}
       handleGoogleSignIn={() => {}}
       title="Care Onboarding"
-      subtitle="Start providing premium care services today."
-      heroTitle="LYFTCARE PRO"
+      subtitle="Join Cameroon's elite professional caregiver network."
+      heroTitle="LYFTCARE HUB"
       heroSubtitle="Elite Home Assistance"
       loginUrl="/login/nanny"
       signupUrl="/signup/nanny"
