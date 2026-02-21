@@ -3,7 +3,7 @@
 /**
  * @fileOverview Redefined Agent Mission & Performance Ledger.
  * High-fidelity audit hub featuring real-time mission logs and client reviews.
- * Synchronized with the EataSync logistics grid.
+ * Synchronized with the EataSync logistics grid and Horizon 2.0 design system.
  */
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -31,7 +31,9 @@ import {
     Utensils,
     Receipt,
     Clock,
-    MapPin
+    MapPin,
+    TrendingUp,
+    Filter
 } from 'lucide-react';
 import { formatDistanceToNow, format } from 'date-fns';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -243,13 +245,13 @@ export default function AgentHistoryPage() {
                         <ArrowLeft size={20} />
                     </Button>
                     <div className="flex flex-col">
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Pilot Audit</span>
+                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Logistics Pilot Hub</span>
                         <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Activity Ledger</h1>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-3">
-                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={toggleTheme}>
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 hover:bg-secondary transition-all" onClick={toggleTheme}>
                         {isDark ? <Sun size={20} /> : <Moon size={20} />}
                     </Button>
                     <Badge variant="outline" className="hidden sm:flex h-10 px-4 rounded-xl border-primary/20 text-primary font-black uppercase text-[10px] bg-primary/5">
@@ -324,7 +326,7 @@ export default function AgentHistoryPage() {
                                 <div className="relative group flex-1 max-w-xs">
                                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                     <Input 
-                                        className="h-11 pl-11 rounded-2xl bg-secondary/50 border-none shadow-inner font-bold text-sm uppercase tracking-widest focus-visible:ring-primary/20" 
+                                        className="h-11 pl-11 rounded-2xl bg-secondary/50 border-none shadow-inner font-bold text-sm uppercase tracking-widest focus-visible:ring-primary/20 transition-all" 
                                         placeholder="Filter Log..." 
                                         value={searchQuery}
                                         onChange={e => setSearchQuery(e.target.value)}
