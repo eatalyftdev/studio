@@ -1,8 +1,9 @@
+
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, collection, query, where, orderBy, limit, updateDoc, getDoc } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy, limit, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { 
@@ -19,17 +20,11 @@ import {
     Settings,
     ChevronRight,
     Users,
-    TrendingUp,
     Activity,
     Truck,
     MoreVertical,
     Megaphone,
-    LogOut,
-    Zap,
-    Wifi,
-    LayoutGrid,
-    QrCode,
-    ShieldCheck
+    QrCode
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -45,10 +40,16 @@ import { sendBusTripNotification } from '@/ai/flows/bus-notification-flow';
 type AgencyProfile = {
     id: string;
     name: string;
-    operatingCities: string[];
-    fleet: { bus75: number; bus65: number; bus50: number; bus30: number; bus18: number; };
     isVerified: boolean;
     logoUrl?: string;
+};
+
+type FleetSummary = {
+    bus75: number;
+    bus65: number;
+    bus50: number;
+    bus30: number;
+    bus18: number;
 };
 
 type BusTrip = {
@@ -61,17 +62,6 @@ type BusTrip = {
     status: string;
     departureAt: any;
     busNumber?: string;
-    vehicleDetails?: { plate: string };
-};
-
-type VehicleAsset = {
-    id: string;
-    isOnline: boolean;
-    availability: string;
-    vehicleDetails?: {
-        type?: string;
-        seater?: number;
-    };
 };
 
 const StatCard = ({ title, value, trend, icon: Icon, color, subValue }: { title: string, value: string, trend: string, icon: any, color: string, subValue?: string }) => (
@@ -98,7 +88,6 @@ export default function AgencyDashboard() {
     const [isPinging, setIsPinging] = useState<string | null>(null);
     const [resolvedAgencyId, setResolvedAgencyId] = useState<string | null>(null);
 
-    // Resolve the Agency ID (Owner UID) even if the user is a sub-agent
     useEffect(() => {
         if (!user || !firestore) return;
         const resolveId = async () => {
@@ -118,17 +107,13 @@ export default function AgencyDashboard() {
         return doc(firestore, 'agencies', resolvedAgencyId);
     }, [resolvedAgencyId, firestore]);
 
-    const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
-
-    const fleetQuery = useMemoFirebase(() => {
+    const fleetHubRef = useMemoFirebase(() => {
         if (!resolvedAgencyId || !firestore) return null;
-        return query(
-            collection(firestore, 'drivers'),
-            where('managedAgencyId', '==', resolvedAgencyId)
-        );
+        return doc(firestore, 'fleet', resolvedAgencyId);
     }, [resolvedAgencyId, firestore]);
 
-    const { data: fleetMembers, isLoading: isFleetLoading } = useCollection<VehicleAsset>(fleetQuery);
+    const { data: agency, isLoading: isAgencyLoading } = useDoc<AgencyProfile>(agencyRef);
+    const { data: fleetHub, isLoading: isFleetHubLoading } = useDoc<FleetSummary>(fleetHubRef);
 
     const upcomingTripsQuery = useMemoFirebase(() => {
         if (!resolvedAgencyId || !firestore) return null;
@@ -153,10 +138,7 @@ export default function AgencyDashboard() {
 
     const { data: allTrips, isLoading: isAllTripsLoading } = useCollection<BusTrip>(allTripsQuery);
 
-    const { totalFleet, onlineFleet, totalRevenue, completedMissions, loadFactor } = useMemo(() => {
-        const validFleet = fleetMembers?.filter(f => f.id !== '_init') || [];
-        const onlineCount = validFleet.filter(f => f.isOnline).length;
-        
+    const { totalFleet, totalRevenue, completedMissions, loadFactor } = useMemo(() => {
         const validTrips = allTrips?.filter(t => t.id !== '_init') || [];
         let revenue = 0;
         let completedCount = 0;
@@ -174,46 +156,37 @@ export default function AgencyDashboard() {
             }
         });
 
-        const fleetFromProfile = (Number(agency?.fleet?.bus75) || 0) + 
-                                (Number(agency?.fleet?.bus65) || 0) + 
-                                (Number(agency?.fleet?.bus50) || 0) + 
-                                (Number(agency?.fleet?.bus30) || 0) + 
-                                (Number(agency?.fleet?.bus18) || 0);
+        const fleetCount = fleetHub ? (
+            (Number(fleetHub.bus75) || 0) + 
+            (Number(fleetHub.bus65) || 0) + 
+            (Number(fleetHub.bus50) || 0) + 
+            (Number(fleetHub.bus30) || 0) + 
+            (Number(fleetHub.bus18) || 0)
+        ) : 0;
 
         return { 
-            totalFleet: validFleet.length || fleetFromProfile, 
-            onlineFleet: onlineCount,
+            totalFleet: fleetCount, 
             totalRevenue: revenue,
             completedMissions: completedCount,
             loadFactor: totalCap > 0 ? Math.round((totalOcc / totalCap) * 100) : 0
         };
-    }, [agency, allTrips, fleetMembers]);
+    }, [fleetHub, allTrips]);
 
     const handlePingPassengers = async (tripId: string, type: 'boarding' | 'departure') => {
         setIsPinging(`${tripId}_${type}`);
         try {
             const result = await sendBusTripNotification({ tripId, type });
             if (result.success) {
-                toast({
-                    title: "Protocol Synced",
-                    description: `Dispatched ${type} alerts to ${result.notifiedCount} passengers.`,
-                });
-            } else {
-                throw new Error("Cluster communication failure.");
-            }
+                toast({ title: "Protocol Synced", description: `Dispatched ${type} alerts to passengers.` });
+            } else throw new Error("Cluster failure.");
         } catch (error: any) {
-            toast({
-                variant: 'destructive',
-                title: "Ping Failed",
-                description: error.message
-            });
+            toast({ variant: 'destructive', title: "Ping Failed", description: error.message });
         } finally {
             setIsPinging(null);
         }
     };
 
-    if (isUserLoading || isAgencyLoading || isTripsLoading || isAllTripsLoading || isFleetLoading) return <LoadingSpinner />;
-
+    if (isUserLoading || isAgencyLoading || isTripsLoading || isAllTripsLoading || isFleetHubLoading) return <LoadingSpinner />;
     if (!agency) return null;
 
     const trips = liveTrips?.filter(t => t.id !== '_init') || [];
@@ -221,7 +194,6 @@ export default function AgencyDashboard() {
 
     return (
         <div className="flex min-h-screen bg-background font-display text-foreground selection:bg-primary selection:text-white">
-            
             <aside className="hidden lg:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
                 <div className="flex items-center gap-3 mb-12">
                     <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
@@ -229,7 +201,6 @@ export default function AgencyDashboard() {
                     </div>
                     <span className="text-xl font-black tracking-tighter uppercase">Agency Pro</span>
                 </div>
-
                 <nav className="flex-1 space-y-2">
                     {[
                         { icon: LayoutDashboard, label: 'Overview', active: pathname === '/agency/dashboard', href: '/agency/dashboard' },
@@ -237,7 +208,6 @@ export default function AgencyDashboard() {
                         { icon: Activity, label: 'Manage Missions', active: pathname === '/agency/trips', href: '/agency/trips' },
                         { icon: Bus, label: 'Fleet Registry', active: pathname === '/agency/fleet', href: '/agency/fleet' },
                         { icon: Wallet, label: 'Earnings Ledger', active: pathname === '/agency/wallet', href: '/agency/wallet' },
-                        { icon: BarChart3, label: 'Audit Insights', active: pathname === '/agency/insights', href: '/agency/insights' },
                         { icon: Settings, label: 'Configurations', active: pathname === '/agency/profile', href: '/agency/profile' },
                     ].map(item => (
                         <Link key={item.label} href={item.href} className={cn(
@@ -266,11 +236,7 @@ export default function AgencyDashboard() {
                             <h1 className="text-xl font-black uppercase tracking-tighter leading-none">{agency.name}</h1>
                         </div>
                     </div>
-
                     <div className="flex items-center gap-3">
-                        <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 hover:bg-secondary">
-                            <Search size={20} />
-                        </Button>
                         <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary">
                             <Bell size={20} />
                             {pendingOrdersCount > 0 && <span className="absolute top-2.5 right-2.5 size-2 bg-primary rounded-full animate-pulse border-2 border-background"></span>}
@@ -282,14 +248,14 @@ export default function AgencyDashboard() {
                     <section>
                         <div className="flex items-center justify-between mb-6 px-1">
                             <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">Operational Metrics</h3>
-                            <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary">Live Sync</Badge>
+                            <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest border-primary/20 text-primary">Live Hub Sync</Badge>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                             <Link href="/agency/fleet" className="flex-1 flex">
                                 <StatCard 
                                     title="Active Fleet" 
                                     value={`${totalFleet} Assets`} 
-                                    subValue={`${onlineFleet} units online`}
+                                    subValue="Live Ledger Nodes"
                                     trend="Stable" 
                                     icon={Truck} 
                                     color="text-primary"
@@ -352,33 +318,27 @@ export default function AgencyDashboard() {
                                                         </p>
                                                     </div>
                                                 </div>
-                                                <div className="flex items-center gap-3">
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <Button variant="ghost" size="icon" className="rounded-xl bg-secondary/50">
-                                                                <MoreVertical size={18} />
-                                                            </Button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2">
-                                                            <DropdownMenuItem asChild>
-                                                                <Link href={`/agency/trips/${trip.id}/seats`} className="rounded-xl py-3 gap-3 font-bold text-xs uppercase cursor-pointer">
-                                                                    <LayoutGrid size={14} />
-                                                                    Manifest Manager
-                                                                </Link>
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem onSelect={() => handlePingPassengers(trip.id, 'boarding')} className="rounded-xl py-3 gap-3 font-bold text-xs uppercase cursor-pointer" disabled={!!isPinging}>
-                                                                <Megaphone size={14} />
-                                                                Ping Boarding
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem onSelect={() => handlePingPassengers(trip.id, 'departure')} className="rounded-xl py-3 gap-3 font-black text-xs uppercase cursor-pointer text-primary" disabled={!!isPinging}>
-                                                                <Activity size={14} />
-                                                                Ping Departure
-                                                            </DropdownMenuItem>
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
-                                                </div>
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <Button variant="ghost" size="icon" className="rounded-xl bg-secondary/50">
+                                                            <MoreVertical size={18} />
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2">
+                                                        <DropdownMenuItem asChild>
+                                                            <Link href={`/agency/trips/${trip.id}/seats`} className="rounded-xl py-3 gap-3 font-bold text-xs uppercase cursor-pointer">
+                                                                <LayoutGrid size={14} /> Manifest Manager
+                                                            </Link>
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem onSelect={() => handlePingPassengers(trip.id, 'boarding')} className="rounded-xl py-3 gap-3 font-bold text-xs uppercase cursor-pointer" disabled={!!isPinging}>
+                                                            <Megaphone size={14} /> Ping Boarding
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem onSelect={() => handlePingPassengers(trip.id, 'departure')} className="rounded-xl py-3 gap-3 font-black text-xs uppercase cursor-pointer text-primary" disabled={!!isPinging}>
+                                                            <Activity size={14} /> Ping Departure
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
                                             </div>
-
                                             <div className="space-y-3">
                                                 <div className="flex justify-between items-end px-1">
                                                     <div className="flex items-center gap-2">
@@ -408,10 +368,8 @@ export default function AgencyDashboard() {
                                     <div className="size-12 rounded-2xl bg-white/20 flex items-center justify-center mb-6">
                                         <Activity size={24} />
                                     </div>
-                                    <h4 className="text-2xl font-black uppercase tracking-tighter">OPERATIONAL <br/> VELOCITY</h4>
-                                    <p className="text-sm font-medium text-white/80 mt-2 leading-relaxed">
-                                        Performance: {loadFactor}% average load factor this cycle.
-                                    </p>
+                                    <h4 className="text-2xl font-black uppercase tracking-tighter">OPERATIONAL VELOCITY</h4>
+                                    <p className="text-sm font-medium text-white/80 mt-2 leading-relaxed">Performance: {loadFactor}% average load factor this cycle.</p>
                                     <Button variant="secondary" className="mt-8 w-full h-14 rounded-2xl bg-white text-primary font-black uppercase tracking-widest text-[10px] shadow-xl" asChild>
                                         <Link href="/agency/insights">View Insights</Link>
                                     </Button>
@@ -421,38 +379,7 @@ export default function AgencyDashboard() {
                     </div>
                 </div>
             </main>
-
-            <Link href="/agency/trips/new" className="fixed right-6 bottom-32 lg:bottom-10 lg:right-10 flex h-16 w-auto px-8 items-center justify-center gap-3 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/40 hover:bg-red-600 active:scale-95 transition-all z-50 group">
-                <Plus className="group-hover:rotate-90 transition-transform duration-500" />
-                <span className="font-black text-[11px] uppercase tracking-[0.3em]">Deploy Mission</span>
-            </Link>
-
-            <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-white/10 rounded-[2rem] shadow-2xl shadow-black/50 p-2 flex items-center justify-around h-20">
-                <Link href="/agency/dashboard" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/dashboard' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <LayoutDashboard size={20} className={cn(pathname === '/agency/dashboard' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Hub</span>
-                </Link>
-                <Link href="/agency/trips" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/trips' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Activity size={20} className={cn(pathname === '/agency/trips' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Missions</span>
-                </Link>
-                
-                <Link href="/agency/scan" className="relative -top-10 group transition-all">
-                    <div className="absolute inset-0 bg-primary/40 rounded-full blur-2xl group-hover:bg-primary/60 transition-all duration-500"></div>
-                    <div className="relative bg-primary text-white rounded-[1.5rem] size-16 flex items-center justify-center shadow-2xl shadow-primary/40 border-4 border-background">
-                        <QrCode size={28} />
-                    </div>
-                </Link>
-
-                <Link href="/agency/fleet" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/fleet' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Bus size={20} className={cn(pathname === '/agency/fleet' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Fleet</span>
-                </Link>
-                <Link href="/agency/profile" className={cn("flex-1 flex flex-col items-center justify-center gap-1.5 transition-all", pathname === '/agency/profile' ? "text-primary scale-110" : "text-muted-foreground opacity-60 hover:opacity-100")}>
-                    <Settings size={20} className={cn(pathname === '/agency/profile' && "stroke-[2.5px] bg-primary/10 p-1.5 rounded-lg size-8")} />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Config</span>
-                </Link>
-            </nav>
+            <BottomNav />
         </div>
     );
 }

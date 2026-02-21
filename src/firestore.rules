@@ -258,9 +258,14 @@ service cloud.firestore {
       allow update: if isAgencyStaff(agencyId) || isAdmin();
     }
 
-    match /fleet/{agencyId}/assets/{assetId} {
+    match /fleet/{agencyId} {
       allow read: if true;
       allow write: if isAgencyStaff(agencyId) || isAdmin();
+      
+      match /assets/{assetId} {
+        allow read: if true;
+        allow write: if isAgencyStaff(agencyId) || isAdmin();
+      }
     }
 
     match /trips/{tripId} {

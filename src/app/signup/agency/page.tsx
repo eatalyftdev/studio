@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -86,7 +87,6 @@ export default function AgencySignupPage() {
     }
 
     try {
-      // 1. Create the Auth Node
       const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
       const user = userCredential.user;
       
@@ -95,10 +95,9 @@ export default function AgencySignupPage() {
       
       await updateProfile(user, { displayName: data.managerName });
 
-      // 2. ATOMIC CLUSTER SYNCHRONIZATION
       const batch = writeBatch(firestore);
       
-      // Node A: Central User Identity (Role Authorization)
+      // 1. User Identity Node
       const userRef = doc(firestore, 'users', user.uid);
       batch.set(userRef, {
           uid: user.uid,
@@ -114,7 +113,7 @@ export default function AgencySignupPage() {
           updatedAt: serverTimestamp()
       });
       
-      // Node B: Financial Settlement Ledger (Wallet)
+      // 2. Wallet Node
       const walletRef = doc(firestore, 'wallets', user.uid);
       batch.set(walletRef, {
           uid: user.uid,
@@ -128,7 +127,7 @@ export default function AgencySignupPage() {
           updatedAt: serverTimestamp(),
       });
 
-      // Node C: Agency Hub Core
+      // 3. Agency Profile (Basic Metadata)
       const agencyRef = doc(firestore, 'agencies', user.uid);
       batch.set(agencyRef, {
         id: user.uid,
@@ -139,18 +138,25 @@ export default function AgencySignupPage() {
         headOffice: data.headOffice,
         country: data.country,
         operatingCities: data.cities,
-        fleet: data.fleet,
-        status: 'pending', // Awaiting manual admin audit
+        status: 'pending',
         isVerified: false,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
+      });
+
+      // 4. Dedicated Fleet Hub Node (Counts)
+      const fleetHubRef = doc(firestore, 'fleet', user.uid);
+      batch.set(fleetHubRef, {
+          id: user.uid,
+          ...data.fleet,
+          updatedAt: serverTimestamp()
       });
 
       await batch.commit();
       
       toast({ 
           title: 'Agency Cluster Deployed 🚀', 
-          description: "Your transport node is now pending administrative audit. Accessing dashboard." 
+          description: "Your transport node is live. Accessing dashboard." 
       });
       
       router.push('/agency/dashboard');

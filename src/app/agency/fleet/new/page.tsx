@@ -7,28 +7,23 @@ import {
     ArrowLeft, 
     ArrowRight, 
     Bus, 
-    FileText, 
     ShieldCheck, 
     Calendar, 
     Hash, 
     Info,
-    ChevronDown,
-    Plus,
     UploadCloud,
     Image as ImageIcon,
-    Sparkles,
     Loader2,
     CheckCircle2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { useUser, useFirestore } from '@/firebase';
-import { doc, collection, addDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, collection, addDoc, serverTimestamp, setDoc, increment, writeBatch } from 'firebase/firestore';
 
 export default function DeployAssetPage() {
     const router = useRouter();
@@ -61,18 +56,23 @@ export default function DeployAssetPage() {
 
         setIsSaving(true);
         const formData = new FormData(e.currentTarget);
+        const capacityType = formData.get('type') as string;
+        const model = formData.get('model') as string;
+        const plate = formData.get('plate') as string;
         
         try {
-            // New path: /fleet/{agencyId}/assets/
+            const batch = writeBatch(firestore);
+            
+            // 1. Individual Asset Node
             const fleetCol = collection(firestore, 'fleet', user.uid, 'assets');
-            const data = {
-                firstName: formData.get('model') as string,
+            const assetData = {
+                firstName: model,
                 photoUrl: assetImageUrl,
                 vehicleDetails: {
-                    model: formData.get('model') as string,
-                    licensePlate: formData.get('plate') as string,
-                    type: formData.get('type') as string,
-                    seater: Number(formData.get('type')),
+                    model: model,
+                    licensePlate: plate,
+                    type: capacityType,
+                    seater: Number(capacityType),
                     year: formData.get('year') as string,
                 },
                 status: 'available',
@@ -81,10 +81,20 @@ export default function DeployAssetPage() {
                 updatedAt: serverTimestamp()
             };
 
-            const docRef = await addDoc(fleetCol, data);
-            await setDoc(docRef, { id: docRef.id }, { merge: true });
+            const assetRef = doc(fleetCol);
+            batch.set(assetRef, { id: assetRef.id, ...assetData });
 
-            toast({ title: "Asset Node Deployed", description: "Vehicle has been synchronized with the fleet cluster." });
+            // 2. Atomic Sync: Increment Count in Fleet Hub Node
+            const fleetHubRef = doc(firestore, 'fleet', user.uid);
+            const busKey = `bus${capacityType}`;
+            batch.update(fleetHubRef, {
+                [busKey]: increment(1),
+                updatedAt: serverTimestamp()
+            });
+
+            await batch.commit();
+
+            toast({ title: "Asset Node Deployed", description: "Vehicle synchronized and fleet ledger incremented." });
             router.push('/agency/fleet');
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Sync Failure', description: error.message });
