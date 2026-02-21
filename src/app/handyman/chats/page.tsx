@@ -1,8 +1,10 @@
+
 'use client';
 
 /**
  * @fileOverview FixHub Professional Inbox.
  * High-fidelity communication terminal synchronized with mission nodes.
+ * Fetches all chats matching the handyman's UID via direct participant mapping.
  */
 
 import React, { useState, useMemo } from 'react';
@@ -30,7 +32,8 @@ import {
     Scissors,
     Sparkles,
     User,
-    ShieldCheck
+    ShieldCheck,
+    ArrowLeft
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
@@ -56,6 +59,7 @@ type ChatSession = {
     handymanJobId?: string;
     category?: string;
     createdAt: any;
+    updatedAt: any;
 };
 
 const categoryIcons: Record<string, any> = {
@@ -76,7 +80,7 @@ const ConversationItem = ({ chat, currentUserId }: { chat: ChatSession, currentU
     
     // Resolve client data (the other participant)
     const clientEntry = Object.entries(chat.participantsData || {}).find(([uid]) => uid !== currentUserId);
-    const client = clientEntry ? clientEntry[1] : { name: 'Horizon User', avatarUrl: '' };
+    const client = clientEntry ? clientEntry[1] : { name: 'Family Node', avatarUrl: '' };
     
     const lastMsgTime = chat.lastMessage?.timestamp?.toDate 
         ? formatDistanceToNow(chat.lastMessage.timestamp.toDate(), { addSuffix: false }).replace('about ', '')
@@ -147,7 +151,7 @@ export default function HandymanInboxPage() {
         return query(
             collection(firestore, 'chats'),
             where('participants', 'array-contains', user.uid),
-            orderBy('createdAt', 'desc'),
+            orderBy('updatedAt', 'desc'),
             limit(50)
         );
     }, [user, firestore]);
@@ -187,7 +191,7 @@ export default function HandymanInboxPage() {
                             <div className="size-10 rounded-xl bg-primary flex items-center justify-center text-white shadow-lg shadow-primary/20">
                                 <MessageSquare size={20} />
                             </div>
-                            <h1 className="text-3xl font-black uppercase tracking-tighter">Inbox</h1>
+                            <h1 className="text-3xl font-black uppercase tracking-tighter text-foreground leading-none">Inbox Hub</h1>
                         </div>
                         <Button variant="ghost" size="icon" className="rounded-full size-11 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all">
                             <Edit3 size={20} />
@@ -233,9 +237,9 @@ export default function HandymanInboxPage() {
                         <div className="py-32 text-center flex flex-col items-center gap-6 opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[3rem]">
                             <MessageSquare size={64} className="text-muted-foreground mb-2" />
                             <div className="space-y-2">
-                                <h3 className="text-2xl font-black uppercase tracking-tighter">Inquiry Hub Empty</h3>
+                                <h3 className="text-2xl font-black uppercase tracking-tighter text-foreground">Inquiry Hub Empty</h3>
                                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest max-w-[200px] mx-auto leading-relaxed">
-                                    Scanning the ecosystem for incoming comms...
+                                    Scanning the ecosystem for incoming family transmissions...
                                 </p>
                             </div>
                         </div>

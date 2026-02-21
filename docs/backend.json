@@ -46,54 +46,26 @@
         "createdAt": { "type": "string", "format": "date-time" }
       }
     },
-    "Destination": {
-      "title": "Destination",
-      "description": "Represents a featured city node in the travel ecosystem.",
+    "Chat": {
+      "title": "Chat",
+      "description": "A communication session between two or more participants.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
-        "name": { "type": "string" },
-        "country": { "type": "string" },
-        "imageUrl": { "type": "string", "format": "uri" },
-        "description": { "type": "string" },
-        "order": { "type": "number" },
-        "isActive": { "type": "boolean" }
-      },
-      "required": ["name", "imageUrl"]
-    },
-    "Aviator": {
-      "title": "Aviator",
-      "description": "Represents a registered airline or charter partner.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "logoUrl": { "type": "string", "format": "uri" },
-        "code": { "type": "string", "description": "IATA Code (e.g. QC, AF)" },
-        "country": { "type": "string" },
-        "isVerified": { "type": "boolean" }
-      },
-      "required": ["name", "code"]
-    },
-    "Flight": {
-      "title": "Flight",
-      "description": "A scheduled aviation mission manifest.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "aviatorId": { "type": "string" },
-        "origin": { "type": "string" },
-        "destination": { "type": "string" },
-        "originCode": { "type": "string" },
-        "destCode": { "type": "string" },
-        "departureAt": { "type": "string", "format": "date-time" },
-        "arrivalAt": { "type": "string", "format": "date-time" },
-        "price": { "type": "number" },
-        "status": { "type": "string", "enum": ["scheduled", "boarding", "in_air", "landed", "cancelled"] },
-        "aircraft": { "type": "string" },
-        "stops": { "type": "number" }
-      },
-      "required": ["aviatorId", "origin", "destination", "departureAt", "price"]
+        "participants": { "type": "array", "items": { "type": "string" } },
+        "participantsData": { "type": "object", "description": "Normalized data for each participant (name, avatar, role)." },
+        "lastMessage": { 
+          "type": "object",
+          "properties": {
+            "text": { "type": "string" },
+            "senderId": { "type": "string" },
+            "timestamp": { "type": "string", "format": "date-time" }
+          }
+        },
+        "category": { "type": "string", "description": "Vertical context (e.g. mobility, logistics, plumbing)." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
     },
     "Influencer": {
       "title": "Influencer",
@@ -206,17 +178,9 @@
       "schema": { "$ref": "#/entities/Vendor" },
       "description": "Stores culinary business partner profiles."
     },
-    "/destinations/{destId}": {
-      "schema": { "$ref": "#/entities/Destination" },
-      "description": "Stores featured travel destination hubs."
-    },
-    "/aviators/{aviatorId}": {
-      "schema": { "$ref": "#/entities/Aviator" },
-      "description": "Stores registered airline partner nodes."
-    },
-    "/flights/{flightId}": {
-      "schema": { "$ref": "#/entities/Flight" },
-      "description": "Stores scheduled aviation mission manifests."
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/Chat" },
+      "description": "Stores secure communication manifests."
     }
   }
 }
