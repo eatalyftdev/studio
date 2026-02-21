@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -100,6 +101,7 @@ const AdminSidebar = () => {
           { href: '/admin/management/vendors', label: 'Vendors', icon: Utensils },
           { href: '/admin/management/influencers', label: 'Influencers', icon: Star },
           { href: '/admin/management/hotels', label: 'Hotels', icon: BedDouble },
+          { href: '/admin/management/rooms', label: 'Room Registry', icon: LayoutGrid },
           { href: '/admin/management/hotel-bookings', label: 'Stay Manifests', icon: Calendar },
           { href: '/admin/management/handymen', label: 'Technicians', icon: Wrench },
           { href: '/admin/management/nanny', label: 'Caregivers', icon: Baby },

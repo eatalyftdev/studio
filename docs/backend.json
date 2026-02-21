@@ -11,11 +11,28 @@
         "lastName": { "type": "string" },
         "email": { "type": "string", "format": "email" },
         "phoneNumber": { "type": "string" },
-        "role": { "type": "string", "enum": ["user", "admin", "driver", "agent", "vendor", "agency_manager", "sub_agent", "handyman", "nanny", "influencer"] },
+        "role": { "type": "string", "enum": ["user", "admin", "driver", "agent", "vendor", "agency_manager", "sub_agent", "handyman", "nanny", "influencer", "hotel_manager"] },
         "managedAgencyId": { "type": "string", "description": "The ID of the agency this user is assigned to (for sub_agents)." },
         "fcmToken": { "type": "string" }
       },
       "required": ["id", "firstName", "lastName", "email"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "A hospitality asset node within a hotel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "hotelId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "price1": { "type": "number" },
+        "price2": { "type": "number" },
+        "beds": { "type": "number" },
+        "amenities": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["available", "maintenance", "occupied"] },
+        "imageUrls": { "type": "array", "items": { "type": "string" } }
+      }
     },
     "FleetSummary": {
       "title": "FleetSummary",
@@ -88,6 +105,10 @@
     "/fleet/{agencyId}/assets/{assetId}": {
       "schema": { "$ref": "#/entities/FleetAsset" },
       "description": "Individual vehicle nodes."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Stores all hospitality room nodes globally."
     }
   }
 }
