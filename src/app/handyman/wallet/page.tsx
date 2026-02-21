@@ -30,7 +30,8 @@ import {
     Activity,
     ShieldCheck,
     ArrowUpRight,
-    Receipt
+    Receipt,
+    Star
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -299,13 +300,13 @@ export default function HandymanWalletPage() {
                             </div>
                         </section>
 
-                        <div className="p-8 rounded-[3rem] bg-secondary/30 border border-border/50 text-center space-y-6">
-                            <div className="size-14 rounded-3xl bg-background mx-auto flex items-center justify-center border border-border shadow-inner">
-                                <ShieldCheck className="size-8 text-primary" />
+                        <div className="p-8 rounded-[3rem] bg-secondary/30 border border-border/50 text-center space-y-6 shadow-inner">
+                            <div className="size-14 rounded-[1.5rem] bg-background mx-auto flex items-center justify-center border border-border shadow-inner">
+                                <ShieldCheck size={28} className="text-primary" />
                             </div>
                             <div className="space-y-2">
                                 <h4 className="text-base font-black uppercase tracking-tighter">Horizon Security Core</h4>
-                                <p className="text-[9px] text-muted-foreground font-medium px-4 leading-relaxed uppercase tracking-widest opacity-60">
+                                <p className="text-[10px] text-muted-foreground font-medium px-4 leading-relaxed uppercase tracking-widest opacity-60">
                                     Every transaction is end-to-end synchronized with the national platform ledger. Payouts are protected by biometric audit protocols.
                                 </p>
                             </div>
