@@ -298,7 +298,7 @@ export default function NannySignupPage() {
         )} />
 
         <div className="p-6 rounded-[2rem] bg-primary/5 border border-primary/10 flex items-start gap-4 mt-2">
-            <ShieldCheck size={5} text-primary shrink-0 mt-0.5" />
+            <ShieldCheck className="size-5 text-primary shrink-0 mt-0.5" />
             <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
                 End-to-end mission encryption active. Every care shift is recorded in the platform ledger. Node AM-04 active.
             </p>
