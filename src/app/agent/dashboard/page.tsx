@@ -292,7 +292,7 @@ export default function AgentDashboardPage() {
 
   if (agent?.currentJobId) {
       return (
-          <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-10 animate-in fade-in duration-1000">
+          <div className="flex h-screen flex-col items-center justify-center p-8 pb-32 bg-background text-center gap-10 animate-in fade-in duration-1000">
               <div className="relative">
                   <div className="absolute inset-0 bg-primary/20 rounded-[2.5rem] blur-3xl animate-pulse"></div>
                   <div className="relative size-24 rounded-[2.2rem] bg-primary/10 flex items-center justify-center text-primary border-2 border-primary/20 shadow-2xl">
@@ -347,7 +347,7 @@ export default function AgentDashboardPage() {
                 
                 <aside className="lg:col-span-4 space-y-8 animate-in fade-in slide-in-from-left-4 duration-1000">
                     <div className="p-10 rounded-[3rem] bg-gradient-to-br from-[#1c2434] via-primary to-red-900 text-white shadow-2xl relative overflow-hidden group">
-                        <div className="absolute -right-10 -top-10 size-64 bg-white/10 rounded-full blur-[80px] group-hover:bg-primary/20 transition-colors duration-1000"></div>
+                        <div className="absolute -right-10 -top-10 size-64 bg-white/10 rounded-full blur-[80px] group-hover:scale-110 transition-transform duration-1000"></div>
                         
                         <div className="relative z-10 space-y-10">
                             <div className="space-y-2">

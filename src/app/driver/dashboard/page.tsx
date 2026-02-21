@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { collection, query, where, orderBy, limit, doc, onSnapshot, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
+import { useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
 import { getDatabase } from 'firebase/database';
 import { startRtdbPresence } from '@/lib/presence-rtdb';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -179,7 +179,7 @@ export default function DriverDashboardPage() {
   
   if (driver?.currentJobId) {
       return (
-          <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-8 animate-in fade-in duration-700">
+          <div className="flex h-screen flex-col items-center justify-center p-8 pb-32 bg-background text-center gap-8 animate-in fade-in duration-700">
               <div className="relative">
                   <div className="absolute inset-0 bg-primary/20 rounded-[2.5rem] blur-3xl animate-pulse"></div>
                   <div className="relative size-24 rounded-[2rem] bg-primary/10 flex items-center justify-center text-primary border-2 border-primary/20 shadow-2xl">
@@ -243,7 +243,7 @@ export default function DriverDashboardPage() {
 
             {activeRequestNode && rideManifest ? (
                 <section className="animate-in zoom-in-95 duration-500 max-w-2xl mx-auto w-full">
-                    <div className="bg-card border-2 border-primary rounded-[3rem] p-10 shadow-2xl relative overflow-hidden group">
+                    <div className="bg-card border-2 border-primary rounded-[3rem] p-10 pb-32 md:pb-10 shadow-2xl relative overflow-hidden group">
                         <div className="absolute -right-10 -top-10 size-64 bg-primary/5 rounded-full blur-[80px]"></div>
                         
                         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-8 mb-10 relative z-10">
@@ -261,7 +261,7 @@ export default function DriverDashboardPage() {
                                 </div>
                             </div>
                             <div className="text-right">
-                                <p className="text-4xl font-black tracking-tighter text-foreground leading-none">₣{(rideManifest.fare || 0).toLocaleString()}</p>
+                                <p className="text-4xl font-black tracking-tighter text-foreground leading-none">₣{rideManifest.fare.toLocaleString()}</p>
                                 <p className="text-[9px] font-black text-primary uppercase tracking-[0.3em] mt-2">Verified Yield</p>
                             </div>
                         </div>
@@ -269,14 +269,14 @@ export default function DriverDashboardPage() {
                         <div className="space-y-8 mb-12 relative pl-2">
                             <div className="absolute left-[11px] top-3 bottom-3 w-px border-l-2 border-dashed border-border"></div>
                             <div className="flex gap-5 items-center relative z-10">
-                                <div className="size-3 rounded-full bg-primary ring-4 ring-background shadow-lg shadow-primary/40"></div>
+                                <div className="relative z-10 size-3 rounded-full bg-primary ring-4 ring-background shadow-lg shadow-primary/40"></div>
                                 <div className="flex-1 min-w-0">
                                     <span className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">Start Hub</span>
                                     <p className="text-sm font-bold uppercase truncate pr-4 text-foreground">{rideManifest.pickupAddress}</p>
                                 </div>
                             </div>
                             <div className="flex gap-5 items-center relative z-10">
-                                <div className="size-3 rounded-full bg-foreground ring-4 ring-background"></div>
+                                <div className="relative z-10 size-3 rounded-full bg-foreground ring-4 ring-background"></div>
                                 <div className="flex-1 min-w-0">
                                     <span className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">End Hub</span>
                                     <p className="text-sm font-bold uppercase truncate pr-4 text-foreground">{rideManifest.dropoffAddress}</p>
@@ -285,8 +285,8 @@ export default function DriverDashboardPage() {
                         </div>
 
                         <div className="flex flex-col sm:flex-row gap-4 relative z-10">
-                            <Button variant="ghost" onClick={() => setActiveRequestNode(null)} className="flex-1 h-16 rounded-2xl bg-secondary/50 hover:bg-destructive/10 text-muted-foreground hover:text-destructive font-black uppercase tracking-widest text-[11px] transition-all">Decline</Button>
-                            <Button onClick={handleAcceptMission} disabled={isActionLoading} className="flex-[2] h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-2xl shadow-primary/40 group overflow-hidden relative">
+                            <Button variant="ghost" onClick={() => setActiveRequestNode(null)} className="flex-1 h-16 rounded-[1.5rem] bg-secondary/50 hover:bg-destructive/10 text-muted-foreground hover:text-destructive font-black uppercase tracking-widest text-[11px] transition-all">Decline</Button>
+                            <Button onClick={handleAcceptMission} disabled={isActionLoading} className="flex-[2] h-16 rounded-[1.5rem] bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-2xl shadow-primary/40 group overflow-hidden relative">
                                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                                 <span className="relative z-10">{isActionLoading ? 'SYNCING...' : 'AUTHORIZE MISSION'}</span>
                                 <ArrowRight size={18} className="ml-2 group-hover:translate-x-1 transition-transform relative z-10" />
@@ -321,7 +321,7 @@ export default function DriverDashboardPage() {
                         <Activity size={24} />
                     </div>
                     <div className="mt-4">
-                        <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Network Logic</p>
+                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Network Logic</p>
                         <p className="text-3xl font-black tracking-tighter text-foreground">Verified</p>
                     </div>
                 </div>
