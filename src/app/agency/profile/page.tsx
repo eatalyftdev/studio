@@ -30,7 +30,8 @@ import {
     Sun,
     Moon,
     Mail,
-    Phone
+    Phone,
+    Truck
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -228,6 +229,7 @@ export default function AgencyProfilePage() {
 
             <main className="max-w-7xl mx-auto p-6 md:p-10 lg:p-12 pb-40">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+                    
                     <aside className="lg:col-span-4 space-y-8 animate-in fade-in slide-in-from-left-4 duration-1000">
                         <Card className="border-none shadow-2xl bg-card overflow-hidden rounded-[3rem] relative group">
                             <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
@@ -235,6 +237,7 @@ export default function AgencyProfilePage() {
                                 <div className="relative group/avatar cursor-pointer">
                                     <input type="file" className="sr-only" id="logo-upload" onChange={handleLogoUpload} accept="image/*" disabled={isUploading} />
                                     <Label htmlFor="logo-upload" className="cursor-pointer">
+                                        <div className="absolute inset-0 bg-primary/20 rounded-full blur-3xl animate-pulse opacity-40"></div>
                                         <Avatar className="size-40 border-4 border-background shadow-2xl relative z-10 rounded-[2.5rem]">
                                             <AvatarImage src={agency.logoUrl} className="object-cover" />
                                             <AvatarFallback className="font-black text-4xl bg-secondary text-primary uppercase">{agency.name[0]}</AvatarFallback>
@@ -245,6 +248,7 @@ export default function AgencyProfilePage() {
                                         </div>
                                     </Label>
                                 </div>
+                                
                                 <div className="mt-8 space-y-3">
                                     <h3 className="text-3xl font-black uppercase tracking-tighter text-foreground leading-none">{agency.name}</h3>
                                     <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-black uppercase tracking-widest px-3 py-1">Verified Fleet Partner</Badge>
@@ -268,6 +272,28 @@ export default function AgencyProfilePage() {
                                 </div>
                             </CardContent>
                         </Card>
+
+                        {/* Fleet Snapshot Node */}
+                        <section className="bg-card rounded-[2.5rem] border border-border/50 shadow-sm overflow-hidden">
+                            <div className="p-6 bg-secondary/30 border-b border-border/10 flex items-center justify-between">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.3em]">Fleet Hub Summary</h3>
+                                <Truck size={16} className="text-primary" />
+                            </div>
+                            <div className="p-6 space-y-4">
+                                {[
+                                    { label: '75-Seater', count: fleetHub?.bus75 || 0 },
+                                    { label: '65-Seater', count: fleetHub?.bus65 || 0 },
+                                    { label: '50-Seater', count: fleetHub?.bus50 || 0 },
+                                    { label: '30-Seater', count: fleetHub?.bus30 || 0 },
+                                    { label: '18-Seater', count: fleetHub?.bus18 || 0 },
+                                ].map(item => (
+                                    <div key={item.label} className="flex justify-between items-center text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                                        <span>{item.label}</span>
+                                        <span className="font-black text-foreground">{item.count} Nodes</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </section>
                     </aside>
 
                     <div className="lg:col-span-8 space-y-12 animate-in fade-in slide-in-from-right-4 duration-1000">

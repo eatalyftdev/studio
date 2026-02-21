@@ -24,7 +24,9 @@ import {
     MoreVertical,
     Megaphone,
     QrCode,
-    LayoutGrid
+    LayoutGrid,
+    ShieldCheck,
+    ArrowRight
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -282,97 +284,133 @@ export default function AgencyDashboard() {
                     </section>
 
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
-                        <section className="xl:col-span-8 space-y-6">
-                            <div className="flex items-center justify-between px-1">
-                                <div className="flex flex-col">
-                                    <h3 className="text-xl font-black uppercase tracking-tighter">Upcoming Missions</h3>
-                                    <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Verified Inter-City Corridors</p>
-                                </div>
-                                <Button variant="link" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] group" asChild>
-                                    <Link href="/agency/trips">
-                                        All Missions <ChevronRight className="size-3 ml-1 group-hover:translate-x-1 transition-transform" />
-                                    </Link>
-                                </Button>
-                            </div>
-
-                            <div className="grid gap-4">
-                                {trips.length > 0 ? trips.map(trip => {
-                                    const percent = (trip.occupancy / (trip.totalSeats || 1)) * 100;
-                                    const isHigh = percent > 80;
-                                    const departureAt = trip.departureAt?.toDate ? trip.departureAt.toDate() : new Date();
-                                    
-                                    return (
-                                        <div key={trip.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2.5rem] p-6 shadow-sm hover:shadow-xl overflow-hidden">
-                                            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-6">
-                                                <div className="flex items-center gap-4 flex-1">
-                                                    <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
-                                                        <Bus size={24} />
-                                                    </div>
-                                                    <div>
-                                                        <div className="flex items-center gap-3">
-                                                            <span className="text-lg font-black uppercase tracking-tighter">{trip.origin.split(' ')[0]}</span>
-                                                            <ArrowRightLeft className="size-4 text-muted-foreground opacity-40" />
-                                                            <span className="text-lg font-black uppercase tracking-tighter">{trip.destination.split(' ')[0]}</span>
-                                                        </div>
-                                                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
-                                                            Bus: <span className="font-mono text-foreground">{trip.busNumber || 'TBD'}</span> • {format(departureAt, 'p')}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <Button variant="ghost" size="icon" className="rounded-xl bg-secondary/50">
-                                                            <MoreVertical size={18} />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2">
-                                                        <DropdownMenuItem asChild>
-                                                            <Link href={`/agency/trips/${trip.id}/seats`} className="rounded-xl py-3 gap-3 font-bold text-xs uppercase cursor-pointer">
-                                                                <LayoutGrid size={14} /> Manifest Manager
-                                                            </Link>
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem onSelect={() => handlePingPassengers(trip.id, 'boarding')} className="rounded-xl py-3 gap-3 font-bold text-xs uppercase cursor-pointer" disabled={!!isPinging}>
-                                                            <Megaphone size={14} /> Ping Boarding
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem onSelect={() => handlePingPassengers(trip.id, 'departure')} className="rounded-xl py-3 gap-3 font-black text-xs uppercase cursor-pointer text-primary" disabled={!!isPinging}>
-                                                            <Activity size={14} /> Ping Departure
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-                                            </div>
-                                            <div className="space-y-3">
-                                                <div className="flex justify-between items-end px-1">
-                                                    <div className="flex items-center gap-2">
-                                                        <Users size={12} className="text-muted-foreground" />
-                                                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Load Factor ({percent.toFixed(0)}%)</span>
-                                                    </div>
-                                                    <span className="text-xs font-black uppercase tracking-tighter">{trip.occupancy}/{trip.totalSeats} <span className="text-[9px] font-medium text-muted-foreground opacity-60">Seats</span></span>
-                                                </div>
-                                                <div className="w-full h-2.5 bg-secondary rounded-full overflow-hidden shadow-inner">
-                                                    <div className={cn("h-full transition-all duration-1000", isHigh ? "bg-emerald-500" : "bg-primary")} style={{ width: `${percent}%` }}></div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    )
-                                }) : (
-                                    <div className="py-20 text-center flex flex-col items-center gap-4 opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[2rem]">
-                                        <Calendar size={48} className="text-muted-foreground" />
-                                        <p className="text-[10px] font-black uppercase tracking-[0.3em]">No upcoming missions</p>
+                        <section className="xl:col-span-8 space-y-10">
+                            
+                            <div className="space-y-6">
+                                <div className="flex items-center justify-between px-1">
+                                    <div className="flex flex-col">
+                                        <h3 className="text-xl font-black uppercase tracking-tighter">Upcoming Missions</h3>
+                                        <p className="text-[9px] font-black text-muted-foreground uppercase tracking-widest opacity-60">Verified Inter-City Corridors</p>
                                     </div>
-                                )}
+                                    <Button variant="link" className="text-[10px] font-black text-primary uppercase tracking-[0.2em] group" asChild>
+                                        <Link href="/agency/trips">
+                                            All Missions <ChevronRight className="size-3 ml-1 group-hover:translate-x-1 transition-transform" />
+                                        </Link>
+                                    </Button>
+                                </div>
+
+                                <div className="grid gap-4">
+                                    {trips.length > 0 ? trips.map(trip => {
+                                        const percent = (trip.occupancy / (trip.totalSeats || 1)) * 100;
+                                        const isHigh = percent > 80;
+                                        const departureAt = trip.departureAt?.toDate ? trip.departureAt.toDate() : new Date();
+                                        
+                                        return (
+                                            <div key={trip.id} className="group relative bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 rounded-[2.5rem] p-6 shadow-sm hover:shadow-xl overflow-hidden">
+                                                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-6">
+                                                    <div className="flex items-center gap-4 flex-1">
+                                                        <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
+                                                            <Bus size={24} />
+                                                        </div>
+                                                        <div>
+                                                            <div className="flex items-center gap-3">
+                                                                <span className="text-lg font-black uppercase tracking-tighter">{trip.origin.split(' ')[0]}</span>
+                                                                <ArrowRightLeft className="size-4 text-muted-foreground opacity-40" />
+                                                                <span className="text-lg font-black uppercase tracking-tighter">{trip.destination.split(' ')[0]}</span>
+                                                            </div>
+                                                            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
+                                                                Bus: <span className="font-mono text-foreground">{trip.busNumber || 'TBD'}</span> • {format(departureAt, 'p')}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <Button variant="ghost" size="icon" className="rounded-xl bg-secondary/50">
+                                                                <MoreVertical size={18} />
+                                                            </Button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="end" className="w-56 rounded-2xl p-2">
+                                                            <DropdownMenuItem asChild>
+                                                                <Link href={`/agency/trips/${trip.id}/seats`} className="rounded-xl py-3 gap-3 font-bold text-xs uppercase cursor-pointer">
+                                                                    <LayoutGrid size={14} /> Manifest Manager
+                                                                </Link>
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem onSelect={() => handlePingPassengers(trip.id, 'boarding')} className="rounded-xl py-3 gap-3 font-bold text-xs uppercase cursor-pointer" disabled={!!isPinging}>
+                                                                <Megaphone size={14} /> Ping Boarding
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem onSelect={() => handlePingPassengers(trip.id, 'departure')} className="rounded-xl py-3 gap-3 font-black text-xs uppercase cursor-pointer text-primary" disabled={!!isPinging}>
+                                                                <Activity size={14} /> Ping Departure
+                                                            </DropdownMenuItem>
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                </div>
+                                                <div className="space-y-3">
+                                                    <div className="flex justify-between items-end px-1">
+                                                        <div className="flex items-center gap-2">
+                                                            <Users size={12} className="text-muted-foreground" />
+                                                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Load Factor ({percent.toFixed(0)}%)</span>
+                                                        </div>
+                                                        <span className="text-xs font-black uppercase tracking-tighter">{trip.occupancy}/{trip.totalSeats} <span className="text-[9px] font-medium text-muted-foreground opacity-60">Seats</span></span>
+                                                    </div>
+                                                    <div className="w-full h-2.5 bg-secondary rounded-full overflow-hidden shadow-inner">
+                                                        <div className={cn("h-full transition-all duration-1000", isHigh ? "bg-emerald-500" : "bg-primary")} style={{ width: `${percent}%` }}></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )
+                                    }) : (
+                                        <div className="py-20 text-center flex flex-col items-center gap-4 opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[2rem]">
+                                            <Calendar size={48} className="text-muted-foreground" />
+                                            <p className="text-[10px] font-black uppercase tracking-[0.3em]">No upcoming missions</p>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         </section>
 
                         <div className="xl:col-span-4 space-y-8">
-                            <section className="bg-primary rounded-[2.5rem] p-8 text-white shadow-2xl shadow-primary/20 relative overflow-hidden group">
-                                <div className="relative z-10">
-                                    <div className="size-12 rounded-2xl bg-white/20 flex items-center justify-center mb-6">
-                                        <Activity size={24} />
+                            {/* Fleet Breakdown Hub */}
+                            <section className="bg-card rounded-[2.5rem] border border-border/50 shadow-sm overflow-hidden group">
+                                <div className="p-6 bg-secondary/30 border-b border-border/10 flex items-center justify-between">
+                                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em]">Fleet Composition</h3>
+                                    <div className="size-8 rounded-xl bg-background flex items-center justify-center border border-border/50 text-primary">
+                                        <Truck size={16} />
                                     </div>
-                                    <h4 className="text-2xl font-black uppercase tracking-tighter">OPERATIONAL VELOCITY</h4>
-                                    <p className="text-sm font-medium text-white/80 mt-2 leading-relaxed">Performance: {loadFactor}% average load factor this cycle.</p>
-                                    <Button variant="secondary" className="mt-8 w-full h-14 rounded-2xl bg-white text-primary font-black uppercase tracking-widest text-[10px] shadow-xl" asChild>
-                                        <Link href="/agency/insights">View Insights</Link>
+                                </div>
+                                <div className="p-6 space-y-4">
+                                    {[
+                                        { label: '75-Seater Coach', count: fleetHub?.bus75 || 0, color: 'bg-primary' },
+                                        { label: '65-Seater VIP', count: fleetHub?.bus65 || 0, color: 'bg-amber-500' },
+                                        { label: '50-Seater Liner', count: fleetHub?.bus50 || 0, color: 'bg-blue-500' },
+                                        { label: '30-Seater Urban', count: fleetHub?.bus30 || 0, color: 'bg-emerald-500' },
+                                        { label: '18-Seater Van', count: fleetHub?.bus18 || 0, color: 'bg-indigo-500' },
+                                    ].map((type) => (
+                                        <div key={type.label} className="flex items-center justify-between group/row">
+                                            <div className="flex items-center gap-3">
+                                                <div className={cn("size-2 rounded-full", type.color)}></div>
+                                                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{type.label}</span>
+                                            </div>
+                                            <span className="text-sm font-black text-foreground">{type.count}</span>
+                                        </div>
+                                    ))}
+                                    <Button variant="outline" className="w-full h-12 rounded-xl mt-4 font-black uppercase tracking-widest text-[9px] border-border/50 hover:bg-primary hover:text-white transition-all shadow-sm" asChild>
+                                        <Link href="/agency/fleet">Audit Fleet Ledger</Link>
+                                    </Button>
+                                </div>
+                            </section>
+
+                            <section className="bg-[#1c2434] rounded-[2.5rem] p-8 text-white shadow-2xl relative overflow-hidden group">
+                                <div className="absolute top-0 right-0 p-10 opacity-10 rotate-12 transition-transform duration-[2000ms] group-hover:rotate-0">
+                                    <ShieldCheck size={200} />
+                                </div>
+                                <div className="relative z-10">
+                                    <div className="size-12 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center mb-6 border border-white/10 shadow-xl">
+                                        <Activity size={24} className="text-primary" />
+                                    </div>
+                                    <h4 className="text-2xl font-black uppercase tracking-tighter">NODE COMPLIANCE</h4>
+                                    <p className="text-sm font-medium text-white/60 mt-2 leading-relaxed uppercase tracking-widest opacity-80">Efficiency: {loadFactor}% load factor across all inter-city corridors.</p>
+                                    <Button variant="secondary" className="mt-8 w-full h-14 rounded-xl bg-white text-primary font-black uppercase tracking-widest text-[10px] shadow-xl" asChild>
+                                        <Link href="/agency/insights">Performance Review</Link>
                                     </Button>
                                 </div>
                             </section>
