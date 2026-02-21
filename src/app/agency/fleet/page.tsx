@@ -6,7 +6,7 @@
  * Integrates with EataSync S3 for vehicle media management.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection, useFirebase } from '@/firebase';
 import { doc, collection, query, where, updateDoc, serverTimestamp, deleteDoc } from 'firebase/firestore';
@@ -93,7 +93,7 @@ const EditAssetForm = ({ asset, onComplete }: { asset: FleetAsset, onComplete: (
         const formData = new FormData(e.currentTarget);
         const updates = {
             firstName: formData.get('model') as string,
-            photoUrl: syncedUrl,
+            photoUrl: syncedUrl || asset.photoUrl || '',
             vehicleDetails: {
                 ...asset.vehicleDetails,
                 model: formData.get('model') as string,
@@ -289,7 +289,7 @@ export default function AgencyFleetPage() {
                                             </div>
                                             <div>
                                                 <div className="flex items-center gap-2 mb-1.5">
-                                                    <div className={cn("size-1.5 rounded-full", asset.isOnline ? "bg-green-500 animate-pulse" : "bg-slate-400")}></div>
+                                                    <div className={cn("size-1.5 rounded-full", asset.isOnline ? "bg-green-500 animate-pulse" : "bg-slate-500")}></div>
                                                     <span className={cn("text-[8px] font-black uppercase tracking-widest", asset.isOnline ? "text-green-500" : "text-muted-foreground opacity-40")}>{asset.isOnline ? 'Grid Active' : 'Offline'}</span>
                                                 </div>
                                                 <h3 className="text-foreground text-xl font-black uppercase tracking-tighter leading-tight group-hover:text-primary transition-colors truncate max-w-[150px]">{asset.vehicleDetails.model}</h3>
@@ -335,9 +335,9 @@ export default function AgencyFleetPage() {
             </main>
 
             <Dialog open={!!editingAsset} onOpenChange={(open) => !open && setEditingAsset(null)}>
-                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
                     <DialogHeader className="p-8 bg-secondary/30 border-b">
-                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
                             <Sparkles className="text-primary size-6 animate-pulse" /> Asset Intelligence
                         </DialogTitle>
                         <DialogDescription className="text-xs font-bold uppercase tracking-widest mt-1">Refine vehicle manifest nodes</DialogDescription>
@@ -350,7 +350,7 @@ export default function AgencyFleetPage() {
                 </DialogContent>
             </Dialog>
 
-            <Link href="/agency/fleet/new" className="fixed right-6 bottom-32 lg:bottom-10 lg:right-10 flex h-16 w-auto px-8 items-center justify-center gap-3 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/40 hover:bg-red-600 active:scale-95 transition-all z-50 border border-white/10 group overflow-hidden">
+            <Link href="/agency/fleet/new" className="fixed right-6 bottom-32 lg:bottom-10 lg:right-10 flex h-16 w-auto px-8 items-center justify-center gap-3 rounded-[2rem] bg-primary text-white shadow-2xl shadow-primary/40 hover:bg-red-600 active:scale-[0.98] transition-all z-50 border border-white/10 group overflow-hidden">
                 <Plus className="group-hover:rotate-90 transition-transform duration-500" />
                 <span className="font-black text-[11px] uppercase tracking-[0.3em]">Deploy New Asset</span>
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
