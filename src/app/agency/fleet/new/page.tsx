@@ -87,19 +87,21 @@ export default function DeployAssetPage() {
             const assetRef = doc(fleetCol);
             batch.set(assetRef, { id: assetRef.id, ...assetData });
 
-            // 2. Atomic Sync: Increment Count in Fleet Hub Node
+            // 2. Atomic Sync: Set/Merge Count in Fleet Hub Node
+            // Using batch.set with merge: true ensures the document is created if it doesn't exist
             const fleetHubRef = doc(firestore, 'fleet', user.uid);
             const busKey = `bus${capacityType}`;
-            batch.update(fleetHubRef, {
+            batch.set(fleetHubRef, {
                 [busKey]: increment(1),
                 updatedAt: serverTimestamp()
-            });
+            }, { merge: true });
 
             await batch.commit();
 
             toast({ title: "Asset Node Deployed", description: "Vehicle synchronized. Awaiting administrative audit." });
             router.push('/agency/fleet');
         } catch (error: any) {
+            console.error("Fleet sync failure:", error);
             toast({ variant: 'destructive', title: 'Sync Failure', description: error.message });
         } finally {
             setIsSaving(false);
