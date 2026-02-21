@@ -65,7 +65,7 @@ export default function HotelSidebar() {
 
     const financeItems = [
         { href: '/hotel/wallet', label: 'Earnings Ledger', icon: Wallet },
-        { href: '/hotel/payouts', label: 'Settlement Hub', icon: DollarSign },
+        { href: '/payout/request', label: 'Settlement Hub', icon: DollarSign },
     ];
   
     return (
@@ -132,14 +132,14 @@ export default function HotelSidebar() {
                     <SidebarMenuItem key={item.href} className="mb-1">
                         <Link href={item.href} passHref>
                         <SidebarMenuButton 
-                            isActive={pathname.startsWith(item.href)} 
+                            isActive={pathname === item.href} 
                             tooltip={item.label}
                             className={cn(
                                 "h-12 rounded-xl px-4 font-bold transition-all duration-500 text-[11px] uppercase tracking-widest",
-                                pathname.startsWith(item.href) ? "bg-primary text-white shadow-xl shadow-primary/20" : "text-[#8a99af] hover:bg-[#333a48] hover:text-white"
+                                pathname === item.href ? "bg-primary text-white shadow-xl shadow-primary/20" : "text-[#8a99af] hover:bg-[#333a48] hover:text-white"
                             )}
                         >
-                            <item.icon className={cn("size-5", pathname.startsWith(item.href) && "animate-pulse")} />
+                            <item.icon className={cn("size-5", pathname === item.href && "animate-pulse")} />
                             <span>{item.label}</span>
                         </SidebarMenuButton>
                         </Link>

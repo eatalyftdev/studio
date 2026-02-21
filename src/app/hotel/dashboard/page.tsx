@@ -37,7 +37,8 @@ import {
   Sun,
   Moon,
   MapPin,
-  ArrowRight
+  ArrowRight,
+  Wallet
 } from 'lucide-react';
 import {
   Card,
@@ -77,33 +78,38 @@ const chartConfig = {
   },
 } satisfies ChartConfig;
 
-const StatCard = ({ title, value, detail, trend, icon: Icon, color }: { title: string, value: string, detail: string, trend: 'up' | 'down', icon: React.ElementType, color: string }) => (
-    <Card className="border-none shadow-sm hover:shadow-xl transition-all duration-700 group bg-card h-full rounded-[2.5rem] overflow-hidden relative">
-        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-        <CardContent className="p-8 flex flex-col h-full justify-between relative z-10">
-            <div className="flex justify-between items-start mb-6">
-                <div className={cn("size-14 rounded-2xl flex items-center justify-center text-white shadow-2xl transition-all duration-700 group-hover:scale-110 group-hover:rotate-3", color)}>
-                    <Icon className="size-7" />
+const StatCard = ({ title, value, detail, trend, icon: Icon, color, href }: { title: string, value: string, detail: string, trend: 'up' | 'down', icon: React.ElementType, color: string, href?: string }) => {
+    const content = (
+        <Card className="border-none shadow-sm hover:shadow-xl transition-all duration-700 group bg-card h-full rounded-[2.5rem] overflow-hidden relative">
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
+            <CardContent className="p-8 flex flex-col h-full justify-between relative z-10">
+                <div className="flex justify-between items-start mb-6">
+                    <div className={cn("size-14 rounded-2xl flex items-center justify-center text-white shadow-2xl transition-all duration-700 group-hover:scale-110 group-hover:rotate-3", color)}>
+                        <Icon className="size-7" />
+                    </div>
+                    <span className={cn(
+                        "flex items-center text-[10px] font-black px-3 py-1.5 rounded-xl uppercase tracking-tighter shadow-sm border",
+                        trend === 'up' ? "text-green-500 bg-green-500/10 border-green-500/20" : "text-destructive bg-destructive/10 border-destructive/20"
+                    )}>
+                        {trend === 'up' ? <ArrowUpRight className="size-3 mr-1" /> : <ArrowDownRight className="size-3 mr-1" />} 
+                        {trend === 'up' ? '8.4%' : '1.5%'}
+                    </span>
                 </div>
-                <span className={cn(
-                    "flex items-center text-[10px] font-black px-3 py-1.5 rounded-xl uppercase tracking-tighter shadow-sm border",
-                    trend === 'up' ? "text-green-500 bg-green-500/10 border-green-500/20" : "text-destructive bg-destructive/10 border-destructive/20"
-                )}>
-                    {trend === 'up' ? <ArrowUpRight className="size-3 mr-1" /> : <ArrowDownRight className="size-3 mr-1" />} 
-                    {trend === 'up' ? '8.4%' : '1.5%'}
-                </span>
-            </div>
-            <div>
-                <h3 className="text-3xl md:text-4xl font-black tracking-tighter text-foreground truncate leading-none">{value}</h3>
-                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-3 opacity-60">{title}</p>
-            </div>
-            <p className="text-[9px] text-muted-foreground mt-6 flex items-center gap-2 uppercase tracking-widest font-bold opacity-40 group-hover:opacity-100 transition-opacity">
-                <Activity size={10} className="text-primary" /> {detail}
-            </p>
-        </CardContent>
-        <div className="absolute -right-6 -bottom-6 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
-    </Card>
-);
+                <div>
+                    <h3 className="text-3xl md:text-4xl font-black tracking-tighter text-foreground truncate leading-none">{value}</h3>
+                    <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-3 opacity-60">{title}</p>
+                </div>
+                <p className="text-[9px] text-muted-foreground mt-6 flex items-center gap-2 uppercase tracking-widest font-bold opacity-40 group-hover:opacity-100 transition-opacity">
+                    <Activity size={10} className="text-primary" /> {detail}
+                </p>
+            </CardContent>
+            <div className="absolute -right-6 -bottom-6 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
+        </Card>
+    );
+
+    if (href) return <Link href={href} className="block h-full">{content}</Link>;
+    return content;
+};
 
 export default function HotelDashboard() {
     const { user, isUserLoading } = useUser();
@@ -181,7 +187,7 @@ export default function HotelDashboard() {
                             <AvatarImage src={hotel?.photoUrl || user?.photoURL || ''} className="object-cover" />
                             <AvatarFallback className="font-black bg-secondary text-primary uppercase">{hotel?.name?.[0] || 'H'}</AvatarFallback>
                         </Avatar>
-                        <div className="absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background bg-green-500 animate-pulse"></div>
+                        <div className={cn("absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background bg-green-500 animate-pulse")}></div>
                     </div>
                     <div className="flex flex-col min-w-0">
                         <h1 className="text-xl font-black uppercase tracking-tighter truncate max-w-[200px] leading-none text-foreground">{hotel?.name || 'Hospitality Hub'}</h1>
@@ -220,6 +226,7 @@ export default function HotelDashboard() {
                             trend="up" 
                             icon={DollarSign} 
                             color="bg-primary shadow-primary/30"
+                            href="/hotel/wallet"
                         />
                         <StatCard 
                             title="Occupancy Rate" 
@@ -240,7 +247,7 @@ export default function HotelDashboard() {
                         <StatCard 
                             title="Partner Score" 
                             value={(hotel?.rating || 4.9).toFixed(1)} 
-                            detail="Ecosystem trust audit" 
+                            detail={`Audit of ${stats.totalMissions} verified missions`} 
                             trend="up" 
                             icon={Star} 
                             color="bg-amber-500 shadow-amber-500/30"
