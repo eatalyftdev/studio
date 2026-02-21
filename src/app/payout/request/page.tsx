@@ -25,7 +25,8 @@ import {
     History,
     ShieldCheck,
     Zap,
-    CircleDollarSign
+    CircleDollarSign,
+    Clock
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -75,7 +76,6 @@ function PayoutRequestContent() {
         PAYOUT_METHODS.find(m => m.id === method) || PAYOUT_METHODS[0]
     , [method]);
 
-    // Apply the dynamic percentage fee only to external methods
     const platformFeePercent = financeSettings?.payoutFeePercent ?? 2.5;
     const platformFeeAmount = useMemo(() => {
         if (!selectedMethodConfig.hasFee) return 0;
@@ -134,7 +134,6 @@ function PayoutRequestContent() {
 
     return (
         <div className="min-h-screen bg-background text-foreground font-display selection:bg-primary selection:text-white transition-colors duration-700">
-            {/* Professional Header Hub */}
             <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4">
                 <div className="max-w-7xl mx-auto flex items-center justify-between">
                     <div className="flex items-center gap-4">
@@ -155,10 +154,8 @@ function PayoutRequestContent() {
             <main className="max-w-7xl mx-auto w-full p-6 md:p-10 lg:p-12 space-y-12">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
                     
-                    {/* Finance Ledger Column */}
                     <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
                         
-                        {/* Liquidity Overview */}
                         <section className="p-10 rounded-[3rem] bg-gradient-to-br from-[#1c2434] via-primary to-red-900 text-white shadow-2xl relative overflow-hidden group">
                             <div className="absolute -right-10 -top-10 size-64 bg-white/10 rounded-full blur-[80px] group-hover:scale-110 transition-transform duration-1000"></div>
                             
@@ -181,7 +178,6 @@ function PayoutRequestContent() {
                             </div>
                         </section>
 
-                        {/* Request Terminal */}
                         <section className="space-y-8">
                             <div className="space-y-4">
                                 <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Settlement Magnitude</Label>
@@ -250,7 +246,7 @@ function PayoutRequestContent() {
                                         </Label>
                                         <div className="relative group">
                                             <Input 
-                                                className="h-16 bg-background border-border/50 rounded-2xl font-black text-lg px-6 focus-visible:ring-primary/20 shadow-sm"
+                                                className="h-16 bg-background border-border/50 rounded-2xl font-black text-lg px-6 focus-visible:ring-primary/20 shadow-sm text-foreground"
                                                 placeholder={method === 'bank' ? "IBAN / Account Number" : "6XX XXX XXX"}
                                                 value={methodDetails}
                                                 onChange={(e) => setMethodDetails(e.target.value)}
@@ -262,7 +258,6 @@ function PayoutRequestContent() {
                         </section>
                     </div>
 
-                    {/* Right Pane: Summary & Audit */}
                     <div className="lg:col-span-5 space-y-8 lg:sticky lg:top-28 animate-in fade-in slide-in-from-right-4 duration-1000 delay-200">
                         <section className="space-y-6">
                             <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Manifest Audit</h3>
@@ -324,8 +319,8 @@ function PayoutRequestContent() {
                         </div>
                     </div>
                 </div>
-            </div>
-        </main>
+            </main>
+        </div>
     );
 }
 
