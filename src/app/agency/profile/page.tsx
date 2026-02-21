@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth, useCollection } from '@/firebase';
+import { useUser, useDoc, useMemoFirebase, useFirestore, useAuth, useCollection } from '@/firebase';
 import { doc, serverTimestamp, collection, query, where, updateDoc, getDoc, setDoc } from 'firebase/firestore';
 import { signOut, updateProfile } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -199,6 +199,13 @@ export default function AgencyProfilePage() {
         }
     };
 
+    const handleLogout = async () => {
+        if (auth) {
+            await signOut(auth);
+            router.push('/signup/agency/login');
+        }
+    };
+
     if (isUserLoading || isAgencyLoading || isFleetLoading) return <LoadingSpinner />;
     if (!agency) return null;
 
@@ -270,6 +277,10 @@ export default function AgencyProfilePage() {
                                         </div>
                                     </div>
                                 </div>
+
+                                <Button variant="outline" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white shadow-sm mt-10 transition-all active:scale-95" onClick={handleLogout}>
+                                    <LogOut size={18} className="mr-2" /> Terminate Session
+                                </Button>
                             </CardContent>
                         </Card>
 
