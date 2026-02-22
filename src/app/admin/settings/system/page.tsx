@@ -31,7 +31,8 @@ import {
     Smartphone,
     Link as LinkIcon,
     SmartphoneNfc,
-    SmartphoneCharging
+    SmartphoneCharging,
+    CircleDollarSign
 } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { useS3Upload } from '@/hooks/use-s3-upload';
@@ -95,12 +96,30 @@ export default function SystemSettingsPage() {
   const { uploadFile, isUploading } = useS3Upload();
 
   const maintenanceRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/maintenance', 'main') : null, [firestore]);
-  const launchRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/launch', 'countdown') : null, [firestore]);
-  const showcaseRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/app_showcase', 'config') : null, [firestore]);
-  const heroRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/hero', 'config') : null, [firestore]);
-  const frontendRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/frontend', 'config') : null, [firestore]);
-  const taxRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/tax', 'config') : null, [firestore]);
-  const financeRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/finance', 'config') : null, [firestore]);
+  const launchRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/launch', 'countdown');
+  }, [firestore]);
+  const showcaseRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/app_showcase', 'config');
+  }, [firestore]);
+  const heroRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/hero', 'config');
+  }, [firestore]);
+  const frontendRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/frontend', 'config');
+  }, [firestore]);
+  const taxRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/tax', 'config');
+  }, [firestore]);
+  const financeRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/finance', 'config');
+  }, [firestore]);
   const featuresQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'system/settings/features')) : null, [firestore]);
 
   const { data: maintenance, isLoading: isMainLoading } = useDoc<MaintenanceConfig>(maintenanceRef);
@@ -138,7 +157,10 @@ export default function SystemSettingsPage() {
       if (hero) {
           setLocalHero(hero);
       }
-  }, [launch, showcase, hero]);
+      if (finance) {
+          setLocalPayoutFee(finance.payoutFeePercent || 2.5);
+      }
+  }, [launch, showcase, hero, finance]);
 
   const formatDateForInput = (date: Date) => {
       const year = date.getFullYear();
@@ -211,6 +233,12 @@ export default function SystemSettingsPage() {
     toast({ title: "Tax Rate Adjusted", description: `Global platform charge set to ${localTaxRate}%.` });
   };
 
+  const handleSavePayoutFee = () => {
+      if (!financeRef) return;
+      setDocumentNonBlocking(financeRef, { payoutFeePercent: Number(localPayoutFee), updatedAt: serverTimestamp() }, { merge: true });
+      toast({ title: "Payout Strategy Updated", description: "Universal settlement surcharge synchronized." });
+  };
+
   const handleFeatureToggle = (flagId: string, enabled: boolean) => {
     if (!firestore) return;
     const flagRef = doc(firestore, 'system/settings/features', flagId);
@@ -261,7 +289,7 @@ export default function SystemSettingsPage() {
                                     <input type="file" id={`hero-media-${field}`} className="sr-only" onChange={(e) => handleMediaSync(field as any, 'hero', e)} accept="image/*" disabled={isUploading} />
                                     <Label htmlFor={`hero-media-${field}`} className="absolute inset-0 z-20 cursor-pointer"></Label>
                                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                        {isUploading ? <Loader2 className="animate-spin text-white" /> : <Camera size={20} className="text-white" />}
+                                        {isUploading ? <Loader2 className="animate-spin text-white" /> : <Camera className="size-20" className="text-white" />}
                                     </div>
                                 </div>
                             </div>
@@ -322,6 +350,40 @@ export default function SystemSettingsPage() {
         </div>
 
         <div className="space-y-6">
+            {/* Financial Protocols Restored */}
+            <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
+                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
+                    <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-xl bg-primary/5 flex items-center justify-center text-primary shadow-sm border border-primary/10">
+                            <CircleDollarSign size={20} />
+                        </div>
+                        <div>
+                            <CardTitle className="text-lg font-black uppercase tracking-tight">Financial Protocols</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Global settlement and payout surcharges</CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-8 space-y-8">
+                    <div className="space-y-4">
+                        <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Universal Payout Fee (%)</Label>
+                        <div className="flex gap-3">
+                            <Input 
+                                type="number" 
+                                className="h-14 bg-secondary/50 border-none rounded-2xl font-black text-2xl px-6 shadow-inner focus:ring-1 focus:ring-primary/20" 
+                                value={localPayoutFee}
+                                onChange={(e) => setLocalPayoutFee(Number(e.target.value))}
+                            />
+                            <Button className="h-14 px-8 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20 transition-all active:scale-95" onClick={handleSavePayoutFee}>
+                                Sync Fee
+                            </Button>
+                        </div>
+                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest ml-1 opacity-60">
+                            This percentage is deducted from every external settlement (Bank/MoMo).
+                        </p>
+                    </div>
+                </CardContent>
+            </Card>
+
             {/* App Showcase Management */}
             <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2rem]">
                 <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
@@ -352,7 +414,7 @@ export default function SystemSettingsPage() {
                                     <input type="file" id={`showcase-media-${field}`} className="sr-only" onChange={(e) => handleMediaSync(field as any, 'showcase', e)} accept="image/*" disabled={isUploading} />
                                     <Label htmlFor={`showcase-media-${field}`} className="absolute inset-0 z-20 cursor-pointer"></Label>
                                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                        {isUploading ? <Loader2 className="animate-spin text-white" /> : <Camera size={24} className="text-white" />}
+                                        {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera size={24} className="text-white" />}
                                     </div>
                                 </div>
                             </div>
