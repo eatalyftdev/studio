@@ -160,7 +160,10 @@ export default function SystemSettingsPage() {
       if (finance) {
           setLocalPayoutFee(finance.payoutFeePercent || 2.5);
       }
-  }, [launch, showcase, hero, finance]);
+      if (tax) {
+          setLocalTaxRate(tax.rate || 5);
+      }
+  }, [launch, showcase, hero, finance, tax]);
 
   const formatDateForInput = (date: Date) => {
       const year = date.getFullYear();
@@ -350,7 +353,7 @@ export default function SystemSettingsPage() {
         </div>
 
         <div className="space-y-6">
-            {/* Financial Protocols Restored */}
+            {/* Financial Protocols */}
             <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
                 <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
                     <div className="flex items-center gap-3">
@@ -379,6 +382,40 @@ export default function SystemSettingsPage() {
                         </div>
                         <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest ml-1 opacity-60">
                             This percentage is deducted from every external settlement (Bank/MoMo).
+                        </p>
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* Tax Protocols */}
+            <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
+                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
+                    <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-xl bg-primary/5 flex items-center justify-center text-primary shadow-sm border border-primary/10">
+                            <Percent size={20} />
+                        </div>
+                        <div>
+                            <CardTitle className="text-lg font-black uppercase tracking-tight">Tax Protocols</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Global platform tax rate</CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-8 space-y-8">
+                    <div className="space-y-4">
+                        <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Global Tax Rate (%)</Label>
+                        <div className="flex gap-3">
+                            <Input 
+                                type="number" 
+                                className="h-14 bg-secondary/50 border-none rounded-2xl font-black text-2xl px-6 shadow-inner focus:ring-1 focus:ring-primary/20" 
+                                value={localTaxRate}
+                                onChange={(e) => setLocalTaxRate(Number(e.target.value))}
+                            />
+                            <Button className="h-14 px-8 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20 transition-all active:scale-95" onClick={handleSaveTaxRate}>
+                                Sync Tax
+                            </Button>
+                        </div>
+                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest ml-1 opacity-60">
+                            Applied to every mission subtotal during checkout.
                         </p>
                     </div>
                 </CardContent>
@@ -468,7 +505,7 @@ export default function SystemSettingsPage() {
 
             {/* Launch Protocol */}
             <Card className="border-primary/20 bg-primary/5 overflow-hidden rounded-[2rem]">
-                <CardHeader className="bg-primary/10 border-b border-primary/10 pb-6">
+                <CardHeader className="bg-primary/10 border-b border-border/10 pb-6">
                     <div className="flex items-center gap-3">
                         <div className="size-10 rounded-xl bg-primary/20 flex items-center justify-center text-primary shadow-sm">
                             <Rocket size={20} />
