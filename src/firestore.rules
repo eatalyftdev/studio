@@ -186,8 +186,8 @@ service cloud.firestore {
     }
 
     match /driver_requests/{requestId} {
-      allow read: if isSignedIn() && (request.resource.data.driverId == request.auth.uid || isAdmin() || isAccountant());
-      allow update: if isSignedIn() && (request.resource.data.driverId == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (resource.data.driverId == request.auth.uid || isAdmin() || isAccountant());
+      allow update: if isSignedIn() && (resource.data.driverId == request.auth.uid || isAdmin());
     }
 
     match /parcels/{parcelId} {
