@@ -63,6 +63,7 @@ service cloud.firestore {
     match /system/settings/finance/config { allow read: if true; }
     match /system/settings/launch/countdown { allow read: if true; }
     match /system/settings/frontend/config { allow read: if true; }
+    match /system/settings/app_showcase/config { allow read: if true; }
 
     // PUBLIC NODES: Authorized for global discovery
     match /destinations/{id} { allow read: if true; allow write: if isAdmin(); }
