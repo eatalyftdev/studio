@@ -79,19 +79,26 @@ function PwaRedirect() {
 
 export default function AppInitializer({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
-  const { isAdmin } = useAdmin();
+  const { isAdmin, isAccountant } = useAdmin();
   const [themeLoaded, setThemeLoaded] = useState(false);
   const pathname = usePathname();
+  const router = useRouter();
   
   // Global foreground notification listener
   useNotifications();
   
-  const settingsRef = useMemoFirebase(() => {
+  const maintenanceRef = useMemoFirebase(() => {
     if (!firestore) return null;
     return doc(firestore, 'system/settings/maintenance', 'main');
   }, [firestore]);
 
-  const { data: settings, isLoading } = useDoc(settingsRef);
+  const launchRef = useMemoFirebase(() => {
+      if (!firestore) return null;
+      return doc(firestore, 'system/settings/launch', 'countdown');
+  }, [firestore]);
+
+  const { data: maintenance, isLoading: isMainLoading } = useDoc(maintenanceRef);
+  const { data: launch, isLoading: isLaunchLoading } = useDoc(launchRef);
 
   useEffect(() => {
     // Apply theme on mount
@@ -104,12 +111,30 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     setThemeLoaded(true);
   }, []);
 
+  // Launch & Maintenance Redirection Logic
+  useEffect(() => {
+      if (isLaunchLoading || isAdmin || isAccountant) return;
+
+      const isLaunchActive = launch?.enabled;
+      const targetDate = launch?.targetDate?.toDate ? launch.targetDate.toDate() : (launch?.targetDate?.seconds ? new Date(launch.targetDate.seconds * 1000) : null);
+      const isStillCounting = targetDate && targetDate > new Date();
+
+      if (isLaunchActive && isStillCounting) {
+          if (pathname !== '/launch') {
+              router.replace('/launch');
+          }
+      } else if (pathname === '/launch') {
+          // If launch ended or disabled but we are on the page, go home
+          router.replace('/');
+      }
+  }, [launch, isLaunchLoading, isAdmin, isAccountant, pathname, router]);
+
   // Optimized for Verification Bots: Do not block the landing page with a spinner
-  if ((isLoading || !themeLoaded) && pathname !== '/') {
+  if ((isMainLoading || isLaunchLoading || !themeLoaded) && pathname !== '/' && pathname !== '/launch') {
     return <LoadingSpinner />;
   }
 
-  if (settings?.enabled && !isAdmin) {
+  if (maintenance?.enabled && !isAdmin && !isAccountant) {
      return <MaintenancePage />;
   }
   

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -9,14 +9,21 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, serverTimestamp, collection, query } from 'firebase/firestore';
+import { doc, serverTimestamp, collection, query, Timestamp } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
-import { AlertTriangle, Power, Settings, Globe, Sparkles, Database, Percent, ShieldCheck, DollarSign } from 'lucide-react';
+import { AlertTriangle, Power, Settings, Globe, Sparkles, Database, Percent, ShieldCheck, DollarSign, Rocket, Clock } from 'lucide-react';
 
 type MaintenanceConfig = {
     enabled: boolean;
     message: string;
+}
+
+type LaunchConfig = {
+    enabled: boolean;
+    targetDate: any;
+    title: string;
+    subtitle: string;
 }
 
 type FrontendConfig = {
@@ -44,12 +51,14 @@ export default function SystemSettingsPage() {
   const firestore = useFirestore();
 
   const maintenanceRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/maintenance', 'main') : null, [firestore]);
+  const launchRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/launch', 'countdown') : null, [firestore]);
   const frontendRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/frontend', 'config') : null, [firestore]);
   const taxRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/tax', 'config') : null, [firestore]);
   const financeRef = useMemoFirebase(() => firestore ? doc(firestore, 'system/settings/finance', 'config') : null, [firestore]);
   const featuresQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'system/settings/features')) : null, [firestore]);
 
   const { data: maintenance, isLoading: isMainLoading } = useDoc<MaintenanceConfig>(maintenanceRef);
+  const { data: launch, isLoading: isLaunchLoading } = useDoc<LaunchConfig>(launchRef);
   const { data: frontend, isLoading: isFrontLoading } = useDoc<FrontendConfig>(frontendRef);
   const { data: tax, isLoading: isTaxLoading } = useDoc<TaxConfig>(taxRef);
   const { data: finance, isLoading: isFinanceLoading } = useDoc<FinanceConfig>(financeRef);
@@ -58,11 +67,41 @@ export default function SystemSettingsPage() {
   const [localAppName, setLocalAppName] = useState('');
   const [localTaxRate, setLocalTaxRate] = useState<number>(5);
   const [localPayoutFee, setLocalPayoutFee] = useState<number>(2.5);
+  const [localLaunchDate, setLocalLaunchDate] = useState('');
+
+  useEffect(() => {
+      if (launch?.targetDate) {
+          const d = launch.targetDate.toDate ? launch.targetDate.toDate() : new Date(launch.targetDate.seconds * 1000);
+          setLocalLaunchDate(formatDateForInput(d));
+      }
+  }, [launch]);
+
+  const formatDateForInput = (date: Date) => {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      const hours = String(date.getHours()).padStart(2, '0');
+      const minutes = String(date.getMinutes()).padStart(2, '0');
+      return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
 
   const handleMaintenanceToggle = (checked: boolean) => {
     if (!maintenanceRef) return;
     setDocumentNonBlocking(maintenanceRef, { enabled: checked, updatedAt: serverTimestamp() }, { merge: true });
     toast({ title: `Platform ${checked ? 'OFFLINE' : 'ONLINE'}`, description: "Maintenance mode state has been synchronized." });
+  };
+
+  const handleLaunchToggle = (checked: boolean) => {
+      if (!launchRef) return;
+      setDocumentNonBlocking(launchRef, { enabled: checked, updatedAt: serverTimestamp() }, { merge: true });
+      toast({ title: `Launch Protocol ${checked ? 'ACTIVE' : 'PASSIVE'}`, description: "Countdown terminal visibility updated." });
+  };
+
+  const handleSaveLaunchDate = () => {
+      if (!launchRef || !localLaunchDate) return;
+      const targetDate = Timestamp.fromDate(new Date(localLaunchDate));
+      setDocumentNonBlocking(launchRef, { targetDate, updatedAt: serverTimestamp() }, { merge: true });
+      toast({ title: "Target Node Synced", description: "Launch countdown has been recalibrated." });
   };
 
   const handleSaveFrontend = () => {
@@ -96,7 +135,7 @@ export default function SystemSettingsPage() {
     toast({ title: "Protocol Adjusted", description: `Feature node ${flagId} has been updated.` });
   };
 
-  if (isMainLoading || isFrontLoading || isFeatLoading || isTaxLoading || isFinanceLoading) return <LoadingSpinner />;
+  if (isMainLoading || isFrontLoading || isFeatLoading || isTaxLoading || isFinanceLoading || isLaunchLoading) return <LoadingSpinner />;
 
   return (
     <div className="flex-1 space-y-6 p-4 pt-6 md:p-8 animate-in fade-in duration-700">
@@ -109,6 +148,45 @@ export default function SystemSettingsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="space-y-6">
+            <Card className="border-primary/20 bg-primary/5 overflow-hidden rounded-[2rem]">
+                <CardHeader className="bg-primary/10 border-b border-primary/10 pb-6">
+                    <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-xl bg-primary/20 flex items-center justify-center text-primary shadow-sm">
+                            <Rocket size={20} />
+                        </div>
+                        <div>
+                            <CardTitle className="text-lg font-black uppercase tracking-tight">Launch Protocol</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Cinematic Countdown Terminal</CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-8 space-y-8">
+                    <div className="flex items-center justify-between p-4 rounded-2xl bg-secondary/30 border border-border/50">
+                        <div className="space-y-1">
+                            <p className="text-sm font-black uppercase tracking-tighter text-foreground">Broadcast Countdown</p>
+                            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Toggle launch terminal visibility</p>
+                        </div>
+                        <Switch checked={launch?.enabled} onCheckedChange={handleLaunchToggle} />
+                    </div>
+
+                    <div className="space-y-3">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Target Sync Date</Label>
+                        <div className="flex flex-col sm:flex-row items-center gap-3">
+                            <div className="relative group flex-1 w-full">
+                                <Clock className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-primary opacity-40 group-focus-within:opacity-100 transition-opacity" />
+                                <Input 
+                                    type="datetime-local"
+                                    className="h-14 bg-secondary/50 border-none rounded-2xl font-black text-xs uppercase pl-12 shadow-inner" 
+                                    value={localLaunchDate} 
+                                    onChange={(e) => setLocalLaunchDate(e.target.value)}
+                                />
+                            </div>
+                            <Button variant="outline" className="h-14 px-8 rounded-2xl font-black uppercase tracking-widest text-[10px] w-full sm:w-auto" onClick={handleSaveLaunchDate}>Recalibrate</Button>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
             <Card className="border-destructive/20 bg-destructive/5 overflow-hidden rounded-[2rem]">
                 <CardHeader className="bg-destructive/10 border-b border-destructive/10 pb-6">
                     <div className="flex items-center gap-3">
@@ -165,6 +243,45 @@ export default function SystemSettingsPage() {
                             <Button variant="outline" className="h-12 px-6 rounded-xl font-black uppercase tracking-widest text-[10px]" onClick={handleSaveTaxRate}>Commit</Button>
                         </div>
                     </div>
+                </CardContent>
+            </Card>
+        </div>
+
+        <div className="space-y-6">
+            <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2rem]">
+                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
+                    <div className="flex items-center gap-3">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
+                            <Sparkles size={20} />
+                        </div>
+                        <div>
+                            <CardTitle className="text-lg font-black uppercase tracking-tight">Feature Protocols</CardTitle>
+                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Real-time ecosystem functionality toggles</CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-8">
+                    {features && features.filter(f => f.id !== '_init').length > 0 ? (
+                        <div className="space-y-4">
+                            {features?.filter(f => f.id !== '_init').map(flag => (
+                                <div key={flag.id} className="flex items-center justify-between p-5 rounded-2xl bg-secondary/30 border border-border/50 transition-all hover:border-primary/20 group">
+                                    <div className="space-y-1">
+                                        <p className="text-sm font-black uppercase tracking-tighter group-hover:text-primary transition-colors">{flag.id.replace(/_/g, ' ')}</p>
+                                        <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest leading-relaxed">{flag.description}</p>
+                                    </div>
+                                    <Switch
+                                        checked={flag.enabled}
+                                        onCheckedChange={(checked) => handleFeatureToggle(flag.id, checked)}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="py-12 text-center flex flex-col items-center gap-4 opacity-30 grayscale">
+                            <Database size={48} />
+                            <p className="text-[10px] font-black uppercase tracking-[0.3em]">No Feature Flags Defined</p>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
 
@@ -224,60 +341,6 @@ export default function SystemSettingsPage() {
                         <Button variant="outline" className="h-12 px-6 rounded-xl font-black uppercase tracking-widest text-[10px]" onClick={handleSaveFrontend}>Sync</Button>
                      </div>
                    </div>
-                </CardContent>
-            </Card>
-        </div>
-
-        <div className="space-y-6">
-            <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2rem]">
-                <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
-                    <div className="flex items-center gap-3">
-                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
-                            <Sparkles size={20} />
-                        </div>
-                        <div>
-                            <CardTitle className="text-lg font-black uppercase tracking-tight">Feature Protocols</CardTitle>
-                            <CardDescription className="text-[10px] font-bold uppercase tracking-widest mt-1">Real-time ecosystem functionality toggles</CardDescription>
-                        </div>
-                    </div>
-                </CardHeader>
-                <CardContent className="p-8">
-                    {features && features.filter(f => f.id !== '_init').length > 0 ? (
-                        <div className="space-y-4">
-                            {features?.filter(f => f.id !== '_init').map(flag => (
-                                <div key={flag.id} className="flex items-center justify-between p-5 rounded-2xl bg-secondary/30 border border-border/50 transition-all hover:border-primary/20 group">
-                                    <div className="space-y-1">
-                                        <p className="text-sm font-black uppercase tracking-tighter group-hover:text-primary transition-colors">{flag.id.replace(/_/g, ' ')}</p>
-                                        <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest leading-relaxed">{flag.description}</p>
-                                    </div>
-                                    <Switch
-                                        checked={flag.enabled}
-                                        onCheckedChange={(checked) => handleFeatureToggle(flag.id, checked)}
-                                    />
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="py-12 text-center flex flex-col items-center gap-4 opacity-30 grayscale">
-                            <Database size={48} />
-                            <p className="text-[10px] font-black uppercase tracking-[0.3em]">No Feature Flags Defined</p>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
-
-            <Card className="border-none shadow-sm bg-primary text-white overflow-hidden rounded-[2rem]">
-                <CardContent className="p-8">
-                    <div className="size-12 rounded-xl bg-white/20 flex items-center justify-center mb-6">
-                        <Settings size={24} />
-                    </div>
-                    <h3 className="text-xl font-black uppercase tracking-tight">System Initializer</h3>
-                    <p className="text-sm font-medium text-white/80 mt-2 leading-relaxed uppercase tracking-widest opacity-80">
-                        Populate your database with high-fidelity manifest nodes for testing.
-                    </p>
-                    <Button asChild variant="secondary" className="w-full h-14 mt-8 rounded-2xl bg-white text-primary font-black uppercase tracking-widest text-[10px] shadow-xl">
-                        <Link href="/admin/settings/system/seed">Access Initializer Node</Link>
-                    </Button>
                 </CardContent>
             </Card>
         </div>

@@ -37,6 +37,15 @@ export const systemSettingsData = {
             updatedAt: SEED_TS,
         }
     },
+    launch: {
+        countdown: {
+            enabled: false,
+            targetDate: SEED_TS,
+            title: "The Horizon is Expanding",
+            subtitle: "Preparing for the ultimate urban mobility shift in Cameroon. Protocol AM-04 incoming.",
+            updatedAt: SEED_TS,
+        }
+    },
     maintenance: {
       main: {
         enabled: false,
