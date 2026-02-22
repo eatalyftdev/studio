@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Facebook, Twitter, Instagram, Linkedin, Phone, MapPin, ExternalLink, ShieldCheck } from "lucide-react";
+import { Facebook, Twitter, Instagram, Linkedin, Phone, MapPin, ExternalLink, ShieldCheck, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/lib/i18n.tsx";
@@ -47,6 +47,9 @@ export default function Footer() {
           </Link>
           <Link href="#services" className="text-sm hover:text-primary transition-colors" prefetch={false}>
             {t('footer_services')}
+          </Link>
+          <Link href="https://creators.eatalyft.cm" target="_blank" className="text-sm text-primary font-bold hover:underline flex items-center gap-2" prefetch={false}>
+            <Sparkles size={14} /> {t('footer_creators')}
           </Link>
           <Link href="/faq" className="text-sm hover:text-primary flex items-center gap-1 transition-colors" prefetch={false}>
             FAQ Hub <ExternalLink size={12} />

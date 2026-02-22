@@ -1,4 +1,3 @@
-
 import Header from '@/components/header';
 import HeroSection from '@/components/sections/hero';
 import AboutSection from '@/components/sections/about';
@@ -19,6 +18,7 @@ import AgenciesSection from '@/components/sections/agencies';
 import HandymenSection from '@/components/sections/handymen';
 import NanniesSection from '@/components/sections/nannies';
 import DestinationsSection from '@/components/sections/destinations';
+import CreatorsSection from '@/components/sections/creators';
 
 export default function Home() {
   const jsonLd = {
@@ -61,6 +61,7 @@ export default function Home() {
         <LogisticsSection />
         <AgenciesSection />
         <PartnersSection />
+        <CreatorsSection />
         <OffersSection />
         <ReviewsSection />
         <PartnerWithUsSection />
