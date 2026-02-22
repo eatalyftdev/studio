@@ -12,7 +12,8 @@ import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase
 import { doc, serverTimestamp, collection, query, Timestamp } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import LoadingSpinner from '@/components/loading-spinner';
-import { AlertTriangle, Power, Settings, Globe, Sparkles, Database, Percent, ShieldCheck, DollarSign, Rocket, Clock } from 'lucide-react';
+import { AlertTriangle, Power, Settings, Globe, Sparkles, Database, Percent, ShieldCheck, DollarSign, Rocket, Clock, FileText } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
 
 type MaintenanceConfig = {
     enabled: boolean;
@@ -68,11 +69,17 @@ export default function SystemSettingsPage() {
   const [localTaxRate, setLocalTaxRate] = useState<number>(5);
   const [localPayoutFee, setLocalPayoutFee] = useState<number>(2.5);
   const [localLaunchDate, setLocalLaunchDate] = useState('');
+  const [localLaunchTitle, setLocalLaunchTitle] = useState('');
+  const [localLaunchSubtitle, setLocalLaunchSubtitle] = useState('');
 
   useEffect(() => {
       if (launch?.targetDate) {
           const d = launch.targetDate.toDate ? launch.targetDate.toDate() : new Date(launch.targetDate.seconds * 1000);
           setLocalLaunchDate(formatDateForInput(d));
+      }
+      if (launch) {
+          setLocalLaunchTitle(launch.title || '');
+          setLocalLaunchSubtitle(launch.subtitle || '');
       }
   }, [launch]);
 
@@ -97,11 +104,16 @@ export default function SystemSettingsPage() {
       toast({ title: `Launch Protocol ${checked ? 'ACTIVE' : 'PASSIVE'}`, description: "Countdown terminal visibility updated." });
   };
 
-  const handleSaveLaunchDate = () => {
+  const handleSaveLaunchConfig = () => {
       if (!launchRef || !localLaunchDate) return;
       const targetDate = Timestamp.fromDate(new Date(localLaunchDate));
-      setDocumentNonBlocking(launchRef, { targetDate, updatedAt: serverTimestamp() }, { merge: true });
-      toast({ title: "Target Node Synced", description: "Launch countdown has been recalibrated." });
+      setDocumentNonBlocking(launchRef, { 
+          targetDate, 
+          title: localLaunchTitle,
+          subtitle: localLaunchSubtitle,
+          updatedAt: serverTimestamp() 
+      }, { merge: true });
+      toast({ title: "Launch Manifest Synced", description: "All protocol parameters have been recalibrated." });
   };
 
   const handleSaveFrontend = () => {
@@ -169,20 +181,50 @@ export default function SystemSettingsPage() {
                         <Switch checked={launch?.enabled} onCheckedChange={handleLaunchToggle} />
                     </div>
 
-                    <div className="space-y-3">
-                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Target Sync Date</Label>
-                        <div className="flex flex-col sm:flex-row items-center gap-3">
-                            <div className="relative group flex-1 w-full">
-                                <Clock className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-primary opacity-40 group-focus-within:opacity-100 transition-opacity" />
-                                <Input 
-                                    type="datetime-local"
-                                    className="h-14 bg-secondary/50 border-none rounded-2xl font-black text-xs uppercase pl-12 shadow-inner" 
-                                    value={localLaunchDate} 
-                                    onChange={(e) => setLocalLaunchDate(e.target.value)}
-                                />
-                            </div>
-                            <Button variant="outline" className="h-14 px-8 rounded-2xl font-black uppercase tracking-widest text-[10px] w-full sm:w-auto" onClick={handleSaveLaunchDate}>Recalibrate</Button>
+                    <div className="space-y-6">
+                        <div className="space-y-3">
+                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Launch Headline</Label>
+                            <Input 
+                                className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" 
+                                placeholder="e.g. Something Big is Coming" 
+                                value={localLaunchTitle}
+                                onChange={(e) => setLocalLaunchTitle(e.target.value)}
+                            />
                         </div>
+
+                        <div className="space-y-3">
+                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Launch Subtitle</Label>
+                            <Textarea 
+                                className="bg-secondary/50 border-none rounded-2xl font-medium p-6 shadow-inner resize-none" 
+                                placeholder="Detailed anticipation message..." 
+                                value={localLaunchSubtitle}
+                                onChange={(e) => setLocalLaunchSubtitle(e.target.value)}
+                                rows={3}
+                            />
+                        </div>
+
+                        <div className="space-y-3">
+                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Target Sync Date</Label>
+                            <div className="flex flex-col sm:flex-row items-center gap-3">
+                                <div className="relative group flex-1 w-full">
+                                    <Clock className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-primary opacity-40 group-focus-within:opacity-100 transition-opacity" />
+                                    <Input 
+                                        type="datetime-local"
+                                        className="h-14 bg-secondary/50 border-none rounded-2xl font-black text-xs uppercase pl-12 shadow-inner" 
+                                        value={localLaunchDate} 
+                                        onChange={(e) => setLocalLaunchDate(e.target.value)}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <Button 
+                            className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-[10px] gap-2 shadow-xl shadow-primary/20" 
+                            onClick={handleSaveLaunchConfig}
+                        >
+                            <ShieldCheck size={16} />
+                            Synchronize Launch Manifest
+                        </Button>
                     </div>
                 </CardContent>
             </Card>
