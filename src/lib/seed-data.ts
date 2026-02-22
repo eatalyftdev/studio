@@ -48,12 +48,25 @@ export const systemSettingsData = {
     },
     app_showcase: {
         config: {
-            title: "Stay connected effortlessly with our smart mobile app",
+            title: "Stay connected effortlessly with our social mobile app",
             description: "Discover a seamless way to connect, move, and engage with our powerful ecosystem. Stay in touch effortlessly, anytime, anywhere.",
             leftScreenUrl: "https://picsum.photos/seed/app1/400/800",
             centerScreenUrl: "https://picsum.photos/seed/app2/400/800",
             rightScreenUrl: "https://picsum.photos/seed/app3/400/800",
             footerText: "Connected by Thousands of Eatalyft Communities",
+            iosUrl: "https://apps.apple.com/eatalyft",
+            androidUrl: "https://play.google.com/store/eatalyft",
+            updatedAt: SEED_TS
+        }
+    },
+    hero: {
+        config: {
+            title: "One App, Infinite Moves.",
+            description: "EataLyft Technologies Ltd provides high-fidelity ride-hailing, gourmet food delivery, precision logistics, and inter-city travel booking—all unified in a single platform.",
+            screen1Url: "https://picsum.photos/seed/h1/400/800",
+            screen2Url: "https://picsum.photos/seed/h2/400/800",
+            screen3Url: "https://picsum.photos/seed/h3/400/800",
+            screen4Url: "https://picsum.photos/seed/h4/400/800",
             updatedAt: SEED_TS
         }
     },

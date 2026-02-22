@@ -8,7 +8,7 @@ import { AppleLogo, GooglePlayLogo } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
-import { Sparkles, Globe, ShieldCheck } from 'lucide-react';
+import { Sparkles, Globe, ShieldCheck, Camera, Loader2, LayoutGrid } from 'lucide-react';
 
 export default function DownloadAppSection() {
   const firestore = useFirestore();
@@ -28,6 +28,8 @@ export default function DownloadAppSection() {
   const centerScreen = showcase?.centerScreenUrl || "https://picsum.photos/seed/app2/400/800";
   const rightScreen = showcase?.rightScreenUrl || "https://picsum.photos/seed/app3/400/800";
   const footerText = showcase?.footerText || "Connected by Thousands of Eatalyft Communities";
+  const iosUrl = showcase?.iosUrl || "#";
+  const androidUrl = showcase?.androidUrl || "#";
 
   return (
     <section id="download" className="py-24 bg-secondary/30 overflow-hidden relative">
@@ -52,22 +54,28 @@ export default function DownloadAppSection() {
             <Button
               size="lg"
               className="h-16 px-8 rounded-2xl bg-black text-white hover:bg-zinc-900 border border-white/10 shadow-2xl transition-all active:scale-95 group"
+              asChild
             >
-              <AppleLogo className="h-8 w-8 mr-3 group-hover:scale-110 transition-transform" />
-              <div className="text-left leading-none">
-                <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">Download on the</p>
-                <p className="text-lg font-black uppercase tracking-tighter">App Store</p>
-              </div>
+              <a href={iosUrl} target="_blank" rel="noopener noreferrer">
+                <AppleLogo className="h-8 w-8 mr-3 group-hover:scale-110 transition-transform" />
+                <div className="text-left leading-none">
+                    <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">Download on the</p>
+                    <p className="text-lg font-black uppercase tracking-tighter">App Store</p>
+                </div>
+              </a>
             </Button>
             <Button
               size="lg"
               className="h-16 px-8 rounded-2xl bg-black text-white hover:bg-zinc-900 border border-white/10 shadow-2xl transition-all active:scale-95 group"
+              asChild
             >
-              <GooglePlayLogo className="h-8 w-8 mr-3 group-hover:scale-110 transition-transform" />
-              <div className="text-left leading-none">
-                <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">GET IT ON</p>
-                <p className="text-lg font-black uppercase tracking-tighter">Google Play</p>
-              </div>
+              <a href={androidUrl} target="_blank" rel="noopener noreferrer">
+                <GooglePlayLogo className="h-8 w-8 mr-3 group-hover:scale-110 transition-transform" />
+                <div className="text-left leading-none">
+                    <p className="text-[10px] font-black uppercase tracking-widest opacity-60 mb-1">GET IT ON</p>
+                    <p className="text-lg font-black uppercase tracking-tighter">Google Play</p>
+                </div>
+              </a>
             </Button>
           </div>
 

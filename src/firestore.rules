@@ -64,6 +64,7 @@ service cloud.firestore {
     match /system/settings/launch/countdown { allow read: if true; }
     match /system/settings/frontend/config { allow read: if true; }
     match /system/settings/app_showcase/config { allow read: if true; }
+    match /system/settings/hero/config { allow read: if true; }
 
     // PUBLIC NODES: Authorized for global discovery
     match /destinations/{id} { allow read: if true; allow write: if isAdmin(); }
@@ -185,8 +186,8 @@ service cloud.firestore {
     }
 
     match /driver_requests/{requestId} {
-      allow read: if isSignedIn() && (resource.data.driverId == request.auth.uid || isAdmin() || isAccountant());
-      allow update: if isSignedIn() && (resource.data.driverId == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (request.resource.data.driverId == request.auth.uid || isAdmin() || isAccountant());
+      allow update: if isSignedIn() && (request.resource.data.driverId == request.auth.uid || isAdmin());
     }
 
     match /parcels/{parcelId} {
