@@ -23,7 +23,8 @@ export default function robots(): MetadataRoute.Robots {
         '/track', 
         '/faq',
         '/terms', 
-        '/privacy'
+        '/privacy',
+        '/launch'
       ],
       disallow: [
         '/admin/',
