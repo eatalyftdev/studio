@@ -7,6 +7,7 @@ import { CartProvider } from '@/context/cart-context';
 import AppInitializer from '@/components/AppInitializer';
 import CookieConsent from '@/components/CookieConsent';
 import InstallPrompt from '@/components/InstallPrompt';
+import StructuredData from '@/components/StructuredData';
 import { getDb } from '@/ai/firebase';
 
 export const viewport: Viewport = {
@@ -21,6 +22,7 @@ export const viewport: Viewport = {
 /**
  * @fileOverview Universal Layout & Metadata Engine.
  * Dynamically synchronizes website identity with the Firestore SEO manifest.
+ * Optimized for high-fidelity indexing and cross-platform sharing.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const db = getDb();
@@ -48,6 +50,9 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description,
     keywords: keywords.split(',').map((k: string) => k.trim()),
+    alternates: {
+        canonical: 'https://eatalyft.cm'
+    },
     authors: [{ name: 'EataLyft Technologies Ltd' }],
     metadataBase: new URL('https://eatalyft.cm'),
     applicationName: 'EataLyft',
@@ -96,6 +101,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
         <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+        <StructuredData />
       </head>
       <body className="font-body antialiased bg-background text-foreground overflow-x-hidden min-h-screen" suppressHydrationWarning>
         <FirebaseClientProvider>

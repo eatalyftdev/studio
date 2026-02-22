@@ -48,6 +48,7 @@ import BottomNav from '@/components/bottom-nav';
 import { useBooking } from '@/hooks/use-booking';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
+import Head from 'next/head';
 
 const packageSizes = [
     { id: 'small', label: 'Documents', description: 'Up to 1kg', icon: Mail },
@@ -187,11 +188,12 @@ function ParcelHubContent() {
     });
   }
 
-  if (isUserLoading || isConfigLoading) return <LoadingSpinner />;
-
   return (
     <div className="relative h-svh w-full overflow-hidden bg-background text-foreground font-display transition-colors duration-700 antialiased selection:bg-primary selection:text-white flex flex-col">
-        {/* Cinematic Map Layer */}
+        <Head>
+            <title>E-Send | Real-time Parcel Tracking & Logistics</title>
+            <meta name="description" content="Send and track parcels across Cameroon with E-Send. Real-time geospatial dispatch and verified logistics pilots." />
+        </Head>
         <div className="absolute inset-0 z-0">
             <GoogleMap
                 onLoad={(m) => { mapRef.current = m; }}

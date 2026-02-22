@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -28,7 +27,8 @@ import {
   Zap,
   Navigation,
   ShieldCheck,
-  SmartphoneNfc
+  SmartphoneNfc,
+  History
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -43,6 +43,7 @@ import { validatePromoAction } from '@/ai/flows/promo-flow';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import Head from 'next/head';
 
 const formSchema = z.object({
   pickupLocation: z.string().min(1, 'Pickup node required.'),
@@ -178,7 +179,7 @@ function RidePageContent() {
   
   const distanceInKm = distance ? parseFloat(distance.replace(/[^0-9.]/g, '')) : 0;
   const selectedClassId = form.watch('serviceClass');
-  const selectedTier = rideConfig?.tiers.find(t => i => t.id === selectedClassId) || (rideConfig?.tiers[0]);
+  const selectedTier = rideConfig?.tiers.find(t => t.id === selectedClassId) || (rideConfig?.tiers[0]);
 
   const baseFare = useMemo(() => {
     if (!selectedTier || distanceInKm === 0) return 0;
@@ -204,10 +205,6 @@ function RidePageContent() {
         return;
     }
 
-    // Direct redirection to checkout for all payments except simple searching if already created.
-    // For prototype, we'll request the ride first if not created, but standardizing on checkout is better.
-    // However, Rides flow usually wants a "Searching" state.
-    // If MoMo is selected, we definitely go to checkout.
     if (data.paymentMethod === 'momo') {
         router.push(`/checkout?type=Ride&fare=${finalFare}&pickup=${encodeURIComponent(data.pickupLocation)}&dropoff=${encodeURIComponent(data.dropoffLocation)}&lat1=${pickupPosition.latitude}&lng1=${pickupPosition.longitude}&lat2=${dropoffPosition.latitude}&lng2=${dropoffPosition.longitude}&class=${data.serviceClass}`);
         return;
@@ -281,6 +278,10 @@ function RidePageContent() {
 
   return (
     <div className="relative h-svh w-full overflow-hidden bg-background text-foreground font-display transition-colors duration-700">
+        <Head>
+            <title>LyftGo | Premium Ride-Hailing in Cameroon</title>
+            <meta name="description" content="Book a premium ride with LyftGo. Instant pilot matching, secure wallet settlement, and real-time tracking." />
+        </Head>
         <div className="absolute inset-0 z-0">
            <GoogleMap
               onLoad={(map) => { mapRef.current = map; }}
@@ -478,7 +479,7 @@ function RidePageContent() {
                         >
                             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
                             <span className="text-[11px] font-black uppercase tracking-[0.2em] relative z-10 text-white">{isBooking ? 'LOCKING' : 'INITIALIZE'}</span>
-                            <Zap size={20} className="relative z-10 text-white group-hover:scale-110 group-hover:rotate-12 transition-transform" />
+                            <Zap size={20} className="relative z-10 text-white group-hover:scale-110 group-hover:rotate-12 transition-transform duration-500" />
                         </Button>
                     </div>
                     <div className="mt-6 flex items-center justify-center gap-3 opacity-20 hover:opacity-40 transition-opacity">

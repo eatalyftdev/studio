@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useCollection } from '@/firebase';
@@ -47,6 +46,7 @@ import { useLoadScript } from '@react-google-maps/api';
 import { haversineDistance } from '@/lib/utils';
 import { useCart } from '@/context/cart-context';
 import { cn } from '@/lib/utils';
+import Head from 'next/head';
 
 const libraries: ('places')[] = ['places'];
 
@@ -197,7 +197,10 @@ function FoodPageContent() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground font-display antialiased selection:bg-primary selection:text-white animate-in fade-in duration-700 pb-32 transition-colors">
-      
+      <Head>
+        <title>Eatz Hub | Gourmet Food Delivery in Cameroon</title>
+        <meta name="description" content="Discover verified Eatz Hubs nearby. Real-time food delivery synchronization with local kitchens." />
+      </Head>
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50">
         <div className="max-w-7xl mx-auto px-6 py-4 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center justify-between w-full md:w-auto gap-6">

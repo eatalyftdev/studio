@@ -40,6 +40,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import Head from 'next/head';
 
 type Trip = {
     id: string;
@@ -164,6 +165,10 @@ export default function BusDiscoveryPage() {
 
     return (
         <div className="flex min-h-svh flex-col bg-background font-display w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-700 overflow-hidden">
+            <Head>
+                <title>Travey | Inter-City Bus Ticket Booking Cameroon</title>
+                <meta name="description" content="Secure your inter-city travel manifests with Travey. Verified carrier partners and real-time seat selection across Cameroon." />
+            </Head>
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 pt-12 pb-4 shrink-0">
                 <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div className="flex items-center justify-between w-full md:w-auto">

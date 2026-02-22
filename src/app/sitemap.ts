@@ -1,5 +1,10 @@
 import { MetadataRoute } from 'next';
 
+/**
+ * @fileOverview Universal Ecosystem Sitemap Generator.
+ * Dynamically registers all primary service corridors and marketing nodes
+ * for high-fidelity indexing in search engine registries.
+ */
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = 'https://eatalyft.cm';
   
@@ -9,12 +14,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/food',
     '/ride',
     '/parcel',
+    '/bus',
+    '/handyman',
+    '/nanny',
+    '/travel',
     '/contact',
     '/terms',
     '/privacy',
     '/cookie-policy',
-    '/login',
-    '/signup',
+    '/track',
+    '/faq'
   ].map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: new Date(),
