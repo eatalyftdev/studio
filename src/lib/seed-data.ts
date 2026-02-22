@@ -46,6 +46,17 @@ export const systemSettingsData = {
             updatedAt: SEED_TS,
         }
     },
+    app_showcase: {
+        config: {
+            title: "Stay connected effortlessly with our smart mobile app",
+            description: "Discover a seamless way to connect, move, and engage with our powerful ecosystem. Stay in touch effortlessly, anytime, anywhere.",
+            leftScreenUrl: "https://picsum.photos/seed/app1/400/800",
+            centerScreenUrl: "https://picsum.photos/seed/app2/400/800",
+            rightScreenUrl: "https://picsum.photos/seed/app3/400/800",
+            footerText: "Connected by Thousands of Eatalyft Communities",
+            updatedAt: SEED_TS
+        }
+    },
     maintenance: {
       main: {
         enabled: false,

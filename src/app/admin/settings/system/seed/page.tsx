@@ -78,6 +78,10 @@ export default function SeedPage() {
       totalDocs++;
       batch.set(doc(firestore, 'system/settings/finance', 'config'), systemSettingsData.finance.config);
       totalDocs++;
+      batch.set(doc(firestore, 'system/settings/launch', 'countdown'), systemSettingsData.launch.countdown);
+      totalDocs++;
+      batch.set(doc(firestore, 'system/settings/app_showcase', 'config'), systemSettingsData.app_showcase.config);
+      totalDocs++;
 
       // --- SYSTEM ADMINS ---
       adminsData.forEach(admin => {
