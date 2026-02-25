@@ -24,7 +24,8 @@ import {
     ShieldAlert,
     Zap,
     Sparkles,
-    Loader2
+    Loader2,
+    ChevronRight
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -145,7 +146,7 @@ export default function PassengerScanHubPage() {
                             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary to-transparent opacity-40"></div>
                             
                             <div className="p-10 flex flex-col items-center justify-center bg-white dark:bg-[#1c2434] rounded-[2.8rem]">
-                                <div className="w-64 h-64 bg-white p-4 rounded-[2rem] shadow-inner border border-slate-100 mb-8 relative group">
+                                <div className="w-64 h-64 bg-white p-4 rounded-[2rem] shadow-inner border border-slate-100 mb-8 relative group flex items-center justify-center">
                                     <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity rounded-[2rem]"></div>
                                     <img 
                                         alt="Identity QR" 
