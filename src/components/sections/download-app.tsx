@@ -86,7 +86,7 @@ export default function DownloadAppSection() {
                 <div className="relative w-40 md:w-64 aspect-[9/19] rounded-[2rem] md:rounded-[3rem] border-[6px] md:border-[10px] border-zinc-900 bg-black shadow-2xl z-10 -rotate-12 translate-y-8 animate-in slide-in-from-left-10 duration-1000">
                     <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1/3 h-4 bg-zinc-900 rounded-b-xl z-20"></div>
                     <div className="relative w-full h-full rounded-[1.2rem] md:rounded-[2.2rem] overflow-hidden">
-                        <Image src={leftScreen} alt="App UI Left" fill className="object-cover opacity-90 group-hover:opacity-100 transition-opacity" unoptimized />
+                        <Image src={leftScreen} alt="App UI Left" fill className="object-cover object-top opacity-90 group-hover:opacity-100 transition-opacity" unoptimized />
                     </div>
                 </div>
 
@@ -96,7 +96,7 @@ export default function DownloadAppSection() {
                         <div className="w-8 h-1 bg-white/10 rounded-full"></div>
                     </div>
                     <div className="relative w-full h-full rounded-[1.5rem] md:rounded-[2.5rem] overflow-hidden">
-                        <Image src={centerScreen} alt="App UI Center" fill className="object-cover" unoptimized />
+                        <Image src={centerScreen} alt="App UI Center" fill className="object-cover object-top" unoptimized />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent"></div>
                     </div>
                 </div>
@@ -105,7 +105,7 @@ export default function DownloadAppSection() {
                 <div className="relative w-40 md:w-64 aspect-[9/19] rounded-[2rem] md:rounded-[3rem] border-[6px] md:border-[10px] border-zinc-900 bg-black shadow-2xl z-10 rotate-12 translate-y-8 animate-in slide-in-from-right-10 duration-1000">
                     <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1/3 h-4 bg-zinc-900 rounded-b-xl z-20"></div>
                     <div className="relative w-full h-full rounded-[1.2rem] md:rounded-[2.2rem] overflow-hidden">
-                        <Image src={rightScreen} alt="App UI Right" fill className="object-cover opacity-90 group-hover:opacity-100 transition-opacity" unoptimized />
+                        <Image src={rightScreen} alt="App UI Right" fill className="object-cover object-top opacity-90 group-hover:opacity-100 transition-opacity" unoptimized />
                     </div>
                 </div>
             </div>

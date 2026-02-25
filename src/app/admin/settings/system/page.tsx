@@ -280,9 +280,9 @@ export default function SystemSettingsPage() {
                         {['screen1Url', 'screen2Url', 'screen3Url', 'screen4Url'].map((field, idx) => (
                             <div key={`hero-${field}`} className="space-y-4">
                                 <Label className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">Screen {idx + 1}</Label>
-                                <div className="relative group aspect-[9/16] rounded-xl bg-secondary/50 border-2 border-dashed border-border flex flex-col items-center justify-center overflow-hidden hover:border-primary/30 transition-all">
+                                <div className="relative group aspect-[9/19] rounded-xl bg-secondary/50 border-2 border-dashed border-border flex flex-col items-center justify-center overflow-hidden hover:border-primary/30 transition-all">
                                     {localHero[field as keyof HeroConfig] ? (
-                                        <Image src={localHero[field as keyof HeroConfig] as string} alt="" fill className="object-cover" unoptimized />
+                                        <Image src={localHero[field as keyof HeroConfig] as string} alt="" fill className="object-cover object-top" unoptimized />
                                     ) : (
                                         <div className="flex flex-col items-center gap-2 opacity-20">
                                             <LayoutGrid size={24} />
@@ -292,7 +292,7 @@ export default function SystemSettingsPage() {
                                     <input type="file" id={`hero-media-${field}`} className="sr-only" onChange={(e) => handleMediaSync(field as any, 'hero', e)} accept="image/*" disabled={isUploading} />
                                     <Label htmlFor={`hero-media-${field}`} className="absolute inset-0 z-20 cursor-pointer"></Label>
                                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                        {isUploading ? <Loader2 className="animate-spin text-white" /> : <Camera className="size-20" className="text-white" />}
+                                        {isUploading ? <Loader2 className="animate-spin text-white" /> : <Camera size={20} className="text-white" />}
                                     </div>
                                 </div>
                             </div>
@@ -439,9 +439,9 @@ export default function SystemSettingsPage() {
                         {['leftScreenUrl', 'centerScreenUrl', 'rightScreenUrl'].map((field) => (
                             <div key={`showcase-${field}`} className="space-y-4">
                                 <Label className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground ml-1">{field.replace('ScreenUrl', ' Node')}</Label>
-                                <div className="relative group aspect-[9/16] rounded-2xl bg-secondary/50 border-2 border-dashed border-border flex flex-col items-center justify-center overflow-hidden hover:border-primary/30 transition-all">
+                                <div className="relative group aspect-[9/19] rounded-2xl bg-secondary/50 border-2 border-dashed border-border flex flex-col items-center justify-center overflow-hidden hover:border-primary/30 transition-all">
                                     {localShowcase[field as keyof AppShowcaseConfig] ? (
-                                        <Image src={localShowcase[field as keyof AppShowcaseConfig] as string} alt="" fill className="object-cover" unoptimized />
+                                        <Image src={localShowcase[field as keyof AppShowcaseConfig] as string} alt="" fill className="object-cover object-top" unoptimized />
                                     ) : (
                                         <div className="flex flex-col items-center gap-2 opacity-20">
                                             <LayoutGrid size={32} />
@@ -451,7 +451,7 @@ export default function SystemSettingsPage() {
                                     <input type="file" id={`showcase-media-${field}`} className="sr-only" onChange={(e) => handleMediaSync(field as any, 'showcase', e)} accept="image/*" disabled={isUploading} />
                                     <Label htmlFor={`showcase-media-${field}`} className="absolute inset-0 z-20 cursor-pointer"></Label>
                                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                        {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera size={24} className="text-white" />}
+                                        {isUploading ? <Loader2 className="animate-spin text-white" /> : <Camera size={24} className="text-white" />}
                                     </div>
                                 </div>
                             </div>

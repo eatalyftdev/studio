@@ -10,8 +10,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { Badge } from "../ui/badge";
-import { Input } from "../ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Search, ArrowRight, FileQuestion, Sparkles, Loader2, Smartphone, ShieldCheck, Zap, Activity } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -144,28 +144,28 @@ export default function HeroSection() {
                   {/* Top Left Phone */}
                   <div className="relative w-40 md:w-56 aspect-[9/19] rounded-[2.5rem] border-[8px] border-zinc-900 bg-black shadow-2xl transform translate-y-[-20px] hover:translate-y-[-30px] transition-transform duration-700">
                       <div className="relative w-full h-full rounded-[1.8rem] overflow-hidden">
-                          <Image src={screens[0]} alt="Node 1" fill className="object-cover" unoptimized />
+                          <Image src={screens[0]} alt="Node 1" fill className="object-cover object-top" unoptimized />
                       </div>
                   </div>
 
                   {/* Top Right Phone */}
                   <div className="relative w-40 md:w-56 aspect-[9/19] rounded-[2.5rem] border-[8px] border-zinc-900 bg-black shadow-2xl transform translate-y-[40px] hover:translate-y-[30px] transition-transform duration-700">
                       <div className="relative w-full h-full rounded-[1.8rem] overflow-hidden">
-                          <Image src={screens[1]} alt="Node 2" fill className="object-cover" unoptimized />
+                          <Image src={screens[1]} alt="Node 2" fill className="object-cover object-top" unoptimized />
                       </div>
                   </div>
 
                   {/* Bottom Left Phone */}
                   <div className="relative w-40 md:w-56 aspect-[9/19] rounded-[2.5rem] border-[8px] border-zinc-900 bg-black shadow-2xl transform translate-y-[-40px] hover:translate-y-[-50px] transition-transform duration-700">
                       <div className="relative w-full h-full rounded-[1.8rem] overflow-hidden">
-                          <Image src={screens[2]} alt="Node 3" fill className="object-cover" unoptimized />
+                          <Image src={screens[2]} alt="Node 3" fill className="object-cover object-top" unoptimized />
                       </div>
                   </div>
 
                   {/* Bottom Right Phone */}
                   <div className="relative w-40 md:w-56 aspect-[9/19] rounded-[2.5rem] border-[8px] border-zinc-900 bg-black shadow-2xl transform translate-y-[20px] hover:translate-y-[10px] transition-transform duration-700">
                       <div className="relative w-full h-full rounded-[1.8rem] overflow-hidden">
-                          <Image src={screens[3]} alt="Node 4" fill className="object-cover" unoptimized />
+                          <Image src={screens[3]} alt="Node 4" fill className="object-cover object-top" unoptimized />
                       </div>
                   </div>
               </div>
