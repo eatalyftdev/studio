@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -20,24 +19,18 @@ import {
     Bell, 
     Navigation, 
     Users, 
-    Wallet, 
-    ShieldCheck, 
     Zap, 
     ChevronRight, 
     ArrowRight, 
-    Filter,
     Activity as ActivityIcon,
-    Layers,
-    Map as MapIcon,
     Truck,
-    Smartphone,
     MoreVertical,
     Clock,
-    DollarSign,
     CheckCircle2,
-    X,
-    MessageSquare,
-    Star
+    MessageCircle,
+    Star,
+    ShieldCheck,
+    ShieldAlert
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -82,8 +75,11 @@ const mapContainerStyle = { width: '100%', height: '100%' };
 const darkMapStyle = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
   { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
 ];
+
+const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 
 export default function DispatchDashboard() {
     const { user } = useUser();
@@ -105,16 +101,16 @@ export default function DispatchDashboard() {
     const parcelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'parcels'), where('status', 'in', ['requested', 'assigned', 'pickup', 'in_transit']), limit(20)) : null, [firestore]);
     const foodQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'food_orders'), where('status', 'in', ['pending', 'preparing', 'ready', 'out_for_delivery']), limit(20)) : null, [firestore]);
 
-    const { data: rides } = useCollection<any>(ridesQuery);
-    const { data: parcels } = useCollection<any>(parcelsQuery);
-    const { data: food } = useCollection<any>(foodQuery);
+    const { data: rides, isLoading: ridesLoading } = useCollection<any>(ridesQuery);
+    const { data: parcels, isLoading: parcelsLoading } = useCollection<any>(parcelsQuery);
+    const { data: food, isLoading: foodLoading } = useCollection<any>(foodQuery);
 
     // 2. Workforce Nodes
     const driversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers')) : null, [firestore]);
     const agentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents')) : null, [firestore]);
 
-    const { data: drivers } = useCollection<Partner>(driversQuery);
-    const { data: agents } = useCollection<Partner>(agentsQuery);
+    const { data: drivers, isLoading: driversLoading } = useCollection<Partner>(driversQuery);
+    const { data: agents, isLoading: agentsLoading } = useCollection<Partner>(agentsQuery);
 
     const missionPool: Mission[] = useMemo(() => {
         const pool: Mission[] = [
@@ -170,7 +166,9 @@ export default function DispatchDashboard() {
         }
     };
 
-    if (areBookingsLoading || !isLoaded) return <LoadingSpinner />;
+    const isDataLoading = ridesLoading || parcelsLoading || foodLoading || driversLoading || agentsLoading;
+
+    if (isDataLoading || !isLoaded) return <LoadingSpinner />;
 
     return (
         <div className="flex flex-col h-screen overflow-hidden bg-background">
@@ -199,7 +197,7 @@ export default function DispatchDashboard() {
                 <div className="flex items-center gap-4">
                     <div className="relative group w-80">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                        <Input className="h-11 pl-11 rounded-xl bg-secondary/50 border-none shadow-inner text-xs font-bold uppercase" placeholder="Search grid indices..." />
+                        <Input className="h-11 pl-11 rounded-xl bg-secondary/50 border-none shadow-inner text-xs font-bold uppercase" placeholder="Search grid indices..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
                     </div>
                     <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50">
                         <Bell size={20} />
@@ -283,7 +281,7 @@ export default function DispatchDashboard() {
                     </div>
                     <div className="absolute top-6 left-6 z-10 flex gap-2">
                         <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-4 py-2 shadow-2xl">
-                            <Navigation size={12} className="mr-2 text-primary" /> Grid Authority Sync
+                            <NavigationIcon size={12} className="mr-2 text-primary" /> Grid Authority Sync
                         </Badge>
                     </div>
                 </section>
@@ -318,14 +316,13 @@ export default function DispatchDashboard() {
                                         </div>
                                     </div>
                                     {selectedMission && isOnline && partner.availability === 'available' && (
-                                        <Button 
-                                            size="sm" 
-                                            className="h-8 rounded-xl font-black text-[8px] uppercase tracking-widest shadow-lg active:scale-95"
+                                        <button 
+                                            className="h-8 px-3 rounded-xl bg-primary text-white font-black text-[8px] uppercase tracking-widest shadow-lg active:scale-95 disabled:opacity-50"
                                             onClick={() => handleManualAssign(partner.id)}
                                             disabled={isAssigning}
                                         >
                                             {isAssigning ? '...' : 'ASSIGN'}
-                                        </Button>
+                                        </button>
                                     )}
                                 </div>
                             );
@@ -338,7 +335,7 @@ export default function DispatchDashboard() {
             <Dialog open={!!selectedMission} onOpenChange={(open) => !open && setSelectedMission(null)}>
                 <DialogContent className="max-w-xl rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
                     <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
-                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
                             <ShieldCheck className="text-primary size-6 animate-pulse" /> Mission Intel
                         </DialogTitle>
                         <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Audit and manual dispatch terminal</DialogDescription>
@@ -349,11 +346,11 @@ export default function DispatchDashboard() {
                             <div className="grid grid-cols-2 gap-6">
                                 <div className="p-6 rounded-[2rem] bg-secondary/30 border border-border/50">
                                     <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-40">Value Node</span>
-                                    <p className="text-3xl font-black text-primary tracking-tighter mt-2">₣{(selectedMission.fare || selectedMission.price || selectedMission.totalAmount || 0).toLocaleString()}</p>
+                                    <p className="text-3xl font-black text-primary tracking-tighter mt-2 leading-none">₣{(selectedMission.fare || selectedMission.price || selectedMission.totalAmount || 0).toLocaleString()}</p>
                                 </div>
                                 <div className="p-6 rounded-[2rem] bg-secondary/30 border border-border/50">
                                     <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-40">Mission Vertical</span>
-                                    <p className="text-3xl font-black text-foreground tracking-tighter mt-2 uppercase">{selectedMission.type}</p>
+                                    <p className="text-3xl font-black text-foreground tracking-tighter mt-2 uppercase leading-none">{selectedMission.type}</p>
                                 </div>
                             </div>
 
