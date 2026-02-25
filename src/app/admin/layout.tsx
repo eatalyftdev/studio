@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -419,7 +418,7 @@ const AdminAuthGuard = ({ children }: { children: React.ReactNode }) => {
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  const publicAdminPages = ['/admin/login', '/admin/setup'];
+  const publicAdminPages = ['/admin/login', '/admin/setup', '/admin/dispatch/login', '/admin/dispatch/signup'];
   const isPublicPage = publicAdminPages.includes(pathname) || pathname === '/admin';
   
   if (isPublicPage) {

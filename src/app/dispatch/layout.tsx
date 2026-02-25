@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { ReactNode, useEffect, useState } from 'react';
@@ -22,7 +21,7 @@ export default function DispatchLayout({ children }: { children: ReactNode }) {
         if (isUserLoading) return;
 
         if (!user) {
-            router.replace('/login/dispatch');
+            router.replace('/admin/dispatch/login');
             setIsCheckingRole(false);
             return;
         }
