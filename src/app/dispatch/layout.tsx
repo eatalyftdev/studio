@@ -5,9 +5,11 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useUser, useFirestore } from '@/firebase';
 import { useRouter, notFound } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
+import DispatchSidebar from '@/components/dispatch/dispatch-sidebar';
+import { SidebarProvider } from '@/components/ui/sidebar';
 
 /**
- * @fileOverview Dispatch Authorization Guard.
+ * @fileOverview Dispatch Authorization Guard & Layout.
  * Synchronizes session data with role-based access nodes for Dispatch personnel.
  */
 export default function DispatchLayout({ children }: { children: ReactNode }) {
@@ -64,8 +66,13 @@ export default function DispatchLayout({ children }: { children: ReactNode }) {
     }
 
     return (
-        <div className="min-h-screen bg-background text-foreground font-display transition-colors duration-700 overflow-hidden">
-            {children}
-        </div>
+        <SidebarProvider>
+            <div className="flex h-screen w-full bg-background text-foreground font-display transition-colors duration-700 overflow-hidden">
+                <DispatchSidebar />
+                <div className="flex-1 flex flex-col min-w-0 relative">
+                    {children}
+                </div>
+            </div>
+        </SidebarProvider>
     );
 }
