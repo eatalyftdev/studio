@@ -35,7 +35,8 @@ import {
     LayoutGrid,
     Navigation2,
     CircleDot,
-    ShieldAlert
+    ShieldAlert,
+    List
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -194,7 +195,7 @@ export default function DispatchDashboard() {
                         <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
                             <Zap className="text-white size-6" />
                         </div>
-                        <h1 className="text-xl lg:text-2xl font-black uppercase tracking-tighter text-foreground leading-none">Command</h1>
+                        <h1 className="text-xl lg:text-2xl font-black uppercase tracking-tighter text-foreground leading-none">Command Hub</h1>
                     </div>
                     
                     <div className="flex items-center gap-4 md:gap-8 lg:border-l border-border/50 lg:pl-10">
