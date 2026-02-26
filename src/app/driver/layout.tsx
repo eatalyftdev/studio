@@ -43,9 +43,11 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
     const firebaseApp = useFirebaseApp();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isDriver, setIsDriver] = useState(false);
+    const [isApproved, setIsApproved] = useState(false);
     const presenceStopperRef = useRef<(() => void) | null>(null);
 
     const isAuthPage = pathname === '/driver/login' || pathname === '/signup/driver';
+    const isPendingPage = pathname === '/driver/pending';
     const isMissionPage = pathname.includes('/driver/ride/');
 
     const driverRef = useMemoFirebase(() => {
@@ -75,8 +77,17 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
             try {
                 const driverDoc = await getDoc(driverDocRef);
                 if (driverDoc.exists()) {
+                    const data = driverDoc.data();
                     setIsDriver(true);
-                    if (isAuthPage) {
+                    
+                    const approved = data.accountStatus === 'active';
+                    setIsApproved(approved);
+
+                    if (!approved && !isPendingPage && !isAuthPage) {
+                        router.replace('/driver/pending');
+                    } else if (approved && isPendingPage) {
+                        router.replace('/driver/dashboard');
+                    } else if (isAuthPage && approved) {
                         router.replace('/driver/dashboard');
                     }
                 } else {
@@ -97,10 +108,10 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
         
         checkDriverRole();
 
-    }, [user, isUserLoading, firestore, router, isAuthPage, pathname]);
+    }, [user, isUserLoading, firestore, router, isAuthPage, pathname, isPendingPage]);
 
     useEffect(() => {
-        if (!firebaseApp || !firestore || !user || !driver || isAuthPage) return;
+        if (!firebaseApp || !firestore || !user || !driver || isAuthPage || !isApproved) return;
 
         const rtdb = getDatabase(firebaseApp);
 
@@ -122,7 +133,7 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
                 presenceStopperRef.current = null;
             }
         };
-    }, [driver?.isOnline, firebaseApp, firestore, user, isAuthPage]);
+    }, [driver?.isOnline, firebaseApp, firestore, user, isAuthPage, isApproved]);
 
     const handleLogout = async () => {
         if (auth) {
@@ -139,11 +150,10 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
         return notFound();
     }
     
-    if (isAuthPage) {
+    if (isAuthPage || isPendingPage) {
         return <main>{children}</main>;
     }
     
-    // Suppress nav on Active Ride Page
     const showNav = !isMissionPage;
 
   return (
@@ -154,7 +164,6 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
       </Head>
       <div className="min-h-screen bg-background text-foreground font-display flex transition-colors duration-700">
         
-        {/* Desktop Sidebar Command Node */}
         {showNav && (
             <aside className="hidden md:flex w-72 flex-col bg-secondary/30 border-r border-border/50 sticky top-0 h-screen p-6">
                 <div className="flex items-center gap-3 mb-12" onClick={() => router.push('/driver/dashboard')}>
@@ -177,21 +186,19 @@ export default function DriverLayout({ children }: { children: ReactNode }) {
                 </nav>
 
                 <div className="pt-6 border-t border-border/50">
-                    <Button variant="ghost" onClick={handleLogout} className="w-full justify-start gap-4 px-4 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] text-destructive hover:bg-destructive/10">
+                    <button onClick={handleLogout} className="w-full flex items-center gap-4 px-4 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[10px] text-destructive hover:bg-destructive/10 transition-all">
                         <LogOut size={18} />
                         Disconnect
-                    </Button>
+                    </button>
                 </div>
             </aside>
         )}
 
-        {/* Main Operational Flow */}
         <main className="flex-1 flex flex-col min-w-0 relative">
             <div className="flex-1 overflow-y-auto no-scrollbar">
                 {children}
             </div>
 
-            {/* Mobile Ergonomic Navigation */}
             {showNav && (
                 <nav className="md:hidden fixed bottom-6 left-6 right-6 z-50 bg-background/80 backdrop-blur-2xl border border-border/50 rounded-[2.5rem] shadow-2xl shadow-black/50 p-2.5 flex items-center justify-around h-20 max-w-lg mx-auto transition-all duration-700">
                     {navItems.map((item) => {

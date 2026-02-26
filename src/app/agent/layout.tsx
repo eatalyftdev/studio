@@ -34,9 +34,11 @@ export default function AgentLayout({
     const { toast } = useToast();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAgent, setIsAgent] = useState(false);
+    const [isApproved, setIsApproved] = useState(false);
     const presenceStopperRef = useRef<(() => void) | null>(null);
 
     const isAuthPage = pathname === '/agent/login' || pathname === '/signup/delivery';
+    const isPendingPage = pathname === '/agent/pending';
     const isMissionPage = pathname.includes('/agent/delivery/');
 
     const agentRef = useMemoFirebase(() => {
@@ -61,8 +63,19 @@ export default function AgentLayout({
             try {
               const agentDoc = await getDoc(agentDocRef);
               if (agentDoc.exists()) {
+                  const data = agentDoc.data();
                   setIsAgent(true);
-                  if (isAuthPage) router.replace('/agent/dashboard');
+                  
+                  const approved = data.accountStatus === 'active';
+                  setIsApproved(approved);
+
+                  if (!approved && !isPendingPage && !isAuthPage) {
+                      router.replace('/agent/pending');
+                  } else if (approved && isPendingPage) {
+                      router.replace('/agent/dashboard');
+                  } else if (isAuthPage && approved) {
+                      router.replace('/agent/dashboard');
+                  }
               } else {
                   setIsAgent(false);
                   if (!isAuthPage) notFound();
@@ -74,10 +87,10 @@ export default function AgentLayout({
             }
         };
         checkAgentRole();
-    }, [user, isUserLoading, firestore, router, isAuthPage, pathname]);
+    }, [user, isUserLoading, firestore, router, isAuthPage, pathname, isPendingPage]);
 
     useEffect(() => {
-        if (!firebaseApp || !firestore || !user || !agent || isAuthPage) return;
+        if (!firebaseApp || !firestore || !user || !agent || isAuthPage || !isApproved) return;
 
         const rtdb = getDatabase(firebaseApp);
 
@@ -99,7 +112,7 @@ export default function AgentLayout({
                 presenceStopperRef.current = null;
             }
         };
-    }, [agent?.isOnline, firebaseApp, firestore, user, isAuthPage]);
+    }, [agent?.isOnline, firebaseApp, firestore, user, isAuthPage, isApproved]);
 
     const handleToggleStatus = async () => {
         if (!agentRef || !agent) return;
@@ -122,8 +135,11 @@ export default function AgentLayout({
     if (isUserLoading || isCheckingRole) return <LoadingSpinner />;
     if (!isAuthPage && !isAgent) return notFound();
     
-    // Suppress nav on Mission Pages for full-screen focus
-    const showNav = !isAuthPage && !isMissionPage;
+    if (isAuthPage || isPendingPage) {
+        return <main>{children}</main>;
+    }
+
+    const showNav = !isMissionPage;
 
   return (
     <>

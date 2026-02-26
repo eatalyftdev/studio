@@ -4,9 +4,10 @@
  * @fileOverview EataLyft Dispatch Control Center (Shipday-Inspired).
  * High-performance responsive operational deck for logistics oversight.
  * Synchronized with the EataSync Matching Grid and Live RTDB Presence.
+ * Features auditory mission alerts for new incoming manifests.
  */
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase, useFirebaseApp } from '@/firebase';
 import { collection, query, where, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -56,6 +57,7 @@ import {
     DialogTitle, 
     DialogDescription 
 } from '@/components/ui/dialog';
+import { playNotificationSound } from '@/lib/sound';
 
 type Mission = {
     id: string;
@@ -109,6 +111,8 @@ export default function DispatchDashboard() {
     const [activeTab, setActiveTab] = useState('all');
     const [viewMode, setViewMode] = useState<'list' | 'map' | 'partners'>('list');
 
+    const prevMissionCountRef = useRef<number>(0);
+
     const { isLoaded } = useLoadScript({
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
         libraries,
@@ -138,6 +142,20 @@ export default function DispatchDashboard() {
         ];
         return pool.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     }, [rides, parcels, food]);
+
+    // Auditory Alert Sync: Trigger on new mission nodes
+    useEffect(() => {
+        if (!isDataLoading && missionPool.length > 0) {
+            // Count "incoming" nodes specifically
+            const newNodesCount = missionPool.filter(m => ['searching', 'requested', 'pending'].includes(m.status)).length;
+            
+            if (newNodesCount > prevMissionCountRef.current) {
+                playNotificationSound();
+                toast({ title: "Grid Update ⚡", description: "New incoming mission manifest detected." });
+            }
+            prevMissionCountRef.current = newNodesCount;
+        }
+    }, [missionPool]);
 
     const filteredMissions = useMemo(() => {
         let pool = missionPool;
@@ -188,7 +206,6 @@ export default function DispatchDashboard() {
     return (
         <div className="flex flex-col h-screen overflow-hidden bg-background text-foreground font-display selection:bg-primary selection:text-white">
             
-            {/* Responsive Header: KPIs & Search */}
             <header className="min-h-20 lg:h-20 bg-card border-b border-border/50 px-4 md:px-8 py-4 lg:py-0 flex flex-col lg:flex-row items-center justify-between shrink-0 z-50 gap-4">
                 <div className="flex flex-wrap items-center justify-between w-full lg:w-auto gap-6">
                     <div className="flex items-center gap-3">
@@ -233,7 +250,6 @@ export default function DispatchDashboard() {
 
             <main className="flex-1 flex flex-col lg:flex-row overflow-hidden">
                 
-                {/* Mobile Tab Control: Only visible on small screens */}
                 <div className="lg:hidden flex border-b border-border/50 bg-card p-1 shrink-0">
                     {[
                         { id: 'list', label: 'Manifest', icon: List },
@@ -254,7 +270,6 @@ export default function DispatchDashboard() {
                     ))}
                 </div>
 
-                {/* Column 1: Order Manifest */}
                 <aside className={cn(
                     "w-full lg:w-[400px] bg-card border-r border-border/50 flex flex-col shrink-0 transition-all duration-500",
                     viewMode === 'list' ? "flex h-full" : "hidden lg:flex"
@@ -337,7 +352,6 @@ export default function DispatchDashboard() {
                     </div>
                 </aside>
 
-                {/* Column 2: Geospatial Radar */}
                 <section className={cn(
                     "flex-1 relative bg-secondary/5 overflow-hidden transition-all duration-500 h-full",
                     viewMode === 'map' ? "block" : "hidden lg:block"
@@ -362,7 +376,7 @@ export default function DispatchDashboard() {
                         })}
                     </GoogleMap>
                     
-                    <div className="absolute top-6 left-6 z-10 flex flex-col sm:flex-row gap-2">
+                    <div className="absolute top-6 left-6 z-10 flex gap-2">
                         <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-4 py-2 shadow-2xl">
                             <NavigationIcon size={12} className="mr-2 text-primary" /> Grid Authority Sync
                         </Badge>
@@ -370,7 +384,6 @@ export default function DispatchDashboard() {
                     </div>
                 </section>
 
-                {/* Column 3: Partner Control Panel */}
                 <aside className={cn(
                     "w-full lg:w-[360px] bg-card border-l border-border/50 flex flex-col shrink-0 transition-all duration-500 h-full",
                     viewMode === 'partners' ? "flex" : "hidden lg:flex"
@@ -428,7 +441,6 @@ export default function DispatchDashboard() {
                 </aside>
             </main>
 
-            {/* Mission Intel Modal */}
             <Dialog open={!!selectedMission} onOpenChange={(open) => !open && setSelectedMission(null)}>
                 <DialogContent className="max-w-xl rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
                     <DialogHeader className="p-8 bg-secondary/30 border-b">
