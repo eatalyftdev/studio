@@ -8,7 +8,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase, useFirebaseApp } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, addDoc, serverTimestamp, getDoc } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
     Activity, 
@@ -17,7 +17,7 @@ import {
     Utensils, 
     Search, 
     Bell, 
-    Navigation, 
+    Navigation as NavigationIcon, 
     Users, 
     Zap, 
     ChevronRight, 
@@ -46,6 +46,7 @@ import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
 import { GoogleMap, useLoadScript, MarkerF, InfoWindowF } from '@react-google-maps/api';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { adminAssignMissionAction } from '@/app/admin/admin-actions';
+import { formatDistanceToNow } from 'date-fns';
 
 type Mission = {
     id: string;
@@ -104,7 +105,7 @@ export default function DispatchDashboard() {
     });
 
     // --- MISSION MANIFESTS ---
-    const ridesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rides'), where('status', 'in', ['searching', 'matched', 'in_progress']), limit(20)) : null, [firestore]);
+    const ridesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rides'), where('status', 'in', ['searching', 'matched', 'driver_arriving', 'in_progress']), limit(20)) : null, [firestore]);
     const parcelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'parcels'), where('status', 'in', ['requested', 'assigned', 'pickup', 'in_transit']), limit(20)) : null, [firestore]);
     const foodQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'food_orders'), where('status', 'in', ['pending', 'preparing', 'ready', 'out_for_delivery']), limit(20)) : null, [firestore]);
 
@@ -182,7 +183,7 @@ export default function DispatchDashboard() {
                         <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
                             <Zap className="text-white size-6" />
                         </div>
-                        <h1 className="text-2xl font-black uppercase tracking-tighter">Command Center</h1>
+                        <h1 className="text-2xl font-black uppercase tracking-tighter text-foreground leading-none">Command Center</h1>
                     </div>
                     
                     <div className="flex items-center gap-8 border-l border-border/50 pl-10">
@@ -247,7 +248,6 @@ export default function DispatchDashboard() {
                         {filteredMissions.map(mission => {
                             const isRide = mission.type === 'ride';
                             const isFood = mission.type === 'food';
-                            const isUnassigned = !mission.driverId && !mission.agentId;
                             const dateVal = mission.createdAt?.toDate ? mission.createdAt.toDate() : new Date();
 
                             return (
@@ -438,19 +438,4 @@ export default function DispatchDashboard() {
             </Dialog>
         </div>
     );
-}
-
-function formatDistanceToNow(date: Date, options: { addSuffix: boolean }) {
-    const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
-    let interval = seconds / 31536000;
-    if (interval > 1) return Math.floor(interval) + "y";
-    interval = seconds / 2592000;
-    if (interval > 1) return Math.floor(interval) + "mo";
-    interval = seconds / 86400;
-    if (interval > 1) return Math.floor(interval) + "d";
-    interval = seconds / 3600;
-    if (interval > 1) return Math.floor(interval) + "h";
-    interval = seconds / 60;
-    if (interval > 1) return Math.floor(interval) + "m";
-    return Math.floor(seconds) + "s";
 }
