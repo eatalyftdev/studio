@@ -2,7 +2,7 @@
 
 /**
  * @fileOverview EataLyft Dispatch Control Center (Shipday-Inspired).
- * High-performance 3-column operational deck for logistics oversight.
+ * High-performance responsive operational deck for logistics oversight.
  * Synchronized with the EataSync Matching Grid and Live RTDB Presence.
  */
 
@@ -34,7 +34,8 @@ import {
     X,
     LayoutGrid,
     Navigation2,
-    CircleDot
+    CircleDot,
+    ShieldAlert
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -105,6 +106,7 @@ export default function DispatchDashboard() {
     const [selectedMission, setSelectedMission] = useState<Mission | null>(null);
     const [isAssigning, setIsAssigning] = useState(false);
     const [activeTab, setActiveTab] = useState('all');
+    const [viewMode, setViewMode] = useState<'list' | 'map' | 'partners'>('list');
 
     const { isLoaded } = useLoadScript({
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
@@ -185,37 +187,37 @@ export default function DispatchDashboard() {
     return (
         <div className="flex flex-col h-screen overflow-hidden bg-background text-foreground font-display selection:bg-primary selection:text-white">
             
-            {/* Header: KPIs & Search */}
-            <header className="h-20 bg-card border-b border-border/50 px-8 flex items-center justify-between shrink-0 z-50">
-                <div className="flex items-center gap-10">
+            {/* Responsive Header: KPIs & Search */}
+            <header className="min-h-20 lg:h-20 bg-card border-b border-border/50 px-4 md:px-8 py-4 lg:py-0 flex flex-col lg:flex-row items-center justify-between shrink-0 z-50 gap-4">
+                <div className="flex flex-wrap items-center justify-between w-full lg:w-auto gap-6">
                     <div className="flex items-center gap-3">
                         <div className="size-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
                             <Zap className="text-white size-6" />
                         </div>
-                        <h1 className="text-2xl font-black uppercase tracking-tighter text-foreground leading-none">Command Center</h1>
+                        <h1 className="text-xl lg:text-2xl font-black uppercase tracking-tighter text-foreground leading-none">Command</h1>
                     </div>
                     
-                    <div className="flex items-center gap-8 border-l border-border/50 pl-10">
+                    <div className="flex items-center gap-4 md:gap-8 lg:border-l border-border/50 lg:pl-10">
                         <div className="flex flex-col">
-                            <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Active Manifests</span>
-                            <span className="text-xl font-black leading-none mt-1">{missionPool.length}</span>
+                            <span className="text-[8px] lg:text-[9px] font-black text-primary uppercase tracking-[0.3em]">Manifests</span>
+                            <span className="text-sm lg:text-xl font-black leading-none mt-1">{missionPool.length}</span>
                         </div>
                         <div className="flex flex-col">
-                            <span className="text-[9px] font-black text-green-500 uppercase tracking-[0.3em]">Live Fleet</span>
-                            <span className="text-xl font-black leading-none mt-1">{livePartners.length}</span>
+                            <span className="text-[8px] lg:text-[9px] font-black text-green-500 uppercase tracking-[0.3em]">Live Grid</span>
+                            <span className="text-sm lg:text-xl font-black leading-none mt-1">{livePartners.length}</span>
                         </div>
                         <div className="flex flex-col">
-                            <span className="text-[9px] font-black text-blue-500 uppercase tracking-[0.3em]">Load Factor</span>
-                            <span className="text-xl font-black leading-none mt-1">94%</span>
+                            <span className="text-[8px] lg:text-[9px] font-black text-blue-500 uppercase tracking-[0.3em]">Utilization</span>
+                            <span className="text-sm lg:text-xl font-black leading-none mt-1">94%</span>
                         </div>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-4">
-                    <div className="relative group w-80">
+                <div className="flex items-center gap-4 w-full lg:w-auto">
+                    <div className="relative group flex-1 lg:w-80">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Input 
-                            className="h-11 pl-11 rounded-xl bg-secondary/50 border-none shadow-inner text-[10px] font-black uppercase tracking-widest" 
+                            className="h-11 pl-11 rounded-xl bg-secondary/50 border-none shadow-inner text-[10px] font-black uppercase tracking-widest focus-visible:ring-primary/20" 
                             placeholder="Search Grid Indices..." 
                             value={searchQuery}
                             onChange={e => setSearchQuery(e.target.value)}
@@ -223,15 +225,39 @@ export default function DispatchDashboard() {
                     </div>
                     <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary">
                         <Bell size={20} />
-                        <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background"></span>
+                        {filteredMissions.length > 0 && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background"></span>}
                     </Button>
                 </div>
             </header>
 
-            <main className="flex-1 flex overflow-hidden">
+            <main className="flex-1 flex flex-col lg:flex-row overflow-hidden">
                 
+                {/* Mobile Tab Control: Only visible on small screens */}
+                <div className="lg:hidden flex border-b border-border/50 bg-card p-1 shrink-0">
+                    {[
+                        { id: 'list', label: 'Manifest', icon: List },
+                        { id: 'map', label: 'Radar', icon: MapIcon },
+                        { id: 'partners', label: 'Fleet', icon: Users }
+                    ].map(mode => (
+                        <button
+                            key={mode.id}
+                            onClick={() => setViewMode(mode.id as any)}
+                            className={cn(
+                                "flex-1 flex flex-col items-center justify-center gap-1 py-2 rounded-xl transition-all",
+                                viewMode === mode.id ? "bg-primary text-white shadow-lg" : "text-muted-foreground"
+                            )}
+                        >
+                            <mode.icon size={18} />
+                            <span className="text-[8px] font-black uppercase tracking-widest">{mode.label}</span>
+                        </button>
+                    ))}
+                </div>
+
                 {/* Column 1: Order Manifest */}
-                <aside className="w-[400px] bg-card border-r border-border/50 flex flex-col shrink-0 animate-in slide-in-from-left-4 duration-700">
+                <aside className={cn(
+                    "w-full lg:w-[400px] bg-card border-r border-border/50 flex flex-col shrink-0 transition-all duration-500",
+                    viewMode === 'list' ? "flex h-full" : "hidden lg:flex"
+                )}>
                     <div className="p-6 space-y-6">
                         <div className="flex items-center justify-between">
                             <h3 className="text-sm font-black uppercase tracking-[0.2em] text-foreground">Mission Queue</h3>
@@ -310,8 +336,11 @@ export default function DispatchDashboard() {
                     </div>
                 </aside>
 
-                {/* Column 2: Geospatial Control */}
-                <section className="flex-1 relative bg-secondary/5 overflow-hidden">
+                {/* Column 2: Geospatial Radar */}
+                <section className={cn(
+                    "flex-1 relative bg-secondary/5 overflow-hidden transition-all duration-500 h-full",
+                    viewMode === 'map' ? "block" : "hidden lg:block"
+                )}>
                     <GoogleMap
                         mapContainerStyle={mapContainerStyle}
                         center={defaultCenter}
@@ -332,20 +361,24 @@ export default function DispatchDashboard() {
                         })}
                     </GoogleMap>
                     
-                    <div className="absolute top-6 left-6 z-10 flex gap-2">
+                    <div className="absolute top-6 left-6 z-10 flex flex-col sm:flex-row gap-2">
                         <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-4 py-2 shadow-2xl">
                             <NavigationIcon size={12} className="mr-2 text-primary" /> Grid Authority Sync
                         </Badge>
-                        <Badge className="bg-green-500 text-white border-none font-black text-[9px] uppercase px-3 py-2 animate-pulse shadow-xl">LIVE RTDB</Badge>
+                        <Badge className="bg-green-500 text-white border-none font-black text-[9px] uppercase px-3 py-2 animate-pulse shadow-xl w-fit">LIVE RTDB</Badge>
                     </div>
                 </section>
 
                 {/* Column 3: Partner Control Panel */}
-                <aside className="w-[360px] bg-card border-l border-border/50 flex flex-col shrink-0 animate-in slide-in-from-right-4 duration-700">
-                    <div className="p-6 border-b border-border/50">
+                <aside className={cn(
+                    "w-full lg:w-[360px] bg-card border-l border-border/50 flex flex-col shrink-0 transition-all duration-500 h-full",
+                    viewMode === 'partners' ? "flex" : "hidden lg:flex"
+                )}>
+                    <div className="p-6 border-b border-border/50 flex items-center justify-between">
                         <h3 className="text-sm font-black uppercase tracking-[0.2em] text-foreground flex items-center gap-2">
                             <Users size={16} className="text-primary" /> Workforce Registry
                         </h3>
+                        <Badge className="bg-primary/10 text-primary border-none text-[8px] font-black uppercase">{partnersPool.length} Nodes</Badge>
                     </div>
                     <div className="flex-1 overflow-y-auto no-scrollbar divide-y divide-border/10">
                         {partnersPool.map(partner => {
@@ -397,7 +430,7 @@ export default function DispatchDashboard() {
             {/* Mission Intel Modal */}
             <Dialog open={!!selectedMission} onOpenChange={(open) => !open && setSelectedMission(null)}>
                 <DialogContent className="max-w-xl rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
-                    <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                    <DialogHeader className="p-8 bg-secondary/30 border-b">
                         <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
                             <ShieldCheck className="text-primary size-6 animate-pulse" /> Mission Intel
                         </DialogTitle>
@@ -409,11 +442,11 @@ export default function DispatchDashboard() {
                             <div className="grid grid-cols-2 gap-6">
                                 <div className="p-6 rounded-[2rem] bg-secondary/30 border border-border/50 shadow-inner">
                                     <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-40">Value Node</span>
-                                    <p className="text-3xl font-black text-primary tracking-tighter mt-2 leading-none">₣{(selectedMission.fare || selectedMission.price || selectedMission.totalAmount || 0).toLocaleString()}</p>
+                                    <p className="text-2xl md:text-3xl font-black text-primary tracking-tighter mt-2 leading-none">₣{(selectedMission.fare || selectedMission.price || selectedMission.totalAmount || 0).toLocaleString()}</p>
                                 </div>
                                 <div className="p-6 rounded-[2rem] bg-secondary/30 border border-border/50 shadow-inner">
                                     <span className="text-[10px] font-black uppercase tracking-[0.3em] opacity-40">Mission Vertical</span>
-                                    <p className="text-3xl font-black text-foreground tracking-tighter mt-2 uppercase leading-none">{selectedMission.type}</p>
+                                    <p className="text-2xl md:text-3xl font-black text-foreground tracking-tighter mt-2 uppercase leading-none">{selectedMission.type}</p>
                                 </div>
                             </div>
 
