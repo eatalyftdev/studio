@@ -7,8 +7,8 @@
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, addDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { useUser, useFirestore, useCollection, useMemoFirebase, useFirebaseApp } from '@/firebase';
+import { collection, query, where, orderBy, limit, doc, addDoc, serverTimestamp, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
     Activity, 
@@ -17,7 +17,7 @@ import {
     Utensils, 
     Search, 
     Bell, 
-    Navigation, 
+    Navigation as NavigationIcon, 
     Users, 
     Zap, 
     ChevronRight, 
@@ -199,7 +199,7 @@ export default function DispatchDashboard() {
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Input className="h-11 pl-11 rounded-xl bg-secondary/50 border-none shadow-inner text-xs font-bold uppercase" placeholder="Search grid indices..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
                     </div>
-                    <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50">
+                    <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary">
                         <Bell size={20} />
                         <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background"></span>
                     </Button>
