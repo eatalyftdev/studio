@@ -47,6 +47,13 @@ import { GoogleMap, useLoadScript, MarkerF, InfoWindowF } from '@react-google-ma
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { adminAssignMissionAction } from '@/app/admin/admin-actions';
 import { formatDistanceToNow } from 'date-fns';
+import { 
+    Dialog, 
+    DialogContent, 
+    DialogHeader, 
+    DialogTitle, 
+    DialogDescription 
+} from '@/components/ui/dialog';
 
 type Mission = {
     id: string;
@@ -173,6 +180,8 @@ export default function DispatchDashboard() {
 
     if (isDataLoading || !isLoaded) return <LoadingSpinner />;
 
+    const livePartners = partnersPool.filter(p => presence[p.role]?.[p.id]?.state === 'online');
+
     return (
         <div className="flex flex-col h-screen overflow-hidden bg-background text-foreground font-display selection:bg-primary selection:text-white">
             
@@ -193,7 +202,7 @@ export default function DispatchDashboard() {
                         </div>
                         <div className="flex flex-col">
                             <span className="text-[9px] font-black text-green-500 uppercase tracking-[0.3em]">Live Fleet</span>
-                            <span className="text-xl font-black leading-none mt-1">{partnersPool.filter(p => presence[p.role]?.[p.id]?.state === 'online').length}</span>
+                            <span className="text-xl font-black leading-none mt-1">{livePartners.length}</span>
                         </div>
                         <div className="flex flex-col">
                             <span className="text-[9px] font-black text-blue-500 uppercase tracking-[0.3em]">Load Factor</span>
@@ -409,7 +418,7 @@ export default function DispatchDashboard() {
                             </div>
 
                             <div className="space-y-6 relative pl-2">
-                                <div className="absolute left-[11px] top-3 bottom-3 w-px border-l-2 border-dashed border-border/50"></div>
+                                <div className="absolute left-[11px] top-3 bottom-3 w-px border-l-2 border-dashed border-border"></div>
                                 <div className="flex items-start gap-5 relative z-10">
                                     <div className="size-3 rounded-full bg-primary ring-4 ring-background shadow-lg"></div>
                                     <div className="min-w-0">
