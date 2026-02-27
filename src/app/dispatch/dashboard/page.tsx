@@ -1,14 +1,15 @@
 'use client';
 
 /**
- * @fileOverview EataLyft Dispatch Control Center (Enterprise Grade).
- * Expanded to manage all mission verticals: Rides, Food, Parcels, Handyman, and Nannies.
- * Featuring real-time mission radar visualizing pickup and dropoff nodes.
+ * @fileOverview EataLyft Dispatch Command Hub (Enterprise Grade).
+ * Aggregates all mission verticals: Rides, Food, Parcels, FixHub, and LyftCare.
+ * Implements a tri-tier priority ranking and a persistent auditory radar.
  */
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, getDoc } from 'firebase/firestore';
+import { useUser, useFirestore, useCollection, useMemoFirebase, useFirebaseApp } from '@/firebase';
+import { collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { getDatabase } from 'firebase/database';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
     Activity, 
@@ -34,7 +35,9 @@ import {
     Wrench,
     Baby,
     CircleDot,
-    ShieldAlert
+    ShieldAlert,
+    Volume2,
+    VolumeX
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -69,12 +72,7 @@ type Mission = {
     dropoffLocation: string;
     pickupCoords?: { latitude?: number; longitude?: number; lat?: number; lng?: number };
     dropoffCoords?: { latitude?: number; longitude?: number; lat?: number; lng?: number };
-    price?: number;
-    fare?: number;
-    totalAmount?: number;
-    totalCost?: number;
-    estimatedCost?: number;
-    value?: number;
+    value: number;
     createdAt: any;
 };
 
@@ -111,20 +109,19 @@ export default function DispatchDashboard() {
     const [isAssigning, setIsAssigning] = useState(false);
     const [activeTab, setActiveTab] = useState('all');
     const [viewMode, setViewMode] = useState<'list' | 'map' | 'partners'>('list');
-
-    const prevMissionCountRef = useRef<number>(0);
+    const [isMuted, setIsMuted] = useState(false);
 
     const { isLoaded } = useLoadScript({
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
         libraries,
     });
 
-    // --- MISSION MANIFESTS ---
-    const ridesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rides'), where('status', 'in', ['searching', 'matched', 'driver_arriving', 'in_progress']), limit(20)) : null, [firestore]);
-    const parcelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'parcels'), where('status', 'in', ['requested', 'assigned', 'pickup', 'in_transit']), limit(20)) : null, [firestore]);
-    const foodQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'food_orders'), where('status', 'in', ['pending', 'preparing', 'ready', 'out_for_delivery']), limit(20)) : null, [firestore]);
-    const handymanQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'handyman_jobs'), where('status', 'in', ['requested', 'accepted', 'in_progress']), limit(20)) : null, [firestore]);
-    const nannyQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'nanny_jobs'), where('status', 'in', ['requested', 'accepted', 'in_progress']), limit(20)) : null, [firestore]);
+    // --- MISSION MANIFESTS (ALL VERTICALS) ---
+    const ridesQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'rides'), where('status', 'in', ['searching', 'matched', 'driver_arriving', 'in_progress']), limit(50)) : null, [firestore]);
+    const parcelsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'parcels'), where('status', 'in', ['requested', 'assigned', 'pickup', 'in_transit']), limit(50)) : null, [firestore]);
+    const foodQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'food_orders'), where('status', 'in', ['pending', 'preparing', 'ready', 'out_for_delivery']), limit(50)) : null, [firestore]);
+    const handymanQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'handyman_jobs'), where('status', 'in', ['requested', 'accepted', 'in_progress']), limit(50)) : null, [firestore]);
+    const nannyQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'nanny_jobs'), where('status', 'in', ['requested', 'accepted', 'in_progress']), limit(50)) : null, [firestore]);
 
     const { data: rides, isLoading: ridesLoading } = useCollection<any>(ridesQuery);
     const { data: parcels, isLoading: parcelsLoading } = useCollection<any>(parcelsQuery);
@@ -135,37 +132,52 @@ export default function DispatchDashboard() {
     // --- WORKFORCE REGISTRY ---
     const driversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers')) : null, [firestore]);
     const agentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents')) : null, [firestore]);
-    const prosQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'handymen')) : null, [firestore]);
-    const careQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'nannies')) : null, [firestore]);
 
     const { data: drivers, isLoading: driversLoading } = useCollection<Partner>(driversQuery);
     const { data: agents, isLoading: agentsLoading } = useCollection<Partner>(agentsQuery);
-    const { data: pros, isLoading: prosLoading } = useCollection<Partner>(prosQuery);
-    const { data: care, isLoading: careLoading } = useCollection<Partner>(careQuery);
 
+    // --- MISSION POOL AGGREGATION & RANKING ---
     const missionPool: Mission[] = useMemo(() => {
         const pool: Mission[] = [
             ...(rides?.filter(r => r.id !== '_init').map(r => ({ ...r, type: 'ride', pickupLocation: r.pickupAddress, dropoffLocation: r.dropoffAddress, value: r.fare })) || []),
             ...(parcels?.filter(p => p.id !== '_init').map(p => ({ ...p, type: 'parcel', value: p.price })) || []),
             ...(food?.filter(f => f.id !== '_init').map(f => ({ ...f, type: 'food', pickupLocation: 'Kitchen Hub', dropoffLocation: f.deliveryAddress || 'Client', value: f.totalAmount, createdAt: f.orderDate })) || []),
-            ...(handyman?.filter(h => h.id !== '_init').map(h => ({ ...h, type: 'handyman', pickupLocation: h.address, dropoffLocation: 'Site', value: h.estimatedCost })) || []),
+            ...(handyman?.filter(h => h.id !== '_init').map(h => ({ ...h, type: 'handyman', pickupLocation: h.address, dropoffLocation: 'Technical Site', value: h.estimatedCost })) || []),
             ...(nanny?.filter(n => n.id !== '_init').map(n => ({ ...n, type: 'nanny', pickupLocation: n.address, dropoffLocation: 'Family Hub', value: n.totalCost })) || [])
         ];
-        return pool.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+        // Tiered Status Ranking: Unassigned -> Active -> Finalized
+        const getTier = (status: string) => {
+            const s = status.toLowerCase();
+            if (['searching', 'requested', 'pending', 'ready'].includes(s)) return 1;
+            if (['matched', 'preparing', 'out_for_delivery', 'accepted', 'in_progress'].includes(s)) return 2;
+            return 3;
+        };
+
+        return pool.sort((a, b) => {
+            const tierA = getTier(a.status);
+            const tierB = getTier(b.status);
+            if (tierA !== tierB) return tierA - tierB;
+            return (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
+        });
     }, [rides, parcels, food, handyman, nanny]);
 
-    const isDataLoading = ridesLoading || parcelsLoading || foodLoading || handymanLoading || nannyLoading || driversLoading || agentsLoading || prosLoading || careLoading;
+    const isDataLoading = ridesLoading || parcelsLoading || foodLoading || handymanLoading || nannyLoading || driversLoading || agentsLoading;
+
+    // --- ENHANCED AUDITORY RADAR (REPEATING ALERT) ---
+    const unassignedCount = useMemo(() => {
+        return missionPool.filter(m => !m.driverId && !m.agentId && !m.partnerId && !m.handymanId && !m.nannyId).length;
+    }, [missionPool]);
 
     useEffect(() => {
-        if (!isDataLoading && missionPool.length > 0) {
-            const incomingNodes = missionPool.filter(m => ['searching', 'requested', 'pending'].includes(m.status)).length;
-            if (incomingNodes > prevMissionCountRef.current) {
+        if (!isMuted && unassignedCount > 0) {
+            playNotificationSound();
+            const interval = setInterval(() => {
                 playNotificationSound();
-                toast({ title: "New Manifest ⚡", description: "A new mission node has entered the grid." });
-            }
-            prevMissionCountRef.current = incomingNodes;
+            }, 5000); // Repeat every 5 seconds until assigned
+            return () => clearInterval(interval);
         }
-    }, [missionPool, isDataLoading, toast]);
+    }, [unassignedCount, isMuted]);
 
     const filteredMissions = useMemo(() => {
         let pool = missionPool;
@@ -182,11 +194,9 @@ export default function DispatchDashboard() {
     const partnersPool = useMemo(() => {
         return [
             ...(drivers?.filter(d => d.id !== '_init').map(d => ({ ...d, role: 'driver' as const })) || []),
-            ...(agents?.filter(a => a.id !== '_init').map(a => ({ ...a, role: 'agent' as const })) || []),
-            ...(pros?.filter(p => p.id !== '_init').map(p => ({ ...p, role: 'handyman' as const })) || []),
-            ...(care?.filter(c => c.id !== '_init').map(c => ({ ...c, role: 'nanny' as const })) || [])
+            ...(agents?.filter(a => a.id !== '_init').map(a => ({ ...a, role: 'agent' as const })) || [])
         ];
-    }, [drivers, agents, pros, care]);
+    }, [drivers, agents]);
 
     const livePartners = partnersPool.filter(p => presence[p.role]?.[p.id]?.state === 'online');
 
@@ -241,15 +251,20 @@ export default function DispatchDashboard() {
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Input className="h-11 pl-11 rounded-xl bg-secondary/50 border-none shadow-inner text-[10px] font-black uppercase tracking-widest focus-visible:ring-primary/20" placeholder="Search Global Indices..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
                     </div>
+                    
+                    <Button variant="ghost" size="icon" onClick={() => setIsMuted(!isMuted)} className={cn("size-11 rounded-2xl transition-all", isMuted ? "bg-secondary text-muted-foreground" : "bg-primary/10 text-primary border border-primary/20 animate-bounce")}>
+                        {isMuted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+                    </Button>
+
                     <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 hover:bg-secondary">
                         <Bell size={20} />
-                        {filteredMissions.length > 0 && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background"></span>}
+                        {unassignedCount > 0 && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background"></span>}
                     </Button>
                 </div>
             </header>
 
             <main className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-                {/* Mobile Tab Toggle */}
+                {/* Mobile Navigation Hub */}
                 <div className="lg:hidden flex border-b border-border/50 bg-card p-1 shrink-0">
                     {[
                         { id: 'list', label: 'Manifest', icon: List },
@@ -277,7 +292,7 @@ export default function DispatchDashboard() {
                     <div className="p-6 space-y-6">
                         <div className="flex items-center justify-between">
                             <h3 className="text-sm font-black uppercase tracking-[0.2em] text-foreground">Mission Queue</h3>
-                            <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-[8px] font-black uppercase tracking-widest">{filteredMissions.length} Nodes</Badge>
+                            {unassignedCount > 0 && <Badge className="bg-primary text-white border-none text-[8px] font-black uppercase animate-pulse">{unassignedCount} PRIORITY</Badge>}
                         </div>
                         <div className="flex p-1 bg-secondary/50 rounded-xl gap-1">
                             {['all', 'unassigned', 'assigned'].map(tab => (
@@ -291,23 +306,24 @@ export default function DispatchDashboard() {
                             const dateVal = mission.createdAt?.toDate ? mission.createdAt.toDate() : new Date();
                             const iconMap = { ride: Car, food: Utensils, parcel: Package, handyman: Wrench, nanny: Baby };
                             const Icon = iconMap[mission.type] || Activity;
+                            const isUnassigned = !mission.driverId && !mission.agentId && !mission.partnerId && !mission.handymanId && !mission.nannyId;
                             
                             return (
                                 <div key={mission.id} onClick={() => setSelectedMission(mission)} className={cn("p-6 cursor-pointer transition-all relative group", selectedMission?.id === mission.id ? "bg-primary/5 border-l-4 border-primary" : "hover:bg-secondary/30 border-l-4 border-transparent")}>
                                     <div className="flex justify-between items-start mb-4">
                                         <div className="flex items-center gap-3">
-                                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm"><Icon size={20} /></div>
+                                            <div className={cn("size-10 rounded-xl flex items-center justify-center shadow-sm", isUnassigned ? "bg-primary/10 text-primary border border-primary/20" : "bg-secondary text-muted-foreground")}><Icon size={20} /></div>
                                             <div>
                                                 <p className="font-black text-sm uppercase tracking-tighter text-foreground">{mission.type} MISSION</p>
                                                 <p className="text-[8px] font-bold text-muted-foreground uppercase mt-1">Ref: #{mission.id.substring(0,8).toUpperCase()}</p>
                                             </div>
                                         </div>
-                                        <Badge variant="outline" className="text-[8px] font-black uppercase h-5 px-2">{mission.status.replace('_', ' ')}</Badge>
+                                        <Badge variant="outline" className={cn("text-[8px] font-black uppercase h-5 px-2", isUnassigned && "border-primary text-primary animate-pulse")}>{mission.status.replace('_', ' ')}</Badge>
                                     </div>
                                     <div className="space-y-3 mb-4 relative pl-2">
-                                        <div className="absolute left-[11px] top-3 bottom-3 w-px border-l border-dashed border-border/50"></div>
+                                        <div className="absolute left-[11px] top-3 bottom-3 w-px border-l-2 border-dashed border-border/50"></div>
                                         <div className="flex items-center gap-3 relative z-10"><div className="size-1.5 rounded-full bg-border shrink-0"></div><p className="text-[10px] font-bold text-muted-foreground truncate uppercase">{mission.pickupLocation || 'Verified Hub'}</p></div>
-                                        <div className="flex items-center gap-3 relative z-10"><div className="size-1.5 rounded-full bg-primary shrink-0 animate-pulse"></div><p className="text-[10px] font-black text-foreground truncate uppercase">{mission.dropoffLocation}</p></div>
+                                        <div className="flex items-center gap-3 relative z-10"><div className={cn("size-1.5 rounded-full shrink-0", isUnassigned ? "bg-primary animate-pulse" : "bg-foreground")}></div><p className="text-[10px] font-black text-foreground truncate uppercase">{mission.dropoffLocation}</p></div>
                                     </div>
                                     <div className="flex items-center justify-between pt-4 border-t border-border/10">
                                         <span className="text-sm font-black text-foreground">₣{(mission.value || 0).toLocaleString()}</span>
@@ -345,9 +361,9 @@ export default function DispatchDashboard() {
                     </GoogleMap>
                     <div className="absolute top-6 left-6 z-10 flex gap-2">
                         <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-4 py-2 shadow-2xl">
-                            <NavigationIcon size={12} className="mr-2 text-primary" /> Grid Authority Sync
+                            <NavigationIcon size={12} className="mr-2 text-primary" /> Authority Sync Node
                         </Badge>
-                        <Badge className="bg-green-500 text-white border-none font-black text-[9px] uppercase px-3 py-2 animate-pulse shadow-xl">LIVE RTDB</Badge>
+                        <Badge className="bg-green-500 text-white border-none font-black text-[9px] uppercase px-3 py-2 animate-pulse shadow-xl">LIVE HUB</Badge>
                     </div>
                 </section>
 
@@ -356,8 +372,8 @@ export default function DispatchDashboard() {
                     viewMode !== 'partners' && "hidden lg:flex"
                 )}>
                     <div className="p-6 border-b border-border/50 flex items-center justify-between">
-                        <h3 className="text-sm font-black uppercase tracking-[0.2em] text-foreground flex items-center gap-2"><Users size={16} className="text-primary" /> Workforce Registry</h3>
-                        <Badge className="bg-primary/10 text-primary border-none text-[8px] font-black uppercase">{partnersPool.length} Nodes</Badge>
+                        <h3 className="text-sm font-black uppercase tracking-[0.2em] text-foreground flex items-center gap-2"><Users size={16} className="text-primary" /> Fleet Registry</h3>
+                        <Badge className="bg-primary/10 text-primary border-none text-[8px] font-black uppercase">{livePartners.length} Online</Badge>
                     </div>
                     <div className="flex-1 overflow-y-auto no-scrollbar divide-y divide-border/10">
                         {partnersPool.map(partner => {
@@ -387,22 +403,22 @@ export default function DispatchDashboard() {
                 <DialogContent className="max-w-xl rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
                     <DialogHeader className="p-8 bg-secondary/30 border-b">
                         <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
-                            <ShieldCheck className="text-primary size-6 animate-pulse" /> Mission Intel
+                            <ShieldCheck className="text-primary size-6 animate-pulse" /> Mission manifest
                         </DialogTitle>
-                        <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">Administrative Audit and Manual Overide Node</DialogDescription>
+                        <DialogDescription className="text-[10px] font-bold uppercase tracking-widest">Administrative Audit and Manual Dispatch Overide</DialogDescription>
                     </DialogHeader>
                     {selectedMission && (
                         <div className="p-8 space-y-8">
                             <div className="grid grid-cols-2 gap-6">
                                 <div className="p-6 rounded-[2rem] bg-secondary/30 border border-border/50 shadow-inner"><span className="text-[10px] font-black uppercase opacity-40">Value Node</span><p className="text-3xl font-black text-primary tracking-tighter mt-2 leading-none">₣{(selectedMission.value || 0).toLocaleString()}</p></div>
-                                <div className="p-6 rounded-[2rem] bg-secondary/30 border border-border/50 shadow-inner"><span className="text-[10px] font-black uppercase opacity-40">Category</span><p className="text-3xl font-black text-foreground tracking-tighter mt-2 uppercase leading-none">{selectedMission.type}</p></div>
+                                <div className="p-6 rounded-[2rem] bg-secondary/30 border border-border/50 shadow-inner"><span className="text-[10px] font-black uppercase opacity-40">Vertical</span><p className="text-3xl font-black text-foreground tracking-tighter mt-2 uppercase leading-none">{selectedMission.type}</p></div>
                             </div>
                             <div className="space-y-6 relative pl-2">
                                 <div className="absolute left-[11px] top-3 bottom-3 w-px border-l-2 border-dashed border-border"></div>
                                 <div className="flex items-start gap-5 relative z-10"><div className="size-3 rounded-full bg-primary ring-4 ring-background shadow-lg"></div><div className="min-w-0"><span className="text-[9px] font-black uppercase text-muted-foreground block mb-1">Pick Up Point</span><p className="text-sm font-bold uppercase truncate text-foreground">{selectedMission.pickupLocation || 'Verified Hub'}</p></div></div>
-                                <div className="flex items-start gap-5 relative z-10"><div className="size-3 rounded-none rotate-45 bg-foreground ring-4 ring-background"></div><div className="min-w-0"><span className="text-[9px] font-black uppercase text-muted-foreground block mb-1">Destination</span><p className="text-sm font-bold uppercase truncate text-foreground">{selectedMission.dropoffLocation}</p></div></div>
+                                <div className="flex items-start gap-5 relative z-10"><div className="size-3 rounded-none rotate-45 bg-foreground ring-4 ring-background"></div><div className="min-w-0"><span className="text-[9px] font-black uppercase text-muted-foreground block mb-1">Target Destination</span><p className="text-sm font-bold uppercase truncate text-foreground">{selectedMission.dropoffLocation}</p></div></div>
                             </div>
-                            <p className="text-[10px] font-bold text-center text-muted-foreground uppercase px-10">Select an available partner from the grid registry to execute a manual assignment protocol.</p>
+                            <p className="text-[10px] font-bold text-center text-muted-foreground uppercase px-10">Select an available partner from the grid registry to execute a manual assignment protocol. This will atomically update the mission state.</p>
                         </div>
                     )}
                 </DialogContent>
