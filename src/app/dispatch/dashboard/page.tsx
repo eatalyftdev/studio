@@ -128,7 +128,7 @@ export default function DispatchDashboard() {
 
     const mapRef = useRef<google.maps.Map | null>(null);
 
-    // --- WORKFORCE REGISTRY (EXHAUSTIVE) ---
+    // --- WORKFORCE REGISTRY ---
     const driversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers')) : null, [firestore]);
     const agentsQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents')) : null, [firestore]);
     const handymanQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'handymen')) : null, [firestore]);
@@ -139,7 +139,7 @@ export default function DispatchDashboard() {
     const { data: handymen } = useCollection<Partner>(handymanQuery);
     const { data: nannies } = useCollection<Partner>(nannyQuery);
 
-    // --- MISSION MANIFESTS (FIRESTORE) ---
+    // --- MISSION MANIFESTS ---
     const ridesFS = useMemoFirebase(() => firestore ? query(collection(firestore, 'rides'), orderBy('createdAt', 'desc'), limit(50)) : null, [firestore]);
     const parcelsFS = useMemoFirebase(() => firestore ? query(collection(firestore, 'parcels'), orderBy('createdAt', 'desc'), limit(50)) : null, [firestore]);
     const foodFS = useMemoFirebase(() => firestore ? query(collection(firestore, 'food_orders'), orderBy('orderDate', 'desc'), limit(50)) : null, [firestore]);
@@ -151,24 +151,6 @@ export default function DispatchDashboard() {
     const { data: foodData } = useCollection<any>(foodFS);
     const { data: hJobsData } = useCollection<any>(hJobFS);
     const { data: nJobsData } = useCollection<any>(nJobFS);
-
-    // --- REAL-TIME MISSION SYNC (RTDB) ---
-    const [rtdbMissions, setRtdbMissions] = useState<any[]>([]);
-
-    useEffect(() => {
-        if (!rtdb) return;
-        const pendingRef = ref(rtdb, 'pending_missions');
-        const callback = (snapshot: any) => {
-            if (snapshot.exists()) {
-                const data = snapshot.val();
-                setRtdbMissions(Object.entries(data).map(([id, val]: any) => ({ id, ...val })));
-            } else {
-                setRtdbMissions([]);
-            }
-        };
-        onValue(pendingRef, callback);
-        return () => off(pendingRef, 'value', callback);
-    }, [rtdb]);
 
     // --- MISSION POOL AGGREGATION ---
     const missionPool: Mission[] = useMemo(() => {
@@ -199,11 +181,17 @@ export default function DispatchDashboard() {
         return missionPool.filter(m => !m.driverId && !m.agentId && !m.partnerId && !m.handymanId && !m.nannyId).length;
     }, [missionPool]);
 
-    // --- AUDITORY RADAR ---
+    // --- PERSISTENT AUDITORY RADAR ---
     useEffect(() => {
         if (!isMuted && unassignedCount > 0) {
+            // Immediate trigger
             playNotificationSound();
-            const interval = setInterval(() => playNotificationSound(), 5000);
+            
+            // Persistent loop until manifest is optimized
+            const interval = setInterval(() => {
+                playNotificationSound();
+            }, 5000);
+            
             return () => clearInterval(interval);
         }
     }, [unassignedCount, isMuted]);
@@ -264,7 +252,7 @@ export default function DispatchDashboard() {
                         </div>
                     </div>
                     
-                    <div className="flex items-center gap-12 border-l border-border/50 pl-12 h-14">
+                    <div className="flex items-center gap-12 border-l border-border/50 pl-12 h-14 hidden md:flex">
                         <div className="flex flex-col">
                             <span className="text-[10px] font-black text-primary uppercase tracking-[0.4em]">Manifests</span>
                             <span className="text-4xl font-black leading-none mt-1 tracking-tighter">{missionPool.length}</span>
@@ -277,11 +265,11 @@ export default function DispatchDashboard() {
                 </div>
 
                 <div className="flex items-center gap-6">
-                    <div className="relative group w-96">
+                    <div className="relative group w-48 md:w-96">
                         <Search className="absolute left-5 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Input 
                             className="h-14 pl-14 rounded-2xl bg-secondary/50 border-none shadow-inner text-xs font-black uppercase tracking-widest focus-visible:ring-primary/20" 
-                            placeholder="Filter Active Grid..." 
+                            placeholder="Filter Grid..." 
                             value={searchQuery} 
                             onChange={e => setSearchQuery(e.target.value)} 
                         />
@@ -301,7 +289,7 @@ export default function DispatchDashboard() {
 
             <main className="flex-1 flex flex-col lg:flex-row overflow-hidden">
                 
-                {/* Adaptive Viewport Logic: Tabbed UI for Mobile, Grid for Desktop */}
+                {/* Mobile Tab Control Node */}
                 <div className="lg:hidden flex border-b border-border/50 bg-card p-1 shrink-0">
                     {[
                         { id: 'list', label: 'Manifest', icon: List },
@@ -322,7 +310,7 @@ export default function DispatchDashboard() {
                     ))}
                 </div>
 
-                {/* Mission Manifest Side Node */}
+                {/* Mission Manifest Vertical */}
                 <aside className={cn(
                     "w-full lg:w-[450px] bg-white border-r border-border/50 flex flex-col shrink-0 transition-all",
                     viewMode !== 'list' && "hidden lg:flex"
@@ -333,7 +321,7 @@ export default function DispatchDashboard() {
                             <Badge className="bg-primary/10 text-primary border-none text-[10px] font-black px-3 h-6 uppercase">{filteredMissions.length} Nodes</Badge>
                         </div>
                         
-                        <div className="flex p-1.5 bg-secondary/30 rounded-[1.5rem] gap-1.5">
+                        <div className="flex p-1.5 bg-secondary/30 rounded-[1.5rem] gap-1.5 shadow-inner">
                             {[
                                 { id: 'all', label: 'All' },
                                 { id: 'unassigned', label: 'Unassigned' },
@@ -373,7 +361,7 @@ export default function DispatchDashboard() {
                                                 <p className="text-[10px] font-black text-muted-foreground uppercase mt-1 opacity-40">REF: #{mission.id.substring(0,8).toUpperCase()}</p>
                                             </div>
                                         </div>
-                                        <Badge variant="outline" className={cn("text-[9px] font-black uppercase h-6 px-3 border shadow-sm", isUnassigned ? "border-primary text-primary animate-pulse" : "border-border text-muted-foreground")}>
+                                        <Badge variant="outline" className={cn("text-[8px] font-black uppercase h-6 px-3 border shadow-sm", isUnassigned ? "border-primary text-primary animate-pulse" : "border-border text-muted-foreground")}>
                                             {mission.status.replace('_', ' ')}
                                         </Badge>
                                     </div>
@@ -409,7 +397,7 @@ export default function DispatchDashboard() {
                     </div>
                 </aside>
 
-                {/* Tactical Radar Display */}
+                {/* Tactical Map Display */}
                 <section className={cn(
                     "flex-1 relative bg-secondary/5 overflow-hidden transition-all",
                     viewMode !== 'map' && "hidden lg:block"
@@ -428,7 +416,7 @@ export default function DispatchDashboard() {
                     
                     <div className="absolute top-8 left-8 z-10 flex flex-wrap gap-3">
                         <Badge variant="outline" className="bg-white/90 backdrop-blur-xl border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-5 h-12 shadow-2xl rounded-2xl">
-                            <NavigationIcon size={14} className="mr-2 text-primary" /> Authority Sync Node Active
+                            <NavigationIcon size={14} className="mr-2 text-primary" /> Geospatial Authority Sync
                         </Badge>
                         <Badge className="bg-green-500 text-white border-none font-black text-[9px] uppercase px-4 h-12 animate-pulse shadow-xl rounded-2xl">
                             GRID LIVE
@@ -436,13 +424,13 @@ export default function DispatchDashboard() {
                     </div>
 
                     <div className="absolute bottom-8 right-8 z-10 flex flex-col gap-3">
-                        <button onClick={() => mapRef.current?.setZoom((mapRef.current?.getZoom() || 13) + 1)} className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform"><Plus size={24}/></button>
-                        <button onClick={() => mapRef.current?.setZoom((mapRef.current?.getZoom() || 13) - 1)} className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform"><Minus size={24}/></button>
-                        <button className="size-14 rounded-2xl bg-primary text-white shadow-2xl flex items-center justify-center active:scale-95 transition-all border-none"><LocateFixed size={24}/></button>
+                        <button onClick={() => mapRef.current?.setZoom((mapRef.current?.getZoom() || 13) + 1)} className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform shadow-black/10"><Plus size={24}/></button>
+                        <button onClick={() => mapRef.current?.setZoom((mapRef.current?.getZoom() || 13) - 1)} className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform shadow-black/10"><Minus size={24}/></button>
+                        <button className="size-14 rounded-2xl bg-primary text-white shadow-2xl flex items-center justify-center active:scale-95 transition-all border-none shadow-primary/40"><LocateFixed size={24}/></button>
                     </div>
                 </section>
 
-                {/* Workforce Registry Panel */}
+                {/* Workforce Ledger Node */}
                 <aside className={cn(
                     "w-full lg:w-[400px] bg-white border-l border-border/50 flex flex-col shrink-0 transition-all",
                     viewMode !== 'partners' && "hidden xl:flex"
@@ -477,7 +465,7 @@ export default function DispatchDashboard() {
                                     <div className="flex-1 min-w-0">
                                         <h4 className="font-black text-sm uppercase tracking-tighter text-foreground truncate group-hover:text-primary transition-colors">{partner.firstName} {partner.lastName}</h4>
                                         <div className="flex items-center gap-2 mt-2">
-                                            <Badge variant="secondary" className="text-[8px] font-black uppercase h-4 px-1.5 border-none">{partner.role}</Badge>
+                                            <Badge variant="secondary" className="text-[8px] font-black uppercase h-4 px-1.5 border-none shadow-sm">{partner.role}</Badge>
                                             <div className="flex items-center gap-1.5">
                                                 <div className={cn("size-1.5 rounded-full shadow-sm", !isBusy ? 'bg-green-500' : 'bg-orange-500')}></div>
                                                 <span className="text-[9px] font-black uppercase tracking-widest opacity-60">{partner.availability}</span>
@@ -508,7 +496,7 @@ export default function DispatchDashboard() {
                         <DialogTitle className="text-3xl font-black uppercase tracking-tighter flex items-center gap-4 text-foreground">
                             <ShieldCheck size={32} className="text-primary animate-pulse" /> Mission manifest
                         </DialogTitle>
-                        <DialogDescription className="text-xs font-bold uppercase tracking-widest mt-2">Administrative Audit and Manual Dispatch Overide</DialogDescription>
+                        <DialogDescription className="text-xs font-bold uppercase tracking-widest mt-2">Administrative Audit and Manual Dispatch Override</DialogDescription>
                     </DialogHeader>
                     {selectedMission && (
                         <div className="p-10 space-y-10">
@@ -529,7 +517,7 @@ export default function DispatchDashboard() {
                                     <div className="size-3.5 rounded-full bg-primary ring-4 ring-background shadow-xl shadow-primary/20 mt-1"></div>
                                     <div className="min-w-0 flex-1">
                                         <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest block mb-1.5 opacity-60">Pick Up Hub</span>
-                                        <p className="text-base font-black uppercase tracking-tighter truncate text-foreground">{selectedMission.pickupLocation || 'Verified Kitchen Node'}</p>
+                                        <p className="text-base font-black uppercase tracking-tighter truncate text-foreground">{selectedMission.pickupLocation || 'Verified Hub'}</p>
                                     </div>
                                 </div>
                                 <div className="flex items-start gap-6 relative z-10">
