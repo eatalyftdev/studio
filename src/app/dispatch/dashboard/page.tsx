@@ -3,7 +3,7 @@
 /**
  * @fileOverview EataLyft Dispatch Control Center (Enterprise Grade).
  * Expanded to manage all mission verticals: Rides, Food, Parcels, Handyman, and Nannies.
- * Featuring real-time auditory radar for any new incoming mission node.
+ * Featuring real-time mission radar visualizing pickup and dropoff nodes.
  */
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
@@ -63,13 +63,18 @@ type Mission = {
     driverId?: string;
     agentId?: string;
     partnerId?: string;
+    handymanId?: string;
+    nannyId?: string;
     pickupLocation: string;
     dropoffLocation: string;
+    pickupCoords?: { latitude?: number; longitude?: number; lat?: number; lng?: number };
+    dropoffCoords?: { latitude?: number; longitude?: number; lat?: number; lng?: number };
     price?: number;
     fare?: number;
     totalAmount?: number;
     totalCost?: number;
     estimatedCost?: number;
+    value?: number;
     createdAt: any;
 };
 
@@ -149,7 +154,8 @@ export default function DispatchDashboard() {
         return pool.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     }, [rides, parcels, food, handyman, nanny]);
 
-    // Auditory Radar: Trigger on ANY new incoming mission manifest
+    const isDataLoading = ridesLoading || parcelsLoading || foodLoading || handymanLoading || nannyLoading || driversLoading || agentsLoading || prosLoading || careLoading;
+
     useEffect(() => {
         if (!isDataLoading && missionPool.length > 0) {
             const incomingNodes = missionPool.filter(m => ['searching', 'requested', 'pending'].includes(m.status)).length;
@@ -159,7 +165,7 @@ export default function DispatchDashboard() {
             }
             prevMissionCountRef.current = incomingNodes;
         }
-    }, [missionPool]);
+    }, [missionPool, isDataLoading, toast]);
 
     const filteredMissions = useMemo(() => {
         let pool = missionPool;
@@ -182,7 +188,9 @@ export default function DispatchDashboard() {
         ];
     }, [drivers, agents, pros, care]);
 
-    const handleManualAssign = async (partnerId: string) => {
+    const livePartners = partnersPool.filter(p => presence[p.role]?.[p.id]?.state === 'online');
+
+    const handleExecuteDispatch = async (partnerId: string) => {
         if (!selectedMission || !firestore || !user) return;
         setIsAssigning(true);
         try {
@@ -203,11 +211,7 @@ export default function DispatchDashboard() {
         }
     };
 
-    const isDataLoading = ridesLoading || parcelsLoading || foodLoading || handymanLoading || nannyLoading || driversLoading || agentsLoading || prosLoading || careLoading;
-
     if (isDataLoading || !isLoaded) return <LoadingSpinner />;
-
-    const livePartners = partnersPool.filter(p => presence[p.role]?.[p.id]?.state === 'online');
 
     return (
         <div className="flex flex-col h-screen overflow-hidden bg-background text-foreground font-display selection:bg-primary selection:text-white">
@@ -244,8 +248,32 @@ export default function DispatchDashboard() {
                 </div>
             </header>
 
-            <main className="flex-1 flex overflow-hidden">
-                <aside className="w-[400px] bg-card border-r border-border/50 flex flex-col shrink-0">
+            <main className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+                {/* Mobile Tab Toggle */}
+                <div className="lg:hidden flex border-b border-border/50 bg-card p-1 shrink-0">
+                    {[
+                        { id: 'list', label: 'Manifest', icon: List },
+                        { id: 'map', label: 'Radar', icon: MapIcon },
+                        { id: 'partners', label: 'Fleet', icon: Users }
+                    ].map(mode => (
+                        <button 
+                            key={mode.id}
+                            onClick={() => setViewMode(mode.id as any)}
+                            className={cn(
+                                "flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                                viewMode === mode.id ? "bg-primary text-white shadow-lg" : "text-muted-foreground"
+                            )}
+                        >
+                            <mode.icon size={14} />
+                            {mode.label}
+                        </button>
+                    ))}
+                </div>
+
+                <aside className={cn(
+                    "w-full lg:w-[400px] bg-card border-r border-border/50 flex flex-col shrink-0 transition-all",
+                    viewMode !== 'list' && "hidden lg:flex"
+                )}>
                     <div className="p-6 space-y-6">
                         <div className="flex items-center justify-between">
                             <h3 className="text-sm font-black uppercase tracking-[0.2em] text-foreground">Mission Queue</h3>
@@ -274,11 +302,12 @@ export default function DispatchDashboard() {
                                                 <p className="text-[8px] font-bold text-muted-foreground uppercase mt-1">Ref: #{mission.id.substring(0,8).toUpperCase()}</p>
                                             </div>
                                         </div>
-                                        <Badge variant="outline" className="text-[8px] font-black uppercase h-5">{mission.status}</Badge>
+                                        <Badge variant="outline" className="text-[8px] font-black uppercase h-5 px-2">{mission.status.replace('_', ' ')}</Badge>
                                     </div>
-                                    <div className="space-y-3 mb-4">
-                                        <div className="flex items-center gap-3"><div className="size-1.5 rounded-full bg-border shrink-0"></div><p className="text-[10px] font-bold text-muted-foreground truncate uppercase">{mission.pickupLocation || 'Verified Hub'}</p></div>
-                                        <div className="flex items-center gap-3"><div className="size-1.5 rounded-full bg-primary shrink-0 animate-pulse"></div><p className="text-[10px] font-black text-foreground truncate uppercase">{mission.dropoffLocation}</p></div>
+                                    <div className="space-y-3 mb-4 relative pl-2">
+                                        <div className="absolute left-[11px] top-3 bottom-3 w-px border-l border-dashed border-border/50"></div>
+                                        <div className="flex items-center gap-3 relative z-10"><div className="size-1.5 rounded-full bg-border shrink-0"></div><p className="text-[10px] font-bold text-muted-foreground truncate uppercase">{mission.pickupLocation || 'Verified Hub'}</p></div>
+                                        <div className="flex items-center gap-3 relative z-10"><div className="size-1.5 rounded-full bg-primary shrink-0 animate-pulse"></div><p className="text-[10px] font-black text-foreground truncate uppercase">{mission.dropoffLocation}</p></div>
                                     </div>
                                     <div className="flex items-center justify-between pt-4 border-t border-border/10">
                                         <span className="text-sm font-black text-foreground">₣{(mission.value || 0).toLocaleString()}</span>
@@ -290,7 +319,10 @@ export default function DispatchDashboard() {
                     </div>
                 </aside>
 
-                <section className="flex-1 relative bg-secondary/5 overflow-hidden">
+                <section className={cn(
+                    "flex-1 relative bg-secondary/5 overflow-hidden transition-all",
+                    viewMode !== 'map' && "hidden lg:block"
+                )}>
                     <GoogleMap mapContainerStyle={mapContainerStyle} center={defaultCenter} zoom={13} options={{ disableDefaultUI: true, styles: darkMapStyle }}>
                         {livePartners.map(p => {
                             const lat = p.location?.latitude;
@@ -298,14 +330,31 @@ export default function DispatchDashboard() {
                             if (!lat || !lng) return null;
                             return <MarkerF key={p.id} position={{ lat, lng }} icon={{ url: p.role === 'driver' ? '/car-icon.svg' : '/bike-icon.svg', scaledSize: new window.google.maps.Size(36, 36) }} />;
                         })}
+                        {filteredMissions.map(m => {
+                            const pLat = m.pickupCoords?.latitude || m.pickupCoords?.lat;
+                            const pLng = m.pickupCoords?.longitude || m.pickupCoords?.lng;
+                            const dLat = m.dropoffCoords?.latitude || m.dropoffCoords?.lat;
+                            const dLng = m.dropoffCoords?.longitude || m.dropoffCoords?.lng;
+                            return (
+                                <React.Fragment key={m.id}>
+                                    {pLat && pLng && <MarkerF position={{ lat: pLat, lng: pLng }} icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(32, 32) }} />}
+                                    {dLat && dLng && <MarkerF position={{ lat: dLat, lng: dLng }} icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(32, 32) }} />}
+                                </React.Fragment>
+                            )
+                        })}
                     </GoogleMap>
                     <div className="absolute top-6 left-6 z-10 flex gap-2">
-                        <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-4 py-2 shadow-2xl"><NavigationIcon size={12} className="mr-2 text-primary" /> Geospatial Radar</Badge>
-                        <Badge className="bg-green-500 text-white border-none font-black text-[9px] uppercase px-3 py-2 animate-pulse shadow-xl">LIVE HUB</Badge>
+                        <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-4 py-2 shadow-2xl">
+                            <NavigationIcon size={12} className="mr-2 text-primary" /> Grid Authority Sync
+                        </Badge>
+                        <Badge className="bg-green-500 text-white border-none font-black text-[9px] uppercase px-3 py-2 animate-pulse shadow-xl">LIVE RTDB</Badge>
                     </div>
                 </section>
 
-                <aside className="w-[360px] bg-card border-l border-border/50 flex flex-col shrink-0">
+                <aside className={cn(
+                    "w-full lg:w-[360px] bg-card border-l border-border/50 flex flex-col shrink-0 transition-all",
+                    viewMode !== 'partners' && "hidden lg:flex"
+                )}>
                     <div className="p-6 border-b border-border/50 flex items-center justify-between">
                         <h3 className="text-sm font-black uppercase tracking-[0.2em] text-foreground flex items-center gap-2"><Users size={16} className="text-primary" /> Workforce Registry</h3>
                         <Badge className="bg-primary/10 text-primary border-none text-[8px] font-black uppercase">{partnersPool.length} Nodes</Badge>
@@ -350,7 +399,7 @@ export default function DispatchDashboard() {
                             </div>
                             <div className="space-y-6 relative pl-2">
                                 <div className="absolute left-[11px] top-3 bottom-3 w-px border-l-2 border-dashed border-border"></div>
-                                <div className="flex items-start gap-5 relative z-10"><div className="size-3 rounded-full bg-primary ring-4 ring-background shadow-lg"></div><div className="min-w-0"><span className="text-[9px] font-black uppercase text-muted-foreground block mb-1">Pick Up Point</span><p className="text-sm font-bold uppercase truncate text-foreground">{selectedMission.pickupLocation}</p></div></div>
+                                <div className="flex items-start gap-5 relative z-10"><div className="size-3 rounded-full bg-primary ring-4 ring-background shadow-lg"></div><div className="min-w-0"><span className="text-[9px] font-black uppercase text-muted-foreground block mb-1">Pick Up Point</span><p className="text-sm font-bold uppercase truncate text-foreground">{selectedMission.pickupLocation || 'Verified Hub'}</p></div></div>
                                 <div className="flex items-start gap-5 relative z-10"><div className="size-3 rounded-none rotate-45 bg-foreground ring-4 ring-background"></div><div className="min-w-0"><span className="text-[9px] font-black uppercase text-muted-foreground block mb-1">Destination</span><p className="text-sm font-bold uppercase truncate text-foreground">{selectedMission.dropoffLocation}</p></div></div>
                             </div>
                             <p className="text-[10px] font-bold text-center text-muted-foreground uppercase px-10">Select an available partner from the grid registry to execute a manual assignment protocol.</p>
