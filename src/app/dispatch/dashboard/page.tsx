@@ -47,6 +47,7 @@ import {
     DialogTitle, 
     DialogDescription 
 } from '@/components/ui/dialog';
+import { useRouter } from 'next/navigation';
 
 type Mission = {
     id: string;
@@ -91,9 +92,10 @@ const IdentityNode = ({ uid }: { uid: string }) => {
 };
 
 export default function DispatchDashboard() {
-    const { user } = useUser();
+    const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
+    const router = useRouter();
     
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedMission, setSelectedMission] = useState<Mission | null>(null);
@@ -201,7 +203,7 @@ export default function DispatchDashboard() {
 
             <main className="flex-1 overflow-hidden flex flex-col p-8 gap-8 max-w-6xl mx-auto w-full">
                 <div className="flex items-center justify-between">
-                    <div className="flex bg-secondary/30 h-14 p-1.5 rounded-[1.5rem] border border-border/50 shadow-inner">
+                    <div className="flex bg-secondary/30 h-12 p-1 rounded-2xl border border-border/50 overflow-x-auto no-scrollbar">
                         {[
                             { id: 'all', label: 'Global Manifest' },
                             { id: 'unassigned', label: 'Unassigned Nodes' },
@@ -227,6 +229,14 @@ export default function DispatchDashboard() {
                 </div>
 
                 <div className="bg-card rounded-[3rem] border border-border/50 shadow-sm flex-1 overflow-hidden flex flex-col">
+                    <div className="grid grid-cols-12 px-8 py-5 border-b border-border/10 bg-secondary/20 text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60">
+                        <div className="col-span-2">Mission Node</div>
+                        <div className="col-span-2">User Identity</div>
+                        <div className="col-span-2">Partner Node</div>
+                        <div className="col-span-3">Corridor / Route</div>
+                        <div className="col-span-1 text-center">Status</div>
+                        <div className="col-span-2 text-right">Yield</div>
+                    </div>
                     <div className="flex-1 overflow-y-auto no-scrollbar divide-y divide-border/10">
                         {filteredMissions.map(mission => {
                             const iconMap = { ride: Car, food: Utensils, parcel: Package, handyman: Wrench, nanny: Baby };
