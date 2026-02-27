@@ -19,6 +19,7 @@ import {
     Mail, 
     Phone, 
     ShieldCheck, 
+    Shield,
     Camera, 
     Loader2, 
     Save, 
@@ -172,11 +173,11 @@ export default function DispatchSettingsPage() {
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                         <div className="space-y-3">
                                             <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">First Name</Label>
-                                            <Input className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" value={formData.firstName} onChange={e => setFormData({...formData, firstName: e.target.value})} />
+                                            <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold px-6 shadow-inner" value={formData.firstName} onChange={e => setFormData({...formData, firstName: e.target.value})} />
                                         </div>
                                         <div className="space-y-3">
                                             <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Last Name</Label>
-                                            <Input className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" value={formData.lastName} onChange={e => setFormData({...formData, lastName: e.target.value})} />
+                                            <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold px-6 shadow-inner" value={formData.lastName} onChange={e => setFormData({...formData, lastName: e.target.value})} />
                                         </div>
                                     </div>
                                     <div className="space-y-3">
