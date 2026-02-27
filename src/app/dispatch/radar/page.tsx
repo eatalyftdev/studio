@@ -1,0 +1,259 @@
+'use client';
+
+/**
+ * @fileOverview High-Fidelity Tactical Radar Terminal.
+ * Exclusive terminal for real-time geospatial fleet tracking and workforce management.
+ * Displays all partners (Drivers, Agents, Handymen, Nannies) across all availability states.
+ */
+
+import React, { useState, useMemo, useRef } from 'react';
+import { useUser, useFirestore, useCollection, useMemoFirebase, useFirebaseApp } from '@/firebase';
+import { collection, query, where, doc, getDoc, orderBy, limit } from 'firebase/firestore';
+import LoadingSpinner from '@/components/loading-spinner';
+import { 
+    Activity, 
+    Car, 
+    Truck, 
+    Search, 
+    Navigation as NavigationIcon, 
+    Users, 
+    ShieldCheck, 
+    Map as MapIcon,
+    X,
+    Wrench,
+    Baby,
+    ShieldAlert,
+    Plus,
+    Minus,
+    LocateFixed,
+    Loader2,
+    ChevronRight,
+    Wifi,
+    WifiOff
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { GoogleMap, useLoadScript, MarkerF, InfoWindowF } from '@react-google-maps/api';
+import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
+import { formatDistanceToNow } from 'date-fns';
+
+type Partner = {
+    id: string;
+    firstName: string;
+    lastName: string;
+    role: 'driver' | 'agent' | 'handyman' | 'nanny';
+    isOnline: boolean;
+    availability: string;
+    photoUrl?: string;
+    location?: { latitude: number; longitude: number };
+    lastSeen?: any;
+    vehicleDetails?: { model?: string };
+};
+
+const libraries: ('places')[] = ['places'];
+const mapContainerStyle = { width: '100%', height: '100%' };
+const darkMapStyle = [
+  { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
+];
+
+const defaultCenter = { lat: 4.04827, lng: 9.70428 };
+
+export default function RadarTerminal() {
+    const { user } = useUser();
+    const firestore = useFirestore();
+    const presence = useRtdbPresence();
+    const [searchQuery, setSearchQuery] = useState('');
+    const [selectedPartner, setSelectedPartner] = useState<Partner | null>(null);
+    const [zoom, setZoom] = useState(13);
+    const mapRef = useRef<google.maps.Map | null>(null);
+
+    const { isLoaded, loadError } = useLoadScript({
+        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+        libraries,
+    });
+
+    // --- WORKFORCE REGISTRY STREAMS ---
+    const driversQ = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers')) : null, [firestore]);
+    const agentsQ = useMemoFirebase(() => firestore ? query(collection(firestore, 'agents')) : null, [firestore]);
+    const handymenQ = useMemoFirebase(() => firestore ? query(collection(firestore, 'handymen')) : null, [firestore]);
+    const nanniesQ = useMemoFirebase(() => firestore ? query(collection(firestore, 'nannies')) : null, [firestore]);
+
+    const { data: drivers } = useCollection<Partner>(driversQ);
+    const { data: agents } = useCollection<Partner>(agentsQ);
+    const { data: handymen } = useCollection<Partner>(handymenQ);
+    const { data: nannies } = useCollection<Partner>(nanniesQ);
+
+    const workforce: Partner[] = useMemo(() => {
+        const pool = [
+            ...(drivers?.filter(d => d.id !== '_init').map(d => ({ ...d, role: 'driver' as const })) || []),
+            ...(agents?.filter(a => a.id !== '_init').map(a => ({ ...a, role: 'agent' as const })) || []),
+            ...(handymen?.filter(h => h.id !== '_init').map(h => ({ ...h, role: 'handyman' as const })) || []),
+            ...(nannies?.filter(n => n.id !== '_init').map(n => ({ ...n, role: 'nanny' as const })) || [])
+        ];
+        return pool.sort((a, b) => {
+            const aOnline = presence[a.role]?.[a.id]?.state === 'online';
+            const bOnline = presence[b.role]?.[b.id]?.state === 'online';
+            if (aOnline && !bOnline) return -1;
+            if (!aOnline && bOnline) return 1;
+            return 0;
+        });
+    }, [drivers, agents, handymen, nannies, presence]);
+
+    const filteredWorkforce = useMemo(() => {
+        if (!searchQuery.trim()) return workforce;
+        const q = searchQuery.toLowerCase();
+        return workforce.filter(p => `${p.firstName} ${p.lastName}`.toLowerCase().includes(q) || p.role.includes(q));
+    }, [workforce, searchQuery]);
+
+    const liveNodes = workforce.filter(p => presence[p.role]?.[p.id]?.state === 'online');
+
+    if (loadError) return <div className="p-20 text-center uppercase font-black text-primary">Map Protocol Failure</div>;
+
+    return (
+        <div className="flex h-screen overflow-hidden bg-background">
+            <aside className="w-full md:w-[400px] border-r border-border/50 bg-card flex flex-col shrink-0 z-20 shadow-2xl">
+                <div className="p-8 border-b border-border/50 bg-secondary/10 space-y-6">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
+                                <Users size={20} />
+                            </div>
+                            <h2 className="text-xl font-black uppercase tracking-tighter">Workforce Grid</h2>
+                        </div>
+                        <Badge className="bg-emerald-500/10 text-emerald-600 border-none text-[10px] font-black uppercase px-2 h-5">
+                            {liveNodes.length} LIVE
+                        </Badge>
+                    </div>
+                    <div className="relative group">
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                        <Input 
+                            className="h-12 pl-11 rounded-2xl bg-background border-border/50 shadow-inner text-[10px] font-black uppercase tracking-widest focus-visible:ring-primary/20" 
+                            placeholder="Filter Pilot ID..." 
+                            value={searchQuery}
+                            onChange={e => setSearchQuery(e.target.value)}
+                        />
+                    </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto no-scrollbar divide-y divide-border/10">
+                    {filteredWorkforce.map((partner) => {
+                        const isOnline = presence[partner.role]?.[partner.id]?.state === 'online';
+                        const isBusy = partner.availability !== 'available';
+                        
+                        return (
+                            <div 
+                                key={partner.id} 
+                                onClick={() => setSelectedPartner(partner)}
+                                className={cn(
+                                    "p-6 flex items-center gap-5 transition-all group hover:bg-secondary/30 relative cursor-pointer active:scale-[0.98]",
+                                    !isOnline && "opacity-40 grayscale"
+                                )}
+                            >
+                                <div className="relative shrink-0">
+                                    <Avatar className="size-14 border-2 border-border/50 group-hover:border-primary/30 transition-all rounded-[1.5rem] shadow-sm">
+                                        <AvatarImage src={partner.photoUrl} className="object-cover" />
+                                        <AvatarFallback className="font-black bg-secondary text-primary uppercase text-sm">{partner.firstName[0]}</AvatarFallback>
+                                    </Avatar>
+                                    {isOnline && (
+                                        <div className="absolute -bottom-1 -right-1 size-5 bg-green-500 rounded-full border-4 border-background animate-pulse shadow-lg"></div>
+                                    )}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex items-center justify-between mb-1">
+                                        <h4 className="font-black text-sm uppercase tracking-tighter text-foreground truncate group-hover:text-primary transition-colors">{partner.firstName} {partner.lastName}</h4>
+                                        {isOnline ? <Wifi size={12} className="text-emerald-500" /> : <WifiOff size={12} className="text-muted-foreground" />}
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <Badge variant="secondary" className="text-[8px] font-black uppercase h-4 px-1.5 border-none shadow-sm">{partner.role}</Badge>
+                                        <div className="flex items-center gap-1.5">
+                                            <div className={cn("size-1.5 rounded-full shadow-sm", isOnline ? (!isBusy ? 'bg-green-500' : 'bg-orange-500') : 'bg-slate-400')}></div>
+                                            <span className="text-[9px] font-black uppercase tracking-widest opacity-60">
+                                                {isOnline ? partner.availability : 'OFFLINE'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <ChevronRight className="size-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-all group-hover:translate-x-1" />
+                            </div>
+                        );
+                    })}
+                </div>
+            </aside>
+
+            <section className="flex-1 relative bg-secondary/5 overflow-hidden">
+                {isLoaded ? (
+                    <GoogleMap 
+                        onLoad={m => { mapRef.current = m; }}
+                        mapContainerStyle={mapContainerStyle} 
+                        center={defaultCenter} 
+                        zoom={zoom} 
+                        options={{ disableDefaultUI: true, styles: darkMapStyle }}
+                    >
+                        {liveNodes.map(p => {
+                            const lat = p.location?.latitude;
+                            const lng = p.location?.longitude;
+                            if (!lat || !lng) return null;
+                            const iconMap = { driver: '/car-icon.svg', agent: '/bike-icon.svg', handyman: '/user-icon.svg', nanny: '/user-icon.svg' };
+                            return (
+                                <MarkerF 
+                                    key={p.id} 
+                                    position={{ lat, lng }} 
+                                    icon={{ url: iconMap[p.role], scaledSize: new window.google.maps.Size(36, 36) }}
+                                    onClick={() => setSelectedPartner(p)}
+                                />
+                            );
+                        })}
+
+                        {selectedPartner && selectedPartner.location && (
+                            <InfoWindowF 
+                                position={{ lat: selectedPartner.location.latitude, lng: selectedPartner.location.longitude }}
+                                onCloseClick={() => setSelectedPartner(null)}
+                            >
+                                <div className="p-3 min-w-[200px] text-foreground font-display bg-background">
+                                    <div className="flex items-center gap-3 mb-3">
+                                        <Avatar className="size-10 rounded-xl border border-border/50">
+                                            <AvatarImage src={selectedPartner.photoUrl} className="object-cover" />
+                                            <AvatarFallback className="font-black bg-secondary text-primary">{selectedPartner.firstName[0]}</AvatarFallback>
+                                        </Avatar>
+                                        <div className="min-w-0">
+                                            <p className="font-black text-sm uppercase tracking-tighter truncate">{selectedPartner.firstName} {selectedPartner.lastName}</p>
+                                            <p className="text-[8px] font-black uppercase text-primary tracking-widest">{selectedPartner.role}</p>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-2 pt-2 border-t border-border/50">
+                                        <div className="flex justify-between items-center text-[9px] font-bold text-muted-foreground uppercase tracking-widest">
+                                            <span>Fleet Node</span>
+                                            <span className="text-foreground">{selectedPartner.vehicleDetails?.model || 'Standard'}</span>
+                                        </div>
+                                        <div className="flex justify-between items-center text-[9px] font-bold text-muted-foreground uppercase tracking-widest">
+                                            <span>Grid Sync</span>
+                                            <span className="text-foreground">{selectedPartner.lastSeen ? formatDistanceToNow(selectedPartner.lastSeen.toDate()) : 'Live'}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </InfoWindowF>
+                        )}
+                    </GoogleMap>
+                ) : <div className="size-full flex items-center justify-center bg-secondary/20"><Loader2 className="animate-spin text-primary" /></div>}
+
+                <div className="absolute top-8 left-8 z-10 flex gap-3">
+                    <Badge variant="outline" className="bg-white/90 backdrop-blur-md border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-5 h-12 shadow-2xl rounded-2xl">
+                        <NavigationIcon size={14} className="mr-2 text-primary" /> Tactical Radar
+                    </Badge>
+                </div>
+
+                <div className="absolute bottom-8 right-8 z-10 flex flex-col gap-3">
+                    <button onClick={() => setZoom(z => Math.min(z + 1, 20))} className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform"><Plus size={24}/></button>
+                    <button onClick={() => setZoom(z => Math.max(z - 1, 5))} className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform"><Minus size={24}/></button>
+                    <button className="size-14 rounded-2xl bg-primary text-white shadow-2xl flex items-center justify-center active:scale-95 transition-all shadow-primary/40"><LocateFixed size={24}/></button>
+                </div>
+            </section>
+        </div>
+    );
+}

@@ -9,12 +9,11 @@ import {
     Settings, 
     LogOut, 
     Zap,
-    ShieldCheck,
     Activity,
     ChevronRight,
-    Search,
     MessageSquare,
-    List
+    List,
+    Map as MapIcon
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/firebase';
@@ -37,6 +36,7 @@ export default function DispatchSidebar() {
 
     const navItems = [
         { href: '/dispatch/dashboard', label: 'Command Hub', icon: LayoutDashboard },
+        { href: '/dispatch/radar', label: 'Tactical Radar', icon: MapIcon },
         { href: '/dispatch/orders', label: 'Active Manifest', icon: List },
         { href: '/dispatch/messages', label: 'Inter-App Comms', icon: MessageSquare },
         { href: '/dispatch/history', label: 'Mission Ledger', icon: History },
@@ -81,14 +81,6 @@ export default function DispatchSidebar() {
             </nav>
 
             <div className="p-6 bg-black/20 mt-auto border-t border-white/5 space-y-6">
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/5">
-                    <div className="flex items-center gap-3 mb-2">
-                        <div className="size-1.5 rounded-full bg-green-500 animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.6)]"></div>
-                        <span className="text-[9px] font-black uppercase tracking-widest text-green-500">Grid Sync Active</span>
-                    </div>
-                    <p className="text-[8px] font-bold text-[#8a99af] uppercase tracking-tighter leading-relaxed">Protocol Node AM-04 active. All actions logged.</p>
-                </div>
-
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <Avatar className="size-10 border-2 border-primary/20 p-0.5 rounded-xl">

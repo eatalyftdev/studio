@@ -15,7 +15,7 @@ import {
     MessageSquare, 
     Zap,
     Settings,
-    History,
+    Map as MapIcon,
     Activity
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -24,11 +24,11 @@ export default function DispatchNav() {
     const pathname = usePathname();
 
     const navItems = [
-        { href: '/dispatch/dashboard', label: 'Radar', icon: Activity },
-        { href: '/dispatch/orders', label: 'Manifest', icon: List },
+        { href: '/dispatch/dashboard', label: 'Hub', icon: LayoutDashboard },
+        { href: '/dispatch/radar', label: 'Radar', icon: MapIcon },
         { label: 'Command', icon: Zap, isCentral: true, href: '/dispatch/dashboard' },
+        { href: '/dispatch/orders', label: 'Manifest', icon: List },
         { href: '/dispatch/messages', label: 'Comms', icon: MessageSquare },
-        { href: '/dispatch/settings', label: 'Config', icon: Settings },
     ];
 
     return (
