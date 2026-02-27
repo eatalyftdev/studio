@@ -43,7 +43,8 @@ import {
     Smartphone,
     Plus,
     Minus,
-    LocateFixed
+    LocateFixed,
+    Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -123,6 +124,8 @@ export default function DispatchDashboard() {
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
         libraries,
     });
+
+    const mapRef = useRef<google.maps.Map | null>(null);
 
     // --- WORKFORCE REGISTRY (EXHAUSTIVE) ---
     const driversQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'drivers')) : null, [firestore]);
@@ -434,7 +437,7 @@ export default function DispatchDashboard() {
                     <div className="absolute bottom-8 right-8 z-10 flex flex-col gap-3">
                         <button onClick={() => mapRef.current?.setZoom((mapRef.current?.getZoom() || 13) + 1)} className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform"><Plus size={24}/></button>
                         <button onClick={() => mapRef.current?.setZoom((mapRef.current?.getZoom() || 13) - 1)} className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform"><Minus size={24}/></button>
-                        <button className="size-14 rounded-2xl bg-primary text-white shadow-2xl flex items-center justify-center active:scale-90 transition-transform"><LocateFixed size={24}/></button>
+                        <button className="size-14 rounded-2xl bg-primary text-white shadow-2xl flex items-center justify-center active:scale-95 transition-all border-none"><LocateFixed size={24}/></button>
                     </div>
                 </section>
 
