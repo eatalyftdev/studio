@@ -7,7 +7,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
@@ -30,7 +30,9 @@ import {
     Zap,
     ExternalLink,
     AlertCircle,
-    Truck
+    Truck,
+    List,
+    X
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -165,7 +167,7 @@ export default function DispatchOrdersPage() {
     }, [manifestLedger, activeFilter, searchQuery]);
 
     const getStatusConfig = (status: string) => {
-        const s = status.toLowerCase();
+        const s = status ? status.toLowerCase() : 'active';
         if (['completed', 'delivered', 'paid', 'resolved'].includes(s)) 
             return { color: "text-green-500 bg-green-500/10 border-green-500/20", icon: CheckCircle2 };
         if (['cancelled', 'failed', 'expired'].includes(s)) 
@@ -178,7 +180,7 @@ export default function DispatchOrdersPage() {
     if (isLoading) return <LoadingSpinner />;
 
     return (
-        <div className="flex flex-col h-full bg-background animate-in fade-in duration-700 overflow-hidden">
+        <div className="flex flex-col h-full bg-background animate-in fade-in duration-700 overflow-hidden text-foreground">
             <header className="sticky top-0 z-40 bg-card border-b border-border/50 px-8 h-24 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-4">
                     <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-lg border border-primary/5">
@@ -279,7 +281,7 @@ export default function DispatchOrdersPage() {
 
                                     <div className="col-span-2">
                                         <div className={cn("inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[9px] font-black uppercase tracking-widest shadow-sm", config.color)}>
-                                            {config.pulse && <span className="size-1.5 rounded-full bg-current animate-pulse"></span>}
+                                            {config.pulse && <span className="size-1 rounded-full bg-current animate-pulse"></span>}
                                             <StatusIcon size={10} />
                                             {m.status.replace('_', ' ')}
                                         </div>
