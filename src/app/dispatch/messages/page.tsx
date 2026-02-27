@@ -3,19 +3,21 @@
 /**
  * @fileOverview Universal Dispatch Coordination Terminal.
  * High-fidelity real-time coordination node allowing dispatchers to monitor all active chat sessions.
+ * Matches the functional authority of the Admin message terminal.
  */
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit, doc, getDoc } from 'firebase/firestore';
+import { collection, query, orderBy, limit, doc, getDoc, serverTimestamp, addDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { format, formatDistanceToNow } from 'date-fns';
-import { Search, MessageSquare, Phone, Car, Truck, Wrench, Baby, Activity, ShieldCheck, ChevronRight, Utensils, Package, List } from 'lucide-react';
+import { Search, MessageSquare, Phone, Car, Truck, Wrench, Baby, Activity, ShieldCheck, ChevronRight, Utensils, Package, List, Send, Mic, Camera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { playNotificationSound } from '@/lib/sound';
 
 type ChatParticipant = {
     name: string;
@@ -105,12 +107,13 @@ const ChatItem = ({
             </div>
             <div className="flex-1 min-w-0 ml-2">
                 <div className="flex justify-between items-baseline mb-0.5">
-                    <p className="font-black text-sm text-foreground truncate pr-2 uppercase tracking-tighter">
+                    <p className="font-black text-sm text-foreground uppercase tracking-tighter truncate pr-2">
                         {participantNames}
                     </p>
-                    <span className="text-[9px] font-black text-muted-foreground whitespace-nowrap uppercase tracking-tighter opacity-60">
-                        {lastMsgTime}
-                    </span>
+                    <span className={cn(
+                        "text-[9px] font-black text-muted-foreground whitespace-nowrap uppercase tracking-tighter opacity-60",
+                        chat.lastMessage && chat.lastMessage.senderId !== 'system' && "text-primary animate-pulse"
+                    )}>{lastMsgTime}</span>
                 </div>
                 <p className="text-xs text-muted-foreground truncate italic font-medium">
                     {chat.lastMessage?.text || 'Session monitoring active...'}
@@ -127,8 +130,11 @@ const ChatItem = ({
 
 export default function DispatchMessagesHub() {
     const firestore = useFirestore();
+    const { user } = useUser();
     const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
+    const [newMessage, setNewMessage] = useState('');
+    const [isSending, setIsSending] = useState(false);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     const chatsQuery = useMemoFirebase(() => {
@@ -150,8 +156,46 @@ export default function DispatchMessagesHub() {
     const { data: messages, isLoading: areMessagesLoading } = useCollection<Message>(messagesQuery);
 
     useEffect(() => {
+        if (!areMessagesLoading && messages && messages.length > 0) {
+            const lastMsg = messages[messages.length - 1];
+            if (lastMsg.senderId !== user?.uid && lastMsg.id !== '_init') {
+                playNotificationSound();
+            }
+        }
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [messages]);
+    }, [messages, areMessagesLoading, user?.uid]);
+
+    const handleSendMessage = async () => {
+        if (!newMessage.trim() || !user || !selectedChatId || !firestore) return;
+        
+        setIsSending(true);
+        const text = newMessage.trim();
+        setNewMessage('');
+
+        try {
+            const messagesCol = collection(firestore, 'chats', selectedChatId, 'messages');
+            await addDoc(messagesCol, {
+                senderId: user.uid,
+                text: text,
+                timestamp: serverTimestamp(),
+                read: false,
+            });
+
+            await updateDoc(doc(firestore, 'chats', selectedChatId), {
+                lastMessage: {
+                    text: text,
+                    senderId: user.uid,
+                    timestamp: serverTimestamp()
+                },
+                updatedAt: serverTimestamp()
+            });
+        } catch (error) {
+            console.error("Message dispatch failure:", error);
+            setNewMessage(text);
+        } finally {
+            setIsSending(false);
+        }
+    };
 
     const filteredChats = useMemo(() => {
         if (!chats) return [];
@@ -240,16 +284,16 @@ export default function DispatchMessagesHub() {
                             {areMessagesLoading ? <div className="flex items-center justify-center h-full"><LoadingSpinner /></div> : (
                                 messages?.filter(m => m.id !== '_init').map((msg, index) => {
                                     const sender = selectedChat.participantsData?.[msg.senderId] || { name: 'Unknown', role: 'user' };
-                                    const isUser = sender.role === 'user';
+                                    const isMe = msg.senderId === user?.uid;
 
                                     return (
                                         <div key={msg.id} className={cn(
                                             "flex flex-col max-w-[80%] animate-in slide-in-from-bottom-2 duration-500",
-                                            isUser ? "items-start" : "items-end ml-auto"
+                                            !isMe ? "items-start" : "items-end ml-auto"
                                         )}>
                                             <div className="flex items-center gap-2 mb-2 px-1">
                                                 <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground opacity-60">
-                                                    {sender.name} ({sender.role})
+                                                    {isMe ? 'Dispatcher' : `${sender.name} (${sender.role})`}
                                                 </span>
                                                 <span className="text-[8px] font-bold text-muted-foreground opacity-20">
                                                     {msg.timestamp?.toDate ? format(msg.timestamp.toDate(), 'p') : '...'}
@@ -257,7 +301,7 @@ export default function DispatchMessagesHub() {
                                             </div>
                                             <div className={cn(
                                                 "p-5 rounded-[1.5rem] shadow-sm border border-border/10 transition-transform hover:scale-[1.01]",
-                                                isUser 
+                                                !isMe 
                                                     ? "bg-secondary text-foreground rounded-tl-none" 
                                                     : "bg-primary text-white rounded-tr-none shadow-primary/10"
                                             )}>
@@ -270,8 +314,28 @@ export default function DispatchMessagesHub() {
                             <div ref={messagesEndRef} />
                         </div>
 
-                        <div className="p-6 bg-secondary/30 border-t border-border/50 text-center">
-                            <p className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-40 flex items-center justify-center gap-3">
+                        <div className="p-6 bg-secondary/30 border-t border-border/50">
+                            <div className="flex items-center gap-4 max-w-4xl mx-auto">
+                                <Button variant="ghost" size="icon" className="size-12 rounded-2xl bg-background/50 hover:bg-primary hover:text-white transition-all">
+                                    <Camera size={20}/>
+                                </Button>
+                                <div className="flex-1 relative group">
+                                    <Input 
+                                        value={newMessage}
+                                        onChange={(e) => setNewMessage(e.target.value)}
+                                        onKeyDown={(e) => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(); } }}
+                                        placeholder="Interject in mission coordination..." 
+                                        className="h-14 rounded-2xl bg-background border-border/50 pl-6 pr-12 font-medium text-sm focus-visible:ring-1 focus-visible:ring-primary/20 shadow-inner"
+                                    />
+                                    <button className="absolute right-4 top-1/2 -translate-y-1/2 text-primary hover:scale-110 transition-transform">
+                                        <Mic size={18} />
+                                    </button>
+                                </div>
+                                <Button size="icon" onClick={handleSendMessage} disabled={isSending || !newMessage.trim()} className="size-14 rounded-2xl bg-primary hover:bg-red-600 shadow-xl shadow-primary/30 active:scale-90 transition-all">
+                                    <Send size={22} className={cn(isSending && "animate-pulse")} />
+                                </Button>
+                            </div>
+                            <p className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-40 flex items-center justify-center gap-3 mt-4">
                                 <ShieldCheck size={14} className="text-primary" />
                                 Secure Cluster Monitoring • Ref: {selectedChat.id}
                             </p>
