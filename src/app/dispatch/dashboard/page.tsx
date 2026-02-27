@@ -44,7 +44,8 @@ import {
     Plus,
     Minus,
     LocateFixed,
-    Loader2
+    Loader2,
+    Info
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -429,7 +430,7 @@ export default function DispatchDashboard() {
                         <Badge variant="outline" className="bg-white/90 backdrop-blur-xl border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-5 h-12 shadow-2xl rounded-2xl">
                             <NavigationIcon size={14} className="mr-2 text-primary" /> Authority Sync Node Active
                         </Badge>
-                        <Badge className="bg-green-500 text-white border-none font-black text-[10px] uppercase px-4 h-12 animate-pulse shadow-xl rounded-2xl">
+                        <Badge className="bg-green-500 text-white border-none font-black text-[9px] uppercase px-4 h-12 animate-pulse shadow-xl rounded-2xl">
                             GRID LIVE
                         </Badge>
                     </div>
