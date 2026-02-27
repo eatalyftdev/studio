@@ -258,7 +258,7 @@ service cloud.firestore {
       
       match /messages/{messageId} {
         allow read: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isAdmin() || isAccountant() || isDispatch());
-        allow create: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+        allow create: if isSignedIn() && (uid() in get(/databases/$(database)/documents/chats/$(chatId)).data.participants || isDispatch());
       }
     }
 
