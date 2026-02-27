@@ -29,35 +29,52 @@ function PwaRedirect() {
                 return;
             }
             
-            // Priority Role Check: Direct Collection Mapping
-            const roles = ['agents', 'drivers', 'vendors', 'agencies', 'hotels'];
-            for (const role of roles) {
-                const docSnap = await getDoc(doc(firestore, role, user.uid));
-                if (docSnap.exists()) {
-                    let path = `/${role.replace('agencies', 'agency').replace('s', '')}/dashboard`;
-                    // Manual override for special paths
-                    if (role === 'hotels') path = '/hotel/dashboard';
-                    
-                    router.replace(path);
-                    return;
-                }
-            }
+            try {
+                // Primary Authorization Audit: One-read role resolution
+                const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
+                if (userDocSnap.exists()) {
+                    const userData = userDocSnap.data();
+                    const role = userData.role || 'user';
 
-            // Secondary Role Check: User Identity Meta-Role
-            const userDocSnap = await getDoc(doc(firestore, 'users', user.uid));
-            if (userDocSnap.exists()) {
-                const role = userDocSnap.data().role;
-                if (role === 'agency_manager' || role === 'sub_agent') {
-                    router.replace('/agency/dashboard');
-                    return;
+                    switch (role) {
+                        case 'admin':
+                            router.replace('/admin/dashboard');
+                            break;
+                        case 'dispatch':
+                            router.replace('/dispatch/dashboard');
+                            break;
+                        case 'agent':
+                            router.replace('/agent/dashboard');
+                            break;
+                        case 'driver':
+                            router.replace('/driver/dashboard');
+                            break;
+                        case 'vendor':
+                            router.replace('/vendor/dashboard');
+                            break;
+                        case 'handyman':
+                            router.replace('/handyman/dashboard');
+                            break;
+                        case 'nanny':
+                            router.replace('/nanny/dashboard');
+                            break;
+                        case 'hotel_manager':
+                            router.replace('/hotel/dashboard');
+                            break;
+                        case 'agency_manager':
+                        case 'sub_agent':
+                            router.replace('/agency/dashboard');
+                            break;
+                        default:
+                            router.replace('/dashboard');
+                    }
+                } else {
+                    router.replace('/dashboard');
                 }
-                if (role === 'hotel_manager') {
-                    router.replace('/hotel/dashboard');
-                    return;
-                }
+            } catch (error) {
+                console.error("[PWA Redirect] Audit failed:", error);
+                router.replace('/dashboard');
             }
-
-            router.replace('/dashboard');
         }
     };
 

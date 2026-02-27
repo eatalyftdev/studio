@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -61,17 +60,63 @@ export default function SignupPage() {
     }
   });
 
+  const handleLoginSuccess = async (user: any) => {
+    if (!firestore) return;
+
+    try {
+        const userDocRef = doc(firestore, 'users', user.uid);
+        const userDocSnap = await getDoc(userDocRef);
+
+        if (userDocSnap.exists()) {
+            const userData = userDocSnap.data();
+            const role = userData.role || 'user';
+
+            switch (role) {
+                case 'admin':
+                    router.replace('/admin/dashboard');
+                    break;
+                case 'dispatch':
+                    router.replace('/dispatch/dashboard');
+                    break;
+                case 'driver':
+                    router.replace('/driver/dashboard');
+                    break;
+                case 'agent':
+                    router.replace('/agent/dashboard');
+                    break;
+                case 'vendor':
+                    router.replace('/vendor/dashboard');
+                    break;
+                case 'handyman':
+                    router.replace('/handyman/dashboard');
+                    break;
+                case 'nanny':
+                    router.replace('/nanny/dashboard');
+                    break;
+                case 'hotel_manager':
+                    router.replace('/hotel/dashboard');
+                    break;
+                case 'agency_manager':
+                case 'sub_agent':
+                    router.replace('/agency/dashboard');
+                    break;
+                default:
+                    router.replace('/dashboard');
+            }
+        } else {
+            router.replace('/dashboard');
+        }
+    } catch (error: any) {
+        console.error("Redirection logic failed:", error);
+        router.replace('/dashboard');
+    }
+  };
+
   useEffect(() => {
     if (!isUserLoading && currentUser && !loading) {
-        if (firestore) {
-            getDoc(doc(firestore, 'users', currentUser.uid)).then(snap => {
-                if (snap.exists()) {
-                    router.replace('/dashboard');
-                }
-            });
-        }
+        handleLoginSuccess(currentUser);
     }
-  }, [currentUser, isUserLoading, router, loading, firestore]);
+  }, [currentUser, isUserLoading, loading]);
 
   const handleGoogleSignIn = async () => {
     if (!auth || !firestore) return;
@@ -124,7 +169,7 @@ export default function SignupPage() {
         }).catch(console.error);
       }
 
-      router.replace('/dashboard');
+      handleLoginSuccess(user);
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -195,7 +240,11 @@ export default function SignupPage() {
             description: 'Identity nodes synchronized. Welcome briefing dispatched to your email.' 
         });
         
-        router.push('/verify-email');
+        if (!user.emailVerified) {
+            router.push('/verify-email');
+        } else {
+            handleLoginSuccess(user);
+        }
       }
     } catch (error: any) {
       if (auth.currentUser) await auth.signOut();

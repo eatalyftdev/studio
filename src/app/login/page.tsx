@@ -58,6 +58,9 @@ export default function LoginPage() {
                 case 'admin':
                     router.replace('/admin/dashboard');
                     break;
+                case 'dispatch':
+                    router.replace('/dispatch/dashboard');
+                    break;
                 case 'driver':
                     router.replace('/driver/dashboard');
                     break;
@@ -66,6 +69,15 @@ export default function LoginPage() {
                     break;
                 case 'vendor':
                     router.replace('/vendor/dashboard');
+                    break;
+                case 'handyman':
+                    router.replace('/handyman/dashboard');
+                    break;
+                case 'nanny':
+                    router.replace('/nanny/dashboard');
+                    break;
+                case 'hotel_manager':
+                    router.replace('/hotel/dashboard');
                     break;
                 case 'agency_manager':
                 case 'sub_agent':

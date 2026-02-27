@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useUser, useAuth } from '@/firebase';
@@ -75,6 +74,9 @@ export default function DashboardPage() {
                 switch (role) {
                     case 'admin':
                         router.replace('/admin/dashboard');
+                        break;
+                    case 'dispatch':
+                        router.replace('/dispatch/dashboard');
                         break;
                     case 'agent':
                         router.replace('/agent/dashboard');
