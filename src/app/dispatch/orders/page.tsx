@@ -1,3 +1,4 @@
+
 'use client';
 
 /**
@@ -48,6 +49,7 @@ import {
     DropdownMenuSeparator, 
     DropdownMenuTrigger 
 } from '@/components/ui/dropdown-menu';
+import { useRouter } from 'next/navigation';
 
 type MissionNode = {
     id: string;
@@ -94,6 +96,7 @@ const IdentityNode = ({ uid, collectionName = 'users', role = 'Client' }: { uid:
 
 export default function DispatchOrdersPage() {
     const firestore = useFirestore();
+    const router = useRouter();
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState('all');
 
@@ -138,13 +141,13 @@ export default function DispatchOrdersPage() {
         ];
 
         // Advanced Ranking Logic:
-        // Tier 1: Unassigned (Searching, Requested, Pending)
-        // Tier 2: Active (Matched, In Progress, Preparing, Ready)
-        // Tier 3: Finalized (Delivered, Completed, Cancelled)
+        // Tier 1: Unassigned (Searching, Requested, Pending, Ready)
+        // Tier 2: Active (Matched, In Progress, Preparing, Out for Delivery, Accepted)
+        // Tier 3: Finalized (Delivered, Completed, Cancelled, Used, Resolved)
         const getTier = (status: string) => {
-            const s = status.toLowerCase();
+            const s = status ? status.toLowerCase() : 'active';
             if (['searching', 'requested', 'pending', 'ready'].includes(s)) return 1;
-            if (['matched', 'in_progress', 'preparing', 'out_for_delivery', 'accepted'].includes(s)) return 2;
+            if (['matched', 'in_progress', 'preparing', 'out_for_delivery', 'accepted', 'pickup', 'in_transit'].includes(s)) return 2;
             return 3;
         };
 
@@ -168,11 +171,11 @@ export default function DispatchOrdersPage() {
 
     const getStatusConfig = (status: string) => {
         const s = status ? status.toLowerCase() : 'active';
-        if (['completed', 'delivered', 'paid', 'resolved'].includes(s)) 
+        if (['completed', 'delivered', 'used', 'paid', 'resolved'].includes(s)) 
             return { color: "text-green-500 bg-green-500/10 border-green-500/20", icon: CheckCircle2 };
         if (['cancelled', 'failed', 'expired'].includes(s)) 
-            return { color: "text-destructive bg-destructive/10 border-destructive/20", icon: X };
-        if (['searching', 'requested', 'pending'].includes(s)) 
+            return { color: "text-primary bg-primary/10 border-primary/20", icon: X };
+        if (['searching', 'requested', 'pending', 'ready'].includes(s)) 
             return { color: "text-orange-500 bg-orange-500/10 border-orange-500/20", icon: Clock, pulse: true };
         return { color: "text-blue-500 bg-blue-500/10 border-blue-500/20", icon: Activity };
     };
@@ -250,6 +253,9 @@ export default function DispatchOrdersPage() {
                             const StatusIcon = config.icon;
                             const partnerColl = m.type === 'ride' ? 'drivers' : (m.type === 'handyman' ? 'handymen' : (m.type === 'nanny' ? 'nannies' : 'agents'));
                             const partnerRole = m.type === 'ride' ? 'Pilot' : (m.type === 'handyman' ? 'Pro' : (m.type === 'nanny' ? 'Care' : 'Agent'));
+                            
+                            const isTerminal = ['completed', 'delivered', 'cancelled', 'used', 'resolved', 'closed', 'expired'].includes(m.status.toLowerCase());
+                            const canDispatch = !m.partnerId && !isTerminal;
 
                             return (
                                 <div key={m.id} className="grid grid-cols-12 px-8 py-6 items-center group hover:bg-secondary/30 transition-all duration-500 relative">
@@ -307,19 +313,23 @@ export default function DispatchOrdersPage() {
                                             <DropdownMenuContent align="end" className="w-64 rounded-[1.5rem] p-2 shadow-2xl border-border/50">
                                                 <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest px-3 py-2 text-muted-foreground opacity-60">Mission Control</DropdownMenuLabel>
                                                 <DropdownMenuSeparator className="opacity-50" />
-                                                <DropdownMenuItem className="gap-3 py-3.5 rounded-xl cursor-pointer hover:bg-primary/5 transition-all">
-                                                    <Zap size={16} className="text-primary" />
-                                                    <span className="font-bold text-xs uppercase tracking-widest">Manual Dispatch</span>
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem className="gap-3 py-3.5 rounded-xl cursor-pointer hover:bg-primary/5 transition-all">
-                                                    <ShieldCheck size={16} className="text-green-500" />
-                                                    <span className="font-bold text-xs uppercase tracking-widest">Acknowledge Audit</span>
+                                                {canDispatch && (
+                                                    <DropdownMenuItem onSelect={() => router.push('/dispatch/radar')} className="gap-3 py-3.5 rounded-xl cursor-pointer hover:bg-primary/5 transition-all">
+                                                        <Zap size={16} className="text-primary" />
+                                                        <span className="font-bold text-xs uppercase tracking-widest">Manual Dispatch</span>
+                                                    </DropdownMenuItem>
+                                                )}
+                                                <DropdownMenuItem onClick={() => router.push(`/history/${m.type}/${m.id}`)} className="gap-3 py-3.5 rounded-xl cursor-pointer hover:bg-primary/5 transition-all">
+                                                    <ExternalLink size={16} className="text-blue-500" />
+                                                    <span className="font-bold text-xs uppercase tracking-widest">Audit Full Manifest</span>
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator className="opacity-50" />
-                                                <DropdownMenuItem className="gap-3 py-3.5 rounded-xl cursor-pointer text-destructive hover:bg-destructive/5 transition-all">
-                                                    <X size={16} />
-                                                    <span className="font-black text-xs uppercase tracking-widest">Abort Mission</span>
-                                                </DropdownMenuItem>
+                                                {!isTerminal && (
+                                                    <DropdownMenuItem className="gap-3 py-3.5 rounded-xl cursor-pointer text-destructive hover:bg-destructive/5 transition-all">
+                                                        <X size={16} />
+                                                        <span className="font-black text-xs uppercase tracking-widest">Abort Mission</span>
+                                                    </DropdownMenuItem>
+                                                )}
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </div>

@@ -1,9 +1,10 @@
+
 'use client';
 
 /**
  * @fileOverview EataLyft Dispatch Command Hub (Enterprise Grade).
- * Refactored to focus exclusively on Mission Manifests with ranked priority.
- * Features specialized auditory logic for new incoming missions.
+ * Aggregates all mission manifests with ranked priority.
+ * Enforces assignment logic: Dispatch button only visible for unassigned active nodes.
  */
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
@@ -99,19 +100,18 @@ export default function DispatchDashboard() {
     
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedMission, setSelectedMission] = useState<Mission | null>(null);
-    const [activeTab, setActiveTab] = useState<'all' | 'unassigned' | 'assigned'>('all');
+    const [activeTab, setActiveTab] = useState<'all' | 'unassigned' | 'assigned'>('unassigned');
     const [isMuted, setIsMuted] = useState(false);
-    const [isAssigning, setIsAssigning] = useState(false);
 
     // Track mission count to trigger sound on increment (New Incoming Request)
     const prevMissionCountRef = useRef<number>(0);
 
     // --- MISSION MANIFESTS ---
-    const ridesFS = useMemoFirebase(() => firestore ? query(collection(firestore, 'rides'), orderBy('createdAt', 'desc'), limit(50)) : null, [firestore]);
-    const parcelsFS = useMemoFirebase(() => firestore ? query(collection(firestore, 'parcels'), orderBy('createdAt', 'desc'), limit(50)) : null, [firestore]);
-    const foodFS = useMemoFirebase(() => firestore ? query(collection(firestore, 'food_orders'), orderBy('orderDate', 'desc'), limit(50)) : null, [firestore]);
-    const hJobFS = useMemoFirebase(() => firestore ? query(collection(firestore, 'handyman_jobs'), orderBy('scheduledAt', 'desc'), limit(50)) : null, [firestore]);
-    const nJobFS = useMemoFirebase(() => firestore ? query(collection(firestore, 'nanny_jobs'), orderBy('scheduledAt', 'desc'), limit(50)) : null, [firestore]);
+    const ridesFS = useMemoFirebase(() => firestore ? query(collection(firestore, 'rides'), orderBy('createdAt', 'desc'), limit(100)) : null, [firestore]);
+    const parcelsFS = useMemoFirebase(() => firestore ? query(collection(firestore, 'parcels'), orderBy('createdAt', 'desc'), limit(100)) : null, [firestore]);
+    const foodFS = useMemoFirebase(() => firestore ? query(collection(firestore, 'food_orders'), orderBy('orderDate', 'desc'), limit(100)) : null, [firestore]);
+    const hJobFS = useMemoFirebase(() => firestore ? query(collection(firestore, 'handyman_jobs'), orderBy('scheduledAt', 'desc'), limit(100)) : null, [firestore]);
+    const nJobFS = useMemoFirebase(() => firestore ? query(collection(firestore, 'nanny_jobs'), orderBy('scheduledAt', 'desc'), limit(100)) : null, [firestore]);
 
     const { data: ridesData } = useCollection<any>(ridesFS);
     const { data: parcelsData } = useCollection<any>(parcelsFS);
@@ -142,12 +142,19 @@ export default function DispatchDashboard() {
 
     const filteredMissions = useMemo(() => {
         let pool = missionPool;
-        if (activeTab === 'unassigned') pool = pool.filter(m => !m.driverId && !m.agentId && !m.partnerId && !m.handymanId && !m.nannyId);
-        if (activeTab === 'assigned') pool = pool.filter(m => !!m.driverId || !!m.agentId || !!m.partnerId || !!m.handymanId || !!m.nannyId);
+
+        const isTerminal = (status: string) => ['completed', 'delivered', 'cancelled', 'used', 'resolved', 'closed', 'expired'].includes(status.toLowerCase());
+        const hasPartner = (m: Mission) => !!(m.driverId || m.agentId || m.partnerId || m.handymanId || m.nannyId);
+
+        if (activeTab === 'unassigned') {
+            pool = pool.filter(m => !hasPartner(m) && !isTerminal(m.status));
+        } else if (activeTab === 'assigned') {
+            pool = pool.filter(m => hasPartner(m) && !isTerminal(m.status));
+        }
         
         if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase();
-            pool = pool.filter(m => m.id.toLowerCase().includes(q) || m.type.includes(q) || m.pickupLocation?.toLowerCase().includes(q));
+            pool = pool.filter(m => m.id.toLowerCase().includes(q) || m.type.includes(q) || m.pickupLocation?.toLowerCase().includes(q) || m.status.toLowerCase().includes(q));
         }
         return pool;
     }, [missionPool, activeTab, searchQuery]);
@@ -159,11 +166,11 @@ export default function DispatchDashboard() {
             <header className="h-24 bg-white border-b border-border/50 px-8 flex items-center justify-between shrink-0 z-50">
                 <div className="flex items-center gap-12">
                     <div className="flex items-center gap-4 group">
-                        <div className="size-14 bg-primary rounded-2xl flex items-center justify-center shadow-xl shadow-primary/30 group-hover:rotate-6 transition-transform">
+                        <div className="size-14 bg-primary rounded-2xl flex items-center justify-center shadow-xl shadow-primary/30 group-hover:rotate-6 transition-all duration-500">
                             <Zap className="text-white size-8 fill-current" />
                         </div>
                         <div className="flex flex-col">
-                            <h1 className="text-3xl font-black uppercase tracking-tighter leading-none">Manifest Hub</h1>
+                            <h1 className="text-3xl font-black uppercase tracking-tighter leading-none">COMMAND HUB</h1>
                             <div className="flex items-center gap-2 mt-2">
                                 <div className="size-2 rounded-full bg-green-500 animate-pulse"></div>
                                 <span className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60">Sync Active</span>
@@ -205,7 +212,7 @@ export default function DispatchDashboard() {
                 <div className="flex items-center justify-between">
                     <div className="flex bg-secondary/30 h-12 p-1 rounded-2xl border border-border/50 overflow-x-auto no-scrollbar">
                         {[
-                            { id: 'all', label: 'Global Manifest' },
+                            { id: 'all', label: 'Global Ledger' },
                             { id: 'unassigned', label: 'Unassigned Nodes' },
                             { id: 'assigned', label: 'Active Missions' }
                         ].map(tab => (
@@ -241,18 +248,20 @@ export default function DispatchDashboard() {
                         {filteredMissions.map(mission => {
                             const iconMap = { ride: Car, food: Utensils, parcel: Package, handyman: Wrench, nanny: Baby };
                             const Icon = iconMap[mission.type] || Activity;
-                            const isUnassigned = !mission.driverId && !mission.agentId && !mission.partnerId && !mission.handymanId && !mission.nannyId;
+                            const partnerId = mission.driverId || mission.agentId || mission.partnerId || mission.handymanId || mission.nannyId;
+                            const isTerminal = ['completed', 'delivered', 'cancelled', 'used', 'resolved', 'closed', 'expired'].includes(mission.status.toLowerCase());
+                            const canDispatch = !partnerId && !isTerminal;
                             
                             return (
                                 <div key={mission.id} className={cn("p-8 transition-all relative group flex items-center justify-between gap-8", selectedMission?.id === mission.id ? "bg-primary/5" : "hover:bg-secondary/30")}>
                                     <div className="flex items-center gap-6 flex-1 min-w-0">
-                                        <div className={cn("size-16 rounded-3xl flex items-center justify-center shadow-sm border transition-all duration-500 shrink-0", isUnassigned ? "bg-primary/10 text-primary border-primary/20" : "bg-secondary text-muted-foreground")}>
+                                        <div className={cn("size-16 rounded-3xl flex items-center justify-center shadow-sm border transition-all duration-500 shrink-0", !partnerId && !isTerminal ? "bg-primary/10 text-primary border-primary/20" : "bg-secondary text-muted-foreground")}>
                                             <Icon size={32} />
                                         </div>
                                         <div className="min-w-0 space-y-1">
                                             <div className="flex items-center gap-3">
                                                 <p className="font-black text-lg uppercase tracking-tighter text-foreground">{mission.type} MISSION</p>
-                                                <Badge variant="outline" className={cn("text-[8px] font-black uppercase h-5 px-2", isUnassigned ? "border-primary text-primary animate-pulse" : "border-border text-muted-foreground opacity-40")}>
+                                                <Badge variant="outline" className={cn("text-[8px] font-black uppercase h-5 px-2", !partnerId && !isTerminal ? "border-primary text-primary animate-pulse" : "border-border text-muted-foreground opacity-40")}>
                                                     {mission.status.replace('_', ' ')}
                                                 </Badge>
                                             </div>
@@ -271,17 +280,19 @@ export default function DispatchDashboard() {
                                         </div>
                                         
                                         <div className="flex items-center gap-3">
-                                            {isUnassigned ? (
+                                            {canDispatch ? (
                                                 <Button 
-                                                    className="h-12 px-6 rounded-2xl bg-primary hover:bg-red-600 text-white font-black text-[10px] uppercase tracking-widest shadow-xl shadow-primary/20 gap-2"
+                                                    className="h-12 px-6 rounded-2xl bg-primary hover:bg-red-600 text-white font-black text-[10px] uppercase tracking-widest shadow-xl shadow-primary/30 gap-2"
                                                     onClick={() => router.push('/dispatch/radar')}
                                                 >
                                                     <Zap size={14} /> Dispatch
                                                 </Button>
+                                            ) : partnerId ? (
+                                                <IdentityNode uid={partnerId} />
                                             ) : (
-                                                <IdentityNode uid={mission.driverId || mission.agentId || mission.handymanId || mission.nannyId || ''} />
+                                                <Badge variant="secondary" className="text-[8px] font-black uppercase opacity-40 h-6">Archived</Badge>
                                             )}
-                                            <Button variant="ghost" size="icon" className="rounded-xl size-10 bg-secondary/50">
+                                            <Button variant="ghost" size="icon" className="rounded-xl size-10 bg-secondary/50" onClick={() => router.push(`/history/${mission.type}/${mission.id}`)}>
                                                 <ChevronRight size={18} />
                                             </Button>
                                         </div>
