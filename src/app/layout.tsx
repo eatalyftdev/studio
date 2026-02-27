@@ -9,6 +9,7 @@ import CookieConsent from '@/components/CookieConsent';
 import InstallPrompt from '@/components/InstallPrompt';
 import StructuredData from '@/components/StructuredData';
 import { getDb } from '@/ai/firebase';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 
 export const viewport: Viewport = {
   themeColor: '#221010',
@@ -116,6 +117,7 @@ export default function RootLayout({
           </LanguageProvider>
         </FirebaseClientProvider>
         <Toaster />
+        <SpeedInsights />
       </body>
     </html>
   );
