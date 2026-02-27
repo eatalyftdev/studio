@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -41,7 +40,10 @@ import {
     Volume2,
     VolumeX,
     Maximize,
-    Smartphone
+    Smartphone,
+    Plus,
+    Minus,
+    LocateFixed
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -151,7 +153,7 @@ export default function DispatchDashboard() {
 
     useEffect(() => {
         if (!rtdb) return;
-        const pendingRef = ref(rtdb, 'pending_missions'); // Assuming an aggregated node or we list multiple
+        const pendingRef = ref(rtdb, 'pending_missions');
         const callback = (snapshot: any) => {
             if (snapshot.exists()) {
                 const data = snapshot.val();
@@ -234,10 +236,15 @@ export default function DispatchDashboard() {
         }
     };
 
+    const mapOptionsMemo = useMemo(() => ({
+        disableDefaultUI: true,
+        styles: darkMapStyle,
+    }), []);
+
     return (
         <div className="flex flex-col h-screen overflow-hidden bg-background text-foreground font-display selection:bg-primary selection:text-white">
             
-            {/* Enterprise Header sync with Screenshot */}
+            {/* Enterprise Header */}
             <header className="h-24 bg-white border-b border-border/50 px-8 flex items-center justify-between shrink-0 z-50">
                 <div className="flex items-center gap-12">
                     <div className="flex items-center gap-4 group">
@@ -290,8 +297,32 @@ export default function DispatchDashboard() {
 
             <main className="flex-1 flex flex-col lg:flex-row overflow-hidden">
                 
+                {/* Adaptive Viewport Logic: Tabbed UI for Mobile, Grid for Desktop */}
+                <div className="lg:hidden flex border-b border-border/50 bg-card p-1 shrink-0">
+                    {[
+                        { id: 'list', label: 'Manifest', icon: List },
+                        { id: 'map', label: 'Radar', icon: MapIcon },
+                        { id: 'partners', label: 'Fleet', icon: Users }
+                    ].map(mode => (
+                        <button 
+                            key={mode.id} 
+                            onClick={() => setViewMode(mode.id as any)}
+                            className={cn(
+                                "flex-1 flex items-center justify-center gap-2 h-12 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                                viewMode === mode.id ? "bg-primary text-white shadow-lg" : "text-muted-foreground"
+                            )}
+                        >
+                            <mode.icon size={16} />
+                            {mode.label}
+                        </button>
+                    ))}
+                </div>
+
                 {/* Mission Manifest Side Node */}
-                <aside className="w-full lg:w-[450px] bg-white border-r border-border/50 flex flex-col shrink-0">
+                <aside className={cn(
+                    "w-full lg:w-[450px] bg-white border-r border-border/50 flex flex-col shrink-0 transition-all",
+                    viewMode !== 'list' && "hidden lg:flex"
+                )}>
                     <div className="p-8 space-y-8">
                         <div className="flex items-center justify-between">
                             <h3 className="text-xl font-black uppercase tracking-tighter text-foreground">Mission Queue</h3>
@@ -330,7 +361,7 @@ export default function DispatchDashboard() {
                                 <div key={mission.id} onClick={() => setSelectedMission(mission)} className={cn("p-8 cursor-pointer transition-all relative group", selectedMission?.id === mission.id ? "bg-primary/5 border-l-[6px] border-l-primary" : "hover:bg-secondary/30 border-l-[6px] border-l-transparent")}>
                                     <div className="flex justify-between items-start mb-6">
                                         <div className="flex items-center gap-4">
-                                            <div className={cn("size-12 rounded-2xl flex items-center justify-center shadow-sm border transition-all duration-500 group-hover:scale-110", isUnassigned ? "bg-primary/10 text-primary border-primary/20" : "bg-secondary text-muted-foreground")}>
+                                            <div className={cn("size-12 rounded-2xl flex items-center justify-center shadow-sm border transition-all duration-500 group-hover:scale-110", isUnassigned ? "bg-primary/10 text-primary border border-primary/20" : "bg-secondary text-muted-foreground")}>
                                                 <Icon size={24} />
                                             </div>
                                             <div>
@@ -375,18 +406,23 @@ export default function DispatchDashboard() {
                 </aside>
 
                 {/* Tactical Radar Display */}
-                <section className="flex-1 relative bg-secondary/5 overflow-hidden">
-                    <GoogleMap mapContainerStyle={mapContainerStyle} center={defaultCenter} zoom={13} options={{ disableDefaultUI: true, styles: darkMapStyle }}>
-                        {livePartners.map(p => {
-                            const lat = p.location?.latitude;
-                            const lng = p.location?.longitude;
-                            if (!lat || !lng) return null;
-                            const iconUrl = p.role === 'driver' ? '/car-icon.svg' : (p.role === 'agent' ? '/bike-icon.svg' : '/user-icon.svg');
-                            return <MarkerF key={p.id} position={{ lat, lng }} icon={{ url: iconUrl, scaledSize: new window.google.maps.Size(36, 36) }} />;
-                        })}
-                    </GoogleMap>
+                <section className={cn(
+                    "flex-1 relative bg-secondary/5 overflow-hidden transition-all",
+                    viewMode !== 'map' && "hidden lg:block"
+                )}>
+                    {isLoaded ? (
+                        <GoogleMap mapContainerStyle={mapContainerStyle} center={defaultCenter} zoom={13} options={mapOptionsMemo}>
+                            {livePartners.map(p => {
+                                const lat = p.location?.latitude;
+                                const lng = p.location?.longitude;
+                                if (!lat || !lng) return null;
+                                const iconUrl = p.role === 'driver' ? '/car-icon.svg' : (p.role === 'agent' ? '/bike-icon.svg' : '/user-icon.svg');
+                                return <MarkerF key={p.id} position={{ lat, lng }} icon={{ url: iconUrl, scaledSize: new window.google.maps.Size(36, 36) }} />;
+                            })}
+                        </GoogleMap>
+                    ) : <div className="size-full bg-secondary/20 flex items-center justify-center"><Loader2 className="animate-spin text-primary" /></div>}
                     
-                    <div className="absolute top-8 left-8 z-10 flex gap-3">
+                    <div className="absolute top-8 left-8 z-10 flex flex-wrap gap-3">
                         <Badge variant="outline" className="bg-white/90 backdrop-blur-xl border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-5 h-12 shadow-2xl rounded-2xl">
                             <NavigationIcon size={14} className="mr-2 text-primary" /> Authority Sync Node Active
                         </Badge>
@@ -396,14 +432,17 @@ export default function DispatchDashboard() {
                     </div>
 
                     <div className="absolute bottom-8 right-8 z-10 flex flex-col gap-3">
-                        <button className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform"><Plus size={24}/></button>
-                        <button className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform"><Minus size={24}/></button>
+                        <button onClick={() => mapRef.current?.setZoom((mapRef.current?.getZoom() || 13) + 1)} className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform"><Plus size={24}/></button>
+                        <button onClick={() => mapRef.current?.setZoom((mapRef.current?.getZoom() || 13) - 1)} className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform"><Minus size={24}/></button>
                         <button className="size-14 rounded-2xl bg-primary text-white shadow-2xl flex items-center justify-center active:scale-90 transition-transform"><LocateFixed size={24}/></button>
                     </div>
                 </section>
 
                 {/* Workforce Registry Panel */}
-                <aside className="hidden xl:flex w-[400px] bg-white border-l border-border/50 flex-col shrink-0">
+                <aside className={cn(
+                    "w-full lg:w-[400px] bg-white border-l border-border/50 flex flex-col shrink-0 transition-all",
+                    viewMode !== 'partners' && "hidden xl:flex"
+                )}>
                     <div className="p-8 border-b border-border/50 space-y-6">
                         <div className="flex items-center justify-between">
                             <h3 className="text-xl font-black uppercase tracking-tighter text-foreground flex items-center gap-3">
@@ -511,4 +550,3 @@ export default function DispatchDashboard() {
         </div>
     );
 }
-
