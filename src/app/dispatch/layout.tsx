@@ -6,16 +6,20 @@ import { useUser, useFirestore } from '@/firebase';
 import { useRouter, notFound } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import DispatchSidebar from '@/components/dispatch/dispatch-sidebar';
+import DispatchNav from '@/components/dispatch/dispatch-nav';
 import { SidebarProvider } from '@/components/ui/sidebar';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 /**
  * @fileOverview Dispatch Authorization Guard & Layout.
  * Synchronizes session data with role-based access nodes for Dispatch personnel.
+ * Adapts between Sidebar (Desktop) and Floating Nav (Mobile).
  */
 export default function DispatchLayout({ children }: { children: ReactNode }) {
     const { user, isUserLoading } = useUser();
     const router = useRouter();
     const firestore = useFirestore();
+    const isMobile = useIsMobile();
     const [isCheckingRole, setIsCheckingRole] = useState(true);
     const [isAuthorized, setIsAuthorized] = useState(false);
 
@@ -68,9 +72,12 @@ export default function DispatchLayout({ children }: { children: ReactNode }) {
     return (
         <SidebarProvider>
             <div className="flex h-screen w-full bg-background text-foreground font-display transition-colors duration-700 overflow-hidden">
-                <DispatchSidebar />
-                <div className="flex-1 flex flex-col min-w-0 relative">
-                    {children}
+                {!isMobile && <DispatchSidebar />}
+                <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
+                    <main className="flex-1 overflow-hidden relative">
+                        {children}
+                    </main>
+                    {isMobile && <DispatchNav />}
                 </div>
             </div>
         </SidebarProvider>
