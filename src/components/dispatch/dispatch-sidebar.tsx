@@ -13,7 +13,8 @@ import {
     Activity,
     ChevronRight,
     Search,
-    MessageSquare
+    MessageSquare,
+    List
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/firebase';
@@ -36,6 +37,7 @@ export default function DispatchSidebar() {
 
     const navItems = [
         { href: '/dispatch/dashboard', label: 'Command Hub', icon: LayoutDashboard },
+        { href: '/dispatch/orders', label: 'Active Manifest', icon: List },
         { href: '/dispatch/messages', label: 'Inter-App Comms', icon: MessageSquare },
         { href: '/dispatch/history', label: 'Mission Ledger', icon: History },
         { href: '/dispatch/settings', label: 'Profile Config', icon: Settings },
