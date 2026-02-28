@@ -45,7 +45,7 @@ import { cn } from '@/lib/utils';
 const thirdPartySchema = z.object({
     chatway: z.object({
         enabled: z.boolean(),
-        baseUrl: z.string().url("Must be a valid URL node"),
+        scriptUrl: z.string().url("Must be a valid URL node"),
     }),
     whatsapp: z.object({
         enabled: z.boolean(),
@@ -73,7 +73,7 @@ export default function ThirdPartySettingsPage() {
       values: {
           chatway: {
               enabled: config?.chatway?.enabled ?? true,
-              baseUrl: config?.chatway?.baseUrl ?? "https://app.chatway.app",
+              scriptUrl: config?.chatway?.scriptUrl ?? "https://cdn.chatway.app/widget.js?id=PUf9KvLNgKIp",
           },
           whatsapp: {
               enabled: config?.whatsapp?.enabled ?? true,
@@ -148,16 +148,17 @@ export default function ThirdPartySettingsPage() {
                 <CardContent className="p-10 space-y-10">
                     <FormField
                         control={form.control}
-                        name="chatway.baseUrl"
+                        name="chatway.scriptUrl"
                         render={({ field }) => (
                             <FormItem>
-                                <FormLabel className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Asset Base URL</FormLabel>
+                                <FormLabel className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Asset Script URL</FormLabel>
                                 <FormControl>
                                     <div className="relative group">
                                         <Globe className="absolute left-5 top-1/2 -translate-y-1/2 size-4 text-primary opacity-40 group-focus-within:opacity-100 transition-opacity" />
-                                        <Input className="h-14 bg-secondary/50 border-none rounded-2xl font-mono text-xs pl-12 shadow-inner" {...field} />
+                                        <Input className="h-14 bg-secondary/50 border-none rounded-2xl font-mono text-[10px] pl-12 shadow-inner" {...field} />
                                     </div>
                                 </FormControl>
+                                <FormDescription className="text-[9px] font-bold uppercase mt-2">The full widget.js URL provided by Chatway including your ID node.</FormDescription>
                                 <FormMessage />
                             </FormItem>
                         )}

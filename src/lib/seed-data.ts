@@ -18,7 +18,7 @@ export const systemSettingsData = {
         config: {
             chatway: {
                 enabled: true,
-                baseUrl: "https://app.chatway.app",
+                scriptUrl: "https://cdn.chatway.app/widget.js?id=PUf9KvLNgKIp",
                 updatedAt: SEED_TS
             },
             whatsapp: {

@@ -34,7 +34,7 @@ export default function ClientHomePage() {
   if (!mounted || isConfigLoading) return null;
 
   // Resolve Configuration Nodes
-  const chatway = config?.chatway || { enabled: false, baseUrl: "https://app.chatway.app" };
+  const chatway = config?.chatway || { enabled: false, scriptUrl: "https://cdn.chatway.app/widget.js?id=PUf9KvLNgKIp" };
   const whatsapp = config?.whatsapp || { enabled: false, phoneNumber: "237676998732", message: "Hello Eatalyft Support!" };
 
   const whatsappLink = `https://wa.me/${whatsapp.phoneNumber.replace(/\D/g, '')}?text=${encodeURIComponent(whatsapp.message)}`;
@@ -43,18 +43,12 @@ export default function ClientHomePage() {
     <>
       {/* 🧩 Chatway Live Chat Protocol - Strategic Web Support */}
       {chatway.enabled && (
-          <Script id="chatway-widget" strategy="afterInteractive">
-            {`
-              (function(d,t) {
-                var BASE_URL="${chatway.baseUrl}";
-                var g=d.createElement(t),s=d.getElementsByTagName(t)[0];
-                g.src=BASE_URL+"/widget.js";
-                g.defer=true;
-                g.async=true;
-                s.parentNode.insertBefore(g,s);
-              })(document,"script");
-            `}
-          </Script>
+          <Script 
+            id="chatway" 
+            async 
+            src={chatway.scriptUrl} 
+            strategy="afterInteractive" 
+          />
       )}
 
       {/* 🚀 Floating Support Hub - WhatsApp Bridge */}
