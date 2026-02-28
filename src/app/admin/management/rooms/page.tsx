@@ -3,11 +3,11 @@
 
 /**
  * @fileOverview Universal Administrative Room Management Terminal.
- * Audits all hospitality asset nodes in the root /rooms collection.
- * Synchronized with the EataSync high-fidelity identity registry.
+ * Audits and manages all hospitality asset nodes in the root /rooms collection.
+ * Features room creation manifest with hotel hub synchronization and S3 media protocol.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
 import { 
@@ -23,7 +23,20 @@ import {
     Eye,
     ChevronRight,
     MapPin,
-    Smartphone
+    Smartphone,
+    Plus,
+    Camera,
+    Loader2,
+    X,
+    Wifi,
+    Wind,
+    Tv,
+    Coffee,
+    Dumbbell,
+    CigaretteOff,
+    Sparkles,
+    Zap,
+    Briefcase
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -38,11 +51,22 @@ import { Badge } from '@/components/ui/badge';
 import { DataTable } from '../users/data-table';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, doc, getDoc } from 'firebase/firestore';
+import { collection, query, orderBy, doc, getDoc, serverTimestamp, addDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { adminUpdateDocument, adminDeleteDocument } from '@/app/admin/admin-actions';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useS3Upload } from '@/hooks/use-s3-upload';
 
 type Room = {
     id: string;
@@ -50,11 +74,38 @@ type Room = {
     name: string;
     description: string;
     price1: number;
+    price2: number;
     beds: number;
     status: 'available' | 'maintenance' | 'occupied';
     imageUrls: string[];
     updatedAt: any;
 };
+
+type HotelNode = {
+    id: string;
+    name: string;
+};
+
+const AMENITY_OPTIONS = [
+    { id: 'wifi', label: 'WiFi', icon: Wifi },
+    { id: 'ac', label: 'A/C', icon: Wind },
+    { id: 'tv', label: 'TV', icon: Tv },
+    { id: 'minibar', label: 'Minibar', icon: Coffee },
+    { id: 'gym', label: 'Gym', icon: Dumbbell },
+    { id: 'nonsmoking', label: 'Non-Smoking', icon: CigaretteOff },
+];
+
+const roomSchema = z.object({
+  hotelId: z.string().min(1, "Select parent hotel node"),
+  name: z.string().min(1, "Room identifier required"),
+  description: z.string().min(10, "Brief manifest required"),
+  price1: z.coerce.number().min(100, "Min ₣100"),
+  price2: z.coerce.number().min(100, "Min ₣100"),
+  beds: z.coerce.number().min(1),
+  amenities: z.array(z.string()).min(1, "Select at least one amenity"),
+});
+
+type RoomFormValue = z.infer<typeof roomSchema>;
 
 const HotelIdentityNode = ({ hotelId }: { hotelId: string }) => {
     const firestore = useFirestore();
@@ -79,14 +130,76 @@ const HotelIdentityNode = ({ hotelId }: { hotelId: string }) => {
 export default function AdminRoomManagementPage() {
     const firestore = useFirestore();
     const { toast } = useToast();
+    const { uploadFile, isUploading } = useS3Upload();
+    
+    const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [syncedImages, setSyncedImages] = useState<string[]>([]);
 
-    // Fetch all rooms globally from the root collection
+    // 1. Fetch Master Registries
     const roomsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
         return query(collection(firestore, 'rooms'), orderBy('updatedAt', 'desc'));
     }, [firestore]);
 
+    const hotelsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'hotels'), orderBy('name', 'asc'));
+    }, [firestore]);
+
     const { data: rooms, isLoading } = useCollection<Room>(roomsQuery);
+    const { data: hotels } = useCollection<HotelNode>(hotelsQuery);
+
+    const form = useForm<RoomFormValue>({
+        resolver: zodResolver(roomSchema),
+        defaultValues: {
+            hotelId: '',
+            name: '',
+            description: '',
+            price1: 25000,
+            price2: 35000,
+            beds: 1,
+            amenities: ['wifi'],
+        }
+    });
+
+    const handleImageSync = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = e.target.files;
+        if (!files || files.length === 0) return;
+        for (let i = 0; i < files.length; i++) {
+            const result = await uploadFile(files[i], 'hotels');
+            if (result) setSyncedImages(prev => [...prev, result.publicUrl]);
+        }
+        toast({ title: "Visual Nodes Synced" });
+    };
+
+    const onSubmit = async (data: RoomFormValue) => {
+        if (!firestore) return;
+        if (syncedImages.length === 0) {
+            toast({ variant: 'destructive', title: "Media Required", description: "Upload at least one visual node for this asset." });
+            return;
+        }
+        setIsSubmitting(true);
+        try {
+            const roomData = {
+                ...data,
+                imageUrls: syncedImages,
+                status: 'available',
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp()
+            };
+            const docRef = await addDoc(collection(firestore, 'rooms'), roomData);
+            await updateDoc(docRef, { id: docRef.id });
+            toast({ title: "Asset Node Deployed", description: `${data.name} is now live in the hospitality grid.` });
+            setIsCreateOpen(false);
+            setSyncedImages([]);
+            form.reset();
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
 
     const handleStatusUpdate = async (roomId: string, status: string) => {
         const result = await adminUpdateDocument('rooms', roomId, { status, updatedAt: new Date() });
@@ -200,9 +313,15 @@ export default function AdminRoomManagementPage() {
                         <p className="text-xs font-bold uppercase tracking-widest mt-1 opacity-60">Global Hospitality Asset Governance</p>
                     </div>
                 </div>
-                <Badge variant="outline" className="h-12 px-5 rounded-2xl font-black text-[9px] uppercase tracking-[0.3em] bg-background border-primary/20 text-primary">
-                    <ShieldCheck size={14} className="mr-2 animate-pulse" /> ADMIN SDK ACTIVE
-                </Badge>
+                <div className="flex items-center gap-3">
+                    <Badge variant="outline" className="hidden md:flex h-12 px-5 rounded-2xl font-black text-[9px] uppercase tracking-[0.3em] bg-background border-primary/20 text-primary">
+                        <ShieldCheck size={14} className="mr-2 animate-pulse" /> ADMIN SDK ACTIVE
+                    </Badge>
+                    <Button onClick={() => setIsCreateOpen(true)} className="h-12 px-8 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-widest text-[10px] shadow-xl shadow-primary/20 gap-3 active:scale-95 transition-all">
+                        <Plus size={18} />
+                        Register New Asset
+                    </Button>
+                </div>
             </header>
 
             <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
@@ -224,29 +343,128 @@ export default function AdminRoomManagementPage() {
                 </CardContent>
             </Card>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 flex flex-col gap-4">
-                    <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-foreground shadow-sm border border-border/50"><Smartphone size={24}/></div>
-                    <h4 className="font-black text-sm uppercase tracking-tighter text-foreground">Mobile Handshake</h4>
-                    <p className="text-[10px] font-medium text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
-                        Room availability is synchronized instantly with the user discovery hub. Ensure maintenance nodes are correctly flagged.
-                    </p>
-                </div>
-                <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 flex flex-col gap-4">
-                    <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center text-foreground shadow-sm border border-border/50"><MapPin size={24}/></div>
-                    <h4 className="font-black text-sm uppercase tracking-tighter text-foreground">Geospatial Mapping</h4>
-                    <p className="text-[10px] font-medium text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
-                        Assets are automatically mapped to their parent hotel's verified GPS node. Proximity searches rely on this relationship.
-                    </p>
-                </div>
-                <div className="p-8 rounded-[2.5rem] bg-primary/5 border border-primary/10 flex flex-col gap-4">
-                    <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-sm border border-primary/10"><ShieldCheck size={24}/></div>
-                    <h4 className="font-black text-sm uppercase tracking-tighter text-primary">Registry Guard</h4>
-                    <p className="text-[10px] font-black text-primary leading-relaxed uppercase tracking-widest opacity-60">
-                        Admin Protocol Node AM-04 is monitoring all room nodes for data integrity and high-fidelity media synchronization.
-                    </p>
-                </div>
-            </div>
+            {/* Asset Node Initialization Dialog */}
+            <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+                <DialogContent className="max-w-md rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+                    <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
+                            <Sparkles className="text-primary size-6 animate-pulse" /> Asset Initialization
+                        </DialogTitle>
+                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Deploy a new unit to the global hospitality registry.</DialogDescription>
+                    </DialogHeader>
+                    
+                    <div className="p-8">
+                        <Form {...form}>
+                            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 max-h-[70vh] overflow-y-auto no-scrollbar px-1">
+                                <section className="space-y-4">
+                                    <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1">Asset Visualization</Label>
+                                    <div className="grid grid-cols-3 gap-4">
+                                        {syncedImages.map((url, i) => (
+                                            <div key={i} className="aspect-square rounded-2xl relative overflow-hidden border border-border shadow-sm group">
+                                                <Image src={url} alt="" fill className="object-cover" unoptimized={url.startsWith('blob:')} />
+                                                <button type="button" onClick={() => setSyncedImages(prev => prev.filter(img => img !== url))} className="absolute top-1 right-1 size-6 rounded-lg bg-destructive text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <X size={14} />
+                                                </button>
+                                            </div>
+                                        ))}
+                                        <Label className="aspect-square rounded-2xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-secondary transition-all">
+                                            <input type="file" className="sr-only" onChange={handleImageSync} accept="image/*" disabled={isUploading} multiple />
+                                            {isUploading ? <Loader2 className="animate-spin size-5 text-primary" /> : <Camera size={24} className="text-muted-foreground opacity-40" />}
+                                            <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground text-center">Add Node</span>
+                                        </Label>
+                                    </div>
+                                </section>
+
+                                <FormField control={form.control} name="hotelId" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-[10px] font-black uppercase opacity-60 ml-1">Parent Hotel Hub</FormLabel>
+                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner text-xs uppercase tracking-widest">
+                                                    <SelectValue placeholder="Identify Hospitality Node" />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent className="rounded-2xl border-border/50 shadow-2xl">
+                                                {hotels?.filter(h => h.id !== '_init').map(h => (
+                                                    <SelectItem key={h.id} value={h.id} className="py-3 font-bold uppercase text-[10px] tracking-widest">{h.name}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )} />
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <FormField control={form.control} name="name" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[10px] font-black uppercase opacity-60 ml-1">Room identifier</FormLabel>
+                                            <FormControl><Input className="h-14 bg-secondary/50 border-none rounded-2xl font-bold px-6 shadow-inner" placeholder="Suite A1" {...field} /></FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )} />
+                                    <FormField control={form.control} name="beds" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[10px] font-black uppercase opacity-60 ml-1">Bed Manifest</FormLabel>
+                                            <FormControl><Input type="number" className="h-14 bg-secondary/50 border-none rounded-2xl font-black px-6 shadow-inner" {...field} /></FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )} />
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <FormField control={form.control} name="price1" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[10px] font-black uppercase opacity-60 ml-1">Fare (1 Pax) ₣</FormLabel>
+                                            <FormControl><Input type="number" className="h-14 bg-secondary/50 border-none rounded-2xl font-black text-primary px-6 shadow-inner" {...field} /></FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )} />
+                                    <FormField control={form.control} name="price2" render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel className="text-[10px] font-black uppercase opacity-60 ml-1">Fare (2 Pax) ₣</FormLabel>
+                                            <FormControl><Input type="number" className="h-14 bg-secondary/50 border-none rounded-2xl font-black text-primary px-6 shadow-inner" {...field} /></FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )} />
+                                </div>
+
+                                <div className="space-y-4">
+                                    <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-primary ml-1">Amenity Registry</Label>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        {AMENITY_OPTIONS.map(opt => (
+                                            <label key={opt.id} className="flex items-center gap-3 p-4 rounded-2xl bg-card border border-border/50 cursor-pointer hover:border-primary/30 transition-all group">
+                                                <Checkbox 
+                                                    checked={form.watch('amenities').includes(opt.id)}
+                                                    onCheckedChange={(checked) => {
+                                                        const curr = form.getValues('amenities');
+                                                        if (checked) form.setValue('amenities', [...curr, opt.id]);
+                                                        else form.setValue('amenities', curr.filter((id: string) => id !== opt.id));
+                                                    }}
+                                                />
+                                                <opt.icon size={14} className="text-primary opacity-40 group-hover:opacity-100" />
+                                                <span className="text-[9px] font-black uppercase tracking-widest">{opt.label}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <FormField control={form.control} name="description" render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel className="text-[10px] font-black uppercase opacity-60 ml-1">Unit Description</FormLabel>
+                                        <FormControl><Textarea className="bg-secondary/50 border-none rounded-2xl font-medium p-6 shadow-inner resize-none leading-relaxed" rows={4} placeholder="Describe the room environment..." {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )} />
+
+                                <Button type="submit" disabled={isSubmitting || isUploading} className="w-full h-16 rounded-[1.5rem] bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-xl shadow-primary/20 transition-all group">
+                                    {isSubmitting ? <Loader2 className="animate-spin mr-2" /> : <Zap size={16} className="mr-2 group-hover:scale-110 transition-transform" />}
+                                    Commit Asset Deployment
+                                </Button>
+                            </form>
+                        </Form>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
