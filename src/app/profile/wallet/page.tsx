@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { doc, collection, query, orderBy, limit, addDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, Sparkles, Zap, ShieldCheck, Activity, Loader2, Smartphone } from 'lucide-react';
@@ -137,7 +137,7 @@ export default function WalletPage() {
   if (isUserLoading || isWalletLoading) return <LoadingSpinner />;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background font-display animate-in fade-in duration-1000">
+    <div className="flex min-h-screen flex-col bg-background font-display selection:bg-primary selection:text-white">
       <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-md px-6 py-4 flex items-center justify-between border-b border-border/50">
         <div className="flex items-center gap-4">
             <Button variant="ghost" size="icon" className="rounded-full size-11 bg-secondary/50" onClick={() => router.back()}>
@@ -200,7 +200,7 @@ export default function WalletPage() {
 
                         <div className="flex flex-col sm:flex-row items-center gap-4">
                             <button className="w-full sm:flex-1 h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-xl shadow-primary/30 group/btn flex items-center justify-center gap-2">
-                                <Zap size={5 group-hover/btn:scale-110 transition-transform" />
+                                <Zap size={18} className="group-hover/btn:scale-110 transition-transform" />
                                 Redeem Rewards
                             </button>
                             <div className="w-full sm:flex-1 p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md flex flex-col items-center justify-center text-center">
