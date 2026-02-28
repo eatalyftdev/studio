@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -6,7 +7,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit, addDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, Sparkles, Zap, ShieldCheck, Activity, Loader2 } from 'lucide-react';
+import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, Sparkles, Zap, ShieldCheck, Activity, Loader2, Smartphone } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -23,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
 import BottomNav from '@/components/bottom-nav';
 import { Badge } from '@/components/ui/badge';
+import { initiateRailwayPayment } from '@/lib/payment';
 
 type Transaction = {
     id: string;
@@ -86,18 +88,25 @@ export default function WalletPage() {
     defaultValues: { amount: 5000, phoneNumber: user?.phoneNumber || '', service: 'MTN' }
   });
 
+  const topUpAmount = form.watch('amount') || 0;
+  const gatewayFee = Math.round(topUpAmount * 0.01);
+  const totalPayable = topUpAmount + gatewayFee;
+
   const onSubmit = async (data: TopUpFormValue) => {
     if (!user || !firestore || isProcessing) return;
     setIsProcessing(true);
     try {
         const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
             userId: user.uid,
-            amount: data.amount,
+            amount: totalPayable, // Protocol: Charge total including fee
+            netAmount: data.amount, // Credit the net amount
+            gatewayFee: gatewayFee,
             type: "TOPUP",
             status: "PENDING",
             reference: `EATA_${Math.random().toString(36).substring(2, 10).toUpperCase()}`,
             details: "Manual Wallet Top-Up",
-            createdAt: serverTimestamp()
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
         });
 
         const response = await fetch('/api/payments/initiate', {
@@ -108,7 +117,7 @@ export default function WalletPage() {
 
         const result = await response.json();
         if (response.ok) {
-            toast({ title: 'USSD Initialized', description: `Authorize the ₣${data.amount} prompt on your handset.` });
+            toast({ title: 'USSD Initialized', description: `Authorize the ₣${totalPayable.toLocaleString()} prompt on your handset.` });
             const unsub = onSnapshot(requestRef, (snap) => {
                 const pData = snap.data();
                 if (pData?.status === 'SUCCESS') {
@@ -242,6 +251,22 @@ export default function WalletPage() {
                                         <FormMessage />
                                     </FormItem>
                                 )} />
+                            </div>
+
+                            <div className="p-6 rounded-2xl bg-secondary/30 border border-border/50 space-y-3">
+                                <div className="flex justify-between items-center text-sm">
+                                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Base Top-Up</span>
+                                    <span className="font-black">₣ {topUpAmount.toLocaleString()}</span>
+                                </div>
+                                <div className="flex justify-between items-center text-sm text-primary">
+                                    <span className="text-[10px] font-black uppercase tracking-widest">Gateway Surcharge (1%)</span>
+                                    <span className="font-black">₣ {gatewayFee.toLocaleString()}</span>
+                                </div>
+                                <div className="h-px bg-border/50 border-dashed mt-2"></div>
+                                <div className="flex justify-between items-end pt-2">
+                                    <span className="text-[10px] font-black uppercase tracking-[0.2em]">Total Handshake</span>
+                                    <span className="text-2xl font-black text-foreground">₣ {totalPayable.toLocaleString()}</span>
+                                </div>
                             </div>
 
                             <FormField control={form.control} name="service" render={({ field }) => (

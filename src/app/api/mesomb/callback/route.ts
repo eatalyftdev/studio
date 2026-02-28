@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
@@ -7,6 +8,7 @@ import { sendNotification } from '@/ai/flows/send-notification-flow';
  * @fileOverview Universal Ecosystem Settlement Webhook.
  * Orchestrates financial finality across all verticals: Ride, Food, Parcel, and Wallet.
  * Powered by Admin SDK to ensure ledger integrity.
+ * Now handles 1% Gateway Surcharge Protocol.
  */
 
 export const runtime = "nodejs";
@@ -21,10 +23,9 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     console.log("[Webhook] MeSomb Core Callback Received:", body);
     
-    // MeSomb sends 'reference' which we use as the payment_requests document ID
     const reference = body.reference; 
     const success = body.status === 'SUCCESS';
-    const amount = Number(body.amount);
+    const totalPaid = Number(body.amount);
 
     if (!reference) {
         return NextResponse.json({ error: "Missing reference node" }, { status: 400 });
@@ -41,7 +42,6 @@ export async function POST(request: NextRequest) {
 
     const paymentData = pSnap.data()!;
 
-    // Idempotency: Prevent double processing
     if (paymentData.status === 'SUCCESS') {
         return NextResponse.json({ ok: true, message: "Already settled" });
     }
@@ -64,17 +64,22 @@ export async function POST(request: NextRequest) {
         const transactionRef = db.collection('transactions').doc();
         const subTxRef = db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id);
 
-        const pointsEarned = Math.floor(amount * 0.1);
+        // Protocol: Net amount is the value actually credited to the user/mission
+        const netAmount = paymentData.netAmount || totalPaid;
+        const gatewayFee = paymentData.gatewayFee || 0;
+        
+        // Calculate points based on the NET amount (value provided to user)
+        const pointsEarned = Math.floor(netAmount * 0.1);
 
         // NODE A: WALLET TOPUP PROTOCOL
         if (paymentData.type === 'TOPUP') {
             tx.update(walletRef, { 
-                balance: FieldValue.increment(amount),
+                balance: FieldValue.increment(netAmount),
                 points: FieldValue.increment(pointsEarned),
                 updatedAt: FieldValue.serverTimestamp() 
             });
             tx.update(userRef, { 
-                'wallet.balance': FieldValue.increment(amount),
+                'wallet.balance': FieldValue.increment(netAmount),
                 'wallet.points': FieldValue.increment(pointsEarned)
             });
         }
@@ -109,7 +114,8 @@ export async function POST(request: NextRequest) {
                 updatedAt: FieldValue.serverTimestamp(),
                 promoId: paymentData.promoId || null,
                 discount: paymentData.discountAmount || 0,
-                taxAmount: paymentData.taxAmount || 0
+                taxAmount: paymentData.taxAmount || 0,
+                gatewayFee: gatewayFee // Log fee in mission node
             });
         }
 
@@ -117,7 +123,9 @@ export async function POST(request: NextRequest) {
         const txRecord = {
             id: transactionRef.id,
             userId: userId,
-            amount: amount,
+            amount: totalPaid,
+            netAmount: netAmount,
+            gatewayFee: gatewayFee,
             type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
             status: 'completed',
             details: paymentData.details || 'System Settlement',
@@ -144,7 +152,7 @@ export async function POST(request: NextRequest) {
         await sendNotification({
             fcmToken,
             title: 'Settlement Confirmed ✅',
-            body: `Your transaction of ₣${amount.toLocaleString()} was successful.`,
+            body: `Your payment of ₣${totalPaid.toLocaleString()} was successful.`,
             data: { type: 'payment_success' }
         }).catch(() => {});
     }

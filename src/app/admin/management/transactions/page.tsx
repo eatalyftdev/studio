@@ -1,12 +1,14 @@
+
 'use client';
 
 /**
  * @fileOverview Global Ecosystem Ledger Terminal.
  * Centralized audit hub for all financial movements across EataLyft.
  * Synchronized with the MeSomb Gateway and EataPay Wallet core.
+ * Now visualizes 1% Gateway Surcharges.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -29,7 +31,9 @@ import {
     CheckCircle2,
     XCircle,
     Clock,
-    User
+    User,
+    TrendingUp,
+    Zap
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -42,6 +46,8 @@ type Transaction = {
     id: string;
     userId: string;
     amount: number;
+    netAmount?: number;
+    gatewayFee?: number;
     type: 'payment' | 'credit' | 'debit' | 'redemption';
     status: 'pending' | 'completed' | 'failed';
     transactionDate: any;
@@ -109,11 +115,13 @@ export default function GlobalLedgerPage() {
     const stats = useMemo(() => {
         const valid = transactions?.filter(t => t.id !== '_init' && t.status === 'completed') || [];
         const totalVolume = valid.reduce((sum, t) => sum + t.amount, 0);
+        const totalFees = valid.reduce((sum, t) => sum + (t.gatewayFee || 0), 0);
+        
         const today = new Date();
         today.setHours(0, 0, 0, 0);
         const todayVolume = valid.filter(t => (t.transactionDate?.toDate ? t.transactionDate.toDate() : new Date()) >= today).reduce((sum, t) => sum + t.amount, 0);
         
-        return { totalVolume, todayVolume, count: valid.length };
+        return { totalVolume, todayVolume, totalFees, count: valid.length };
     }, [transactions]);
 
     if (isLoading) return <LoadingSpinner />;
@@ -141,12 +149,11 @@ export default function GlobalLedgerPage() {
                 </div>
             </header>
 
-            {/* Financial Overview */}
             <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <Card className="bg-primary text-white border-none shadow-2xl rounded-[2.5rem] overflow-hidden group">
                     <div className="absolute top-0 right-0 p-8 opacity-10 rotate-12 transition-transform group-hover:rotate-0 duration-1000"><TrendingUp size={120} /></div>
                     <CardContent className="p-8 space-y-2 relative z-10">
-                        <p className="text-[10px] font-black uppercase tracking-[0.4em] opacity-60">Cumulative Ecosystem Volume</p>
+                        <p className="text-white/40 text-[10px] font-black uppercase tracking-[0.4em]">Cumulative Volume</p>
                         <h3 className="text-4xl font-black tracking-tighter leading-none">₣{stats.totalVolume.toLocaleString()}</h3>
                         <div className="mt-6 flex items-center gap-2 text-[9px] font-black uppercase tracking-widest bg-white/10 w-fit px-3 py-1 rounded-lg border border-white/10">
                             <CheckCircle2 size={12} /> {stats.count} Verified Nodes
@@ -165,21 +172,20 @@ export default function GlobalLedgerPage() {
                         </div>
                     </CardContent>
                 </Card>
-                <Card className="bg-card border-border/50 shadow-sm rounded-[2.5rem] overflow-hidden group hover:border-primary/30 transition-all duration-500">
+                <Card className="bg-card border-border/50 shadow-sm rounded-[2.5rem] overflow-hidden group hover:border-blue-500/30 transition-all duration-500">
                     <CardContent className="p-8 flex flex-col justify-between h-full space-y-2">
                         <div className="flex justify-between items-start">
-                            <div className="size-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-600 shadow-sm"><Smartphone size={24}/></div>
-                            <Badge className="bg-blue-500/10 text-blue-600 border-none font-black text-[8px] uppercase tracking-widest">Gateway active</Badge>
+                            <div className="size-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-600 shadow-sm"><Zap size={24}/></div>
+                            <Badge className="bg-blue-500/10 text-blue-600 border-none font-black text-[8px] uppercase tracking-widest">Protocol yield</Badge>
                         </div>
                         <div>
-                            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] mt-6">MeSomb Connectivity</p>
-                            <h3 className="text-3xl font-black tracking-tighter text-foreground mt-1">RAILWAY NODE</h3>
+                            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] mt-6">Total Gateway Fees</p>
+                            <h3 className="text-3xl font-black tracking-tighter text-foreground mt-1">₣{stats.totalFees.toLocaleString()}</h3>
                         </div>
                     </CardContent>
                 </Card>
             </section>
 
-            {/* Master Ledger List */}
             <section className="space-y-6">
                 <div className="flex items-center justify-between px-1">
                     <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground">Transaction Registry</h3>
@@ -226,7 +232,12 @@ export default function GlobalLedgerPage() {
 
                                     <div className="col-span-3 pr-6">
                                         <p className="text-[10px] font-black uppercase tracking-tighter text-foreground truncate">{tx.details || 'Ecosystem Settlement'}</p>
-                                        <span className="text-[8px] font-mono font-bold text-muted-foreground uppercase opacity-40">Ref: {tx.reference || tx.id.substring(0,12)}</span>
+                                        <div className="flex items-center gap-2 mt-1">
+                                            <span className="text-[8px] font-mono font-bold text-muted-foreground uppercase opacity-40">Ref: {tx.reference || tx.id.substring(0,12)}</span>
+                                            {tx.gatewayFee && (
+                                                <Badge variant="outline" className="h-4 border-primary/20 text-primary text-[7px] px-1 font-black">FEE: ₣{tx.gatewayFee}</Badge>
+                                            )}
+                                        </div>
                                     </div>
 
                                     <div className="col-span-2 flex justify-center">
