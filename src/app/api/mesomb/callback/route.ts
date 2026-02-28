@@ -4,8 +4,9 @@ import { getDb } from '@/ai/firebase';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
 
 /**
- * @fileOverview Universal Settlement Webhook (Admin SDK Powered).
- * Orchestrates financial finality and mission activation server-side.
+ * @fileOverview Universal Ecosystem Settlement Webhook.
+ * Orchestrates financial finality across all verticals: Ride, Food, Parcel, and Wallet.
+ * Powered by Admin SDK to ensure ledger integrity.
  */
 
 export const runtime = "nodejs";
@@ -18,9 +19,10 @@ export async function POST(request: NextRequest) {
   
   try {
     const body = await request.json();
-    console.log("[Webhook] MeSomb Callback Received:", body);
+    console.log("[Webhook] MeSomb Core Callback Received:", body);
     
-    const reference = body.reference || body.nonce; 
+    // MeSomb sends 'reference' which we use as the payment_requests document ID
+    const reference = body.reference; 
     const success = body.status === 'SUCCESS';
     const amount = Number(body.amount);
 
@@ -28,9 +30,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Missing reference node" }, { status: 400 });
     }
 
-    // 1. Resolve Payment Request Node
-    const paymentRequestId = reference.startsWith('EATA_') ? reference.replace('EATA_', '') : reference;
-    const paymentRef = db.collection('payment_requests').doc(paymentRequestId);
+    // 1. Resolve Payment Manifest
+    const paymentRef = db.collection('payment_requests').doc(reference);
     const pSnap = await paymentRef.get();
 
     if (!pSnap.exists) {
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
 
     const paymentData = pSnap.data()!;
 
-    // Idempotency check
+    // Idempotency: Prevent double processing
     if (paymentData.status === 'SUCCESS') {
         return NextResponse.json({ ok: true, message: "Already settled" });
     }
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true });
     }
 
-    // 2. ATOMIC SETTLEMENT TRANSACTION (Bypassing Rules)
+    // 2. ATOMIC ECOSYSTEM SETTLEMENT
     await db.runTransaction(async (tx) => {
         const userId = paymentData.userId;
         const walletRef = db.collection('wallets').doc(userId);
@@ -65,88 +66,20 @@ export async function POST(request: NextRequest) {
 
         const pointsEarned = Math.floor(amount * 0.1);
 
-        // Update balances
-        tx.set(walletRef, { 
-            balance: FieldValue.increment(amount),
-            points: FieldValue.increment(pointsEarned),
-            updatedAt: FieldValue.serverTimestamp() 
-        }, { merge: true });
-
-        tx.set(userRef, { 
-            'wallet.balance': FieldValue.increment(amount),
-            'wallet.points': FieldValue.increment(pointsEarned)
-        }, { merge: true });
-
-        // Handle Promo Usage and Influencer Referral (85% Influencer / 15% Admin)
-        if (paymentData.promoId) {
-            const promoRef = db.collection('promo_codes').doc(paymentData.promoId);
-            const promoSnap = await tx.get(promoRef);
-            const promoData = promoSnap.data();
-
-            const usageRef = db.collection('promo_usage').doc(`${paymentData.promoId}_${userId}`);
-            
-            tx.update(promoRef, { usedCount: FieldValue.increment(1) });
-            tx.set(usageRef, {
-                promoId: paymentData.promoId,
-                userId,
-                usedCount: FieldValue.increment(1),
-                lastUsedAt: FieldValue.serverTimestamp()
-            }, { merge: true });
-
-            // Reward Influencer logic updated to 85% Influencer / 15% Admin of discount
-            if (promoData?.creatorId && promoData.creatorId !== 'none') {
-                const influencerId = promoData.creatorId;
-                const discountAmount = Number(paymentData.discountAmount || 0);
-                
-                if (discountAmount > 0) {
-                    const adminCommission = Math.round(discountAmount * 0.15);
-                    const influencerYield = discountAmount - adminCommission;
-
-                    const influencerRef = db.collection('influencers').doc(influencerId);
-                    const influencerWalletRef = db.collection('wallets').doc(influencerId);
-                    const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
-
-                    tx.update(influencerRef, {
-                        promoCodesUsed: FieldValue.increment(1),
-                        revenue: FieldValue.increment(influencerYield),
-                        balance: FieldValue.increment(influencerYield),
-                        lastActivity: FieldValue.serverTimestamp()
-                    });
-                    
-                    tx.set(influencerWalletRef, { 
-                        balance: FieldValue.increment(influencerYield), 
-                        updatedAt: FieldValue.serverTimestamp() 
-                    }, { merge: true });
-
-                    tx.set(adminWalletRef, { 
-                        balance: FieldValue.increment(adminCommission), 
-                        updatedAt: FieldValue.serverTimestamp() 
-                    }, { merge: true });
-                }
-            }
+        // NODE A: WALLET TOPUP PROTOCOL
+        if (paymentData.type === 'TOPUP') {
+            tx.update(walletRef, { 
+                balance: FieldValue.increment(amount),
+                points: FieldValue.increment(pointsEarned),
+                updatedAt: FieldValue.serverTimestamp() 
+            });
+            tx.update(userRef, { 
+                'wallet.balance': FieldValue.increment(amount),
+                'wallet.points': FieldValue.increment(pointsEarned)
+            });
         }
 
-        const txRecord = {
-            id: transactionRef.id,
-            userId: userId,
-            amount: amount,
-            type: 'credit',
-            status: 'completed',
-            details: paymentData.details || 'Digital Wallet Top-Up',
-            serviceType: 'Payment',
-            method: 'momo',
-            transactionDate: FieldValue.serverTimestamp(),
-            reference: reference,
-            loyaltyEarned: pointsEarned,
-            promoId: paymentData.promoId || null,
-            taxApplied: paymentData.taxAmount || 0,
-            taxRate: paymentData.taxRate || 0
-        };
-
-        tx.set(transactionRef, txRecord);
-        tx.set(subTxRef, txRecord);
-
-        // Activate Mission if linked
+        // NODE B: MISSION ACTIVATION PROTOCOL
         if (paymentData.missionMetadata) {
             const { type, id } = paymentData.missionMetadata;
             
@@ -168,18 +101,35 @@ export async function POST(request: NextRequest) {
                 'Nanny': 'requested'
             };
 
-            const collectionName = collectionMap[type] || 'missions';
-            const missionRef = db.collection(collectionName).doc(id);
-
-            tx.set(missionRef, { 
+            const missionRef = db.collection(collectionMap[type] || 'missions').doc(id);
+            
+            tx.update(missionRef, { 
                 status: statusMap[type] || 'active',
                 paymentStatus: 'paid',
                 updatedAt: FieldValue.serverTimestamp(),
                 promoId: paymentData.promoId || null,
                 discount: paymentData.discountAmount || 0,
                 taxAmount: paymentData.taxAmount || 0
-            }, { merge: true });
+            });
         }
+
+        // NODE C: GLOBAL LEDGER REGISTRY
+        const txRecord = {
+            id: transactionRef.id,
+            userId: userId,
+            amount: amount,
+            type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
+            status: 'completed',
+            details: paymentData.details || 'System Settlement',
+            serviceType: paymentData.missionMetadata?.type || 'Top-Up',
+            method: 'momo',
+            transactionDate: FieldValue.serverTimestamp(),
+            reference: reference,
+            loyaltyEarned: pointsEarned
+        };
+
+        tx.set(transactionRef, txRecord);
+        tx.set(subTxRef, txRecord);
 
         tx.update(paymentRef, {
             status: "SUCCESS",
@@ -187,22 +137,22 @@ export async function POST(request: NextRequest) {
         });
     });
 
-    // 3. Dispatch Push Alert
+    // 3. Dispatch Notification
     const userDoc = await db.collection('users').doc(paymentData.userId).get();
     const fcmToken = userDoc.data()?.fcmToken;
     if (fcmToken) {
         await sendNotification({
             fcmToken,
             title: 'Settlement Confirmed ✅',
-            body: `Your account has been credited with ₣${amount.toLocaleString()}.`,
+            body: `Your transaction of ₣${amount.toLocaleString()} was successful.`,
             data: { type: 'payment_success' }
         }).catch(() => {});
     }
 
-    return NextResponse.json({ ok: true, status: "Handshake Complete" });
+    return NextResponse.json({ ok: true, status: "Protocol Finalized" });
 
   } catch (error: any) {
-    console.error("[Webhook] Protocol Failure:", error.message);
+    console.error("[Webhook] Fatal Failure:", error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

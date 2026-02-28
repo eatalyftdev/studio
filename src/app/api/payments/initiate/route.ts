@@ -4,9 +4,9 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { initiateRailwayPayment } from '@/lib/payment';
 
 /**
- * @fileOverview Hardened Payment Initiation Node.
- * Acts as a secure proxy between the client and the Railway payment cluster.
- * Synchronized with the EataSync financial registry.
+ * @fileOverview Universal Payment Proxy Node.
+ * Delegates USSD handshakes to the Railway payment cluster.
+ * Synchronized with the EataSync financial manifest registry.
  */
 
 export const runtime = "nodejs";
@@ -22,16 +22,15 @@ export async function POST(request: NextRequest) {
 
     const db = getDb();
     
-    // 1. Fetch Request Manifest from Firestore (Internal Audit)
+    // 1. Audit Request Manifest
     const paymentRef = db.collection('payment_requests').doc(paymentRequestId);
     const pSnap = await paymentRef.get();
     if (!pSnap.exists) {
-        return NextResponse.json({ error: "Payment request manifest not found." }, { status: 404 });
+        return NextResponse.json({ error: "Payment manifest node not found." }, { status: 404 });
     }
     const paymentData = pSnap.data()!;
     
-    // 2. Delegate USSD Handshake to Railway
-    // This uses the persistent Node.js environment provided by the user
+    // 2. Delegate to Centralized Railway Engine
     try {
         const railwayResult = await initiateRailwayPayment({
             paymentRequestId: paymentRequestId,
@@ -39,11 +38,11 @@ export async function POST(request: NextRequest) {
             amount: paymentData.amount,
             phoneNumber: phoneNumber,
             service: service,
-            serviceType: paymentData.details || 'Service Payment',
+            serviceType: paymentData.type === 'TOPUP' ? 'Wallet' : (paymentData.missionMetadata?.type || 'Service'),
             missionId: paymentData.missionMetadata?.id || paymentRequestId
         });
 
-        // 3. Synchronize Internal Node State
+        // 3. Update Sync State
         await paymentRef.update({
             status: "PROCESSING",
             gatewayRef: railwayResult.data?.transactionId || null,
@@ -72,7 +71,7 @@ export async function POST(request: NextRequest) {
     }
 
   } catch (error: any) {
-    console.error("[Payment API] Fatal Core Failure:", error.message);
+    console.error("[Payment API] Fatal Node Failure:", error.message);
     return NextResponse.json({ error: "Internal Core Failure", detail: error.message }, { status: 500 });
   }
 }

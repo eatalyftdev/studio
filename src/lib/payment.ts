@@ -1,7 +1,7 @@
 /**
  * @fileOverview Production Payment Gateway Bridge.
- * Interfaces with the external Railway Node.js microservice to handle MeSomb handshakes.
- * Optimized for persistent USSD sessions and signed SDK requests.
+ * Interfaces with the centralized Railway Node.js microservice.
+ * Orchestrates vertical-specific handshakes for the EataLyft ecosystem.
  */
 
 export type PaymentInitiationData = {
@@ -10,22 +10,29 @@ export type PaymentInitiationData = {
   amount: number;
   phoneNumber: string;
   service: 'MTN' | 'ORANGE';
-  serviceType: string;
+  serviceType: string; // Ride, Food, Parcel, Wallet, etc.
   missionId: string;
 };
 
 /**
  * Dispatches a payment initiation request to the Railway microservice.
- * This offloads the MeSomb handshake from serverless functions to a persistent environment.
+ * Maps the serviceType to the appropriate Railway endpoint.
  */
 export async function initiateRailwayPayment(data: PaymentInitiationData) {
-  // Use environment variable with a hardcoded fallback for the current production cluster
   const apiBase = process.env.NEXT_PUBLIC_PAYMENT_API || 'https://mesomb-eatalyft-production.up.railway.app';
   
+  // Normalize vertical path
+  const vertical = data.serviceType.toLowerCase();
+  let endpoint = '/api/pay/wallet'; // Default
+  
+  if (vertical.includes('ride')) endpoint = '/api/pay/ride';
+  else if (vertical.includes('food')) endpoint = '/api/pay/food';
+  else if (vertical.includes('parcel')) endpoint = '/api/pay/parcel';
+
   try {
-    console.log(`[Payment Bridge] Dispatched to Railway Node: ${data.amount} XAF via ${data.service}`);
+    console.log(`[EataPay Bridge] Syncing ${data.serviceType} settlement: ${data.amount} XAF via ${data.service}`);
     
-    const response = await fetch(`${apiBase}/api/pay`, {
+    const response = await fetch(`${apiBase}${endpoint}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -33,24 +40,21 @@ export async function initiateRailwayPayment(data: PaymentInitiationData) {
       body: JSON.stringify({
         phone: data.phoneNumber,
         amount: data.amount,
-        service: data.service,
-        // The Railway app expects rideId, we pass missionId for universal vertical support
-        rideId: data.missionId,
-        paymentRequestId: data.paymentRequestId,
+        operator: data.service, // Aligned with Railway handlePayment req.body
         userId: data.userId,
-        serviceType: data.serviceType
+        referenceId: data.paymentRequestId, // Used as the MeSomb reference
       }),
     });
 
     const result = await response.json();
 
     if (!response.ok) {
-      throw new Error(result.message || result.error || "Railway gateway handshake rejected.");
+      throw new Error(result.error || "Railway gateway handshake rejected.");
     }
 
     return { success: true, data: result };
   } catch (error: any) {
-    console.error("[Payment Bridge] Fatal Error:", error.message);
+    console.error("[EataPay Bridge] Fatal Error:", error.message);
     throw error;
   }
 }
