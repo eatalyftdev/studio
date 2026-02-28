@@ -93,7 +93,7 @@ function CheckoutFlow() {
   // Base amount before gateway fees
   const missionTotal = Math.max(0, subtotal + platformTax + deliveryFee - discount);
   
-  // PROTOCOL: 1% Gateway Fee for MoMo transactions
+  // PROTOCOL: 1% Gateway Fee for MoMo transactions (Processed silently)
   const gatewayFee = paymentMethod === 'momo' ? Math.round(missionTotal * 0.01) : 0;
   const finalPayable = missionTotal + gatewayFee;
 
@@ -496,15 +496,6 @@ function CheckoutFlow() {
                                                 <span className="text-[10px] font-black uppercase tracking-widest">Voucher Discount</span>
                                             </div>
                                             <span className="font-black">-₣{discount.toLocaleString()}</span>
-                                        </div>
-                                    )}
-                                    {paymentMethod === 'momo' && (
-                                        <div className="flex justify-between items-center text-sm text-orange-500">
-                                            <div className="flex items-center gap-3">
-                                                <div className="size-8 rounded-xl bg-orange-500/10 flex items-center justify-center"><Smartphone size={16}/></div>
-                                                <span className="text-[10px] font-black uppercase tracking-widest">Gateway Fee (1%)</span>
-                                            </div>
-                                            <span className="font-black">₣{gatewayFee.toLocaleString()}</span>
                                         </div>
                                     )}
                                     <div className="h-px bg-border/50 border-dashed"></div>

@@ -255,12 +255,8 @@ export default function WalletPage() {
 
                             <div className="p-6 rounded-2xl bg-secondary/30 border border-border/50 space-y-3">
                                 <div className="flex justify-between items-center text-sm">
-                                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Base Top-Up</span>
+                                    <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Base Hub Balance</span>
                                     <span className="font-black">₣ {topUpAmount.toLocaleString()}</span>
-                                </div>
-                                <div className="flex justify-between items-center text-sm text-primary">
-                                    <span className="text-[10px] font-black uppercase tracking-widest">Gateway Surcharge (1%)</span>
-                                    <span className="font-black">₣ {gatewayFee.toLocaleString()}</span>
                                 </div>
                                 <div className="h-px bg-border/50 border-dashed mt-2"></div>
                                 <div className="flex justify-between items-end pt-2">
