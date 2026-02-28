@@ -6,7 +6,7 @@
  * Synchronized with the EataSync matching grid and real-time geospatial manifests.
  */
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useDoc, useMemoFirebase, useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
@@ -214,13 +214,13 @@ function ParcelHubContent() {
             <GoogleMap
                 onLoad={(m) => { mapRef.current = m; }}
                 mapContainerStyle={mapContainerStyle}
-                center={pickupPosition ? { lat: pickupPosition.latitude, lng: pickupPosition.longitude } : { lat: 4.04, lng: 9.7 }}
+                center={pickupPosition ? { lat: pickupPosition.lat, lng: pickupPosition.lng } : { lat: 4.04, lng: 9.7 }}
                 zoom={13}
                 options={mapOptions}
             >
                 {directionsResponse && <DirectionsRenderer directions={directionsResponse} options={{ suppressMarkers: true, polylineOptions: { strokeColor: '#f20d0d', strokeOpacity: 0.8, strokeWeight: 6 } }} />}
-                {pickupPosition && <MarkerF position={{ lat: pickupPosition.latitude, lng: pickupPosition.longitude }} icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />}
-                {dropoffPosition && <MarkerF position={{ lat: dropoffPosition.latitude, lng: dropoffPosition.longitude }} icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />}
+                {pickupPosition && <MarkerF position={pickupPosition} icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />}
+                {dropoffPosition && <MarkerF position={dropoffPosition} icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />}
             </GoogleMap>
             <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background/20 pointer-events-none"></div>
 
@@ -380,7 +380,7 @@ function ParcelHubContent() {
                     <Button 
                         onClick={handleConfirm} 
                         disabled={isBooking || estimatedPrice <= 0 || !itemName} 
-                        className="w-full sm:w-auto h-16 px-12 bg-primary hover:bg-red-600 active:scale-[0.98] transition-all shadow-2xl shadow-primary/40 flex items-center justify-center gap-4 group/btn overflow-hidden relative rounded-2xl border border-white/10"
+                        className="w-full sm:w-auto h-16 px-12 bg-primary hover:bg-red-600 active:scale-[0.98] transition-all shadow-2xl shadow-primary/40 flex items-center justify-between px-8 group/btn overflow-hidden relative rounded-2xl border border-white/10"
                     >
                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover/btn:translate-x-full transition-transform duration-1000"></div>
                         <span className="text-xs font-black uppercase tracking-[0.2em] relative z-10">{isBooking ? 'LOCKING...' : 'DISPATCH'}</span>
