@@ -69,6 +69,7 @@ service cloud.firestore {
     match /system/settings/frontend/config { allow read: if true; }
     match /system/settings/app_showcase/config { allow read: if true; }
     match /system/settings/hero/config { allow read: if true; }
+    match /system/settings/third_party/config { allow read: if true; }
 
     // PUBLIC NODES: Authorized for global discovery
     match /destinations/{id} { allow read: if true; allow write: if isAdmin(); }
