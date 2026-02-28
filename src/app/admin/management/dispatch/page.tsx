@@ -179,7 +179,7 @@ export default function DispatchManagementPage() {
   
   const columns: ColumnDef<Dispatcher>[] = [
     {
-      accessorKey: 'name',
+      accessorKey: 'firstName',
       header: 'Command Personnel',
       cell: ({ row }) => (
           <div className="flex items-center gap-3">
@@ -192,6 +192,11 @@ export default function DispatchManagementPage() {
               </div>
           </div>
       )
+    },
+    {
+      accessorKey: 'email',
+      header: 'Email Registry',
+      cell: ({ row }) => <span className="text-xs font-medium text-muted-foreground">{row.original.email}</span>
     },
     {
       accessorKey: 'status',
@@ -289,7 +294,7 @@ export default function DispatchManagementPage() {
         </Card>
 
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-            <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+            <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
                 <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
                     <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
                         <Plus className="text-primary size-6" /> Node Authorization
