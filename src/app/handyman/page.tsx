@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -38,7 +37,9 @@ import {
     Quote,
     Eye,
     Shield,
-    ShieldAlert
+    ShieldAlert,
+    Info,
+    CheckCircle2
 } from 'lucide-react';
 import { addDays, format } from 'date-fns';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -49,6 +50,7 @@ import { useLoadScript } from '@react-google-maps/api';
 import BottomNav from '@/components/bottom-nav';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const serviceCategories: ServiceCategory[] = [
   { id: 'plumbing', label: 'Plumbing', icon: Wrench },
@@ -94,6 +96,7 @@ function HandymanPageContent() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedTime, setSelectedTime] = useState('10:00 - 12:00');
   const [selectedHandymanId, setSelectedHandymanId] = useState<string | null>(searchParams.get('proId'));
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
 
   const dates = useMemo(generateDates, []);
 
@@ -148,10 +151,10 @@ function HandymanPageContent() {
   const estimate = selectedHandyman ? (selectedHandyman.ratePerHour * 2) : 0;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 selection:bg-primary selection:text-white pb-32">
+    <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 selection:bg-primary selection:text-white pb-32 transition-colors">
       <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={() => router.back()}>
                 <ArrowLeft size={20} />
             </Button>
             <div className="flex flex-col">
@@ -159,9 +162,14 @@ function HandymanPageContent() {
                 <h1 className="text-xl font-black uppercase tracking-tighter leading-none">FixHub Terminal</h1>
             </div>
         </div>
-        <Badge variant="outline" className="hidden sm:flex h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
-            <ShieldCheck size={12} className="mr-2" /> Protocol Guard Active
-        </Badge>
+        <div className="flex items-center gap-2">
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 border border-border/50" onClick={() => setIsInfoOpen(true)}>
+                <Info size={20} />
+            </Button>
+            <Badge variant="outline" className="hidden sm:flex h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
+                <ShieldCheck size={12} className="mr-2" /> Protocol Guard Active
+            </Badge>
+        </div>
       </header>
 
       <main className="flex-1 w-full p-6 md:p-10 lg:p-12">
@@ -193,7 +201,7 @@ function HandymanPageContent() {
                     <div className="relative group">
                         <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-primary size-5" />
                         <Input 
-                            className="h-16 pl-12 pr-6 rounded-[1.5rem] bg-secondary/50 border-none shadow-inner font-bold text-sm focus-visible:ring-1 focus-visible:ring-primary/20 transition-all"
+                            className="h-16 pl-12 pr-6 rounded-[1.5rem] bg-secondary/50 border-none shadow-inner font-bold text-sm focus-visible:ring-1 focus-visible:ring-primary/20 transition-all text-foreground"
                             value={address}
                             onChange={(e) => setAddress(e.target.value)}
                         />
@@ -206,7 +214,7 @@ function HandymanPageContent() {
                         <Textarea
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
-                            className="w-full resize-none rounded-[2.5rem] bg-secondary/50 border-none shadow-inner p-8 text-sm font-medium leading-relaxed min-h-[180px] focus:ring-1 focus:ring-primary/20 placeholder:text-muted-foreground/30 transition-all"
+                            className="w-full resize-none rounded-[2.5rem] bg-secondary/50 border-none shadow-inner p-8 text-sm font-medium leading-relaxed min-h-[180px] focus:ring-1 focus:ring-primary/20 placeholder:text-muted-foreground/30 transition-all text-foreground"
                             placeholder="Detailed description of the technical shift required..."
                         />
                     </div>
@@ -275,8 +283,8 @@ function HandymanPageContent() {
                                                 <AvatarImage src={pro.profileImageUrl} className="object-cover" />
                                                 <AvatarFallback className="font-black bg-secondary text-primary text-xl uppercase">{pro.firstName[0]}</AvatarFallback>
                                             </Avatar>
-                                            <div className="flex-1 min-w-0">
-                                                <h4 className="text-xl font-black uppercase tracking-tighter truncate leading-none mb-2">{pro.firstName} {pro.lastName}</h4>
+                                            <div className="flex flex-1 min-w-0">
+                                                <h4 className="text-xl font-black uppercase tracking-tighter truncate leading-none mb-2 text-foreground">{pro.firstName} {pro.lastName}</h4>
                                                 <div className="flex items-center gap-3">
                                                     <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black border border-amber-500/20">
                                                         <Star className="size-3 fill-current" />
@@ -286,7 +294,7 @@ function HandymanPageContent() {
                                                 </div>
                                             </div>
                                             <div className="text-right">
-                                                <p className="text-2xl font-black tracking-tighter">₣{pro.ratePerHour.toLocaleString()}</p>
+                                                <p className="text-2xl font-black tracking-tighter text-foreground">₣{pro.ratePerHour.toLocaleString()}</p>
                                                 <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">PER HOUR</span>
                                             </div>
                                         </div>
@@ -324,7 +332,7 @@ function HandymanPageContent() {
                                 disabled={!selectedHandyman} 
                                 className="w-full h-16 bg-white text-primary hover:bg-slate-100 font-black rounded-2xl shadow-xl flex items-center justify-between px-8 transition-all active:scale-[0.98] group/btn overflow-hidden relative"
                             >
-                                <span className="tracking-[0.2em] uppercase text-xs">INITIATE MISSION</span>
+                                <span className="relative z-10 tracking-[0.2em] uppercase text-xs">INITIATE MISSION</span>
                                 <ArrowRight size={20} className="transition-transform group-hover/btn:translate-x-1" />
                             </Button>
                         </div>
@@ -333,6 +341,43 @@ function HandymanPageContent() {
             </div>
         </div>
       </main>
+
+      <Dialog open={isInfoOpen} onOpenChange={setIsInfoOpen}>
+        <DialogContent className="max-w-md rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+            <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
+                    <Wrench className="text-primary size-6 animate-pulse" /> FixHub Protocol
+                </DialogTitle>
+                <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">High-Precision Technical Solutions</DialogDescription>
+            </DialogHeader>
+            <div className="p-8 space-y-8">
+                <div className="space-y-6">
+                    <div className="flex items-start gap-4">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><ShieldCheck size={20}/></div>
+                        <div>
+                            <h4 className="font-black text-sm uppercase tracking-tighter">Verified Professionals</h4>
+                            <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Every technician node in the FixHub network undergoes a comprehensive credential and background audit.</p>
+                        </div>
+                    </div>
+                    <div className="flex items-start gap-4">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><CheckCircle2 size={20}/></div>
+                        <div>
+                            <h4 className="font-black text-sm uppercase tracking-tighter">Guaranteed Results</h4>
+                            <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Missions are synchronized with the national grid, providing end-to-end transparent tracking and professional assurance.</p>
+                        </div>
+                    </div>
+                    <div className="flex items-start gap-4">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><Activity size={20}/></div>
+                        <div>
+                            <h4 className="font-black text-sm uppercase tracking-tighter">Live Support Sync</h4>
+                            <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Real-time chat coordination between families and pros ensures every node is aligned throughout the mission duration.</p>
+                        </div>
+                    </div>
+                </div>
+                <Button onClick={() => setIsInfoOpen(false)} className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]">Acknowledge Manifesto</Button>
+            </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -353,7 +398,7 @@ export default function HandymanPage() {
                   <Wrench size={40} />
               </div>
               <div className="space-y-2">
-                  <h2 className="text-2xl font-black uppercase tracking-tighter">Technical Manifest Offline</h2>
+                  <h2 className="text-2xl font-black uppercase tracking-tighter text-foreground">Technical Manifest Offline</h2>
                   <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
                       FixHub discovery requires a valid Google Maps API key. Please initialize your environment to activate the registry.
                   </p>

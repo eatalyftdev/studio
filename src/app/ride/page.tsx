@@ -28,7 +28,10 @@ import {
   Navigation,
   ShieldCheck,
   SmartphoneNfc,
-  History
+  History,
+  Info,
+  Activity,
+  ShieldAlert
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -97,6 +100,7 @@ function RidePageContent() {
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
   const [isPromoDialogOpen, setIsPromoDialogOpen] = useState(false);
+  const [isOverviewOpen, setIsOverviewOpen] = useState(false);
 
   const [pickupPosition, setPickupPosition] = useState<{latitude: number, longitude: number} | null>(null);
   const [dropoffPosition, setDropoffPosition] = useState<{latitude: number, longitude: number} | null>(null);
@@ -123,11 +127,7 @@ function RidePageContent() {
   useEffect(() => {
     const stored = localStorage.getItem('user_last_read_notif') || '0';
     setLastReadTimestamp(parseInt(stored));
-  }, []);
 
-  const hasUnread = useMemo(() => activities.some(a => a.timestamp.getTime() > lastReadTimestamp), [activities, lastReadTimestamp]);
-
-  useEffect(() => {
     if (location && window.google && form.getValues('pickupLocation') === 'Locating...') {
       const latlng = { latitude: location.latitude, longitude: location.longitude };
       setPickupPosition(latlng);
@@ -192,6 +192,8 @@ function RidePageContent() {
 
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   const finalFare = Math.max(0, baseFare - discount);
+
+  const hasUnread = useMemo(() => activities.some(a => a.timestamp.getTime() > lastReadTimestamp), [activities, lastReadTimestamp]);
 
   const onSubmit = async (data: RideFormValue) => {
     if (isBooking) return;
@@ -320,15 +322,20 @@ function RidePageContent() {
                 <ArrowLeft size={20} />
             </Button>
             <div className="flex flex-col items-center pointer-events-auto">
-                <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em]">Horizon Mobility</span>
+                <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em] mb-0.5">Horizon Mobility</span>
                 <h1 className="text-sm font-black uppercase tracking-widest mt-0.5">Mission Deck</h1>
             </div>
-            <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm" asChild>
-                <Link href="/notifications">
-                    <Bell size={20} />
-                    {hasUnread && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>}
-                </Link>
-            </Button>
+            <div className="flex items-center gap-2 pointer-events-auto">
+                <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-card/40 backdrop-blur-md border border-border/50 text-foreground shadow-sm" onClick={() => setIsOverviewOpen(true)}>
+                    <Info size={20} />
+                </Button>
+                <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-card/40 backdrop-blur-md border border-border/50 text-foreground shadow-sm" asChild>
+                    <Link href="/notifications">
+                        <Bell size={20} />
+                        {hasUnread && <span className="absolute top-2.5 right-2.5 size-2.5 bg-primary rounded-full animate-pulse border-2 border-background shadow-[0_0_8px_rgba(242,13,13,0.6)]"></span>}
+                    </Link>
+                </Button>
+            </div>
         </header>
 
         <div className="absolute inset-0 z-10 flex flex-col md:flex-row pointer-events-none">
@@ -338,7 +345,7 @@ function RidePageContent() {
             )}>
                 <div className="md:hidden w-12 h-1.5 bg-muted rounded-full mx-auto mt-4 mb-2"></div>
 
-                <div className="flex-1 overflow-y-auto no-scrollbar pt-4 md:pt-24 px-6 space-y-8">
+                <div className="flex-1 overflow-y-auto no-scrollbar pt-4 md:pt-24 px-6 space-y-8 pb-40">
                     <section className="space-y-4">
                         <div className="flex items-center gap-2 mb-2">
                             <Navigation className="text-primary size-4" />
@@ -354,7 +361,7 @@ function RidePageContent() {
                                         <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 border border-primary/20 shadow-sm"><LocateFixed size={14}/></div>
                                         <Autocomplete className="flex-1" onLoad={setPickupAutocomplete} onPlaceChanged={handlePickupPlaceChanged} fields={['formatted_address', 'geometry']}>
                                             <FormField control={form.control} name="pickupLocation" render={({ field }) => (
-                                                <FormControl><Input className="bg-transparent border-none p-0 h-10 font-bold text-xs focus-visible:ring-0 placeholder:text-muted-foreground/20" {...field} /></FormControl>
+                                                <FormControl><Input className="bg-transparent border-none p-0 h-10 font-bold text-xs focus-visible:ring-0 placeholder:text-muted-foreground/20 text-foreground" {...field} /></FormControl>
                                             )} />
                                         </Autocomplete>
                                     </div>
@@ -363,7 +370,7 @@ function RidePageContent() {
                                         <div className="size-8 rounded-xl bg-background flex items-center justify-center text-foreground shrink-0 border border-border/50 shadow-sm"><MapPin size={14} /></div>
                                         <Autocomplete className="flex-1" onLoad={setDropoffAutocomplete} onPlaceChanged={handleDropoffPlaceChanged} fields={['formatted_address', 'geometry']}>
                                             <FormField control={form.control} name="dropoffLocation" render={({ field }) => (
-                                                <FormControl><Input className="bg-transparent border-none p-0 h-10 font-bold text-xs focus-visible:ring-0 placeholder:text-muted-foreground/20" placeholder="Where to?" {...field} /></FormControl>
+                                                <FormControl><Input className="bg-transparent border-none p-0 h-10 font-bold text-xs focus-visible:ring-0 placeholder:text-muted-foreground/20 text-foreground" placeholder="Where to?" {...field} /></FormControl>
                                             )} />
                                         </Autocomplete>
                                     </div>
@@ -425,7 +432,7 @@ function RidePageContent() {
                                                     <div className="relative group">
                                                         <Tag className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                                                         <Input 
-                                                            className="h-16 pl-12 rounded-2xl bg-secondary/50 border-none font-black uppercase tracking-[0.3em] text-center text-xl focus:ring-1 focus:ring-primary shadow-inner" 
+                                                            className="h-16 pl-12 rounded-2xl bg-secondary/50 border-none font-black uppercase tracking-[0.3em] text-center text-xl focus:ring-1 focus:ring-primary shadow-inner text-foreground" 
                                                             placeholder="VOUCHER" 
                                                             value={promoCode} 
                                                             onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
@@ -489,6 +496,43 @@ function RidePageContent() {
                 </div>
             </div>
         </div>
+
+        <Dialog open={isOverviewOpen} onOpenChange={setIsOverviewOpen}>
+            <DialogContent className="max-w-md rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+                <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                    <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
+                        <Car className="text-primary size-6 animate-pulse" /> Mobility Protocol
+                    </DialogTitle>
+                    <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Unified Smart Ride Intelligence</DialogDescription>
+                </DialogHeader>
+                <div className="p-8 space-y-8">
+                    <div className="space-y-6">
+                        <div className="flex items-start gap-4">
+                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><ShieldCheck size={20}/></div>
+                            <div>
+                                <h4 className="font-black text-sm uppercase tracking-tighter">Verified Pilots</h4>
+                                <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Every driver in the LyftGo network undergoes a rigorous biometric and professional audit node synchronization.</p>
+                            </div>
+                        </div>
+                        <div className="flex items-start gap-4">
+                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><Zap size={20}/></div>
+                            <div>
+                                <h4 className="font-black text-sm uppercase tracking-tighter">Real-Time Dispatch</h4>
+                                <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Our matching authority uses high-precision geospatial ranking to pair you with the nearest available pilot in under 60 seconds.</p>
+                            </div>
+                        </div>
+                        <div className="flex items-start gap-4">
+                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><Wallet size={20}/></div>
+                            <div>
+                                <h4 className="font-black text-sm uppercase tracking-tighter">EataPay Settlement</h4>
+                                <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Enjoy seamless, secure wallet payments. Top-up once and move infinitely without cash friction.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <Button onClick={() => setIsOverviewOpen(false)} className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]">Acknowledge Protocol</Button>
+                </div>
+            </DialogContent>
+        </Dialog>
     </div>
   );
 }

@@ -23,7 +23,9 @@ import {
     Clock,
     Users,
     Activity,
-    ShieldCheck
+    ShieldCheck,
+    Info,
+    CheckCircle2
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -41,6 +43,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Head from 'next/head';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type Trip = {
     id: string;
@@ -104,6 +107,7 @@ export default function BusDiscoveryPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedHub, setSelectedHub] = useState('Douala (Littoral)');
     const [isDetecting, setIsDetecting] = useState(true);
+    const [isInfoOpen, setIsInfoOpen] = useState(false);
 
     const tripsQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -200,16 +204,21 @@ export default function BusDiscoveryPage() {
                                 </DropdownMenu>
                             </div>
                         </div>
-                        <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 transition-all border border-border/50 shadow-sm md:hidden" asChild>
-                            <Link href="/profile/history"><History size={20} /></Link>
-                        </Button>
+                        <div className="flex items-center gap-2">
+                            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 border border-border/50" onClick={() => setIsInfoOpen(true)}>
+                                <Info size={20} />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 transition-all border border-border/50 shadow-sm" asChild>
+                                <Link href="/profile/history"><History size={20} /></Link>
+                            </Button>
+                        </div>
                     </div>
 
                     <div className="flex items-center gap-4 flex-1 max-w-2xl">
                         <div className="relative group flex-1">
                             <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={18} />
                             <Input 
-                                className="h-14 pl-14 pr-12 rounded-[1.5rem] bg-secondary/50 border-none shadow-inner font-black uppercase tracking-[0.2em] text-[10px] focus-visible:ring-1 focus-visible:ring-primary/20 transition-all" 
+                                className="h-14 pl-14 pr-12 rounded-[1.5rem] bg-secondary/50 border-none shadow-inner font-black uppercase tracking-[0.2em] text-[10px] focus-visible:ring-1 focus-visible:ring-primary/20 transition-all text-foreground" 
                                 placeholder="SEARCH CORRIDORS..." 
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -220,9 +229,6 @@ export default function BusDiscoveryPage() {
                                 </button>
                             )}
                         </div>
-                        <Button variant="ghost" size="icon" className="hidden md:flex rounded-2xl size-14 bg-secondary/50 transition-all border border-border/50 shadow-sm shrink-0" asChild>
-                            <Link href="/profile/history"><History size={24} /></Link>
-                        </Button>
                     </div>
                 </div>
             </header>
@@ -276,6 +282,43 @@ export default function BusDiscoveryPage() {
                 </div>
             </main>
             
+            <Dialog open={isInfoOpen} onOpenChange={setIsInfoOpen}>
+                <DialogContent className="max-w-md rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+                    <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
+                            <Bus className="text-primary size-6 animate-pulse" /> Travey Protocol
+                        </DialogTitle>
+                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Integrated Inter-City Network</DialogDescription>
+                    </DialogHeader>
+                    <div className="p-8 space-y-8">
+                        <div className="space-y-6">
+                            <div className="flex items-start gap-4">
+                                <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><Building2 size={20}/></div>
+                                <div>
+                                    <h4 className="font-black text-sm uppercase tracking-tighter">Verified Agencies</h4>
+                                    <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">We partner with the leading bus agencies in Cameroon, ensuring all fleet assets meet administrative safety standards.</p>
+                                </div>
+                            </div>
+                            <div className="flex items-start gap-4">
+                                <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><Activity size={20}/></div>
+                                <div>
+                                    <h4 className="font-black text-sm uppercase tracking-tighter">Real-time Manifests</h4>
+                                    <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Secure your seat in real-time. Our grid synchronizes with station terminals to provide live occupancy data.</p>
+                                </div>
+                            </div>
+                            <div className="flex items-start gap-4">
+                                <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><CheckCircle2 size={20}/></div>
+                                <div>
+                                    <h4 className="font-black text-sm uppercase tracking-tighter">Digital Boarding</h4>
+                                    <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Eliminate paper friction. Present your encrypted QR voucher at the terminal gate for instant authorization.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <Button onClick={() => setIsInfoOpen(false)} className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]">Acknowledge manifesto</Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
             <div className="md:hidden">
                 <BottomNav />
             </div>
@@ -289,7 +332,7 @@ function TripCard({ trip }: { trip: Trip }) {
     const isHigh = percent > 80;
 
     return (
-        <Link href={`/bus/${trip.id}/book`} className="group relative block bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] p-8 shadow-sm hover:shadow-xl active:scale-[0.98] overflow-hidden">
+        <Link href={`/bus/${trip.id}/book`} className="group relative block bg-card border border-border/50 hover:border-primary/30 transition-all duration-700 rounded-[3rem] p-8 shadow-sm hover:shadow-xl active:scale-[0.98] overflow-hidden text-foreground">
             <div className="flex flex-col justify-between h-full gap-8">
                 <div className="flex justify-between items-start">
                     <div className="size-16 rounded-[1.5rem] bg-secondary flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all duration-500 shadow-sm border border-border/50">

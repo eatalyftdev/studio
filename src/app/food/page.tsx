@@ -27,7 +27,9 @@ import {
   History,
   Activity,
   ArrowLeft,
-  Utensils
+  Utensils,
+  ShieldCheck,
+  Info
 } from 'lucide-react';
 import Link from 'next/link';
 import { Input } from '@/components/ui/input';
@@ -47,6 +49,7 @@ import { haversineDistance } from '@/lib/utils';
 import { useCart } from '@/context/cart-context';
 import { cn } from '@/lib/utils';
 import Head from 'next/head';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const libraries: ('places')[] = ['places'];
 
@@ -94,6 +97,7 @@ function FoodPageContent() {
   const [address, setAddress] = useState('Locating Terminal...');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
   const { cartCount } = useCart();
 
   useEffect(() => {
@@ -209,7 +213,7 @@ function FoodPageContent() {
                     <ArrowLeft size={20} />
                 </Button>
                 <div className="flex flex-col">
-                    <span className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">Culinary Hub</span>
+                    <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em] text-primary">Culinary Hub</span>
                     <div className="flex items-center gap-2 group cursor-pointer">
                         <MapPin size={12} className="text-primary" />
                         <h2 className="text-sm font-black uppercase tracking-tighter truncate max-w-[150px] md:max-w-[300px] text-foreground">
@@ -221,6 +225,9 @@ function FoodPageContent() {
             </div>
             
             <div className="flex items-center gap-3 md:hidden">
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 border border-border/50" onClick={() => setIsInfoOpen(true)}>
+                    <Info size={20} />
+                </Button>
                 <Button variant="ghost" size="icon" className="relative size-11 rounded-2xl bg-secondary/50 border border-border/50" asChild>
                     <Link href="/cart">
                         <ShoppingBag size={20} />
@@ -252,6 +259,9 @@ function FoodPageContent() {
             </div>
             
             <div className="hidden md:flex items-center gap-3">
+                <Button variant="ghost" size="icon" className="size-12 rounded-2xl bg-secondary/50 border border-border/50 hover:bg-secondary" onClick={() => setIsInfoOpen(true)}>
+                    <Info size={22} />
+                </Button>
                 <Button variant="ghost" size="icon" className="size-12 rounded-2xl bg-secondary/50 border border-border/50 hover:bg-secondary" asChild>
                     <Link href="/profile/history"><History size={20} /></Link>
                 </Button>
@@ -414,7 +424,7 @@ function FoodPageContent() {
                                         </div>
                                     </div>
                                 </CardContent>
-                                <div className="absolute -right-6 -bottom-6 size-32 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                <div className="absolute -right-6 -bottom-6 size-32 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
                             </Card>
                         </Link>
                     );
@@ -434,6 +444,43 @@ function FoodPageContent() {
       <div className="md:hidden">
         <BottomNav />
       </div>
+
+      <Dialog open={isInfoOpen} onOpenChange={setIsInfoOpen}>
+        <DialogContent className="max-w-md rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+            <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
+                    <Utensils className="text-primary size-6 animate-pulse" /> Eatz Protocol
+                </DialogTitle>
+                <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">High-Fidelity Culinary Oversight</DialogDescription>
+            </DialogHeader>
+            <div className="p-8 space-y-8">
+                <div className="space-y-6">
+                    <div className="flex items-start gap-4">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><ShieldCheck size={20}/></div>
+                        <div>
+                            <h4 className="font-black text-sm uppercase tracking-tighter">Verified Partners</h4>
+                            <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Every kitchen node in the Eatz network is authorized by our health and quality audit cluster.</p>
+                        </div>
+                    </div>
+                    <div className="flex items-start gap-4">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><Bike size={20}/></div>
+                        <div>
+                            <h4 className="font-black text-sm uppercase tracking-tighter">Precision Logistics</h4>
+                            <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Missions are dispatched to elite agents within your immediate node, ensuring thermal integrity and speed.</p>
+                        </div>
+                    </div>
+                    <div className="flex items-start gap-4">
+                        <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><Star size={20}/></div>
+                        <div>
+                            <h4 className="font-black text-sm uppercase tracking-tighter">Trust Rating Sync</h4>
+                            <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Verdicts from the community are synchronized in real-time, locking top-tier Hubs to the top of the grid.</p>
+                        </div>
+                    </div>
+                </div>
+                <Button onClick={() => setIsInfoOpen(false)} className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]">Acknowledge Manifesto</Button>
+            </div>
+        </DialogContent>
+      </Dialog>
 
       <style jsx global>{`
         .no-scrollbar::-webkit-scrollbar { display: none; }

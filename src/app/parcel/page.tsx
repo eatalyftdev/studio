@@ -35,7 +35,9 @@ import {
     ChevronDown,
     Activity,
     Weight,
-    Boxes
+    Boxes,
+    Truck,
+    Clock
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -49,6 +51,7 @@ import { useBooking } from '@/hooks/use-booking';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import Head from 'next/head';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 const packageSizes = [
     { id: 'small', label: 'Documents', description: 'Up to 1kg', icon: Mail },
@@ -96,6 +99,7 @@ function ParcelHubContent() {
   const [promoCode, setPromoCode] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
 
   const mapRef = useRef<google.maps.Map | null>(null);
 
@@ -136,7 +140,9 @@ function ParcelHubContent() {
     if (pickupAutocomplete !== null) {
       const place = pickupAutocomplete.getPlace();
       if (place.formatted_address) setPickupLocation(place.formatted_address);
-      if (place.geometry?.location) setPickupPosition({ lat: place.geometry.location.lat(), lng: place.geometry.location.lng() });
+      if (place.geometry?.location) {
+        setPickupPosition({ lat: place.geometry.location.lat(), lng: place.geometry.location.lng() });
+      }
     }
   };
 
@@ -144,7 +150,9 @@ function ParcelHubContent() {
     if (dropoffAutocomplete !== null) {
       const place = dropoffAutocomplete.getPlace();
       if (place.formatted_address) setDropoffLocation(place.formatted_address);
-      if (place.geometry?.location) setDropoffPosition({ lat: place.geometry.location.lat(), lng: place.geometry.location.lng() });
+      if (place.geometry?.location) {
+        setDropoffPosition({ lat: place.geometry.location.lat(), lng: place.geometry.location.lng() });
+      }
     }
   };
 
@@ -215,15 +223,20 @@ function ParcelHubContent() {
                 <ArrowLeft size={20} />
             </Button>
             <div className="flex flex-col items-center pointer-events-auto">
-                <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em] mb-0.5">Logistics Manifest</span>
+                <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em] mb-0.5">Logistics Hub</span>
                 <div className="flex items-center gap-2 bg-card/40 backdrop-blur-md px-4 py-1 rounded-full border border-border/50 shadow-sm">
                     <span className="size-1.5 rounded-full bg-primary animate-pulse"></span>
                     <h1 className="text-[10px] font-black uppercase tracking-widest">AM-04 Hub Sync</h1>
                 </div>
             </div>
-            <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm active:scale-95 transition-all" asChild>
-                <Link href="/parcel/history"><History size={20} /></Link>
-            </Button>
+            <div className="flex items-center gap-2 pointer-events-auto">
+                <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-card/40 backdrop-blur-md border border-border/50 text-foreground shadow-sm" onClick={() => setIsInfoOpen(true)}>
+                    <Info size={20} />
+                </Button>
+                <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-card/40 backdrop-blur-md border border-border/50 text-foreground shadow-sm active:scale-95 transition-all" asChild>
+                    <Link href="/parcel/history"><History size={20} /></Link>
+                </Button>
+            </div>
         </header>
 
         {/* Responsive Content interface */}
@@ -251,14 +264,14 @@ function ParcelHubContent() {
                             <div className="relative z-10 flex items-center gap-3 bg-secondary/50 p-1.5 rounded-2xl border border-border/50 focus-within:border-primary/30 transition-all shadow-inner">
                                 <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 border border-primary/20 shadow-sm"><LocateFixed size={18}/></div>
                                 <Autocomplete className="flex-1" onLoad={setPickupAutocomplete} onPlaceChanged={handlePickupPlaceChanged} fields={['formatted_address', 'geometry']}>
-                                    <Input className="bg-transparent border-none p-0 h-10 font-bold text-sm focus-visible:ring-0 placeholder:text-muted-foreground/30" value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} />
+                                    <Input className="bg-transparent border-none p-0 h-10 font-bold text-sm focus-visible:ring-0 placeholder:text-muted-foreground/30 text-foreground" value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} />
                                 </Autocomplete>
                             </div>
 
                             <div className="relative z-10 flex items-center gap-3 bg-secondary/50 p-1.5 rounded-2xl border border-border/50 focus-within:border-primary/30 transition-all shadow-inner">
                                 <div className="size-10 rounded-xl bg-background flex items-center justify-center text-foreground shrink-0 border border-border/50 shadow-sm"><MapPin size={18} /></div>
                                 <Autocomplete className="flex-1" onLoad={setDropoffAutocomplete} onPlaceChanged={handleDropoffPlaceChanged} fields={['formatted_address', 'geometry']}>
-                                    <Input className="bg-transparent border-none p-0 h-10 font-bold text-sm focus-visible:ring-0 placeholder:text-muted-foreground/30" placeholder="Destination Hub Node" value={dropoffLocation} onChange={(e) => setDropoffLocation(e.target.value)} />
+                                    <Input className="bg-transparent border-none p-0 h-10 font-bold text-sm focus-visible:ring-0 placeholder:text-muted-foreground/30 text-foreground" placeholder="Destination Hub Node" value={dropoffLocation} onChange={(e) => setDropoffLocation(e.target.value)} />
                                 </Autocomplete>
                             </div>
                         </div>
@@ -272,7 +285,7 @@ function ParcelHubContent() {
                         <div className="bg-card/50 rounded-[2rem] p-6 border border-border/50 shadow-sm space-y-8">
                             <div className="space-y-2">
                                 <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Asset Identity</Label>
-                                <Input className="h-14 bg-secondary/50 border-none rounded-2xl font-bold placeholder:font-medium shadow-inner px-6" placeholder="e.g. Critical Hardware" value={itemName} onChange={(e) => setItemName(e.target.value)} />
+                                <Input className="h-14 bg-secondary/50 border-none rounded-2xl font-bold placeholder:font-medium shadow-inner px-6 text-foreground" placeholder="e.g. Critical Hardware" value={itemName} onChange={(e) => setItemName(e.target.value)} />
                             </div>
                             
                             <div className="grid grid-cols-3 gap-3">
@@ -327,9 +340,9 @@ function ParcelHubContent() {
                         <div className="bg-card rounded-[2rem] p-2 border border-border/50 shadow-sm flex gap-3 group focus-within:border-primary/20 transition-all">
                             <div className="relative flex-1">
                                 <Tag className="absolute left-5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground transition-colors group-focus-within:text-primary" />
-                                <Input className="pl-14 h-14 bg-secondary/50 border-none rounded-2xl font-black uppercase tracking-[0.3em] text-xs shadow-inner" placeholder="ENTER CAMPAIGN CODE" value={promoCode} onChange={(e) => setPromoCode(e.target.value.toUpperCase())} />
+                                <Input className="pl-14 h-14 bg-secondary/50 border-none rounded-2xl font-black uppercase tracking-[0.3em] text-xs shadow-inner text-foreground" placeholder="ENTER CAMPAIGN CODE" value={promoCode} onChange={(e) => setPromoCode(e.target.value.toUpperCase())} />
                             </div>
-                            <Button className="h-14 px-8 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20" onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>
+                            <Button className="h-14 px-10 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20" onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>
                                 {isValidatingPromo ? '...' : 'Verify'}
                             </Button>
                         </div>
@@ -369,6 +382,43 @@ function ParcelHubContent() {
             </div>
         </div>
         <BottomNav />
+
+        <Dialog open={isInfoOpen} onOpenChange={setIsInfoOpen}>
+            <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+                <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                    <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
+                        <Package className="text-primary size-6 animate-pulse" /> E-send Protocol
+                    </DialogTitle>
+                    <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Universal Logistics Oversight</DialogDescription>
+                </DialogHeader>
+                <div className="p-8 space-y-8">
+                    <div className="space-y-6">
+                        <div className="flex items-start gap-4">
+                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><ShieldCheck size={20}/></div>
+                            <div>
+                                <h4 className="font-black text-sm uppercase tracking-tighter">Chain of Custody</h4>
+                                <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Every mission is tracked with real-time geospatial nodes. Identity verification required at both pickup and dropoff.</p>
+                            </div>
+                        </div>
+                        <div className="flex items-start gap-4">
+                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><Truck size={20}/></div>
+                            <div>
+                                <h4 className="font-black text-sm uppercase tracking-tighter">Diverse Fleet</h4>
+                                <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">From high-speed bikes for documents to heavy-duty vans for industrial assets, our grid scales to your manifest.</p>
+                            </div>
+                        </div>
+                        <div className="flex items-start gap-4">
+                            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><ShieldAlert size={20}/></div>
+                            <div>
+                                <h4 className="font-black text-sm uppercase tracking-tighter">Insurance Node</h4>
+                                <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Automated protection manifest for high-value items is available upon request via the support terminal.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <Button onClick={() => setIsInfoOpen(false)} className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]">Acknowledge Manifesto</Button>
+                </div>
+            </DialogContent>
+        </Dialog>
     </div>
   );
 }

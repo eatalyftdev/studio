@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -22,9 +21,6 @@ import {
     Baby, 
     Check, 
     Star, 
-    PawPrint, 
-    ChefHat, 
-    Shirt, 
     Calendar, 
     ArrowRight, 
     X,
@@ -34,10 +30,18 @@ import {
     Info,
     MapPin,
     Zap,
-    Shield,
     Briefcase,
-    Quote,
-    ShieldAlert
+    CheckCircle2,
+    ShieldAlert,
+    User,
+    Scissors,
+    Utensils,
+    Hammer,
+    Bolt,
+    Wrench,
+    Paintbrush,
+    Heart,
+    Smartphone
 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -48,6 +52,8 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useLoadScript } from '@react-google-maps/api';
 import BottomNav from '@/components/bottom-nav';
 import { Badge } from '@/components/ui/badge';
+import Link from 'next/link';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 const serviceTypes = [
     { id: 'cleaning', label: 'Cleaning', icon: Sparkles, color: 'text-blue-500' },
@@ -69,27 +75,6 @@ const generateDates = () => {
   return dates;
 };
 
-const SettlementRateNode = ({ label, rate, icon: Icon, per = 'HR' }: { label: string, rate: number, icon: any, per?: string }) => (
-    <div className="flex items-center justify-between p-5 rounded-[1.5rem] bg-card border border-border shadow-sm group hover:border-primary/30 transition-all duration-500">
-        <div className="flex items-center gap-4">
-            <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-white transition-all">
-                <Icon size={20} />
-            </div>
-            <div className="flex flex-col">
-                <span className="font-black text-[10px] uppercase tracking-tighter text-foreground leading-none">{label}</span>
-                <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">Verified Rate</span>
-            </div>
-        </div>
-        <div className="text-right flex items-center gap-2">
-            <span className="text-primary font-black text-xs">₣</span>
-            <div className="flex flex-col items-end">
-                <span className="text-lg font-black tracking-tighter leading-none">{rate.toLocaleString()}</span>
-                <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-1">PER {per}</span>
-            </div>
-        </div>
-    </div>
-);
-
 const libraries: ('places')[] = ['places'];
 
 function NannyPageContent() {
@@ -102,6 +87,7 @@ function NannyPageContent() {
     const [service, setService] = useState('cleaning');
     const [duration, setDuration] = useState(4);
     const [selectedProviderId, setSelectedProviderId] = useState<string | null>(null);
+    const [isInfoOpen, setIsInfoOpen] = useState(false);
     
     const dates = useMemo(generateDates, []);
     const [selectedDate, setSelectedDate] = useState(dates[0].fullDate);
@@ -119,7 +105,7 @@ function NannyPageContent() {
     }, [providers, selectedProviderId]);
 
     useEffect(() => {
-        if (location && window.google) {
+        if (location && window.google && address === 'Locating Node...') {
           const geocoder = new window.google.maps.Geocoder();
           geocoder.geocode({ location: { lat: location.latitude, lng: location.longitude } }, (results, status) => {
             if (status === 'OK' && results && results[0]) {
@@ -129,7 +115,7 @@ function NannyPageContent() {
             }
           });
         }
-      }, [location]);
+      }, [location, address]);
 
     const handleBooking = () => {
         if (!selectedProvider) {
@@ -153,10 +139,10 @@ function NannyPageContent() {
     const estimate = duration * (selectedProvider?.rates?.standard || selectedProvider?.ratePerHour || 0);
 
     return (
-        <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000">
+        <div className="flex min-h-screen flex-col bg-background font-display text-foreground max-w-7xl mx-auto w-full border-x border-border/50 shadow-2xl animate-in fade-in duration-1000 transition-colors selection:bg-primary selection:text-white pb-32">
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
-                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-95 transition-all" onClick={() => router.back()}>
                         <ArrowLeft size={20} />
                     </Button>
                     <div className="flex flex-col">
@@ -165,6 +151,9 @@ function NannyPageContent() {
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 border border-border/50" onClick={() => setIsInfoOpen(true)}>
+                        <Info size={20} />
+                    </Button>
                     <Badge variant="outline" className="hidden sm:flex h-9 px-4 rounded-xl border-primary/20 text-primary font-black text-[9px] uppercase tracking-widest bg-primary/5">
                         <ShieldCheck size={12} className="mr-2" /> 100% Verified Nodes
                     </Badge>
@@ -177,7 +166,7 @@ function NannyPageContent() {
                     <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
                         <section className="space-y-6">
                             <div className="flex items-center justify-between px-1">
-                                <h2 className="text-3xl font-black uppercase tracking-tight leading-none">Service <br/> <span className="text-primary">Classification</span></h2>
+                                <h2 className="text-3xl font-black uppercase tracking-tight leading-none">Care <br/> <span className="text-primary">Classification</span></h2>
                                 <div className="size-12 rounded-2xl bg-secondary flex items-center justify-center border border-border/50">
                                     <Activity className="size-6 text-primary animate-pulse" />
                                 </div>
@@ -203,7 +192,7 @@ function NannyPageContent() {
                             <div className="relative group">
                                 <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-primary size-5" />
                                 <Input 
-                                    className="h-16 pl-12 pr-6 rounded-[1.5rem] bg-secondary/50 border-none shadow-inner font-bold text-sm focus-visible:ring-1 focus-visible:ring-primary/20 transition-all"
+                                    className="h-16 pl-12 pr-6 rounded-[1.5rem] bg-secondary/50 border-none shadow-inner font-bold text-sm focus-visible:ring-1 focus-visible:ring-primary/20 transition-all text-foreground"
                                     value={address}
                                     onChange={(e) => setAddress(e.target.value)}
                                 />
@@ -262,7 +251,7 @@ function NannyPageContent() {
                         <div className="lg:sticky lg:top-28 space-y-12 animate-in fade-in slide-in-from-right-4 duration-1000">
                             <section className="space-y-6">
                                 <div className="flex items-center justify-between px-1">
-                                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Verified Professionals</h3>
+                                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Verified Caregivers</h3>
                                     <div className="flex items-center gap-2">
                                         <span className="size-2 rounded-full bg-green-500 animate-pulse"></span>
                                         <span className="text-[9px] font-black uppercase tracking-widest text-green-500">Live Sync</span>
@@ -291,18 +280,18 @@ function NannyPageContent() {
                                                 </div>
                                                 <div className="flex flex-1 min-w-0">
                                                     <div className="flex flex-col">
-                                                        <h4 className="text-xl font-black uppercase tracking-tighter truncate leading-none mb-2">{provider.firstName} {provider.lastName}</h4>
+                                                        <h4 className="text-xl font-black uppercase tracking-tighter truncate leading-none mb-2 text-foreground">{provider.firstName} {provider.lastName}</h4>
                                                         <div className="flex items-center gap-3">
                                                             <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black border border-amber-500/20">
-                                                                <Star className="size-3 fill-current" />
+                                                                <Star size={10} className="fill-current" />
                                                                 <span>{provider.rating}</span>
                                                             </div>
-                                                            <span className="text-[9px] font-black uppercase tracking-widest opacity-60">({provider.jobsCompleted} Jobs)</span>
+                                                            <span className="text-[9px] font-black uppercase tracking-widest opacity-60">({provider.jobsCompleted} Missions)</span>
                                                         </div>
                                                     </div>
                                                 </div>
                                                 <div className="text-right flex flex-col items-end gap-1">
-                                                    <p className="text-2xl font-black tracking-tighter">₣{(provider.rates?.standard || provider.ratePerHour).toLocaleString()}</p>
+                                                    <p className="text-2xl font-black tracking-tighter text-foreground">₣{(provider.rates?.standard || provider.ratePerHour).toLocaleString()}</p>
                                                     <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">PER HOUR</span>
                                                 </div>
                                             </div>
@@ -346,6 +335,43 @@ function NannyPageContent() {
                 </div>
             </main>
 
+            <Dialog open={isInfoOpen} onOpenChange={setIsInfoOpen}>
+                <DialogContent className="max-w-md rounded-[3rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+                    <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
+                            <Baby className="text-primary size-6 animate-pulse" /> LyftCare Protocol
+                        </DialogTitle>
+                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">Premium Home Support Nodes</DialogDescription>
+                    </DialogHeader>
+                    <div className="p-8 space-y-8">
+                        <div className="space-y-6">
+                            <div className="flex items-start gap-4">
+                                <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><ShieldCheck size={20}/></div>
+                                <div>
+                                    <h4 className="font-black text-sm uppercase tracking-tighter">Verified Caregivers</h4>
+                                    <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Every professional in our care registry has passed a rigorous audit protocol, including identity and skill manifest verification.</p>
+                                </div>
+                            </div>
+                            <div className="flex items-start gap-4">
+                                <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><Sparkles size={20}/></div>
+                                <div>
+                                    <h4 className="font-black text-sm uppercase tracking-tighter">Cleaning & Sanitization</h4>
+                                    <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Our cleaning nodes utilize high-fidelity protocols to ensure your family hub is optimized for health and comfort.</p>
+                                </div>
+                            </div>
+                            <div className="flex items-start gap-4">
+                                <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0"><Activity size={20}/></div>
+                                <div>
+                                    <h4 className="font-black text-sm uppercase tracking-tighter">Live Mission Sync</h4>
+                                    <p className="text-xs text-muted-foreground font-medium leading-relaxed mt-1">Real-time chat and mission status updates provide zero-latency coordination between families and care nodes.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <Button onClick={() => setIsInfoOpen(false)} className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-[10px]">Acknowledge Manifesto</Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
             <div className="md:hidden">
                 <BottomNav />
             </div>
@@ -366,10 +392,10 @@ export default function NannyPage() {
       return (
           <div className="flex min-h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
               <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
-                  <ShieldAlert size={40} />
+                  <Baby size={40} />
               </div>
               <div className="space-y-2">
-                  <h2 className="text-2xl font-black uppercase tracking-tighter">Care Registry Offline</h2>
+                  <h2 className="text-2xl font-black uppercase tracking-tighter text-foreground">Care Registry Offline</h2>
                   <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
                       LyftCare discovery requires a valid Google Maps API key. Please initialize your environment to activate the registry.
                   </p>
