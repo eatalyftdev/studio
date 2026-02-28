@@ -39,6 +39,13 @@ import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '@/components/ui/card';
 
 type Transaction = {
     id: string;
@@ -115,7 +122,10 @@ export default function GlobalLedgerPage() {
         
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        const todayVolume = valid.filter(t => (t.transactionDate?.toDate ? t.transactionDate.toDate() : new Date()) >= today).reduce((sum, t) => sum + t.amount, 0);
+        const todayVolume = valid.filter(t => {
+            const date = t.transactionDate?.toDate ? t.transactionDate.toDate() : (t.transactionDate?.seconds ? new Date(t.transactionDate.seconds * 1000) : new Date(t.transactionDate));
+            return date >= today;
+        }).reduce((sum, t) => sum + t.amount, 0);
         
         return { totalVolume, todayVolume, count: valid.length };
     }, [transactions]);
