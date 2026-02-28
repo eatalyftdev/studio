@@ -5,7 +5,7 @@ import Header from '@/components/header';
 import Footer from '@/components/footer';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Utensils, Clock, ShoppingBag, Star, ShieldCheck, ArrowRight, Flame } from 'lucide-react';
+import { Utensils, Clock, ShoppingBag, Star, ShieldCheck, ArrowRight, Flame, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
