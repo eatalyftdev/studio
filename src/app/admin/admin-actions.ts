@@ -400,6 +400,33 @@ export async function createAgentAction(data: any) {
     }
 }
 
+/**
+ * High-Authority Dispatch Node Initialization.
+ */
+export async function createDispatchAction(data: any) {
+    const auth = getAuth();
+    const db = getDb();
+    try {
+        const userRecord = await auth.createUser({
+            email: data.email,
+            password: data.password,
+            displayName: `${data.firstName} ${data.lastName}`,
+        });
+        const uid = userRecord.uid;
+        const batch = db.batch();
+        batch.set(db.collection('users').doc(uid), {
+            uid, id: uid, firstName: data.firstName, lastName: data.lastName, email: data.email, phoneNumber: data.phoneNumber || '', role: 'dispatch', status: 'active', createdAt: Timestamp.now(),
+        });
+        batch.set(db.collection('wallets').doc(uid), {
+            uid, id: uid, balance: 0, points: 0, role: 'dispatch', createdAt: Timestamp.now(),
+        });
+        await batch.commit();
+        return { success: true, uid };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
 export async function createHotelAction(data: any) {
     const auth = getAuth();
     const db = getDb();

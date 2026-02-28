@@ -62,7 +62,8 @@ import {
     BedDouble,
     Calendar,
     MapPin,
-    Mail
+    Mail,
+    UserCog
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -95,6 +96,7 @@ const AdminSidebar = () => {
         label: 'Fleet & Commerce',
         items: [
           { href: '/admin/management/users', label: 'Users', icon: Users },
+          { href: '/admin/management/dispatch', label: 'Dispatch Hub', icon: UserCog },
           { href: '/admin/management/drivers', label: 'Pilots', icon: Car },
           { href: '/admin/management/delivery-agents', label: 'Agents', icon: Truck },
           { href: '/admin/management/vendors', label: 'Vendors', icon: Utensils },
