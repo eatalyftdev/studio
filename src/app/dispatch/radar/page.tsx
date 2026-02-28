@@ -3,17 +3,15 @@
 /**
  * @fileOverview High-Fidelity Tactical Radar Terminal.
  * Exclusive terminal for real-time geospatial fleet tracking and workforce management.
- * Displays all partners (Drivers, Agents, Handymen, Nannies) across all availability states.
+ * Visualizes all partners (Drivers, Agents, Handymen, Nannies) with distinctive role-based nodes.
+ * Synchronizes Firestore telemetry with RTDB presence socket states.
  */
 
-import React, { useState, useMemo, useRef } from 'react';
-import { useUser, useFirestore, useCollection, useMemoFirebase, useFirebaseApp } from '@/firebase';
-import { collection, query, where, doc, getDoc, orderBy, limit } from 'firebase/firestore';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, doc, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
-    Activity, 
-    Car, 
-    Truck, 
     Search, 
     Navigation as NavigationIcon, 
     Users, 
@@ -29,7 +27,11 @@ import {
     Loader2,
     ChevronRight,
     Wifi,
-    WifiOff
+    WifiOff,
+    Activity,
+    Car,
+    Truck,
+    User
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -39,6 +41,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { GoogleMap, useLoadScript, MarkerF, InfoWindowF } from '@react-google-maps/api';
 import { useRtdbPresence } from '@/hooks/use-rtdb-presence';
 import { formatDistanceToNow } from 'date-fns';
+import { useGeolocation } from '@/hooks/use-geolocation';
 
 type Partner = {
     id: string;
@@ -64,14 +67,25 @@ const darkMapStyle = [
 
 const defaultCenter = { lat: 4.04827, lng: 9.70428 };
 
+// Role-based icon configuration for map markers
+const ROLE_ICONS: Record<string, string> = {
+    driver: '/car-icon.svg',
+    agent: '/bike-icon.svg',
+    handyman: '/wrench-icon.svg',
+    nanny: '/user-icon.svg'
+};
+
 export default function RadarTerminal() {
     const { user } = useUser();
     const firestore = useFirestore();
     const presence = useRtdbPresence();
+    const { location: dispatcherLocation } = useGeolocation();
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedPartner, setSelectedPartner] = useState<Partner | null>(null);
     const [zoom, setZoom] = useState(13);
     const mapRef = useRef<google.maps.Map | null>(null);
+
+    const isDark = typeof window !== 'undefined' && document.documentElement.classList.contains('dark');
 
     const { isLoaded, loadError } = useLoadScript({
         googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
@@ -111,12 +125,25 @@ export default function RadarTerminal() {
         return workforce.filter(p => `${p.firstName} ${p.lastName}`.toLowerCase().includes(q) || p.role.includes(q));
     }, [workforce, searchQuery]);
 
-    const liveNodes = workforce.filter(p => presence[p.role]?.[p.id]?.state === 'online');
+    // Manifest nodes with coordinates for mapping
+    const mapNodes = useMemo(() => {
+        return workforce.filter(p => p.location?.latitude && p.location?.longitude);
+    }, [workforce]);
+
+    const liveNodesCount = workforce.filter(p => presence[p.role]?.[p.id]?.state === 'online').length;
+
+    const handleFocusDispatcher = () => {
+        if (dispatcherLocation && mapRef.current) {
+            mapRef.current.panTo({ lat: dispatcherLocation.latitude, lng: dispatcherLocation.longitude });
+            setZoom(15);
+        }
+    };
 
     if (loadError) return <div className="p-20 text-center uppercase font-black text-primary">Map Protocol Failure</div>;
 
     return (
         <div className="flex h-screen overflow-hidden bg-background">
+            {/* Workforce Registry Sidebar */}
             <aside className="w-full md:w-[400px] border-r border-border/50 bg-card flex flex-col shrink-0 z-20 shadow-2xl">
                 <div className="p-8 border-b border-border/50 bg-secondary/10 space-y-6">
                     <div className="flex items-center justify-between">
@@ -127,14 +154,14 @@ export default function RadarTerminal() {
                             <h2 className="text-xl font-black uppercase tracking-tighter">Workforce Grid</h2>
                         </div>
                         <Badge className="bg-emerald-500/10 text-emerald-600 border-none text-[10px] font-black uppercase px-2 h-5">
-                            {liveNodes.length} LIVE
+                            {liveNodesCount} LIVE
                         </Badge>
                     </div>
                     <div className="relative group">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Input 
                             className="h-12 pl-11 rounded-2xl bg-background border-border/50 shadow-inner text-[10px] font-black uppercase tracking-widest focus-visible:ring-primary/20" 
-                            placeholder="Filter Pilot ID..." 
+                            placeholder="Filter Grid Node..." 
                             value={searchQuery}
                             onChange={e => setSearchQuery(e.target.value)}
                         />
@@ -149,7 +176,13 @@ export default function RadarTerminal() {
                         return (
                             <div 
                                 key={partner.id} 
-                                onClick={() => setSelectedPartner(partner)}
+                                onClick={() => {
+                                    setSelectedPartner(partner);
+                                    if (partner.location && mapRef.current) {
+                                        mapRef.current.panTo({ lat: partner.location.latitude, lng: partner.location.longitude });
+                                        setZoom(16);
+                                    }
+                                }}
                                 className={cn(
                                     "p-6 flex items-center gap-5 transition-all group hover:bg-secondary/30 relative cursor-pointer active:scale-[0.98]",
                                     !isOnline && "opacity-40 grayscale"
@@ -186,25 +219,51 @@ export default function RadarTerminal() {
                 </div>
             </aside>
 
+            {/* Tactical Map Interface */}
             <section className="flex-1 relative bg-secondary/5 overflow-hidden">
                 {isLoaded ? (
                     <GoogleMap 
                         onLoad={m => { mapRef.current = m; }}
                         mapContainerStyle={mapContainerStyle} 
-                        center={defaultCenter} 
+                        center={dispatcherLocation ? { lat: dispatcherLocation.latitude, lng: dispatcherLocation.longitude } : defaultCenter} 
                         zoom={zoom} 
-                        options={{ disableDefaultUI: true, styles: darkMapStyle }}
+                        options={{ disableDefaultUI: true, styles: isDark ? darkMapStyle : [] }}
                     >
-                        {liveNodes.map(p => {
-                            const lat = p.location?.latitude;
-                            const lng = p.location?.longitude;
-                            if (!lat || !lng) return null;
-                            const iconMap = { driver: '/car-icon.svg', agent: '/bike-icon.svg', handyman: '/user-icon.svg', nanny: '/user-icon.svg' };
+                        {/* DISPATCHER HQ NODE */}
+                        {dispatcherLocation && (
+                            <MarkerF 
+                                position={{ lat: dispatcherLocation.latitude, lng: dispatcherLocation.longitude }}
+                                icon={{
+                                    path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
+                                    fillColor: "#f20d0d",
+                                    fillOpacity: 1,
+                                    strokeWeight: 3,
+                                    strokeColor: "#ffffff",
+                                    scale: 1.8,
+                                    anchor: new window.google.maps.Point(12, 22),
+                                }}
+                                title="Command Authority Node"
+                            />
+                        )}
+
+                        {/* WORKFORCE NODES */}
+                        {mapNodes.map(p => {
+                            const lat = p.location!.latitude;
+                            const lng = p.location!.longitude;
+                            const isOnline = presence[p.role]?.[p.id]?.state === 'online';
+                            
+                            const iconUrl = ROLE_ICONS[p.role] || '/user-icon.svg';
+
                             return (
                                 <MarkerF 
                                     key={p.id} 
                                     position={{ lat, lng }} 
-                                    icon={{ url: iconMap[p.role], scaledSize: new window.google.maps.Size(36, 36) }}
+                                    opacity={isOnline ? 1 : 0.4}
+                                    icon={{ 
+                                        url: iconUrl, 
+                                        scaledSize: new window.google.maps.Size(isOnline ? 40 : 32, isOnline ? 40 : 32),
+                                        anchor: new window.google.maps.Point(isOnline ? 20 : 16, isOnline ? 20 : 16)
+                                    }}
                                     onClick={() => setSelectedPartner(p)}
                                 />
                             );
@@ -215,7 +274,7 @@ export default function RadarTerminal() {
                                 position={{ lat: selectedPartner.location.latitude, lng: selectedPartner.location.longitude }}
                                 onCloseClick={() => setSelectedPartner(null)}
                             >
-                                <div className="p-3 min-w-[200px] text-foreground font-display bg-background">
+                                <div className="p-3 min-w-[220px] text-foreground font-display bg-background animate-in fade-in zoom-in-95 duration-300">
                                     <div className="flex items-center gap-3 mb-3">
                                         <Avatar className="size-10 rounded-xl border border-border/50">
                                             <AvatarImage src={selectedPartner.photoUrl} className="object-cover" />
@@ -223,7 +282,7 @@ export default function RadarTerminal() {
                                         </Avatar>
                                         <div className="min-w-0">
                                             <p className="font-black text-sm uppercase tracking-tighter truncate">{selectedPartner.firstName} {selectedPartner.lastName}</p>
-                                            <p className="text-[8px] font-black uppercase text-primary tracking-widest">{selectedPartner.role}</p>
+                                            <p className="text-[8px] font-black uppercase text-primary tracking-widest">{selectedPartner.role} node</p>
                                         </div>
                                     </div>
                                     <div className="space-y-2 pt-2 border-t border-border/50">
@@ -232,26 +291,39 @@ export default function RadarTerminal() {
                                             <span className="text-foreground">{selectedPartner.vehicleDetails?.model || 'Standard'}</span>
                                         </div>
                                         <div className="flex justify-between items-center text-[9px] font-bold text-muted-foreground uppercase tracking-widest">
-                                            <span>Grid Sync</span>
-                                            <span className="text-foreground">{selectedPartner.lastSeen ? formatDistanceToNow(selectedPartner.lastSeen.toDate()) : 'Live'}</span>
+                                            <span>Sync State</span>
+                                            <Badge variant="outline" className={cn(
+                                                "h-4 text-[7px] font-black px-1.5 uppercase",
+                                                presence[selectedPartner.role]?.[selectedPartner.id]?.state === 'online' ? "text-green-500 border-green-500/20" : "text-slate-400 border-slate-400/20"
+                                            )}>
+                                                {presence[selectedPartner.role]?.[selectedPartner.id]?.state || 'Offline'}
+                                            </Badge>
+                                        </div>
+                                        <div className="flex justify-between items-center text-[9px] font-bold text-muted-foreground uppercase tracking-widest">
+                                            <span>Last Seen</span>
+                                            <span className="text-foreground">{selectedPartner.lastSeen ? formatDistanceToNow(selectedPartner.lastSeen.toDate(), { addSuffix: true }) : 'Live'}</span>
                                         </div>
                                     </div>
+                                    <Button className="w-full h-8 mt-3 rounded-lg font-black text-[8px] uppercase tracking-widest" onClick={() => router.push(`/dispatch/messages?chatWith=${selectedPartner.id}`)}>
+                                        Open Comms Proxy
+                                    </Button>
                                 </div>
                             </InfoWindowF>
                         )}
                     </GoogleMap>
                 ) : <div className="size-full flex items-center justify-center bg-secondary/20"><Loader2 className="animate-spin text-primary" /></div>}
 
-                <div className="absolute top-8 left-8 z-10 flex gap-3">
-                    <Badge variant="outline" className="bg-white/90 backdrop-blur-md border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-5 h-12 shadow-2xl rounded-2xl">
-                        <NavigationIcon size={14} className="mr-2 text-primary" /> Tactical Radar
+                {/* HUD Controls */}
+                <div className="absolute top-8 left-8 z-10 flex gap-3 pointer-events-none">
+                    <Badge variant="outline" className="bg-white/90 backdrop-blur-md border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-5 h-12 shadow-2xl rounded-2xl pointer-events-auto">
+                        <NavigationIcon size={14} className="mr-2 text-primary" /> Tactical Grid Radar
                     </Badge>
                 </div>
 
-                <div className="absolute bottom-8 right-8 z-10 flex flex-col gap-3">
+                <div className="absolute bottom-8 right-8 z-10 flex flex-col gap-3 pointer-events-auto">
                     <button onClick={() => setZoom(z => Math.min(z + 1, 20))} className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform"><Plus size={24}/></button>
                     <button onClick={() => setZoom(z => Math.max(z - 1, 5))} className="size-14 rounded-2xl bg-white shadow-2xl flex items-center justify-center text-primary active:scale-90 transition-transform"><Minus size={24}/></button>
-                    <button className="size-14 rounded-2xl bg-primary text-white shadow-2xl flex items-center justify-center active:scale-95 transition-all shadow-primary/40"><LocateFixed size={24}/></button>
+                    <button onClick={handleFocusDispatcher} className="size-14 rounded-2xl bg-primary text-white shadow-2xl flex items-center justify-center active:scale-95 transition-all shadow-primary/40"><LocateFixed size={24}/></button>
                 </div>
             </section>
         </div>
