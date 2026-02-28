@@ -67,6 +67,7 @@ const deliverySpeeds = [
 ];
 
 const libraries: ('places')[] = ['places'];
+const mapContainerStyle = { width: '100%', height: '100%' };
 const darkMapStyle = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
