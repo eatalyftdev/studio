@@ -2,8 +2,8 @@
 
 /**
  * @fileOverview Redefined Horizon Parcel Hub.
- * High-fidelity logistics terminal featuring responsive dual-pane architecture
- * and real-time geospatial mission planning.
+ * High-fidelity logistics terminal featuring flexible dual-pane architecture.
+ * Synchronized with the EataSync matching grid and real-time geospatial manifests.
  */
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -37,7 +37,9 @@ import {
     Weight,
     Boxes,
     Truck,
-    Clock
+    Clock,
+    ShieldAlert,
+    Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGeolocation } from '@/hooks/use-geolocation';
@@ -65,7 +67,6 @@ const deliverySpeeds = [
 ];
 
 const libraries: ('places')[] = ['places'];
-const mapContainerStyle = { width: '100%', height: '100%' };
 const darkMapStyle = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
@@ -171,6 +172,10 @@ function ParcelHubContent() {
 
   const handleApplyPromo = async () => {
     if (!promoCode || !user) return;
+    if (estimatedPrice <= 0) {
+        toast({ variant: 'destructive', title: "Route Required", description: "Set your destination node first." });
+        return;
+    }
     setIsValidatingPromo(true);
     try {
         const result = await validatePromoAction({ code: promoCode, userId: user.uid, serviceType: 'Parcels', orderAmount: estimatedPrice + (appliedPromo?.discountAmount || 0) });
@@ -197,63 +202,81 @@ function ParcelHubContent() {
   }
 
   return (
-    <div className="relative h-svh w-full overflow-hidden bg-background text-foreground font-display transition-colors duration-700 antialiased selection:bg-primary selection:text-white flex flex-col">
+    <div className="flex h-screen w-full flex-col md:flex-row overflow-hidden bg-background text-foreground font-display transition-colors duration-700 antialiased selection:bg-primary selection:text-white">
         <Head>
             <title>E-Send | Real-time Parcel Tracking & Logistics</title>
+            <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
             <meta name="description" content="Send and track parcels across Cameroon with E-Send. Real-time geospatial dispatch and verified logistics pilots." />
         </Head>
-        <div className="absolute inset-0 z-0">
+
+        {/* Map Layer Cluster */}
+        <div className="flex-1 relative order-1 md:order-2">
             <GoogleMap
                 onLoad={(m) => { mapRef.current = m; }}
                 mapContainerStyle={mapContainerStyle}
-                center={pickupPosition || { lat: 4.04, lng: 9.7 }}
+                center={pickupPosition ? { lat: pickupPosition.latitude, lng: pickupPosition.longitude } : { lat: 4.04, lng: 9.7 }}
                 zoom={13}
                 options={mapOptions}
             >
                 {directionsResponse && <DirectionsRenderer directions={directionsResponse} options={{ suppressMarkers: true, polylineOptions: { strokeColor: '#f20d0d', strokeOpacity: 0.8, strokeWeight: 6 } }} />}
-                {pickupPosition && <MarkerF position={pickupPosition} icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />}
-                {dropoffPosition && <MarkerF position={dropoffPosition} icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />}
+                {pickupPosition && <MarkerF position={{ lat: pickupPosition.latitude, lng: pickupPosition.longitude }} icon={{ url: '/home-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />}
+                {dropoffPosition && <MarkerF position={{ lat: dropoffPosition.latitude, lng: dropoffPosition.longitude }} icon={{ url: '/location-pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} />}
             </GoogleMap>
-            <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background pointer-events-none"></div>
+            <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-transparent to-background/20 pointer-events-none"></div>
+
+            {/* Mobile Header Overlay */}
+            <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-6 flex items-center justify-between pointer-events-none md:hidden">
+                <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm active:scale-95 transition-all" onClick={() => router.back()}>
+                    <ArrowLeft size={20} />
+                </Button>
+                <div className="flex flex-col items-center pointer-events-auto">
+                    <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em] mb-0.5">Logistics Hub</span>
+                    <div className="flex items-center gap-2 bg-card/40 backdrop-blur-md px-4 py-1 rounded-full border border-border/50 shadow-sm">
+                        <span className="size-1.5 rounded-full bg-primary animate-pulse"></span>
+                        <h1 className="text-[10px] font-black uppercase tracking-widest">AM-04 Grid Sync</h1>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2 pointer-events-auto">
+                    <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-card/40 backdrop-blur-md border border-border/50 text-foreground shadow-sm" onClick={() => setIsInfoOpen(true)}>
+                        <Info size={20} />
+                    </Button>
+                </div>
+            </header>
         </div>
 
-        {/* High-Fidelity Header */}
-        <header className="absolute top-0 left-0 right-0 z-20 pt-12 px-6 flex items-center justify-between pointer-events-none">
-            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-card/40 backdrop-blur-md border border-border/50 text-foreground pointer-events-auto shadow-sm active:scale-95 transition-all" onClick={() => router.back()}>
-                <ArrowLeft size={20} />
-            </Button>
-            <div className="flex flex-col items-center pointer-events-auto">
-                <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em] mb-0.5">Logistics Hub</span>
-                <div className="flex items-center gap-2 bg-card/40 backdrop-blur-md px-4 py-1 rounded-full border border-border/50 shadow-sm">
-                    <span className="size-1.5 rounded-full bg-primary animate-pulse"></span>
-                    <h1 className="text-[10px] font-black uppercase tracking-widest">AM-04 Hub Sync</h1>
+        {/* Logistics Manifest & Booking Terminal */}
+        <aside className={cn(
+            "w-full md:w-[420px] lg:w-[480px] bg-background border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col z-30 order-2 md:order-1 transition-all duration-700",
+            "h-[60%] md:h-full shrink-0"
+        )}>
+            {/* Desktop Header Node */}
+            <header className="hidden md:flex items-center justify-between p-8 border-b border-border/10">
+                <div className="flex items-center gap-4">
+                    <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
+                        <ArrowLeft size={20} />
+                    </Button>
+                    <div>
+                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">Logistics Hub</span>
+                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none mt-1">E-Send Terminal</h1>
+                    </div>
                 </div>
-            </div>
-            <div className="flex items-center gap-2 pointer-events-auto">
-                <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-card/40 backdrop-blur-md border border-border/50 text-foreground shadow-sm" onClick={() => setIsInfoOpen(true)}>
-                    <Info size={20} />
-                </Button>
-                <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-card/40 backdrop-blur-md border border-border/50 text-foreground shadow-sm active:scale-95 transition-all" asChild>
-                    <Link href="/parcel/history"><History size={20} /></Link>
-                </Button>
-            </div>
-        </header>
+                <div className="flex items-center gap-3">
+                    <Button variant="ghost" size="icon" className="size-11 rounded-2xl bg-secondary/50" onClick={() => setIsInfoOpen(true)}>
+                        <Info size={20} />
+                    </Button>
+                    <Button asChild variant="ghost" size="icon" className="size-11 rounded-2xl bg-secondary/50 transition-all border border-border/50 shadow-sm">
+                        <Link href="/parcel/history"><History size={20} /></Link>
+                    </Button>
+                </div>
+            </header>
 
-        {/* Responsive Content interface */}
-        <div className="absolute inset-0 z-10 flex flex-col md:flex-row pointer-events-none">
-            <div className={cn(
-                "pointer-events-auto w-full md:w-[420px] h-fit md:h-full mt-auto md:mt-0 transition-all duration-700 bg-background/95 md:bg-background/80 backdrop-blur-2xl border-t md:border-t-0 md:border-r border-border/50 shadow-2xl flex flex-col",
-                "max-h-[75vh] md:max-h-full",
-                "animate-in slide-in-from-bottom-full md:slide-in-from-left-full"
-            )}>
-                <div className="md:hidden w-12 h-1.5 bg-muted rounded-full mx-auto mt-4 mb-2 shrink-0"></div>
-
-                <div className="flex-1 overflow-y-auto no-scrollbar pt-4 md:pt-24 px-6 space-y-10 pb-40">
+            <div className="flex-1 overflow-y-auto no-scrollbar pb-40">
+                <div className="p-6 md:p-10 space-y-10">
                     <section className="space-y-4">
                         <div className="flex items-center justify-between px-1">
                             <div className="flex items-center gap-2">
                                 <Navigation className="text-primary size-4" />
-                                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Logistics Corridor</h3>
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Corridor Manifest</h3>
                             </div>
                             {distance && <Badge variant="outline" className="text-[8px] font-black h-5 border-primary/20 text-primary">{distance} • {duration}</Badge>}
                         </div>
@@ -271,7 +294,7 @@ function ParcelHubContent() {
                             <div className="relative z-10 flex items-center gap-3 bg-secondary/50 p-1.5 rounded-2xl border border-border/50 focus-within:border-primary/30 transition-all shadow-inner">
                                 <div className="size-10 rounded-xl bg-background flex items-center justify-center text-foreground shrink-0 border border-border/50 shadow-sm"><MapPin size={18} /></div>
                                 <Autocomplete className="flex-1" onLoad={setDropoffAutocomplete} onPlaceChanged={handleDropoffPlaceChanged} fields={['formatted_address', 'geometry']}>
-                                    <Input className="bg-transparent border-none p-0 h-10 font-bold text-sm focus-visible:ring-0 placeholder:text-muted-foreground/30 text-foreground" placeholder="Destination Hub Node" value={dropoffLocation} onChange={(e) => setDropoffLocation(e.target.value)} />
+                                    <Input className="bg-transparent border-none p-0 h-10 font-bold text-sm focus-visible:ring-0 placeholder:text-muted-foreground/30 text-foreground" placeholder="Target Destination Hub" value={dropoffLocation} onChange={(e) => setDropoffLocation(e.target.value)} />
                                 </Autocomplete>
                             </div>
                         </div>
@@ -282,10 +305,10 @@ function ParcelHubContent() {
                             <Boxes className="text-primary size-4" />
                             <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Asset Node</h3>
                         </div>
-                        <div className="bg-card/50 rounded-[2rem] p-6 border border-border/50 shadow-sm space-y-8">
+                        <div className="bg-card/50 rounded-[2.5rem] p-8 border border-border/50 shadow-sm space-y-8">
                             <div className="space-y-2">
-                                <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Asset Identity</Label>
-                                <Input className="h-14 bg-secondary/50 border-none rounded-2xl font-bold placeholder:font-medium shadow-inner px-6 text-foreground" placeholder="e.g. Critical Hardware" value={itemName} onChange={(e) => setItemName(e.target.value)} />
+                                <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Manifest Item</Label>
+                                <Input className="h-14 bg-secondary/50 border-none rounded-2xl font-bold placeholder:font-medium shadow-inner px-6 text-foreground" placeholder="e.g. Critical Documents" value={itemName} onChange={(e) => setItemName(e.target.value)} />
                             </div>
                             
                             <div className="grid grid-cols-3 gap-3">
@@ -314,7 +337,7 @@ function ParcelHubContent() {
                     </section>
 
                     <section className="space-y-4">
-                        <h3 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Protocol Velocity</h3>
+                        <h3 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Dispatch Velocity</h3>
                         <div className="grid grid-cols-2 gap-4">
                             {deliverySpeeds.map(speed => (
                                 <button key={speed.id} onClick={() => setSelectedSpeed(speed.id)} className={cn(
@@ -325,67 +348,51 @@ function ParcelHubContent() {
                                         <speed.icon size={24} />
                                     </div>
                                     <h4 className="font-black text-base uppercase tracking-tighter mb-1">{speed.label}</h4>
-                                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">Est. {speed.time}</p>
+                                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest opacity-60">± {speed.time}</p>
                                     <div className="absolute -right-4 -bottom-4 size-16 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
                                 </button>
                             ))}
                         </div>
                     </section>
 
-                    <section className="space-y-4 pt-4">
-                        <div className="flex items-center justify-between mb-2 px-1">
-                            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Voucher Vault</h3>
-                            {appliedPromo && <Badge className="bg-green-500/10 text-green-500 border-none text-[8px] uppercase font-black tracking-widest">Active Sync</Badge>}
+                    <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4 shadow-inner">
+                        <div className="size-12 rounded-xl bg-background mx-auto flex items-center justify-center border border-border shadow-sm text-primary">
+                            <ShieldCheck size={24} />
                         </div>
-                        <div className="bg-card rounded-[2rem] p-2 border border-border/50 shadow-sm flex gap-3 group focus-within:border-primary/20 transition-all">
-                            <div className="relative flex-1">
-                                <Tag className="absolute left-5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground transition-colors group-focus-within:text-primary" />
-                                <Input className="pl-14 h-14 bg-secondary/50 border-none rounded-2xl font-black uppercase tracking-[0.3em] text-xs shadow-inner text-foreground" placeholder="ENTER CAMPAIGN CODE" value={promoCode} onChange={(e) => setPromoCode(e.target.value.toUpperCase())} />
-                            </div>
-                            <Button className="h-14 px-10 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20" onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>
-                                {isValidatingPromo ? '...' : 'Verify'}
-                            </Button>
-                        </div>
-                    </section>
-
-                    <div className="pt-10 flex flex-col items-center gap-4 text-center opacity-40 grayscale group pb-10">
-                        <ShieldCheck size={24} className="group-hover:text-primary transition-colors" />
-                        <p className="text-[9px] font-black uppercase tracking-[0.4em] leading-relaxed px-10">
-                            End-to-End Logistics Protocol • Node Cluster Sync Active
+                        <h4 className="text-sm font-black uppercase tracking-widest text-foreground">Integrity Sync Active</h4>
+                        <p className="text-[9px] text-muted-foreground font-bold px-4 leading-relaxed uppercase tracking-widest opacity-60">
+                            Mission manifests are end-to-end encrypted. Pilot matching within 20km proximity active. Node AM-04 verified.
                         </p>
                     </div>
                 </div>
+            </div>
 
-                <div className="p-6 md:p-8 bg-background/95 backdrop-blur-xl border-t border-border/50 shrink-0 shadow-[0_-10px_50px_rgba(0,0,0,0.15)] relative z-20 mb-28 md:mb-0 pb-safe">
-                    <div className="flex justify-between items-center bg-card/50 p-5 rounded-[2.5rem] border border-border/50 shadow-inner group hover:border-primary/20 transition-all">
-                        <div className="flex flex-col">
-                            <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] block mb-1">Settlement Estimate</span>
-                            <div className="flex items-center gap-3">
-                                <h2 className="text-3xl font-black tracking-tighter text-foreground leading-none">
-                                    <span className="text-base font-black opacity-40 mr-1">₣</span>
-                                    {estimatedPrice.toLocaleString()}
-                                </h2>
-                                {appliedPromo && <Badge variant="outline" className="border-green-500/20 text-green-500 bg-green-500/5 text-[8px] font-black uppercase shadow-sm">Saved ₣{appliedPromo.discountAmount}</Badge>}
-                            </div>
+            {/* Sticky Action Footer */}
+            <div className="p-6 md:p-8 bg-background/95 backdrop-blur-xl border-t border-border/50 shrink-0 shadow-[0_-15px_50px_rgba(0,0,0,0.15)] relative z-40 pb-safe md:pb-10">
+                <div className="max-w-xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-6 bg-card/50 p-6 rounded-[2.5rem] border border-border/50 shadow-inner group hover:border-primary/30 transition-all">
+                    <div className="flex flex-col items-center sm:items-start text-center sm:text-left">
+                        <span className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] block mb-1">Final Settlement</span>
+                        <div className="flex items-center gap-3">
+                            <h2 className="text-4xl font-black tracking-tighter text-foreground leading-none">₣{estimatedPrice.toLocaleString()}</h2>
+                            {appliedPromo && <Badge variant="outline" className="border-green-500/20 text-green-500 bg-green-500/5 text-[8px] font-black uppercase shadow-sm">SAVED ₣{appliedPromo.discountAmount}</Badge>}
                         </div>
-                        <Button 
-                            onClick={handleConfirm} 
-                            disabled={isBooking || estimatedPrice <= 0 || !itemName} 
-                            className="h-16 px-10 rounded-3xl bg-primary hover:bg-red-600 active:scale-[0.98] transition-all shadow-2xl shadow-primary/40 flex items-center justify-center gap-4 group overflow-hidden relative border border-white/10"
-                        >
-                            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-                            <span className="text-xs font-black uppercase tracking-[0.2em] relative z-10">{isBooking ? 'LOCKING...' : 'DISPATCH'}</span>
-                            <Zap size={20} className="relative z-10 text-white group-hover:scale-110 group-hover:rotate-12 transition-transform duration-500" />
-                        </Button>
                     </div>
+                    <Button 
+                        onClick={handleConfirm} 
+                        disabled={isBooking || estimatedPrice <= 0 || !itemName} 
+                        className="w-full sm:w-auto h-16 px-12 bg-primary hover:bg-red-600 active:scale-[0.98] transition-all shadow-2xl shadow-primary/40 flex items-center justify-center gap-4 group/btn overflow-hidden relative rounded-2xl border border-white/10"
+                    >
+                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover/btn:translate-x-full transition-transform duration-1000"></div>
+                        <span className="text-xs font-black uppercase tracking-[0.2em] relative z-10">{isBooking ? 'LOCKING...' : 'DISPATCH'}</span>
+                        <Zap size={20} className="relative z-10 group-hover/btn:scale-110 group-hover/btn:rotate-12 transition-transform duration-500" />
+                    </Button>
                 </div>
             </div>
-        </div>
-        <BottomNav />
+        </aside>
 
         <Dialog open={isInfoOpen} onOpenChange={setIsInfoOpen}>
             <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
-                <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
+                <DialogHeader className="p-8 bg-secondary/30 border-b border-border/50">
                     <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3 text-foreground">
                         <Package className="text-primary size-6 animate-pulse" /> E-send Protocol
                     </DialogTitle>
@@ -439,9 +446,9 @@ export default function ParcelHubPage() {
                     <Package size={40} />
                 </div>
                 <div className="space-y-2">
-                    <h2 className="text-2xl font-black uppercase tracking-tighter">Logistics Terminal Offline</h2>
+                    <h2 className="text-2xl font-black uppercase tracking-tighter text-foreground">Logistics Terminal Offline</h2>
                     <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
-                        Geospatial intelligence requires a valid Google Maps API key. Please initialize your environment.
+                        Geospatial intelligence requires a valid Google Maps API key. Please initialize your environment to activate the mission deck.
                     </p>
                 </div>
                 <Button variant="outline" className="rounded-xl px-10 h-14 font-black uppercase tracking-widest text-[10px]" onClick={() => window.location.reload()}>
@@ -453,5 +460,5 @@ export default function ParcelHubPage() {
 
     if (loadError) return <div className="flex h-svh items-center justify-center text-primary font-black uppercase animate-pulse">Critical Map Node Failure. Verify API Manifest.</div>;
     if (!isLoaded) return <LoadingSpinner />;
-    return <ParcelHubContent />;
+    return <Suspense fallback={<LoadingSpinner />}><ParcelHubContent /></Suspense>;
 }
