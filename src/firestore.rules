@@ -58,18 +58,11 @@ service cloud.firestore {
        🌍 1. PUBLIC DISCOVERY & SYSTEM CONFIG
     ===================================================== */
     
-    match /system/settings/maintenance/main { allow read: if true; }
-    match /system/settings/seo/config { allow read: if true; }
-    match /system/settings/loyalty/config { allow read: if true; }
-    match /system/settings/rides/config { allow read: if true; }
-    match /system/settings/parcels/config { allow read: if true; }
-    match /system/settings/tax/config { allow read: if true; }
-    match /system/settings/finance/config { allow read: if true; }
-    match /system/settings/launch/countdown { allow read: if true; }
-    match /system/settings/frontend/config { allow read: if true; }
-    match /system/settings/app_showcase/config { allow read: if true; }
-    match /system/settings/hero/config { allow read: if true; }
-    match /system/settings/third_party/config { allow read: if true; }
+    // PUBLIC CONFIGURATION NODES: Authorized for global discovery
+    match /system/settings/{allSettings=**} { 
+      allow read: if true; 
+      allow write: if isAdmin();
+    }
 
     // PUBLIC NODES: Authorized for global discovery
     match /destinations/{id} { allow read: if true; allow write: if isAdmin(); }
