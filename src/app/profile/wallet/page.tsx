@@ -6,7 +6,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit, addDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, Sparkles, Zap, ShieldCheck, Activity } from 'lucide-react';
+import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, Sparkles, Zap, ShieldCheck, Activity, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -87,7 +87,7 @@ export default function WalletPage() {
   });
 
   const onSubmit = async (data: TopUpFormValue) => {
-    if (!user || !firestore) return;
+    if (!user || !firestore || isProcessing) return;
     setIsProcessing(true);
     try {
         const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
@@ -114,15 +114,18 @@ export default function WalletPage() {
                 if (pData?.status === 'SUCCESS') {
                     toast({ title: "Settlement Confirmed" });
                     unsub();
+                    setIsProcessing(false);
                 } else if (pData?.status === 'FAILED') {
                     toast({ variant: 'destructive', title: "Payment Failed", description: pData.failureReason });
                     unsub();
+                    setIsProcessing(false);
                 }
             });
-        } else throw new Error(result.error);
+        } else {
+            throw new Error(result.error);
+        }
     } catch (error: any) {
         toast({ variant: 'destructive', title: 'Error', description: error.message });
-    } finally {
         setIsProcessing(false);
     }
   };
@@ -203,7 +206,7 @@ export default function WalletPage() {
                         </div>
                     </div>
                     
-                    <div className="relative z-10 bg-white/5 backdrop-blur-sm border-t border-white/5 py-4 px-8 flex justify-between items-center group-hover:bg-white/10 transition-colors">
+                    <div className="relative z-10 bg-white/5 backdrop-blur-sm border-t border-white/5 py-2 px-6 flex justify-between items-center group-hover:bg-white/10 transition-colors">
                         <div className="flex items-center gap-3">
                             <Star size={14} className="text-amber-500" />
                             <span className="text-[10px] font-black text-white/60 uppercase tracking-[0.3em]">Horizon Loyalty Integration</span>
@@ -268,7 +271,7 @@ export default function WalletPage() {
 
                             <Button type="submit" disabled={isProcessing} className="w-full h-16 rounded-[1.5rem] text-sm font-black uppercase tracking-[0.2em] gap-4 group shadow-2xl shadow-primary/30 transition-all active:scale-[0.98] relative overflow-hidden">
                                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-                                <PlusCircle className="h-6 w-6 group-hover:rotate-90 transition-transform duration-500" />
+                                {isProcessing ? <Loader2 className="animate-spin size-6" /> : <PlusCircle className="h-6 w-6 group-hover:rotate-90 transition-transform duration-500" />}
                                 {isProcessing ? 'SYNCHRONIZING...' : 'INITIALIZE USSD PUSH'}
                             </Button>
                         </form>

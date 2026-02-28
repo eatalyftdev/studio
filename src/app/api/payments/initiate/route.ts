@@ -7,6 +7,7 @@ import { initiateRailwayPayment } from '@/lib/payment';
  * @fileOverview Universal Payment Proxy Node.
  * Delegates USSD handshakes to the Railway payment cluster.
  * Synchronized with the EataSync financial manifest registry.
+ * Features duplicate manifest protection to prevent multiple USSD triggers.
  */
 
 export const runtime = "nodejs";
@@ -25,10 +26,28 @@ export async function POST(request: NextRequest) {
     // 1. Audit Request Manifest
     const paymentRef = db.collection('payment_requests').doc(paymentRequestId);
     const pSnap = await paymentRef.get();
+    
     if (!pSnap.exists) {
         return NextResponse.json({ error: "Payment manifest node not found." }, { status: 404 });
     }
+    
     const paymentData = pSnap.data()!;
+
+    // 🛡️ DUPLICATE PROTECTION: Verify terminal state before handshake
+    if (paymentData.status === 'SUCCESS') {
+        return NextResponse.json({ error: "Mission manifest already settled.", status: "SUCCESS" }, { status: 409 });
+    }
+    
+    if (paymentData.status === 'PROCESSING') {
+        // Optional: Allow retries if the user really intended to restart, 
+        // but for high-fidelity security, we block rapid concurrent requests.
+        const lastUpdate = paymentData.updatedAt?.toMillis() || 0;
+        const now = Date.now();
+        // Block if request was updated less than 30 seconds ago
+        if (now - lastUpdate < 30000) {
+            return NextResponse.json({ error: "Transaction handshake in progress. Please check your handset.", status: "PROCESSING" }, { status: 429 });
+        }
+    }
     
     // 2. Delegate to Centralized Railway Engine
     try {
@@ -42,7 +61,7 @@ export async function POST(request: NextRequest) {
             missionId: paymentData.missionMetadata?.id || paymentRequestId
         });
 
-        // 3. Update Sync State
+        // 3. Update Sync State: Lock node into PROCESSING
         await paymentRef.update({
             status: "PROCESSING",
             gatewayRef: railwayResult.data?.transactionId || null,

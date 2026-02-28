@@ -93,7 +93,7 @@ function CheckoutFlow() {
   const hasBalance = (walletData?.balance ?? 0) >= totalAmount;
 
   const handleApplyPromo = async () => {
-    if (!promoCode || !user) return;
+    if (!promoCode || !user || isValidatingPromo) return;
     if (!serviceType) {
         toast({ variant: 'destructive', title: "Syncing Vertical", description: "Please wait for mission context to load." });
         return;
@@ -120,7 +120,7 @@ function CheckoutFlow() {
   };
 
   const handleProcessTotal = async () => {
-      if (!user || !firestore) return;
+      if (!user || !firestore || isProcessing) return;
       setIsProcessing(true);
 
       let missionId = searchParams.get('rideId') || searchParams.get('parcelId') || searchParams.get('tripId') || searchParams.get('bookingId');
@@ -372,7 +372,7 @@ function CheckoutFlow() {
                 <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
                     <section className="flex flex-col items-center justify-center py-10 md:py-16 bg-secondary/30 rounded-[3rem] border border-border/50 shadow-inner relative overflow-hidden group">
                         <div className="absolute -right-10 -top-10 size-48 bg-primary/5 rounded-full blur-[80px]"></div>
-                        <span className="text-[10px] font-black text-muted-foreground mb-3 uppercase tracking-[0.4em] opacity-60">Final Total</span>
+                        <span className="text-muted-foreground text-[10px] font-black uppercase tracking-[0.4em] opacity-60 mb-3">Final Total</span>
                         <h1 className="text-6xl md:text-7xl font-black tracking-tighter text-foreground">₣{totalAmount.toLocaleString()}</h1>
                         <div className="mt-6 flex items-center gap-2 px-5 py-2 rounded-full bg-amber-500/10 border border-amber-500/20 shadow-sm">
                             <Star className="size-4 text-amber-500" />
@@ -408,11 +408,11 @@ function CheckoutFlow() {
                         {paymentMethod === 'momo' && (
                             <div className="mt-8 p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 space-y-8 animate-in slide-in-from-top-4 duration-700">
                                 <div className="grid grid-cols-2 gap-4">
-                                    <Label className={cn("flex items-center justify-center gap-4 p-5 rounded-2xl border-2 cursor-pointer transition-all font-black text-xs uppercase tracking-widest", momoService === 'MTN' ? "border-primary bg-background" : "border-border/50 opacity-60")}>
+                                    <Label className={cn("flex items-center gap-4 p-5 rounded-2xl border-2 cursor-pointer transition-all font-black text-xs uppercase tracking-widest", momoService === 'MTN' ? "border-primary bg-background" : "border-border/50 opacity-60")}>
                                         <input type="radio" className="sr-only" checked={momoService === 'MTN'} onChange={() => setMomoService('MTN')} />
                                         <Image src="/logos/mtn.svg" alt="MTN" width={28} height={28} /> MTN
                                     </Label>
-                                    <Label className={cn("flex items-center justify-center gap-4 p-5 rounded-2xl border-2 cursor-pointer transition-all font-black text-xs uppercase tracking-widest", momoService === 'ORANGE' ? "border-primary bg-background" : "border-border/50 opacity-60")}>
+                                    <Label className={cn("flex items-center gap-4 p-5 rounded-2xl border-2 cursor-pointer transition-all font-black text-xs uppercase tracking-widest", momoService === 'ORANGE' ? "border-primary bg-background" : "border-border/50 opacity-60")}>
                                         <input type="radio" className="sr-only" checked={momoService === 'ORANGE'} onChange={() => setMomoService('ORANGE')} />
                                         <Image src="/logos/orange.svg" alt="Orange" width={28} height={28} /> Orange
                                     </Label>
@@ -508,7 +508,7 @@ function CheckoutFlow() {
                                         <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isProcessing ? "Finalizing" : "Authorize"}</span>
                                         <span className="text-lg uppercase tracking-[0.2em]">{paymentMethod === 'wallet' ? "Use Wallet" : (paymentMethod === 'cash' ? "Cash Mission" : "Railway Sync")}</span>
                                     </div>
-                                    <ArrowRight size={24} className="group-hover:translate-x-1 transition-transform" />
+                                    {isProcessing ? <Loader2 className="animate-spin size-6" /> : <ArrowRight size={24} className="group-hover:translate-x-1 transition-transform" />}
                                 </Button>
                                 
                                 <div className="flex items-center justify-center gap-3 opacity-40">
