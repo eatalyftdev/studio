@@ -1,6 +1,7 @@
 /**
  * @fileOverview Production Payment Gateway Bridge.
- * Interfaces with the Railway microservice to handle MeSomb handshakes.
+ * Interfaces with the external Railway Node.js microservice to handle MeSomb handshakes.
+ * Optimized for persistent USSD sessions and signed SDK requests.
  */
 
 export type PaymentInitiationData = {
@@ -15,25 +16,29 @@ export type PaymentInitiationData = {
 
 /**
  * Dispatches a payment initiation request to the Railway microservice.
- * This offloads the MeSomb handshake from Vercel to a persistent Node.js environment.
+ * This offloads the MeSomb handshake from serverless functions to a persistent environment.
  */
 export async function initiateRailwayPayment(data: PaymentInitiationData) {
+  // Use environment variable with a hardcoded fallback for the current production cluster
   const apiBase = process.env.NEXT_PUBLIC_PAYMENT_API || 'https://mesomb-eatalyft-production.up.railway.app';
   
   try {
-    const response = await fetch(`${apiBase}/pay`, {
+    console.log(`[Payment Bridge] Dispatched to Railway Node: ${data.amount} XAF via ${data.service}`);
+    
+    const response = await fetch(`${apiBase}/api/pay`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
+        phone: data.phoneNumber,
+        amount: data.amount,
+        service: data.service,
+        // The Railway app expects rideId, we pass missionId for universal vertical support
+        rideId: data.missionId,
         paymentRequestId: data.paymentRequestId,
         userId: data.userId,
-        amount: data.amount,
-        phone: data.phoneNumber,
-        service: data.service,
-        serviceType: data.serviceType,
-        missionId: data.missionId,
+        serviceType: data.serviceType
       }),
     });
 
