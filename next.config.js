@@ -3,6 +3,14 @@
 const nextConfig = {
   /* config options here */
   reactStrictMode: false,
+  serverExternalPackages: [
+    'genkit',
+    '@genkit-ai/core',
+    '@genkit-ai/ai',
+    '@genkit-ai/google-genai',
+    '@opentelemetry/instrumentation',
+    '@opentelemetry/sdk-node'
+  ],
   typescript: {
     ignoreBuildErrors: true,
   },
