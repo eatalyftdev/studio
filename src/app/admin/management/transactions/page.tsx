@@ -5,7 +5,7 @@
  * @fileOverview Global Ecosystem Ledger Terminal.
  * Centralized audit hub for all financial movements across EataLyft.
  * Synchronized with the MeSomb Gateway and EataPay Wallet core.
- * Now visualizes 1% Gateway Surcharges.
+ * Features state-aware visualization for Successful and Failed nodes.
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -38,7 +38,6 @@ import {
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
@@ -55,6 +54,7 @@ type Transaction = {
     serviceType?: string;
     method?: string;
     reference?: string;
+    error?: string;
 };
 
 const IdentityNode = ({ uid }: { uid: string }) => {
@@ -238,19 +238,23 @@ export default function GlobalLedgerPage() {
                                                 <Badge variant="outline" className="h-4 border-primary/20 text-primary text-[7px] px-1 font-black">FEE: ₣{tx.gatewayFee}</Badge>
                                             )}
                                         </div>
+                                        {tx.status === 'failed' && tx.error && (
+                                            <p className="text-[8px] font-bold text-destructive uppercase mt-1 truncate">{tx.error}</p>
+                                        )}
                                     </div>
 
                                     <div className="col-span-2 flex justify-center">
                                         <Badge variant="outline" className={cn(
                                             "capitalize h-5 text-[8px] font-black px-2 tracking-widest border-none",
-                                            tx.status === 'completed' ? "bg-green-500/10 text-green-500" : "bg-orange-500/10 text-orange-500"
+                                            tx.status === 'completed' ? "bg-green-500/10 text-green-500" : (tx.status === 'failed' ? "bg-destructive/10 text-destructive" : "bg-orange-500/10 text-orange-500")
                                         )}>
+                                            {tx.status === 'failed' ? <XCircle className="size-2.5 mr-1" /> : (tx.status === 'completed' ? <CheckCircle2 className="size-2.5 mr-1" /> : <Clock className="size-2.5 mr-1" />)}
                                             {tx.status}
                                         </Badge>
                                     </div>
 
                                     <div className="col-span-2 text-right">
-                                        <p className={cn("text-lg font-black tracking-tighter leading-none", color)}>
+                                        <p className={cn("text-lg font-black tracking-tighter leading-none", tx.status === 'failed' ? 'opacity-40 line-through' : color)}>
                                             {tx.type === 'credit' ? '+' : '-'}₣{tx.amount.toLocaleString()}
                                         </p>
                                         <span className="text-[8px] font-black uppercase tracking-widest opacity-40 mt-1 block">{tx.method?.toUpperCase() || 'EATAPAY'}</span>
@@ -259,7 +263,7 @@ export default function GlobalLedgerPage() {
                             );
                         }) : (
                             <div className="py-40 text-center opacity-20 grayscale flex flex-col items-center gap-6">
-                                <Receipt size={64} className="text-muted-foreground" />
+                                <Receipt size={64} />
                                 <h3 className="text-xl font-black uppercase tracking-[0.4em]">No financial nodes found</h3>
                             </div>
                         )}

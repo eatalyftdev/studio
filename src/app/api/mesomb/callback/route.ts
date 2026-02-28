@@ -8,7 +8,7 @@ import { sendNotification } from '@/ai/flows/send-notification-flow';
  * @fileOverview Universal Ecosystem Settlement Webhook.
  * Orchestrates financial finality across all verticals: Ride, Food, Parcel, and Wallet.
  * Powered by Admin SDK to ensure ledger integrity.
- * Now handles 1% Gateway Surcharge Protocol.
+ * Now handles 1% Gateway Surcharge Protocol and Failed Transaction Audit.
  */
 
 export const runtime = "nodejs";
@@ -48,11 +48,45 @@ export async function POST(request: NextRequest) {
 
     if (!success) {
         console.log(`[Webhook] Payment FAILED: ${reference}`);
-        await paymentRef.update({ 
+        
+        const batch = db.batch();
+        
+        // Update payment request status
+        batch.update(paymentRef, { 
             status: 'FAILED', 
             failureReason: body.message || 'Gateway rejection.',
             updatedAt: FieldValue.serverTimestamp()
         });
+
+        // Record failed transaction in the global ledger
+        const transactionRef = db.collection('transactions').doc();
+        batch.set(transactionRef, {
+            id: transactionRef.id,
+            userId: paymentData.userId,
+            amount: totalPaid,
+            type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
+            status: 'failed',
+            details: `FAILED: ${paymentData.details || 'System Settlement'}`,
+            serviceType: paymentData.missionMetadata?.type || 'Top-Up',
+            method: 'momo',
+            transactionDate: FieldValue.serverTimestamp(),
+            reference: reference,
+            error: body.message || 'Gateway rejection'
+        });
+
+        // Mirror to user's sub-collection for personal history
+        const subTxRef = db.collection('users').doc(paymentData.userId).collection('transactions').doc(transactionRef.id);
+        batch.set(subTxRef, {
+            id: transactionRef.id,
+            amount: totalPaid,
+            type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
+            status: 'failed',
+            details: `FAILED: ${paymentData.details || 'System Settlement'}`,
+            serviceType: paymentData.missionMetadata?.type || 'Top-Up',
+            transactionDate: FieldValue.serverTimestamp(),
+        });
+
+        await batch.commit();
         return NextResponse.json({ ok: true });
     }
 

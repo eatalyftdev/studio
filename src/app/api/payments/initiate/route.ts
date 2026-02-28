@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
@@ -7,7 +8,7 @@ import { initiateRailwayPayment } from '@/lib/payment';
  * @fileOverview Universal Payment Proxy Node.
  * Delegates USSD handshakes to the Railway payment cluster.
  * Synchronized with the EataSync financial manifest registry.
- * Features duplicate manifest protection to prevent multiple USSD triggers.
+ * Features duplicate manifest protection and Initiation Failure Audit.
  */
 
 export const runtime = "nodejs";
@@ -78,11 +79,47 @@ export async function POST(request: NextRequest) {
 
     } catch (railwayError: any) {
         console.error("[Railway Proxy] Handshake Rejected:", railwayError.message);
-        await paymentRef.update({ 
+        
+        const batch = db.batch();
+        
+        // Mark payment request as FAILED
+        batch.update(paymentRef, { 
             status: "FAILED", 
             failureReason: railwayError.message,
             updatedAt: Timestamp.now() 
         });
+
+        // Record initiation failure in the global ledger
+        const transactionRef = db.collection('transactions').doc();
+        const txData = {
+            id: transactionRef.id,
+            userId: paymentData.userId,
+            amount: paymentData.amount,
+            type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
+            status: 'failed',
+            details: `INITIATION FAILED: ${paymentData.details || 'System Settlement'}`,
+            serviceType: paymentData.missionMetadata?.type || 'Top-Up',
+            method: 'momo',
+            transactionDate: Timestamp.now(),
+            reference: paymentRequestId,
+            error: railwayError.message
+        };
+        batch.set(transactionRef, txData);
+
+        // Mirror to user sub-collection for transparency
+        const subTxRef = db.collection('users').doc(paymentData.userId).collection('transactions').doc(transactionRef.id);
+        batch.set(subTxRef, {
+            id: transactionRef.id,
+            amount: paymentData.amount,
+            type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
+            status: 'failed',
+            details: `INITIATION FAILED: ${paymentData.details || 'System Settlement'}`,
+            serviceType: paymentData.missionMetadata?.type || 'Top-Up',
+            transactionDate: Timestamp.now(),
+        });
+
+        await batch.commit();
+
         return NextResponse.json({ 
             error: "Railway gateway handshake rejected.",
             detail: railwayError.message
