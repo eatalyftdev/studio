@@ -24,7 +24,9 @@ import {
     Activity,
     SmartphoneNfc,
     ShieldAlert,
-    Loader2
+    Loader2,
+    Navigation as NavigationIcon,
+    Lock
 } from 'lucide-react';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
@@ -38,6 +40,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 const thirdPartySchema = z.object({
     chatway: z.object({
