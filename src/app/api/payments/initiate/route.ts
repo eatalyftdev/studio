@@ -1,10 +1,13 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
+import { PaymentOperation } from '@hachther/mesomb';
 
 /**
  * @fileOverview Hardened Payment Initiation Node.
- * Enforces Node.js runtime and strictly standardizes the MeSomb handshake.
+ * Enforces Node.js runtime and utilizes the official MeSomb SDK protocol.
+ * Synchronized with the EataSync financial core.
  */
 
 export const runtime = "nodejs";
@@ -20,94 +23,78 @@ export async function POST(request: NextRequest) {
 
     const db = getDb();
     
-    // 1. Diagnostic Privilege Ping
-    try {
-        await db.collection("admin_test").doc("ping").set({
-            lastPing: Timestamp.now(),
-            status: "SUCCESS",
-            node: "initiation_node"
-        });
-        console.log("[Admin SDK] Diagnostic: SUCCESS. SDK is operating with privileged authority.");
-    } catch (e: any) {
-        console.error("[Admin SDK] Diagnostic: FAILED.", e.message);
+    // 1. Fetch Request Manifest
+    const paymentRef = db.collection('payment_requests').doc(paymentRequestId);
+    const pSnap = await paymentRef.get();
+    if (!pSnap.exists) {
+        return NextResponse.json({ error: "Payment request not found in cluster." }, { status: 404 });
     }
+    const paymentData = pSnap.data()!;
+    const amount = paymentData.amount;
 
     // 2. Fetch Gateway Credentials
-    const settingsRef = db.doc('system/settings/payments/mesomb');
-    const settingsSnap = await settingsRef.get();
+    const settingsSnap = await db.doc('system/settings/payments/mesomb').get();
     const config = settingsSnap.data();
 
     if (!settingsSnap.exists || !config || !config.applicationKey || !config.accessKey || !config.secretKey) {
-      console.error("[Payment] MeSomb Credentials missing or incomplete in Firestore.");
+      console.error("[Payment] MeSomb credentials latent or incomplete.");
       return NextResponse.json({ error: "Gateway node offline. Configuration missing." }, { status: 503 });
     }
 
-    // 3. Sanitize Phone Format (Local 9-digit format: 6xxxxxxxx)
+    // 3. Initialize MeSomb SDK Protocol
+    const mesombClient = new PaymentOperation({
+        applicationKey: config.applicationKey,
+        accessKey: config.accessKey,
+        secretKey: config.secretKey,
+    });
+
     const sanitizedPhone = phoneNumber.replace(/\D/g, '').slice(-9);
     const nonce = `EATA_${paymentRequestId}`;
     
-    // API Engine Subdomain (Bypasses WordPress Site)
-    const endpoint = "https://api.mesomb.com/api/v1.1/payment/collect/";
-    
-    console.log(`[Payment] Dialing Gateway Endpoint: ${endpoint} (Mode: ${config.mode || 'live'})`);
-    console.log(`[Payment] Process ID: ${paymentRequestId} | Target: ${sanitizedPhone} | Via: ${service}`);
+    console.log(`[Payment SDK] Initiating ${amount} XAF via ${service} for ${sanitizedPhone}`);
 
     // 4. Execute Handshake
-    const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'X-MeSomb-Application': config.applicationKey,
-            'X-MeSomb-Merchant': config.accessKey,
-            'Authorization': `Token ${config.secretKey}` 
-        },
-        body: JSON.stringify({
-            amount: 100, // Minimal amount for initiation testing
-            service: service,
-            payer: sanitizedPhone,
-            country: 'CM',
-            currency: 'XAF',
-            nonce: nonce,
-            reference: nonce
-        })
+    const response = await mesombClient.makeCollect({
+        amount: amount,
+        service: service,
+        payer: sanitizedPhone,
+        country: 'CM',
+        currency: 'XAF',
+        nonce: nonce,
+        customer: {
+            firstName: "EataLyft",
+            lastName: "User",
+            email: "support@eatalyft.com"
+        }
     });
 
-    console.log("[Payment] Gateway HTTP Status:", response.status);
-    const responseText = await response.text();
-    console.log("[Payment] MeSomb Raw Response:", responseText.substring(0, 500));
-    
-    let result;
-    try {
-        result = JSON.parse(responseText);
-    } catch (e) {
-        console.error("[Payment] Gateway returned non-JSON response.");
-        const isWP = responseText.includes('<!doctype') || responseText.includes('Page non trouvée');
+    if (!response.isOperationSuccess()) {
+        console.error("[Payment SDK] Operation Rejected:", response.status);
+        await paymentRef.update({ 
+            status: "FAILED", 
+            failureReason: response.status || "Gateway rejection.",
+            updatedAt: Timestamp.now() 
+        });
         return NextResponse.json({ 
-            error: isWP ? "Handshake failed: Hit marketing site instead of API engine." : "Gateway protocol mismatch", 
-            status: response.status,
-            detail: responseText.substring(0, 200) 
-        }, { status: 502 });
-    }
-
-    if (!response.ok) {
-        return NextResponse.json({ 
-            error: result.detail || result.message || "Gateway handshake rejected.",
-            code: result.code || "UNKNOWN_GATEWAY_ERROR",
+            error: "Gateway handshake rejected.",
             status: response.status
-        }, { status: response.status });
+        }, { status: 400 });
     }
 
     // 5. Update Request State
-    await db.collection('payment_requests').doc(paymentRequestId).update({
+    await paymentRef.update({
       status: "PROCESSING",
-      gatewayRef: result.id || null,
+      gatewayRef: response.transactionId || null,
       serviceProvider: service,
       payerNumber: sanitizedPhone,
       updatedAt: Timestamp.now()
     });
 
-    return NextResponse.json({ success: true, gatewayData: result });
+    return NextResponse.json({ 
+        success: true, 
+        transactionId: response.transactionId,
+        status: response.status 
+    });
 
   } catch (error: any) {
     console.error("[Payment] Fatal Gateway Node Failure:", error.message);

@@ -9,7 +9,8 @@ const nextConfig = {
     '@genkit-ai/ai',
     '@genkit-ai/google-genai',
     '@opentelemetry/instrumentation',
-    '@opentelemetry/sdk-node'
+    '@opentelemetry/sdk-node',
+    '@hachther/mesomb'
   ],
   typescript: {
     ignoreBuildErrors: true,
