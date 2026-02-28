@@ -6,12 +6,12 @@ import {
   Package,
   Bus,
   Wrench,
-  KeyRound,
   BedDouble,
   Ticket,
   Truck,
   Sparkles,
   ArrowRight,
+  Key
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "../ui/button";
@@ -19,15 +19,15 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 const services = [
-  { icon: Car, title: "Ride", description: "Quick and reliable mobility pilots.", href: "/ride", color: "text-primary", bg: "bg-primary/10" },
-  { icon: Utensils, title: "Food", description: "Your favorite Hub meals delivered.", href: "/food", color: "text-emerald-500", bg: "bg-emerald-500/10" },
-  { icon: Package, title: "Parcel", description: "Send packages via smart logistics.", href: "/parcel", color: "text-orange-500", bg: "bg-orange-500/10" },
-  { icon: Bus, title: "Bus", description: "Book inter-city travel manifests.", href: "/bus", color: "text-blue-500", bg: "bg-blue-500/10" },
-  { icon: BedDouble, title: "Hotels", description: "Find and book your perfect stay.", href: "/hotels", color: "text-indigo-500", bg: "bg-indigo-500/10" },
-  { icon: Wrench, title: "FixHub", description: "Verified on-demand technical pros.", href: "/handyman", color: "text-purple-500", bg: "bg-purple-500/10" },
-  { icon: Sparkles, title: "LyftCare", description: "Reliable home and cleaning nodes.", href: "/nanny", color: "text-pink-500", bg: "bg-pink-500/10" },
-  { icon: Ticket, title: "FlyHub", description: "Global flight corridor manifests.", href: "/travel", color: "text-cyan-500", bg: "bg-cyan-500/10" },
-  { icon: Truck, title: "Logistics", description: "Industrial scale supply solutions.", href: "/parcel", color: "text-slate-500", bg: "bg-slate-500/10" },
+  { icon: Car, title: "Ride", description: "Quick and reliable mobility pilots.", href: "/services/ride", color: "text-primary", bg: "bg-primary/10" },
+  { icon: Utensils, title: "Food", description: "Your favorite Hub meals delivered.", href: "/services/food", color: "text-emerald-500", bg: "bg-emerald-500/10" },
+  { icon: Package, title: "Parcel", description: "Send packages via smart logistics.", href: "/services/parcel", color: "text-orange-500", bg: "bg-orange-500/10" },
+  { icon: Bus, title: "Bus", description: "Book inter-city bus tickets.", href: "/services/bus", color: "text-blue-500", bg: "bg-blue-500/10" },
+  { icon: Wrench, title: "Handyman", description: "On-demand home services.", href: "/services/handyman", color: "text-purple-500", bg: "bg-purple-500/10" },
+  { icon: Sparkles, title: "Nanny/Cleaning", description: "Reliable home help.", href: "/services/nanny", color: "text-pink-500", bg: "bg-pink-500/10" },
+  { icon: Key, title: "Rentals", description: "Car and bike rentals.", href: "/services/rentals", color: "text-slate-500", bg: "bg-slate-500/10" },
+  { icon: BedDouble, title: "Hotel Booking", description: "Find your perfect stay.", href: "/services/hotel", color: "text-indigo-500", bg: "bg-indigo-500/10" },
+  { icon: Ticket, title: "Travel Tickets", description: "Flights and train tickets.", href: "/services/travel", color: "text-cyan-500", bg: "bg-cyan-500/10" },
 ];
 
 export default function ServicesSection() {
@@ -59,8 +59,8 @@ export default function ServicesSection() {
                     <CardContent className="text-center p-8 pt-0">
                         <CardTitle className="text-2xl font-black uppercase tracking-tighter mb-3 group-hover:text-primary transition-colors">{service.title}</CardTitle>
                         <p className="text-sm font-medium text-muted-foreground uppercase tracking-widest leading-relaxed opacity-80">{service.description}</p>
-                        <div className="mt-8 pt-6 border-t border-border/10 flex items-center justify-center gap-2 text-primary font-black uppercase text-[10px] tracking-[0.2em] opacity-0 group-hover:opacity-100 transition-all duration-500">
-                            Initialize Node <ArrowRight size={14} />
+                        <div className="mt-8 pt-6 border-t border-border/10 flex items-center justify-center gap-2 text-primary font-black uppercase text-[10px] tracking-[0.2em]">
+                            Explore <ArrowRight size={14} />
                         </div>
                     </CardContent>
                     <div className="absolute -right-6 -bottom-6 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
