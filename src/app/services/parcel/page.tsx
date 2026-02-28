@@ -9,6 +9,7 @@ import { Package, Truck, ShieldCheck, MapPin, Search, ArrowRight, Boxes, Weight 
 import Link from 'next/link';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { cn } from '@/lib/utils';
 
 export default function ParcelServiceOverview() {
   const truckImage = PlaceHolderImages.find(img => img.id === 'logistics-truck');
@@ -38,7 +39,7 @@ export default function ParcelServiceOverview() {
               <p className="text-lg text-orange-100/60 font-medium leading-relaxed max-w-lg">
                 Precision delivery for every asset. From documents to bulk hardware, our logistics grid ensures safe, tracked, and rapid transit.
               </p>
-              <Button asChild className="h-16 px-10 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-black uppercase tracking-widest text-xs shadow-2xl shadow-orange-500/30">
+              <Button asChild className="h-16 px-10 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-black uppercase tracking-widest text-xs shadow-2xl shadow-orange-500/30 border-none">
                 <Link href="/parcel">Initialize Delivery <ArrowRight className="ml-2" /></Link>
               </Button>
             </div>

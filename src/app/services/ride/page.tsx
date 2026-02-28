@@ -5,10 +5,11 @@ import Header from '@/components/header';
 import Footer from '@/components/footer';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Car, ShieldCheck, Zap, Clock, Star, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Car, ShieldCheck, Zap, Clock, Star, ArrowRight, CheckCircle2, MapPin, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { cn } from '@/lib/utils';
 
 export default function RideServiceOverview() {
   const heroImage = PlaceHolderImages.find(img => img.id === 'driver-onboarding-hero');
@@ -37,7 +38,7 @@ export default function RideServiceOverview() {
               <p className="text-lg text-slate-400 font-medium leading-relaxed max-w-lg">
                 Experience high-fidelity urban transport. Our mobility grid pairs you with elite pilots for a secure, fast, and transparent journey.
               </p>
-              <Button asChild className="h-16 px-10 rounded-2xl font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/30">
+              <Button asChild className="h-16 px-10 rounded-2xl font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/30 border-none">
                 <Link href="/ride">Initialize Mission <ArrowRight className="ml-2" /></Link>
               </Button>
             </div>
@@ -103,5 +104,3 @@ export default function RideServiceOverview() {
 function Badge({ children, className, variant }: any) {
     return <span className={cn("inline-flex items-center justify-center px-3 py-1 rounded text-[10px] font-bold border", className)}>{children}</span>;
 }
-
-import { MapPin, Wallet } from 'lucide-react';
