@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -90,14 +89,9 @@ function CheckoutFlow() {
   const platformTax = taxConfig?.enabled ? subtotal * (taxConfig.rate / 100) : 0;
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   
-  // Base amount before gateway fees
-  const missionTotal = Math.max(0, subtotal + platformTax + deliveryFee - discount);
-  
-  // PROTOCOL: 1% Gateway Fee for MoMo transactions (Processed silently)
-  const gatewayFee = paymentMethod === 'momo' ? Math.round(missionTotal * 0.01) : 0;
-  const finalPayable = missionTotal + gatewayFee;
+  const finalPayable = Math.max(0, subtotal + platformTax + deliveryFee - discount);
 
-  const hasBalance = (walletData?.balance ?? 0) >= missionTotal;
+  const hasBalance = (walletData?.balance ?? 0) >= finalPayable;
 
   const handleApplyPromo = async () => {
     if (!promoCode || !user || isValidatingPromo) return;
@@ -138,7 +132,7 @@ function CheckoutFlow() {
           taxRate: taxConfig?.rate || 0,
           deliveryFee: deliveryFee,
           discountAmount: discount,
-          totalAmount: missionTotal, // Amount credited to system
+          totalAmount: finalPayable,
           paymentMethod: paymentMethod,
           paymentStatus: 'pending',
           updatedAt: serverTimestamp()
@@ -165,7 +159,7 @@ function CheckoutFlow() {
                   userId: user.uid,
                   tripId: tripId,
                   seatNumbers: seats,
-                  price: missionTotal,
+                  price: finalPayable,
                   status: 'booked',
                   createdAt: serverTimestamp()
               });
@@ -180,7 +174,7 @@ function CheckoutFlow() {
                   address: searchParams.get('addr'),
                   scheduledAt: new Date(searchParams.get('date') || Date.now()),
                   status: 'requested',
-                  estimatedCost: missionTotal,
+                  estimatedCost: finalPayable,
                   createdAt: serverTimestamp()
               });
               missionId = jobRef.id;
@@ -193,7 +187,7 @@ function CheckoutFlow() {
                   address: searchParams.get('addr'),
                   scheduledAt: new Date(searchParams.get('date') || Date.now()),
                   status: 'requested',
-                  totalCost: missionTotal,
+                  totalCost: finalPayable,
                   createdAt: serverTimestamp()
               });
               missionId = jobRef.id;
@@ -223,7 +217,7 @@ function CheckoutFlow() {
           try {
               const result = await processWalletPayment({
                   userId: user.uid,
-                  amount: missionTotal,
+                  amount: finalPayable,
                   serviceType,
                   missionMetadata,
                   promoDetails: appliedPromo ? { id: appliedPromo.promo.id, discount: appliedPromo.discountAmount } : undefined,
@@ -244,9 +238,7 @@ function CheckoutFlow() {
           try {
               const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
                   userId: user.uid,
-                  amount: finalPayable, // Total charged including fee
-                  netAmount: missionTotal, // Amount credited to mission
-                  gatewayFee: gatewayFee, // 1% fee recorded
+                  amount: finalPayable,
                   type: "SERVICE",
                   status: "PENDING",
                   details: `${serviceType} Mission Settlement`,
@@ -385,7 +377,7 @@ function CheckoutFlow() {
                         <h1 className="text-6xl md:text-7xl font-black tracking-tighter text-foreground">₣{finalPayable.toLocaleString()}</h1>
                         <div className="mt-6 flex items-center gap-2 px-5 py-2 rounded-full bg-amber-500/10 border border-amber-500/20 shadow-sm">
                             <Star className="size-4 text-amber-500" />
-                            <span className="text-[10px] font-black text-amber-600 uppercase tracking-[0.2em]">Accrual: +{Math.floor(missionTotal * 0.1)} Pts</span>
+                            <span className="text-[10px] font-black text-amber-600 uppercase tracking-[0.2em]">Accrual: +{Math.floor(finalPayable * 0.1)} Pts</span>
                         </div>
                     </section>
 
@@ -504,7 +496,7 @@ function CheckoutFlow() {
                                             <span className="text-primary font-black uppercase tracking-[0.2em] text-[10px]">Final Settlement</span>
                                             <span className="text-[8px] font-bold text-muted-foreground uppercase opacity-40">Fully Authorized</span>
                                         </div>
-                                        <span className="text-4xl font-black text-foreground tracking-tighter">₣{finalPayable.toLocaleString()}</span>
+                                        <span className="text-4xl font-black text-foreground tracking-tighter">₣ {finalPayable.toLocaleString()}</span>
                                     </div>
                                 </div>
 

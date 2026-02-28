@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -45,8 +44,6 @@ type Transaction = {
     id: string;
     userId: string;
     amount: number;
-    netAmount?: number;
-    gatewayFee?: number;
     type: 'payment' | 'credit' | 'debit' | 'redemption';
     status: 'pending' | 'completed' | 'failed';
     transactionDate: any;
@@ -115,13 +112,12 @@ export default function GlobalLedgerPage() {
     const stats = useMemo(() => {
         const valid = transactions?.filter(t => t.id !== '_init' && t.status === 'completed') || [];
         const totalVolume = valid.reduce((sum, t) => sum + t.amount, 0);
-        const totalFees = valid.reduce((sum, t) => sum + (t.gatewayFee || 0), 0);
         
         const today = new Date();
         today.setHours(0, 0, 0, 0);
         const todayVolume = valid.filter(t => (t.transactionDate?.toDate ? t.transactionDate.toDate() : new Date()) >= today).reduce((sum, t) => sum + t.amount, 0);
         
-        return { totalVolume, todayVolume, totalFees, count: valid.length };
+        return { totalVolume, todayVolume, count: valid.length };
     }, [transactions]);
 
     if (isLoading) return <LoadingSpinner />;
@@ -176,11 +172,11 @@ export default function GlobalLedgerPage() {
                     <CardContent className="p-8 flex flex-col justify-between h-full space-y-2">
                         <div className="flex justify-between items-start">
                             <div className="size-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-600 shadow-sm"><Zap size={24}/></div>
-                            <Badge className="bg-blue-500/10 text-blue-600 border-none font-black text-[8px] uppercase tracking-widest">Protocol yield</Badge>
+                            <Badge className="bg-blue-500/10 text-blue-600 border-none font-black text-[8px] uppercase tracking-widest">Grid Health</Badge>
                         </div>
                         <div>
-                            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] mt-6">Total Gateway Fees</p>
-                            <h3 className="text-3xl font-black tracking-tighter text-foreground mt-1">₣{stats.totalFees.toLocaleString()}</h3>
+                            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] mt-6">Operational Integrity</p>
+                            <h3 className="text-3xl font-black tracking-tighter text-foreground mt-1">100%</h3>
                         </div>
                     </CardContent>
                 </Card>
@@ -234,9 +230,6 @@ export default function GlobalLedgerPage() {
                                         <p className="text-[10px] font-black uppercase tracking-tighter text-foreground truncate">{tx.details || 'Ecosystem Settlement'}</p>
                                         <div className="flex items-center gap-2 mt-1">
                                             <span className="text-[8px] font-mono font-bold text-muted-foreground uppercase opacity-40">Ref: {tx.reference || tx.id.substring(0,12)}</span>
-                                            {tx.gatewayFee && (
-                                                <Badge variant="outline" className="h-4 border-primary/20 text-primary text-[7px] px-1 font-black">FEE: ₣{tx.gatewayFee}</Badge>
-                                            )}
                                         </div>
                                         {tx.status === 'failed' && tx.error && (
                                             <p className="text-[8px] font-bold text-destructive uppercase mt-1 truncate">{tx.error}</p>

@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
@@ -8,7 +7,7 @@ import { sendNotification } from '@/ai/flows/send-notification-flow';
  * @fileOverview Universal Ecosystem Settlement Webhook.
  * Orchestrates financial finality across all verticals: Ride, Food, Parcel, and Wallet.
  * Powered by Admin SDK to ensure ledger integrity.
- * Now handles 1% Gateway Surcharge Protocol and Failed Transaction Audit.
+ * Handles Failed Transaction Audit and Mission Activation.
  */
 
 export const runtime = "nodejs";
@@ -98,22 +97,18 @@ export async function POST(request: NextRequest) {
         const transactionRef = db.collection('transactions').doc();
         const subTxRef = db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id);
 
-        // Protocol: Net amount is the value actually credited to the user/mission
-        const netAmount = paymentData.netAmount || totalPaid;
-        const gatewayFee = paymentData.gatewayFee || 0;
-        
-        // Calculate points based on the NET amount (value provided to user)
-        const pointsEarned = Math.floor(netAmount * 0.1);
+        // Protocol: 10% Loyalty Points calculation on the total amount
+        const pointsEarned = Math.floor(totalPaid * 0.1);
 
         // NODE A: WALLET TOPUP PROTOCOL
         if (paymentData.type === 'TOPUP') {
             tx.update(walletRef, { 
-                balance: FieldValue.increment(netAmount),
+                balance: FieldValue.increment(totalPaid),
                 points: FieldValue.increment(pointsEarned),
                 updatedAt: FieldValue.serverTimestamp() 
             });
             tx.update(userRef, { 
-                'wallet.balance': FieldValue.increment(netAmount),
+                'wallet.balance': FieldValue.increment(totalPaid),
                 'wallet.points': FieldValue.increment(pointsEarned)
             });
         }
@@ -148,8 +143,7 @@ export async function POST(request: NextRequest) {
                 updatedAt: FieldValue.serverTimestamp(),
                 promoId: paymentData.promoId || null,
                 discount: paymentData.discountAmount || 0,
-                taxAmount: paymentData.taxAmount || 0,
-                gatewayFee: gatewayFee // Log fee in mission node
+                taxAmount: paymentData.taxAmount || 0
             });
         }
 
@@ -158,8 +152,6 @@ export async function POST(request: NextRequest) {
             id: transactionRef.id,
             userId: userId,
             amount: totalPaid,
-            netAmount: netAmount,
-            gatewayFee: gatewayFee,
             type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
             status: 'completed',
             details: paymentData.details || 'System Settlement',

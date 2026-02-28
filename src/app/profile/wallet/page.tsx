@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -89,8 +88,6 @@ export default function WalletPage() {
   });
 
   const topUpAmount = form.watch('amount') || 0;
-  const gatewayFee = Math.round(topUpAmount * 0.01);
-  const totalPayable = topUpAmount + gatewayFee;
 
   const onSubmit = async (data: TopUpFormValue) => {
     if (!user || !firestore || isProcessing) return;
@@ -98,9 +95,7 @@ export default function WalletPage() {
     try {
         const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
             userId: user.uid,
-            amount: totalPayable, // Protocol: Charge total including fee
-            netAmount: data.amount, // Credit the net amount
-            gatewayFee: gatewayFee,
+            amount: data.amount,
             type: "TOPUP",
             status: "PENDING",
             reference: `EATA_${Math.random().toString(36).substring(2, 10).toUpperCase()}`,
@@ -117,7 +112,7 @@ export default function WalletPage() {
 
         const result = await response.json();
         if (response.ok) {
-            toast({ title: 'USSD Initialized', description: `Authorize the ₣${totalPayable.toLocaleString()} prompt on your handset.` });
+            toast({ title: 'USSD Initialized', description: `Authorize the ₣${data.amount.toLocaleString()} prompt on your handset.` });
             const unsub = onSnapshot(requestRef, (snap) => {
                 const pData = snap.data();
                 if (pData?.status === 'SUCCESS') {
@@ -205,7 +200,7 @@ export default function WalletPage() {
 
                         <div className="flex flex-col sm:flex-row items-center gap-4">
                             <button className="w-full sm:flex-1 h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-xl shadow-primary/30 group/btn flex items-center justify-center gap-2">
-                                <Zap className="size-5 group-hover/btn:scale-110 transition-transform" />
+                                <Zap size={5 group-hover/btn:scale-110 transition-transform" />
                                 Redeem Rewards
                             </button>
                             <div className="w-full sm:flex-1 p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md flex flex-col items-center justify-center text-center">
@@ -261,7 +256,7 @@ export default function WalletPage() {
                                 <div className="h-px bg-border/50 border-dashed mt-2"></div>
                                 <div className="flex justify-between items-end pt-2">
                                     <span className="text-[10px] font-black uppercase tracking-[0.2em]">Total Handshake</span>
-                                    <span className="text-2xl font-black text-foreground">₣ {totalPayable.toLocaleString()}</span>
+                                    <span className="text-2xl font-black text-foreground">₣ {topUpAmount.toLocaleString()}</span>
                                 </div>
                             </div>
 
