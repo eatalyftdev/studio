@@ -14,6 +14,21 @@ export const systemSettingsData = {
         updatedAt: SEED_TS,
       }
     },
+    third_party: {
+        config: {
+            chatway: {
+                enabled: true,
+                baseUrl: "https://app.chatway.app",
+                updatedAt: SEED_TS
+            },
+            whatsapp: {
+                enabled: true,
+                phoneNumber: "237676998732",
+                message: "Hello Eatalyft Support! 🚀 I'm looking for assistance with...",
+                updatedAt: SEED_TS
+            }
+        }
+    },
     features: {
       wallet_withdrawal: {
         enabled: false,

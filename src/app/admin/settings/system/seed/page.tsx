@@ -53,6 +53,9 @@ export default function SeedPage() {
       batch.set(doc(firestore, 'system/settings/payments', 'mesomb'), systemSettingsData.payments.mesomb);
       totalDocs++;
 
+      batch.set(doc(firestore, 'system/settings/third_party', 'config'), systemSettingsData.third_party.config);
+      totalDocs++;
+
       Object.entries(systemSettingsData.features).forEach(([featureId, data]) => {
           batch.set(doc(firestore, 'system/settings/features', featureId), data);
           totalDocs++;
