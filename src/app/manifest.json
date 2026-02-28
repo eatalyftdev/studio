@@ -1,31 +1,3 @@
 {
-  "name": "Eatalyft Technologies",
-  "short_name": "Eatalyft",
-  "description": "One App, Infinite Moves. Ride-hailing, food delivery, and smart logistics.",
-  "start_url": "/",
-  "display": "standalone",
-  "background_color": "#221010",
-  "theme_color": "#f20d0d",
-  "orientation": "portrait",
-  "scope": "/",
-  "icons": [
-    {
-      "src": "/favicon.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
-  ],
-  "shortcuts": [
-    {
-      "name": "Book a Ride",
-      "url": "/ride",
-      "icons": [{ "src": "/favicon.png", "sizes": "96x96" }]
-    },
-    {
-      "name": "Order Food",
-      "url": "/food",
-      "icons": [{ "src": "/favicon.png", "sizes": "96x96" }]
-    }
-  ]
+  "//": "This file is deprecated. Manifest logic has been consolidated into manifest.ts to resolve route conflicts."
 }

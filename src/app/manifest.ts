@@ -2,14 +2,14 @@ import { MetadataRoute } from 'next';
 
 /**
  * @fileOverview Universal Ecosystem PWA Manifest.
- * Configured for high-fidelity mobile integration with a primary 
- * focus on Driver/Agent operational readiness.
+ * Consolidates all static and dynamic manifest nodes into a single high-fidelity terminal.
+ * Configured for mobile integration with a primary focus on User, Driver, and Agent operational readiness.
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'EataLyft Technologies Ltd',
     short_name: 'EataLyft',
-    description: 'The all-in-one ecosystem for ride-hailing, food delivery, and smart logistics.',
+    description: 'One App, Infinite Moves. Ride-hailing, food delivery, and smart logistics.',
     // Start URL handles role-based redirection automatically via AppInitializer
     start_url: '/',
     display: 'standalone',
@@ -32,6 +32,14 @@ export default function manifest(): MetadataRoute.Manifest {
       },
     ],
     shortcuts: [
+      {
+        name: 'Book a Ride',
+        url: '/ride',
+      },
+      {
+        name: 'Order Food',
+        url: '/food',
+      },
       {
         name: 'Pilot Terminal',
         url: '/driver/dashboard',
