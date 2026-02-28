@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontal, UserCog, Mail, Phone, ShieldCheck, Activity, Plus, Trash, Edit, ArrowRight, Lock, Loader2 } from 'lucide-react';
+import { MoreHorizontal, UserCog, Mail, Phone, ShieldCheck, Activity, Plus, Trash, Edit, ArrowRight, Lock, Loader2, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
