@@ -15,10 +15,10 @@ interface AuthFormProps {
   activeTab: 'login' | 'signup';
   formFields: React.ReactNode;
   loading: boolean;
-  googleLoading: boolean;
+  googleLoading?: boolean;
   appleLoading?: boolean;
   facebookLoading?: boolean;
-  handleGoogleSignIn: () => void;
+  handleGoogleSignIn?: () => void;
   handleAppleSignIn?: () => void;
   handleFacebookSignIn?: () => void;
   title: string;
@@ -34,9 +34,9 @@ export function AuthForm({
   activeTab,
   formFields,
   loading,
-  googleLoading,
-  appleLoading,
-  facebookLoading,
+  googleLoading = false,
+  appleLoading = false,
+  facebookLoading = false,
   handleGoogleSignIn,
   handleAppleSignIn,
   handleFacebookSignIn,
@@ -47,6 +47,8 @@ export function AuthForm({
   loginUrl = "/login",
   signupUrl = "/signup"
 }: AuthFormProps) {
+  const hasSocial = !!(handleGoogleSignIn || handleAppleSignIn || handleFacebookSignIn);
+
   return (
     <div className="flex min-h-dvh w-full bg-background font-display overflow-x-hidden">
       {/* Form Side - Fluid container that centers content on all screen sizes */}
@@ -97,55 +99,43 @@ export function AuthForm({
           </div>
 
           <div className="space-y-8">
-            <div className="grid grid-cols-3 gap-4">
-              <Button 
-                variant="outline" 
-                onClick={handleGoogleSignIn} 
-                disabled={googleLoading} 
-                className="h-14 border-border/50 hover:bg-secondary rounded-xl transition-all active:scale-95 shadow-sm"
-              >
-                {googleLoading ? <Loader2 className="animate-spin text-primary" /> : <GoogleLogo className="size-6" />}
-              </Button>
-              
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div className="w-full">
-                      <Button variant="outline" disabled className="w-full h-14 border-border/50 opacity-40 rounded-xl cursor-not-allowed">
-                        <AppleLogo className="size-6" />
-                      </Button>
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p className="text-[10px] font-bold uppercase tracking-widest">Update Node Pending</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+            {hasSocial && (
+              <>
+                <div className="grid grid-cols-3 gap-4">
+                  {handleGoogleSignIn && (
+                    <Button 
+                      variant="outline" 
+                      onClick={handleGoogleSignIn} 
+                      disabled={googleLoading} 
+                      className="h-14 border-border/50 hover:bg-secondary rounded-xl transition-all active:scale-95 shadow-sm"
+                    >
+                      {googleLoading ? <Loader2 className="animate-spin text-primary" /> : <GoogleLogo className="size-6" />}
+                    </Button>
+                  )}
+                  
+                  {handleAppleSignIn && (
+                    <Button variant="outline" onClick={handleAppleSignIn} disabled={appleLoading} className="h-14 border-border/50 rounded-xl">
+                      <AppleLogo className="size-6" />
+                    </Button>
+                  )}
 
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div className="w-full">
-                      <Button variant="outline" disabled className="w-full h-14 border-border/50 opacity-40 rounded-xl cursor-not-allowed">
-                        <FacebookLogo className="size-6" />
-                      </Button>
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p className="text-[10px] font-bold uppercase tracking-widest">Update Node Pending</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </div>
+                  {handleFacebookSignIn && (
+                    <Button variant="outline" onClick={handleFacebookSignIn} disabled={facebookLoading} className="h-14 border-border/50 rounded-xl">
+                      <FacebookLogo className="size-6" />
+                    </Button>
+                  )}
+                </div>
 
-            <div className="relative py-2">
-              <div className="absolute inset-0 flex items-center">
-                <Separator className="w-full" />
-              </div>
-              <div className="relative flex justify-center text-[10px] uppercase">
-                <span className="bg-background px-6 text-muted-foreground font-black tracking-widest">Or synchronize with credentials</span>
-              </div>
-            </div>
+                <div className="relative py-2">
+                  <div className="absolute inset-0 flex items-center">
+                    <Separator className="w-full" />
+                  </div>
+                  <div className="relative flex justify-center text-[10px] uppercase">
+                    <span className="bg-background px-6 text-muted-foreground font-black tracking-widest">Or synchronize with credentials</span>
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="w-full">
               <Form {...form}>

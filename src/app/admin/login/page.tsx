@@ -149,8 +149,6 @@ export default function AdminLoginPage() {
       activeTab="login"
       formFields={loginFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Admin Access"
       subtitle="Authorized personnel only."
       heroTitle="CONTROL CENTER"

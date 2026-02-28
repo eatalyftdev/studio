@@ -148,14 +148,11 @@ export default function DispatchLoginPage() {
       activeTab="login"
       formFields={loginFormFields}
       loading={loading}
-      googleLoading={false}
-      handleGoogleSignIn={() => {}}
       title="Dispatch Access"
       subtitle="Access the Eatalyft operational core."
       heroTitle="DISPATCH COMMAND"
       heroSubtitle="Horizon Fleet Oversight"
       loginUrl="/admin/dispatch/login"
-      signupUrl="/admin/dispatch/signup"
     />
   );
 }
