@@ -7,10 +7,17 @@ import { Timestamp } from 'firebase-admin/firestore';
  * Transitions a matched mission to the in-progress state via Admin SDK.
  */
 
+export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+
 export async function POST(request: NextRequest) {
   const db = getDb();
   const auth = getAuth();
   
+  if (!db || !auth) {
+      return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'The authority hub is currently inaccessible.' }, { status: 503 });
+  }
+
   try {
     const token = request.headers.get('Authorization')?.split('Bearer ')[1];
     if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

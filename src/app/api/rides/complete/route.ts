@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
@@ -17,6 +16,10 @@ export async function POST(request: NextRequest) {
   const db = getDb();
   const auth = getAuth();
   
+  if (!db || !auth) {
+      return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'The authority hub is currently inaccessible.' }, { status: 503 });
+  }
+
   try {
     const token = request.headers.get('Authorization')?.split('Bearer ')[1];
     if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -110,7 +113,7 @@ export async function POST(request: NextRequest) {
         return { success: true, fare: totalFare, userId: ride.userId };
     });
 
-    if (result.success) {
+    if (result.success && !result.error) {
         // Asynchronous Invoice Dispatch
         const userDoc = await db.collection('users').doc(result.userId).get();
         const userEmail = userDoc.data()?.email;
@@ -124,6 +127,7 @@ export async function POST(request: NextRequest) {
         }
     }
 
+    if (result.error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
     return NextResponse.json(result);
 
   } catch (error: any) {

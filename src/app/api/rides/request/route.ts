@@ -16,6 +16,10 @@ export async function POST(request: NextRequest) {
   const auth = getAuth();
   const messaging = getMessaging();
   
+  if (!db || !auth) {
+      return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'The authority hub is currently inaccessible.' }, { status: 503 });
+  }
+
   try {
     const authHeader = request.headers.get('Authorization');
     const token = authHeader?.split('Bearer ')[1];
@@ -94,7 +98,7 @@ export async function POST(request: NextRequest) {
     });
 
     // 5. Dispatch Push Alert to Pilot
-    if (bestPilot.data.fcmToken) {
+    if (messaging && bestPilot.data.fcmToken) {
         const message = {
             token: bestPilot.data.fcmToken,
             notification: {
