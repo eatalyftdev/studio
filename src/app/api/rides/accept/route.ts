@@ -16,17 +16,28 @@ export async function POST(request: NextRequest) {
   const auth = getAuth();
   
   if (!db || !auth) {
-      return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'The authority hub is currently inaccessible.' }, { status: 503 });
+      return NextResponse.json({ 
+          error: 'DATABASE_OFFLINE', 
+          message: 'The authority hub is currently inaccessible.' 
+      }, { status: 503 });
   }
 
   try {
-    const token = request.headers.get('Authorization')?.split('Bearer ')[1];
-    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authHeader = request.headers.get('Authorization');
+    const token = authHeader?.split('Bearer ')[1];
+    if (!token) {
+        return NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing credentials.' }, { status: 401 });
+    }
 
     const decodedToken = await auth.verifyIdToken(token);
     const driverId = decodedToken.uid;
 
-    const { rideId } = await request.json();
+    const body = await request.json();
+    const { rideId } = body;
+
+    if (!rideId) {
+        return NextResponse.json({ error: 'MISSING_RIDE_ID', message: 'Mission identifier required.' }, { status: 400 });
+    }
 
     const result = await db.runTransaction(async (tx) => {
         const rideRef = db.collection('rides').doc(rideId);
@@ -113,6 +124,9 @@ export async function POST(request: NextRequest) {
 
   } catch (error: any) {
     console.error("[Authority] Acceptance Failure:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ 
+        error: 'HANDSHAKE_FAILED', 
+        message: error.message 
+    }, { status: 500 });
   }
 }

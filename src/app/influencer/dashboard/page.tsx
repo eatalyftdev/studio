@@ -131,6 +131,8 @@ export default function InfluencerDashboard() {
 
     if (isProfileLoading || arePromosLoading) return <LoadingSpinner />;
 
+    const filteredPromos = promos?.filter(p => p.id !== '_init') || [];
+
     return (
         <div className="flex-1 flex flex-col animate-in fade-in duration-1000">
             {/* Header Protocol */}
@@ -204,14 +206,10 @@ export default function InfluencerDashboard() {
                             <h3 className="text-2xl font-black uppercase tracking-tighter">My Campaigns</h3>
                             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified Node Manifest</p>
                         </div>
-                        <div className="relative group max-w-xs">
-                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                            <Input className="h-10 pl-11 rounded-xl bg-secondary/50 border-none shadow-inner font-bold text-[10px] uppercase tracking-widest" placeholder="Filter codes..." />
-                        </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {promos?.filter(p => p.id !== '_init').map((promo) => (
+                        {filteredPromos.length > 0 ? filteredPromos.map((promo) => (
                             <div key={promo.id} className="bg-card border border-border/50 rounded-[2.5rem] p-8 shadow-sm hover:shadow-xl transition-all duration-700 relative overflow-hidden group">
                                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary to-transparent"></div>
                                 <div className="flex justify-between items-start mb-8">
@@ -254,9 +252,7 @@ export default function InfluencerDashboard() {
                                 </div>
                                 <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000"></div>
                             </div>
-                        ))}
-
-                        {promos?.filter(p => p.id !== '_init').length === 0 && (
+                        )) : (
                             <div className="col-span-full py-32 text-center flex flex-col items-center gap-6 opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[3rem]">
                                 <Tag size={64} className="text-muted-foreground" />
                                 <div className="space-y-2">

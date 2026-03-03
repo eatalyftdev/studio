@@ -15,29 +15,37 @@ export function useDriverActions() {
     const [isActionLoading, setIsActionLoading] = useState(false);
 
     // Determine the Authority Node URL (External Railway or Internal NextJS Proxy)
-    const apiBase = process.env.NEXT_PUBLIC_RIDE_API || '/api/rides';
+    const apiBase = '/api/rides';
 
     const callApi = async (endpoint: string, body: any) => {
         if (!user) return null;
-        const token = await user.getIdToken();
-        const response = await fetch(`${apiBase}/${endpoint}`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify(body),
-        });
         
-        if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.error || 'Gateway protocol mismatch');
+        try {
+            const token = await user.getIdToken();
+            const response = await fetch(`${apiBase}/${endpoint}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(body),
+            });
+            
+            const responseData = await response.json();
+            
+            if (!response.ok) {
+                throw new Error(responseData.message || responseData.error || 'Gateway protocol mismatch');
+            }
+            
+            return responseData;
+        } catch (error: any) {
+            console.error(`[Pilot API] ${endpoint} failed:`, error.message);
+            throw error;
         }
-        
-        return response.json();
     };
 
     const acceptRide = async (rideId: string) => {
+        if (!rideId) return false;
         setIsActionLoading(true);
         try {
             await callApi('accept', { rideId });
@@ -52,10 +60,11 @@ export function useDriverActions() {
     };
 
     const markArrived = async (rideId: string) => {
+        if (!rideId) return false;
         setIsActionLoading(true);
         try {
             await callApi('arrived', { rideId });
-            toast({ title: 'Arrival Verified', description: 'Passenger has been notified of your presence.' });
+            toast({ title: 'Arrival Verified', description: 'Passenger has been notified.' });
             return true;
         } catch (error: any) {
             toast({ title: 'Sync Failed', description: error.message, variant: 'destructive' });
@@ -66,6 +75,7 @@ export function useDriverActions() {
     };
 
     const beginRide = async (rideId: string) => {
+        if (!rideId) return false;
         setIsActionLoading(true);
         try {
             await callApi('start', { rideId });
@@ -80,9 +90,16 @@ export function useDriverActions() {
     };
     
     const finishRide = async (rideId: string, distanceMeters: number, durationMinutes: number) => {
+        if (!rideId) return false;
         setIsActionLoading(true);
         try {
             const result = await callApi('complete', { rideId, distanceMeters, durationMinutes });
+            
+            // Handle Payment Required specifically
+            if (result.error === 'PAYMENT_REQUIRED') {
+                return result; // Pass through to UI for QR display
+            }
+
             toast({ title: 'Mission Accomplished!', description: `Settlement: ₣${result.fare?.toLocaleString()}` });
             return true;
         } catch (error: any) {

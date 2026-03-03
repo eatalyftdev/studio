@@ -1,8 +1,8 @@
 .next/
 node_modules/
 dist/
+build/
 .cache/
-.vercel/
+public/assets/
 *.log
-*.lock
-public/
+package-lock.json
