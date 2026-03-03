@@ -56,7 +56,7 @@ export default function InfluencerProfilePage() {
 
     const toggleTheme = () => {
         const newTheme = isDark ? 'light' : 'dark';
-        setIsDark(newTheme);
+        setIsDark(newTheme === 'dark');
         localStorage.setItem('theme', newTheme);
         if (newTheme === 'dark') document.documentElement.classList.add('dark');
         else document.documentElement.classList.remove('dark');
@@ -152,6 +152,7 @@ export default function InfluencerProfilePage() {
                                         <AvatarImage src={user?.photoURL || ''} className="object-cover" />
                                         <AvatarFallback className="font-black text-4xl bg-secondary text-primary uppercase">{user?.displayName?.[0]}</AvatarFallback>
                                     </Avatar>
+                                    {influencer?.isVerified && <VerifiedBadge className="absolute -bottom-1 -right-1 z-20 border-4 border-background size-10" />}
                                     <div className="absolute bottom-2 right-2 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-30 hover:scale-110 transition-transform">
                                         {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera size={24} />}
                                     </div>

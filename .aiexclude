@@ -1,10 +1,6 @@
+# Ignore heavy build artifacts to optimize AI token usage
 .next/
 node_modules/
-.git/
 dist/
-build/
 .cache/
-.npm/
-.yarn/
-out/
-public/assets/
+public/

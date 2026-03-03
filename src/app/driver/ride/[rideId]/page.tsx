@@ -6,8 +6,8 @@
  * Corrected Firestore manifest path to point to the global rides registry.
  */
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useRouter, useParams, useSearchParams } from 'next/navigation';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useRouter, useParams } from 'next/navigation';
 import { useUser, useDoc, useFirestore } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -184,6 +184,11 @@ export default function DriverRidePage() {
         setRouteInfo(info);
     }, []);
 
+    const arrivalTime = useMemo(() => {
+        if (!routeInfo.durationValue) return format(new Date(), 'p');
+        return format(new Date(Date.now() + routeInfo.durationValue * 1000), 'p');
+    }, [routeInfo.durationValue]);
+
     useEffect(() => {
         setIsDark(document.documentElement.classList.contains('dark'));
         if (!firestore || !rideId) return;
@@ -222,7 +227,7 @@ export default function DriverRidePage() {
         if (!ride) return;
         
         const distanceMeters = routeInfo.distance ? parseFloat(routeInfo.distance) * 1000 : 5000;
-        const durationMinutes = routeInfo.duration ? parseInt(duration) : 15;
+        const durationMinutes = routeInfo.duration ? parseInt(routeInfo.duration) : 15;
 
         const result = await finishRide(ride.id, distanceMeters, durationMinutes);
         
