@@ -13,6 +13,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { doc, collection, query, orderBy, limit, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Label } from '@/components/ui/label';
 import { 
     ArrowLeft, 
     Wallet, 
@@ -75,7 +76,7 @@ export default function InfluencerWalletPage() {
     if (!user) return null;
 
     return (
-        <div className="flex min-h-screen flex-col bg-background text-foreground font-display selection:bg-primary selection:text-white transition-colors duration-700 pb-40">
+        <div className="flex min-h-screen flex-col bg-background text-foreground font-display selection:bg-primary selection:text-white transition-colors duration-700 pb-40 text-foreground">
             <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-4">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={() => router.back()}>
@@ -119,7 +120,7 @@ export default function InfluencerWalletPage() {
                     <div className="flex items-center justify-between px-1">
                         <div className="flex flex-col gap-1">
                             <h3 className="text-3xl font-black uppercase tracking-tighter">Yield Sync</h3>
-                            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-[0.2em] opacity-60">Real-time reward audit</p>
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] opacity-60">Real-time reward audit</p>
                         </div>
                     </div>
 

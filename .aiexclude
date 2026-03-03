@@ -1,7 +1,6 @@
 .next/
 node_modules/
 dist/
-.vercel/
 .git/
 package-lock.json
-*.log
+public/

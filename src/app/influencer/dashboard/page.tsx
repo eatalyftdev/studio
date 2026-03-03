@@ -288,7 +288,7 @@ export default function InfluencerDashboard() {
 
             {/* Campaign Deployment Dialog */}
             <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl bg-background">
+                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl bg-background text-foreground">
                     <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
                         <DialogTitle className="text-2xl font-black uppercase tracking-tighter flex items-center gap-3">
                             <Sparkles className="text-primary size-6 animate-pulse" /> New Campaign Node

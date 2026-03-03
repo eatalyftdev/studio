@@ -7,7 +7,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useDoc, useCollection, useMemoFirebase, useFirestore, useAuth } from '@/firebase';
+import { useUser, useDoc, useMemoFirebase, useFirestore, useAuth } from '@/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { signOut, updateProfile } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -212,7 +212,7 @@ export default function InfluencerProfilePage() {
                                     <Label className="text-[10px] font-black uppercase tracking-widest opacity-60 ml-1">Verified Mobile Proxy</Label>
                                     <Input className="h-14 rounded-2xl bg-secondary/50 border-none font-bold px-6 shadow-inner" value={formData.phoneNumber} onChange={e => setFormData({...formData, phoneNumber: e.target.value})} />
                                 </div>
-                                <Button type="submit" disabled={isSaving} className="w-full h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-xl shadow-primary/20 transition-all active:scale-95 group">
+                                <Button type="submit" disabled={isSaving} className="w-full h-16 rounded-2xl bg-primary hover:bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[11px] shadow-xl shadow-primary/20 transition-all active:scale-[0.98] group">
                                     {isSaving ? <Loader2 className="animate-spin mr-2" /> : <Save className="size-5 mr-2" />}
                                     Commit Protocol Update
                                 </Button>
