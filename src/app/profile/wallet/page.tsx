@@ -6,7 +6,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter } from 'next/navigation';
 import { doc, collection, query, orderBy, limit, addDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, Sparkles, Zap, ShieldCheck, Activity, Loader2, Smartphone } from 'lucide-react';
+import { ArrowLeft, Bell, Wallet, PlusCircle, Clock, CheckCircle2, XCircle, Star, Receipt, ArrowDownLeft, ArrowUpRight, Sparkles, Zap, ShieldCheck, Activity, Loader2, Smartphone, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { useUserNotifications } from '@/hooks/use-user-notifications';
 import BottomNav from '@/components/bottom-nav';
 import { Badge } from '@/components/ui/badge';
+import { initiateRailwayPayment } from '@/lib/payment';
 
 type Transaction = {
     id: string;
@@ -156,7 +157,7 @@ export default function WalletPage() {
 
       <main className="max-w-7xl mx-auto w-full p-6 md:p-10 lg:p-12 pb-40">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-            <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
+            <div className="lg:col-span-7 space-y-12 animate-in fade-in duration-1000">
                 <section className="relative flex flex-col items-center justify-center py-16 md:py-24 bg-secondary/30 rounded-[3rem] border border-border/50 shadow-inner overflow-hidden group">
                     <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full bg-primary/5 rounded-full blur-[100px] pointer-events-none"></div>
                     <span className="text-muted-foreground text-[10px] font-black uppercase tracking-[0.4em] mb-3 opacity-60">Available Liquidity</span>
@@ -237,7 +238,7 @@ export default function WalletPage() {
 
                             <Button type="submit" disabled={isProcessing} className="w-full h-20 rounded-[1.5rem] text-sm font-black uppercase tracking-[0.2em] gap-4 group shadow-2xl shadow-primary/30 transition-all active:scale-[0.98] relative overflow-hidden">
                                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-                                {isProcessing ? <Loader2 className="animate-spin size-6" /> : <Zap className="size-6 group-hover:scale-110 transition-transform" />}
+                                {isProcessing ? <Loader2 className="animate-spin size-6" /> : <Zap size={6} className="group-hover:scale-110 transition-transform" />}
                                 {isProcessing ? 'SYNCHRONIZING...' : 'INITIALIZE USSD PUSH'}
                             </Button>
                         </form>
