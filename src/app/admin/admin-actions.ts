@@ -119,7 +119,7 @@ export async function createAgencyAction(data: any) {
             managedAgencyId: uid, createdAt: Timestamp.now()
         });
 
-        batch.set(db.collection('agencies').doc(uid), {
+        batch.set(doc(db.collection('agencies'), uid), {
             id: uid, name: data.agencyName, managerId: uid,
             email: data.email, phoneNumber: data.phoneNumber,
             headOffice: data.headOffice, country: data.country,
@@ -127,11 +127,11 @@ export async function createAgencyAction(data: any) {
             logoUrl: data.logoUrl || null, createdAt: Timestamp.now()
         });
 
-        batch.set(db.collection('fleet').doc(uid), {
+        batch.set(doc(db.collection('fleet'), uid), {
             id: uid, ...data.fleet, updatedAt: Timestamp.now()
         });
 
-        batch.set(db.collection('wallets').doc(uid), {
+        batch.set(doc(db.collection('wallets'), uid), {
             uid, id: uid, balance: 0, points: 0, role: "agency", createdAt: Timestamp.now()
         });
 
@@ -258,7 +258,7 @@ export async function updateMissionStatusAction(type: string, id: string, status
     const db = getDb();
     if (!db) return { success: false, error: "Database offline." };
 
-    const collMap: any = { ride: 'rides', parcel: 'parcels', food: 'food_orders', handyman: 'handyman_jobs', nanny: 'nanny_jobs' };
+    const collMap: any = { ride: 'rides', parcel: 'parcels', food: 'food_orders', handyman: 'handyman_jobs', nanny: 'nanny_jobs', hotel: 'hotel_bookings' };
     const collectionName = collMap[type];
     if (!collectionName) return { success: false, error: "Invalid type." };
 
@@ -448,4 +448,90 @@ export async function getAdminDashboardStats() {
         ordersSnap.forEach(doc => { totalRevenue += (doc.data().totalAmount || 0); });
         return { success: true, stats: { totalRevenue, totalUsers: usersSnap.size, totalMissions: ridesSnap.size + ordersSnap.size, totalVendors: vendorsSnap.size } };
     } catch (error: any) { return { success: false, error: error.message }; }
+}
+
+/**
+ * High-Authority Cash Collection Protocol.
+ */
+export async function collectCashPaymentAction(type: string, id: string, collectedBy: string) {
+    const db = getDb();
+    if (!db) return { success: false, error: "Database node offline." };
+
+    try {
+        const collectionName = type === 'ride' ? 'rides' : 'parcels';
+        const docRef = db.collection(collectionName).doc(id);
+
+        await db.runTransaction(async (t) => {
+            const docSnap = await t.get(docRef);
+            if (!docSnap.exists) throw new Error(`${type} manifest node not found.`);
+            const data = docSnap.data()!;
+            
+            t.update(docRef, { paymentStatus: 'paid', paidAt: FieldValue.serverTimestamp() });
+
+            const transactionRef = db.collection('transactions').doc();
+            t.set(transactionRef, {
+                id: transactionRef.id,
+                userId: data.userId,
+                [`${type}Id`]: id,
+                amount: data.fare || data.price,
+                method: 'cash',
+                status: 'completed',
+                type: 'payment',
+                transactionDate: FieldValue.serverTimestamp(),
+                metadata: { reason: `Cash collection verified by admin: ${collectedBy}` }
+            });
+            
+            const partnerId = data.driverId || data.agentId;
+            if(partnerId) {
+                const payoutRef = db.collection('payouts').doc();
+                const gross = data.fare || data.price;
+                const commission = gross * 0.2;
+                t.set(payoutRef, {
+                    id: payoutRef.id,
+                    partnerId: partnerId,
+                    [`${type}Id`]: id,
+                    grossAmount: gross,
+                    commission: commission,
+                    netAmount: gross - commission,
+                    status: 'pending',
+                    createdAt: FieldValue.serverTimestamp()
+                });
+            }
+        });
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * High-Authority Refund Protocol.
+ */
+export async function refundMissionAction(missionId: string, missionType: 'Ride' | 'Parcel' | 'Food', reason: string) {
+    return await cancelMissionAndRefund({ missionId, missionType, reason });
+}
+
+/**
+ * High-Authority Asset Verification Protocols.
+ */
+export async function adminApproveAsset(id: string) {
+    return adminUpdateDocument('system_assets', id, { status: 'approved' });
+}
+
+export async function adminRejectAsset(id: string, reason: string) {
+    return adminUpdateDocument('system_assets', id, { status: 'rejected', rejectionReason: reason });
+}
+
+/**
+ * Generic High-Authority Document Purge.
+ */
+export async function adminDeleteDocument(collection: string, id: string) {
+    const db = getDb();
+    if (!db) return { success: false, error: "Database offline." };
+    try {
+        await db.collection(collection).doc(id).delete();
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
 }
