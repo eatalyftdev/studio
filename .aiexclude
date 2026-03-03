@@ -1,9 +1,8 @@
 .next/
 node_modules/
 dist/
-build/
+.git/
+.turbo/
 .vercel/
-*.log
 package-lock.json
-public/logos/
-public/images/
+*.log

@@ -34,6 +34,7 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Card, CardContent } from '@/components/ui/card';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { cn } from '@/lib/utils';
 

@@ -201,7 +201,7 @@ export async function cancelMissionAndRefund({
       if (!missionSnap.exists) throw new Error("Mission node not found in cluster.");
       
       const missionData = missionSnap.data()!;
-      if (missionData.status === 'cancelled') return { success: true, message: "Mission already terminated." };
+      if (missionData.status === 'cancelled') return { true: true, message: "Mission already terminated." };
 
       // 1. Unassign Agent if assigned
       const agentId = missionData.agentId || missionData.driverId;

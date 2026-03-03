@@ -25,11 +25,13 @@ import {
     CheckCircle2,
     Clock,
     X,
-    Sparkles
+    Sparkles,
+    Camera,
+    Loader2
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -212,7 +214,7 @@ export default function InfluencerDashboard() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {promos?.filter(p => p.id !== '_init').map((promo) => (
                             <div key={promo.id} className="bg-card border border-border/50 rounded-[2.5rem] p-8 shadow-sm hover:shadow-xl transition-all duration-700 relative overflow-hidden group">
-                                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
+                                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary to-transparent"></div>
                                 <div className="flex justify-between items-start mb-8">
                                     <div className="space-y-1">
                                         <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 font-black text-[10px] tracking-widest uppercase px-3 h-6 mb-2">#{promo.code}</Badge>

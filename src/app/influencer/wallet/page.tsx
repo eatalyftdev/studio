@@ -117,7 +117,10 @@ export default function InfluencerWalletPage() {
                         {transactions?.filter(t => t.id !== '_init').map((tx) => (
                             <div key={tx.id} className="flex items-center justify-between p-6 rounded-[2rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 group shadow-sm active:scale-[0.98]">
                                 <div className="flex items-center gap-5">
-                                    <div className="size-14 rounded-2xl bg-green-500/10 text-green-500 border border-green-500/20 flex items-center justify-center">
+                                    <div className={cn(
+                                        "size-14 rounded-2xl flex items-center justify-center border transition-all duration-500 group-hover:scale-110",
+                                        tx.type === 'credit' ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-red-500/10 text-red-500 border-red-500/20"
+                                    )}>
                                         <TrendingUp size={24} />
                                     </div>
                                     <div>
@@ -133,7 +136,7 @@ export default function InfluencerWalletPage() {
                         ))}
                         {(!transactions || transactions.filter(t => t.id !== '_init').length === 0) && (
                             <div className="py-24 text-center opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[3rem] bg-secondary/10 flex flex-col items-center justify-center gap-6">
-                                <Receipt size={48} className="text-muted-foreground" />
+                                <Receipt size={48} className="text-muted-foreground mb-6" />
                                 <div className="space-y-1">
                                     <h4 className="text-lg font-black uppercase tracking-tighter text-foreground">Ledger Quiescent</h4>
                                     <p className="text-[10px] font-black uppercase tracking-widest">No yield nodes synchronized in current cycle.</p>
