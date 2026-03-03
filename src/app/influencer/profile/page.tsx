@@ -55,7 +55,7 @@ export default function InfluencerProfilePage() {
     }, []);
 
     const toggleTheme = () => {
-        const newTheme = !isDark ? 'light' : 'dark';
+        const newTheme = isDark ? 'light' : 'dark';
         setIsDark(newTheme);
         localStorage.setItem('theme', newTheme);
         if (newTheme === 'dark') document.documentElement.classList.add('dark');

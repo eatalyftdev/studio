@@ -141,7 +141,7 @@ export default function InfluencerDashboard() {
                             <AvatarImage src={user?.photoURL || ''} className="object-cover" />
                             <AvatarFallback className="font-black bg-secondary text-primary uppercase">{user?.displayName?.[0]}</AvatarFallback>
                         </Avatar>
-                        <div className="absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background bg-green-500 animate-pulse"></div>
+                        <div className={cn("absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background bg-green-500 animate-pulse")}></div>
                     </div>
                     <div className="flex flex-col min-w-0">
                         <h1 className="text-xl font-black uppercase tracking-tighter leading-none">{user?.displayName?.split(' ')[0] || 'Influencer'} Hub</h1>

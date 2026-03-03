@@ -2,5 +2,6 @@
 node_modules/
 dist/
 .git/
+.vercel/
+*.log
 package-lock.json
-public/
