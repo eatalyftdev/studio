@@ -3,13 +3,14 @@
 /**
  * @fileOverview Influencer Yield Ledger.
  * High-fidelity financial node for tracking redemption yields and payouts.
+ * Synchronized with the root transactions collection for 65/35 split auditing.
  */
 
 import React, { useMemo, useState, useEffect } from 'react';
-import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
+import { useUser, useDoc, useCollection, useMemoFirebase, useFirestore, useAuth } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useRouter, usePathname } from 'next/navigation';
-import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
+import { doc, collection, query, orderBy, limit, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { 
@@ -43,10 +44,12 @@ type WalletData = {
 type Transaction = {
     id: string;
     amount: number;
+    influencerYield?: number;
     type: string;
     details: string;
     transactionDate: any;
     status: string;
+    promoId?: string;
 };
 
 export default function InfluencerWalletPage() {
@@ -56,7 +59,14 @@ export default function InfluencerWalletPage() {
     const { toast } = useToast();
 
     const walletRef = useMemoFirebase(() => (firestore && user) ? doc(firestore, 'wallets', user.uid) : null, [firestore, user]);
-    const transactionsQuery = useMemoFirebase(() => (firestore && user) ? query(collection(firestore, 'users', user.uid, 'transactions'), orderBy('transactionDate', 'desc'), limit(20)) : null, [firestore, user]);
+    
+    // Query root transactions where influencerId matches
+    const transactionsQuery = useMemoFirebase(() => (firestore && user) ? query(
+        collection(firestore, 'transactions'), 
+        where('influencerId', '==', user.uid),
+        orderBy('transactionDate', 'desc'), 
+        limit(20)
+    ) : null, [firestore, user]);
     
     const { data: wallet, isLoading: isWalletLoading } = useDoc<WalletData>(walletRef);
     const { data: transactions, isLoading: areTransactionsLoading } = useCollection<Transaction>(transactionsQuery);
@@ -99,7 +109,7 @@ export default function InfluencerWalletPage() {
                                 className="h-16 px-10 rounded-2xl bg-white text-primary hover:bg-slate-100 font-black uppercase tracking-[0.2em] text-[11px] shadow-xl group/btn"
                             >
                                 Process Settlement
-                                <ArrowRight size={18} className="ml-2 group-hover/btn:translate-x-1 transition-transform" />
+                                <ArrowRight size={18} className="ml-2 transition-transform group-hover/btn:translate-x-1" />
                             </Button>
                         </div>
                     </div>
@@ -119,17 +129,17 @@ export default function InfluencerWalletPage() {
                                 <div className="flex items-center gap-5">
                                     <div className={cn(
                                         "size-14 rounded-2xl flex items-center justify-center border transition-all duration-500 group-hover:scale-110",
-                                        tx.type === 'credit' ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-red-500/10 text-red-500 border-red-500/20"
+                                        (tx.type === 'credit' || tx.type === 'promo_reward_split') ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-red-500/10 text-red-500 border-red-500/20"
                                     )}>
                                         <TrendingUp size={24} />
                                     </div>
                                     <div>
-                                        <p className="font-black text-sm uppercase tracking-tight text-foreground">{tx.details || 'Campaign Reward'}</p>
+                                        <p className="font-black text-sm uppercase tracking-tight text-foreground">{tx.details || (tx.type === 'promo_reward_split' ? 'Campaign Reward' : 'Adjustment')}</p>
                                         <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">{tx.transactionDate ? format(tx.transactionDate.toDate(), 'MMM d, p') : 'Processing'}</p>
                                     </div>
                                 </div>
                                 <div className="text-right">
-                                    <p className="text-lg font-black text-green-500 tracking-tighter leading-none">+₣{tx.amount.toLocaleString()}</p>
+                                    <p className="text-lg font-black text-green-500 tracking-tighter leading-none">+₣{(tx.influencerYield || tx.amount).toLocaleString()}</p>
                                     <Badge variant="outline" className="text-[8px] font-black uppercase border-none opacity-40 mt-2">Verified Yield</Badge>
                                 </div>
                             </div>

@@ -132,7 +132,7 @@ export default function InfluencerProfilePage() {
                 </div>
                 <div className="flex items-center gap-3">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={toggleTheme}>
-                        {isDark ? <Sun className="size-5 text-amber-500" /> : <Moon className="size-5 text-primary" />}
+                        {isDark ? <Sun size={5 text-amber-500" /> : <Moon size={5 text-primary" />}
                     </Button>
                     <Button onClick={handleLogout} variant="ghost" className="rounded-2xl h-12 px-6 font-black uppercase tracking-widest text-[9px] text-destructive hover:bg-destructive/5 transition-all">
                         <LogOut size={16} className="mr-2" /> Disconnect
