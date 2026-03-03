@@ -214,8 +214,8 @@ export default function PaymentsPage() {
                         <div>
                             <p className="text-[10px] font-black uppercase tracking-widest text-primary mb-1">Developer Notice</p>
                             <p className="text-xs font-medium text-muted-foreground leading-relaxed">
-                                webhook URLs must be configured in the MeSomb dashboard pointing to: 
-                                <span className="block font-mono text-[9px] bg-white p-2 rounded mt-2 border border-border">https://eatalyft.cm/api/mesomb/callback</span>
+                                Webhook URLs must be configured in the MeSomb dashboard pointing to your Railway production engine: 
+                                <span className="block font-mono text-[9px] bg-white p-2 rounded mt-2 border border-border">https://mesomb-eatalyft-production.up.railway.app/api/webhook</span>
                             </p>
                         </div>
                     </div>

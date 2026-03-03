@@ -6,7 +6,7 @@ One App, Infinite Moves. Cameroon's premier integrated smart mobility ecosystem.
 
 To ensure financial finality and real-time synchronization between the MeSomb Gateway and the EataSync ledger, you must configure the following webhook in your MeSomb Dashboard:
 
-**Webhook URL:** `https://eatalyft.cm/api/mesomb/callback`
+**Webhook URL:** `https://mesomb-eatalyft-production.up.railway.app/api/webhook`
 
 ### Logic Nodes:
 - **Direct Settle:** Processes USSD prompts via the Railway microservice.
