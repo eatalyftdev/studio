@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -98,6 +99,11 @@ service cloud.firestore {
                     (isSignedIn() && request.resource.data.usedCount == resource.data.usedCount + 1) ||
                     isAdmin();
       allow delete: if (isInfluencer() && resource.data.creatorId == uid()) || isAdmin();
+    }
+
+    match /promo_usage/{usageId} {
+      allow read: if isInfluencer() && resource.data.promoId in get(/databases/$(database)/documents/influencers/$(uid())).data.managedPromos || isAdmin();
+      allow read: if isSignedIn() && usageId.startsWith(uid());
     }
 
     /* =====================================================

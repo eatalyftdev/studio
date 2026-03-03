@@ -52,7 +52,6 @@ export async function exportTransactionsCSVAction() {
 
 /**
  * High-Authority Manual Assignment Protocol.
- * Enforces One-Active-Job rule: Checks agent availability before dispatch.
  */
 export async function adminAssignMissionAction(payload: {
     missionId: string;
@@ -83,16 +82,13 @@ export async function adminAssignMissionAction(payload: {
 
             if (mData[idField]) throw new Error("Mission already assigned.");
             
-            // STRICT CHECK: Ensure partner is not busy
             if (pData.availability !== 'available') {
-                throw new Error(`Partner is currently occupied with mission ${pData.currentJobId?.substring(0,8)}.`);
+                throw new Error(`Partner is currently occupied.`);
             }
 
-            // 1. Resolve Identities for Chat Sync
             const userSnap = await tx.get(db.collection('users').doc(mData.userId));
             const userData = userSnap.data() || {};
 
-            // 2. Initialize Secure Chat Node
             const chatRef = db.collection('chats').doc();
             tx.set(chatRef, {
                 id: chatRef.id,
@@ -116,7 +112,6 @@ export async function adminAssignMissionAction(payload: {
                 lastMessage: null
             });
 
-            // 3. Atomic State Shift
             tx.update(missionRef, {
                 [idField]: partnerId,
                 chatId: chatRef.id,
@@ -156,10 +151,6 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
     const collectionName = collMap[type];
     const missionRef = db.collection(collectionName).doc(id);
 
-    const configSnap = await db.doc('system/settings/parcels/config').get();
-    const yieldPercent = configSnap.exists ? (configSnap.data()?.agentYieldPercent || 65) : 65;
-    const yieldRate = yieldPercent / 100;
-
     try {
         if (status === 'cancelled') {
             const missionTypeCapitalized = type.charAt(0).toUpperCase() + type.slice(1) as 'Ride' | 'Parcel' | 'Food';
@@ -167,7 +158,7 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
                 return await cancelMissionAndRefund({
                     missionId: id,
                     missionType: missionTypeCapitalized,
-                    reason: 'Administrative/User Cancellation via Admin SDK'
+                    reason: 'Administrative Cancellation via Admin SDK'
                 });
             }
         }
@@ -194,24 +185,7 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
                     tx.update(missionRef, { paymentStatus: 'paid' });
                 }
 
-                let agentYield = 0;
-                let vendorYield = 0;
-                
-                if (type === 'food') {
-                    const menuSubtotal = data.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
-                    const deliveryPortion = totalFare - menuSubtotal;
-                    vendorYield = menuSubtotal;
-                    agentYield = Math.floor(deliveryPortion * yieldRate);
-                    if (data.vendorId) {
-                        const vWalletRef = db.collection('wallets').doc(data.vendorId);
-                        tx.set(vWalletRef, { balance: FieldValue.increment(vendorYield), updatedAt: Timestamp.now() }, { merge: true });
-                    }
-                } else if (type === 'parcel') {
-                    agentYield = Math.floor(totalFare * yieldRate);
-                } else {
-                    agentYield = Math.floor(totalFare * 0.8);
-                }
-
+                // Commission Logic (65/35 Split for Influencers if present)
                 if (data.promoId) {
                     const promoSnap = await tx.get(db.collection('promo_codes').doc(data.promoId));
                     const promo = promoSnap.data();
@@ -232,28 +206,11 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
 
                 const partnerId = data.agentId || data.driverId || data.handymanId || data.nannyId;
                 if (partnerId) {
+                    const agentYield = Math.floor(totalFare * 0.8);
                     const pWalletRef = db.collection('wallets').doc(partnerId);
                     const partnerCol = type === 'ride' ? 'drivers' : (['parcel', 'food'].includes(type) ? 'agents' : (type === 'handyman' ? 'handymen' : 'nannies'));
                     tx.set(pWalletRef, { balance: FieldValue.increment(agentYield), updatedAt: Timestamp.now() }, { merge: true });
                     tx.update(db.collection(partnerCol).doc(partnerId), { availability: 'available', currentJobId: null, updatedAt: Timestamp.now() });
-
-                    const transactionRef = db.collection('transactions').doc();
-                    const txData = {
-                        id: transactionRef.id,
-                        userId: data.userId,
-                        partnerId: partnerId,
-                        vendorId: data.vendorId || null,
-                        amount: totalFare,
-                        agentYield,
-                        vendorYield,
-                        type: 'payment',
-                        status: 'completed',
-                        serviceType: type.toUpperCase(),
-                        details: `Admin Finalization: #${id.substring(0,6)}`,
-                        transactionDate: Timestamp.now(),
-                        yieldRateApplied: (type === 'food' || type === 'parcel') ? yieldPercent : 80
-                    };
-                    tx.set(transactionRef, txData);
                 }
 
                 tx.update(missionRef, { status, updatedAt: Timestamp.now(), lastModifiedBy: 'admin_node' });
@@ -263,56 +220,6 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
 
         await missionRef.update({ status, updatedAt: Timestamp.now(), lastModifiedBy: 'admin_node' });
         return { success: true };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * Privileged Cash Collection Node.
- */
-export async function collectCashPaymentAction(type: 'ride' | 'parcel', id: string, collectedBy: string) {
-    const db = getDb();
-    const collectionName = type === 'ride' ? 'rides' : 'parcels';
-    const docRef = db.collection(collectionName).doc(id);
-    const configSnap = await db.doc('system/settings/parcels/config').get();
-    const yieldPercent = configSnap.exists ? (configSnap.data()?.agentYieldPercent || 65) : 65;
-    const yieldRate = yieldPercent / 100;
-
-    try {
-        await db.runTransaction(async (tx) => {
-            const docSnap = await tx.get(docRef);
-            if (!docSnap.exists) throw new Error(`${type} not found.`);
-            const data = docSnap.data()!;
-            tx.update(docRef, { paymentStatus: 'paid', paidAt: FieldValue.serverTimestamp() });
-            const transactionRef = db.collection('transactions').doc();
-            tx.set(transactionRef, {
-                id: transactionRef.id,
-                userId: data.userId,
-                [`${type}Id`]: id,
-                amount: data.fare || data.price,
-                method: 'cash',
-                status: 'completed',
-                type: 'payment',
-                transactionDate: FieldValue.serverTimestamp(),
-                metadata: { reason: `Cash payment collected by admin: ${collectedBy}` }
-            });
-            const partnerId = data.driverId || data.agentId;
-            if(partnerId) {
-                const rate = data.agentId ? yieldRate : 0.8;
-                const yieldAmt = Math.floor((data.fare || data.price) * rate);
-                tx.set(db.collection('wallets').doc(partnerId), { balance: FieldValue.increment(yieldAmt), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-            }
-        });
-        return { success: true };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-export async function refundMissionAction(missionId: string, missionType: 'Ride' | 'Parcel' | 'Food', reason: string) {
-    try {
-        return await cancelMissionAndRefund({ missionId, missionType, reason });
     } catch (error: any) {
         return { success: false, error: error.message };
     }
@@ -333,7 +240,7 @@ export async function createUserAction(data: any) {
             uid, id: uid, balance: 0, points: 0, role: 'user', createdAt: Timestamp.now(),
         });
         return { success: true, uid };
-    } catch (error: any) { return { success: true, uid: 'manual_setup' }; }
+    } catch (error: any) { return { success: false, error: error.message }; }
 }
 
 export async function createDriverAction(data: any) {
@@ -363,114 +270,6 @@ export async function createAgentAction(data: any) {
         batch.set(db.collection('wallets').doc(uid), { uid, id: uid, balance: 0, points: 0, role: 'agent', createdAt: Timestamp.now(), });
         await batch.commit();
         return { success: true, uid };
-    } catch (error: any) { return { success: false, error: error.message }; }
-}
-
-export async function createDispatchAction(data: any) {
-    const auth = getAuth();
-    const db = getDb();
-    try {
-        const userRecord = await auth.createUser({ email: data.email, password: data.password, displayName: `${data.firstName} ${data.lastName}`, });
-        const uid = userRecord.uid;
-        const batch = db.batch();
-        batch.set(db.collection('users').doc(uid), { uid, id: uid, firstName: data.firstName, lastName: data.lastName, email: data.email, phoneNumber: data.phoneNumber || '', role: 'dispatch', status: 'active', createdAt: Timestamp.now(), });
-        batch.set(db.collection('wallets').doc(uid), { uid, id: uid, balance: 0, points: 0, role: 'dispatch', createdAt: Timestamp.now(), });
-        await batch.commit();
-        return { success: true, uid };
-    } catch (error: any) { return { success: false, error: error.message }; }
-}
-
-export async function createHotelAction(data: any) {
-    const auth = getAuth();
-    const db = getDb();
-    try {
-        const userRecord = await auth.createUser({ email: data.email, password: data.password, displayName: data.hotelName, });
-        const uid = userRecord.uid;
-        const batch = db.batch();
-        batch.set(db.collection('users').doc(uid), { uid, id: uid, firstName: data.managerName.split(' ')[0], lastName: data.managerName.split(' ').slice(1).join(' ') || '', email: data.email, phoneNumber: data.phoneNumber, role: 'hotel_manager', createdAt: Timestamp.now(), });
-        batch.set(db.collection('hotels').doc(uid), { id: uid, name: data.hotelName, managerId: uid, email: data.email, phoneNumber: data.phoneNumber, address: data.address, category: data.category, rating: 5.0, isVerified: true, status: 'active', pricePerNight: data.pricePerNight, createdAt: Timestamp.now(), });
-        batch.set(db.collection('wallets').doc(uid), { uid, id: uid, balance: 0, points: 0, role: 'hotel', createdAt: Timestamp.now(), });
-        await batch.commit();
-        return { success: true, uid };
-    } catch (error: any) { return { success: false, error: error.message }; }
-}
-
-export async function getAdminDashboardStats() {
-    const db = getDb();
-    try {
-        const usersSnap = await db.collection('users').get();
-        const ridesSnap = await db.collection('rides').where('status', '==', 'completed').get();
-        const ordersSnap = await db.collection('food_orders').where('status', '==', 'delivered').get();
-        const vendorsSnap = await db.collection('vendors').get();
-        let totalRevenue = 0;
-        ridesSnap.forEach(doc => { totalRevenue += (doc.data().fare || 0); });
-        ordersSnap.forEach(doc => { totalRevenue += (doc.data().totalAmount || 0); });
-        return { success: true, stats: { totalRevenue, totalUsers: usersSnap.size, totalMissions: ridesSnap.size + ordersSnap.size, totalVendors: vendorsSnap.size } };
-    } catch (error: any) { return { success: false, error: error.message }; }
-}
-
-export async function adminApproveAsset(id: string) {
-    const db = getDb();
-    try { await db.collection('system_assets').doc(id).update({ status: 'approved', updatedAt: Timestamp.now() }); return { success: true }; }
-    catch (error: any) { return { success: false, error: error.message }; }
-}
-
-export async function adminRejectAsset(id: string, reason: string) {
-    const db = getDb();
-    try { await db.collection('system_assets').doc(id).update({ status: 'rejected', rejectionReason: reason, updatedAt: Timestamp.now() }); return { success: true }; }
-    catch (error: any) { return { success: false, error: error.message }; }
-}
-
-export async function adminUpdateDocument(collection: string, id: string, data: any) {
-    const db = getDb();
-    try { await db.collection(collection).doc(id).update({ ...data, updatedAt: Timestamp.now(), lastModifiedBy: 'admin_node' }); return { success: true }; }
-    catch (error: any) { return { success: false, error: error.message }; }
-}
-
-export async function adminUpdateUserAuth(uid: string, data: { photoURL?: string, displayName?: string, email?: string }) {
-    const auth = getAuth();
-    try { await auth.updateUser(uid, data); return { success: true }; }
-    catch (error: any) { return { success: false, error: error.message }; }
-}
-
-export async function deleteUserAction(uid: string) {
-    const auth = getAuth();
-    const db = getDb();
-    try {
-        await auth.deleteUser(uid);
-        const collections = ['users', 'drivers', 'agents', 'vendors', 'influencers', 'handymen', 'nannies', 'agencies', 'wallets'];
-        const batch = db.batch();
-        for (const coll of collections) { batch.delete(db.collection(coll).doc(uid)); }
-        await batch.commit();
-        return { success: true };
-    } catch (error: any) { return { success: false, error: error.message }; }
-}
-
-export async function adminDeleteDocument(collection: string, id: string) {
-    const db = getDb();
-    try { await db.collection(collection).doc(id).delete(); return { success: true }; }
-    catch (error: any) { return { success: false, error: error.message }; }
-}
-
-export async function adminAdjustWalletAction(userId: string, data: { balance: number, points: number, reason: string }) {
-    const db = getDb();
-    try {
-        await db.runTransaction(async (tx) => {
-            const walletRef = db.collection('wallets').doc(userId);
-            const userRef = db.collection('users').doc(userId);
-            const transactionRef = db.collection('transactions').doc();
-            const walletSnap = await tx.get(walletRef);
-            const currentBalance = walletSnap.exists ? (walletSnap.data()?.balance || 0) : 0;
-            const delta = data.balance - currentBalance;
-            tx.set(walletRef, { balance: data.balance, points: data.points, updatedAt: Timestamp.now() }, { merge: true });
-            tx.update(userRef, { 'wallet.balance': data.balance, 'wallet.points': data.points });
-            if (delta !== 0) {
-                const txData = { id: transactionRef.id, userId, amount: Math.abs(delta), type: delta > 0 ? 'credit' : 'debit', status: 'completed', details: `Admin Adjustment: ${data.reason}`, serviceType: 'System Adjustment', method: 'admin', transactionDate: Timestamp.now() };
-                tx.set(transactionRef, txData);
-                tx.set(db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id), txData);
-            }
-        });
-        return { success: true };
     } catch (error: any) { return { success: false, error: error.message }; }
 }
 
@@ -519,17 +318,56 @@ export async function createNannyAction(data: any) {
     } catch (error: any) { return { success: false, error: error.message }; }
 }
 
-export async function createAgencyAction(data: any) {
+export async function deleteUserAction(uid: string) {
     const auth = getAuth();
     const db = getDb();
     try {
-        const userRecord = await auth.createUser({ email: data.email, password: data.password, displayName: data.managerName, });
-        const uid = userRecord.uid;
+        await auth.deleteUser(uid);
+        const collections = ['users', 'drivers', 'agents', 'vendors', 'influencers', 'handymen', 'nannies', 'agencies', 'wallets'];
         const batch = db.batch();
-        batch.set(db.collection('users').doc(uid), { uid, id: uid, firstName: data.managerName.split(' ')[0], lastName: data.managerName.split(' ').slice(1).join(' '), email: data.email, phoneNumber: data.phoneNumber, role: 'agency_manager', managedAgencyId: uid, createdAt: Timestamp.now(), });
-        batch.set(db.collection('agencies').doc(uid), { id: uid, name: data.agencyName, managerId: uid, email: data.email, phoneNumber: data.phoneNumber, headOffice: data.headOffice, country: data.country || 'Cameroon', operatingCities: data.cities || [], fleet: data.fleet, status: 'active', isVerified: true, createdAt: Timestamp.now(), });
-        batch.set(db.collection('wallets').doc(uid), { uid, id: uid, balance: 0, points: 0, role: 'agency', createdAt: Timestamp.now(), });
+        for (const coll of collections) { batch.delete(db.collection(coll).doc(uid)); }
         await batch.commit();
-        return { success: true, uid };
+        return { success: true };
+    } catch (error: any) { return { success: false, error: error.message }; }
+}
+
+export async function adminUpdateDocument(collection: string, id: string, data: any) {
+    const db = getDb();
+    try { await db.collection(collection).doc(id).update({ ...data, updatedAt: Timestamp.now(), lastModifiedBy: 'admin_node' }); return { success: true }; }
+    catch (error: any) { return { success: false, error: error.message }; }
+}
+
+export async function adminAdjustWalletAction(userId: string, data: { balance: number, points: number, reason: string }) {
+    const db = getDb();
+    try {
+        await db.runTransaction(async (tx) => {
+            const walletRef = db.collection('wallets').doc(userId);
+            const userRef = db.collection('users').doc(userId);
+            const transactionRef = db.collection('transactions').doc();
+            const walletSnap = await tx.get(walletRef);
+            const currentBalance = walletSnap.exists ? (walletSnap.data()?.balance || 0) : 0;
+            const delta = data.balance - currentBalance;
+            tx.set(walletRef, { balance: data.balance, points: data.points, updatedAt: Timestamp.now() }, { merge: true });
+            tx.update(userRef, { 'wallet.balance': data.balance, 'wallet.points': data.points });
+            if (delta !== 0) {
+                const txData = { id: transactionRef.id, userId, amount: Math.abs(delta), type: delta > 0 ? 'credit' : 'debit', status: 'completed', details: `Admin Adjustment: ${data.reason}`, serviceType: 'System Adjustment', method: 'admin', transactionDate: Timestamp.now() };
+                tx.set(transactionRef, txData);
+            }
+        });
+        return { success: true };
+    } catch (error: any) { return { success: false, error: error.message }; }
+}
+
+export async function getAdminDashboardStats() {
+    const db = getDb();
+    try {
+        const usersSnap = await db.collection('users').get();
+        const ridesSnap = await db.collection('rides').where('status', '==', 'completed').get();
+        const ordersSnap = await db.collection('food_orders').where('status', '==', 'delivered').get();
+        const vendorsSnap = await db.collection('vendors').get();
+        let totalRevenue = 0;
+        ridesSnap.forEach(doc => { totalRevenue += (doc.data().fare || 0); });
+        ordersSnap.forEach(doc => { totalRevenue += (doc.data().totalAmount || 0); });
+        return { success: true, stats: { totalRevenue, totalUsers: usersSnap.size, totalMissions: ridesSnap.size + ordersSnap.size, totalVendors: vendorsSnap.size } };
     } catch (error: any) { return { success: false, error: error.message }; }
 }

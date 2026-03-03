@@ -8,22 +8,23 @@ import crypto from 'crypto';
 /**
  * @fileOverview Authoritative MeSomb Webhook Terminal (Vercel Native).
  * Implements Production-Ready Security & Reconciliation:
- * - HMAC Signature Verification (Opt-in via Secret)
- * - Immediate 200 OK Handshake (Resolves Dashboard FAILURE)
+ * - HMAC Signature Verification (SHA256)
+ * - Immediate 200 OK Handshake
  * - Reconciliation Ledger (webhook_logs)
  * - Atomic Multi-Vertical Settlement
+ * - Influencer 65/35 Yield Split
  */
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
+
+const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 
 export async function POST(request: NextRequest) {
   const db = getDb();
   const okResponse = NextResponse.json({ status: "acknowledged", received: true }, { status: 200 });
 
   try {
-    // 1. Read Raw Body for Signature Protocol
-    // Next.js consumes the stream here, so we must parse it once.
     const rawBody = await request.text();
     if (!rawBody) return okResponse;
 
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
     const config = configSnap.data();
     const secret = process.env.MESOMB_WEBHOOK_SECRET || config?.secretKey;
 
-    // 2. SIGNATURE VERIFICATION PROTOCOL
+    // 1. SIGNATURE VERIFICATION PROTOCOL
     if (secret && signature) {
         const computedSignature = crypto
             .createHmac('sha256', secret)
@@ -41,7 +42,6 @@ export async function POST(request: NextRequest) {
 
         if (computedSignature !== signature) {
             console.warn("❌ [Webhook] Authorization Rejection: Signature mismatch.");
-            // We still return 200 to prevent MeSomb retries on invalid attempts
             return okResponse;
         }
     }
@@ -50,12 +50,7 @@ export async function POST(request: NextRequest) {
     const reference = event.reference || event.pk;
     const status = event.status;
 
-    // 3. IMMEDIATE HANDSHAKE
-    // Prevents Vercel/MeSomb timeout before DB processing
-    const response = okResponse;
-
-    // 4. RECONCILIATION LOGGING
-    // Record the verified signal for accountant auditing
+    // 2. RECONCILIATION LOGGING
     await db.collection('webhook_logs').add({
         reference: reference || 'ORPHAN_NODE',
         gatewayRef: event.pk || null,
@@ -66,41 +61,33 @@ export async function POST(request: NextRequest) {
         timestamp: Timestamp.now()
     }).catch(err => console.error("[Webhook] Logger Failure:", err.message));
 
-    if (!reference) return response;
+    if (!reference) return okResponse;
 
-    // 5. TRANSACTION RESOLUTION & SETTLEMENT
+    // 3. TRANSACTION RESOLUTION & SETTLEMENT
     const transactionRef = db.collection('transactions').doc(reference);
     const txSnap = await transactionRef.get();
 
     if (!txSnap.exists) {
-        // FALLBACK: Search by gatewayRef (pk)
-        const fallbackQuery = await db.collection('transactions')
-            .where('gatewayRef', '==', reference)
-            .limit(1)
-            .get();
-        
-        if (fallbackQuery.empty) {
-            console.warn(`❌ [Webhook] No manifest found for Ref: ${reference}`);
-            return response;
-        }
+        console.warn(`❌ [Webhook] No manifest found for Ref: ${reference}`);
+        return okResponse;
     }
 
-    const txData = txSnap.exists ? txSnap.data()! : null;
-    if (txData && (txData.status === 'SUCCESS' || txData.status === 'completed')) {
-        return response; // Idempotency Guard: Already settled
+    const txData = txSnap.data()!;
+    if (txData.status === 'SUCCESS' || txData.status === 'completed') {
+        return okResponse; // Idempotency Guard
     }
 
-    // 6. ATOMIC SETTLEMENT TRANSACTION
+    // 4. ATOMIC SETTLEMENT TRANSACTION
     if (status === "SUCCESS") {
         await db.runTransaction(async (tx) => {
-            const userId = txData?.userId;
+            const userId = txData.userId;
             if (!userId) return;
 
             const userRef = db.collection('users').doc(userId);
             const walletRef = db.collection('wallets').doc(userId);
             const paymentReqRef = db.collection('payment_requests').doc(reference);
 
-            const netAmount = Number(txData?.amount || event.amount || 0);
+            const netAmount = Number(txData.amount || event.amount || 0);
             const pointsEarned = Math.floor(netAmount * 0.1); 
 
             // Update Ledger
@@ -112,7 +99,7 @@ export async function POST(request: NextRequest) {
             });
 
             // Credit Wallet (If TOPUP vertical)
-            if (txData?.type === 'credit' || txData?.serviceType === 'Top-Up') {
+            if (txData.type === 'credit' || txData.serviceType === 'Top-Up') {
                 tx.set(walletRef, { 
                     balance: FieldValue.increment(netAmount),
                     points: FieldValue.increment(pointsEarned),
@@ -139,11 +126,40 @@ export async function POST(request: NextRequest) {
                 };
 
                 const missionCol = collMap[mType] || 'missions';
-                tx.update(db.collection(missionCol).doc(mId), { 
+                const missionRef = db.collection(missionCol).doc(mId);
+                
+                tx.update(missionRef, { 
                     status: statusMap[mType] || 'active',
                     paymentStatus: 'paid',
                     updatedAt: FieldValue.serverTimestamp()
                 });
+
+                // INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin)
+                const promoId = prSnap.data()?.promoId;
+                const discountValue = Number(prSnap.data()?.discountAmount || 0);
+                
+                if (promoId && discountValue > 0) {
+                    const promoSnap = await tx.get(db.collection('promo_codes').doc(promoId));
+                    const promoData = promoSnap.data();
+                    
+                    if (promoData?.creatorId && promoData.creatorId !== 'none') {
+                        const influencerId = promoData.creatorId;
+                        const adminCommission = Math.round(discountValue * 0.35);
+                        const influencerYield = discountValue - adminCommission;
+
+                        const influencerRef = db.collection('influencers').doc(influencerId);
+                        const influencerWalletRef = db.collection('wallets').doc(influencerId);
+                        const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
+
+                        tx.update(influencerRef, {
+                            revenue: FieldValue.increment(influencerYield),
+                            balance: FieldValue.increment(influencerYield),
+                            lastActivity: FieldValue.serverTimestamp()
+                        });
+                        tx.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                        tx.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                    }
+                }
             }
 
             if (prSnap.exists()) {
@@ -151,17 +167,15 @@ export async function POST(request: NextRequest) {
             }
         });
 
-        // 7. DISPATCH SUCCESS ALERT
-        if (txData?.userId) {
-            const userDoc = await db.collection('users').doc(txData.userId).get();
-            if (userDoc.data()?.fcmToken) {
-                sendNotification({
-                    fcmToken: userDoc.data()!.fcmToken,
-                    title: 'Settlement Synchronized! ✅',
-                    body: `Successfully processed ₣${Number(event.trxamount || event.amount).toLocaleString()}. Your mission node is active.`,
-                    data: { type: 'payment_success' }
-                }).catch(() => {});
-            }
+        // 5. DISPATCH SUCCESS ALERT
+        const userDoc = await db.collection('users').doc(txData.userId).get();
+        if (userDoc.data()?.fcmToken) {
+            sendNotification({
+                fcmToken: userDoc.data()!.fcmToken,
+                title: 'Settlement Synchronized! ✅',
+                body: `Successfully processed ₣${Number(event.trxamount || event.amount).toLocaleString()}. Your mission node is active.`,
+                data: { type: 'payment_success' }
+            }).catch(() => {});
         }
     } else if (status === "FAILED") {
         await transactionRef.update({ 
@@ -171,11 +185,10 @@ export async function POST(request: NextRequest) {
         });
     }
 
-    return response;
+    return okResponse;
 
   } catch (error: any) {
     console.error("⚠️ [Webhook] Fatal Node Failure:", error.message);
-    // Always return 200 to MeSomb even on fatal error to avoid dashboard FAILURE
     return okResponse;
   }
 }

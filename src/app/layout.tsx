@@ -1,3 +1,4 @@
+
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
@@ -25,16 +26,16 @@ export const viewport: Viewport = {
  * Optimized for high-fidelity indexing and cross-platform sharing.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const db = getDb();
   let seoData: any = {};
   
   try {
+      const db = getDb();
       const snap = await db.doc('system/settings/seo/config').get();
       if (snap.exists) {
           seoData = snap.data();
       }
   } catch (error) {
-      console.warn("[Metadata Engine] Registry latent, using fallback nodes.");
+      console.warn("[Metadata Engine] Registry latent or environment missing, using fallback nodes.");
   }
 
   const title = seoData.title || 'EataLyft Technologies Ltd | One App, Infinite Moves';
