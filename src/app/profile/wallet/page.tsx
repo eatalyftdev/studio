@@ -87,7 +87,7 @@ export default function WalletPage() {
     defaultValues: { amount: 5000, phoneNumber: user?.phoneNumber || '', service: 'MTN' }
   });
 
-  const topUpAmount = form.watch('amount') || 0;
+  const topUpAmount = Number(form.watch('amount')) || 0;
   const protocolFee = Math.ceil(topUpAmount * 0.02);
   const totalSettlement = topUpAmount + protocolFee;
 
