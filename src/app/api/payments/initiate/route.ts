@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
-import { initiateRailwayPayment } from '@/lib/payment';
+import { PaymentOperation } from '@hachther/mesomb';
+import { v4 as uuidv4 } from 'uuid';
 
 /**
- * @fileOverview Universal Payment Proxy Node.
+ * @fileOverview Universal Payment Initiation Node (Vercel Native).
  * Re-engineered for "Source of Truth" architecture.
- * Records the transaction in Firestore BEFORE initiating the gateway handshake.
+ * Calls MeSomb directly using the official SDK.
  */
 
 export const runtime = "nodejs";
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
     
     const paymentData = pSnap.data()!;
 
-    // 🛡️ DUPLICATE PROTECTION
+    // 🛡️ IDEMPOTENCY GUARD
     if (paymentData.status === 'SUCCESS') {
         return NextResponse.json({ error: "Manifest already settled.", status: "SUCCESS" }, { status: 409 });
     }
@@ -44,7 +45,21 @@ export async function POST(request: NextRequest) {
         }
     }
 
-    // 2. Initialize Ledger Entry (PRE-PAYMENT RECORDING)
+    // 2. Fetch Gateway Credentials from Registry
+    const configSnap = await db.doc('system/settings/payments/mesomb').get();
+    const config = configSnap.data();
+
+    if (!config?.applicationKey || !config?.accessKey || !config?.secretKey) {
+        return NextResponse.json({ error: "Gateway credentials not configured in registry." }, { status: 500 });
+    }
+
+    const mesomb = new PaymentOperation({
+        applicationKey: config.applicationKey,
+        accessKey: config.accessKey,
+        secretKey: config.secretKey,
+    });
+
+    // 3. Initialize Ledger Entry (PRE-PAYMENT RECORDING)
     const transactionRef = db.collection('transactions').doc(paymentRequestId);
     await transactionRef.set({
         id: paymentRequestId,
@@ -60,41 +75,42 @@ export async function POST(request: NextRequest) {
         updatedAt: Timestamp.now()
     }, { merge: true });
     
-    // 3. Delegate to Centralized Railway Engine
+    // 4. Execute SDK Handshake (Non-blocking response)
     try {
-        const railwayResult = await initiateRailwayPayment({
-            paymentRequestId: paymentRequestId,
-            userId: paymentData.userId,
+        const response = await mesomb.makeCollect({
+            payer: phoneNumber,
             amount: paymentData.amount,
-            phoneNumber: phoneNumber,
-            service: service,
-            serviceType: paymentData.type === 'TOPUP' ? 'Wallet' : (paymentData.missionMetadata?.type || 'Service'),
-            missionId: paymentData.missionMetadata?.id || paymentRequestId
+            service: service, // MTN or ORANGE
+            currency: "XAF",
+            country: "CM",
+            nonce: uuidv4(),
+            reference: paymentRequestId, // Link to our internal ID for webhook resolution
+            description: `${paymentData.missionMetadata?.type || 'Eatalyft'} Payment`,
         });
 
-        // 4. Update Sync State
+        // 5. Update Manifest State
         await paymentRef.update({
             status: "PROCESSING",
-            gatewayRef: railwayResult.data?.transactionId || null,
+            gatewayRef: response.transactionId || null,
             payerNumber: phoneNumber,
             updatedAt: Timestamp.now()
         });
 
         return NextResponse.json({ 
             success: true, 
-            transactionId: railwayResult.data?.transactionId,
+            transactionId: response.transactionId,
             status: "PROMPTED" 
         });
 
-    } catch (railwayError: any) {
-        console.error("[Railway Proxy] Handshake Rejected:", railwayError.message);
+    } catch (gatewayError: any) {
+        console.error("[MeSomb SDK] Handshake Rejected:", gatewayError.message);
         
         const batch = db.batch();
-        batch.update(paymentRef, { status: "FAILED", failureReason: railwayError.message, updatedAt: Timestamp.now() });
-        batch.update(transactionRef, { status: 'failed', error: railwayError.message, updatedAt: Timestamp.now() });
+        batch.update(paymentRef, { status: "FAILED", failureReason: gatewayError.message, updatedAt: Timestamp.now() });
+        batch.update(transactionRef, { status: 'failed', error: gatewayError.message, updatedAt: Timestamp.now() });
         await batch.commit();
 
-        return NextResponse.json({ error: "Gateway handshake rejected.", detail: railwayError.message }, { status: 502 });
+        return NextResponse.json({ error: "Gateway handshake rejected.", detail: gatewayError.message }, { status: 502 });
     }
 
   } catch (error: any) {

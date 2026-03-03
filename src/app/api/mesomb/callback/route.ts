@@ -4,9 +4,9 @@ import { getDb } from '@/ai/firebase';
 import { sendNotification } from '@/ai/flows/send-notification-flow';
 
 /**
- * @fileOverview Universal Ecosystem Settlement Webhook.
+ * @fileOverview Universal Ecosystem Settlement Webhook (Vercel Native).
  * The absolute authority for financial finality in the EataLyft grid.
- * Synchronizes Railway/MeSomb results with Firestore ledger and mission nodes.
+ * Synchronizes MeSomb results with Firestore ledger and mission nodes.
  */
 
 export const runtime = "nodejs";
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
   
   try {
     const body = await request.json();
-    console.log("[Webhook] MeSomb Core Callback Received:", body);
+    console.log("[Webhook] MeSomb Callback Received:", body);
     
     // MeSomb Standard Payload: reference matches our paymentRequestId
     const reference = body.reference; 
@@ -53,7 +53,6 @@ export async function POST(request: NextRequest) {
             updatedAt: FieldValue.serverTimestamp()
         });
         
-        // Also update the original request manifest
         const paymentRef = db.collection('payment_requests').doc(reference);
         batch.update(paymentRef, { status: 'FAILED', failureReason: body.message, updatedAt: FieldValue.serverTimestamp() });
         
@@ -61,7 +60,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true });
     }
 
-    // 3. ATOMIC ECOSYSTEM SETTLEMENT (The Source of Truth)
+    // 3. ATOMIC ECOSYSTEM SETTLEMENT
     await db.runTransaction(async (tx) => {
         const userId = txData.userId;
         const userRef = db.collection('users').doc(userId);
@@ -71,16 +70,17 @@ export async function POST(request: NextRequest) {
         const pSnap = await tx.get(paymentRef);
         const paymentManifest = pSnap.exists ? pSnap.data() : null;
 
-        // Protocol: 10% Loyalty Points calculation
+        // Protocol: 10% Loyalty Points
         const pointsEarned = Math.floor(totalPaid * 0.1);
 
         // NODE A: WALLET TOPUP PROTOCOL
         if (txData.serviceType === 'Top-Up' || txData.type === 'credit') {
-            tx.update(walletRef, { 
+            tx.set(walletRef, { 
                 balance: FieldValue.increment(totalPaid),
                 points: FieldValue.increment(pointsEarned),
                 updatedAt: FieldValue.serverTimestamp() 
-            });
+            }, { merge: true });
+            
             tx.update(userRef, { 
                 'wallet.balance': FieldValue.increment(totalPaid),
                 'wallet.points': FieldValue.increment(pointsEarned)
@@ -97,7 +97,8 @@ export async function POST(request: NextRequest) {
                 'Food': 'food_orders',
                 'Bus': 'bus',
                 'Handyman': 'handyman_jobs',
-                'Nanny': 'nanny_jobs'
+                'Nanny': 'nanny_jobs',
+                'Hotel': 'hotel_bookings'
             };
 
             const statusMap: Record<string, string> = {
@@ -106,7 +107,8 @@ export async function POST(request: NextRequest) {
                 'Food': 'pending',
                 'Bus': 'booked',
                 'Handyman': 'requested',
-                'Nanny': 'requested'
+                'Nanny': 'requested',
+                'Hotel': 'booked'
             };
 
             const missionRef = db.collection(collectionMap[type] || 'missions').doc(id);
@@ -134,7 +136,7 @@ export async function POST(request: NextRequest) {
             completedAt: FieldValue.serverTimestamp(),
         });
 
-        // Mirror to user's history
+        // Mirror to user history
         const userTxRef = db.collection('users').doc(userId).collection('transactions').doc(reference);
         tx.set(userTxRef, {
             ...txData,
