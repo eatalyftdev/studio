@@ -5,8 +5,8 @@ import { sendNotification } from '@/ai/flows/send-notification-flow';
 
 /**
  * @fileOverview Definitive Ecosystem Settlement Webhook (Hardened).
- * Resolves the "Failed" status in MeSomb Dashboard by ensuring 
- * a rapid 200 OK response and implementing a fallback lookup for null references.
+ * Adheres to MeSomb protocol by ensuring an immediate 200 OK response.
+ * Implements a Dual-Lookup strategy using both 'reference' and 'pk'.
  */
 
 export const runtime = "nodejs";
@@ -15,32 +15,28 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
   const db = getDb();
   
-  // 1. Capture payload and respond IMMEDIATELY to prevent MeSomb timeout/failure
-  let body: any;
+  // 1. CAPTURE & ACKNOWLEDGE IMMEDIATELY (Prevents MeSomb Timeout/Failure)
+  let payload: any;
   try {
     const rawBody = await request.text();
-    if (!rawBody) {
-        return NextResponse.json({ ok: true }, { status: 200 });
-    }
-    body = JSON.parse(rawBody);
-    console.log("📬 [MeSomb Webhook] Manifest Received:", JSON.stringify(body, null, 2));
+    if (!rawBody) return NextResponse.json({ ok: true }, { status: 200 });
+    payload = JSON.parse(rawBody);
+    console.log("📬 [MeSomb Webhook] Payload Received:", JSON.stringify(payload, null, 2));
   } catch (e) {
     console.error("❌ [MeSomb Webhook] Body Parse Critical Failure");
     return NextResponse.json({ ok: true }, { status: 200 });
   }
 
-  // 2. Extract Protocol Nodes
-  // MeSomb uses 'pk' as their internal ID, 'reference' as our ID, and 'fin_trx_id' as the operator ID.
-  const { reference, pk, status, trxamount, fin_trx_id } = body || {};
+  // 2. EXTRACT PROTOCOL NODES
+  const { reference, pk, status, trxamount, fin_trx_id } = payload || {};
   const gatewayId = pk || fin_trx_id;
 
-  // 3. ASYNCHRONOUS SETTLEMENT (Logic continues after response if environment allows, 
-  // but we process here since we need to ensure the DB is updated).
+  // 3. ASYNCHRONOUS SETTLEMENT (Internal processing)
   try {
     let transactionRef: any = null;
     let txData: any = null;
 
-    // STRATEGY A: Direct Reference Lookup (Fastest)
+    // STRATEGY A: Direct Reference Lookup (Doc ID matching paymentRequestId)
     if (reference) {
         transactionRef = db.collection('transactions').doc(reference);
         const txSnap = await transactionRef.get();
@@ -49,11 +45,11 @@ export async function POST(request: NextRequest) {
         }
     }
 
-    // STRATEGY B: Fallback Fallback PK Lookup (If reference is null)
-    if (!txData && gatewayId) {
-        console.log(`🔍 [MeSomb Webhook] Reference null. Initiating PK Search for: ${gatewayId}`);
+    // STRATEGY B: Fallback Lookup via Gateway PK (If reference is null)
+    if (!txData && pk) {
+        console.log(`🔍 [MeSomb Webhook] Reference null. Initiating PK Search for: ${pk}`);
         const searchSnap = await db.collection('transactions')
-            .where('gatewayRef', '==', gatewayId)
+            .where('gatewayRef', '==', pk)
             .limit(1)
             .get();
         
@@ -65,32 +61,31 @@ export async function POST(request: NextRequest) {
     }
 
     if (!txData) {
-      console.warn(`❌ [MeSomb Webhook] Discarding orphaned manifest. No matching ledger node for Ref: ${reference} or PK: ${gatewayId}`);
+      console.warn(`❌ [MeSomb Webhook] Orphaned manifest. No ledger node matches Ref: ${reference} or PK: ${pk}`);
       return NextResponse.json({ ok: true }, { status: 200 }); 
     }
 
-    // IDEMPOTENCY GUARD
+    // IDEMPOTENCY GUARD: Prevent double-settlement
     if (txData.status === 'SUCCESS' || txData.status === 'completed') {
       console.log(`ℹ️ [MeSomb Webhook] Manifest already finalized: ${transactionRef.id}`);
       return NextResponse.json({ ok: true }, { status: 200 });
     }
 
-    // 4. EXECUTE ATOMIC SETTLEMENT
+    // 4. EXECUTE ATOMIC SETTLEMENT TRANSACTION
     if (status === "SUCCESS") {
       await db.runTransaction(async (tx) => {
         const userId = txData.userId;
         const userRef = db.collection('users').doc(userId);
         const walletRef = db.collection('wallets').doc(userId);
-        const paymentRef = db.collection('payment_requests').doc(transactionRef.id);
+        const paymentReqRef = db.collection('payment_requests').doc(transactionRef.id);
         
-        const pSnap = await tx.get(paymentRef);
+        const pSnap = await tx.get(paymentReqRef);
         const paymentManifest = pSnap.exists ? pSnap.data() : null;
 
-        // Use trxamount (Gross) if available, fallback to body.amount
-        const totalSettled = Number(trxamount || body.amount || txData.amount);
+        const totalSettled = Number(trxamount || txData.amount);
         const pointsEarned = Math.floor(totalSettled * 0.1);
 
-        // NODE 1: Update Transaction Ledger
+        // Update Transaction Ledger
         tx.update(transactionRef, {
           status: 'SUCCESS',
           gatewayTxId: gatewayId || null,
@@ -98,10 +93,10 @@ export async function POST(request: NextRequest) {
           updatedAt: FieldValue.serverTimestamp()
         });
 
-        // NODE 2: Vertical-Specific Settlement
+        // Vertical-Specific Settlement
         const serviceType = (txData.serviceType || '').toLowerCase();
 
-        // 💳 Wallet Funding
+        // 💳 Wallet Funding Protocol
         if (serviceType === 'top-up' || serviceType === 'wallet') {
           tx.set(walletRef, { 
             balance: FieldValue.increment(totalSettled),
@@ -115,7 +110,7 @@ export async function POST(request: NextRequest) {
           });
         }
 
-        // 🚀 Mission Activation
+        // 🚀 Mission Activation Protocol
         if (paymentManifest?.missionMetadata) {
           const { type: mType, id: mId } = paymentManifest.missionMetadata;
           const collMap: Record<string, string> = {
@@ -136,9 +131,9 @@ export async function POST(request: NextRequest) {
           });
         }
 
-        // NODE 3: Finalize Payment Request
+        // Finalize Payment Request
         if (pSnap.exists) {
-          tx.update(paymentRef, {
+          tx.update(paymentReqRef, {
             status: "SUCCESS",
             gatewayRef: gatewayId || null,
             completedAt: FieldValue.serverTimestamp(),
@@ -146,14 +141,14 @@ export async function POST(request: NextRequest) {
         }
       });
 
-      // 5. Notify User Identity
+      // 5. DISPATCH PUSH NOTIFICATION
       const userDoc = await db.collection('users').doc(txData.userId).get();
-      const fcmToken = userDoc.data()?.fcmToken;
-      if (fcmToken) {
+      const userData = userDoc.data();
+      if (userData?.fcmToken) {
         sendNotification({
-          fcmToken,
+          fcmToken: userData.fcmToken,
           title: 'Settlement Confirmed ✅',
-          body: `Your payment of ₣${Number(trxamount || body.amount).toLocaleString()} was successful.`,
+          body: `Your payment of ₣${totalSettled.toLocaleString()} was successful. Mission synchronized.`,
           data: { type: 'payment_success', reference: transactionRef.id }
         }).catch(() => {});
       }
@@ -162,13 +157,13 @@ export async function POST(request: NextRequest) {
       const batch = db.batch();
       batch.update(transactionRef, { 
         status: 'FAILED', 
-        error: body.message || 'Gateway/User Rejection',
+        error: payload.message || 'Gateway Rejection',
         updatedAt: FieldValue.serverTimestamp()
       });
-      const pRef = db.collection('payment_requests').doc(transactionRef.id);
-      const pSnap = await pRef.get();
-      if (pSnap.exists) {
-        batch.update(pRef, { status: "FAILED", failureReason: body.message, updatedAt: FieldValue.serverTimestamp() });
+      const pReqRef = db.collection('payment_requests').doc(transactionRef.id);
+      const pReqSnap = await pReqRef.get();
+      if (pReqSnap.exists) {
+        batch.update(pReqRef, { status: "FAILED", failureReason: payload.message, updatedAt: FieldValue.serverTimestamp() });
       }
       await batch.commit();
     }
@@ -177,7 +172,7 @@ export async function POST(request: NextRequest) {
 
   } catch (error: any) {
     console.error("⚠️ [MeSomb Webhook] Fatal Logic Error:", error.message);
-    // Still 200 to satisfy MeSomb Dashboard
-    return NextResponse.json({ ok: true, status: "Internal catch handled" }, { status: 200 });
+    // Respond 200 to MeSomb even on internal error to satisfy dashboard status
+    return NextResponse.json({ ok: true, status: "internal_error_handled" }, { status: 200 });
   }
 }

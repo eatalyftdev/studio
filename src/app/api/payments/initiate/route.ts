@@ -54,9 +54,9 @@ export async function POST(request: NextRequest) {
     }
 
     const mesomb = new PaymentOperation({
-        applicationKey: config.applicationKey,
-        accessKey: config.accessKey,
-        secretKey: config.secretKey,
+      applicationKey: config.applicationKey,
+      accessKey: config.accessKey,
+      secretKey: config.secretKey,
     });
 
     // 3. Initialize Ledger Entry (PRE-PAYMENT RECORDING)
@@ -84,15 +84,21 @@ export async function POST(request: NextRequest) {
             currency: "XAF",
             country: "CM",
             nonce: uuidv4(),
-            reference: paymentRequestId, // Link to our internal ID for webhook resolution
-            description: `${paymentData.missionMetadata?.type || 'Eatalyft'} Payment`,
+            reference: paymentRequestId, // CRITICAL: Link to our internal ID for webhook resolution
+            description: `EataLyft ${paymentData.missionMetadata?.type || 'Mission'} Payment`,
         });
 
-        // 5. Update Manifest State
+        // 5. Update Manifest State with Gateway PK for Fallback Lookup
         await paymentRef.update({
             status: "PROCESSING",
-            gatewayRef: response.transactionId || null,
+            gatewayRef: response.transactionId || null, // This is 'pk' in MeSomb
             payerNumber: phoneNumber,
+            updatedAt: Timestamp.now()
+        });
+
+        // Sync to transaction ledger as well
+        await transactionRef.update({
+            gatewayRef: response.transactionId || null,
             updatedAt: Timestamp.now()
         });
 
