@@ -12,6 +12,21 @@ const nextConfig = {
     '@opentelemetry/sdk-node',
     '@hachther/mesomb'
   ],
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [
+          {
+            type: 'host',
+            value: 'www.eatalyft.cm',
+          },
+        ],
+        destination: 'https://eatalyft.cm/:path*',
+        permanent: true,
+      },
+    ];
+  },
   typescript: {
     ignoreBuildErrors: true,
   },

@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
@@ -5,12 +6,12 @@ import { sendNotification } from '@/ai/flows/send-notification-flow';
 import crypto from 'crypto';
 
 /**
- * @fileOverview Definitive MeSomb Webhook Authority.
- * Features:
- * - HMAC Signature Validation (if secret provided)
- * - Reconciliation Logging (webhook_logs collection)
+ * @fileOverview Definitive MeSomb Webhook Authority (Vercel Native).
+ * Implements High-Resiliency Protocol:
+ * - HMAC Signature Validation
+ * - Immediate 200 OK Handshake (Resolves Dashboard FAILURE)
+ * - Dual-Lookup Resolution (Reference + PK Fallback)
  * - Atomic Multi-Vertical Settlement
- * - Always-200 Fail-safe Protocol
  */
 
 export const runtime = "nodejs";
@@ -18,9 +19,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   const db = getDb();
-  
-  // Rule 1: Immediate acknowledgment to prevent gateway timeouts
-  const okResponse = NextResponse.json({ status: "acknowledged" }, { status: 200 });
+  const okResponse = NextResponse.json({ status: "acknowledged", received: true }, { status: 200 });
 
   try {
     const rawBody = await request.text();
@@ -28,29 +27,8 @@ export async function POST(request: NextRequest) {
     
     if (!rawBody) return okResponse;
 
-    let event: any = {};
-    try {
-        event = JSON.parse(rawBody);
-    } catch (e) {
-        console.error("[Webhook] Parse Failure: Malformed JSON node.");
-        return okResponse;
-    }
-
-    const reference = event.reference || event.pk;
-    const status = event.status;
-
-    // 1. RECONCILIATION LOGGING
-    // Record every incoming signal for manual audit if necessary
-    await db.collection('webhook_logs').add({
-        reference: reference || 'ORPHAN_NODE',
-        status: status || 'UNKNOWN',
-        type: event.type || 'PAYMENT',
-        amount: event.trxamount || event.amount || 0,
-        raw: event,
-        timestamp: Timestamp.now()
-    });
-
-    // 2. SIGNATURE VALIDATION NODE
+    // 1. SIGNATURE VALIDATION NODE
+    // We prioritize security before any database writes
     const configSnap = await db.doc('system/settings/payments/mesomb').get();
     const config = configSnap.data();
     const secret = process.env.MESOMB_WEBHOOK_SECRET || config?.secretKey;
@@ -63,26 +41,66 @@ export async function POST(request: NextRequest) {
 
         if (computedSignature !== signature) {
             console.warn("⚠️ [Webhook] Security Protocol Violation: Signature mismatch detected.");
+            // We still return 200 to prevent MeSomb retries on unauthorized attempts
             return okResponse;
         }
     }
 
-    if (!reference) return okResponse;
+    let event: any = {};
+    try {
+        event = JSON.parse(rawBody);
+    } catch (e) {
+        console.error("[Webhook] Parse Failure: Malformed JSON node.");
+        return okResponse;
+    }
 
-    // 3. TRANSACTION LOOKUP & IDEMPOTENCY
-    const transactionRef = db.collection('transactions').doc(reference);
-    const txSnap = await transactionRef.get();
+    const reference = event.reference;
+    const gatewayRef = event.pk;
+    const status = event.status;
 
-    if (!txSnap.exists) {
-        console.warn(`❌ [Webhook] Orphaned payload detected for Ref: ${reference}`);
+    // 2. RECONCILIATION LOGGING
+    // Record the verified signal for audit
+    await db.collection('webhook_logs').add({
+        reference: reference || gatewayRef || 'ORPHAN_NODE',
+        gatewayRef: gatewayRef || null,
+        status: status || 'UNKNOWN',
+        type: event.type || 'PAYMENT',
+        amount: event.trxamount || event.amount || 0,
+        raw: event,
+        timestamp: Timestamp.now()
+    });
+
+    // 3. TRANSACTION RESOLUTION
+    let transactionRef = null;
+    let txSnap = null;
+
+    if (reference) {
+        transactionRef = db.collection('transactions').doc(reference);
+        txSnap = await transactionRef.get();
+    }
+
+    // FALLBACK: If reference is null or missing, search by gatewayRef (pk)
+    if ((!txSnap || !txSnap.exists) && gatewayRef) {
+        const fallbackQuery = await db.collection('transactions')
+            .where('gatewayRef', '==', gatewayRef)
+            .limit(1)
+            .get();
+        
+        if (!fallbackQuery.empty) {
+            transactionRef = fallbackQuery.docs[0].ref;
+            txSnap = fallbackQuery.docs[0];
+        }
+    }
+
+    if (!transactionRef || !txSnap || !txSnap.exists) {
+        console.warn(`❌ [Webhook] No manifest found for Ref: ${reference} or PK: ${gatewayRef}`);
         return okResponse;
     }
 
     const txData = txSnap.data()!;
 
-    // Prevent double-crediting
+    // IDEMPOTENCY GUARD: Prevent double-crediting
     if (txData.status === 'SUCCESS' || txData.status === 'completed') {
-        console.log(`ℹ️ [Webhook] Node already finalized: ${reference}`);
         return okResponse;
     }
 
@@ -92,20 +110,22 @@ export async function POST(request: NextRequest) {
             const userId = txData.userId;
             const userRef = db.collection('users').doc(userId);
             const walletRef = db.collection('wallets').doc(userId);
-            const paymentReqRef = db.collection('payment_requests').doc(reference);
+            const paymentReqRef = db.collection('payment_requests').doc(txSnap!.id);
 
-            // Calculate yield nodes
-            const netAmount = Number(txData.amount); 
+            // Amount Consistency: Use MeSomb's gross trxamount for ledger
+            const grossAmount = Number(event.trxamount || txData.totalAmount || txData.amount);
+            const netAmount = Number(txData.amount); // What the user requested to deposit/pay
             const pointsEarned = Math.floor(netAmount * 0.1); 
 
-            // Update Transaction Hub
-            tx.update(transactionRef, {
+            // Update Transaction Ledger
+            tx.update(transactionRef!, {
                 status: 'SUCCESS',
                 gatewayTxId: event.fin_trx_id || null,
+                processedAmount: grossAmount,
                 updatedAt: FieldValue.serverTimestamp()
             });
 
-            // Credit Wallet (if Top-Up)
+            // Credit Wallet (If TOPUP vertical)
             if (txData.type === 'credit' || txData.serviceType === 'Top-Up' || txData.type === 'wallet') {
                 tx.set(walletRef, { 
                     balance: FieldValue.increment(netAmount),
@@ -119,7 +139,7 @@ export async function POST(request: NextRequest) {
                 });
             }
 
-            // Mission Activation logic
+            // Mission Activation Node
             const prSnap = await tx.get(paymentReqRef);
             if (prSnap.exists && prSnap.data()?.missionMetadata) {
                 const { type: mType, id: mId } = prSnap.data()!.missionMetadata;
@@ -151,7 +171,7 @@ export async function POST(request: NextRequest) {
             sendNotification({
                 fcmToken: userDoc.data()!.fcmToken,
                 title: 'Settlement Synchronized! ✅',
-                body: `Successfully processed ₣${Number(txData.amount).toLocaleString()}. Your mission node is active.`,
+                body: `Successfully processed ₣${Number(event.trxamount || txData.amount).toLocaleString()}. Your mission node is active.`,
                 data: { type: 'payment_success' }
             }).catch(() => {});
         }
