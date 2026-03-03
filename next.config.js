@@ -1,6 +1,6 @@
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  /* config options here */
   reactStrictMode: false,
   serverExternalPackages: [
     'genkit',
@@ -9,7 +9,9 @@ const nextConfig = {
     '@genkit-ai/google-genai',
     '@opentelemetry/instrumentation',
     '@opentelemetry/sdk-node',
-    '@hachther/mesomb'
+    '@hachther/mesomb',
+    'firebase-admin',
+    'json2csv'
   ],
   transpilePackages: ['recharts', '@hachther/mesomb'],
   async redirects() {

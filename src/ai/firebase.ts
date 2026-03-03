@@ -1,7 +1,8 @@
+
 /**
  * @fileOverview Hardened Firebase Admin SDK initialization node.
  * Bypasses Firestore Security Rules for server-side financial operations.
- * Optimized for Railway/Vercel/Render environments using a lazy singleton pattern.
+ * Optimized for Railway/Vercel/Render/Studio environments using a lazy singleton pattern.
  */
 
 import * as admin from 'firebase-admin';
@@ -24,6 +25,7 @@ function getAdminApp(): admin.app.App | null {
       privateKey = privateKey.replace(/\\n/g, '\n').replace(/^"(.*)"$/, '$1').trim();
     }
 
+    // 1. Primary Sync: Credential-based initialization
     if (projectId && clientEmail && privateKey) {
       try {
         return admin.initializeApp({
@@ -39,15 +41,20 @@ function getAdminApp(): admin.app.App | null {
       }
     }
 
-    // Fallback: Default Credentials (if service account JSON is explicitly mapped by host)
-    return admin.initializeApp();
+    // 2. Secondary Sync: Attempt zero-config initialization (Google Cloud / App Hosting)
+    try {
+        return admin.initializeApp();
+    } catch (e) {
+        console.warn("[Admin SDK] Zero-config failed. Node registry operating in client-fallback mode.");
+        return null;
+    }
   } catch (error) {
     console.error("[Admin SDK] Fatal Initialization failure. Node registry offline.");
     return null;
   }
 }
 
-// Singleton Instances for Backend Performance
+// Singleton Instance Getters with internal safety catch
 export function getDb(): FirebaseFirestore.Firestore | null { 
     try {
         const app = getAdminApp();
