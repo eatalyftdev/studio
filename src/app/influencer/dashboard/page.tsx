@@ -5,9 +5,9 @@
  * Centralized node for managing promo campaigns and yield analytics.
  */
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc, addDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { collection, query, where, orderBy, doc, addDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
     Activity, 
@@ -31,6 +31,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -129,7 +130,7 @@ export default function InfluencerDashboard() {
                         <div className="absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background bg-green-500 animate-pulse"></div>
                     </div>
                     <div className="flex flex-col min-w-0">
-                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none">{user?.displayName?.split(' ')[0]} Hub</h1>
+                        <h1 className="text-xl font-black uppercase tracking-tighter leading-none">{user?.displayName?.split(' ')[0] || 'Influencer'} Hub</h1>
                         <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em] mt-1.5 flex items-center gap-1.5">
                             <Activity size={10} className="animate-pulse" /> 
                             Creator Node Live
@@ -201,7 +202,7 @@ export default function InfluencerDashboard() {
                                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
                                 <div className="flex justify-between items-start mb-8">
                                     <div className="space-y-1">
-                                        <Badge className="bg-primary/10 text-primary border-primary/20 font-black text-[10px] tracking-widest uppercase px-3 h-6 mb-2">#{promo.code}</Badge>
+                                        <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 font-black text-[10px] tracking-widest uppercase px-3 h-6 mb-2">#{promo.code}</Badge>
                                         <h4 className="text-xl font-black uppercase tracking-tighter leading-none">{promo.name}</h4>
                                     </div>
                                     <div className="text-right">
@@ -237,7 +238,7 @@ export default function InfluencerDashboard() {
                                         </span>
                                     </div>
                                 </div>
-                                <div className="absolute -right-6 -bottom-6 size-32 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000"></div>
+                                <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-1000"></div>
                             </div>
                         ))}
 

@@ -1,9 +1,9 @@
 .next/
 node_modules/
 dist/
-.turbo/
-.vercel/
-out/
 build/
+.cache/
+.git/
 package-lock.json
+yarn.lock
 *.log
