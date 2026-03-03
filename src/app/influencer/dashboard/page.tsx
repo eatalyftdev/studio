@@ -5,9 +5,9 @@
  * Centralized node for managing promo campaigns and yield analytics.
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useUser, useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
-import { collection, query, where, orderBy, doc, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, orderBy, limit, doc, addDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
     Activity, 
@@ -37,6 +37,8 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import Link from 'next/link';
 
 type PromoCode = {
     id: string;
@@ -126,7 +128,7 @@ export default function InfluencerDashboard() {
                         </Avatar>
                         <div className="absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-background bg-green-500 animate-pulse"></div>
                     </div>
-                    <div className="flex flex-col">
+                    <div className="flex flex-col min-w-0">
                         <h1 className="text-xl font-black uppercase tracking-tighter leading-none">{user?.displayName?.split(' ')[0]} Hub</h1>
                         <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em] mt-1.5 flex items-center gap-1.5">
                             <Activity size={10} className="animate-pulse" /> 
@@ -183,7 +185,7 @@ export default function InfluencerDashboard() {
                 {/* 2. Campaign Manifest */}
                 <section className="space-y-8">
                     <div className="flex items-center justify-between px-1">
-                        <div className="flex flex-col">
+                        <div className="flex flex-col gap-1">
                             <h3 className="text-2xl font-black uppercase tracking-tighter">My Campaigns</h3>
                             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] opacity-60">Verified Node Manifest</p>
                         </div>
