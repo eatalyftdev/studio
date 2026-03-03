@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { 
     ArrowLeft, Wallet, Sparkles, Receipt, ShieldCheck, Smartphone, Loader2, ArrowRight, Tag,
-    SmartphoneNfc, Activity, Star, Truck, Car, Bus, Utensils, X, CircleDollarSign, Wrench, Baby, BedDouble, ShieldAlert
+    SmartphoneNfc, Activity, Star, Truck, Car, Bus, Utensils, X, CircleDollarSign, Wrench, Baby, BedDouble, ShieldAlert, Zap
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
