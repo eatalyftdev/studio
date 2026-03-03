@@ -3,6 +3,7 @@
 /**
  * @fileOverview Influencer Protocol Layout & Auth Guard.
  * Synchronizes session data with the influencer role node.
+ * Integrated with the ergonomic mobile navigation terminal.
  */
 
 import React, { ReactNode, useEffect, useState } from 'react';
@@ -50,7 +51,7 @@ export default function InfluencerLayout({ children }: { children: ReactNode }) 
 
     return (
         <div className="min-h-screen bg-background text-foreground font-display flex flex-col transition-colors duration-700">
-            <main className="flex-1 flex flex-col">
+            <main className="flex-1 flex flex-col relative overflow-x-hidden">
                 {children}
             </main>
             <InfluencerNav />
