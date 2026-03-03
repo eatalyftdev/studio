@@ -5,12 +5,13 @@
  * High-fidelity financial node for tracking redemption yields and payouts.
  */
 
-import React, { useMemo } from 'react';
-import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import React, { useMemo, useState, useEffect } from 'react';
+import { useUser, useDoc, useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import LoadingSpinner from '@/components/loading-spinner';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { doc, collection, query, orderBy, limit } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { 
     ArrowLeft, 
     Wallet, 
@@ -82,11 +83,11 @@ export default function InfluencerWalletPage() {
 
             <main className="max-w-5xl mx-auto w-full p-6 md:p-10 lg:p-12 space-y-12">
                 <section className="p-10 rounded-[3rem] bg-gradient-to-br from-[#1c2434] via-primary to-black text-white shadow-2xl relative overflow-hidden group">
-                    <div className="absolute -right-10 -top-10 size-64 bg-primary/10 rounded-full blur-[80px] group-hover:bg-primary/20 transition-colors duration-1000"></div>
+                    <div className="absolute -right-10 -top-10 size-64 bg-primary/10 rounded-full blur-[80px] group-hover:scale-110 transition-transform duration-1000"></div>
                     <div className="relative z-10 space-y-1">
                         <p className="text-white/40 text-[10px] font-black uppercase tracking-[0.4em]">Withdrawable Yield</p>
                         <div className="flex items-baseline gap-3">
-                            <span className="text-primary text-3xl font-black italic">₣</span>
+                            <span className="text-primary text-xl font-black italic">₣</span>
                             <h2 className="text-6xl md:text-7xl font-black tracking-tighter leading-none">
                                 {wallet?.balance?.toLocaleString(undefined, { minimumFractionDigits: 2 }) ?? '0.00'}
                             </h2>

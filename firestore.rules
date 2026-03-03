@@ -101,8 +101,10 @@ service cloud.firestore {
     }
 
     match /promo_usage/{usageId} {
-      allow read: if isInfluencer() && resource.data.promoId in get(/databases/$(database)/documents/influencers/$(uid())).data.managedPromos || isAdmin();
+      // Allow influencers to audit usage of their own codes
+      allow read: if isInfluencer() && get(/databases/$(database)/documents/promo_codes/$(resource.data.promoId)).data.creatorId == uid();
       allow read: if isSignedIn() && (usageId.startsWith(uid()) || resource.data.userId == uid());
+      allow read: if isAdmin() || isAccountant();
     }
 
     /* =====================================================
