@@ -3,11 +3,11 @@
 /**
  * @fileOverview Redefined Lyft Pilot Active Mission Terminal.
  * Optimized mission commencement geometry with fluid scroll logic.
- * Now handles payment requirements for wallet settlements at completion.
+ * Corrected Firestore manifest path to point to the global rides registry.
  */
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useUser, useDoc, useFirestore } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -85,7 +85,7 @@ function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: {
     ride: Ride, 
     driver: any, 
     isDark: boolean,
-    onRouteInfo: (info: { distance: string, duration: string }) => void 
+    onRouteInfo: (info: { distance: string, duration: string, durationValue: number }) => void 
 }) {
     const [directions, setDirections] = useState<google.maps.DirectionsResult | null>(null);
     const mapRef = useRef<google.maps.Map | null>(null);
@@ -109,7 +109,8 @@ function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: {
                 const leg = res.routes[0].legs[0];
                 onRouteInfo({
                     distance: leg.distance?.text || '',
-                    duration: leg.duration?.text || ''
+                    duration: leg.duration?.text || '',
+                    durationValue: leg.duration?.value || 0
                 });
                 if (mapRef.current) {
                     const bounds = new google.maps.LatLngBounds();
@@ -168,7 +169,7 @@ export default function DriverRidePage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isDark, setIsDark] = useState(false);
     const [driverData, setDriverData] = useState<any>(null);
-    const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '' });
+    const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
     const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
 
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
@@ -179,7 +180,7 @@ export default function DriverRidePage() {
         libraries,
     });
 
-    const handleRouteInfo = useCallback((info: { distance: string, duration: string }) => {
+    const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
         setRouteInfo(info);
     }, []);
 
@@ -187,6 +188,7 @@ export default function DriverRidePage() {
         setIsDark(document.documentElement.classList.contains('dark'));
         if (!firestore || !rideId) return;
 
+        // AUTHENTIC MANIFEST SYNC: Points to the global /rides collection
         const rideRef = doc(firestore, 'rides', rideId);
         const unsubscribe = onSnapshot(rideRef, async (snap) => {
             if (snap.exists()) {
@@ -211,7 +213,7 @@ export default function DriverRidePage() {
             } else {
                 router.replace('/driver/dashboard');
             }
-        });
+        }, () => setIsLoading(false));
 
         return () => unsubscribe();
     }, [firestore, rideId, router]);
@@ -219,9 +221,8 @@ export default function DriverRidePage() {
     const handleFinishMission = async () => {
         if (!ride) return;
         
-        // Mock actual metrics for completion
         const distanceMeters = routeInfo.distance ? parseFloat(routeInfo.distance) * 1000 : 5000;
-        const durationMinutes = routeInfo.duration ? parseInt(routeInfo.duration) : 15;
+        const durationMinutes = routeInfo.duration ? parseInt(duration) : 15;
 
         const result = await finishRide(ride.id, distanceMeters, durationMinutes);
         

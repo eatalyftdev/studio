@@ -16,6 +16,7 @@ export async function POST(request: NextRequest) {
   const auth = getAuth();
   
   if (!db || !auth) {
+      console.error("[Accept API] Fatal: Firebase services unavailable.");
       return NextResponse.json({ 
           error: 'DATABASE_OFFLINE', 
           message: 'The authority hub is currently inaccessible.' 
@@ -29,9 +30,14 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing credentials.' }, { status: 401 });
     }
 
-    const decodedToken = await auth.verifyIdToken(token);
-    const driverId = decodedToken.uid;
+    let decodedToken;
+    try {
+        decodedToken = await auth.verifyIdToken(token);
+    } catch (tokenErr: any) {
+        return NextResponse.json({ error: 'AUTH_FAILED', message: 'Invalid token node.' }, { status: 401 });
+    }
 
+    const driverId = decodedToken.uid;
     const body = await request.json();
     const { rideId } = body;
 
@@ -46,7 +52,7 @@ export async function POST(request: NextRequest) {
         const rideSnap = await tx.get(rideRef);
         const driverSnap = await tx.get(driverRef);
 
-        if (!rideSnap.exists) throw new Error("Mission node expired.");
+        if (!rideSnap.exists) throw new Error("Mission manifest not found in current grid.");
         const ride = rideSnap.data()!;
         
         if (ride.status !== 'searching' || ride.driverId) {
@@ -109,8 +115,7 @@ export async function POST(request: NextRequest) {
             .get();
             
         requestsSnap.forEach(doc => {
-            const data = doc.data();
-            if (data.driverId === driverId) {
+            if (doc.data().driverId === driverId) {
                 tx.update(doc.ref, { status: 'accepted', updatedAt: Timestamp.now() });
             } else {
                 tx.update(doc.ref, { status: 'expired', updatedAt: Timestamp.now() });

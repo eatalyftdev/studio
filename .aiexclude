@@ -3,6 +3,8 @@ node_modules/
 dist/
 build/
 .cache/
-public/assets/
-*.log
+.git/
 package-lock.json
+yarn.lock
+*.log
+.vercel/
