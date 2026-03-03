@@ -181,7 +181,7 @@ export default function DriverRideCompletePage() {
                                 <div className="relative mx-auto w-fit">
                                     <Avatar className="size-20 border-4 border-background shadow-2xl rounded-[1.5rem] relative z-10">
                                         <AvatarImage src={rideUser?.photoURL || userPortrait?.imageUrl} className="object-cover" />
-                                        <AvatarFallback className="bg-secondary text-primary font-black text-xl uppercase">{rideUser?.firstName?.[0]}</AvatarFallback>
+                                        <AvatarFallback className="font-black bg-secondary text-primary font-black text-xl uppercase">{rideUser?.firstName?.[0]}</AvatarFallback>
                                     </Avatar>
                                     <div className="absolute -bottom-1 -right-1 size-6 bg-green-500 rounded-full border-4 border-background flex items-center justify-center z-20 shadow-lg">
                                         <Check size={12} className="text-white stroke-[4px]" />

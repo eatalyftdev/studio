@@ -1,7 +1,8 @@
 .next/
 node_modules/
 dist/
+build/
 .cache/
 .vercel/
+.firebase/
 out/
-build/

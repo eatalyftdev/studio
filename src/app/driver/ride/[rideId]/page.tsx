@@ -6,9 +6,9 @@
  * Corrected Firestore manifest path to point to the global rides registry.
  */
 
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { useUser, useDoc, useFirestore } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
@@ -44,7 +44,6 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { format } from 'date-fns';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 type Ride = {
     id: string;
@@ -156,11 +155,12 @@ function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: {
     );
 }
 
-export default function DriverRidePage() {
+function DriverRideTerminalContent() {
     const router = useRouter();
     const params = useParams();
     const rideId = params.rideId as string;
     const firestore = useFirestore();
+    const { user: agentUser, isUserLoading } = useUser();
     const { toast } = useToast();
     const { markArrived, beginRide, finishRide, isActionLoading } = useDriverActions();
 
@@ -171,14 +171,6 @@ export default function DriverRidePage() {
     const [driverData, setDriverData] = useState<any>(null);
     const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
     const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
-
-    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-    const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
-
-    const { isLoaded } = useLoadScript({
-        googleMapsApiKey: isKeyValid ? apiKey : '',
-        libraries,
-    });
 
     const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
         setRouteInfo(info);
@@ -193,7 +185,6 @@ export default function DriverRidePage() {
         setIsDark(document.documentElement.classList.contains('dark'));
         if (!firestore || !rideId) return;
 
-        // AUTHENTIC MANIFEST SYNC: Points to the global /rides collection
         const rideRef = doc(firestore, 'rides', rideId);
         const unsubscribe = onSnapshot(rideRef, async (snap) => {
             if (snap.exists()) {
@@ -241,10 +232,9 @@ export default function DriverRidePage() {
         }
     };
 
-    if (isLoading || !isLoaded) return <LoadingSpinner />;
+    if (isLoading || isUserLoading) return <LoadingSpinner />;
     if (!ride) return null;
 
-    const isArriving = ride.status === 'matched' || ride.status === 'driver_arriving';
     const hasArrived = ride.status === 'driver_arriving';
     const isInProgress = ride.status === 'in_progress';
     const settlementUrl = typeof window !== 'undefined' ? `${window.location.origin}/settle/ride/${ride.id}` : '';
@@ -336,7 +326,7 @@ export default function DriverRidePage() {
 
                     <div className="p-6 bg-background border-t border-border/50 space-y-4 shrink-0 pb-10 sticky bottom-0 z-40">
                         <div className="grid grid-cols-2 gap-4">
-                            <Button asChild variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 flex flex-col gap-1 transition-all" asChild>
+                            <Button asChild variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 flex flex-col gap-1 transition-all">
                                 <Link href={ride.chatId ? `/chat/${ride.chatId}` : '#'}>
                                     <MessageSquare size={18} className="text-primary" />
                                     <span className="text-[10px] font-black uppercase tracking-widest">Chat</span>
@@ -412,9 +402,39 @@ export default function DriverRidePage() {
 }
 
 export default function DriverRidePage() {
+    const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    const isKeyValid = apiKey && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY';
+
+    const { isLoaded, loadError } = useLoadScript({
+        googleMapsApiKey: isKeyValid ? apiKey : '',
+        libraries,
+    });
+
+    if (!isKeyValid) {
+        return (
+            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+                <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
+                    <ShieldAlert size={40} />
+                </div>
+                <div className="space-y-2">
+                    <h2 className="text-2xl font-black uppercase tracking-tighter">Geospatial Node Offline</h2>
+                    <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
+                        The mobility grid requires a valid API key.
+                    </p>
+                </div>
+                <Button variant="outline" className="rounded-xl px-10 h-14 font-black uppercase tracking-widest text-[10px]" onClick={() => window.location.reload()}>
+                    Re-initialize Cluster
+                </Button>
+            </div>
+        );
+    }
+
+    if (loadError) return <div className="flex h-screen items-center justify-center uppercase font-black text-primary p-8 text-center bg-background">Map Node Failure</div>;
+    if (!isLoaded) return <LoadingSpinner />;
+
     return (
         <Suspense fallback={<LoadingSpinner />}>
-            <DeliveryTerminalContent />
+            <DriverRideTerminalContent />
         </Suspense>
     );
 }

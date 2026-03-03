@@ -199,7 +199,7 @@ export default function InfluencerProfilePage() {
                 <div className="lg:col-span-8 space-y-10">
                     <Card className="border-none shadow-sm bg-card rounded-[3rem] overflow-hidden">
                         <CardHeader className="bg-secondary/30 border-b border-border/10 p-8">
-                            <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-3">
+                            <CardTitle className="text-xl font-black uppercase tracking-tight flex items-center gap-3">
                                 <User className="text-primary size-5" /> Profile Intelligence
                             </CardTitle>
                         </CardHeader>
