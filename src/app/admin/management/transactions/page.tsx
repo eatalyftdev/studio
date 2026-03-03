@@ -4,6 +4,7 @@
  * @fileOverview Global Ecosystem Ledger Terminal.
  * Centralized audit hub for all financial movements.
  * Visualizes Fees, Gross, and Net amounts for high-fidelity auditing.
+ * Features production-ready CSV export node.
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -28,7 +29,10 @@ import {
     Clock,
     TrendingUp,
     Zap,
-    CircleDollarSign
+    CircleDollarSign,
+    Download,
+    FileText,
+    Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -42,6 +46,9 @@ import {
   CardTitle,
   CardDescription,
 } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { exportTransactionsCSVAction } from '@/app/admin/admin-actions';
+import { useToast } from '@/hooks/use-toast';
 
 type Transaction = {
     id: string;
@@ -91,8 +98,10 @@ const IdentityNode = ({ uid }: { uid: string }) => {
 
 export default function GlobalLedgerPage() {
     const firestore = useFirestore();
+    const { toast } = useToast();
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState('all');
+    const [isExporting, setIsExporting] = useState(false);
 
     const txQuery = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -121,6 +130,29 @@ export default function GlobalLedgerPage() {
         return { totalVolume, totalFees, count: valid.length };
     }, [transactions]);
 
+    const handleExport = async () => {
+        setIsExporting(true);
+        try {
+            const result = await exportTransactionsCSVAction();
+            if (result.success && result.csv) {
+                const blob = new Blob([result.csv], { type: 'text/csv' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.setAttribute('hidden', '');
+                a.setAttribute('href', url);
+                a.setAttribute('download', `eatalyft_ledger_${format(new Date(), 'yyyy-MM-dd')}.csv`);
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                toast({ title: "Ledger Exported", description: "CSV manifest downloaded to your device." });
+            } else throw new Error(result.error);
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: "Export Failed", description: e.message });
+        } finally {
+            setIsExporting(false);
+        }
+    };
+
     if (isLoading) return <LoadingSpinner />;
 
     return (
@@ -137,12 +169,18 @@ export default function GlobalLedgerPage() {
                 </div>
                 <div className="flex items-center gap-3 w-full sm:w-auto">
                     <div className="relative group flex-1 sm:w-64 max-w-xs">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Input className="h-12 pl-11 rounded-2xl bg-secondary/50 border-none shadow-inner font-bold text-sm" placeholder="Filter Ledger..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
                     </div>
-                    <Badge variant="outline" className="h-12 px-5 rounded-2xl font-black text-[9px] uppercase tracking-[0.3em] bg-background border-primary/20 text-primary animate-pulse">
-                        <ShieldCheck size={14} className="mr-2" /> AM-04 SECURE
-                    </Badge>
+                    <Button 
+                        onClick={handleExport}
+                        disabled={isExporting}
+                        variant="outline" 
+                        className="h-12 px-6 rounded-2xl font-black text-[9px] uppercase tracking-[0.2em] border-primary/20 text-primary bg-primary/5 hover:bg-primary hover:text-white transition-all shadow-sm gap-2"
+                    >
+                        {isExporting ? <Loader2 className="size-4 animate-spin" /> : <Download size={14} />}
+                        Export CSV
+                    </Button>
                 </div>
             </header>
 
@@ -150,7 +188,7 @@ export default function GlobalLedgerPage() {
                 <Card className="bg-primary text-white border-none shadow-2xl rounded-[2.5rem] overflow-hidden group">
                     <div className="absolute top-0 right-0 p-8 opacity-10 rotate-12 transition-transform group-hover:rotate-0 duration-1000"><TrendingUp size={120} /></div>
                     <CardContent className="p-8 space-y-2 relative z-10">
-                        <p className="text-white/40 text-[10px] font-black uppercase tracking-[0.4em]">Cumulative Gross</p>
+                        <p className="text-white/40 text-[10px] font-black uppercase tracking-[0.4em]">Cumulative Volume</p>
                         <h3 className="text-4xl font-black tracking-tighter leading-none">₣{stats.totalVolume.toLocaleString()}</h3>
                         <div className="mt-6 flex items-center gap-2 text-[9px] font-black uppercase tracking-widest bg-white/10 w-fit px-3 py-1 rounded-lg border border-white/10">
                             <CheckCircle2 size={12} /> {stats.count} Verified Nodes
