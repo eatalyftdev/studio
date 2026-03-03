@@ -4,7 +4,6 @@
  * @fileOverview Global Ecosystem Ledger Terminal.
  * Centralized audit hub for all financial movements across EataLyft.
  * Synchronized with the MeSomb Gateway and EataPay Wallet core.
- * Features state-aware visualization for Successful and Failed nodes.
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -16,21 +15,17 @@ import {
     ArrowUpRight, 
     ArrowDownLeft, 
     Search, 
-    Filter, 
     ShieldCheck, 
     Activity,
-    CreditCard,
     Wallet,
     Car,
     Utensils,
     Package,
     Bus,
     ChevronRight,
-    Smartphone,
     CheckCircle2,
     XCircle,
     Clock,
-    User,
     TrendingUp,
     Zap
 } from 'lucide-react';
@@ -196,7 +191,7 @@ export default function GlobalLedgerPage() {
                 <div className="flex items-center justify-between px-1">
                     <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground">Transaction Registry</h3>
                     <div className="flex gap-2">
-                        {['all', 'ride', 'food', 'parcel', 'topup'].map(f => (
+                        {['all', 'ride', 'food', 'parcel', 'top-up'].map(f => (
                             <button key={f} onClick={() => setActiveFilter(f)} className={cn("px-4 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all", activeFilter === f ? "bg-primary text-white shadow-lg shadow-primary/20" : "bg-secondary text-muted-foreground hover:bg-secondary/80")}>{f}</button>
                         ))}
                     </div>

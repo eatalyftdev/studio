@@ -17,6 +17,9 @@ export type PaymentInitiationData = {
 /**
  * Dispatches a payment initiation request to the Railway microservice.
  * Maps the serviceType to the appropriate Railway endpoint.
+ * 
+ * CRITICAL: The paymentRequestId is passed as the referenceId to ensure
+ * the webhook can correctly identify the transaction in Firestore.
  */
 export async function initiateRailwayPayment(data: PaymentInitiationData) {
   const apiBase = process.env.NEXT_PUBLIC_PAYMENT_API || 'https://mesomb-eatalyft-production.up.railway.app';
@@ -42,7 +45,7 @@ export async function initiateRailwayPayment(data: PaymentInitiationData) {
         amount: data.amount,
         operator: data.service, // Aligned with Railway handlePayment req.body
         userId: data.userId,
-        referenceId: data.paymentRequestId, // Used as the MeSomb reference
+        referenceId: data.paymentRequestId, // Used as the MeSomb reference for webhook correlation
       }),
     });
 

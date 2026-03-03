@@ -5,15 +5,12 @@ import { sendNotification } from '@/ai/flows/send-notification-flow';
 
 /**
  * @fileOverview Universal Ecosystem Settlement Webhook.
- * Orchestrates financial finality across all verticals: Ride, Food, Parcel, and Wallet.
- * Powered by Admin SDK to ensure ledger integrity.
- * Handles Failed Transaction Audit and Mission Activation.
+ * The absolute authority for financial finality in the EataLyft grid.
+ * Synchronizes Railway/MeSomb results with Firestore ledger and mission nodes.
  */
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
-
-const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 
 export async function POST(request: NextRequest) {
   const db = getDb();
@@ -22,86 +19,63 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     console.log("[Webhook] MeSomb Core Callback Received:", body);
     
+    // MeSomb Standard Payload: reference matches our paymentRequestId
     const reference = body.reference; 
     const success = body.status === 'SUCCESS';
     const totalPaid = Number(body.amount);
+    const gatewayTxId = body.transactionId;
 
     if (!reference) {
         return NextResponse.json({ error: "Missing reference node" }, { status: 400 });
     }
 
-    // 1. Resolve Payment Manifest
-    const paymentRef = db.collection('payment_requests').doc(reference);
-    const pSnap = await paymentRef.get();
+    // 1. Resolve Global Ledger Node
+    const transactionRef = db.collection('transactions').doc(reference);
+    const txSnap = await transactionRef.get();
 
-    if (!pSnap.exists) {
-        console.warn(`[Webhook] Orphaned reference ignored: ${reference}`);
-        return NextResponse.json({ ok: true, message: "Ignored" }); 
+    if (!txSnap.exists) {
+        console.warn(`[Webhook] Unrecognized reference ignored: ${reference}`);
+        return NextResponse.json({ ok: true, message: "Reference not in ledger" }); 
     }
 
-    const paymentData = pSnap.data()!;
+    const txData = txSnap.data()!;
 
-    if (paymentData.status === 'SUCCESS') {
+    if (txData.status === 'completed') {
         return NextResponse.json({ ok: true, message: "Already settled" });
     }
 
+    // 2. Handle Failure Case
     if (!success) {
-        console.log(`[Webhook] Payment FAILED: ${reference}`);
-        
         const batch = db.batch();
-        
-        // Update payment request status
-        batch.update(paymentRef, { 
-            status: 'FAILED', 
-            failureReason: body.message || 'Gateway rejection.',
+        batch.update(transactionRef, { 
+            status: 'failed', 
+            error: body.message || 'USSD Rejected',
             updatedAt: FieldValue.serverTimestamp()
         });
-
-        // Record failed transaction in the global ledger
-        const transactionRef = db.collection('transactions').doc();
-        batch.set(transactionRef, {
-            id: transactionRef.id,
-            userId: paymentData.userId,
-            amount: totalPaid,
-            type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
-            status: 'failed',
-            details: `FAILED: ${paymentData.details || 'System Settlement'}`,
-            serviceType: paymentData.missionMetadata?.type || 'Top-Up',
-            method: 'momo',
-            transactionDate: FieldValue.serverTimestamp(),
-            reference: reference,
-            error: body.message || 'Gateway rejection'
-        });
-
-        // Mirror to user's sub-collection for personal history
-        const subTxRef = db.collection('users').doc(paymentData.userId).collection('transactions').doc(transactionRef.id);
-        batch.set(subTxRef, {
-            id: transactionRef.id,
-            amount: totalPaid,
-            type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
-            status: 'failed',
-            details: `FAILED: ${paymentData.details || 'System Settlement'}`,
-            serviceType: paymentData.missionMetadata?.type || 'Top-Up',
-            transactionDate: FieldValue.serverTimestamp(),
-        });
-
+        
+        // Also update the original request manifest
+        const paymentRef = db.collection('payment_requests').doc(reference);
+        batch.update(paymentRef, { status: 'FAILED', failureReason: body.message, updatedAt: FieldValue.serverTimestamp() });
+        
         await batch.commit();
         return NextResponse.json({ ok: true });
     }
 
-    // 2. ATOMIC ECOSYSTEM SETTLEMENT
+    // 3. ATOMIC ECOSYSTEM SETTLEMENT (The Source of Truth)
     await db.runTransaction(async (tx) => {
-        const userId = paymentData.userId;
-        const walletRef = db.collection('wallets').doc(userId);
+        const userId = txData.userId;
         const userRef = db.collection('users').doc(userId);
-        const transactionRef = db.collection('transactions').doc();
-        const subTxRef = db.collection('users').doc(userId).collection('transactions').doc(transactionRef.id);
+        const walletRef = db.collection('wallets').doc(userId);
+        const paymentRef = db.collection('payment_requests').doc(reference);
+        
+        const pSnap = await tx.get(paymentRef);
+        const paymentManifest = pSnap.exists ? pSnap.data() : null;
 
-        // Protocol: 10% Loyalty Points calculation on the total amount
+        // Protocol: 10% Loyalty Points calculation
         const pointsEarned = Math.floor(totalPaid * 0.1);
 
         // NODE A: WALLET TOPUP PROTOCOL
-        if (paymentData.type === 'TOPUP') {
+        if (txData.serviceType === 'Top-Up' || txData.type === 'credit') {
             tx.update(walletRef, { 
                 balance: FieldValue.increment(totalPaid),
                 points: FieldValue.increment(pointsEarned),
@@ -114,8 +88,8 @@ export async function POST(request: NextRequest) {
         }
 
         // NODE B: MISSION ACTIVATION PROTOCOL
-        if (paymentData.missionMetadata) {
-            const { type, id } = paymentData.missionMetadata;
+        if (paymentManifest?.missionMetadata) {
+            const { type, id } = paymentManifest.missionMetadata;
             
             const collectionMap: Record<string, string> = {
                 'Ride': 'rides',
@@ -141,38 +115,36 @@ export async function POST(request: NextRequest) {
                 status: statusMap[type] || 'active',
                 paymentStatus: 'paid',
                 updatedAt: FieldValue.serverTimestamp(),
-                promoId: paymentData.promoId || null,
-                discount: paymentData.discountAmount || 0,
-                taxAmount: paymentData.taxAmount || 0
+                promoId: paymentManifest.promoId || null,
+                discount: paymentManifest.discountAmount || 0,
+                taxAmount: paymentManifest.taxAmount || 0
             });
         }
 
-        // NODE C: GLOBAL LEDGER REGISTRY
-        const txRecord = {
-            id: transactionRef.id,
-            userId: userId,
-            amount: totalPaid,
-            type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
+        // NODE C: FINALIZE LEDGER
+        tx.update(transactionRef, {
             status: 'completed',
-            details: paymentData.details || 'System Settlement',
-            serviceType: paymentData.missionMetadata?.type || 'Top-Up',
-            method: 'momo',
-            transactionDate: FieldValue.serverTimestamp(),
-            reference: reference,
-            loyaltyEarned: pointsEarned
-        };
-
-        tx.set(transactionRef, txRecord);
-        tx.set(subTxRef, txRecord);
+            gatewayTxId: gatewayTxId,
+            loyaltyEarned: pointsEarned,
+            updatedAt: FieldValue.serverTimestamp()
+        });
 
         tx.update(paymentRef, {
             status: "SUCCESS",
             completedAt: FieldValue.serverTimestamp(),
         });
+
+        // Mirror to user's history
+        const userTxRef = db.collection('users').doc(userId).collection('transactions').doc(reference);
+        tx.set(userTxRef, {
+            ...txData,
+            status: 'completed',
+            transactionDate: FieldValue.serverTimestamp()
+        }, { merge: true });
     });
 
-    // 3. Dispatch Notification
-    const userDoc = await db.collection('users').doc(paymentData.userId).get();
+    // 4. Dispatch Notification
+    const userDoc = await db.collection('users').doc(txData.userId).get();
     const fcmToken = userDoc.data()?.fcmToken;
     if (fcmToken) {
         await sendNotification({
