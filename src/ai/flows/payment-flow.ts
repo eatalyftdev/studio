@@ -75,12 +75,12 @@ export async function processWalletPayment({
               lastUsedAt: Timestamp.now()
           }, { merge: true });
 
-          // INFLUENCER REWARD PROTOCOL (85% Influencer / 15% Admin of applied discount)
+          // INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin of applied discount)
           if (promoData?.creatorId && promoData.creatorId !== 'none') {
               const influencerId = promoData.creatorId;
               const discountAmount = promoDetails.discount;
               
-              const adminCommission = Math.round(discountAmount * 0.15);
+              const adminCommission = Math.round(discountAmount * 0.35);
               const influencerYield = discountAmount - adminCommission;
 
               const influencerRef = db.collection('influencers').doc(influencerId);

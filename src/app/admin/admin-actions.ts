@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview Universal Administrative Command Hub.
@@ -8,6 +9,7 @@
 import { getAuth, getDb } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
+import { Parser } from 'json2csv';
 
 const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 
@@ -37,11 +39,9 @@ export async function exportTransactionsCSVAction() {
 
         if (rows.length === 0) return { success: false, error: "No transaction nodes found in registry." };
 
-        const header = Object.keys(rows[0]).join(',');
-        const csvContent = [
-            header,
-            ...rows.map(row => Object.values(row).map(v => `"${v}"`).join(','))
-        ].join('\n');
+        const fields = ['Reference', 'Date', 'UserId', 'Amount', 'Fee', 'Total', 'Status', 'Vertical', 'Method'];
+        const json2csvParser = new Parser({ fields });
+        const csvContent = json2csvParser.parse(rows);
         
         return { success: true, csv: csvContent };
     } catch (error: any) {
@@ -218,7 +218,7 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
                     const discountValue = Number(data.discount || 0);
                     if (promo?.creatorId && promo.creatorId !== 'none' && discountValue > 0) {
                         const influencerId = promo.creatorId;
-                        const adminCommission = Math.round(discountValue * 0.15);
+                        const adminCommission = Math.round(discountValue * 0.35);
                         const influencerYield = discountValue - adminCommission;
                         tx.update(db.collection('influencers').doc(influencerId), {
                             revenue: FieldValue.increment(influencerYield),
@@ -423,7 +423,7 @@ export async function adminRejectAsset(id: string, reason: string) {
 
 export async function adminUpdateDocument(collection: string, id: string, data: any) {
     const db = getDb();
-    try { await db.collection(collection).doc(id).update({ ...data, updatedAt: Timestamp.now(), lastModifiedBy: 'admin_terminal' }); return { success: true }; }
+    try { await db.collection(collection).doc(id).update({ ...data, updatedAt: Timestamp.now(), lastModifiedBy: 'admin_node' }); return { success: true }; }
     catch (error: any) { return { success: false, error: error.message }; }
 }
 

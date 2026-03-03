@@ -7,7 +7,8 @@ import { v4 as uuidv4 } from 'uuid';
 
 /**
  * @fileOverview Universal Payment Initiation Node (Vercel Native).
- * Implements the 2% Platform Fee and High-Integrity Ledger Recording.
+ * Implements the 2% Protocol Fee and High-Integrity Ledger Recording.
+ * Optimized for serverless execution.
  */
 
 export const runtime = "nodejs";
@@ -39,7 +40,8 @@ export async function POST(request: NextRequest) {
     }
 
     // 💰 CALCULATE 2% PROTOCOL FEE (Deposit Rule)
-    const netAmount = paymentData.amount;
+    // Enforce numeric safety to avoid string concatenation
+    const netAmount = Number(paymentData.amount || 0);
     const protocolFee = Math.ceil(netAmount * 0.02);
     const totalToCharge = netAmount + protocolFee;
 
@@ -58,7 +60,6 @@ export async function POST(request: NextRequest) {
     });
 
     // 3. Initialize Ledger Entry (PRE-PAYMENT RECORDING)
-    // Ensures Admin sees the attempt even if USSD is cancelled.
     const transactionRef = db.collection('transactions').doc(paymentRequestId);
     await transactionRef.set({
         id: paymentRequestId,
@@ -68,10 +69,10 @@ export async function POST(request: NextRequest) {
         totalAmount: totalToCharge,
         type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
         status: 'pending',
-        details: paymentData.details || (paymentData.type === 'TOPUP' ? 'Wallet Funding' : 'Service Settlement'),
+        details: paymentData.details || (paymentData.type === 'TOPUP' ? 'Automated Wallet Top-Up' : 'Service Settlement'),
         serviceType: paymentData.missionMetadata?.type || 'Top-Up',
         method: 'momo',
-        reference: paymentRequestId,
+        reference: paymentRequestId, // MATCHED TO FIRESTORE DOC ID
         transactionDate: Timestamp.now(),
         updatedAt: Timestamp.now()
     }, { merge: true });
@@ -92,7 +93,7 @@ export async function POST(request: NextRequest) {
             currency: "XAF",
             country: "CM",
             nonce: uuidv4(),
-            reference: paymentRequestId, // MATCHED TO FIRESTORE DOC ID
+            reference: paymentRequestId, // CORRELATION NODE
             description: `EataLyft ${paymentData.missionMetadata?.type || 'Hub'} Settlement`,
         });
 
