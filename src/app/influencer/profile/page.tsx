@@ -34,7 +34,7 @@ import { VerifiedBadge } from '@/components/ui/verified-badge';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { cn } from '@/lib/utils';
 
@@ -146,14 +146,14 @@ export default function InfluencerProfilePage() {
                         <div className="absolute top-0 left-0 w-full h-1.5 bg-primary"></div>
                         <CardContent className="p-10 flex flex-col items-center text-center">
                             <div className="relative group/avatar cursor-pointer">
-                                <input type="file" id="creator-avatar-sync" className="sr-only" onChange={handleAvatarSync} accept="image/*" disabled={isUploading} />
+                                <input type="file" className="sr-only" id="creator-avatar-sync" onChange={handleAvatarSync} accept="image/*" disabled={isUploading} />
                                 <Label htmlFor="creator-avatar-sync" className="cursor-pointer">
                                     <Avatar className="size-40 border-4 border-background shadow-2xl relative z-10 rounded-[2.5rem]">
                                         <AvatarImage src={user?.photoURL || ''} className="object-cover" />
                                         <AvatarFallback className="font-black text-4xl bg-secondary text-primary uppercase">{user?.displayName?.[0]}</AvatarFallback>
                                     </Avatar>
                                     <div className="absolute bottom-2 right-2 bg-primary text-white rounded-xl size-10 shadow-xl border-4 border-background flex items-center justify-center z-30 hover:scale-110 transition-transform">
-                                        {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera size={4} />}
+                                        {isUploading ? <Loader2 className="animate-spin size-4" /> : <Camera size={24} />}
                                     </div>
                                 </Label>
                             </div>
