@@ -12,6 +12,86 @@ import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 
 /**
+ * High-Authority Cash Collection Protocol.
+ * Synchronizes manual payments with partner yields and influencer rewards.
+ */
+export async function collectCashPaymentAction(type: string, id: string, collectedBy: string) {
+    const db = getDb();
+    if (!db) return { success: false, error: "Database node offline." };
+
+    try {
+        const collectionName = type === 'ride' ? 'rides' : 'parcels';
+        const docRef = db.collection(collectionName).doc(id);
+
+        await db.runTransaction(async (t) => {
+            const docSnap = await t.get(docRef);
+            if (!docSnap.exists) throw new Error(`${type} manifest node not found.`);
+            const data = docSnap.data()!;
+            
+            const amount = data.fare || data.price;
+
+            // 1. Update Manifest Node
+            t.update(docRef, { paymentStatus: 'paid', paidAt: FieldValue.serverTimestamp() });
+
+            // 2. INFLUENCER REWARD PROTOCOL
+            if (data.promoId && data.discount > 0) {
+                const promoSnap = await t.get(db.collection('promo_codes').doc(data.promoId));
+                const promoData = promoSnap.data();
+
+                if (promoData?.creatorId && promoData.creatorId !== 'none') {
+                    const influencerId = promoData.creatorId;
+                    const discountValue = Number(data.discount);
+                    const adminCommission = Math.round(discountValue * 0.35);
+                    const influencerYield = discountValue - adminCommission;
+
+                    const influencerRef = db.collection('influencers').doc(influencerId);
+                    const influencerWalletRef = db.collection('wallets').doc(influencerId);
+                    const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
+
+                    t.set(influencerRef, {
+                        revenue: FieldValue.increment(influencerYield),
+                        balance: FieldValue.increment(influencerYield),
+                        lastActivity: FieldValue.serverTimestamp()
+                    }, { merge: true });
+                    t.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                    t.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                }
+            }
+
+            // 3. RECORD AUDIT LEDGER
+            const transactionRef = db.collection('transactions').doc();
+            t.set(transactionRef, {
+                id: transactionRef.id,
+                userId: data.userId,
+                [`${type}Id`]: id,
+                amount: amount,
+                method: 'cash',
+                status: 'completed',
+                type: 'payment',
+                transactionDate: FieldValue.serverTimestamp(),
+                metadata: { verifiedBy: collectedBy, reason: "Administrative Cash Collection" }
+            });
+            
+            // 4. SYNC PARTNER YIELD
+            const partnerId = data.driverId || data.agentId;
+            if(partnerId) {
+                const partnerWalletRef = db.collection('wallets').doc(partnerId);
+                const yieldRate = type === 'ride' ? 0.8 : 0.65;
+                const netYield = Math.floor(amount * yieldRate);
+
+                t.set(partnerWalletRef, { 
+                    balance: FieldValue.increment(netYield), 
+                    updatedAt: FieldValue.serverTimestamp() 
+                }, { merge: true });
+            }
+        });
+        return { success: true };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+/**
  * High-Authority Transaction Ledger Export.
  */
 export async function exportTransactionsCSVAction() {
@@ -119,7 +199,7 @@ export async function createAgencyAction(data: any) {
             managedAgencyId: uid, createdAt: Timestamp.now()
         });
 
-        batch.set(doc(db.collection('agencies'), uid), {
+        batch.set(db.collection('agencies').doc(uid), {
             id: uid, name: data.agencyName, managerId: uid,
             email: data.email, phoneNumber: data.phoneNumber,
             headOffice: data.headOffice, country: data.country,
@@ -127,11 +207,11 @@ export async function createAgencyAction(data: any) {
             logoUrl: data.logoUrl || null, createdAt: Timestamp.now()
         });
 
-        batch.set(doc(db.collection('fleet'), uid), {
+        batch.set(db.collection('fleet').doc(uid), {
             id: uid, ...data.fleet, updatedAt: Timestamp.now()
         });
 
-        batch.set(doc(db.collection('wallets'), uid), {
+        batch.set(db.collection('wallets').doc(uid), {
             uid, id: uid, balance: 0, points: 0, role: "agency", createdAt: Timestamp.now()
         });
 
@@ -448,67 +528,6 @@ export async function getAdminDashboardStats() {
         ordersSnap.forEach(doc => { totalRevenue += (doc.data().totalAmount || 0); });
         return { success: true, stats: { totalRevenue, totalUsers: usersSnap.size, totalMissions: ridesSnap.size + ordersSnap.size, totalVendors: vendorsSnap.size } };
     } catch (error: any) { return { success: false, error: error.message }; }
-}
-
-/**
- * High-Authority Cash Collection Protocol.
- */
-export async function collectCashPaymentAction(type: string, id: string, collectedBy: string) {
-    const db = getDb();
-    if (!db) return { success: false, error: "Database node offline." };
-
-    try {
-        const collectionName = type === 'ride' ? 'rides' : 'parcels';
-        const docRef = db.collection(collectionName).doc(id);
-
-        await db.runTransaction(async (t) => {
-            const docSnap = await t.get(docRef);
-            if (!docSnap.exists) throw new Error(`${type} manifest node not found.`);
-            const data = docSnap.data()!;
-            
-            t.update(docRef, { paymentStatus: 'paid', paidAt: FieldValue.serverTimestamp() });
-
-            const transactionRef = db.collection('transactions').doc();
-            t.set(transactionRef, {
-                id: transactionRef.id,
-                userId: data.userId,
-                [`${type}Id`]: id,
-                amount: data.fare || data.price,
-                method: 'cash',
-                status: 'completed',
-                type: 'payment',
-                transactionDate: FieldValue.serverTimestamp(),
-                metadata: { reason: `Cash collection verified by admin: ${collectedBy}` }
-            });
-            
-            const partnerId = data.driverId || data.agentId;
-            if(partnerId) {
-                const payoutRef = db.collection('payouts').doc();
-                const gross = data.fare || data.price;
-                const commission = gross * 0.2;
-                t.set(payoutRef, {
-                    id: payoutRef.id,
-                    partnerId: partnerId,
-                    [`${type}Id`]: id,
-                    grossAmount: gross,
-                    commission: commission,
-                    netAmount: gross - commission,
-                    status: 'pending',
-                    createdAt: FieldValue.serverTimestamp()
-                });
-            }
-        });
-        return { success: true };
-    } catch (error: any) {
-        return { success: false, error: error.message };
-    }
-}
-
-/**
- * High-Authority Refund Protocol.
- */
-export async function refundMissionAction(missionId: string, missionType: 'Ride' | 'Parcel' | 'Food', reason: string) {
-    return await cancelMissionAndRefund({ missionId, missionType, reason });
 }
 
 /**

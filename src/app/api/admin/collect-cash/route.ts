@@ -1,93 +1,97 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
 
-// Consolidate Admin SDK usage to prevent "app already exists" errors on Vercel
+/**
+ * @fileOverview High-Authority Cash Collection Protocol.
+ * Bypasses client rules to record manual settlements and trigger yield splits.
+ */
+
 export const dynamic = 'force-dynamic';
+
+const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 
 export async function POST(request: NextRequest) {
   try {
     const { type, id, collectedBy } = await request.json();
 
     if (!type || !id || !collectedBy) {
-      return NextResponse.json({ success: false, message: 'Missing required fields: type, id, collectedBy.' }, { status: 400 });
-    }
-
-    if (type !== 'ride' && type !== 'parcel') {
-      return NextResponse.json({ success: false, message: 'Invalid type. Must be "ride" or "parcel".' }, { status: 400 });
+      return NextResponse.json({ success: false, message: 'Missing required fields.' }, { status: 400 });
     }
 
     const db = getDb();
     const collectionName = type === 'ride' ? 'rides' : 'parcels';
     const docRef = db.collection(collectionName).doc(id);
 
-    // Fetch Dynamic Commission Split
-    const configSnap = await db.doc('system/settings/parcels/config').get();
-    const yieldPercent = configSnap.exists ? (configSnap.data()?.agentYieldPercent || 65) : 65;
-    const yieldRate = yieldPercent / 100;
-
     await db.runTransaction(async (t) => {
         const docSnap = await t.get(docRef);
-        if (!docSnap.exists) {
-            throw new Error(`${type} not found.`);
-        }
+        if (!docSnap.exists) throw new Error(`${type} manifest node not found.`);
+        const data = docSnap.data()!;
         
-        const data = docSnap.data();
-        if (!data) {
-             throw new Error(`Data missing for ${type} ${id}.`);
-        }
-        
-        // 1. Update the payment status on the original document
+        const amount = data.fare || data.price;
+
+        // 1. Update Manifest Node
         t.update(docRef, { paymentStatus: 'paid', paidAt: FieldValue.serverTimestamp() });
 
-        // 2. Create a global transaction record for audit
+        // 2. INFLUENCER REWARD PROTOCOL (Still earns on Cash missions)
+        if (data.promoId && data.discount > 0) {
+            const promoSnap = await t.get(db.collection('promo_codes').doc(data.promoId));
+            const promoData = promoSnap.data();
+
+            if (promoData?.creatorId && promoData.creatorId !== 'none') {
+                const influencerId = promoData.creatorId;
+                const discountValue = Number(data.discount);
+                const adminCommission = Math.round(discountValue * 0.35);
+                const influencerYield = discountValue - adminCommission;
+
+                const influencerRef = db.collection('influencers').doc(influencerId);
+                const influencerWalletRef = db.collection('wallets').doc(influencerId);
+                const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
+
+                t.set(influencerRef, {
+                    revenue: FieldValue.increment(influencerYield),
+                    balance: FieldValue.increment(influencerYield),
+                    lastActivity: FieldValue.serverTimestamp()
+                }, { merge: true });
+                t.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                t.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+            }
+        }
+
+        // 3. RECORD AUDIT LEDGER
         const transactionRef = db.collection('transactions').doc();
-        const transactionData = {
+        t.set(transactionRef, {
             id: transactionRef.id,
             userId: data.userId,
-            [`${type}Id`]: id, // rideId or parcelId
-            amount: data.fare || data.price,
+            [`${type}Id`]: id,
+            amount: amount,
             method: 'cash',
             status: 'completed',
             type: 'payment',
             transactionDate: FieldValue.serverTimestamp(),
-            metadata: {
-                reason: `Cash payment collected by admin: ${collectedBy}`,
+            metadata: { 
+                verifiedBy: collectedBy,
+                reason: "Administrative Cash Collection"
             }
-        };
-        t.set(transactionRef, transactionData);
+        });
         
-        // 3. Create a payout record for the driver/agent
+        // 4. SYNC PARTNER PAYOUT NODE
         const partnerId = data.driverId || data.agentId;
         if(partnerId) {
-            const payoutRef = db.collection('payouts').doc();
-            const grossAmount = data.fare || data.price;
-            
-            // Apply Dynamic yield for Agents (Parcels) and 80% for Pilots (Rides)
-            const rate = data.agentId ? yieldRate : 0.8;
-            const netAmount = Math.floor(grossAmount * rate);
-            const commission = grossAmount - netAmount;
+            const partnerWalletRef = db.collection('wallets').doc(partnerId);
+            const yieldRate = type === 'ride' ? 0.8 : 0.65; // Fixed Ride split or Dynamic Logistics split
+            const netYield = Math.floor(amount * yieldRate);
 
-            t.set(payoutRef, {
-                id: payoutRef.id,
-                partnerId: partnerId,
-                [`${type}Id`]: id,
-                grossAmount: grossAmount,
-                commission: commission,
-                netAmount: netAmount,
-                status: 'pending',
-                createdAt: FieldValue.serverTimestamp(),
-                processedAt: null,
-                mesombRef: null,
-                yieldRateApplied: data.agentId ? yieldPercent : 80
-            });
+            t.set(partnerWalletRef, { 
+                balance: FieldValue.increment(netYield), 
+                updatedAt: FieldValue.serverTimestamp() 
+            }, { merge: true });
         }
     });
 
-    return NextResponse.json({ success: true, message: `Cash payment for ${type} ${id} has been recorded.` });
-
+    return NextResponse.json({ success: true });
   } catch (error: any) {
-    console.error('Error collecting cash payment:', error);
+    console.error("Admin Cash Protocol Failure:", error.message);
     return NextResponse.json({ success: false, message: error.message }, { status: 500 });
   }
 }

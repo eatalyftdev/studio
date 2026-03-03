@@ -6,11 +6,13 @@ import { calculateRideFare } from '@/lib/fare';
 /**
  * @fileOverview REST API: Ride Finalization & Financial Settlement.
  * Privileged settlement node powered by Admin SDK.
- * Integrated with Mailgun Invoice Dispatch.
+ * Implements the 65/35 Influencer split and 80/20 Pilot split.
  */
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
+
+const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 
 export async function POST(request: NextRequest) {
   const db = getDb();
@@ -43,6 +45,7 @@ export async function POST(request: NextRequest) {
             durationMinutes: durationMinutes || 0 
         });
         
+        // 1. ATOMIC CUSTOMER SETTLEMENT (If not paid)
         if (ride.paymentStatus !== 'paid' && ride.paymentMethod === 'wallet') {
             const customerWalletRef = db.collection('wallets').doc(ride.userId);
             const customerWalletSnap = await tx.get(customerWalletRef);
@@ -67,6 +70,7 @@ export async function POST(request: NextRequest) {
             tx.update(rideRef, { paymentStatus: 'paid' });
         }
 
+        // 2. PILOT YIELD (80/20 Split)
         const commission = Math.round(totalFare * 0.2);
         const pilotEarnings = totalFare - commission;
 
@@ -85,17 +89,43 @@ export async function POST(request: NextRequest) {
             updatedAt: FieldValue.serverTimestamp()
         });
 
+        // 3. INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin of applied discount)
+        if (ride.promoId && ride.discount > 0) {
+            const promoSnap = await tx.get(db.collection('promo_codes').doc(ride.promoId));
+            const promoData = promoSnap.data();
+
+            if (promoData?.creatorId && promoData.creatorId !== 'none') {
+                const influencerId = promoData.creatorId;
+                const discountValue = Number(ride.discount);
+                const adminCommission = Math.round(discountValue * 0.35);
+                const influencerYield = discountValue - adminCommission;
+
+                const influencerRef = db.collection('influencers').doc(influencerId);
+                const influencerWalletRef = db.collection('wallets').doc(influencerId);
+                const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
+
+                tx.set(influencerRef, {
+                    revenue: FieldValue.increment(influencerYield),
+                    balance: FieldValue.increment(influencerYield),
+                    lastActivity: FieldValue.serverTimestamp()
+                }, { merge: true });
+                tx.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                tx.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+            }
+        }
+
+        // 4. RECORD LEDGER ENTRIES
         const globalTxRef = db.collection('transactions').doc();
         const txData = {
             id: globalTxRef.id,
             userId: ride.userId,
             driverId: driverId,
             amount: totalFare,
-            yield: pilotEarnings,
-            type: 'debit',
+            type: 'payment',
             status: 'completed',
             serviceType: 'Ride',
-            details: `Mobility Mission: ${ride.id.substring(0,6)}`,
+            method: ride.paymentMethod || 'wallet',
+            details: `Ride Fulfillment: ${ride.id.substring(0,6)}`,
             transactionDate: FieldValue.serverTimestamp()
         };
         tx.set(globalTxRef, txData);
@@ -112,20 +142,6 @@ export async function POST(request: NextRequest) {
 
         return { success: true, fare: totalFare, userId: ride.userId };
     });
-
-    if (result.success && !result.error) {
-        // Asynchronous Invoice Dispatch
-        const userDoc = await db.collection('users').doc(result.userId).get();
-        const userEmail = userDoc.data()?.email;
-        if (userEmail) {
-            const baseUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000';
-            fetch(`${baseUrl}/api/email/invoice`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ missionId: rideId, missionType: 'Ride', email: userEmail })
-            }).catch(console.error);
-        }
-    }
 
     if (result.error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });
     return NextResponse.json(result);
