@@ -12,7 +12,7 @@ import { useAdmin } from '@/hooks/use-admin';
 import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
-import { Wallet, ShieldCheck, Zap, AlertCircle } from 'lucide-react';
+import { Wallet, ShieldCheck, Zap, AlertCircle, Link as LinkIcon } from 'lucide-react';
 
 const mesombSchema = z.object({
   applicationKey: z.string().min(1, 'Application Key is required'),
@@ -87,7 +87,7 @@ export default function PaymentsPage() {
       
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-            <Card className="border-none shadow-sm bg-card overflow-hidden">
+            <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2.5rem]">
                 <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
                     <div className="flex items-center gap-3">
                         <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
@@ -99,7 +99,7 @@ export default function PaymentsPage() {
                         </div>
                     </div>
                 </CardHeader>
-                <CardContent className="pt-6">
+                <CardContent className="p-8">
                     <Form {...form}>
                         <form className="space-y-6">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -133,7 +133,7 @@ export default function PaymentsPage() {
                                 <FormItem>
                                     <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Secret Key</FormLabel>
                                     <FormControl><Input type="password" {...field} className="h-12 bg-secondary/50 font-mono text-sm" placeholder="••••••••••••••••" disabled={!isAdmin}/></FormControl>
-                                    <FormDescription className="text-[10px] font-bold uppercase tracking-widest mt-2">Required for webhook verification and secure callbacks.</FormDescription>
+                                    <FormDescription className="text-[10px] font-bold uppercase tracking-widest mt-2">Required for secure USSD handshakes and webhook verification.</FormDescription>
                                     <FormMessage />
                                 </FormItem>
                                 )}
@@ -143,7 +143,7 @@ export default function PaymentsPage() {
                 </CardContent>
             </Card>
 
-            <Card className="border-none shadow-sm bg-card overflow-hidden">
+            <Card className="border-none shadow-sm bg-card overflow-hidden rounded-[2rem]">
                 <CardHeader className="bg-secondary/30 border-b border-border/10 pb-6">
                     <div className="flex items-center gap-3">
                         <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shadow-sm">
@@ -185,37 +185,35 @@ export default function PaymentsPage() {
         </div>
 
         <div className="space-y-6">
-            <Card className="border-none shadow-sm bg-primary text-white overflow-hidden">
-                <CardContent className="p-6">
+            <Card className="border-none shadow-sm bg-primary text-white overflow-hidden rounded-[2rem]">
+                <CardContent className="p-8">
                     <div className="size-12 rounded-xl bg-white/20 flex items-center justify-center mb-6">
                         <Wallet size={24} />
                     </div>
                     <h3 className="text-xl font-black uppercase tracking-tight">EataPay Core</h3>
                     <p className="text-sm font-medium text-white/80 mt-2 leading-relaxed">
-                        MeSomb powers the instant mobile money integrations for the Eatalyft ecosystem in Cameroon.
+                        The definitive settlement node for the Eatalyft ecosystem in Cameroon.
                     </p>
                     <div className="mt-8 space-y-4">
-                        <div className="flex items-center gap-3">
-                            <div className="size-2 rounded-full bg-white animate-pulse"></div>
-                            <span className="text-[10px] font-black uppercase tracking-widest">MTN Mobile Money Ready</span>
-                        </div>
-                        <div className="flex items-center gap-3">
-                            <div className="size-2 rounded-full bg-white animate-pulse"></div>
-                            <span className="text-[10px] font-black uppercase tracking-widest">Orange Money Ready</span>
+                        <div className="p-4 rounded-2xl bg-white/10 border border-white/10 flex items-start gap-3">
+                            <LinkIcon className="size-4 shrink-0 mt-0.5" />
+                            <div className="space-y-1">
+                                <p className="text-[10px] font-black uppercase tracking-widest text-white">Active Webhook</p>
+                                <p className="text-[9px] font-mono break-all opacity-60">https://eatalyft.cm/api/webhook/mesomb</p>
+                            </div>
                         </div>
                     </div>
                 </CardContent>
             </Card>
 
-            <Card className="border-none shadow-sm bg-secondary/50 overflow-hidden">
-                <CardContent className="p-6">
+            <Card className="border-none shadow-sm bg-secondary/50 overflow-hidden rounded-[2rem]">
+                <CardContent className="p-8">
                     <div className="flex items-start gap-3">
                         <AlertCircle className="text-primary size-5 shrink-0" />
                         <div>
-                            <p className="text-[10px] font-black uppercase tracking-widest text-primary mb-1">Developer Notice</p>
-                            <p className="text-xs font-medium text-muted-foreground leading-relaxed">
-                                Webhook URLs must be configured in the MeSomb dashboard pointing to your Railway production engine: 
-                                <span className="block font-mono text-[9px] bg-white p-2 rounded mt-2 border border-border">https://mesomb-eatalyft-production.up.railway.app/api/webhook</span>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-primary mb-1">Critical Notice</p>
+                            <p className="text-xs font-medium text-muted-foreground leading-relaxed uppercase tracking-tighter">
+                                Ensure the Webhook URL above is registered in your MeSomb Dashboard. All settlements depend on this node's availability.
                             </p>
                         </div>
                     </div>

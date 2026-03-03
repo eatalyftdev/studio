@@ -2,15 +2,15 @@
 
 One App, Infinite Moves. Cameroon's premier integrated smart mobility ecosystem.
 
-## Payment Integration manifest
+## Payment Integration Manifest
 
 The ecosystem uses a self-contained MeSomb integration. To ensure financial finality and real-time synchronization, you must configure the following webhook in your MeSomb Dashboard:
 
-**Webhook URL:** `https://eatalyft.cm/api/mesomb/callback`
+**Webhook URL:** `https://eatalyft.cm/api/webhook/mesomb`
 
 ### Logic Nodes:
-- **Direct Settle:** Processes USSD prompts via the internal Next.js Route Handlers.
-- **Atomic Sync:** Credits wallets and activates missions only upon verified `SUCCESS` status from the webhook.
+- **Direct Settle:** Processes USSD prompts natively via Vercel Edge/Serverless functions.
+- **Atomic Sync:** Credits wallets and activates missions only upon verified `SUCCESS` status from the webhook authority.
 - **Audit Ledger:** Records all attempts (Pending, Success, Failed) for administrative transparency in the Global Ledger.
 
 ## Tech Stack
