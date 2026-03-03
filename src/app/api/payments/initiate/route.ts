@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
@@ -6,7 +7,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 /**
  * @fileOverview Universal Payment Initiation Node (Vercel Native).
- * Implements the 2% Protocol Fee and Pre-Initiation Ledger Recording.
+ * Implements the 2% Platform Fee and High-Integrity Ledger Recording.
  */
 
 export const runtime = "nodejs";
@@ -37,12 +38,12 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Manifest already settled.", status: "SUCCESS" }, { status: 409 });
     }
 
-    // 💰 CALCULATE 2% PROTOCOL FEE
+    // 💰 CALCULATE 2% PROTOCOL FEE (Deposit Rule)
     const netAmount = paymentData.amount;
     const protocolFee = Math.ceil(netAmount * 0.02);
     const totalToCharge = netAmount + protocolFee;
 
-    // 2. Fetch Gateway Credentials
+    // 2. Fetch Gateway Credentials from Registry
     const configSnap = await db.doc('system/settings/payments/mesomb').get();
     const config = configSnap.data();
 
@@ -57,6 +58,7 @@ export async function POST(request: NextRequest) {
     });
 
     // 3. Initialize Ledger Entry (PRE-PAYMENT RECORDING)
+    // Ensures Admin sees the attempt even if USSD is cancelled.
     const transactionRef = db.collection('transactions').doc(paymentRequestId);
     await transactionRef.set({
         id: paymentRequestId,
@@ -66,7 +68,7 @@ export async function POST(request: NextRequest) {
         totalAmount: totalToCharge,
         type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
         status: 'pending',
-        details: paymentData.details || 'Ecosystem Settlement',
+        details: paymentData.details || (paymentData.type === 'TOPUP' ? 'Wallet Funding' : 'Service Settlement'),
         serviceType: paymentData.missionMetadata?.type || 'Top-Up',
         method: 'momo',
         reference: paymentRequestId,
@@ -74,14 +76,14 @@ export async function POST(request: NextRequest) {
         updatedAt: Timestamp.now()
     }, { merge: true });
     
-    // 4. Update Payment Request with Fee Node
+    // Update Request with Final Totals
     await paymentRef.update({
         fee: protocolFee,
         totalToCharge: totalToCharge,
         updatedAt: Timestamp.now()
     });
 
-    // 5. Execute SDK Handshake
+    // 4. Execute SDK Handshake
     try {
         const response = await mesomb.makeCollect({
             payer: phoneNumber,
@@ -90,8 +92,8 @@ export async function POST(request: NextRequest) {
             currency: "XAF",
             country: "CM",
             nonce: uuidv4(),
-            reference: paymentRequestId,
-            description: `EataLyft ${paymentData.missionMetadata?.type || 'Mission'} Payment`,
+            reference: paymentRequestId, // MATCHED TO FIRESTORE DOC ID
+            description: `EataLyft ${paymentData.missionMetadata?.type || 'Hub'} Settlement`,
         });
 
         await paymentRef.update({
