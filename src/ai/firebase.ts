@@ -1,4 +1,3 @@
-
 /**
  * @fileOverview Hardened Firebase Admin SDK initialization node.
  * Bypasses Firestore Security Rules for server-side financial operations.

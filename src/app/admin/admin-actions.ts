@@ -198,11 +198,13 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
                         const influencerId = promo.creatorId;
                         const adminCommission = Math.round(discountValue * 0.35);
                         const influencerYield = discountValue - adminCommission;
-                        tx.update(db.collection('influencers').doc(influencerId), {
+                        
+                        const influencerRef = db.collection('influencers').doc(influencerId);
+                        tx.set(influencerRef, {
                             revenue: FieldValue.increment(influencerYield),
                             balance: FieldValue.increment(influencerYield),
                             lastActivity: Timestamp.now()
-                        });
+                        }, { merge: true });
                         tx.set(db.collection('wallets').doc(influencerId), { balance: FieldValue.increment(influencerYield), updatedAt: Timestamp.now() }, { merge: true });
                         tx.set(db.collection('wallets').doc(ADMIN_UID), { balance: FieldValue.increment(adminCommission), updatedAt: Timestamp.now() }, { merge: true });
                     }

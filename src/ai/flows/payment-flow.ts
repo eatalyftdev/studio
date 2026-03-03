@@ -31,6 +31,7 @@ export async function processWalletPayment({
   taxAmount?: number;
 }) {
   const db = getDb();
+  if (!db) return { success: false, error: "Database node offline." };
   
   try {
     return await db.runTransaction(async (tx) => {
@@ -88,12 +89,11 @@ export async function processWalletPayment({
               const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
 
               // Update Influencer Node
-              tx.update(influencerRef, {
-                  promoCodesUsed: FieldValue.increment(1),
+              tx.set(influencerRef, {
                   revenue: FieldValue.increment(influencerYield),
                   balance: FieldValue.increment(influencerYield),
                   lastActivity: Timestamp.now()
-              });
+              }, { merge: true });
               tx.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: Timestamp.now() }, { merge: true });
 
               // Update Admin Node
@@ -191,6 +191,7 @@ export async function cancelMissionAndRefund({
   reason?: string;
 }) {
   const db = getDb();
+  if (!db) return { success: false, error: "Database node offline." };
   const collectionName = missionType === 'Ride' ? 'rides' : (missionType === 'Parcel' ? 'parcels' : 'food_orders');
   const missionRef = db.collection(collectionName).doc(missionId);
 
