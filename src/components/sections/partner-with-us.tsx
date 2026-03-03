@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import Link from "next/link";
-import { ArrowRight, Car, Store, Truck, Building, Wrench, Baby, BedDouble } from "lucide-react";
+import { ArrowRight, Car, Store, Truck, Building, Wrench, Baby, BedDouble, Share2 } from "lucide-react";
 import { useUser, useFirestore } from "@/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
@@ -84,8 +84,8 @@ export default function PartnerWithUsSection() {
     const partnerOptions = [
         {
             id: 'driver',
-            title: 'Become a Driver',
-            description: 'Earn on your own schedule. Be your own boss with the flexibility to drive when you want.',
+            title: 'Become a Pilot',
+            description: 'Earn on your terms. Join Cameroon\'s elite mobility grid.',
             image: driverImg,
             href: '/signup/driver',
             icon: <Car className="size-5 text-primary" />,
@@ -93,17 +93,26 @@ export default function PartnerWithUsSection() {
         },
         {
             id: 'agent',
-            title: 'Join the Delivery Fleet',
-            description: 'Deliver packages and food orders. A great way to earn with a bike or scooter.',
+            title: 'Join the Fleet',
+            description: 'Deliver food and parcels across the city hub.',
             image: deliveryImg,
             href: '/signup/delivery',
             icon: <Truck className="size-5 text-primary" />,
             action: null
         },
         {
+            id: 'influencer',
+            title: 'Creator Protocol',
+            description: 'Monetize your network. Earn commissions on every mission.',
+            image: { imageUrl: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?q=80&w=1080&auto=format&fit=crop', imageHint: 'influencer marketing' },
+            href: '/signup/influencer',
+            icon: <Share2 className="size-5 text-primary" />,
+            action: null
+        },
+        {
             id: 'vendor',
-            title: 'Become a Vendor Partner',
-            description: 'Expand your reach and grow your business. Tap into our large user base.',
+            title: 'Become a Vendor',
+            description: 'Expand your reach. Tap into our national user base.',
             image: vendorImg,
             href: '/vendor/signup',
             icon: <Store className="size-5 text-primary" />,
@@ -112,7 +121,7 @@ export default function PartnerWithUsSection() {
         {
             id: 'hotel',
             title: 'Register Elite Hotel',
-            description: 'Connect your property to the Horizon network. Managed high-fidelity bookings instantly.',
+            description: 'Connect your property to the global stay manifest.',
             image: { imageUrl: 'https://picsum.photos/seed/hotel/600/400', imageHint: 'luxury hotel' },
             href: '/signup/hotel',
             icon: <BedDouble className="size-5 text-primary" />,
@@ -121,7 +130,7 @@ export default function PartnerWithUsSection() {
         {
             id: 'agency',
             title: 'Register Bus Agency',
-            description: 'Digitize your transport fleet and manage inter-city ticketing seamlessly.',
+            description: 'Digitize your transport fleet and ticketing.',
             image: busImg,
             href: '/signup/agency',
             icon: <Building className="size-5 text-primary" />,
@@ -130,7 +139,7 @@ export default function PartnerWithUsSection() {
         {
             id: 'handyman',
             title: 'Join FixHub Pro',
-            description: 'Monetize your technical skills. Provide verified repair and maintenance services via our platform.',
+            description: 'Monetize your technical precision.',
             image: { imageUrl: 'https://picsum.photos/seed/handyman/600/400', imageHint: 'technician tools' },
             href: '/signup/handyman',
             icon: <Wrench className="size-5 text-primary" />,
@@ -138,8 +147,8 @@ export default function PartnerWithUsSection() {
         },
         {
             id: 'nanny',
-            title: 'Join LyftCare Registry',
-            description: 'Offer professional home care and assistance. Be part of a trusted network of verified caregivers.',
+            title: 'LyftCare Registry',
+            description: 'Offer professional home care and assistance.',
             image: { imageUrl: 'https://picsum.photos/seed/care/600/400', imageHint: 'caregiver home' },
             href: '/signup/nanny',
             icon: <Baby className="size-5 text-primary" />,
@@ -152,13 +161,13 @@ export default function PartnerWithUsSection() {
       <div className="container mx-auto px-4 md:px-6">
         <div className="text-center mb-12">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[10px] font-black uppercase tracking-widest mb-4">
-            Join the Grid
+            Partner Node Entry
           </div>
           <h2 className="text-4xl md:text-5xl font-black font-headline text-foreground uppercase tracking-tight">
             Grow With <span className="text-primary">Eatalyft</span>
           </h2>
           <p className="text-lg text-muted-foreground mt-4 font-medium max-w-2xl mx-auto uppercase tracking-widest text-xs opacity-60">
-            Join our thriving ecosystem of partners and unlock new opportunities.
+            Join our thriving ecosystem of professional partners.
           </p>
         </div>
 

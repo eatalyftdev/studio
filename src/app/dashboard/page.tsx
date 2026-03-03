@@ -100,6 +100,9 @@ export default function DashboardPage() {
                     case 'sub_agent':
                         router.replace('/agency/dashboard');
                         break;
+                    case 'influencer':
+                        router.replace('/influencer/dashboard');
+                        break;
                     default:
                         if (!user.emailVerified && user.providerData.some(p => p.providerId === 'password')) {
                             router.replace('/verify-email');
