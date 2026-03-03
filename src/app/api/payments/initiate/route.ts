@@ -6,8 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 /**
  * @fileOverview Universal Payment Initiation Node (Vercel Native).
- * Re-engineered for "Source of Truth" architecture.
- * Calls MeSomb directly using the official SDK.
+ * Implements the 2% Protocol Fee and Pre-Initiation Ledger Recording.
  */
 
 export const runtime = "nodejs";
@@ -37,20 +36,18 @@ export async function POST(request: NextRequest) {
     if (paymentData.status === 'SUCCESS') {
         return NextResponse.json({ error: "Manifest already settled.", status: "SUCCESS" }, { status: 409 });
     }
-    
-    if (paymentData.status === 'PROCESSING') {
-        const lastUpdate = paymentData.updatedAt?.toMillis() || 0;
-        if (Date.now() - lastUpdate < 30000) {
-            return NextResponse.json({ error: "Handshake in progress. Check your handset.", status: "PROCESSING" }, { status: 429 });
-        }
-    }
 
-    // 2. Fetch Gateway Credentials from Registry
+    // 💰 CALCULATE 2% PROTOCOL FEE
+    const netAmount = paymentData.amount;
+    const protocolFee = Math.ceil(netAmount * 0.02);
+    const totalToCharge = netAmount + protocolFee;
+
+    // 2. Fetch Gateway Credentials
     const configSnap = await db.doc('system/settings/payments/mesomb').get();
     const config = configSnap.data();
 
     if (!config?.applicationKey || !config?.accessKey || !config?.secretKey) {
-        return NextResponse.json({ error: "Gateway credentials not configured in registry." }, { status: 500 });
+        return NextResponse.json({ error: "Gateway credentials not configured." }, { status: 500 });
     }
 
     const mesomb = new PaymentOperation({
@@ -64,7 +61,9 @@ export async function POST(request: NextRequest) {
     await transactionRef.set({
         id: paymentRequestId,
         userId: paymentData.userId,
-        amount: paymentData.amount,
+        amount: netAmount,
+        fee: protocolFee,
+        totalAmount: totalToCharge,
         type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
         status: 'pending',
         details: paymentData.details || 'Ecosystem Settlement',
@@ -75,29 +74,28 @@ export async function POST(request: NextRequest) {
         updatedAt: Timestamp.now()
     }, { merge: true });
     
-    // 4. Execute SDK Handshake (Non-blocking response)
+    // 4. Update Payment Request with Fee Node
+    await paymentRef.update({
+        fee: protocolFee,
+        totalToCharge: totalToCharge,
+        updatedAt: Timestamp.now()
+    });
+
+    // 5. Execute SDK Handshake
     try {
         const response = await mesomb.makeCollect({
             payer: phoneNumber,
-            amount: paymentData.amount,
+            amount: totalToCharge,
             service: service, // MTN or ORANGE
             currency: "XAF",
             country: "CM",
             nonce: uuidv4(),
-            reference: paymentRequestId, // CRITICAL: Link to our internal ID for webhook resolution
+            reference: paymentRequestId,
             description: `EataLyft ${paymentData.missionMetadata?.type || 'Mission'} Payment`,
         });
 
-        // 5. Update Manifest State with Gateway PK for Fallback Lookup
         await paymentRef.update({
             status: "PROCESSING",
-            gatewayRef: response.transactionId || null, // This is 'pk' in MeSomb
-            payerNumber: phoneNumber,
-            updatedAt: Timestamp.now()
-        });
-
-        // Sync to transaction ledger as well
-        await transactionRef.update({
             gatewayRef: response.transactionId || null,
             updatedAt: Timestamp.now()
         });

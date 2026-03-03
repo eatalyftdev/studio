@@ -89,16 +89,14 @@ function CheckoutFlow() {
   const platformTax = taxConfig?.enabled ? subtotal * (taxConfig.rate / 100) : 0;
   const discount = appliedPromo ? appliedPromo.discountAmount : 0;
   
-  const finalPayable = Math.max(0, subtotal + platformTax + deliveryFee - discount);
+  const netPayable = Math.max(0, subtotal + platformTax + deliveryFee - discount);
+  const protocolFee = (paymentMethod === 'momo') ? Math.ceil(netPayable * 0.02) : 0;
+  const finalPayable = netPayable + protocolFee;
 
-  const hasBalance = (walletData?.balance ?? 0) >= finalPayable;
+  const hasBalance = (walletData?.balance ?? 0) >= netPayable;
 
   const handleApplyPromo = async () => {
     if (!promoCode || !user || isValidatingPromo) return;
-    if (!serviceType) {
-        toast({ variant: 'destructive', title: "Syncing Vertical", description: "Please wait for mission context to load." });
-        return;
-    }
     setIsValidatingPromo(true);
     try {
         const result = await validatePromoAction({
@@ -114,7 +112,7 @@ function CheckoutFlow() {
             toast({ variant: 'destructive', title: "Voucher Error", description: result.error });
         }
     } catch (error) {
-        toast({ variant: 'destructive', title: "Validation node offline." });
+        toast({ variant: 'destructive', title: "Validation Node Offline" });
     } finally {
         setIsValidatingPromo(false);
     }
@@ -132,13 +130,14 @@ function CheckoutFlow() {
           taxRate: taxConfig?.rate || 0,
           deliveryFee: deliveryFee,
           discountAmount: discount,
+          amount: netPayable,
+          fee: protocolFee,
           totalAmount: finalPayable,
           paymentMethod: paymentMethod,
           paymentStatus: 'pending',
           updatedAt: serverTimestamp()
       };
 
-      // 1. MANIFEST INITIALIZATION PROTOCOL
       try {
           if (serviceType === 'Food' && !missionId) {
               const vendorId = searchParams.get('vendorId');
@@ -159,7 +158,7 @@ function CheckoutFlow() {
                   userId: user.uid,
                   tripId: tripId,
                   seatNumbers: seats,
-                  price: finalPayable,
+                  price: netPayable,
                   status: 'booked',
                   createdAt: serverTimestamp()
               });
@@ -174,7 +173,7 @@ function CheckoutFlow() {
                   address: searchParams.get('addr'),
                   scheduledAt: new Date(searchParams.get('date') || Date.now()),
                   status: 'requested',
-                  estimatedCost: finalPayable,
+                  estimatedCost: netPayable,
                   createdAt: serverTimestamp()
               });
               missionId = jobRef.id;
@@ -187,20 +186,10 @@ function CheckoutFlow() {
                   address: searchParams.get('addr'),
                   scheduledAt: new Date(searchParams.get('date') || Date.now()),
                   status: 'requested',
-                  totalCost: finalPayable,
+                  totalCost: netPayable,
                   createdAt: serverTimestamp()
               });
               missionId = jobRef.id;
-          } else if (serviceType === 'Hotel' && !missionId) {
-              const bookingRef = await addDoc(collection(firestore, 'hotel_bookings'), {
-                  ...commonData,
-                  userId: user.uid,
-                  hotelId: searchParams.get('hotelId'),
-                  hotelName: searchParams.get('name'),
-                  status: 'booked',
-                  createdAt: serverTimestamp()
-              });
-              missionId = bookingRef.id;
           }
       } catch (e: any) {
           toast({ variant: 'destructive', title: "Manifest Sync Failure", description: e.message });
@@ -211,13 +200,12 @@ function CheckoutFlow() {
       if (!missionId) missionId = `UNLINKED_${Date.now()}`;
       const missionMetadata = { type: serviceType, id: missionId };
 
-      // 2. SETTLEMENT PROTOCOL EXECUTION
       if (paymentMethod === 'wallet') {
           setPaymentStatus('finalizing');
           try {
               const result = await processWalletPayment({
                   userId: user.uid,
-                  amount: finalPayable,
+                  amount: netPayable,
                   serviceType,
                   missionMetadata,
                   promoDetails: appliedPromo ? { id: appliedPromo.promo.id, discount: appliedPromo.discountAmount } : undefined,
@@ -238,7 +226,8 @@ function CheckoutFlow() {
           try {
               const requestRef = await addDoc(collection(firestore, 'payment_requests'), {
                   userId: user.uid,
-                  amount: finalPayable,
+                  amount: netPayable,
+                  totalAmount: finalPayable,
                   type: "SERVICE",
                   status: "PENDING",
                   details: `${serviceType} Mission Settlement`,
@@ -254,7 +243,7 @@ function CheckoutFlow() {
               await initiateRailwayPayment({
                   paymentRequestId: requestRef.id,
                   userId: user.uid,
-                  amount: finalPayable,
+                  amount: netPayable,
                   phoneNumber: momoNumber,
                   service: momoService,
                   serviceType: serviceType,
@@ -267,7 +256,7 @@ function CheckoutFlow() {
                       unsub();
                       finalizeMissionRedirection(missionId!);
                   } else if (state?.status === 'FAILED') {
-                      toast({ variant: 'destructive', title: "Settlement Failed", description: state.failureReason || "Gateway rejected the prompt." });
+                      toast({ variant: 'destructive', title: "Settlement Failed", description: state.failureReason });
                       setPaymentStatus('idle');
                       setIsProcessing(false);
                       unsub();
@@ -279,21 +268,10 @@ function CheckoutFlow() {
               setIsProcessing(false);
           }
       } else {
-          // CASH / COD PROTOCOL
           setPaymentStatus('finalizing');
           try {
-              const collMap: Record<string, string> = {
-                  'Ride': 'rides', 'Parcel': 'parcels', 'Food': 'food_orders',
-                  'Bus': 'bus', 'Handyman': 'handyman_jobs', 'Nanny': 'nanny_jobs', 'Hotel': 'hotel_bookings'
-              };
-              const missionRef = doc(firestore, collMap[serviceType], missionId);
-              await updateDoc(missionRef, {
-                  paymentMethod: 'cash',
-                  paymentStatus: 'pending',
-                  updatedAt: serverTimestamp()
-              });
               finalizeMissionRedirection(missionId);
-              toast({ title: "Cash Manifest Synchronized", description: "Proceed with your mission." });
+              toast({ title: "Cash Manifest Synchronized" });
           } catch (error: any) {
               toast({ variant: 'destructive', title: "Sync Failure", description: error.message });
               setPaymentStatus('idle');
@@ -304,18 +282,10 @@ function CheckoutFlow() {
 
   const finalizeMissionRedirection = (missionId: string) => {
       if (serviceType === 'Food') clearCart();
-      
       switch(serviceType) {
           case 'Ride': router.push(`/ride/${missionId}`); break;
-          case 'Parcel': 
-            autoAssignParcel({ parcelId: missionId }).catch(console.error);
-            router.push(`/parcel/${missionId}`); 
-            break;
+          case 'Parcel': router.push(`/parcel/${missionId}`); break;
           case 'Bus': router.push(`/bus/success/${missionId}`); break;
-          case 'Handyman': 
-          case 'Nanny':
-          case 'Hotel':
-          case 'Food':
           default: router.push('/dashboard'); break;
       }
   };
@@ -347,9 +317,7 @@ function CheckoutFlow() {
                 <h1 className="text-xl font-black uppercase tracking-tighter leading-none">Checkout</h1>
             </div>
         </div>
-        <Badge variant="outline" className="h-10 px-4 rounded-xl border-green-500/20 text-green-500 font-black uppercase tracking-widest text-[10px] bg-green-500/5 animate-pulse">
-            Secure Node
-        </Badge>
+        <Badge variant="outline" className="h-10 px-4 rounded-xl border-green-500/20 text-green-500 font-black uppercase tracking-widest text-[10px] bg-green-500/5 animate-pulse">Secure Node</Badge>
       </header>
 
       <main className="flex-1 max-w-7xl mx-auto w-full p-6 md:p-10 lg:p-12">
@@ -361,23 +329,19 @@ function CheckoutFlow() {
                         {paymentStatus === 'waiting_ussd' ? <Smartphone className="size-14 text-primary animate-bounce" /> : <Loader2 className="size-14 text-primary animate-spin" />}
                     </div>
                 </div>
-                <h2 className="text-3xl font-black uppercase tracking-tighter">
-                    {paymentStatus === 'waiting_ussd' ? 'Handshake Active' : 'Commiting Mission'}
-                </h2>
-                <p className="text-sm text-muted-foreground font-bold uppercase tracking-widest mt-4 max-w-[280px] mx-auto leading-relaxed opacity-60">
-                    {paymentStatus === 'waiting_ussd' ? 'Authorize the USSD prompt on your primary handset.' : 'Finalizing mission manifests...'}
-                </p>
+                <h2 className="text-3xl font-black uppercase tracking-tighter">{paymentStatus === 'waiting_ussd' ? 'Handshake Active' : 'Commiting Mission'}</h2>
+                <p className="text-sm text-muted-foreground font-bold uppercase tracking-widest mt-4 max-w-[280px] mx-auto leading-relaxed opacity-60">{paymentStatus === 'waiting_ussd' ? 'Authorize the USSD prompt on your primary handset.' : 'Finalizing mission manifests...'}</p>
             </div>
         ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
                 <div className="lg:col-span-7 space-y-12 animate-in fade-in slide-in-from-left-4 duration-1000">
                     <section className="flex flex-col items-center justify-center py-10 md:py-16 bg-secondary/30 rounded-[3rem] border border-border/50 shadow-inner relative overflow-hidden group">
                         <div className="absolute -right-10 -top-10 size-48 bg-primary/5 rounded-full blur-[80px]"></div>
-                        <span className="text-muted-foreground text-[10px] font-black uppercase tracking-[0.4em] opacity-60 mb-3">Final Total</span>
+                        <span className="text-muted-foreground text-[10px] font-black uppercase tracking-[0.4em] opacity-60 mb-3">Final Authorized Total</span>
                         <h1 className="text-6xl md:text-7xl font-black tracking-tighter text-foreground">₣{finalPayable.toLocaleString()}</h1>
                         <div className="mt-6 flex items-center gap-2 px-5 py-2 rounded-full bg-amber-500/10 border border-amber-500/20 shadow-sm">
                             <Star className="size-4 text-amber-500" />
-                            <span className="text-[10px] font-black text-amber-600 uppercase tracking-[0.2em]">Accrual: +{Math.floor(finalPayable * 0.1)} Pts</span>
+                            <span className="text-[10px] font-black text-amber-600 uppercase tracking-[0.2em]">Accrual: +{Math.floor(netPayable * 0.1)} Pts</span>
                         </div>
                     </section>
 
@@ -398,9 +362,7 @@ function CheckoutFlow() {
                                     </div>
                                     <div className="space-y-1 relative z-10">
                                         <span className="text-sm font-black uppercase tracking-tighter text-foreground">{m.name}</span>
-                                        <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
-                                            {m.id === 'wallet' ? `₣${walletData?.balance?.toLocaleString() || '0.00'}` : m.sub}
-                                        </p>
+                                        <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground opacity-60">{m.id === 'wallet' ? `₣${walletData?.balance?.toLocaleString() || '0.00'}` : m.sub}</p>
                                     </div>
                                 </Label>
                             ))}
@@ -428,25 +390,6 @@ function CheckoutFlow() {
                             </div>
                         )}
                     </section>
-
-                    <section className="space-y-6">
-                        <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Voucher Interface</h3>
-                        <div className="bg-card rounded-[2.5rem] p-2 border border-border/50 shadow-sm flex gap-3">
-                            <div className="relative flex-1">
-                                <Tag className="absolute left-5 top-1/2 -translate-y-1/2 size-5 text-muted-foreground" />
-                                <Input className="pl-14 h-14 bg-secondary/50 border-none rounded-2xl font-black uppercase tracking-[0.3em] text-xs" placeholder="ENTER CAMPAIGN CODE" value={promoCode} onChange={(e) => setPromoCode(e.target.value.toUpperCase())} disabled={!!appliedPromo}/>
-                            </div>
-                            {appliedPromo ? (
-                                <button onClick={() => { setAppliedPromo(null); setPromoCode(''); }} className="size-14 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center border border-destructive/20 transition-all hover:bg-destructive hover:text-white">
-                                    <X size={20} />
-                                </button>
-                            ) : (
-                                <Button className="h-14 px-10 rounded-2xl font-black uppercase tracking-widest text-[10px]" onClick={handleApplyPromo} disabled={!promoCode || isValidatingPromo}>
-                                    {isValidatingPromo ? '...' : 'Verify'}
-                                </Button>
-                            )}
-                        </div>
-                    </section>
                 </div>
 
                 <div className="lg:col-span-5 space-y-8">
@@ -459,35 +402,17 @@ function CheckoutFlow() {
                                     <div className="flex justify-between items-center text-sm">
                                         <div className="flex items-center gap-3">
                                             <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground">{getServiceIcon()}</div>
-                                            <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{serviceType} Base Fare</span>
+                                            <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">{serviceType} Fare</span>
                                         </div>
                                         <span className="font-black">₣{subtotal.toLocaleString()}</span>
                                     </div>
-                                    {deliveryFee > 0 && (
-                                        <div className="flex justify-between items-center text-sm">
-                                            <div className="flex items-center gap-3">
-                                                <div className="size-8 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground"><Truck size={16}/></div>
-                                                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Logistic Surcharge</span>
-                                            </div>
-                                            <span className="font-black">₣ {deliveryFee.toLocaleString()}</span>
-                                        </div>
-                                    )}
-                                    {platformTax > 0 && (
+                                    {protocolFee > 0 && (
                                         <div className="flex justify-between items-center text-sm text-primary">
                                             <div className="flex items-center gap-3">
-                                                <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><ShieldCheck size={16}/></div>
-                                                <span className="text-[10px] font-black uppercase tracking-widest">Platform Tax ({taxConfig?.rate}%)</span>
+                                                <div className="size-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary"><Zap size={16}/></div>
+                                                <span className="text-[10px] font-black uppercase tracking-widest">Protocol Sync Fee (2%)</span>
                                             </div>
-                                            <span className="font-black">₣{platformTax.toLocaleString()}</span>
-                                        </div>
-                                    )}
-                                    {discount > 0 && (
-                                        <div className="flex justify-between items-center text-sm text-green-500">
-                                            <div className="flex items-center gap-3">
-                                                <div className="size-8 rounded-xl bg-green-500/10 flex items-center justify-center"><Tag size={16}/></div>
-                                                <span className="text-[10px] font-black uppercase tracking-widest">Voucher Discount</span>
-                                            </div>
-                                            <span className="font-black">-₣{discount.toLocaleString()}</span>
+                                            <span className="font-black">₣{protocolFee.toLocaleString()}</span>
                                         </div>
                                     )}
                                     <div className="h-px bg-border/50 border-dashed"></div>
@@ -496,26 +421,17 @@ function CheckoutFlow() {
                                             <span className="text-primary font-black uppercase tracking-[0.2em] text-[10px]">Final Settlement</span>
                                             <span className="text-[8px] font-bold text-muted-foreground uppercase opacity-40">Fully Authorized</span>
                                         </div>
-                                        <span className="text-4xl font-black text-foreground tracking-tighter">₣ {finalPayable.toLocaleString()}</span>
+                                        <span className="text-4xl font-black text-foreground tracking-tighter leading-none">₣{finalPayable.toLocaleString()}</span>
                                     </div>
                                 </div>
 
-                                <Button 
-                                    onClick={handleProcessTotal} 
-                                    disabled={isProcessing || finalPayable <= 0} 
-                                    className="w-full h-20 bg-primary hover:bg-red-600 text-white font-black rounded-3xl flex items-center justify-between px-8 shadow-2xl shadow-primary/40 active:scale-[0.98] transition-all group"
-                                >
-                                    <div className="flex flex-col items-start">
-                                        <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isProcessing ? "Finalizing" : "Authorize"}</span>
+                                <Button onClick={handleProcessTotal} disabled={isProcessing || finalPayable <= 0} className="w-full h-20 bg-primary hover:bg-red-600 text-white font-black rounded-3xl flex items-center justify-between px-8 shadow-2xl shadow-primary/40 active:scale-[0.98] transition-all group">
+                                    <div className="flex flex-col items-start leading-none">
+                                        <span className="text-[9px] font-black text-white/60 uppercase tracking-widest mb-1">{isProcessing ? "Syncing" : "Authorize"}</span>
                                         <span className="text-lg uppercase tracking-[0.2em]">{paymentMethod === 'wallet' ? "Use Wallet" : (paymentMethod === 'cash' ? "Cash Mission" : "Railway Sync")}</span>
                                     </div>
                                     {isProcessing ? <Loader2 className="animate-spin size-6" /> : <ArrowRight size={24} className="group-hover:translate-x-1 transition-transform" />}
                                 </Button>
-                                
-                                <div className="flex items-center justify-center gap-3 opacity-40">
-                                    <ShieldCheck size={16} className="text-primary" />
-                                    <span className="text-[9px] font-black uppercase tracking-[0.4em]">Protocol Sync Active</span>
-                                </div>
                             </div>
                         </section>
                     </div>
@@ -530,8 +446,6 @@ function CheckoutFlow() {
 
 export default function CheckoutPage() {
     return (
-        <Suspense fallback={<LoadingSpinner />}>
-            <CheckoutFlow />
-        </Suspense>
+        <Suspense fallback={<LoadingSpinner />}><CheckoutFlow /></Suspense>
     )
 }

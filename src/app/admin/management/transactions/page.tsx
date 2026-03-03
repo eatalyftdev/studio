@@ -2,8 +2,8 @@
 
 /**
  * @fileOverview Global Ecosystem Ledger Terminal.
- * Centralized audit hub for all financial movements across EataLyft.
- * Synchronized with the MeSomb Gateway and EataPay Wallet core.
+ * Centralized audit hub for all financial movements.
+ * Visualizes Fees, Gross, and Net amounts for high-fidelity auditing.
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -27,7 +27,8 @@ import {
     XCircle,
     Clock,
     TrendingUp,
-    Zap
+    Zap,
+    CircleDollarSign
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -46,14 +47,15 @@ type Transaction = {
     id: string;
     userId: string;
     amount: number;
+    fee: number;
+    totalAmount: number;
     type: 'payment' | 'credit' | 'debit' | 'redemption';
-    status: 'pending' | 'completed' | 'failed';
+    status: 'pending' | 'SUCCESS' | 'FAILED' | 'completed' | 'failed';
     transactionDate: any;
     details?: string;
     serviceType?: string;
     method?: string;
     reference?: string;
-    error?: string;
 };
 
 const IdentityNode = ({ uid }: { uid: string }) => {
@@ -112,17 +114,11 @@ export default function GlobalLedgerPage() {
     }, [transactions, activeFilter, searchQuery]);
 
     const stats = useMemo(() => {
-        const valid = transactions?.filter(t => t.id !== '_init' && t.status === 'completed') || [];
-        const totalVolume = valid.reduce((sum, t) => sum + t.amount, 0);
+        const valid = transactions?.filter(t => t.id !== '_init' && (t.status === 'SUCCESS' || t.status === 'completed')) || [];
+        const totalVolume = valid.reduce((sum, t) => sum + (t.totalAmount || t.amount), 0);
+        const totalFees = valid.reduce((sum, t) => sum + (t.fee || 0), 0);
         
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const todayVolume = valid.filter(t => {
-            const date = t.transactionDate?.toDate ? t.transactionDate.toDate() : (t.transactionDate?.seconds ? new Date(t.transactionDate.seconds * 1000) : new Date(t.transactionDate));
-            return date >= today;
-        }).reduce((sum, t) => sum + t.amount, 0);
-        
-        return { totalVolume, todayVolume, count: valid.length };
+        return { totalVolume, totalFees, count: valid.length };
     }, [transactions]);
 
     if (isLoading) return <LoadingSpinner />;
@@ -154,7 +150,7 @@ export default function GlobalLedgerPage() {
                 <Card className="bg-primary text-white border-none shadow-2xl rounded-[2.5rem] overflow-hidden group">
                     <div className="absolute top-0 right-0 p-8 opacity-10 rotate-12 transition-transform group-hover:rotate-0 duration-1000"><TrendingUp size={120} /></div>
                     <CardContent className="p-8 space-y-2 relative z-10">
-                        <p className="text-white/40 text-[10px] font-black uppercase tracking-[0.4em]">Cumulative Volume</p>
+                        <p className="text-white/40 text-[10px] font-black uppercase tracking-[0.4em]">Cumulative Gross</p>
                         <h3 className="text-4xl font-black tracking-tighter leading-none">₣{stats.totalVolume.toLocaleString()}</h3>
                         <div className="mt-6 flex items-center gap-2 text-[9px] font-black uppercase tracking-widest bg-white/10 w-fit px-3 py-1 rounded-lg border border-white/10">
                             <CheckCircle2 size={12} /> {stats.count} Verified Nodes
@@ -164,110 +160,83 @@ export default function GlobalLedgerPage() {
                 <Card className="bg-card border-border/50 shadow-sm rounded-[2.5rem] overflow-hidden group hover:border-primary/30 transition-all duration-500">
                     <CardContent className="p-8 flex flex-col justify-between h-full space-y-2">
                         <div className="flex justify-between items-start">
-                            <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-sm"><Activity size={24}/></div>
-                            <Badge className="bg-green-500/10 text-green-500 border-none font-black text-[8px] uppercase tracking-widest">+12.5% Today</Badge>
+                            <div className="size-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-sm"><Zap size={24}/></div>
+                            <Badge className="bg-green-500/10 text-green-500 border-none font-black text-[8px] uppercase tracking-widest">Protocol Revenue</Badge>
                         </div>
                         <div>
-                            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] mt-6">Daily Throughput</p>
-                            <h3 className="text-3xl font-black tracking-tighter text-foreground mt-1">₣{stats.todayVolume.toLocaleString()}</h3>
+                            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] mt-6">Cumulative Fees (2%)</p>
+                            <h3 className="text-3xl font-black tracking-tighter text-foreground mt-1">₣{stats.totalFees.toLocaleString()}</h3>
                         </div>
                     </CardContent>
                 </Card>
                 <Card className="bg-card border-border/50 shadow-sm rounded-[2.5rem] overflow-hidden group hover:border-blue-500/30 transition-all duration-500">
                     <CardContent className="p-8 flex flex-col justify-between h-full space-y-2">
                         <div className="flex justify-between items-start">
-                            <div className="size-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-600 shadow-sm"><Zap size={24}/></div>
-                            <Badge className="bg-blue-500/10 text-blue-600 border-none font-black text-[8px] uppercase tracking-widest">Grid Health</Badge>
+                            <div className="size-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-600 shadow-sm"><Activity size={24}/></div>
+                            <Badge className="bg-blue-500/10 text-blue-600 border-none font-black text-[8px] uppercase tracking-widest">Operational Health</Badge>
                         </div>
                         <div>
-                            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] mt-6">Operational Integrity</p>
+                            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.4em] mt-6">Audit Integrity</p>
                             <h3 className="text-3xl font-black tracking-tighter text-foreground mt-1">100%</h3>
                         </div>
                     </CardContent>
                 </Card>
             </section>
 
-            <section className="space-y-6">
-                <div className="flex items-center justify-between px-1">
-                    <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground">Transaction Registry</h3>
-                    <div className="flex gap-2">
-                        {['all', 'ride', 'food', 'parcel', 'top-up'].map(f => (
-                            <button key={f} onClick={() => setActiveFilter(f)} className={cn("px-4 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all", activeFilter === f ? "bg-primary text-white shadow-lg shadow-primary/20" : "bg-secondary text-muted-foreground hover:bg-secondary/80")}>{f}</button>
-                        ))}
-                    </div>
+            <div className="bg-card rounded-[3rem] border border-border/50 shadow-sm overflow-hidden flex flex-col">
+                <div className="grid grid-cols-12 px-8 py-5 border-b border-border/10 bg-secondary/20 text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60">
+                    <div className="col-span-2">Vertical Node</div>
+                    <div className="col-span-3">User Identity</div>
+                    <div className="col-span-2">Status</div>
+                    <div className="col-span-2 text-right">Base Amount</div>
+                    <div className="col-span-1 text-right">Fee (2%)</div>
+                    <div className="col-span-2 text-right">Gross Total</div>
                 </div>
-
-                <div className="bg-card rounded-[3rem] border border-border/50 shadow-sm overflow-hidden flex flex-col">
-                    <div className="grid grid-cols-12 px-8 py-5 border-b border-border/10 bg-secondary/20 text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground opacity-60">
-                        <div className="col-span-2">Vertical Node</div>
-                        <div className="col-span-3">User Identity</div>
-                        <div className="col-span-3">Reference / details</div>
-                        <div className="col-span-2 text-center">Status</div>
-                        <div className="col-span-2 text-right">Settlement</div>
-                    </div>
-                    
-                    <div className="flex-1 divide-y divide-border/10 max-h-[600px] overflow-y-auto no-scrollbar">
-                        {filteredTx.length > 0 ? filteredTx.map((tx) => {
-                            const isCredit = tx.type === 'credit' || tx.type === 'payment';
-                            const iconMap: any = { ride: Car, food: Utensils, parcel: Package, bus: Bus };
-                            const Icon = iconMap[tx.serviceType?.toLowerCase()] || (tx.type === 'credit' ? Wallet : Receipt);
-                            const color = isCredit ? "text-green-500" : "text-primary";
-                            
-                            return (
-                                <div key={tx.id} className="grid grid-cols-12 px-8 py-6 items-center group hover:bg-secondary/30 transition-all duration-500 relative">
-                                    <div className="absolute top-0 left-0 w-1 h-full bg-primary opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                                    
-                                    <div className="col-span-2 flex items-center gap-4">
-                                        <div className={cn("size-10 rounded-2xl flex items-center justify-center border border-border/50 shadow-sm transition-all group-hover:scale-110", isCredit ? "bg-green-500/5 text-green-500" : "bg-primary/5 text-primary")}>
-                                            <Icon size={20} />
-                                        </div>
-                                        <div className="flex flex-col min-w-0">
-                                            <span className="text-[10px] font-black uppercase tracking-tighter text-foreground truncate">{tx.serviceType || 'Audit'}</span>
-                                            <span className="text-[8px] font-bold text-muted-foreground uppercase opacity-60">{tx.transactionDate ? format(tx.transactionDate.toDate(), 'MMM d, p') : 'Pending'}</span>
-                                        </div>
+                
+                <div className="divide-y divide-border/10 max-h-[600px] overflow-y-auto no-scrollbar">
+                    {filteredTx.length > 0 ? filteredTx.map((tx) => {
+                        const status = (tx.status || 'pending').toUpperCase();
+                        const isSuccess = status === 'SUCCESS' || status === 'COMPLETED';
+                        const isFailed = status === 'FAILED' || status === 'FAILED';
+                        
+                        const iconMap: any = { ride: Car, food: Utensils, parcel: Package, bus: Bus };
+                        const Icon = iconMap[tx.serviceType?.toLowerCase()] || (tx.type === 'credit' ? Wallet : Receipt);
+                        
+                        return (
+                            <div key={tx.id} className="grid grid-cols-12 px-8 py-6 items-center group hover:bg-secondary/30 transition-all duration-500 relative">
+                                <div className="absolute top-0 left-0 w-1 h-full bg-primary opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                <div className="col-span-2 flex items-center gap-4">
+                                    <div className={cn("size-10 rounded-2xl flex items-center justify-center border border-border/50 shadow-sm transition-all", isSuccess ? "bg-green-500/5 text-green-500" : "bg-primary/5 text-primary")}>
+                                        <Icon size={20} />
                                     </div>
-
-                                    <div className="col-span-3">
-                                        <IdentityNode uid={tx.userId} />
-                                    </div>
-
-                                    <div className="col-span-3 pr-6">
-                                        <p className="text-[10px] font-black uppercase tracking-tighter text-foreground truncate">{tx.details || 'Ecosystem Settlement'}</p>
-                                        <div className="flex items-center gap-2 mt-1">
-                                            <span className="text-[8px] font-mono font-bold text-muted-foreground uppercase opacity-40">Ref: {tx.reference || tx.id.substring(0,12)}</span>
-                                        </div>
-                                        {tx.status === 'failed' && tx.error && (
-                                            <p className="text-[8px] font-bold text-destructive uppercase mt-1 truncate">{tx.error}</p>
-                                        )}
-                                    </div>
-
-                                    <div className="col-span-2 flex justify-center">
-                                        <Badge variant="outline" className={cn(
-                                            "capitalize h-5 text-[8px] font-black px-2 tracking-widest border-none",
-                                            tx.status === 'completed' ? "bg-green-500/10 text-green-500" : (tx.status === 'failed' ? "bg-destructive/10 text-destructive" : "bg-orange-500/10 text-orange-500")
-                                        )}>
-                                            {tx.status === 'failed' ? <XCircle className="size-2.5 mr-1" /> : (tx.status === 'completed' ? <CheckCircle2 className="size-2.5 mr-1" /> : <Clock className="size-2.5 mr-1" />)}
-                                            {tx.status}
-                                        </Badge>
-                                    </div>
-
-                                    <div className="col-span-2 text-right">
-                                        <p className={cn("text-lg font-black tracking-tighter leading-none", tx.status === 'failed' ? 'opacity-40 line-through' : color)}>
-                                            {tx.type === 'credit' ? '+' : '-'}₣{tx.amount.toLocaleString()}
-                                        </p>
-                                        <span className="text-[8px] font-black uppercase tracking-widest opacity-40 mt-1 block">{tx.method?.toUpperCase() || 'EATAPAY'}</span>
+                                    <div className="flex flex-col min-w-0">
+                                        <span className="text-[10px] font-black uppercase tracking-tighter text-foreground truncate">{tx.serviceType || 'Audit'}</span>
+                                        <span className="text-[8px] font-bold text-muted-foreground uppercase opacity-60">{tx.transactionDate ? format(tx.transactionDate.toDate(), 'MMM d, p') : 'Pending'}</span>
                                     </div>
                                 </div>
-                            );
-                        }) : (
-                            <div className="py-40 text-center opacity-20 grayscale flex flex-col items-center gap-6">
-                                <Receipt size={64} />
-                                <h3 className="text-xl font-black uppercase tracking-[0.4em]">No financial nodes found</h3>
+                                <div className="col-span-3"><IdentityNode uid={tx.userId} /></div>
+                                <div className="col-span-2 flex justify-center">
+                                    <Badge variant="outline" className={cn(
+                                        "capitalize h-5 text-[8px] font-black px-2 tracking-widest border-none",
+                                        isSuccess ? "bg-green-500/10 text-green-500" : (isFailed ? "bg-destructive/10 text-destructive" : "bg-orange-500/10 text-orange-500")
+                                    )}>
+                                        {isFailed ? <XCircle className="size-2.5 mr-1" /> : (isSuccess ? <CheckCircle2 className="size-2.5 mr-1" /> : <Clock className="size-2.5 mr-1" />)}
+                                        {status}
+                                    </Badge>
+                                </div>
+                                <div className="col-span-2 text-right font-bold text-sm">₣{tx.amount.toLocaleString()}</div>
+                                <div className="col-span-1 text-right text-[10px] font-black text-primary">₣{(tx.fee || 0).toLocaleString()}</div>
+                                <div className="col-span-2 text-right font-black text-base tracking-tighter">₣{(tx.totalAmount || tx.amount).toLocaleString()}</div>
                             </div>
-                        )}
-                    </div>
+                        );
+                    }) : (
+                        <div className="py-40 text-center opacity-20 grayscale flex flex-col items-center gap-6">
+                            <Receipt size={64} />
+                            <h3 className="text-xl font-black uppercase tracking-[0.4em]">No nodes found</h3>
+                        </div>
+                    )}
                 </div>
-            </section>
+            </div>
         </div>
     );
 }
