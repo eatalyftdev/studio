@@ -302,13 +302,13 @@ export default function NannySignupPage() {
         )} />
 
         <div className="p-6 rounded-[2rem] bg-primary/5 border border-primary/10 flex items-start gap-4 mt-2">
-            <ShieldCheck size={5} text-primary shrink-0 mt-0.5" />
+            <ShieldCheck size={20} className="text-primary shrink-0 mt-0.5" />
             <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
                 End-to-end mission encryption active. Every care shift is recorded in the platform ledger. Node AM-04 active.
             </p>
         </div>
 
-        <Button onClick={form.handleSubmit(onSubmit)} disabled={loading || isUploading} className="w-full bg-primary hover:bg-red-600 text-white font-black text-base h-16 lg:h-20 rounded-3xl shadow-2xl active:scale-[0.98] transition-all flex items-center justify-between px-10 group relative overflow-hidden mt-4">
+        <Button onClick={form.handleSubmit(onSubmit)} disabled={loading || isUploading} className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-16 lg:h-20 rounded-3xl shadow-2xl active:scale-[0.98] transition-all flex items-center justify-between px-10 group relative overflow-hidden mt-4">
              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
              <div className="flex items-center gap-4 relative z-10">
                 {loading ? <Loader2 className="animate-spin size-6" /> : <Baby className="size-6" />}
