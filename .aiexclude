@@ -1,8 +1,10 @@
 .next/
 node_modules/
+.git/
 dist/
 build/
 .cache/
-.vercel/
-*.log
-.env*
+.npm/
+.yarn/
+out/
+public/assets/

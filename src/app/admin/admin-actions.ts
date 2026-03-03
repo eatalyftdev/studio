@@ -12,6 +12,18 @@ import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
 const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 
 /**
+ * High-Authority Mission Refund Protocol.
+ * Facilitates terminal mission cancellation and atomic wallet reversals.
+ */
+export async function refundMissionAction(missionId: string, missionType: 'Ride' | 'Parcel' | 'Food', reason?: string) {
+    return cancelMissionAndRefund({ 
+        missionId, 
+        missionType, 
+        reason: reason || 'Administrative termination' 
+    });
+}
+
+/**
  * High-Authority Cash Collection Protocol.
  * Synchronizes manual payments with partner yields and influencer rewards.
  */
@@ -20,7 +32,7 @@ export async function collectCashPaymentAction(type: string, id: string, collect
     if (!db) return { success: false, error: "Database node offline." };
 
     try {
-        const collectionName = type === 'ride' ? 'rides' : 'parcels';
+        const collectionName = type === 'ride' ? 'rides' : (type === 'food' ? 'food_orders' : 'parcels');
         const docRef = db.collection(collectionName).doc(id);
 
         await db.runTransaction(async (t) => {
@@ -28,7 +40,7 @@ export async function collectCashPaymentAction(type: string, id: string, collect
             if (!docSnap.exists) throw new Error(`${type} manifest node not found.`);
             const data = docSnap.data()!;
             
-            const amount = data.fare || data.price;
+            const amount = data.fare || data.price || data.totalAmount || 0;
 
             // 1. Update Manifest Node
             t.update(docRef, { paymentStatus: 'paid', paidAt: FieldValue.serverTimestamp() });
@@ -73,9 +85,10 @@ export async function collectCashPaymentAction(type: string, id: string, collect
             });
             
             // 4. SYNC PARTNER YIELD
-            const partnerId = data.driverId || data.agentId;
+            const partnerId = data.driverId || data.agentId || data.handymanId || data.nannyId;
             if(partnerId) {
                 const partnerWalletRef = db.collection('wallets').doc(partnerId);
+                // Standard yield rates: 80% for Rides, 65% for Logistics/Services
                 const yieldRate = type === 'ride' ? 0.8 : 0.65;
                 const netYield = Math.floor(amount * yieldRate);
 
