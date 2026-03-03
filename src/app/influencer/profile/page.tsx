@@ -7,7 +7,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useDoc, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
+import { useUser, useDoc, useCollection, useMemoFirebase, useFirestore, useAuth } from '@/firebase';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { signOut, updateProfile } from 'firebase/auth';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -17,16 +17,16 @@ import {
     Edit, 
     ShieldCheck, 
     LogOut,
-    Camera,
-    Loader2,
-    Phone,
-    Mail,
-    User,
-    Save,
-    Sun,
-    Moon,
-    Activity,
-    Star
+    Camera, 
+    Loader2, 
+    Phone, 
+    Mail, 
+    User, 
+    Save, 
+    Sun, 
+    Moon, 
+    Activity, 
+    Star 
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -132,7 +132,7 @@ export default function InfluencerProfilePage() {
                 </div>
                 <div className="flex items-center gap-3">
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={toggleTheme}>
-                        {isDark ? <Sun size={5 text-amber-500" /> : <Moon size={5 text-primary" />}
+                        {isDark ? <Sun size={20} className="text-amber-500" /> : <Moon size={20} className="text-primary" />}
                     </Button>
                     <Button onClick={handleLogout} variant="ghost" className="rounded-2xl h-12 px-6 font-black uppercase tracking-widest text-[9px] text-destructive hover:bg-destructive/5 transition-all">
                         <LogOut size={16} className="mr-2" /> Disconnect
