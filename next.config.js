@@ -12,7 +12,7 @@ const nextConfig = {
     'firebase-admin',
     'json2csv'
   ],
-  transpilePackages: ['recharts', '@hachther/mesomb'],
+  transpilePackages: ['recharts'],
   async redirects() {
     return [
       {

@@ -20,6 +20,7 @@ export async function exportTransactionsCSVAction() {
     if (!db) return { success: false, error: "Database node offline." };
 
     try {
+        // Dynamic import to prevent build-time module resolution conflicts
         const { Parser } = require('json2csv');
         const snap = await db.collection('transactions').orderBy('transactionDate', 'desc').limit(1000).get();
         const rows = snap.docs.map(doc => {
@@ -189,7 +190,7 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
                     tx.update(missionRef, { paymentStatus: 'paid' });
                 }
 
-                // Commission Logic (65/35 Split for Influencers if present)
+                // INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin Split of applied discount)
                 if (data.promoId) {
                     const promoSnap = await tx.get(db.collection('promo_codes').doc(data.promoId));
                     const promo = promoSnap.data();
