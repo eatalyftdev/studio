@@ -1,4 +1,3 @@
-
 'use client';
 
 /**
@@ -12,7 +11,7 @@ import { useUser, useFirestore } from '@/firebase';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { X, HelpCircle, Star, Check, ArrowRight, Map, Clock, Verified, Wallet, ShieldCheck, Activity, TrendingUp } from 'lucide-react';
+import { X, HelpCircle, Star, Check, ArrowRight, Map, Clock, Verified, Wallet, ShieldCheck, Activity, TrendingUp, CheckCircle } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { cn } from '@/lib/utils';
@@ -206,7 +205,7 @@ export default function DriverRideCompletePage() {
                                 <ArrowRight size={18} className="ml-2 group-hover:translate-x-1 transition-transform relative z-10" />
                             </Button>
                             
-                            <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <div className="absolute -right-4 -bottom-4 size-24 bg-primary/5 rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
                         </section>
 
                         <div className="flex flex-col items-center gap-4 text-center opacity-40">

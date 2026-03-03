@@ -336,7 +336,7 @@ export default function DriverRidePage() {
 
                     <div className="p-6 bg-background border-t border-border/50 space-y-4 shrink-0 pb-10 sticky bottom-0 z-40">
                         <div className="grid grid-cols-2 gap-4">
-                            <Button asChild variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 flex flex-col gap-1 transition-all">
+                            <Button asChild variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 flex flex-col gap-1 transition-all" asChild>
                                 <Link href={ride.chatId ? `/chat/${ride.chatId}` : '#'}>
                                     <MessageSquare size={18} className="text-primary" />
                                     <span className="text-[10px] font-black uppercase tracking-widest">Chat</span>
@@ -408,5 +408,13 @@ export default function DriverRidePage() {
                 </DialogContent>
             </Dialog>
         </div>
+    );
+}
+
+export default function DriverRidePage() {
+    return (
+        <Suspense fallback={<LoadingSpinner />}>
+            <DeliveryTerminalContent />
+        </Suspense>
     );
 }

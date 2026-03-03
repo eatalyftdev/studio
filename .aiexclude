@@ -1,6 +1,7 @@
-# Ignore heavy build artifacts to optimize AI token usage
 .next/
 node_modules/
 dist/
 .cache/
-public/
+.vercel/
+out/
+build/
