@@ -1,4 +1,3 @@
-
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
@@ -30,9 +29,12 @@ export async function generateMetadata(): Promise<Metadata> {
   
   try {
       const db = getDb();
-      const snap = await db.doc('system/settings/seo/config').get();
-      if (snap.exists) {
-          seoData = snap.data();
+      // Ensure db exists before attempting document fetch
+      if (db) {
+          const snap = await db.doc('system/settings/seo/config').get();
+          if (snap.exists) {
+              seoData = snap.data();
+          }
       }
   } catch (error) {
       console.warn("[Metadata Engine] Registry latent or environment missing, using fallback nodes.");
@@ -50,7 +52,7 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s | ${title.split('|')[0].trim()}`,
     },
     description,
-    keywords: keywords.split(',').map((k: string) => k.trim()),
+    keywords: typeof keywords === 'string' ? keywords.split(',').map((k: string) => k.trim()) : keywords,
     alternates: {
         canonical: 'https://eatalyft.cm'
     },

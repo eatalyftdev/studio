@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
@@ -23,6 +22,11 @@ const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 export async function POST(request: NextRequest) {
   const db = getDb();
   const okResponse = NextResponse.json({ status: "acknowledged", received: true }, { status: 200 });
+
+  if (!db) {
+      console.error("❌ [Webhook] Database node offline. Discarding packet.");
+      return okResponse; // Always return 200 to MeSomb even on failure
+  }
 
   try {
     const rawBody = await request.text();
@@ -136,16 +140,16 @@ export async function POST(request: NextRequest) {
 
                 // INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin)
                 const promoId = prSnap.data()?.promoId;
-                const discountValue = Number(prSnap.data()?.discountAmount || 0);
+                const discountAmount = Number(prSnap.data()?.discountAmount || 0);
                 
-                if (promoId && discountValue > 0) {
+                if (promoId && discountAmount > 0) {
                     const promoSnap = await tx.get(db.collection('promo_codes').doc(promoId));
                     const promoData = promoSnap.data();
                     
                     if (promoData?.creatorId && promoData.creatorId !== 'none') {
                         const influencerId = promoData.creatorId;
-                        const adminCommission = Math.round(discountValue * 0.35);
-                        const influencerYield = discountValue - adminCommission;
+                        const adminCommission = Math.round(discountAmount * 0.35); // 35% Admin
+                        const influencerYield = discountAmount - adminCommission; // 65% Influencer
 
                         const influencerRef = db.collection('influencers').doc(influencerId);
                         const influencerWalletRef = db.collection('wallets').doc(influencerId);

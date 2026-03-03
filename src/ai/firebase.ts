@@ -1,67 +1,77 @@
 /**
  * @fileOverview Hardened Firebase Admin SDK initialization node.
  * Bypasses Firestore Security Rules for server-side financial operations.
- * Optimized for Railway/Vercel/Render environments using a singleton pattern.
+ * Optimized for Railway/Vercel/Render environments using a lazy singleton pattern.
  */
 
 import * as admin from 'firebase-admin';
 
-function initializeAdmin(): admin.app.App {
-  // Singleton Pattern: Check if an app instance already exists
-  if (admin.apps.length > 0) {
-    return admin.apps[0]!;
-  }
-
-  // 1. Resolve Environment Variables (Matching Railway naming convention)
-  const projectId = process.env.FB_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-  const clientEmail = process.env.FB_CLIENT_EMAIL || process.env.FIREBASE_CLIENT_EMAIL;
-  
-  /**
-   * CRITICAL: Handle newline escaping automatically.
-   * Environment variables often escape newlines as literal '\n' strings. 
-   */
-  let privateKey = process.env.FB_PRIVATE_KEY || process.env.FIREBASE_PRIVATE_KEY;
-  if (privateKey) {
-    privateKey = privateKey.replace(/\\n/g, '\n').replace(/^"(.*)"$/, '$1').trim();
-  }
-
-  console.log(`[Admin SDK] Credentials Check: Project=${!!projectId}, Email=${!!clientEmail}, Key=${!!privateKey}`);
-
-  if (projectId && clientEmail && privateKey) {
-    try {
-      console.log(`[Admin SDK] Initializing Node for Project: ${projectId}`);
-      return admin.initializeApp({
-        credential: admin.credential.cert({
-          projectId,
-          clientEmail,
-          privateKey,
-        }),
-        databaseURL: `https://${projectId}-default-rtdb.firebaseio.com`
-      });
-    } catch (err: any) {
-      console.error("[Admin SDK] Initialization Error:", err.message);
-    }
-  }
-
-  // Fallback: Default Credentials (if service account JSON is not explicitly mapped)
+/**
+ * Lazily initializes the Firebase Admin app instance.
+ * Prevents top-level crashes if environment variables are missing during build time.
+ */
+function getAdminApp(): admin.app.App | null {
   try {
-    console.warn("[Admin SDK] Falling back to Default Credentials.");
+    if (admin.apps.length > 0) {
+      return admin.apps[0]!;
+    }
+
+    const projectId = process.env.FB_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+    const clientEmail = process.env.FB_CLIENT_EMAIL || process.env.FIREBASE_CLIENT_EMAIL;
+    
+    let privateKey = process.env.FB_PRIVATE_KEY || process.env.FIREBASE_PRIVATE_KEY;
+    if (privateKey) {
+      privateKey = privateKey.replace(/\\n/g, '\n').replace(/^"(.*)"$/, '$1').trim();
+    }
+
+    if (projectId && clientEmail && privateKey) {
+      try {
+        return admin.initializeApp({
+          credential: admin.credential.cert({
+            projectId,
+            clientEmail,
+            privateKey,
+          }),
+          databaseURL: `https://${projectId}-default-rtdb.firebaseio.com`
+        });
+      } catch (err: any) {
+        console.warn("[Admin SDK] Local credentials failed, attempting default config...");
+      }
+    }
+
+    // Fallback: Default Credentials (if service account JSON is explicitly mapped by host)
     return admin.initializeApp();
-  } catch (finalError) {
-    if (admin.apps.length > 0) return admin.apps[0]!;
-    throw new Error("[Admin SDK] Critical Failure: No valid credentials found in environment.");
+  } catch (error) {
+    console.error("[Admin SDK] Fatal Initialization failure. Node registry offline.");
+    return null;
   }
 }
 
-const app = initializeAdmin();
-
 // Singleton Instances for Backend Performance
-export const adminDb = admin.firestore(app);
-export const adminAuth = admin.auth(app);
-export const adminMessaging = admin.messaging(app);
-export const adminRtdb = admin.database(app);
+export function getDb(): FirebaseFirestore.Firestore | null { 
+    try {
+        const app = getAdminApp();
+        return app ? admin.firestore(app) : null; 
+    } catch { return null; }
+}
 
-export function getDb() { return adminDb; }
-export function getAuth() { return adminAuth; }
-export function getMessaging() { return adminMessaging; }
-export function getRtdb() { return adminRtdb; }
+export function getAuth(): admin.auth.Auth | null { 
+    try {
+        const app = getAdminApp();
+        return app ? admin.auth(app) : null; 
+    } catch { return null; }
+}
+
+export function getMessaging(): admin.messaging.Messaging | null { 
+    try {
+        const app = getAdminApp();
+        return app ? admin.messaging(app) : null; 
+    } catch { return null; }
+}
+
+export function getRtdb(): admin.database.Database | null { 
+    try {
+        const app = getAdminApp();
+        return app ? admin.database(app) : null; 
+    } catch { return null; }
+}

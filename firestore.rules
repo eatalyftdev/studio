@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -103,7 +102,7 @@ service cloud.firestore {
 
     match /promo_usage/{usageId} {
       allow read: if isInfluencer() && resource.data.promoId in get(/databases/$(database)/documents/influencers/$(uid())).data.managedPromos || isAdmin();
-      allow read: if isSignedIn() && usageId.startsWith(uid());
+      allow read: if isSignedIn() && (usageId.startsWith(uid()) || resource.data.userId == uid());
     }
 
     /* =====================================================

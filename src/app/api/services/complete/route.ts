@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth } from '@/ai/firebase';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
@@ -16,6 +15,10 @@ const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 export async function POST(request: NextRequest) {
   const db = getDb();
   const auth = getAuth();
+
+  if (!db || !auth) {
+      return NextResponse.json({ error: 'SYSTEM_OFFLINE', message: 'The authority hub is currently inaccessible.' }, { status: 503 });
+  }
 
   try {
     const authHeader = request.headers.get('Authorization');
@@ -86,9 +89,6 @@ export async function POST(request: NextRequest) {
         }
 
         // 2. PARTNER YIELD CALCULATION (Dynamic Rate)
-        // User specifically wants "delivery fee" collected. 
-        // For Food: totalFare includes menu + delivery. Agent gets delivery portion.
-        // For Parcel: totalFare IS the delivery fee.
         let agentYield = 0;
         let vendorYield = 0;
 
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
             agentYield = Math.floor(totalFare * yieldRate);
         }
 
-        // 3. PROMO INFLUENCER REWARD PROTOCOL (85% Influencer / 15% Admin of applied discount)
+        // 3. PROMO INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin of applied discount)
         if (sData.promoId && sData.discount > 0) {
             const promoSnap = await tx.get(db.collection('promo_codes').doc(sData.promoId));
             const promo = promoSnap.data();
@@ -117,8 +117,8 @@ export async function POST(request: NextRequest) {
             if (promo?.creatorId && promo.creatorId !== 'none') {
                 const influencerId = promo.creatorId;
                 const discountValue = Number(sData.discount);
-                const adminCommission = Math.round(discountValue * 0.15);
-                const influencerYield = discountValue - adminCommission;
+                const adminCommission = Math.round(discountValue * 0.35); // 35% Admin
+                const influencerYield = discountValue - adminCommission; // 65% Influencer
 
                 const influencerRef = db.collection('influencers').doc(influencerId);
                 const influencerWalletRef = db.collection('wallets').doc(influencerId);

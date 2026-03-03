@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview Universal Administrative Command Hub.
@@ -9,7 +8,6 @@
 import { getAuth, getDb } from '@/ai/firebase';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { cancelMissionAndRefund } from '@/ai/flows/payment-flow';
-import { Parser } from 'json2csv';
 
 const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 
@@ -19,7 +17,10 @@ const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
  */
 export async function exportTransactionsCSVAction() {
     const db = getDb();
+    if (!db) return { success: false, error: "Database node offline." };
+
     try {
+        const { Parser } = require('json2csv');
         const snap = await db.collection('transactions').orderBy('transactionDate', 'desc').limit(1000).get();
         const rows = snap.docs.map(doc => {
             const data = doc.data();
@@ -59,8 +60,9 @@ export async function adminAssignMissionAction(payload: {
     partnerId: string;
 }) {
     const db = getDb();
-    const { missionId, missionType, partnerId } = payload;
+    if (!db) return { success: false, error: "Database node offline." };
 
+    const { missionId, missionType, partnerId } = payload;
     const collectionMap = { ride: 'rides', parcel: 'parcels', food: 'food_orders' };
     const partnerCollection = missionType === 'ride' ? 'drivers' : 'agents';
     const idField = missionType === 'ride' ? 'driverId' : 'agentId';
@@ -140,6 +142,8 @@ export async function adminAssignMissionAction(payload: {
  */
 export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food' | 'handyman' | 'nanny', id: string, status: string) {
     const db = getDb();
+    if (!db) return { success: false, error: "Database node offline." };
+
     const collMap = {
         ride: 'rides',
         parcel: 'parcels',
@@ -228,6 +232,8 @@ export async function updateMissionStatusAction(type: 'ride' | 'parcel' | 'food'
 export async function createUserAction(data: any) {
     const auth = getAuth();
     const db = getDb();
+    if (!auth || !db) return { success: false, error: "Services offline." };
+
     try {
         const userRecord = await auth.createUser({
             email: data.email, password: data.password, displayName: `${data.firstName} ${data.lastName}`,
@@ -246,6 +252,8 @@ export async function createUserAction(data: any) {
 export async function createDriverAction(data: any) {
     const auth = getAuth();
     const db = getDb();
+    if (!auth || !db) return { success: false, error: "Services offline." };
+
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password, displayName: `${data.firstName} ${data.lastName}`, });
         const uid = userRecord.uid;
@@ -261,6 +269,8 @@ export async function createDriverAction(data: any) {
 export async function createAgentAction(data: any) {
     const auth = getAuth();
     const db = getDb();
+    if (!auth || !db) return { success: false, error: "Services offline." };
+
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password, displayName: `${data.firstName} ${data.lastName}`, });
         const uid = userRecord.uid;
@@ -276,6 +286,8 @@ export async function createAgentAction(data: any) {
 export async function createInfluencerAction(data: any) {
     const auth = getAuth();
     const db = getDb();
+    if (!auth || !db) return { success: false, error: "Services offline." };
+
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password, displayName: data.name, });
         const uid = userRecord.uid;
@@ -291,6 +303,8 @@ export async function createInfluencerAction(data: any) {
 export async function createHandymanAction(data: any) {
     const auth = getAuth();
     const db = getDb();
+    if (!auth || !db) return { success: false, error: "Services offline." };
+
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password, displayName: `${data.firstName} ${data.lastName}`, });
         const uid = userRecord.uid;
@@ -306,6 +320,8 @@ export async function createHandymanAction(data: any) {
 export async function createNannyAction(data: any) {
     const auth = getAuth();
     const db = getDb();
+    if (!auth || !db) return { success: false, error: "Services offline." };
+
     try {
         const userRecord = await auth.createUser({ email: data.email, password: data.password, displayName: `${data.firstName} ${data.lastName}`, });
         const uid = userRecord.uid;
@@ -321,6 +337,8 @@ export async function createNannyAction(data: any) {
 export async function deleteUserAction(uid: string) {
     const auth = getAuth();
     const db = getDb();
+    if (!auth || !db) return { success: false, error: "Services offline." };
+
     try {
         await auth.deleteUser(uid);
         const collections = ['users', 'drivers', 'agents', 'vendors', 'influencers', 'handymen', 'nannies', 'agencies', 'wallets'];
@@ -333,12 +351,16 @@ export async function deleteUserAction(uid: string) {
 
 export async function adminUpdateDocument(collection: string, id: string, data: any) {
     const db = getDb();
+    if (!db) return { success: false, error: "Database node offline." };
+
     try { await db.collection(collection).doc(id).update({ ...data, updatedAt: Timestamp.now(), lastModifiedBy: 'admin_node' }); return { success: true }; }
     catch (error: any) { return { success: false, error: error.message }; }
 }
 
 export async function adminAdjustWalletAction(userId: string, data: { balance: number, points: number, reason: string }) {
     const db = getDb();
+    if (!db) return { success: false, error: "Database node offline." };
+
     try {
         await db.runTransaction(async (tx) => {
             const walletRef = db.collection('wallets').doc(userId);
@@ -360,6 +382,8 @@ export async function adminAdjustWalletAction(userId: string, data: { balance: n
 
 export async function getAdminDashboardStats() {
     const db = getDb();
+    if (!db) return { success: false, error: "Database node offline." };
+
     try {
         const usersSnap = await db.collection('users').get();
         const ridesSnap = await db.collection('rides').where('status', '==', 'completed').get();
