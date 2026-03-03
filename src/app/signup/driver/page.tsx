@@ -24,7 +24,11 @@ const formSchema = z.object({
   fullName: z.string().min(3, 'Full name is required'),
   email: z.string().email('Please enter a valid email.'),
   phoneNumber: z.string().min(9, 'Valid phone number is required'),
-  password: z.string().min(8, 'Password must be at least 8 characters.'),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters.')
+    .regex(/[a-z]/, 'Include a lowercase letter.')
+    .regex(/[A-Z]/, 'Include an uppercase letter.')
+    .regex(/[0-9]/, 'Include a number.'),
   vehicleModel: z.string().min(1, 'Vehicle model is required'),
   licensePlate: z.string().min(1, 'License plate is required'),
 });

@@ -14,6 +14,7 @@ import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/comp
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, Mail, User as UserIcon, Phone, Lock } from 'lucide-react';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
 const formSchema = z
@@ -154,7 +155,7 @@ export default function SignupPage() {
             role: "user",
             balance: 0,
             points: 0,
-            currency: "₣",
+            currency: "XAF",
             status: "active",
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),

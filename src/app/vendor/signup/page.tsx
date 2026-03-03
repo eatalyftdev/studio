@@ -51,7 +51,11 @@ const formSchema = z.object({
   longitude: z.number(),
   phoneNumber: z.string().min(1, 'Business phone number is required'),
   email: z.string().email('Please enter a valid email.'),
-  password: z.string().min(8, 'Password must be at least 8 characters.'),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters.')
+    .regex(/[a-z]/, 'Include a lowercase letter.')
+    .regex(/[A-Z]/, 'Include an uppercase letter.')
+    .regex(/[0-9]/, 'Include a number.'),
   estimatedPrepTime: z.coerce.number().min(1, 'Minimum 1 minute required'),
   photoUrl: z.string().url('Invalid URL format').optional().or(z.literal('')),
 });
@@ -149,6 +153,7 @@ export default function VendorSignupPage() {
       const walletRef = doc(firestore, 'wallets', user.uid);
       batch.set(walletRef, {
           uid: user.uid,
+          id: user.uid,
           role: "vendor",
           balance: 0,
           points: 0,
@@ -215,7 +220,7 @@ export default function VendorSignupPage() {
                         <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Owner Alias</FormLabel>
                         <FormControl>
                             <div className="relative group">
-                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="John Doe" {...field} />
+                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="John Doe" {...field} />
                                 <User className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             </div>
                         </FormControl>
@@ -231,7 +236,7 @@ export default function VendorSignupPage() {
                         <FormLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Business Identity</FormLabel>
                         <FormControl>
                             <div className="relative group">
-                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary" placeholder="Eatz Hub Alpha" {...field} />
+                                <Input className="h-14 pl-12 rounded-xl border-border bg-card transition-all focus:border-primary font-bold shadow-inner" placeholder="Eatz Hub Alpha" {...field} />
                                 <Building className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             </div>
                         </FormControl>
@@ -382,7 +387,7 @@ export default function VendorSignupPage() {
             )}
         />
 
-        <Button onClick={form.handleSubmit(onSubmit)} className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-16 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
+        <Button type="submit" className="w-full bg-primary hover:bg-red-600 text-white font-black text-lg h-16 rounded-xl shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group mt-4" disabled={loading}>
              <span>{loading ? 'REGISTERING...' : 'INITIALIZE BUSINESS NODE'}</span>
              <ArrowRight className="group-hover:translate-x-1 transition-transform h-5 w-5"/>
         </Button>

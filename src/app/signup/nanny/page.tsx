@@ -52,7 +52,11 @@ const formSchema = z.object({
   phoneNumber: z.string().min(9, 'Valid phone required'),
   serviceType: z.string().min(1, 'Please select your professional category'),
   ratePerHour: z.coerce.number().min(500, 'Min ₣500/hr'),
-  password: z.string().min(8, 'Password must be at least 8 characters.'),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters.')
+    .regex(/[a-z]/, 'Include a lowercase letter.')
+    .regex(/[A-Z]/, 'Include an uppercase letter.')
+    .regex(/[0-9]/, 'Include a number.'),
   address: z.string().min(5, 'Operational address required'),
   latitude: z.number(),
   longitude: z.number(),
@@ -298,7 +302,7 @@ export default function NannySignupPage() {
         )} />
 
         <div className="p-6 rounded-[2rem] bg-primary/5 border border-primary/10 flex items-start gap-4 mt-2">
-            <ShieldCheck className="size-5 text-primary shrink-0 mt-0.5" />
+            <ShieldCheck size={5} text-primary shrink-0 mt-0.5" />
             <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest opacity-60">
                 End-to-end mission encryption active. Every care shift is recorded in the platform ledger. Node AM-04 active.
             </p>

@@ -93,7 +93,11 @@ const formSchema = z.object({
   latitude: z.number(),
   longitude: z.number(),
   amenities: z.array(z.string()).min(1, 'Select at least one amenity node'),
-  password: z.string().min(8, 'Security key must be at least 8 chars.'),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters.')
+    .regex(/[a-z]/, 'Include a lowercase letter.')
+    .regex(/[A-Z]/, 'Include an uppercase letter.')
+    .regex(/[0-9]/, 'Include a number.'),
 });
 
 type HotelFormValue = z.infer<typeof formSchema>;
@@ -282,7 +286,7 @@ export default function HotelSignupPage() {
                     <div className="relative group">
                         <LocateFixed className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
                         <Autocomplete onLoad={setAutocomplete} onPlaceChanged={onPlaceChanged} fields={['formatted_address', 'geometry']}>
-                            <Input className="h-14 pl-12 rounded-2xl bg-background border-border/50 font-bold text-sm" placeholder="Search physical address..." {...form.register('address')} />
+                            <Input className="h-14 pl-12 rounded-2xl bg-background border-border/50 font-bold text-sm shadow-sm" placeholder="Search physical address..." {...form.register('address')} />
                         </Autocomplete>
                     </div>
                     <FormMessage className="text-[9px] font-bold uppercase ml-1" />

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -47,7 +46,11 @@ const formSchema = z.object({
     bus30: z.coerce.number().min(0).default(0),
     bus18: z.coerce.number().min(0).default(0),
   }),
-  password: z.string().min(8, 'Password must be at least 8 characters.'),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters.')
+    .regex(/[a-z]/, 'Include a lowercase letter.')
+    .regex(/[A-Z]/, 'Include an uppercase letter.')
+    .regex(/[0-9]/, 'Include a number.'),
 });
 
 type AgencyFormValue = z.infer<typeof formSchema>;

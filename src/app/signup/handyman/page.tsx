@@ -52,7 +52,11 @@ const formSchema = z.object({
   phoneNumber: z.string().min(9, 'Valid phone required'),
   specialty: z.string().min(1, 'Specialty required'),
   ratePerHour: z.coerce.number().min(500, 'Min ₣500/hr'),
-  password: z.string().min(8, 'Password must be at least 8 characters.'),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters.')
+    .regex(/[a-z]/, 'Include a lowercase letter.')
+    .regex(/[A-Z]/, 'Include an uppercase letter.')
+    .regex(/[0-9]/, 'Include a number.'),
   address: z.string().min(5, 'Operational address required'),
   latitude: z.number(),
   longitude: z.number(),
