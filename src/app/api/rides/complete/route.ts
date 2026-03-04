@@ -8,6 +8,11 @@ export const dynamic = 'force-dynamic';
 
 const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 
+/**
+ * @fileOverview Ride Mission Finalization Node.
+ * Implements 75% Pilot Yield and Influencer 65/35 rewards.
+ * Corrected to perform all reads before writes.
+ */
 export async function POST(request: NextRequest) {
   const db = getDb();
   const auth = getAuth();
@@ -51,16 +56,25 @@ export async function POST(request: NextRequest) {
             tx.update(db.collection('users').doc(ride.userId), { 'wallet.balance': FieldValue.increment(-totalFare) });
         }
 
-        const pilotEarnings = Math.round(totalFare * 0.8);
+        // Apply 75% Yield Split for Pilots (Matching Agent Logic)
+        const pilotEarnings = Math.round(totalFare * 0.75);
         tx.set(db.collection('wallets').doc(driverId), { balance: FieldValue.increment(pilotEarnings), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
         tx.update(db.collection('drivers').doc(driverId), { availability: 'available', currentJobId: null, totalTrips: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
 
+        // Influencer Reward Protocol
         const promo = promoSnap?.data();
         if (promo?.creatorId && promo.creatorId !== 'none' && discountAmount > 0) {
+            const influencerId = promo.creatorId;
             const adminCommission = Math.round(discountAmount * 0.35);
             const influencerYield = discountAmount - adminCommission;
-            tx.update(db.collection('influencers').doc(promo.creatorId), { revenue: FieldValue.increment(influencerYield), balance: FieldValue.increment(influencerYield), lastActivity: FieldValue.serverTimestamp() });
-            tx.set(db.collection('wallets').doc(promo.creatorId), { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+
+            tx.update(db.collection('influencers').doc(influencerId), { 
+                revenue: FieldValue.increment(influencerYield), 
+                balance: FieldValue.increment(influencerYield), 
+                promoCodesUsed: FieldValue.increment(1),
+                lastActivity: FieldValue.serverTimestamp() 
+            });
+            tx.set(db.collection('wallets').doc(influencerId), { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
             tx.set(db.collection('wallets').doc(ADMIN_UID), { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
         }
 

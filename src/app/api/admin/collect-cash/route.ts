@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
@@ -24,25 +23,33 @@ export async function POST(request: NextRequest) {
     const db = getDb();
     if (!db) return NextResponse.json({ success: false, message: 'Database node offline.' }, { status: 503 });
 
-    const collectionName = type === 'ride' ? 'rides' : (type === 'parcel' ? 'parcels' : 'food_orders');
+    const collectionMap: Record<string, string> = {
+        ride: 'rides', food: 'food_orders', parcel: 'parcels',
+        handyman: 'handyman_jobs', nanny: 'nanny_jobs', bus: 'bus', hotel: 'hotel_bookings'
+    };
+
+    const collectionName = collectionMap[type.toLowerCase()] || type;
     const docRef = db.collection(collectionName).doc(id);
 
     await db.runTransaction(async (t) => {
+        // --- 1. ATOMIC READS (Must happen before writes) ---
         const docSnap = await t.get(docRef);
         if (!docSnap.exists) throw new Error(`${type} manifest node not found.`);
         const data = docSnap.data()!;
         
+        const promoRef = data.promoId ? db.collection('promo_codes').doc(data.promoId) : null;
+        const promoSnap = promoRef ? await t.get(promoRef) : null;
+
+        // --- 2. ATOMIC WRITES ---
         const totalAmount = Number(data.fare || data.price || data.totalAmount || data.totalCost || data.estimatedCost || 0);
         const discountAmount = Number(data.discount || data.discountAmount || 0);
 
-        // 1. Update Manifest Node
+        // A. Update Manifest Node
         t.update(docRef, { paymentStatus: 'paid', paidAt: FieldValue.serverTimestamp() });
 
-        // 2. INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin of discount)
-        if (data.promoId && discountAmount > 0) {
-            const promoSnap = await t.get(db.collection('promo_codes').doc(data.promoId));
+        // B. INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin of discount)
+        if (promoSnap?.exists) {
             const promoData = promoSnap.data();
-
             if (promoData?.creatorId && promoData.creatorId !== 'none') {
                 const influencerId = promoData.creatorId;
                 const adminCommission = Math.round(discountAmount * 0.35);
@@ -85,7 +92,7 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        // 3. RECORD AUDIT LEDGER
+        // C. RECORD AUDIT LEDGER
         const transactionRef = db.collection('transactions').doc();
         t.set(transactionRef, {
             id: transactionRef.id,
@@ -100,16 +107,16 @@ export async function POST(request: NextRequest) {
             metadata: { verifiedBy: collectedBy, reason: "Administrative Cash Collection" }
         });
         
-        // 4. SYNC PARTNER YIELD (Atomic Multi-Split Ratios)
+        // D. SYNC PARTNER YIELD (Atomic Multi-Split Ratios)
         const partnerId = data.driverId || data.agentId || data.handymanId || data.nannyId || data.vendorId || data.hotelId || data.agencyId;
         if(partnerId) {
             const partnerWalletRef = db.collection('wallets').doc(partnerId);
             
             let netYield = 0;
-            if (type === 'ride') netYield = Math.floor(totalAmount * 0.80); // 80% Pilot
+            if (type === 'ride') netYield = Math.floor(totalAmount * 0.75); // 75% Pilot
             else if (type === 'parcel') netYield = Math.floor(totalAmount * 0.75); // 75% Agent
             else if (type === 'handyman' || type === 'nanny') netYield = Math.floor(totalAmount * 0.95); // 95% Pro
-            else if (type === 'bus' || type === 'hotel') netYield = totalAmount; // 100% Agency/Hotel
+            else if (type === 'bus' || type === 'hotel') netYield = totalAmount; // 100%
             else if (type === 'food') {
                 const menuSubtotal = data.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
                 const deliveryPortion = totalAmount - menuSubtotal;
