@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getDb } from '@/ai/firebase';
@@ -5,6 +6,7 @@ import { getDb } from '@/ai/firebase';
 /**
  * @fileOverview High-Authority Cash Collection Protocol.
  * Bypasses client rules to record manual settlements and trigger yield splits.
+ * Synchronized with the EataSync Atomic Multi-Split ratios.
  */
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +22,9 @@ export async function POST(request: NextRequest) {
     }
 
     const db = getDb();
-    const collectionName = type === 'ride' ? 'rides' : 'parcels';
+    if (!db) return NextResponse.json({ success: false, message: 'Database node offline.' }, { status: 503 });
+
+    const collectionName = type === 'ride' ? 'rides' : (type === 'parcel' ? 'parcels' : 'food_orders');
     const docRef = db.collection(collectionName).doc(id);
 
     await db.runTransaction(async (t) => {
@@ -28,33 +32,56 @@ export async function POST(request: NextRequest) {
         if (!docSnap.exists) throw new Error(`${type} manifest node not found.`);
         const data = docSnap.data()!;
         
-        const amount = data.fare || data.price;
+        const totalAmount = Number(data.fare || data.price || data.totalAmount || data.totalCost || data.estimatedCost || 0);
+        const discountAmount = Number(data.discount || data.discountAmount || 0);
 
         // 1. Update Manifest Node
         t.update(docRef, { paymentStatus: 'paid', paidAt: FieldValue.serverTimestamp() });
 
-        // 2. INFLUENCER REWARD PROTOCOL (Still earns on Cash missions)
-        if (data.promoId && data.discount > 0) {
+        // 2. INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin of discount)
+        if (data.promoId && discountAmount > 0) {
             const promoSnap = await t.get(db.collection('promo_codes').doc(data.promoId));
             const promoData = promoSnap.data();
 
             if (promoData?.creatorId && promoData.creatorId !== 'none') {
                 const influencerId = promoData.creatorId;
-                const discountValue = Number(data.discount);
-                const adminCommission = Math.round(discountValue * 0.35);
-                const influencerYield = discountValue - adminCommission;
+                const adminCommission = Math.round(discountAmount * 0.35);
+                const influencerYield = discountAmount - adminCommission;
 
                 const influencerRef = db.collection('influencers').doc(influencerId);
                 const influencerWalletRef = db.collection('wallets').doc(influencerId);
                 const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
 
-                t.set(influencerRef, {
+                t.update(influencerRef, {
                     revenue: FieldValue.increment(influencerYield),
                     balance: FieldValue.increment(influencerYield),
+                    promoCodesUsed: FieldValue.increment(1),
                     lastActivity: FieldValue.serverTimestamp()
+                });
+                
+                t.set(influencerWalletRef, { 
+                    balance: FieldValue.increment(influencerYield), 
+                    updatedAt: FieldValue.serverTimestamp() 
                 }, { merge: true });
-                t.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-                t.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                
+                t.set(adminWalletRef, { 
+                    balance: FieldValue.increment(adminCommission), 
+                    updatedAt: FieldValue.serverTimestamp() 
+                }, { merge: true });
+                
+                // Record Split in Ledger
+                const rewardTxRef = db.collection('transactions').doc();
+                t.set(rewardTxRef, {
+                    id: rewardTxRef.id,
+                    userId: data.userId,
+                    influencerId,
+                    type: 'promo_reward_split',
+                    amount: influencerYield,
+                    discountAmount,
+                    promoId: data.promoId,
+                    transactionDate: FieldValue.serverTimestamp(),
+                    status: 'completed'
+                });
             }
         }
 
@@ -64,28 +91,44 @@ export async function POST(request: NextRequest) {
             id: transactionRef.id,
             userId: data.userId,
             [`${type}Id`]: id,
-            amount: amount,
+            amount: totalAmount,
             method: 'cash',
             status: 'completed',
             type: 'payment',
+            serviceType: type.toUpperCase(),
             transactionDate: FieldValue.serverTimestamp(),
-            metadata: { 
-                verifiedBy: collectedBy,
-                reason: "Administrative Cash Collection"
-            }
+            metadata: { verifiedBy: collectedBy, reason: "Administrative Cash Collection" }
         });
         
-        // 4. SYNC PARTNER PAYOUT NODE
-        const partnerId = data.driverId || data.agentId;
+        // 4. SYNC PARTNER YIELD (Atomic Multi-Split Ratios)
+        const partnerId = data.driverId || data.agentId || data.handymanId || data.nannyId || data.vendorId || data.hotelId || data.agencyId;
         if(partnerId) {
             const partnerWalletRef = db.collection('wallets').doc(partnerId);
-            const yieldRate = type === 'ride' ? 0.8 : 0.65; // Fixed Ride split or Dynamic Logistics split
-            const netYield = Math.floor(amount * yieldRate);
+            
+            let netYield = 0;
+            if (type === 'ride') netYield = Math.floor(totalAmount * 0.80); // 80% Pilot
+            else if (type === 'parcel') netYield = Math.floor(totalAmount * 0.75); // 75% Agent
+            else if (type === 'handyman' || type === 'nanny') netYield = Math.floor(totalAmount * 0.95); // 95% Pro
+            else if (type === 'bus' || type === 'hotel') netYield = totalAmount; // 100% Agency/Hotel
+            else if (type === 'food') {
+                const menuSubtotal = data.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
+                const deliveryPortion = totalAmount - menuSubtotal;
+                
+                // Credit Vendor 100% Menu
+                if (data.vendorId) {
+                    const vWallet = db.collection('wallets').doc(data.vendorId);
+                    t.set(vWallet, { balance: FieldValue.increment(menuSubtotal), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                }
+                // Credit Agent 75% Delivery
+                netYield = Math.floor(deliveryPortion * 0.75);
+            }
 
-            t.set(partnerWalletRef, { 
-                balance: FieldValue.increment(netYield), 
-                updatedAt: FieldValue.serverTimestamp() 
-            }, { merge: true });
+            if (netYield > 0) {
+                t.set(partnerWalletRef, { 
+                    balance: FieldValue.increment(netYield), 
+                    updatedAt: FieldValue.serverTimestamp() 
+                }, { merge: true });
+            }
         }
     });
 

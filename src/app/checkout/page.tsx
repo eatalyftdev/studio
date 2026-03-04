@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
@@ -12,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { 
     ArrowLeft, Wallet, Sparkles, Receipt, ShieldCheck, Smartphone, Loader2, ArrowRight, Tag,
-    SmartphoneNfc, Activity, Star, Truck, Car, Bus, Utensils, X, CircleDollarSign, Wrench, Baby, BedDouble, ShieldAlert, Zap
+    SmartphoneNfc, Activity, Star, Truck, Car, Bus, Utensils, X, CircleDollarSign, Wrench, Baby, BedDouble, ShieldAlert, Zap, CheckCircle2
 } from 'lucide-react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
@@ -135,6 +136,7 @@ function CheckoutFlow() {
           totalAmount: finalPayable,
           paymentMethod: paymentMethod,
           paymentStatus: 'pending',
+          promoId: appliedPromo?.promo?.id || null,
           updatedAt: serverTimestamp()
       };
 
@@ -309,7 +311,7 @@ function CheckoutFlow() {
     <div className="flex min-h-screen flex-col bg-background font-display selection:bg-primary selection:text-white">
       <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/50 px-6 py-4 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" className="rounded-full size-11 bg-secondary/50" onClick={() => router.back()}>
+            <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={() => router.back()}>
                 <ArrowLeft size={20} />
             </Button>
             <div className="flex flex-col">
@@ -345,6 +347,51 @@ function CheckoutFlow() {
                         </div>
                     </section>
 
+                    {/* Rewards & Campaigns Section */}
+                    <section className="space-y-6">
+                        <div className="flex items-center justify-between px-1">
+                            <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Rewards & Campaigns</h3>
+                            <Badge variant="outline" className="text-[8px] font-black border-primary/20 text-primary bg-primary/5 uppercase">Voucher Sync</Badge>
+                        </div>
+                        
+                        <div className="bg-card rounded-[2.5rem] p-8 border border-border/50 shadow-sm flex flex-col sm:flex-row gap-4 group focus-within:border-primary/30 transition-all">
+                            <div className="relative flex-1">
+                                <Tag className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                                <Input 
+                                    className="h-14 pl-12 rounded-2xl bg-secondary/50 border-none font-black uppercase tracking-[0.2em] text-sm shadow-inner" 
+                                    placeholder="ENTER PROMO CODE" 
+                                    value={promoCode}
+                                    onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                                    disabled={!!appliedPromo || isValidatingPromo}
+                                />
+                                {appliedPromo && (
+                                    <button 
+                                        onClick={() => { setAppliedPromo(null); setPromoCode(''); }}
+                                        className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors"
+                                    >
+                                        <X size={18} />
+                                    </button>
+                                )}
+                            </div>
+                            <Button 
+                                onClick={handleApplyPromo} 
+                                disabled={!promoCode || isValidatingPromo || !!appliedPromo}
+                                className="h-14 px-8 rounded-2xl font-black uppercase tracking-widest text-[10px] shadow-lg shadow-primary/20"
+                            >
+                                {isValidatingPromo ? <Loader2 className="size-4 animate-spin" /> : (appliedPromo ? <CheckCircle2 className="size-4" /> : 'Apply')}
+                            </Button>
+                        </div>
+                        
+                        {appliedPromo && (
+                            <div className="px-4 py-3 rounded-2xl bg-green-500/10 border border-green-500/20 flex items-center gap-3 animate-in slide-in-from-top-2 duration-500">
+                                <Sparkles className="size-4 text-green-500" />
+                                <p className="text-[10px] font-black text-green-600 uppercase tracking-widest">
+                                    Manifest synchronized: ₣{appliedPromo.discountAmount.toLocaleString()} discount authorized.
+                                </p>
+                            </div>
+                        )}
+                    </section>
+
                     <section className="space-y-6">
                         <h3 className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground ml-1">Payment Protocol</h3>
                         <RadioGroup value={paymentMethod} onValueChange={(val: any) => setPaymentMethod(val)} className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -362,7 +409,7 @@ function CheckoutFlow() {
                                     </div>
                                     <div className="space-y-1 relative z-10">
                                         <span className="text-sm font-black uppercase tracking-tighter text-foreground">{m.name}</span>
-                                        <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground opacity-60">{m.id === 'wallet' ? `₣${walletData?.balance?.toLocaleString() || '0.00'}` : m.sub}</p>
+                                        <p className="text-[8px] font-black uppercase tracking-widest text-muted-foreground opacity-60">{m.id === 'wallet' ? `₣${walletData?.balance?.toLocaleString() || '0.00'}` : m.id === 'momo' ? 'Mobile Money' : 'Direct Settlement'}</p>
                                     </div>
                                 </Label>
                             ))}
@@ -406,6 +453,17 @@ function CheckoutFlow() {
                                         </div>
                                         <span className="font-black">₣{subtotal.toLocaleString()}</span>
                                     </div>
+                                    
+                                    {discount > 0 && (
+                                        <div className="flex justify-between items-center text-sm text-green-500">
+                                            <div className="flex items-center gap-3">
+                                                <div className="size-8 rounded-xl bg-green-500/10 flex items-center justify-center text-green-600"><Tag size={16}/></div>
+                                                <span className="text-[10px] font-black uppercase tracking-widest">Promo Applied</span>
+                                            </div>
+                                            <span className="font-black">-₣{discount.toLocaleString()}</span>
+                                        </div>
+                                    )}
+
                                     {protocolFee > 0 && (
                                         <div className="flex justify-between items-center text-sm text-primary">
                                             <div className="flex items-center gap-3">
@@ -415,7 +473,7 @@ function CheckoutFlow() {
                                             <span className="font-black">₣{protocolFee.toLocaleString()}</span>
                                         </div>
                                     )}
-                                    <div className="h-px bg-border/50 border-dashed"></div>
+                                    <div className="h-px bg-border/50 border-dashed mt-2"></div>
                                     <div className="flex justify-between items-end">
                                         <div className="flex flex-col">
                                             <span className="text-primary font-black uppercase tracking-[0.2em] text-[10px]">Final Settlement</span>
