@@ -25,7 +25,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { updateMissionStatusAction, refundMissionAction } from '../../admin-actions';
+import { updateMissionStatusAction, refundMissionAction, settleMissionAction } from '../../admin-actions';
 
 type FoodOrder = {
   id: string;
@@ -66,7 +66,12 @@ export default function FoodOrdersManagementPage() {
     const { data: orders, isLoading } = useCollection<FoodOrder>(ordersQuery);
 
     const handleStatusUpdate = async (orderId: string, status: FoodOrder['status']) => {
-        const result = await updateMissionStatusAction('food', orderId, status);
+        let result;
+        if (status === 'delivered') {
+            result = await settleMissionAction(orderId, 'food');
+        } else {
+            result = await updateMissionStatusAction('food', orderId, status);
+        }
         if (result.success) toast({ title: "Kitchen Synchronized", description: `Order status set to ${status}.` });
     };
 
@@ -92,7 +97,7 @@ export default function FoodOrdersManagementPage() {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => handleStatusUpdate(row.original.id, 'preparing')} className="text-blue-500 font-bold">Force Preparing</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => handleStatusUpdate(row.original.id, 'ready')} className="text-purple-500 font-bold">Set Ready</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => handleStatusUpdate(row.original.id, 'delivered')} className="text-green-500 font-black">Mark Delivered</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleStatusUpdate(row.original.id, 'delivered')} className="text-green-500 font-black">Mark Delivered (Settle)</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => handleRefund(row.original)} className="text-destructive font-bold"><Trash2 size={16} className="mr-2" /> Terminate & Refund</DropdownMenuItem>
             </DropdownMenuContent>

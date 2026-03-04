@@ -15,90 +15,88 @@ export async function refundMissionAction(missionId: string, missionType: 'Ride'
     return cancelMissionAndRefund({ missionId, missionType, reason: reason || 'Administrative termination' });
 }
 
-export async function collectCashPaymentAction(type: string, id: string, collectedBy: string) {
+/**
+ * High-Authority Settlement Protocol.
+ * Triggers the identical yield split logic as the API nodes.
+ */
+export async function settleMissionAction(missionId: string, type: 'ride' | 'food' | 'parcel' | 'handyman' | 'nanny' | 'bus' | 'hotel') {
     const db = getDb();
-    if (!db) return { success: false, error: "Database node offline." };
+    if (!db) return { success: false, error: "Database offline" };
+
+    const collectionMap: Record<string, string> = {
+        ride: 'rides', food: 'food_orders', parcel: 'parcels',
+        handyman: 'handyman_jobs', nanny: 'nanny_jobs', bus: 'bus', hotel: 'hotel_bookings'
+    };
+
+    const collectionName = collectionMap[type.toLowerCase()] || type;
+    const docRef = db.collection(collectionName).doc(missionId);
 
     try {
-        const collectionMap: Record<string, string> = {
-            ride: 'rides', food: 'food_orders', parcel: 'parcels',
-            handyman: 'handyman_jobs', nanny: 'nanny_jobs', bus: 'bus', hotel: 'hotel_bookings'
-        };
+        await db.runTransaction(async (tx) => {
+            // 1. READS
+            const sSnap = await tx.get(docRef);
+            if (!sSnap.exists) throw new Error("Manifest not found.");
+            const sData = sSnap.data()!;
 
-        const collectionName = collectionMap[type.toLowerCase()] || type;
-        const docRef = db.collection(collectionName).doc(id);
+            const promoRef = sData.promoId ? db.collection('promo_codes').doc(sData.promoId) : null;
+            const promoSnap = promoRef ? await tx.get(promoRef) : null;
 
-        await db.runTransaction(async (t) => {
-            // --- 1. ATOMIC READS ---
-            const docSnap = await t.get(docRef);
-            if (!docSnap.exists) throw new Error(`${type} manifest node not found.`);
-            const data = docSnap.data()!;
-            
-            const promoRef = data.promoId ? db.collection('promo_codes').doc(data.promoId) : null;
-            const promoSnap = promoRef ? await t.get(promoRef) : null;
+            const totalAmount = Number(sData.totalAmount || sData.fare || sData.price || sData.totalCost || sData.estimatedCost || 0);
+            const discountAmount = Number(sData.discount || sData.discountAmount || 0);
 
-            // --- 2. ATOMIC WRITES ---
-            const totalAmount = Number(data.fare || data.price || data.totalAmount || data.totalCost || data.estimatedCost || 0);
-            const discountAmount = Number(data.discount || data.discountAmount || 0);
+            // 2. WRITES
+            tx.update(docRef, { status: type === 'food' || type === 'parcel' ? 'delivered' : 'completed', paymentStatus: 'paid', completedAt: FieldValue.serverTimestamp() });
 
-            t.update(docRef, { paymentStatus: 'paid', paidAt: FieldValue.serverTimestamp() });
-
-            // INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin of discount)
-            if (promoSnap?.exists) {
+            // Influencer Split (65/35)
+            if (promoSnap?.exists && discountAmount > 0) {
                 const promoData = promoSnap.data();
                 if (promoData?.creatorId && promoData.creatorId !== 'none') {
                     const influencerId = promoData.creatorId;
                     const adminCommission = Math.round(discountAmount * 0.35);
                     const influencerYield = discountAmount - adminCommission;
                     
-                    t.update(db.collection('influencers').doc(influencerId), { 
+                    tx.update(db.collection('influencers').doc(influencerId), { 
                         revenue: FieldValue.increment(influencerYield), 
                         balance: FieldValue.increment(influencerYield), 
+                        promoCodesUsed: FieldValue.increment(1),
                         lastActivity: FieldValue.serverTimestamp() 
                     });
-                    t.set(db.collection('wallets').doc(influencerId), { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-                    t.set(db.collection('wallets').doc(ADMIN_UID), { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                    tx.set(db.collection('wallets').doc(influencerId), { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                    tx.set(db.collection('wallets').doc(ADMIN_UID), { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
                 }
             }
 
-            const transactionRef = db.collection('transactions').doc();
-            t.set(transactionRef, { 
-                id: transactionRef.id, 
-                userId: data.userId, 
-                [`${type}Id`]: id, 
-                amount: totalAmount, 
-                method: 'cash', 
-                status: 'completed', 
-                type: 'payment', 
-                serviceType: type.toUpperCase(), 
-                transactionDate: FieldValue.serverTimestamp() 
-            });
-            
-            // PARTNER YIELD (Atomic Multi-Split Ratios)
-            const partnerId = data.driverId || data.agentId || data.handymanId || data.nannyId || data.vendorId || data.hotelId || data.agencyId;
-            if(partnerId) {
-                let netYield = 0;
-                if (type === 'ride') netYield = Math.floor(totalAmount * 0.75); // 75% Pilot
-                else if (type === 'parcel') netYield = Math.floor(totalAmount * 0.75); // 75% Agent
-                else if (type === 'handyman' || type === 'nanny') netYield = Math.floor(totalAmount * 0.95); // 95% Pro
-                else if (type === 'bus' || type === 'hotel') netYield = totalAmount; // 100%
-                else if (type === 'food') {
-                    const menuSubtotal = data.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
-                    const deliveryPortion = totalAmount - menuSubtotal;
-                    
-                    if (data.vendorId) {
-                        t.set(db.collection('wallets').doc(data.vendorId), { balance: FieldValue.increment(menuSubtotal), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-                    }
-                    netYield = Math.floor(deliveryPortion * 0.75); // 75% of delivery
-                }
+            // Partner Yield Splits
+            let mainYield = 0;
+            let secondaryYield = 0;
+            const partnerId = sData.driverId || sData.agentId || sData.handymanId || sData.nannyId || sData.vendorId || sData.hotelId || sData.agencyId;
 
-                if (netYield > 0) t.set(db.collection('wallets').doc(partnerId), { balance: FieldValue.increment(netYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+            if (type === 'ride' || type === 'parcel') mainYield = Math.floor(totalAmount * 0.75);
+            else if (type === 'handyman' || type === 'nanny') mainYield = Math.floor(totalAmount * 0.95);
+            else if (type === 'bus' || type === 'hotel') mainYield = totalAmount;
+            else if (type === 'food') {
+                const menuSubtotal = sData.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
+                const deliveryFee = sData.deliveryFee || (totalAmount - menuSubtotal);
+                secondaryYield = menuSubtotal;
+                mainYield = Math.floor(deliveryFee * 0.75);
+                
+                if (sData.vendorId) tx.set(db.collection('wallets').doc(sData.vendorId), { balance: FieldValue.increment(secondaryYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+            }
+
+            if (partnerId && mainYield > 0) {
+                tx.set(db.collection('wallets').doc(partnerId), { balance: FieldValue.increment(mainYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                const partnerColl = type === 'ride' ? 'drivers' : 'agents';
+                tx.update(db.collection(partnerColl).doc(partnerId), { availability: 'available', currentJobId: null });
             }
         });
         return { success: true };
-    } catch (error: any) {
-        return { success: false, error: error.message };
+    } catch (e: any) {
+        return { success: false, error: e.message };
     }
+}
+
+export async function collectCashPaymentAction(type: string, id: string, collectedBy: string) {
+    return settleMissionAction(id, type as any);
 }
 
 export async function exportTransactionsCSVAction() {
