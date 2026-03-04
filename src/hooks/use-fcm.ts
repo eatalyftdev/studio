@@ -1,15 +1,14 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
 import { getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { useFirebaseApp, useFirestore, useUser } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 /**
- * Hook to manage FCM device tokens and registration across roles.
- * Supports User, Driver, Agent, and Vendor roles.
+ * @fileOverview Hardened FCM Token Manager.
+ * Optimized for role-based persistent identity nodes.
  */
 export const useFCM = () => {
   const [fcmToken, setFcmToken] = useState<string | null>(null);
@@ -22,15 +21,13 @@ export const useFCM = () => {
 
   useEffect(() => {
     const retrieveToken = async () => {
-      // 1. Check for VAPID Key
       const VAPID_KEY = process.env.NEXT_PUBLIC_FCM_VAPID_KEY;
 
       if (!VAPID_KEY) {
-          console.warn("FCM: NEXT_PUBLIC_FCM_VAPID_KEY is not defined. Device registration skipped.");
+          console.warn("FCM: NEXT_PUBLIC_FCM_VAPID_KEY missing. Grid alerts deactivated.");
           return;
       }
       
-      // 2. Browser Environment Check
       if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
       try {
@@ -42,11 +39,8 @@ export const useFCM = () => {
 
         if (currentPermission === 'granted' && user && firestore) {
           const messaging = getMessaging(firebaseApp);
-          
-          // Wait for service worker to be ready
           const readyReg = await navigator.serviceWorker.ready;
           
-          // 4. Request Token
           const currentToken = await getToken(messaging, { 
             vapidKey: VAPID_KEY,
             serviceWorkerRegistration: readyReg
@@ -55,32 +49,31 @@ export const useFCM = () => {
           if (currentToken) {
             setFcmToken(currentToken);
 
-            // 5. Intelligent Role-Based Registration
-            // We use setDocumentNonBlocking with merge: true to ensure 
-            // the operation works even if the profile doc hasn't replicated yet.
-            const rolesToCheck = ['admins', 'drivers', 'agents', 'vendors', 'users'];
-            let targetCollection = 'users';
+            // 🛡️ ROLE-BASED IDENTITY SYNC
+            // Identify the correct collection node to store the token for mission critical dispatch
+            const roles = ['admins', 'drivers', 'agents', 'vendors', 'handymen', 'nannies', 'hotels', 'agencies', 'users'];
+            let resolvedCollection = 'users';
 
-            for (const role of rolesToCheck) {
-                const docRef = doc(firestore, role, user.uid);
-                const docSnap = await getDoc(docRef);
-                if (docSnap.exists()) {
-                    targetCollection = role;
+            for (const role of roles) {
+                const snap = await getDoc(doc(firestore, role, user.uid));
+                if (snap.exists()) {
+                    resolvedCollection = role;
                     break;
                 }
             }
 
-            const profileRef = doc(firestore, targetCollection, user.uid);
-            setDocumentNonBlocking(profileRef, { 
+            const identityRef = doc(firestore, resolvedCollection, user.uid);
+            updateDocumentNonBlocking(identityRef, { 
                 fcmToken: currentToken,
-                lastDeviceSync: new Date().toISOString()
-            }, { merge: true });
+                lastSeen: new Date(),
+                pwaInstalled: window.matchMedia('(display-mode: standalone)').matches
+            });
             
-            console.log(`FCM: Synchronized token for ${user.uid} in [${targetCollection}]`);
+            console.log(`[EataSync] Token persists in [${resolvedCollection}] Node.`);
           }
         }
       } catch (err) {
-        console.error('FCM: Token retrieval failed:', err);
+        console.error('FCM: Sync Error:', err);
         setError(err);
       }
     };

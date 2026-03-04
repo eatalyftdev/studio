@@ -6,7 +6,6 @@ import { LanguageProvider } from '@/lib/i18n.tsx';
 import { CartProvider } from '@/context/cart-context';
 import AppInitializer from '@/components/AppInitializer';
 import CookieConsent from '@/components/CookieConsent';
-import InstallPrompt from '@/components/InstallPrompt';
 import StructuredData from '@/components/StructuredData';
 import { getDb } from '@/ai/firebase';
 
@@ -22,14 +21,13 @@ export const viewport: Viewport = {
 /**
  * @fileOverview Universal Layout & Metadata Engine.
  * Dynamically synchronizes website identity with the Firestore SEO manifest.
- * Optimized for high-fidelity indexing and cross-platform sharing.
+ * Includes PWA Meta Node support.
  */
 export async function generateMetadata(): Promise<Metadata> {
   let seoData: any = {};
   
   try {
       const db = getDb();
-      // Ensure db exists before attempting document fetch
       if (db) {
           const snap = await db.doc('system/settings/seo/config').get();
           if (snap.exists) {
@@ -37,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
           }
       }
   } catch (error) {
-      console.warn("[Metadata Engine] Registry latent or environment missing, using fallback nodes.");
+      console.warn("[Metadata Engine] Registry latent, using fallback nodes.");
   }
 
   const title = seoData.title || 'EataLyft Technologies Ltd | One App, Infinite Moves';
@@ -53,9 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description,
     keywords: typeof keywords === 'string' ? keywords.split(',').map((k: string) => k.trim()) : keywords,
-    alternates: {
-        canonical: 'https://eatalyft.cm'
-    },
+    alternates: { canonical: 'https://eatalyft.cm' },
     authors: [{ name: 'EataLyft Technologies Ltd' }],
     metadataBase: new URL('https://eatalyft.cm'),
     applicationName: 'EataLyft',
@@ -113,7 +109,6 @@ export default function RootLayout({
               <AppInitializer>
                 {children}
                 <CookieConsent />
-                <InstallPrompt />
               </AppInitializer>
             </CartProvider>
           </LanguageProvider>
