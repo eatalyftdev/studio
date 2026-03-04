@@ -3,6 +3,7 @@
 /**
  * @fileOverview Influencer Growth Terminal.
  * Centralized node for managing promo campaigns and yield analytics.
+ * Synchronized with the global EataSync reward ledger.
  */
 
 import React, { useState, useMemo } from 'react';

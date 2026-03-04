@@ -6,7 +6,9 @@ import { calculateRideFare } from '@/lib/fare';
 /**
  * @fileOverview REST API: Ride Finalization & Financial Settlement.
  * Privileged settlement node powered by Admin SDK.
- * Implements the 65/35 Influencer split and 80/20 Pilot split.
+ * - Pilot: 80% Yield
+ * - Influencer: 65% of Discount
+ * - Admin: 20% commission + 35% of Discount
  */
 
 export const runtime = "nodejs";
@@ -97,30 +99,39 @@ export async function POST(request: NextRequest) {
 
             if (promoData?.creatorId && promoData.creatorId !== 'none') {
                 const influencerId = promoData.creatorId;
-                const adminCommission = Math.round(discountAmount * 0.35); // 35% Platform
-                const influencerYield = discountAmount - adminCommission; // 65% Influencer
+                const adminCommissionFromDiscount = Math.round(discountAmount * 0.35); 
+                const influencerYield = discountAmount - adminCommissionFromDiscount; 
 
                 const influencerRef = db.collection('influencers').doc(influencerId);
                 const influencerWalletRef = db.collection('wallets').doc(influencerId);
                 const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
 
-                tx.set(influencerRef, {
+                tx.update(influencerRef, {
                     revenue: FieldValue.increment(influencerYield),
                     balance: FieldValue.increment(influencerYield),
+                    promoCodesUsed: FieldValue.increment(1),
                     lastActivity: FieldValue.serverTimestamp()
+                });
+                
+                tx.set(influencerWalletRef, { 
+                    balance: FieldValue.increment(influencerYield), 
+                    updatedAt: FieldValue.serverTimestamp() 
                 }, { merge: true });
-                tx.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-                tx.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                
+                tx.set(adminWalletRef, { 
+                    balance: FieldValue.increment(adminCommissionFromDiscount), 
+                    updatedAt: FieldValue.serverTimestamp() 
+                }, { merge: true });
                 
                 // Record Reward Split in Ledger
                 const rewardTxRef = db.collection('transactions').doc();
                 tx.set(rewardTxRef, {
                     id: rewardTxRef.id,
-                    type: 'promo_reward_split',
+                    userId: ride.userId,
                     influencerId,
+                    type: 'promo_reward_split',
+                    amount: influencerYield,
                     discountAmount,
-                    influencerYield,
-                    adminCommission,
                     promoId: ride.promoId,
                     transactionDate: FieldValue.serverTimestamp(),
                     status: 'completed'

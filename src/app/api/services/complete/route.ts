@@ -9,8 +9,13 @@ const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 
 /**
  * @fileOverview Universal Mission Finalization Node (Cross-Vertical Authority).
- * Handles manifest termination and multi-role financial settlement via Admin SDK.
- * Supports Food, Parcel, Handyman, Nanny, Bus, and Hotel verticals.
+ * Implements the Atomic Multi-Split Settlement Protocol:
+ * - Vendors: 100% Menu Price
+ * - Agents: 75% Delivery Fee
+ * - Service Pros: 95% Service Fee
+ * - Bus Agencies: 100% Ticket Price
+ * - Hotels: 100% Stay Total
+ * - Influencers: 65% of applied discount value
  */
 export async function POST(request: NextRequest) {
   const db = getDb();
@@ -48,11 +53,6 @@ export async function POST(request: NextRequest) {
 
     const serviceRef = db.collection(collectionMap[type] || 'missions').doc(serviceId);
     
-    // Fetch Global Yield Config (Standard: 65% for logistics/services)
-    const configSnap = await db.doc('system/settings/parcels/config').get();
-    const standardYieldPercent = configSnap.exists ? (configSnap.data()?.agentYieldPercent || 65) : 65;
-    const standardYieldRate = standardYieldPercent / 100;
-
     const result = await db.runTransaction(async (tx) => {
         const sSnap = await tx.get(serviceRef);
         if (!sSnap.exists) throw new Error("Manifest node not found.");
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
             tx.update(serviceRef, { paymentStatus: 'paid' });
         }
 
-        // 2. CALCULATE ROLE-SPECIFIC YIELDS
+        // 2. CALCULATE RATIO-SPECIFIC YIELDS
         let mainPartnerYield = 0;
         let secondaryPartnerYield = 0;
         let mainPartnerRef = null;
@@ -94,42 +94,47 @@ export async function POST(request: NextRequest) {
 
         switch (type) {
             case 'food':
+                // Vendor gets 100% of Menu items
                 const menuSubtotal = sData.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
-                const deliveryPortion = totalFare - menuSubtotal;
-                secondaryPartnerYield = menuSubtotal; // Vendor gets full menu price
-                mainPartnerYield = Math.floor(deliveryPortion * standardYieldRate); // Agent gets delivery cut
+                const deliveryPortion = sData.deliveryFee || (totalFare - menuSubtotal);
+                
+                secondaryPartnerYield = menuSubtotal; 
+                // Agent gets 75% of delivery portion
+                mainPartnerYield = Math.floor(deliveryPortion * 0.75); 
                 
                 mainPartnerRef = db.collection('agents').doc(sData.agentId);
                 if (sData.vendorId) secondaryPartnerRef = db.collection('wallets').doc(sData.vendorId);
                 break;
 
             case 'parcel':
-                mainPartnerYield = Math.floor(totalFare * standardYieldRate);
+                // Agent gets 75% of total parcel fare
+                mainPartnerYield = Math.floor(totalFare * 0.75);
                 mainPartnerRef = db.collection('agents').doc(sData.agentId);
                 break;
 
             case 'handyman':
-                mainPartnerYield = Math.floor(totalFare * standardYieldRate);
-                mainPartnerRef = db.collection('handymen').doc(sData.handymanId);
-                break;
-
             case 'nanny':
-                mainPartnerYield = Math.floor(totalFare * standardYieldRate);
-                mainPartnerRef = db.collection('nannies').doc(sData.nannyId);
+                // Service Pros get 95%
+                mainPartnerYield = Math.floor(totalFare * 0.95);
+                const proColl = type === 'handyman' ? 'handymen' : 'nannies';
+                const proId = sData.handymanId || sData.nannyId;
+                if (proId) mainPartnerRef = db.collection(proColl).doc(proId);
                 break;
 
             case 'bus':
-                mainPartnerYield = Math.floor(totalFare * 0.92); // Agencies get 92%
+                // Agencies get 100%
+                mainPartnerYield = totalFare;
                 if (sData.agencyId) mainPartnerRef = db.collection('wallets').doc(sData.agencyId);
                 break;
 
             case 'hotel':
-                mainPartnerYield = Math.floor(totalFare * 0.90); // Hotels get 90%
+                // Hotels get 100%
+                mainPartnerYield = totalFare;
                 if (sData.hotelId) mainPartnerRef = db.collection('wallets').doc(sData.hotelId);
                 break;
         }
 
-        // 3. INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin of discount)
+        // 3. INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin of discount value)
         if (sData.promoId && discountAmount > 0) {
             const promoSnap = await tx.get(db.collection('promo_codes').doc(sData.promoId));
             const promo = promoSnap.data();
@@ -143,26 +148,37 @@ export async function POST(request: NextRequest) {
                 const influencerWalletRef = db.collection('wallets').doc(influencerId);
                 const adminWalletRef = db.collection('wallets').doc(ADMIN_UID);
 
-                tx.set(influencerRef, {
+                tx.update(influencerRef, {
                     revenue: FieldValue.increment(influencerYield),
                     balance: FieldValue.increment(influencerYield),
+                    promoCodesUsed: FieldValue.increment(1), // Analytics Count Sync
                     lastActivity: FieldValue.serverTimestamp()
+                });
+                
+                tx.set(influencerWalletRef, { 
+                    balance: FieldValue.increment(influencerYield), 
+                    updatedAt: FieldValue.serverTimestamp() 
                 }, { merge: true });
-                tx.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-                tx.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                
+                tx.set(adminWalletRef, { 
+                    balance: FieldValue.increment(adminCommission), 
+                    updatedAt: FieldValue.serverTimestamp() 
+                }, { merge: true });
                 
                 // Record Reward Split in Ledger
                 const rewardTxRef = db.collection('transactions').doc();
                 tx.set(rewardTxRef, {
                     id: rewardTxRef.id,
-                    type: 'promo_reward_split',
+                    userId: sData.userId,
                     influencerId,
+                    type: 'promo_reward_split',
+                    amount: influencerYield,
                     discountAmount,
-                    influencerYield,
                     adminCommission,
                     promoId: sData.promoId,
                     transactionDate: FieldValue.serverTimestamp(),
-                    status: 'completed'
+                    status: 'completed',
+                    details: `Influencer Commission: ${promo.code}`
                 });
             }
         }
@@ -175,12 +191,15 @@ export async function POST(request: NextRequest) {
                 updatedAt: FieldValue.serverTimestamp()
             }, { merge: true });
             
-            // Release Partner Availability
-            tx.update(mainPartnerRef, {
-                availability: 'available',
-                currentJobId: null,
-                updatedAt: FieldValue.serverTimestamp()
-            });
+            // Release Partner Availability (If applicable)
+            if (['food', 'parcel', 'handyman', 'nanny'].includes(type)) {
+                tx.update(mainPartnerRef, {
+                    availability: 'available',
+                    currentJobId: null,
+                    jobsCompleted: FieldValue.increment(1),
+                    updatedAt: FieldValue.serverTimestamp()
+                });
+            }
         }
 
         if (secondaryPartnerRef) {
