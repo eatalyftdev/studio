@@ -4,31 +4,17 @@
     "User": {
       "title": "User",
       "description": "Represents a standard user of the application.",
-      "type": "object",
       "properties": {
         "id": { "type": "string" },
         "firstName": { "type": "string" },
         "lastName": { "type": "string" },
         "email": { "type": "string", "format": "email" },
         "phoneNumber": { "type": "string" },
-        "role": { "type": "string", "enum": ["user", "admin", "driver", "agent", "vendor", "agency_manager", "sub_agent", "handyman", "nanny", "influencer", "hotel_manager", "dispatch"] },
-        "managedAgencyId": { "type": "string", "description": "The ID of the agency this user is assigned to (for sub_agents)." },
+        "role": { "type": "string", "enum": ["user", "admin", "driver", "agent", "vendor", "agency_manager", "sub_agent", "handyman", "nanny", "influencer", "hotel_manager", "dispatch", "accountant"] },
+        "managedAgencyId": { "type": "string" },
         "fcmToken": { "type": "string" }
       },
       "required": ["id", "firstName", "lastName", "email"]
-    },
-    "DispatchLog": {
-      "title": "DispatchLog",
-      "description": "Audit trail for manual dispatch actions.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "missionId": { "type": "string" },
-        "action": { "type": "string", "enum": ["manual_assignment", "status_override", "cancel_protocol"] },
-        "dispatchId": { "type": "string" },
-        "partnerId": { "type": "string" },
-        "timestamp": { "type": "string", "format": "date-time" }
-      }
     }
   },
   "auth": {
@@ -39,9 +25,13 @@
       "schema": { "$ref": "#/entities/User" },
       "description": "Stores individual user profiles."
     },
-    "/dispatch_logs/{logId}": {
-      "schema": { "$ref": "#/entities/DispatchLog" },
-      "description": "Audit logs for dispatcher activity."
+    "/transactions/{txId}": {
+      "schema": { "type": "object" },
+      "description": "Global financial ledger."
+    },
+    "/payout_requests/{reqId}": {
+      "schema": { "type": "object" },
+      "description": "Partner settlement manifest."
     }
   }
 }
