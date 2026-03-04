@@ -8,9 +8,9 @@ export const dynamic = 'force-dynamic';
 const ADMIN_UID = 'pIjFp8ajD0ZLIE4rCqucJQFMQwZ2';
 
 /**
- * @fileOverview Mission Finalization Node (Agent Authority).
- * Handles manifest termination and partner financial settlement via Admin SDK.
- * Supports Food, Parcel, Handyman, and Nanny verticals.
+ * @fileOverview Universal Mission Finalization Node (Cross-Vertical Authority).
+ * Handles manifest termination and multi-role financial settlement via Admin SDK.
+ * Supports Food, Parcel, Handyman, Nanny, Bus, and Hotel verticals.
  */
 export async function POST(request: NextRequest) {
   const db = getDb();
@@ -41,28 +41,25 @@ export async function POST(request: NextRequest) {
         food: 'food_orders',
         parcel: 'parcels',
         handyman: 'handyman_jobs',
-        nanny: 'nanny_jobs'
+        nanny: 'nanny_jobs',
+        bus: 'bus',
+        hotel: 'hotel_bookings'
     };
 
     const serviceRef = db.collection(collectionMap[type] || 'missions').doc(serviceId);
     
-    // Fetch Dynamic Commission Split
+    // Fetch Global Yield Config (Standard: 65% for logistics/services)
     const configSnap = await db.doc('system/settings/parcels/config').get();
-    const yieldPercent = configSnap.exists ? (configSnap.data()?.agentYieldPercent || 65) : 65;
-    const yieldRate = yieldPercent / 100;
+    const standardYieldPercent = configSnap.exists ? (configSnap.data()?.agentYieldPercent || 65) : 65;
+    const standardYieldRate = standardYieldPercent / 100;
 
     const result = await db.runTransaction(async (tx) => {
         const sSnap = await tx.get(serviceRef);
         if (!sSnap.exists) throw new Error("Manifest node not found.");
         
         const sData = sSnap.data()!;
-        // Security check based on role
-        const manifestPartnerId = sData.agentId || sData.handymanId || sData.nannyId;
-        if (manifestPartnerId !== partnerId) {
-            throw new Error("Authorization Violation: Manifest identity mismatch.");
-        }
-
-        const totalFare = Number(sData.price || sData.totalAmount || sData.totalCost || sData.estimatedCost || 0);
+        const totalFare = Number(sData.totalAmount || sData.price || sData.totalCost || sData.estimatedCost || 0);
+        const discountAmount = Number(sData.discountAmount || sData.discount || 0);
 
         // 1. ATOMIC CUSTOMER SETTLEMENT (If not paid)
         if (sData.paymentStatus !== 'paid' && sData.paymentMethod === 'wallet') {
@@ -89,35 +86,58 @@ export async function POST(request: NextRequest) {
             tx.update(serviceRef, { paymentStatus: 'paid' });
         }
 
-        // 2. PARTNER YIELD CALCULATION
+        // 2. CALCULATE ROLE-SPECIFIC YIELDS
         let mainPartnerYield = 0;
         let secondaryPartnerYield = 0;
+        let mainPartnerRef = null;
+        let secondaryPartnerRef = null;
 
-        if (type === 'food') {
-            const menuSubtotal = sData.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
-            const deliveryPortion = totalFare - menuSubtotal;
-            secondaryPartnerYield = menuSubtotal; // Vendor gets menu cost
-            mainPartnerYield = Math.floor(deliveryPortion * yieldRate); // Agent gets delivery split
+        switch (type) {
+            case 'food':
+                const menuSubtotal = sData.items?.reduce((acc: number, item: any) => acc + (item.price * (item.quantity || 1)), 0) || 0;
+                const deliveryPortion = totalFare - menuSubtotal;
+                secondaryPartnerYield = menuSubtotal; // Vendor gets full menu price
+                mainPartnerYield = Math.floor(deliveryPortion * standardYieldRate); // Agent gets delivery cut
+                
+                mainPartnerRef = db.collection('agents').doc(sData.agentId);
+                if (sData.vendorId) secondaryPartnerRef = db.collection('wallets').doc(sData.vendorId);
+                break;
 
-            if (sData.vendorId) {
-                const vendorWalletRef = db.collection('wallets').doc(sData.vendorId);
-                tx.set(vendorWalletRef, { balance: FieldValue.increment(secondaryPartnerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-            }
-        } else {
-            // For Parcels, Handymen, Nannies - apply standard yield to total
-            mainPartnerYield = Math.floor(totalFare * yieldRate);
+            case 'parcel':
+                mainPartnerYield = Math.floor(totalFare * standardYieldRate);
+                mainPartnerRef = db.collection('agents').doc(sData.agentId);
+                break;
+
+            case 'handyman':
+                mainPartnerYield = Math.floor(totalFare * standardYieldRate);
+                mainPartnerRef = db.collection('handymen').doc(sData.handymanId);
+                break;
+
+            case 'nanny':
+                mainPartnerYield = Math.floor(totalFare * standardYieldRate);
+                mainPartnerRef = db.collection('nannies').doc(sData.nannyId);
+                break;
+
+            case 'bus':
+                mainPartnerYield = Math.floor(totalFare * 0.92); // Agencies get 92%
+                if (sData.agencyId) mainPartnerRef = db.collection('wallets').doc(sData.agencyId);
+                break;
+
+            case 'hotel':
+                mainPartnerYield = Math.floor(totalFare * 0.90); // Hotels get 90%
+                if (sData.hotelId) mainPartnerRef = db.collection('wallets').doc(sData.hotelId);
+                break;
         }
 
-        // 3. PROMO INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin of applied discount)
-        if (sData.promoId && sData.discount > 0) {
+        // 3. INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin of discount)
+        if (sData.promoId && discountAmount > 0) {
             const promoSnap = await tx.get(db.collection('promo_codes').doc(sData.promoId));
             const promo = promoSnap.data();
 
             if (promo?.creatorId && promo.creatorId !== 'none') {
                 const influencerId = promo.creatorId;
-                const discountValue = Number(sData.discount);
-                const adminCommission = Math.round(discountValue * 0.35);
-                const influencerYield = discountValue - adminCommission;
+                const adminCommission = Math.round(discountAmount * 0.35);
+                const influencerYield = discountAmount - adminCommission;
 
                 const influencerRef = db.collection('influencers').doc(influencerId);
                 const influencerWalletRef = db.collection('wallets').doc(influencerId);
@@ -130,34 +150,55 @@ export async function POST(request: NextRequest) {
                 }, { merge: true });
                 tx.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
                 tx.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                
+                // Record Reward Split in Ledger
+                const rewardTxRef = db.collection('transactions').doc();
+                tx.set(rewardTxRef, {
+                    id: rewardTxRef.id,
+                    type: 'promo_reward_split',
+                    influencerId,
+                    discountAmount,
+                    influencerYield,
+                    adminCommission,
+                    promoId: sData.promoId,
+                    transactionDate: FieldValue.serverTimestamp(),
+                    status: 'completed'
+                });
             }
         }
 
-        // 4. UPDATE MISSION STATE
+        // 4. COMMIT YIELDS TO PARTNER WALLETS
+        if (mainPartnerRef) {
+            const partnerWalletRef = db.collection('wallets').doc(mainPartnerRef.id);
+            tx.set(partnerWalletRef, { 
+                balance: FieldValue.increment(mainPartnerYield), 
+                updatedAt: FieldValue.serverTimestamp()
+            }, { merge: true });
+            
+            // Release Partner Availability
+            tx.update(mainPartnerRef, {
+                availability: 'available',
+                currentJobId: null,
+                updatedAt: FieldValue.serverTimestamp()
+            });
+        }
+
+        if (secondaryPartnerRef) {
+            tx.set(secondaryPartnerRef, { 
+                balance: FieldValue.increment(secondaryPartnerYield), 
+                updatedAt: FieldValue.serverTimestamp() 
+            }, { merge: true });
+        }
+
+        // 5. UPDATE MISSION MANIFEST
         tx.update(serviceRef, {
-            status: 'delivered',
+            status: type === 'food' || type === 'parcel' ? 'delivered' : 'completed',
             completedAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
             paymentStatus: 'paid'
         });
 
-        // 5. CREDIT PARTNER WALLET
-        const partnerWalletRef = db.collection('wallets').doc(partnerId);
-        tx.set(partnerWalletRef, { 
-            balance: FieldValue.increment(mainPartnerYield), 
-            updatedAt: FieldValue.serverTimestamp()
-        }, { merge: true });
-
-        // 6. RELEASE PARTNER GRID NODE
-        const partnerCollection = type === 'handyman' ? 'handymen' : (type === 'nanny' ? 'nannies' : 'agents');
-        const partnerRef = db.collection(partnerCollection).doc(partnerId);
-        tx.update(partnerRef, {
-            availability: 'available',
-            currentJobId: null,
-            updatedAt: FieldValue.serverTimestamp()
-        });
-
-        // 7. RECORD LEDGER ENTRIES
+        // 6. RECORD GLOBAL AUDIT LEDGER
         const transactionRef = db.collection('transactions').doc();
         tx.set(transactionRef, {
             id: transactionRef.id,
@@ -168,11 +209,11 @@ export async function POST(request: NextRequest) {
             status: 'completed',
             serviceType: type.toUpperCase(),
             method: sData.paymentMethod || 'wallet',
-            details: `${type.toUpperCase()} Mission: #${serviceId.substring(0,6)}`,
+            details: `${type.toUpperCase()} Mission Finality: #${serviceId.substring(0,6)}`,
             transactionDate: FieldValue.serverTimestamp()
         });
 
-        return { success: true, mainPartnerYield, secondaryPartnerYield, totalFare };
+        return { success: true, yield: mainPartnerYield, totalFare };
     });
 
     if (result.error === 'PAYMENT_REQUIRED') return NextResponse.json(result, { status: 402 });

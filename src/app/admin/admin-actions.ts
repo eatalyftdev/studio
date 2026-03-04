@@ -32,7 +32,17 @@ export async function collectCashPaymentAction(type: string, id: string, collect
     if (!db) return { success: false, error: "Database node offline." };
 
     try {
-        const collectionName = type === 'ride' ? 'rides' : (type === 'food' ? 'food_orders' : 'parcels');
+        const collectionMap: Record<string, string> = {
+            ride: 'rides',
+            food: 'food_orders',
+            parcel: 'parcels',
+            handyman: 'handyman_jobs',
+            nanny: 'nanny_jobs',
+            bus: 'bus',
+            hotel: 'hotel_bookings'
+        };
+
+        const collectionName = collectionMap[type.toLowerCase()] || type;
         const docRef = db.collection(collectionName).doc(id);
 
         await db.runTransaction(async (t) => {
@@ -40,21 +50,21 @@ export async function collectCashPaymentAction(type: string, id: string, collect
             if (!docSnap.exists) throw new Error(`${type} manifest node not found.`);
             const data = docSnap.data()!;
             
-            const amount = data.fare || data.price || data.totalAmount || 0;
+            const totalAmount = Number(data.fare || data.price || data.totalAmount || data.totalCost || data.estimatedCost || 0);
+            const discountAmount = Number(data.discount || data.discountAmount || 0);
 
             // 1. Update Manifest Node
             t.update(docRef, { paymentStatus: 'paid', paidAt: FieldValue.serverTimestamp() });
 
-            // 2. INFLUENCER REWARD PROTOCOL
-            if (data.promoId && data.discount > 0) {
+            // 2. INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin of discount)
+            if (data.promoId && discountAmount > 0) {
                 const promoSnap = await t.get(db.collection('promo_codes').doc(data.promoId));
                 const promoData = promoSnap.data();
 
                 if (promoData?.creatorId && promoData.creatorId !== 'none') {
                     const influencerId = promoData.creatorId;
-                    const discountValue = Number(data.discount);
-                    const adminCommission = Math.round(discountValue * 0.35);
-                    const influencerYield = discountValue - adminCommission;
+                    const adminCommission = Math.round(discountAmount * 0.35);
+                    const influencerYield = discountAmount - adminCommission;
 
                     const influencerRef = db.collection('influencers').doc(influencerId);
                     const influencerWalletRef = db.collection('wallets').doc(influencerId);
@@ -67,6 +77,20 @@ export async function collectCashPaymentAction(type: string, id: string, collect
                     }, { merge: true });
                     t.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
                     t.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                    
+                    // Record Split in Ledger
+                    const rewardTxRef = db.collection('transactions').doc();
+                    t.set(rewardTxRef, {
+                        id: rewardTxRef.id,
+                        type: 'promo_reward_split',
+                        influencerId,
+                        discountAmount,
+                        influencerYield,
+                        adminCommission,
+                        promoId: data.promoId,
+                        transactionDate: FieldValue.serverTimestamp(),
+                        status: 'completed'
+                    });
                 }
             }
 
@@ -76,26 +100,46 @@ export async function collectCashPaymentAction(type: string, id: string, collect
                 id: transactionRef.id,
                 userId: data.userId,
                 [`${type}Id`]: id,
-                amount: amount,
+                amount: totalAmount,
                 method: 'cash',
                 status: 'completed',
                 type: 'payment',
+                serviceType: type.toUpperCase(),
                 transactionDate: FieldValue.serverTimestamp(),
                 metadata: { verifiedBy: collectedBy, reason: "Administrative Cash Collection" }
             });
             
             // 4. SYNC PARTNER YIELD
-            const partnerId = data.driverId || data.agentId || data.handymanId || data.nannyId;
+            const partnerId = data.driverId || data.agentId || data.handymanId || data.nannyId || data.vendorId || data.hotelId || data.agencyId;
             if(partnerId) {
                 const partnerWalletRef = db.collection('wallets').doc(partnerId);
-                // Standard yield rates: 80% for Rides, 65% for Logistics/Services
-                const yieldRate = type === 'ride' ? 0.8 : 0.65;
-                const netYield = Math.floor(amount * yieldRate);
-
-                t.set(partnerWalletRef, { 
-                    balance: FieldValue.increment(netYield), 
-                    updatedAt: FieldValue.serverTimestamp() 
-                }, { merge: true });
+                
+                // Define Yield Rates
+                let yieldRate = 0.65; // Default for Logistics & Services
+                if (type === 'ride') yieldRate = 0.8;
+                if (type === 'bus') yieldRate = 0.92;
+                if (type === 'hotel') yieldRate = 0.9;
+                if (type === 'food') {
+                    // Specific logic for food: Vendor gets menu total, Agent gets delivery split
+                    const menuSubtotal = data.items?.reduce((acc: number, item: any) => acc + (item.price * item.quantity), 0) || 0;
+                    const deliveryPortion = totalAmount - menuSubtotal;
+                    
+                    // Credit Vendor
+                    if (data.vendorId) {
+                        const vWallet = db.collection('wallets').doc(data.vendorId);
+                        t.set(vWallet, { balance: FieldValue.increment(menuSubtotal), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                    }
+                    
+                    // Update main partner yield to be just the delivery portion split
+                    const netYield = Math.floor(deliveryPortion * 0.65);
+                    t.set(partnerWalletRef, { balance: FieldValue.increment(netYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                } else {
+                    const netYield = Math.floor(totalAmount * yieldRate);
+                    t.set(partnerWalletRef, { 
+                        balance: FieldValue.increment(netYield), 
+                        updatedAt: FieldValue.serverTimestamp() 
+                    }, { merge: true });
+                }
             }
         });
         return { success: true };
@@ -204,7 +248,7 @@ export async function createAgencyAction(data: any) {
         const uid = userRecord.uid;
         const batch = db.batch();
 
-        batch.set(db.collection('users').doc(uid), {
+        batch.set(doc(firestore, 'users', uid), {
             uid, id: uid, role: "agency_manager", active: true,
             firstName: data.managerName.split(' ')[0],
             lastName: data.managerName.split(' ').slice(1).join(' '),
@@ -212,7 +256,7 @@ export async function createAgencyAction(data: any) {
             managedAgencyId: uid, createdAt: Timestamp.now()
         });
 
-        batch.set(db.collection('agencies').doc(uid), {
+        batch.set(doc(firestore, 'agencies', uid), {
             id: uid, name: data.agencyName, managerId: uid,
             email: data.email, phoneNumber: data.phoneNumber,
             headOffice: data.headOffice, country: data.country,
@@ -220,11 +264,11 @@ export async function createAgencyAction(data: any) {
             logoUrl: data.logoUrl || null, createdAt: Timestamp.now()
         });
 
-        batch.set(db.collection('fleet').doc(uid), {
+        batch.set(doc(firestore, 'fleet', uid), {
             id: uid, ...data.fleet, updatedAt: Timestamp.now()
         });
 
-        batch.set(db.collection('wallets').doc(uid), {
+        batch.set(doc(firestore, 'wallets', uid), {
             uid, id: uid, balance: 0, points: 0, role: "agency", createdAt: Timestamp.now()
         });
 

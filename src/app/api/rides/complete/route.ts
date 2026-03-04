@@ -44,6 +44,7 @@ export async function POST(request: NextRequest) {
             distanceMeters: distanceMeters || 0, 
             durationMinutes: durationMinutes || 0 
         });
+        const discountAmount = Number(ride.discount || ride.discountAmount || 0);
         
         // 1. ATOMIC CUSTOMER SETTLEMENT (If not paid)
         if (ride.paymentStatus !== 'paid' && ride.paymentMethod === 'wallet') {
@@ -90,15 +91,14 @@ export async function POST(request: NextRequest) {
         });
 
         // 3. INFLUENCER REWARD PROTOCOL (65% Influencer / 35% Admin of applied discount)
-        if (ride.promoId && ride.discount > 0) {
+        if (ride.promoId && discountAmount > 0) {
             const promoSnap = await tx.get(db.collection('promo_codes').doc(ride.promoId));
             const promoData = promoSnap.data();
 
             if (promoData?.creatorId && promoData.creatorId !== 'none') {
                 const influencerId = promoData.creatorId;
-                const discountValue = Number(ride.discount);
-                const adminCommission = Math.round(discountValue * 0.35);
-                const influencerYield = discountValue - adminCommission;
+                const adminCommission = Math.round(discountAmount * 0.35); // 35% Platform
+                const influencerYield = discountAmount - adminCommission; // 65% Influencer
 
                 const influencerRef = db.collection('influencers').doc(influencerId);
                 const influencerWalletRef = db.collection('wallets').doc(influencerId);
@@ -111,6 +111,20 @@ export async function POST(request: NextRequest) {
                 }, { merge: true });
                 tx.set(influencerWalletRef, { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
                 tx.set(adminWalletRef, { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+                
+                // Record Reward Split in Ledger
+                const rewardTxRef = db.collection('transactions').doc();
+                tx.set(rewardTxRef, {
+                    id: rewardTxRef.id,
+                    type: 'promo_reward_split',
+                    influencerId,
+                    discountAmount,
+                    influencerYield,
+                    adminCommission,
+                    promoId: ride.promoId,
+                    transactionDate: FieldValue.serverTimestamp(),
+                    status: 'completed'
+                });
             }
         }
 
