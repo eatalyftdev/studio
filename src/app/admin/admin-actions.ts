@@ -116,6 +116,30 @@ export async function createDispatchAction(data: any) {
     return { success: true, uid: userRecord.uid };
 }
 
+export async function createAccountantAction(data: any) {
+    const auth = getAuth(); const db = getDb();
+    if (!auth || !db) return { success: false };
+    const userRecord = await auth.createUser({ email: data.email, password: data.password, displayName: data.name });
+    const uid = userRecord.uid;
+    const batch = db.batch();
+    
+    // Identity Node
+    batch.set(db.collection('users').doc(uid), {
+        uid, id: uid, role: 'accountant', email: data.email, 
+        firstName: data.name.split(' ')[0], 
+        lastName: data.name.split(' ').slice(1).join(' ') || '',
+        createdAt: Timestamp.now() 
+    });
+    
+    // Accountant Registry Node
+    batch.set(db.collection('accountants').doc(uid), {
+        id: uid, email: data.email, name: data.name, createdAt: Timestamp.now()
+    });
+    
+    await batch.commit();
+    return { success: true, uid };
+}
+
 export async function createAgencyAction(data: any) {
     const auth = getAuth(); const db = getDb();
     if (!auth || !db) return { success: false };
