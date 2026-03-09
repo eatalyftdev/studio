@@ -2,13 +2,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
-import { PaymentOperation } from '@hachther/mesomb';
-import { v4 as uuidv4 } from 'uuid';
 
 /**
  * @fileOverview Universal Payment Initiation Node (Vercel Native).
  * Implements the 2% Protocol Fee and High-Integrity Ledger Recording.
- * Optimized for serverless execution.
+ * Delegates MeSomb collect to the external payment microservice (Render/Railway/AWS)
+ * to avoid webhook delivery issues on serverless platforms.
  */
 
 export const runtime = "nodejs";
@@ -53,12 +52,6 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Gateway credentials not configured." }, { status: 500 });
     }
 
-    const mesomb = new PaymentOperation({
-      applicationKey: config.applicationKey,
-      accessKey: config.accessKey,
-      secretKey: config.secretKey,
-    });
-
     // 3. Initialize Ledger Entry (PRE-PAYMENT RECORDING)
     const transactionRef = db.collection('transactions').doc(paymentRequestId);
     await transactionRef.set({
@@ -84,33 +77,56 @@ export async function POST(request: NextRequest) {
         updatedAt: Timestamp.now()
     });
 
-    // 4. Execute SDK Handshake
+    // 4. Delegate collect handshake to microservice
     try {
-        const response = await mesomb.makeCollect({
-            payer: phoneNumber,
-            amount: totalToCharge,
-            service: service, // MTN or ORANGE
-            currency: "XAF",
-            country: "CM",
-            nonce: uuidv4(),
-            reference: paymentRequestId, // CORRELATION NODE
-            description: `EataLyft ${paymentData.missionMetadata?.type || 'Hub'} Settlement`,
+        const baseUrl = process.env.MESOMB_PAYMENT_MICROSERVICE_URL;
+        if (!baseUrl) {
+            return NextResponse.json({ error: "Payment microservice URL not configured." }, { status: 500 });
+        }
+
+        const collectUrl = new URL('/api/payments/collect', baseUrl).toString();
+
+        const response = await fetch(collectUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(process.env.MESOMB_PAYMENT_MICROSERVICE_TOKEN
+                    ? { Authorization: `Bearer ${process.env.MESOMB_PAYMENT_MICROSERVICE_TOKEN}` }
+                    : {}),
+            },
+            body: JSON.stringify({
+                // mesomb-eatalyft microservice contract
+                phone: phoneNumber,
+                amount: totalToCharge,
+                userId: paymentData.userId,
+
+                // extra fields (microservice currently ignores these, but safe)
+                operator: service,
+                service,
+                referenceId: paymentRequestId,
+                paymentRequestId,
+            }),
         });
+
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(result?.error || result?.message || `Microservice rejected (${response.status}).`);
+        }
 
         await paymentRef.update({
             status: "PROCESSING",
-            gatewayRef: response.transactionId || null,
+            gatewayRef: result.trxID || result.transactionId || result.gatewayRef || null,
             updatedAt: Timestamp.now()
         });
 
         return NextResponse.json({ 
             success: true, 
-            transactionId: response.transactionId,
+            transactionId: result.trxID || result.transactionId || result.gatewayRef || null,
             status: "PROMPTED" 
         });
 
     } catch (gatewayError: any) {
-        console.error("[MeSomb SDK] Handshake Rejected:", gatewayError.message);
+        console.error("[Payment Microservice] Handshake Rejected:", gatewayError.message);
         
         const batch = db.batch();
         batch.update(paymentRef, { status: "FAILED", failureReason: gatewayError.message, updatedAt: Timestamp.now() });

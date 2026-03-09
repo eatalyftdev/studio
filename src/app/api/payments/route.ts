@@ -25,7 +25,19 @@ export async function POST(request: NextRequest) {
     const transactionRef = db.collection('transactions').doc();
     const txId = transactionRef.id;
 
-    // 1. Dispatch Handshake to Railway
+    // 0. Create a payment request manifest (required by /api/payments/initiate)
+    await db.collection('payment_requests').doc(txId).set({
+        userId,
+        amount,
+        type: serviceType ? 'SERVICE' : 'TOPUP',
+        status: 'PENDING',
+        details: details || `${serviceType || 'Wallet Top-Up'} via ${service}`,
+        missionMetadata: serviceType ? { type: serviceType, id: txId } : null,
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now()
+    }, { merge: true });
+
+    // 1. Dispatch Handshake to the payment initiation route (delegates to microservice)
     try {
         const railwayResult = await initiateRailwayPayment({
             paymentRequestId: txId,
