@@ -22,7 +22,8 @@ export async function initiateRailwayPayment(data: PaymentInitiationData) {
   try {
     console.log(`[EataPay Bridge] Syncing ${data.serviceType} settlement: ${data.amount} XAF via ${data.service}`);
     
-    const response = await fetch('/api/payments/initiate', {
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `http://localhost:${process.env.PORT || 5000}`;
+    const response = await fetch(`${baseUrl}/api/payments/initiate`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
