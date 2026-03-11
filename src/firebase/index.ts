@@ -2,7 +2,7 @@
 
 import { firebaseConfig } from '@/firebase/config';
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getAuth, setPersistence, browserLocalPersistence } from 'firebase/auth';
 import { getFirestore, initializeFirestore } from 'firebase/firestore';
 import { getAnalytics, isSupported, Analytics } from 'firebase/analytics';
 
@@ -55,9 +55,13 @@ export function getSdks(firebaseApp: FirebaseApp) {
     });
   }
 
+  const auth = getAuth(firebaseApp);
+  // Explicitly persist auth across browser sessions so users never need to re-login
+  setPersistence(auth, browserLocalPersistence).catch(() => {});
+
   return {
     firebaseApp,
-    auth: getAuth(firebaseApp),
+    auth,
     firestore
   };
 }

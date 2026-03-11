@@ -8,6 +8,8 @@ import { useAdmin } from '@/hooks/use-admin';
 import MaintenancePage from '@/app/maintenance/page';
 import LoadingSpinner from '@/components/loading-spinner';
 import { useNotifications } from '@/hooks/use-notifications';
+import { useFCM } from '@/hooks/use-fcm';
+import PWAInstallBanner from '@/components/PWAInstallBanner';
 
 /**
  * @fileOverview Role-Based Redirection Node.
@@ -89,6 +91,15 @@ export default function AppInitializer({ children }: { children: React.ReactNode
   
   // Initialize Global Comms
   useNotifications();
+  // Initialize FCM token saving (persists across sessions for push notifications)
+  useFCM();
+
+  // Register service worker for offline support and caching
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  }, []);
   
   const maintenanceRef = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -139,6 +150,7 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     <>
       <PwaRedirect />
       {children}
+      <PWAInstallBanner />
     </>
   );
 }

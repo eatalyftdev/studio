@@ -34,8 +34,14 @@ export const useFCM = () => {
         const supported = await isSupported();
         if (!supported) return;
 
-        const currentPermission = Notification.permission;
+        let currentPermission = Notification.permission;
         setNotificationPermission(currentPermission);
+
+        // Request notification permission if not yet decided
+        if (currentPermission === 'default') {
+          currentPermission = await Notification.requestPermission();
+          setNotificationPermission(currentPermission);
+        }
 
         if (currentPermission === 'granted' && user && firestore) {
           const messaging = getMessaging(firebaseApp);
