@@ -37,7 +37,7 @@ export const EmailLayout = ({ preview, children }: EmailLayoutProps) => (
         {children}
         <Hr style={hr} />
         <Text style={footer}>
-          Eatalyft Horizon, Akwa, Douala, Cameroon
+          Eatalyft Horizon, Commercial ave, Bamenda, Cameroon
         </Text>
       </Container>
     </Body>
