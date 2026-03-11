@@ -1,14 +1,7 @@
-
 import { NextRequest, NextResponse } from 'next/server';
+import { PaymentOperation, RandomGenerator } from '@hachther/mesomb';
 import { getDb } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
-
-/**
- * @fileOverview Universal Payment Initiation Node (Vercel Native).
- * Implements the 2% Protocol Fee and High-Integrity Ledger Recording.
- * Delegates MeSomb collect to the external payment microservice (Render/Railway/AWS)
- * to avoid webhook delivery issues on serverless platforms.
- */
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -22,122 +15,119 @@ export async function POST(request: NextRequest) {
     }
 
     const db = getDb();
-    
+
     // 1. Audit Request Manifest
     const paymentRef = db.collection('payment_requests').doc(paymentRequestId);
     const pSnap = await paymentRef.get();
-    
+
     if (!pSnap.exists) {
-        return NextResponse.json({ error: "Payment manifest node not found." }, { status: 404 });
+      return NextResponse.json({ error: "Payment manifest not found." }, { status: 404 });
     }
-    
+
     const paymentData = pSnap.data()!;
 
-    // 🛡️ IDEMPOTENCY GUARD
+    // Idempotency guard
     if (paymentData.status === 'SUCCESS') {
-        return NextResponse.json({ error: "Manifest already settled.", status: "SUCCESS" }, { status: 409 });
+      return NextResponse.json({ error: "Payment already settled.", status: "SUCCESS" }, { status: 409 });
     }
 
-    // 💰 CALCULATE 2% PROTOCOL FEE (Deposit Rule)
-    // Enforce numeric safety to avoid string concatenation
+    // 2. Calculate 2% fee
     const netAmount = Number(paymentData.amount || 0);
     const protocolFee = Math.ceil(netAmount * 0.02);
     const totalToCharge = netAmount + protocolFee;
 
-    // 2. Fetch Gateway Credentials from Registry
-    const configSnap = await db.doc('system/settings/payments/mesomb').get();
-    const config = configSnap.data();
+    // 3. Resolve credentials: env vars first, Firestore config as fallback
+    let applicationKey = process.env.MESOMB_APPLICATION_KEY;
+    let accessKey = process.env.MESOMB_ACCESS_KEY;
+    let secretKey = process.env.MESOMB_SECRET_KEY;
 
-    if (!config?.applicationKey || !config?.accessKey || !config?.secretKey) {
-        return NextResponse.json({ error: "Gateway credentials not configured." }, { status: 500 });
+    if (!applicationKey || !accessKey || !secretKey) {
+      const configSnap = await db.doc('system/settings/payments/mesomb').get();
+      const config = configSnap.data();
+      applicationKey = applicationKey || config?.applicationKey;
+      accessKey = accessKey || config?.accessKey;
+      secretKey = secretKey || config?.secretKey;
     }
 
-    // 3. Initialize Ledger Entry (PRE-PAYMENT RECORDING)
+    if (!applicationKey || !accessKey || !secretKey) {
+      return NextResponse.json({ error: "MeSomb credentials not configured." }, { status: 500 });
+    }
+
+    // 4. Initialize Ledger Entry before charging
     const transactionRef = db.collection('transactions').doc(paymentRequestId);
     await transactionRef.set({
-        id: paymentRequestId,
-        userId: paymentData.userId,
-        amount: netAmount,
-        fee: protocolFee,
-        totalAmount: totalToCharge,
-        type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
-        status: 'pending',
-        details: paymentData.details || (paymentData.type === 'TOPUP' ? 'Automated Wallet Top-Up' : 'Service Settlement'),
-        serviceType: paymentData.missionMetadata?.type || 'Top-Up',
-        method: 'momo',
-        reference: paymentRequestId, // MATCHED TO FIRESTORE DOC ID
-        transactionDate: Timestamp.now(),
-        updatedAt: Timestamp.now()
+      id: paymentRequestId,
+      userId: paymentData.userId,
+      amount: netAmount,
+      fee: protocolFee,
+      totalAmount: totalToCharge,
+      type: paymentData.type === 'TOPUP' ? 'credit' : 'payment',
+      status: 'pending',
+      details: paymentData.details || (paymentData.type === 'TOPUP' ? 'Wallet Top-Up' : 'Service Settlement'),
+      serviceType: paymentData.missionMetadata?.type || 'Top-Up',
+      method: 'momo',
+      reference: paymentRequestId,
+      transactionDate: Timestamp.now(),
+      updatedAt: Timestamp.now()
     }, { merge: true });
-    
-    // Update Request with Final Totals
+
     await paymentRef.update({
-        fee: protocolFee,
-        totalToCharge: totalToCharge,
-        updatedAt: Timestamp.now()
+      fee: protocolFee,
+      totalToCharge: totalToCharge,
+      updatedAt: Timestamp.now()
     });
 
-    // 4. Delegate collect handshake to microservice
+    // 5. Call MeSomb SDK directly
     try {
-        const baseUrl = process.env.MESOMB_PAYMENT_MICROSERVICE_URL;
-        if (!baseUrl) {
-            return NextResponse.json({ error: "Payment microservice URL not configured." }, { status: 500 });
-        }
+      const payment = new PaymentOperation({ applicationKey, accessKey, secretKey });
 
-        const collectUrl = new URL('/api/payments/collect', baseUrl).toString();
+      const response = await payment.makeCollect({
+        amount: totalToCharge,
+        service: service as 'MTN' | 'ORANGE',
+        payer: phoneNumber,
+        nonce: RandomGenerator.nonce(),
+        trxID: paymentRequestId,
+      });
 
-        const response = await fetch(collectUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                ...(process.env.MESOMB_PAYMENT_MICROSERVICE_TOKEN
-                    ? { Authorization: `Bearer ${process.env.MESOMB_PAYMENT_MICROSERVICE_TOKEN}` }
-                    : {}),
-            },
-            body: JSON.stringify({
-                // mesomb-eatalyft microservice contract
-                phone: phoneNumber,
-                amount: totalToCharge,
-                userId: paymentData.userId,
+      if (!response.isOperationSuccess()) {
+        throw new Error(`MeSomb operation failed: ${JSON.stringify(response)}`);
+      }
 
-                // extra fields (microservice currently ignores these, but safe)
-                operator: service,
-                service,
-                referenceId: paymentRequestId,
-                paymentRequestId,
-            }),
-        });
+      const transaction = response.getTransactions()?.[0];
+      const gatewayTrxId = transaction?.pk || null;
 
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(result?.error || result?.message || `Microservice rejected (${response.status}).`);
-        }
+      await paymentRef.update({
+        status: response.isTransactionSuccess() ? 'PROCESSING' : 'FAILED',
+        gatewayRef: gatewayTrxId,
+        updatedAt: Timestamp.now()
+      });
 
-        await paymentRef.update({
-            status: "PROCESSING",
-            gatewayRef: result.trxID || result.transactionId || result.gatewayRef || null,
-            updatedAt: Timestamp.now()
-        });
+      if (!response.isTransactionSuccess()) {
+        await transactionRef.update({ status: 'failed', updatedAt: Timestamp.now() });
+        throw new Error('MeSomb transaction was not accepted by the gateway.');
+      }
 
-        return NextResponse.json({ 
-            success: true, 
-            transactionId: result.trxID || result.transactionId || result.gatewayRef || null,
-            status: "PROMPTED" 
-        });
+      await transactionRef.update({ status: 'processing', gatewayTrxId, updatedAt: Timestamp.now() });
+
+      return NextResponse.json({
+        success: true,
+        transactionId: gatewayTrxId,
+        status: "PROMPTED"
+      });
 
     } catch (gatewayError: any) {
-        console.error("[Payment Microservice] Handshake Rejected:", gatewayError.message);
-        
-        const batch = db.batch();
-        batch.update(paymentRef, { status: "FAILED", failureReason: gatewayError.message, updatedAt: Timestamp.now() });
-        batch.update(transactionRef, { status: 'failed', error: gatewayError.message, updatedAt: Timestamp.now() });
-        await batch.commit();
+      console.error("[MeSomb] Collect failed:", gatewayError.message);
 
-        return NextResponse.json({ error: "Gateway handshake rejected.", detail: gatewayError.message }, { status: 502 });
+      const batch = db.batch();
+      batch.update(paymentRef, { status: "FAILED", failureReason: gatewayError.message, updatedAt: Timestamp.now() });
+      batch.update(transactionRef, { status: 'failed', error: gatewayError.message, updatedAt: Timestamp.now() });
+      await batch.commit();
+
+      return NextResponse.json({ error: "Payment gateway rejected.", detail: gatewayError.message }, { status: 502 });
     }
 
   } catch (error: any) {
-    console.error("[Payment API] Fatal Node Failure:", error.message);
-    return NextResponse.json({ error: "Internal Core Failure", detail: error.message }, { status: 500 });
+    console.error("[Payment API] Fatal failure:", error.message);
+    return NextResponse.json({ error: "Internal failure.", detail: error.message }, { status: 500 });
   }
 }
