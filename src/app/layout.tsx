@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Noto_Sans, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { FirebaseClientProvider } from '@/firebase';
@@ -9,20 +10,29 @@ import CookieConsent from '@/components/CookieConsent';
 import StructuredData from '@/components/StructuredData';
 import { getDb } from '@/ai/firebase';
 
+const notoSans = Noto_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '700'],
+  variable: '--font-noto-sans',
+  display: 'swap',
+});
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600', '700', '800'],
+  variable: '--font-plus-jakarta',
+  display: 'swap',
+});
+
 export const viewport: Viewport = {
   themeColor: '#221010',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  maximumScale: 5,
+  userScalable: true,
   viewportFit: 'cover',
 };
 
-/**
- * @fileOverview Universal Layout & Metadata Engine.
- * Dynamically synchronizes website identity with the Firestore SEO manifest.
- * Includes PWA Meta Node support.
- */
 export async function generateMetadata(): Promise<Metadata> {
   let seoData: any = {};
   
@@ -57,7 +67,7 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: 'EataLyft',
     appleWebApp: {
       capable: true,
-      statusBarStyle: 'black-translucent',
+      statusBarStyle: 'black-translacent',
       title: 'EataLyft',
     },
     icons: {
@@ -91,18 +101,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+    <html lang="en" suppressHydrationWarning className={`${notoSans.variable} ${plusJakarta.variable}`}>
+      <head suppressHydrationWarning>
         <link
-          href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
           rel="stylesheet"
         />
-        <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
         <StructuredData />
       </head>
-      <body className="font-body antialiased bg-background text-foreground overflow-x-hidden min-h-screen" suppressHydrationWarning>
+      <body className="font-body antialiased bg-background text-foreground overflow-x-hidden min-h-screen w-full" suppressHydrationWarning>
         <FirebaseClientProvider>
           <LanguageProvider>
             <CartProvider>

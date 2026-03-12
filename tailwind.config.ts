@@ -17,8 +17,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ["Plus Jakarta Sans", "sans-serif"],
-        body: ["Noto Sans", "sans-serif"],
+        display: ["var(--font-plus-jakarta)", "Plus Jakarta Sans", "sans-serif"],
+        body: ["var(--font-noto-sans)", "Noto Sans", "sans-serif"],
         code: ['monospace'],
       },
       colors: {

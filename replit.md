@@ -76,3 +76,27 @@ Set these as secrets in Replit:
 2. Updated `start` script: `next start -p 5000 -H 0.0.0.0`
 3. Removed `--turbo` flag (compatibility)
 4. Configured "Start application" workflow on port 5000
+
+## Architecture Notes
+
+### Font Loading
+Fonts are loaded via `next/font/google` (NOT raw `<link>` tags) in `src/app/layout.tsx`.
+- `Plus_Jakarta_Sans` → CSS variable `--font-plus-jakarta` → Tailwind `font-display`
+- `Noto_Sans` → CSS variable `--font-noto-sans` → Tailwind `font-body`
+- Material Symbols icon font remains a raw `<link>` in `<head suppressHydrationWarning>`
+- Switching away from raw `<link>` tags was required to eliminate React hydration errors caused by browser extensions injecting into `<head>`
+
+### PWA Install Banner (`src/components/PWAInstallBanner.tsx`)
+- **Always shows** when app is opened in a regular browser tab
+- **Never shows** when already running as an installed PWA (`display-mode: standalone`)
+- Dismiss is **session-only** (local React state, no localStorage/sessionStorage persistence)
+- After app is uninstalled and browser is opened again, the banner reappears automatically
+- iOS users see a step-by-step Share → Add to Home Screen guide
+
+### Service Worker (`public/sw.js`)
+- Cache version: `eatalyft-hub-v2` — bumped to force cache clear on existing installs
+
+### Responsiveness (`src/app/globals.css`)
+- Added utility classes: `.page-container`, `.text-fluid-*`, `.grid-auto-fit-*`, `.safe-top`, `.safe-bottom`
+- All images/videos/iframes capped at `max-width: 100%`
+- Touch targets enforced at `min-height: 44px` on small screens

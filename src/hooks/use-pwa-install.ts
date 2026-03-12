@@ -9,24 +9,20 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function usePWAInstall() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
   const [isInstallable, setIsInstallable] = useState(false);
-  const [isDismissed, setIsDismissed] = useState(false);
+  const [justInstalled, setJustInstalled] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const dismissed = sessionStorage.getItem('pwa_install_dismissed') === 'true';
-    setIsDismissed(dismissed);
-
-    const isStandalone =
+    // Detect if already running as installed PWA — never show the banner in that case
+    const standalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as any).standalone === true;
 
-    if (isStandalone) {
-      setIsInstalled(true);
-      return;
-    }
+    setIsStandalone(standalone);
+    if (standalone) return;
 
     const handler = (e: Event) => {
       e.preventDefault();
@@ -35,9 +31,8 @@ export function usePWAInstall() {
     };
 
     window.addEventListener('beforeinstallprompt', handler);
-
     window.addEventListener('appinstalled', () => {
-      setIsInstalled(true);
+      setJustInstalled(true);
       setIsInstallable(false);
       setInstallPrompt(null);
     });
@@ -47,22 +42,17 @@ export function usePWAInstall() {
     };
   }, []);
 
-  const promptInstall = async () => {
+  const promptInstall = async (): Promise<boolean> => {
     if (!installPrompt) return false;
     await installPrompt.prompt();
     const { outcome } = await installPrompt.userChoice;
     if (outcome === 'accepted') {
-      setIsInstalled(true);
+      setJustInstalled(true);
       setIsInstallable(false);
       setInstallPrompt(null);
     }
     return outcome === 'accepted';
   };
 
-  const dismiss = () => {
-    setIsDismissed(true);
-    sessionStorage.setItem('pwa_install_dismissed', 'true');
-  };
-
-  return { isInstallable, isInstalled, isDismissed, promptInstall, dismiss };
+  return { isInstallable, isStandalone, justInstalled, promptInstall };
 }

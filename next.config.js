@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false,
+  allowedDevOrigins: ['*.replit.dev', '*.kirk.replit.dev', '*.repl.co'],
   serverExternalPackages: [
     'genkit',
     '@genkit-ai/core',

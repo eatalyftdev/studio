@@ -119,3 +119,41 @@ html {
     -ms-overflow-style: none;
     scrollbar-width: none;
 }
+/* ── Responsive Utilities ───────────────────────────────────────────── */
+/* Safe area padding for notched devices */
+.safe-top    { padding-top:    env(safe-area-inset-top, 0px); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+/* Full-bleed container with a comfortable max-width on large screens */
+.page-container {
+  @apply w-full max-w-screen-2xl mx-auto px-4 sm:px-6 md:px-8 lg:px-12;
+}
+
+/* Responsive text helpers */
+.text-fluid-sm  { font-size: clamp(0.75rem,  1.5vw, 0.875rem); }
+.text-fluid-base{ font-size: clamp(0.875rem, 2vw,   1rem);     }
+.text-fluid-lg  { font-size: clamp(1rem,     2.5vw, 1.25rem);  }
+.text-fluid-xl  { font-size: clamp(1.25rem,  3vw,   1.5rem);   }
+.text-fluid-2xl { font-size: clamp(1.5rem,   4vw,   2rem);     }
+.text-fluid-3xl { font-size: clamp(1.75rem,  5vw,   2.5rem);   }
+.text-fluid-4xl { font-size: clamp(2rem,     6vw,   3.5rem);   }
+
+/* Prevent any element from exceeding viewport width */
+img, video, iframe, table { max-width: 100%; }
+
+/* Responsive grid helpers */
+.grid-auto-fit-sm  { grid-template-columns: repeat(auto-fit, minmax(140px,  1fr)); }
+.grid-auto-fit-md  { grid-template-columns: repeat(auto-fit, minmax(220px,  1fr)); }
+.grid-auto-fit-lg  { grid-template-columns: repeat(auto-fit, minmax(300px,  1fr)); }
+
+/* Large-screen comfortable line length */
+@media (min-width: 1280px) {
+  .prose-content { max-width: 72ch; }
+}
+
+/* Ensure buttons and inputs are tap-friendly on small screens */
+@media (max-width: 640px) {
+  button, [role="button"], input, select, textarea {
+    min-height: 44px;
+  }
+}
