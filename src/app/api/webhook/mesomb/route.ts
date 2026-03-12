@@ -42,14 +42,9 @@ async function processWebhook(rawBody: string, headers: Headers) {
     // 🔐 Verify webhook signature
     if (secret && signatureHeader) {
 
-      const computed = crypto
-        .createHmac('sha256', secret)
-        .update(rawBody)
-        .digest('hex');
-
-      const signature = signatureHeader.replace("sha256=", "");
-
-      if (computed !== signature) {
+      const computed = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+const signature = signatureHeader.replace("sha256=", "");
+if (computed !== signature) {
         console.warn("[MeSomb] Invalid webhook signature");
         return;
       }
@@ -60,11 +55,7 @@ async function processWebhook(rawBody: string, headers: Headers) {
     console.log("[MeSomb] Webhook received:", event);
 
     // 🔑 Correct transaction reference
-    const reference =
-      event.pk ||
-      event.reference ||
-      event.trxId ||
-      event.TrxId;
+    const reference = event.pk || event.reference || event.trxId || event.TrxId;
 
     if (!reference) {
       console.warn("[MeSomb] Missing transaction reference");
@@ -117,13 +108,10 @@ async function processWebhook(rawBody: string, headers: Headers) {
       if (txData.type === "credit" || txData.serviceType === "Top-Up") {
 
         tx.set(
-          db.collection("wallets").doc(userId),
-          {
-            balance: FieldValue.increment(txData.amount),
-            updatedAt: FieldValue.serverTimestamp()
-          },
-          { merge: true }
-        );
+  db.collection("wallets").doc(userId),
+  { balance: FieldValue.increment(txData.amount), updatedAt: FieldValue.serverTimestamp() },
+  { merge: true }
+);
 
         tx.update(
           db.collection("users").doc(userId),
@@ -138,14 +126,7 @@ async function processWebhook(rawBody: string, headers: Headers) {
 
         const { type: mType, id: mId } = prData.missionMetadata;
 
-        const collMap: any = {
-          Ride: "rides",
-          Parcel: "parcels",
-          Food: "food_orders",
-          Bus: "bus",
-          Handyman: "handyman_jobs",
-          Nanny: "nanny_jobs"
-        };
+        const collMap: any = { Ride: "rides", Parcel: "parcels", Food: "food_orders", Bus: "bus", Handyman: "handyman_jobs", Nanny: "nanny_jobs" };
 
         const missionRef = db
           .collection(collMap[mType] || "missions")
@@ -166,7 +147,7 @@ async function processWebhook(rawBody: string, headers: Headers) {
         ) {
 
           const adminCommission = Math.round(prData.discountAmount * 0.35);
-          const influencerYield = prData.discountAmount - adminCommission;
+const influencerYield = prData.discountAmount - adminCommission;
 
           tx.update(
             db.collection("influencers").doc(promo.creatorId),
