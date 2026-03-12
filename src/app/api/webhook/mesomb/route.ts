@@ -19,18 +19,31 @@ export async function POST(request: NextRequest) {
     const rawBody = await request.text();
     if (!rawBody) return okResponse;
 
-    const signature = request.headers.get('x-mesomb-signature');
+    const signatureHeader = request.headers.get('x-mesomb-signature');
     const configSnap = await db.doc('system/settings/payments/mesomb').get();
     const config = configSnap.data();
     const secret = process.env.MESOMB_WEBHOOK_SECRET || config?.secretKey;
 
-    if (secret && signature) {
-        const computed = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
-        if (computed !== signature) return okResponse;
-    }
+    if (secret && signatureHeader) {
+  const computed = crypto
+    .createHmac('sha256', secret)
+    .update(rawBody)
+    .digest('hex');
+
+  const signature = signatureHeader.replace("sha256=", "");
+
+  if (computed !== signature) {
+    console.warn("Invalid MeSomb signature");
+    return okResponse;
+  }
+}
 
     const event = JSON.parse(rawBody);
-    const reference = event.reference || event.pk;
+    const reference =
+  event.reference ||
+  event.trxID ||
+  event.trxId ||
+  event.pk;
     if (!reference) return okResponse;
 
     const transactionRef = db.collection('transactions').doc(reference);
@@ -38,8 +51,14 @@ export async function POST(request: NextRequest) {
     if (!txSnap.exists || txSnap.data()?.status === 'SUCCESS') return okResponse;
 
     const txData = txSnap.data()!;
+    if (!txSnap.exists) {
+  console.warn("Transaction not found for reference:", reference);
+  return okResponse;
+}
 
-    if (event.status === "SUCCESS") {
+    const successStates = ["SUCCESS", "SUCCESSFUL", "COMPLETED"];
+
+if (successStates.includes(event.status)) {
         await db.runTransaction(async (tx) => {
             const userId = txData.userId;
             const paymentReqRef = db.collection('payment_requests').doc(reference);
@@ -79,6 +98,7 @@ export async function POST(request: NextRequest) {
 
     return okResponse;
   } catch (error: any) {
-    return okResponse;
-  }
+  console.error("Webhook error:", error);
+  return okResponse;
+}
 }
