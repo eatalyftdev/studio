@@ -161,6 +161,7 @@ const AdminSidebar = () => {
           { href: '/admin/settings/seo', label: 'SEO & Metadata', icon: Globe },
           { href: '/admin/settings/third-party', label: 'Third-Party Hub', icon: Boxes },
           { href: '/admin/management/system-updates', label: 'Update Ledger', icon: Sparkles },
+          { href: '/status', label: 'System Status', icon: ActivityIcon },
         ]
       }
     ], []);

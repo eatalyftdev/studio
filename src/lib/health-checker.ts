@@ -23,7 +23,6 @@ export interface HealthReport {
 }
 
 const TIMEOUT_MS = 5000;
-
 const startTime = Date.now();
 
 async function pingUrl(url: string, label: string): Promise<ServiceResult> {
@@ -62,21 +61,29 @@ async function checkFirebase(): Promise<ServiceResult> {
       console.error('[MONITOR] firebase DOWN — Admin SDK not initialized');
       return { status: 'down', latencyMs: Date.now() - t0, message: 'Admin SDK not initialized' };
     }
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-
-    const docRef = db.doc('system/settings');
-    await docRef.get();
-    clearTimeout(timer);
-
-    const latencyMs = Date.now() - t0;
-    return { status: 'up', latencyMs };
+    await db.doc('system/settings').get();
+    return { status: 'up', latencyMs: Date.now() - t0 };
   } catch (err: any) {
-    const latencyMs = Date.now() - t0;
     const msg = err?.message || 'Firestore unreachable';
     console.error(`[MONITOR] firebase DOWN — ${msg}`);
-    return { status: 'down', latencyMs, message: msg };
+    return { status: 'down', latencyMs: Date.now() - t0, message: msg };
+  }
+}
+
+async function checkFirestoreCollection(collection: string, label: string): Promise<ServiceResult> {
+  const t0 = Date.now();
+  try {
+    const db = getDb();
+    if (!db) {
+      console.error(`[MONITOR] ${label} DOWN — Admin SDK not initialized`);
+      return { status: 'down', latencyMs: Date.now() - t0, message: 'Admin SDK not initialized' };
+    }
+    await db.collection(collection).limit(1).get();
+    return { status: 'up', latencyMs: Date.now() - t0 };
+  } catch (err: any) {
+    const msg = err?.message || `${collection} unreachable`;
+    console.error(`[MONITOR] ${label} DOWN — ${msg}`);
+    return { status: 'down', latencyMs: Date.now() - t0, message: msg };
   }
 }
 
@@ -84,32 +91,27 @@ function aggregateOverallStatus(results: Record<string, ServiceResult>): 'health
   const statuses = Object.values(results).map((r) => r.status);
   const downCount = statuses.filter((s) => s === 'down').length;
   const total = statuses.length;
-
   if (downCount === 0) return 'healthy';
   if (downCount >= Math.ceil(total * 0.6)) return 'down';
   return 'degraded';
 }
 
 export async function runFullHealthCheck(): Promise<HealthReport> {
-  const [website, firebase, payments, dispatch, mapsApi] = await Promise.all([
-    pingUrl(
-      process.env.WEBSITE_URL || 'https://eatalyft.cm',
-      'website'
-    ),
-    checkFirebase(),
-    pingUrl(
-      process.env.PAYMENT_API_URL || 'https://mesomb.eatalyft.cm/health',
-      'payment_api'
-    ),
-    pingUrl(
-      process.env.DISPATCH_API_URL || 'https://dispatch.eatalyft.cm/health',
-      'dispatch_api'
-    ),
-    pingUrl(
-      `https://maps.googleapis.com/maps/api/geocode/json?address=Yaounde&key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}`,
-      'maps_api'
-    ),
-  ]);
+  const [website, firebase, payments, dispatch, mapsApi, rides, food, wallet, bus] =
+    await Promise.all([
+      pingUrl(process.env.WEBSITE_URL || 'https://eatalyft.cm', 'website'),
+      checkFirebase(),
+      pingUrl(process.env.PAYMENT_API_URL || 'https://mesomb.eatalyft.cm/health', 'payment_api'),
+      pingUrl(process.env.DISPATCH_API_URL || 'https://dispatch.eatalyft.cm/health', 'dispatch_api'),
+      pingUrl(
+        `https://maps.googleapis.com/maps/api/geocode/json?address=Yaounde&key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}`,
+        'maps_api'
+      ),
+      checkFirestoreCollection('rides', 'rides'),
+      checkFirestoreCollection('food_orders', 'food'),
+      checkFirestoreCollection('wallets', 'wallet'),
+      checkFirestoreCollection('bus', 'bus'),
+    ]);
 
   const services: Record<string, ServiceResult> = {
     website,
@@ -117,6 +119,10 @@ export async function runFullHealthCheck(): Promise<HealthReport> {
     payment_api: payments,
     dispatch_api: dispatch,
     maps_api: mapsApi,
+    rides,
+    food,
+    wallet,
+    bus,
   };
 
   return {
@@ -129,19 +135,29 @@ export async function runFullHealthCheck(): Promise<HealthReport> {
 }
 
 export async function checkPayments(): Promise<ServiceResult> {
-  return pingUrl(
-    process.env.PAYMENT_API_URL || 'https://mesomb.eatalyft.cm/health',
-    'payment_api'
-  );
+  return pingUrl(process.env.PAYMENT_API_URL || 'https://mesomb.eatalyft.cm/health', 'payment_api');
 }
 
 export async function checkDispatch(): Promise<ServiceResult> {
-  return pingUrl(
-    process.env.DISPATCH_API_URL || 'https://dispatch.eatalyft.cm/health',
-    'dispatch_api'
-  );
+  return pingUrl(process.env.DISPATCH_API_URL || 'https://dispatch.eatalyft.cm/health', 'dispatch_api');
 }
 
 export async function checkDatabase(): Promise<ServiceResult> {
   return checkFirebase();
+}
+
+export async function checkRides(): Promise<ServiceResult> {
+  return checkFirestoreCollection('rides', 'rides');
+}
+
+export async function checkFood(): Promise<ServiceResult> {
+  return checkFirestoreCollection('food_orders', 'food');
+}
+
+export async function checkWallet(): Promise<ServiceResult> {
+  return checkFirestoreCollection('wallets', 'wallet');
+}
+
+export async function checkBus(): Promise<ServiceResult> {
+  return checkFirestoreCollection('bus', 'bus');
 }
