@@ -96,6 +96,24 @@ Fonts are loaded via `next/font/google` (NOT raw `<link>` tags) in `src/app/layo
 ### Service Worker (`public/sw.js`)
 - Cache version: `eatalyft-hub-v2` — bumped to force cache clear on existing installs
 
+### Health Monitoring System
+Endpoints available for UptimeRobot polling (no auth required):
+
+| Endpoint | What it checks | HTTP status |
+|----------|---------------|-------------|
+| `GET /api/health` | All services aggregated | 200 healthy / 207 degraded / 503 down |
+| `GET /api/health/payments` | MeSomb payment API | 200 / 503 |
+| `GET /api/health/dispatch` | Dispatch engine API | 200 / 503 |
+| `GET /api/health/database` | Firebase Firestore | 200 / 503 |
+
+Public status page: `/status` — auto-refreshes every 60 seconds, shows latency and service badges.
+
+Core module: `src/lib/health-checker.ts`
+- Each check has a 5-second timeout via `AbortController`
+- Aggregation: 0 down = healthy, ≥60% down = down, otherwise degraded
+- Console logs: `[MONITOR] <service> DOWN — <reason>`
+- `/status` is exempt from the PermissionGate dialog and AppInitializer loading gate
+
 ### Responsiveness (`src/app/globals.css`)
 - Added utility classes: `.page-container`, `.text-fluid-*`, `.grid-auto-fit-*`, `.safe-top`, `.safe-bottom`
 - All images/videos/iframes capped at `max-width: 100%`

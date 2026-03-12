@@ -138,11 +138,12 @@ export default function AppInitializer({ children }: { children: React.ReactNode
       }
   }, [launch, isLaunchLoading, isAdmin, isAccountant, pathname, router]);
 
-  if ((isMainLoading || isLaunchLoading || !themeLoaded) && pathname !== '/' && pathname !== '/launch') {
+  const isPublicUnblockedPath = pathname === '/' || pathname === '/launch' || pathname === '/status' || pathname.startsWith('/status/');
+  if ((isMainLoading || isLaunchLoading || !themeLoaded) && !isPublicUnblockedPath) {
     return <LoadingSpinner />;
   }
 
-  if (maintenance?.enabled && !isAdmin && !isAccountant) {
+  if (maintenance?.enabled && !isAdmin && !isAccountant && !isPublicUnblockedPath) {
      return <MaintenancePage />;
   }
   

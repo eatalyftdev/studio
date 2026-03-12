@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -11,23 +12,28 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Camera, MapPin, Bell } from 'lucide-react';
+import { MapPin, Bell } from 'lucide-react';
 import { hasRequestedPermissions, setPermissionsRequested } from '@/lib/permissions-store';
 import { useFCM } from '@/hooks/use-fcm';
 
+const PERMISSION_EXEMPT_PATHS = ['/status', '/launch'];
+
 export default function PermissionGate({ children }: { children: React.ReactNode }) {
   const { toast } = useToast();
+  const pathname = usePathname();
   const [showPermissionDialog, setShowPermissionDialog] = useState(false);
   
   // Initialize the FCM hook. It will attempt registration once permissions are granted.
   const { fcmToken, error: fcmError } = useFCM();
 
   useEffect(() => {
+    // Skip permission dialog on exempt paths (status page, launch page, etc.)
+    if (PERMISSION_EXEMPT_PATHS.some((p) => pathname === p || pathname?.startsWith(p + '/'))) return;
     // Only show the dialog if permissions have never been requested before in this browser/WebView
     if (!hasRequestedPermissions()) {
       setShowPermissionDialog(true);
     }
-  }, []);
+  }, [pathname]);
 
   const requestAllPermissions = async () => {
     setShowPermissionDialog(false);
