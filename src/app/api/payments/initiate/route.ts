@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
 
     // 2. Calculate 2% fee
     const netAmount = Number(paymentData.amount || 0);
-    const protocolFee = Math.ceil(netAmount * 0.02);
+    const protocolFee = Math.ceil(netAmount * 0.03);
     const totalToCharge = netAmount + protocolFee;
 
     // 3. Resolve credentials: env vars first, Firestore config as fallback
@@ -89,12 +89,15 @@ export async function POST(request: NextRequest) {
         trxID: paymentRequestId,
       });
 
-      if (!response.isOperationSuccess()) {
+      if (!response || !response.isOperationSuccess || !response.isOperationSuccess()) {
         throw new Error(`MeSomb operation failed: ${JSON.stringify(response)}`);
       }
 
-      const transaction = response.getTransactions()?.[0];
-      const gatewayTrxId = transaction?.pk || null;
+      let gatewayTrxId = null;
+
+if (response && response.transactions && response.transactions.length > 0) {
+  gatewayTrxId = response.transactions[0].pk;
+}
 
       await paymentRef.update({
         status: response.isTransactionSuccess() ? 'PROCESSING' : 'FAILED',
