@@ -21,7 +21,6 @@ export async function POST(request: NextRequest) {
     return okResponse;
   }
 
-  // 🔥 Process webhook safely
   processWebhook(rawBody, request.headers).catch(err => {
     console.error("[MeSomb] Webhook async error:", err);
   });
@@ -30,39 +29,46 @@ export async function POST(request: NextRequest) {
 }
 
 async function processWebhook(rawBody: string, headers: Headers) {
+
   const db = getDb();
   if (!db || !rawBody) return;
 
   try {
+
     const signatureHeader = headers.get('x-mesomb-signature');
 
     const configSnap = await db.doc('system/settings/payments/mesomb').get();
     const config = configSnap.data();
+
     const secret = process.env.MESOMB_WEBHOOK_SECRET || config?.secretKey;
 
     if (!secret || !signatureHeader) {
-      console.warn("[MeSomb] Missing secret or signature header");
+      console.warn("[MeSomb] Missing webhook secret or signature");
       return;
     }
 
-    // 🔐 Verify webhook signature
+    // Verify signature
     const receivedSig = signatureHeader.replace(/^sha256=/i, "");
     const computedSig = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
 
-    // Timing safe comparison
     if (!crypto.timingSafeEqual(Buffer.from(receivedSig), Buffer.from(computedSig))) {
-      console.warn("[MeSomb] Invalid webhook signature", { receivedSig, computedSig });
+      console.warn("[MeSomb] Invalid webhook signature");
       return;
     }
 
-    // Parse payload
     const event = JSON.parse(rawBody);
-    console.log("[MeSomb] Webhook received:", event);
 
-    // 🔑 Flexible reference detection
-    const reference = event.pk || event.reference || event.trxId || event.TrxId || event.transaction_id || event.fin_trx_id;
+    console.log("[MeSomb] Webhook payload:", event);
+
+    // 🔑 ONLY use reference (your trx_id)
+    const reference =
+      event.reference ||
+      event.trxId ||
+      event.TrxId ||
+      event.transaction_id;
+
     if (!reference) {
-      console.warn("[MeSomb] Missing transaction reference", { event });
+      console.warn("[MeSomb] No transaction reference found");
       return;
     }
 
@@ -76,21 +82,30 @@ async function processWebhook(rawBody: string, headers: Headers) {
 
     const txData = txSnap.data();
 
-    // 🛑 Prevent duplicate processing
-    if (txData?.status === "SUCCESS") {
-      console.log("[MeSomb] Transaction already processed:", reference);
-      return;
+    const statusRaw = (event.status || "").toUpperCase();
+
+    let newStatus = "processing";
+
+    if (["SUCCESS", "SUCCESSFUL", "COMPLETED", "PAID"].includes(statusRaw)) {
+      newStatus = "SUCCESS";
     }
 
-    // Normalize status
-    const status = (event.status || "").toUpperCase();
-    const successStates = ["SUCCESS", "SUCCESSFUL", "COMPLETED"];
-    if (!successStates.includes(status)) {
-      console.log("[MeSomb] Payment not successful:", status);
+    if (["FAILED", "FAIL", "CANCELLED", "EXPIRED", "ERROR"].includes(statusRaw)) {
+      newStatus = "FAILED";
+    }
+
+    if (["PENDING", "PROCESSING"].includes(statusRaw)) {
+      newStatus = "processing";
+    }
+
+    // Prevent duplicate processing
+    if ((txData?.status || "").toUpperCase() === newStatus) {
+      console.log("[MeSomb] Duplicate webhook ignored:", reference);
       return;
     }
 
     await db.runTransaction(async (tx) => {
+
       const userId = txData.userId;
 
       const paymentReqRef = db.collection("payment_requests").doc(reference);
@@ -101,30 +116,50 @@ async function processWebhook(rawBody: string, headers: Headers) {
       const promoRef = promoId ? db.collection("promo_codes").doc(promoId) : null;
       const promoSnap = promoRef ? await tx.get(promoRef) : null;
 
-      // ✅ Update transaction
+      // Update transaction
       tx.update(transactionRef, {
-        status: "SUCCESS",
+        status: newStatus,
+        mesombPk: event.pk || null,
         gatewayTxId: event.fin_trx_id || null,
         processedAt: FieldValue.serverTimestamp()
       });
 
-      // 💰 Wallet Top-Up
+      // Stop if payment failed
+      if (newStatus !== "SUCCESS") {
+
+        tx.update(paymentReqRef, {
+          status: "FAILED",
+          updatedAt: FieldValue.serverTimestamp()
+        });
+
+        return;
+      }
+
+      // Wallet top-up
       if (txData.type === "credit" || txData.serviceType === "Top-Up") {
+
         tx.set(
           db.collection("wallets").doc(userId),
-          { balance: FieldValue.increment(txData.amount), updatedAt: FieldValue.serverTimestamp() },
+          {
+            balance: FieldValue.increment(txData.amount),
+            updatedAt: FieldValue.serverTimestamp()
+          },
           { merge: true }
         );
 
         tx.update(
           db.collection("users").doc(userId),
-          { "wallet.balance": FieldValue.increment(txData.amount) }
+          {
+            "wallet.balance": FieldValue.increment(txData.amount)
+          }
         );
       }
 
-      // 🚗 Ride / Parcel / Food payment
+      // Ride / Parcel / Food mission payments
       if (prData?.missionMetadata) {
+
         const { type: mType, id: mId } = prData.missionMetadata;
+
         const collMap: any = {
           Ride: "rides",
           Parcel: "parcels",
@@ -133,6 +168,7 @@ async function processWebhook(rawBody: string, headers: Headers) {
           Handyman: "handyman_jobs",
           Nanny: "nanny_jobs"
         };
+
         const missionRef = db.collection(collMap[mType] || "missions").doc(mId);
 
         tx.update(missionRef, {
@@ -140,41 +176,54 @@ async function processWebhook(rawBody: string, headers: Headers) {
           updatedAt: FieldValue.serverTimestamp()
         });
 
-        // 🎯 Influencer promo payout
+        // Influencer payout
         const promo = promoSnap?.data();
+
         if (promo?.creatorId && promo.creatorId !== "none" && prData?.discountAmount > 0) {
+
           const adminCommission = Math.round(prData.discountAmount * 0.35);
           const influencerYield = prData.discountAmount - adminCommission;
 
           tx.update(
             db.collection("influencers").doc(promo.creatorId),
-            { revenue: FieldValue.increment(influencerYield), balance: FieldValue.increment(influencerYield) }
+            {
+              revenue: FieldValue.increment(influencerYield),
+              balance: FieldValue.increment(influencerYield)
+            }
           );
 
           tx.set(
             db.collection("wallets").doc(promo.creatorId),
-            { balance: FieldValue.increment(influencerYield), updatedAt: FieldValue.serverTimestamp() },
+            {
+              balance: FieldValue.increment(influencerYield),
+              updatedAt: FieldValue.serverTimestamp()
+            },
             { merge: true }
           );
 
           tx.set(
             db.collection("wallets").doc(ADMIN_UID),
-            { balance: FieldValue.increment(adminCommission), updatedAt: FieldValue.serverTimestamp() },
+            {
+              balance: FieldValue.increment(adminCommission),
+              updatedAt: FieldValue.serverTimestamp()
+            },
             { merge: true }
           );
         }
       }
 
-      // 🧾 Update payment request
       tx.update(paymentReqRef, {
         status: "SUCCESS",
         completedAt: FieldValue.serverTimestamp()
       });
+
     });
 
-    console.log("[MeSomb] Payment processed successfully:", reference);
+    console.log("[MeSomb] Transaction processed:", reference);
 
   } catch (error) {
+
     console.error("[MeSomb] Webhook processing error:", error);
+
   }
 }
