@@ -7,14 +7,12 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
 
-  // Always return success immediately so MeSomb does not mark webhook as failed
+  // Always respond immediately so MeSomb marks webhook as success
   const okResponse = new NextResponse(
     JSON.stringify({ received: true }),
     {
       status: 200,
-      headers: {
-        "Content-Type": "application/json"
-      }
+      headers: { "Content-Type": "application/json" }
     }
   );
 
@@ -23,12 +21,12 @@ export async function POST(request: NextRequest) {
   try {
     rawBody = await request.text();
   } catch (err) {
-    console.error("[MeSomb] Failed to read body:", err);
+    console.error("[MeSomb] Failed reading body:", err);
     return okResponse;
   }
 
   // Process webhook asynchronously
-  processWebhook(rawBody).catch(err => {
+  processWebhook(rawBody).catch((err) => {
     console.error("[MeSomb] Async webhook error:", err);
   });
 
@@ -45,7 +43,7 @@ async function processWebhook(rawBody: string) {
   try {
     event = JSON.parse(rawBody);
   } catch (err) {
-    console.error("[MeSomb] Invalid JSON:", err);
+    console.error("[MeSomb] Invalid JSON payload:", err);
     return;
   }
 
@@ -54,7 +52,7 @@ async function processWebhook(rawBody: string) {
   const reference = event.reference;
 
   if (!reference) {
-    console.warn("[MeSomb] Missing transaction reference");
+    console.warn("[MeSomb] Missing reference");
     return;
   }
 
@@ -117,87 +115,38 @@ async function processWebhook(rawBody: string) {
         );
       }
 
-      // Payment request (Ride, Parcel, Food, Bus, Handyman, Nanny)
+      // Payment request / missions
       const prRef = db.collection("payment_requests").doc(reference);
       const prSnap = await tx.get(prRef);
-      const prData = prSnap.exists ? prSnap.data() : null;
 
-      if (prData?.missionMetadata) {
-
-        const { type: mType, id: mId } = prData.missionMetadata;
-
-        const collMap: Record<string, string> = {
-          Ride: "rides",
-          Parcel: "parcels",
-          Food: "food_orders",
-          Bus: "bus",
-          Handyman: "handyman_jobs",
-          Nanny: "nanny_jobs"
-        };
-
-        const missionCollection = collMap[mType] || "missions";
-        const missionRef = db.collection(missionCollection).doc(mId);
-
-        tx.update(missionRef, {
-          paymentStatus: "paid",
-          updatedAt: FieldValue.serverTimestamp()
-        });
-
-      }
-
-      // Promo / influencer payout
-      const promoId = prData?.promoId;
-
-      if (promoId) {
-
-        const promoRef = db.collection("promo_codes").doc(promoId);
-        const promoSnap = await tx.get(promoRef);
-        const promo = promoSnap.exists ? promoSnap.data() : null;
-
-        if (
-          promo?.creatorId &&
-          promo.creatorId !== "none" &&
-          prData?.discountAmount > 0
-        ) {
-
-          const adminCommission = Math.round(prData.discountAmount * 0.35);
-          const influencerYield = prData.discountAmount - adminCommission;
-
-          // Influencer wallet
-          tx.set(
-            db.collection("wallets").doc(promo.creatorId),
-            {
-              balance: FieldValue.increment(influencerYield),
-              updatedAt: FieldValue.serverTimestamp()
-            },
-            { merge: true }
-          );
-
-          // Admin wallet
-          const ADMIN_UID = "pIjFp8ajD0ZLIE4rCqucJQFMQwZ2";
-
-          tx.set(
-            db.collection("wallets").doc(ADMIN_UID),
-            {
-              balance: FieldValue.increment(adminCommission),
-              updatedAt: FieldValue.serverTimestamp()
-            },
-            { merge: true }
-          );
-
-          // Influencer revenue
-          tx.update(
-            db.collection("influencers").doc(promo.creatorId),
-            {
-              revenue: FieldValue.increment(influencerYield),
-              balance: FieldValue.increment(influencerYield)
-            }
-          );
-        }
-      }
-
-      // Update payment request status
       if (prSnap.exists) {
+
+        const prData = prSnap.data();
+
+        if (prData?.missionMetadata) {
+
+          const { type: mType, id: mId } = prData.missionMetadata;
+
+          const collMap: Record<string, string> = {
+            Ride: "rides",
+            Parcel: "parcels",
+            Food: "food_orders",
+            Bus: "bus",
+            Handyman: "handyman_jobs",
+            Nanny: "nanny_jobs"
+          };
+
+          const missionCollection = collMap[mType] || "missions";
+
+          const missionRef = db.collection(missionCollection).doc(mId);
+
+          tx.update(missionRef, {
+            paymentStatus: "paid",
+            updatedAt: FieldValue.serverTimestamp()
+          });
+        }
+
+        // Update payment request status
         tx.update(prRef, {
           status: newStatus,
           completedAt: FieldValue.serverTimestamp()
@@ -207,12 +156,6 @@ async function processWebhook(rawBody: string) {
     });
 
     console.log("[MeSomb] Transaction processed:", reference, newStatus);
-
-  } catch (err) {
-    console.error("[MeSomb] Firestore processing error:", err);
-  }
-}
-    console.log("[MeSomb] Transaction processed successfully:", reference, newStatus);
 
   } catch (error) {
     console.error("[MeSomb] Webhook processing error:", error);
