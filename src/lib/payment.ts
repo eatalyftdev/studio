@@ -1,7 +1,7 @@
 /**
  * @fileOverview Universal Payment Initiation Bridge.
- * Orchestrates secure handshakes for the EataLyft ecosystem.
- * Points to the internal Next.js API nodes for serverless direct MeSomb integration.
+ * Delegates payment collection to the EataLyft MeSomb microservice.
+ * Microservice: https://mesomb.eatalyft.cm
  */
 
 export type PaymentInitiationData = {
@@ -15,13 +15,13 @@ export type PaymentInitiationData = {
 };
 
 /**
- * Dispatches a payment initiation request to the internal Next.js Route Handler.
- * This triggers the MeSomb SDK collect protocol server-side.
+ * Dispatches a payment initiation request to the internal Next.js Route Handler,
+ * which in turn forwards it to the MeSomb microservice at https://mesomb.eatalyft.cm.
  */
 export async function initiateRailwayPayment(data: PaymentInitiationData) {
   try {
-    console.log(`[EataPay Bridge] Syncing ${data.serviceType} settlement: ${data.amount} XAF via ${data.service}`);
-    
+    console.log(`[EataPay Bridge] Routing ${data.serviceType} settlement: ${data.amount} XAF via ${data.service}`);
+
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `http://localhost:${process.env.PORT || 5000}`;
     const response = await fetch(`${baseUrl}/api/payments/initiate`, {
       method: "POST",

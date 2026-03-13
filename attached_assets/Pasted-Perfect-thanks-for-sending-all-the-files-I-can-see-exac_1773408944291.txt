@@ -1,0 +1,228 @@
+Perfect — thanks for sending all the files. I can see exactly how your Mesomb integration and webhook are structured. I also see why your Firestore isn’t updating: the webhook currently responds OK before updating the database, and the Firestore transaction relies on trxID matching, but your payment request uses reference or transactionRef instead. There’s also inconsistency in naming (trxID vs reference) between files.
+
+We can fix this and make it microservice-ready. Here’s a complete plan and the updated files.
+
+✅ Problems Detected
+
+Webhook Firestore updates aren’t triggered
+
+The webhook is returning 200 OK immediately, so the update happens asynchronously, but your logs don’t confirm success.
+
+Some payments might have reference instead of trxID → webhook can’t find doc.
+
+Inconsistent identifiers
+
+handlePayment generates transactionRef
+
+collectPayment uses trxID
+
+webhook expects trxID
+
+Microservice URL
+
+You want payments redirected to /webhooks/mesomb in the microservice.
+
+Your current Express server on Vercel has /api/webhook → will break if microservice isn’t receiving calls.
+
+Firestore balance updates
+
+Only updates for wallet payments. Ride/food/parcel not updating balances or status in DB.
+
+✅ Fixes / Updates
+1. Unified Transaction ID Handling
+
+Always use transactionRef as the unique identifier across payments & webhook.
+
+Store it in Firestore at creation.
+
+Webhook will look up by transactionRef.
+
+2. Webhook Fast Response + Reliable DB Update
+
+Respond immediately to Mesomb.
+
+Wrap Firestore updates in transactions.
+
+Handle duplicate payments safely.
+
+3. Microservice-ready Routing
+
+/api/payments → for initiating payments
+
+/webhooks/mesomb → for Mesomb webhook
+
+Updated Webhook File (webhooks.js)
+import express from "express";
+import { db } from "../config/firebase.js";
+
+const router = express.Router();
+
+router.post("/mesomb", async (req, res) => {
+  try {
+    const payload = req.body;
+    console.log("Webhook Received:", payload);
+
+    // 🔔 Respond fast
+    res.status(200).send("OK");
+
+    const transactionRefId = payload.reference; // unify with reference from payment
+    if (!transactionRefId) {
+      console.error("Webhook missing reference");
+      return;
+    }
+
+    const transactionRef = db.collection("transactions").doc(transactionRefId);
+    const doc = await transactionRef.get();
+    if (!doc.exists) return;
+
+    const transaction = doc.data();
+    if (transaction.status === "SUCCESS") return; // prevent double-processing
+
+    if (payload.status === "SUCCESS") {
+      await db.runTransaction(async (t) => {
+        const userRef = db.collection("users").doc(transaction.userId);
+        const userDoc = await t.get(userRef);
+        const currentBalance = userDoc.data()?.balance || 0;
+
+        // update balance for wallet payments, mark others as paid
+        let updates = { status: "SUCCESS", updatedAt: new Date(), webhookPayload: payload };
+        if (transaction.type === "Wallet") {
+          t.update(userRef, { balance: currentBalance + transaction.amount });
+        }
+
+        t.update(transactionRef, updates);
+        console.log(`Transaction ${transactionRefId} updated successfully`);
+      });
+    }
+  } catch (err) {
+    console.error("Webhook error:", err);
+  }
+});
+
+export default router;
+Updated Payment Service (mesombService.js)
+import { PaymentOperation } from "@hachther/mesomb";
+
+const client = new PaymentOperation({
+  applicationKey: process.env.MESOMB_APP_KEY,
+  accessKey: process.env.MESOMB_ACCESS_KEY,
+  secretKey: process.env.MESOMB_SECRET_KEY,
+});
+
+export async function collectPayment({ phone, amount, transactionRef, service }) {
+  return await client.makeCollect({
+    payer: phone,
+    amount,
+    currency: "XAF",
+    country: "CM",
+    service: service || "MTN",
+    reference: transactionRef,
+  });
+}
+Updated Payment Route (payments.js)
+import express from "express";
+import { collectPayment } from "../services/mesombService.js";
+import { db } from "../config/firebase.js";
+import { v4 as uuidv4 } from "uuid";
+
+const router = express.Router();
+
+router.post("/collect", async (req, res) => {
+  try {
+    const { phone, amount, userId, type } = req.body;
+    const transactionRef = `EATALYFT-${type}-${Date.now()}-${uuidv4()}`;
+
+    const response = await collectPayment({ phone, amount, transactionRef, service: "MTN" });
+
+    await db.collection("transactions").doc(transactionRef).set({
+      userId,
+      phone,
+      amount,
+      type,
+      status: "PENDING",
+      createdAt: new Date(),
+      providerResponse: response,
+    });
+
+    res.json({ success: true, transactionRef });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+export default router;
+Updated index.js / Microservice Server
+import express from "express";
+import dotenv from "dotenv";
+import cors from "cors";
+
+import paymentRoutes from "./routes/payments.js";
+import webhookRoutes from "./routes/webhooks.js";
+
+dotenv.config();
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+app.use("/api/payments", paymentRoutes);
+app.use("/webhooks", webhookRoutes);
+
+app.get("/", (req, res) => res.send("Mesomb Payment Microservice Running 🚀"));
+
+const PORT = process.env.PORT || 8080;
+app.listen(PORT, () => console.log(`Server running on ${PORT}`));
+✅ AI Prompt to Redirect Payments
+Update all Mesomb integration code in this repository to redirect payment webhook
+and responses to the microservice endpoint:
+
+Old endpoint: https://eatalyft.cm/api/webhook/mesomb
+New microservice endpoint: https://payments.eatalyft.cm/webhooks/mesomb
+
+Ensure the following:
+1. All payment references use `transactionRef` consistently.
+2. Webhook updates Firestore safely and idempotently.
+3. Wallet, Ride, Food, and Parcel payments are handled correctly.
+4. Fast 200 OK response to webhook before processing.
+5. Logs webhook payloads for debugging.
+6. Environment variables updated if necessary.
+
+With these updates:
+
+Firestore will be updated reliably.
+
+Payments will always use a consistent transactionRef.
+
+Webhook now works with your microservice URL.
+
+Microservice is fully isolated, no Vercel bot dependency.
+
+If you want, I can generate a single ready-to-deploy microservice folder with all routes, services, and configs set up for production, so you can just deploy and point Mesomb webhook to it.
+
+Do you want me to do that next?
+
+so what's our webhook url now cuz im using https://mesomb.eatalyft.cm for payment API url
+
+Perfect — if your microservice is hosted at:
+
+https://mesomb.eatalyft.cm
+
+…and you’re following the updated routing I provided, the webhook endpoint for Mesomb should be:
+
+✅ Webhook URL:
+
+https://mesomb.eatalyft.cm/webhooks/mesomb
+Notes:
+
+Your payment requests (collect calls) go to:
+
+https://mesomb.eatalyft.cm/api/payments/collect
+
+Mesomb will call the webhook after payment processing to update Firestore:
+
+https://mesomb.eatalyft.cm/webhooks/mesomb
+
+Make sure in your Mesomb dashboard (or SDK) that the webhook URL is set exactly as above.
+
+After you switch, any payment made will generate a transactionRef, which your webhook will use to update the Firestore transaction and user balances.

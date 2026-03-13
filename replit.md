@@ -61,10 +61,9 @@ Set these as secrets in Replit:
 - `MAILGUN_DOMAIN`
 - `MAILGUN_FROM_EMAIL`
 
-### MeSomb Payments
-- `MESOMB_PAYMENT_MICROSERVICE_TOKEN`
-- `MESOMB_PAYMENT_MICROSERVICE_URL`
-- `MESOMB_WEBHOOK_SECRET`
+### MeSomb Payments (via microservice)
+- `MESOMB_MICROSERVICE_URL` — defaults to `https://mesomb.eatalyft.cm` if not set
+- `MESOMB_WEBHOOK_SECRET` — optional signature verification for incoming webhooks
 
 ### Twilio
 - `TWILIO_ACCOUNT_SID`
@@ -95,6 +94,35 @@ Fonts are loaded via `next/font/google` (NOT raw `<link>` tags) in `src/app/layo
 
 ### Service Worker (`public/sw.js`)
 - Cache version: `eatalyft-hub-v2` — bumped to force cache clear on existing installs
+
+### Payment Architecture
+
+Payment flow delegates to the external MeSomb microservice at `https://mesomb.eatalyft.cm`.
+
+**Initiation flow:**
+1. Client → `POST /api/payments` (creates `payment_requests` doc in Firestore)
+2. → `POST /api/payments/initiate` (validates manifest, calculates 3% fee, records `transactions` doc)
+3. → `POST https://mesomb.eatalyft.cm/api/payments/collect` (microservice calls MeSomb SDK)
+
+**Webhook flow (Firestore updates):**
+- MeSomb sends callback to webhook URL (configure in MeSomb dashboard)
+- `POST /api/webhook/mesomb` handles all business logic:
+  - Wallet top-ups (`credit` type)
+  - Mission payment status updates (Ride/Parcel/Food/Bus/Handyman/Nanny)
+  - Influencer promo payouts (65/35 split)
+- `POST /api/mesomb/callback` — legacy alias that proxies to the same handler
+- **Idempotency**: duplicate webhooks are ignored if status hasn't changed
+- **Status conventions**: `payment_requests` uses UPPERCASE (`SUCCESS`/`FAILED`/`PROCESSING`); `transactions` uses lowercase (`success`/`failed`/`processing`)
+
+**Configure MeSomb webhook URL** in the MeSomb dashboard to:
+```
+https://<your-production-domain>/api/webhook/mesomb
+```
+
+Key source files:
+- `src/lib/payment.ts` — client-callable bridge function
+- `src/app/api/payments/initiate/route.ts` — delegates to microservice
+- `src/app/api/webhook/mesomb/route.ts` — comprehensive Firestore update handler
 
 ### Health Monitoring System
 Endpoints available for UptimeRobot polling (no auth required):
