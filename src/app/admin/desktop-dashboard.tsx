@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Area, AreaChart, CartesianGrid, XAxis, ResponsiveContainer } from 'recharts';
 import {
   Card,
@@ -82,12 +82,15 @@ export default function DesktopAdminDashboard() {
       }
   }, [isAdmin]);
 
-  const analyticsChartData = useMemo(() => {
-    // High-fidelity mock for temporal visualization
-    return Array.from({ length: 7 }, (_, i) => {
+  const [analyticsChartData, setAnalyticsChartData] = useState<{ day: string; sales: number }[]>([]);
+
+  useEffect(() => {
+    setAnalyticsChartData(
+      Array.from({ length: 7 }, (_, i) => {
         const date = subDays(new Date(), 6 - i);
         return { day: format(date, 'eee'), sales: Math.floor(Math.random() * 500000) + 100000 };
-    });
+      })
+    );
   }, []);
 
   if (isAdminLoading || isStatsLoading) return <LoadingSpinner />;
