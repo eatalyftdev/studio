@@ -7,11 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
 
-<<<<<<< HEAD
   // Always respond immediately so MeSomb does not mark webhook as failed
-=======
-  // Always respond immediately so MeSomb marks webhook as success
->>>>>>> 0581ae8bd09ef01867614f9c2cc7954c8c0ae310
   const okResponse = new NextResponse(
     JSON.stringify({ received: true }),
     {
@@ -25,7 +21,6 @@ export async function POST(request: NextRequest) {
   try {
     rawBody = await request.text();
   } catch (err) {
-<<<<<<< HEAD
     console.error("[MeSomb Webhook] Failed to read body:", err);
     return okResponse;
   }
@@ -33,15 +28,6 @@ export async function POST(request: NextRequest) {
   // Process webhook asynchronously after responding
   processWebhook(rawBody).catch(err => {
     console.error("[MeSomb Webhook] Async processing error:", err);
-=======
-    console.error("[MeSomb] Failed reading body:", err);
-    return okResponse;
-  }
-
-  // Process webhook asynchronously
-  processWebhook(rawBody).catch((err) => {
-    console.error("[MeSomb] Async webhook error:", err);
->>>>>>> 0581ae8bd09ef01867614f9c2cc7954c8c0ae310
   });
 
   return okResponse;
@@ -56,11 +42,7 @@ async function processWebhook(rawBody: string) {
   try {
     event = JSON.parse(rawBody);
   } catch (err) {
-<<<<<<< HEAD
     console.error("[MeSomb Webhook] Invalid JSON:", err);
-=======
-    console.error("[MeSomb] Invalid JSON payload:", err);
->>>>>>> 0581ae8bd09ef01867614f9c2cc7954c8c0ae310
     return;
   }
 
@@ -70,11 +52,7 @@ async function processWebhook(rawBody: string) {
   const reference = event.reference || event.trxID || event.transactionRef;
 
   if (!reference) {
-<<<<<<< HEAD
     console.warn("[MeSomb Webhook] Missing transaction reference in payload");
-=======
-    console.warn("[MeSomb] Missing reference");
->>>>>>> 0581ae8bd09ef01867614f9c2cc7954c8c0ae310
     return;
   }
 
@@ -131,15 +109,11 @@ async function processWebhook(rawBody: string) {
         );
       }
 
-<<<<<<< HEAD
       // 3. Payment request — mark mission as paid (Ride, Parcel, Food, Bus, Handyman, Nanny)
-=======
-      // Payment request / missions
->>>>>>> 0581ae8bd09ef01867614f9c2cc7954c8c0ae310
       const prRef = db.collection("payment_requests").doc(reference);
       const prSnap = await tx.get(prRef);
+      const prData = prSnap.exists ? prSnap.data() : null;
 
-<<<<<<< HEAD
       if (prData?.missionMetadata) {
         const { type: mType, id: mId } = prData.missionMetadata;
 
@@ -203,36 +177,7 @@ async function processWebhook(rawBody: string) {
       // 5. Finalize payment request status
       // payment_requests uses uppercase (PENDING/PROCESSING/SUCCESS/FAILED)
       // transactions use lowercase (pending/processing/success/failed)
-=======
->>>>>>> 0581ae8bd09ef01867614f9c2cc7954c8c0ae310
       if (prSnap.exists) {
-
-        const prData = prSnap.data();
-
-        if (prData?.missionMetadata) {
-
-          const { type: mType, id: mId } = prData.missionMetadata;
-
-          const collMap: Record<string, string> = {
-            Ride: "rides",
-            Parcel: "parcels",
-            Food: "food_orders",
-            Bus: "bus",
-            Handyman: "handyman_jobs",
-            Nanny: "nanny_jobs"
-          };
-
-          const missionCollection = collMap[mType] || "missions";
-
-          const missionRef = db.collection(missionCollection).doc(mId);
-
-          tx.update(missionRef, {
-            paymentStatus: "paid",
-            updatedAt: FieldValue.serverTimestamp()
-          });
-        }
-
-        // Update payment request status
         tx.update(prRef, {
           status: newStatus === "success" ? "SUCCESS" : newStatus === "failed" ? "FAILED" : "PROCESSING",
           completedAt: FieldValue.serverTimestamp()
@@ -242,12 +187,7 @@ async function processWebhook(rawBody: string) {
 
     console.log("[MeSomb Webhook] Transaction processed:", reference, "→", newStatus);
 
-<<<<<<< HEAD
   } catch (err) {
     console.error("[MeSomb Webhook] Firestore processing error:", err);
-=======
-  } catch (error) {
-    console.error("[MeSomb] Webhook processing error:", error);
->>>>>>> 0581ae8bd09ef01867614f9c2cc7954c8c0ae310
   }
 }
