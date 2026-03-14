@@ -6,10 +6,10 @@
  * Synchronized with the Horizon 2.0 design system.
  */
 
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { collection, query, where, limit } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
 import { 
     ArrowLeft, 
@@ -26,7 +26,6 @@ import {
     Moon,
     Star,
     MessageSquare,
-    RefreshCw
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -34,7 +33,6 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 type Ride = {
@@ -133,11 +131,7 @@ export default function DriverHistoryPage() {
     const { user, isUserLoading } = useUser();
     const firestore = useFirestore();
     const router = useRouter();
-    const { toast } = useToast();
     
-    const [rides, setRides] = useState<Ride[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [isRefreshing, setIsRefreshing] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [isDark, setIsDark] = useState(false);
 
@@ -146,36 +140,19 @@ export default function DriverHistoryPage() {
         setIsDark(theme === 'dark');
     }, []);
 
-    const fetchHistory = useCallback(async (manual = false) => {
-        if (!user) return;
-        if (manual) setIsRefreshing(true);
-        else setIsLoading(true);
-
-        try {
-            const response = await fetch(`/api/rides/fetch?driverId=${user.uid}`);
-            const result = await response.json();
-            if (response.ok) {
-                setRides(result.rides || []);
-                if (manual) toast({ title: "Audit Synchronized" });
-            } else throw new Error(result.error);
-        } catch (err: any) {
-            toast({ variant: 'destructive', title: "Fetch Failure", description: err.message });
-        } finally {
-            setIsLoading(false);
-            setIsRefreshing(false);
-        }
-    }, [user, toast]);
+    // Use Firestore real-time listener (no API route needed, works for new accounts with zero rides)
+    const ridesQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(collection(firestore, 'rides'), where('driverId', '==', user.uid), limit(100));
+    }, [user, firestore]);
 
     const reviewsQuery = useMemoFirebase(() => {
         if (!user || !firestore) return null;
-        return query(collection(firestore, 'reviews'), where('targetId', '==', user.uid), orderBy('createdAt', 'desc'));
+        return query(collection(firestore, 'reviews'), where('targetId', '==', user.uid));
     }, [user, firestore]);
 
+    const { data: rawRides, isLoading: isRidesLoading } = useCollection<Ride>(ridesQuery);
     const { data: reviews, isLoading: areReviewsLoading } = useCollection<Review>(reviewsQuery);
-
-    useEffect(() => {
-        if (user) fetchHistory();
-    }, [user, fetchHistory]);
 
     const toggleTheme = () => {
         const newTheme = !isDark ? 'light' : 'dark';
@@ -186,7 +163,14 @@ export default function DriverHistoryPage() {
     };
 
     const filteredRides = useMemo(() => {
-        const valid = rides.filter(r => r.id !== '_init');
+        // Sort by createdAt descending client-side (avoids composite index requirement)
+        const valid = (rawRides || [])
+            .filter(r => r.id !== '_init')
+            .sort((a, b) => {
+                const tA = a.createdAt?.seconds || (a.createdAt?.toDate ? a.createdAt.toDate().getTime() / 1000 : 0);
+                const tB = b.createdAt?.seconds || (b.createdAt?.toDate ? b.createdAt.toDate().getTime() / 1000 : 0);
+                return tB - tA;
+            });
         const q = searchQuery.toLowerCase().trim();
         if (!q) return valid;
         return valid.filter(r => 
@@ -194,14 +178,14 @@ export default function DriverHistoryPage() {
             (r.dropoffAddress || '').toLowerCase().includes(q) ||
             r.id.toLowerCase().includes(q)
         );
-    }, [rides, searchQuery]);
+    }, [rawRides, searchQuery]);
 
     const { completedCount, cancelledCount } = useMemo(() => ({
         completedCount: filteredRides.filter(r => r.status === 'completed').length,
         cancelledCount: filteredRides.filter(r => r.status === 'cancelled').length,
     }), [filteredRides]);
 
-    if (isUserLoading || isLoading || areReviewsLoading) return <LoadingSpinner />;
+    if (isUserLoading || isRidesLoading || areReviewsLoading) return <LoadingSpinner />;
 
     return (
         <div className="flex min-h-screen flex-col bg-background text-foreground font-display transition-colors duration-700 pb-40">
@@ -216,9 +200,6 @@ export default function DriverHistoryPage() {
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Button variant="outline" size="icon" onClick={() => fetchHistory(true)} disabled={isRefreshing} className="rounded-2xl border-border/50 size-11 bg-secondary/50">
-                        <RefreshCw size={18} className={cn(isRefreshing && "animate-spin")} />
-                    </Button>
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50" onClick={toggleTheme}>
                         {isDark ? <Sun size={20} /> : <Moon size={20} />}
                     </Button>

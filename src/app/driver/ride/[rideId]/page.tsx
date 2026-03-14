@@ -42,6 +42,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useDriverActions } from '@/hooks/useDriverActions';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { GoogleMap, useLoadScript, DirectionsRenderer, MarkerF } from '@react-google-maps/api';
 import { format } from 'date-fns';
 
@@ -167,6 +168,7 @@ function DriverRideTerminalContent() {
     const [ride, setRide] = useState<Ride | null>(null);
     const [customer, setCustomer] = useState<Customer | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [isDark, setIsDark] = useState(false);
     const [driverData, setDriverData] = useState<any>(null);
     const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
@@ -190,6 +192,7 @@ function DriverRideTerminalContent() {
             if (snap.exists()) {
                 const data = { id: snap.id, ...snap.data() } as Ride;
                 setRide(data);
+                setLoadError(null);
 
                 if (data.status === 'completed' || data.status === 'cancelled') {
                     router.replace(`/driver/ride/${rideId}/complete`);
@@ -207,9 +210,14 @@ function DriverRideTerminalContent() {
                 }
                 setIsLoading(false);
             } else {
-                router.replace('/driver/dashboard');
+                setIsLoading(false);
+                setLoadError('Mission manifest not found. It may have been cancelled or reassigned.');
             }
-        }, () => setIsLoading(false));
+        }, (err) => {
+            console.error('[DriverRide] Snapshot error:', err);
+            setIsLoading(false);
+            setLoadError('Unable to load mission details. Please check your connection.');
+        });
 
         return () => unsubscribe();
     }, [firestore, rideId, router]);
@@ -233,7 +241,30 @@ function DriverRideTerminalContent() {
     };
 
     if (isLoading || isUserLoading) return <LoadingSpinner />;
-    if (!ride) return null;
+
+    if (loadError || !ride) {
+        return (
+            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
+                <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
+                    <ShieldAlert size={40} />
+                </div>
+                <div className="space-y-2">
+                    <h2 className="text-2xl font-black uppercase tracking-tighter">Mission Unavailable</h2>
+                    <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
+                        {loadError || 'Mission manifest could not be loaded.'}
+                    </p>
+                </div>
+                <div className="flex gap-3">
+                    <Button variant="outline" className="rounded-xl px-8 h-14 font-black uppercase tracking-widest text-[10px]" onClick={() => window.location.reload()}>
+                        Retry
+                    </Button>
+                    <Button className="rounded-xl px-8 h-14 font-black uppercase tracking-widest text-[10px] bg-primary hover:bg-red-600" onClick={() => router.replace('/driver/dashboard')}>
+                        Back to Dashboard
+                    </Button>
+                </div>
+            </div>
+        );
+    }
 
     const hasArrived = ride.status === 'driver_arriving';
     const isInProgress = ride.status === 'in_progress';

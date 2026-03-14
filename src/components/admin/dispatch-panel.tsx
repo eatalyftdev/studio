@@ -178,7 +178,7 @@ export default function DispatchPanel() {
     const { data: activeFood } = useCollection(foodQuery);
     const { data: activeParcels } = useCollection(parcelsQuery);
 
-    const { livePartners, inactivePartners, missions } = useMemo(() => {
+    const { availablePartners, busyPartners, inactivePartners, livePartners, missions } = useMemo(() => {
         const partners = [
             ...(drivers?.filter(d => d.id !== '_init').map(d => ({ ...d, role: 'driver' as const })) || []),
             ...(agents?.filter(a => a.id !== '_init').map(a => ({ ...a, role: 'agent' as const })) || [])
@@ -190,9 +190,18 @@ export default function DispatchPanel() {
             ...(activeParcels?.filter(p => p.id !== '_init').map(p => ({ id: p.id, userId: p.userId, agentId: p.agentId, type: 'parcel' as const, status: p.status, route: p.dropoffLocation?.split(',')[0], value: p.price, timestamp: p.createdAt })) || [])
         ].sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
 
+        // A partner is "live" if they are online in RTDB OR if their isOnline flag is true in Firestore
+        const onlinePartners = partners.filter(p =>
+            presence[p.role]?.[p.id]?.state === 'online' || (p as any).isOnline === true
+        );
+
         return {
-            livePartners: partners.filter(p => presence[p.role]?.[p.id]?.state === 'online'),
-            inactivePartners: partners.filter(p => presence[p.role]?.[p.id]?.state !== 'online'),
+            availablePartners: onlinePartners.filter(p => p.availability === 'available'),
+            busyPartners: onlinePartners.filter(p => p.availability === 'busy'),
+            inactivePartners: partners.filter(p =>
+                presence[p.role]?.[p.id]?.state !== 'online' && !(p as any).isOnline
+            ),
+            livePartners: onlinePartners,
             missions: activeMissions
         };
     }, [drivers, agents, presence, activeRides, activeFood, activeParcels]);
@@ -222,28 +231,52 @@ export default function DispatchPanel() {
     <>
         <div className="grid grid-cols-1 lg:grid-cols-3 divide-x divide-border/50">
             <div className="lg:col-span-1 bg-secondary/5 h-full min-h-[600px] flex flex-col">
-                <Tabs defaultValue="online" className="w-full flex-1 flex flex-col">
-                    <TabsList className="grid w-full grid-cols-3 rounded-none bg-secondary/20 h-14 border-b border-border/50 shrink-0 p-1.5">
-                        <TabsTrigger value="online" className="font-black text-[8px] uppercase tracking-tight rounded-xl gap-1 px-1">
+                <Tabs defaultValue="available" className="w-full flex-1 flex flex-col">
+                    <TabsList className="grid w-full grid-cols-4 rounded-none bg-secondary/20 h-14 border-b border-border/50 shrink-0 p-1.5">
+                        <TabsTrigger value="available" className="font-black text-[8px] uppercase tracking-tight rounded-xl gap-1 px-1">
                             <div className="size-1.5 rounded-full bg-green-500 animate-pulse"></div>
-                            Live ({livePartners.length})
+                            Free ({availablePartners.length})
+                        </TabsTrigger>
+                        <TabsTrigger value="busy" className="font-black text-[8px] uppercase tracking-tight rounded-xl gap-1 px-1">
+                            <div className="size-1.5 rounded-full bg-orange-500 animate-pulse"></div>
+                            Busy ({busyPartners.length})
                         </TabsTrigger>
                         <TabsTrigger value="missions" className="font-black text-[8px] uppercase tracking-tight rounded-xl gap-1 px-1">
                             <Activity className="size-3 text-primary" />
-                            Active ({missions.length})
+                            Jobs ({missions.length})
                         </TabsTrigger>
                         <TabsTrigger value="inactive" className="font-black text-[8px] uppercase tracking-tight rounded-xl gap-1 px-1">
-                            Passive ({inactivePartners.length})
+                            Off ({inactivePartners.length})
                         </TabsTrigger>
                     </TabsList>
                     
                     <div className="flex-1 overflow-y-auto no-scrollbar bg-background/50">
-                        <TabsContent value="online" className="m-0">
-                            {livePartners.map(p => <PartnerTrackItem key={p.id} partner={p} presenceState="online" />)}
-                            {livePartners.length === 0 && (
+                        <TabsContent value="available" className="m-0">
+                            {availablePartners.length > 0 && (
+                                <div className="px-4 py-2 border-b border-border/30 bg-green-500/5">
+                                    <p className="text-[8px] font-black uppercase tracking-widest text-green-600">{availablePartners.length} pilot{availablePartners.length !== 1 ? 's' : ''} ready for dispatch</p>
+                                </div>
+                            )}
+                            {availablePartners.map(p => <PartnerTrackItem key={p.id} partner={p} presenceState="online" onSelect={(p) => setDispatchingMission(missions.find(m => !m.driverId && !m.agentId) || null as any)} />)}
+                            {availablePartners.length === 0 && (
                                 <div className="p-20 text-center flex flex-col items-center gap-4 opacity-30 grayscale">
                                     <ShieldAlert size={48} />
-                                    <p className="text-[9px] font-black uppercase tracking-[0.3em]">No live nodes detected</p>
+                                    <p className="text-[9px] font-black uppercase tracking-[0.3em]">No available pilots online</p>
+                                </div>
+                            )}
+                        </TabsContent>
+
+                        <TabsContent value="busy" className="m-0">
+                            {busyPartners.length > 0 && (
+                                <div className="px-4 py-2 border-b border-border/30 bg-orange-500/5">
+                                    <p className="text-[8px] font-black uppercase tracking-widest text-orange-600">{busyPartners.length} pilot{busyPartners.length !== 1 ? 's' : ''} on active missions</p>
+                                </div>
+                            )}
+                            {busyPartners.map(p => <PartnerTrackItem key={p.id} partner={p} presenceState="online" />)}
+                            {busyPartners.length === 0 && (
+                                <div className="p-20 text-center flex flex-col items-center gap-4 opacity-30 grayscale">
+                                    <CheckCircle2 size={48} />
+                                    <p className="text-[9px] font-black uppercase tracking-[0.3em]">No pilots currently on mission</p>
                                 </div>
                             )}
                         </TabsContent>
@@ -260,18 +293,34 @@ export default function DispatchPanel() {
 
                         <TabsContent value="inactive" className="m-0">
                             {inactivePartners.map(p => <PartnerTrackItem key={p.id} partner={p} presenceState="offline" />)}
+                            {inactivePartners.length === 0 && (
+                                <div className="p-20 text-center flex flex-col items-center gap-4 opacity-30 grayscale">
+                                    <ShieldCheck size={48} />
+                                    <p className="text-[9px] font-black uppercase tracking-[0.3em]">All pilots online</p>
+                                </div>
+                            )}
                         </TabsContent>
                     </div>
                 </Tabs>
             </div>
             <div className="lg:col-span-2 min-h-[600px] relative bg-secondary/5 overflow-hidden">
-                <div className="absolute top-6 left-6 z-10 flex gap-2">
-                    <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-4 py-2 shadow-2xl">
-                        <NavigationIcon size={12} className="mr-2 text-primary" /> Geospatial Authority
-                    </Badge>
-                    <Badge className="bg-green-500 text-white border-none font-black text-[9px] uppercase px-3 py-2 border-none shadow-xl animate-pulse">
-                        Live RTDB
-                    </Badge>
+                <div className="absolute top-6 left-6 z-10 flex flex-col gap-2">
+                    <div className="flex gap-2">
+                        <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-border/50 text-foreground font-black uppercase tracking-[0.3em] text-[10px] px-4 py-2 shadow-2xl">
+                            <NavigationIcon size={12} className="mr-2 text-primary" /> Geospatial Authority
+                        </Badge>
+                        <Badge className="bg-primary text-white border-none font-black text-[9px] uppercase px-3 py-2 shadow-xl animate-pulse">
+                            Live Fleet
+                        </Badge>
+                    </div>
+                    <div className="flex gap-2">
+                        <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-green-500/30 text-green-600 font-black text-[9px] uppercase px-3 py-1.5 shadow-xl gap-1.5">
+                            <div className="size-2 rounded-full bg-green-500"></div> Available
+                        </Badge>
+                        <Badge variant="outline" className="bg-background/80 backdrop-blur-md border-orange-500/30 text-orange-600 font-black text-[9px] uppercase px-3 py-1.5 shadow-xl gap-1.5">
+                            <div className="size-2 rounded-full bg-orange-500"></div> On Mission
+                        </Badge>
+                    </div>
                 </div>
                 <DriverMap />
             </div>

@@ -132,19 +132,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 8. Mark mission as paid on success
+    // 8. Mark mission as paid and activate on success (mirrors wallet payment flow)
     if (succeeded && paymentData.missionMetadata) {
       const { type: mType, id: mId } = paymentData.missionMetadata;
       const collMap: Record<string, string> = {
         Ride: 'rides', Parcel: 'parcels', Food: 'food_orders',
         Bus: 'bus', Handyman: 'handyman_jobs', Nanny: 'nanny_jobs'
       };
+      // Status transitions match wallet payment flow so missions become searchable/actionable
+      const statusMap: Record<string, string> = {
+        Ride: 'searching', Parcel: 'requested', Food: 'pending',
+        Bus: 'booked', Handyman: 'requested', Nanny: 'requested'
+      };
       const missionCol = collMap[mType];
       if (missionCol && mId) {
-        batch.update(db.collection(missionCol).doc(mId), {
+        const missionUpdate: Record<string, any> = {
           paymentStatus: 'paid',
           updatedAt: Timestamp.now()
-        });
+        };
+        const newStatus = statusMap[mType];
+        if (newStatus) missionUpdate.status = newStatus;
+        batch.update(db.collection(missionCol).doc(mId), missionUpdate);
       }
     }
 

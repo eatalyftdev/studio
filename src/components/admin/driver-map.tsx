@@ -86,7 +86,8 @@ export default function DriverMap() {
       return all.filter(p => {
           const rtdbState = presence[p.role]?.[p.id]?.state;
           const lat = p.location?.latitude || p.currentLocation?.latitude;
-          return rtdbState === 'online' && lat;
+          // Show all drivers who are online (either RTDB presence or Firestore isOnline flag) with a location
+          return (rtdbState === 'online' || p.isOnline) && lat;
       });
   }, [drivers, agents, presence]);
 
@@ -146,16 +147,26 @@ export default function DriverMap() {
             const lng = partner.location?.longitude || partner.currentLocation?.longitude;
             if (!lat || !lng) return null;
 
+            const isAvailable = partner.availability === 'available';
+            const rtdbOnline = presence[partner.role]?.[partner.id]?.state === 'online';
+
             return (
                 <MarkerF
                   key={`${partner.role}-${partner.id}`}
                   position={{ lat, lng }}
                   onClick={() => setSelectedPartner(partner)}
                   icon={{
-                    url: partner.role === 'driver' ? '/car-icon.svg' : '/bike-icon.svg',
-                    scaledSize: new window.google.maps.Size(36, 36),
-                    anchor: new window.google.maps.Point(18, 18),
+                    path: partner.role === 'driver'
+                        ? 'M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z'
+                        : 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z',
+                    fillColor: isAvailable ? '#22c55e' : '#f97316',
+                    fillOpacity: 1,
+                    strokeWeight: 2,
+                    strokeColor: '#ffffff',
+                    scale: 1.3,
+                    anchor: new window.google.maps.Point(12, 12),
                   }}
+                  title={`${partner.firstName} ${partner.lastName} — ${isAvailable ? 'Available' : 'On Mission'}${!rtdbOnline ? ' (Firestore only)' : ''}`}
                 />
             );
         })}
@@ -191,10 +202,10 @@ export default function DriverMap() {
                     <span className="text-foreground truncate max-w-[100px]">{selectedPartner.vehicleDetails?.model || 'Standard'}</span>
                 </div>
                 <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
-                    <span>Grid Status</span>
-                    <span className={cn("flex items-center gap-1 font-black", selectedPartner.availability === 'available' ? 'text-green-500' : 'text-orange-500')}>
-                        <div className="size-1 rounded-full bg-current animate-pulse"></div>
-                        {selectedPartner.availability}
+                    <span>Status</span>
+                    <span className={cn("flex items-center gap-1 font-black px-2 py-0.5 rounded-full text-white text-[9px]", selectedPartner.availability === 'available' ? 'bg-green-500' : 'bg-orange-500')}>
+                        <div className="size-1 rounded-full bg-white animate-pulse"></div>
+                        {selectedPartner.availability === 'available' ? 'Available' : 'On Mission'}
                     </span>
                 </div>
                 <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
