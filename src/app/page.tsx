@@ -24,7 +24,7 @@ export default function Home() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "name": "EataLyft Technologies Ltd",
+    "name": "EataLyft",
     "operatingSystem": "iOS, Android, Web",
     "applicationCategory": "LifestyleApplication, TravelApplication",
     "description": "The all-in-one ecosystem for ride-hailing, food delivery, parcel logistics, and smart services in Cameroon. One app, infinite moves.",

@@ -48,7 +48,7 @@ export async function generateMetadata(): Promise<Metadata> {
       console.warn("[Metadata Engine] Registry latent, using fallback nodes.");
   }
 
-  const title = seoData.title || 'EataLyft Technologies Ltd | One App, Infinite Moves';
+  const title = seoData.title || 'EataLyft | One App, Infinite Moves, Unlimited Possibilities';
   const description = seoData.description || 'The all-in-one ecosystem for ride-hailing, food delivery, and smart logistics.';
   const keywords = seoData.keywords || 'ride-hailing, food delivery, cameroon, logistics';
   const ogImage = seoData.ogImage || '/favicon.png';
@@ -62,7 +62,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     keywords: typeof keywords === 'string' ? keywords.split(',').map((k: string) => k.trim()) : keywords,
     alternates: { canonical: 'https://eatalyft.cm' },
-    authors: [{ name: 'EataLyft Technologies Ltd' }],
+    authors: [{ name: 'EataLyft' }],
     metadataBase: new URL('https://eatalyft.cm'),
     applicationName: 'EataLyft',
     appleWebApp: {

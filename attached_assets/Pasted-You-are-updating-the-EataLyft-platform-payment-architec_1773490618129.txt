@@ -1,0 +1,171 @@
+You are updating the EataLyft platform payment architecture.
+
+The system must stop calling the MeSomb SDK directly inside the main EataLyft backend and instead route ALL payment operations through the EataLyft Payment Microservice.
+
+The microservice is deployed at:
+
+https://mesomb.eatalyft.cm
+
+It is a Node.js Express API that already integrates MeSomb and exposes REST endpoints.
+
+---
+
+GOAL
+
+Modify the EataLyft application so all payments are handled by the microservice.
+
+The main app must only communicate with:
+
+https://mesomb.eatalyft.cm/api/payments/
+
+The microservice will then communicate with MeSomb and handle webhooks.
+
+---
+
+MICROSERVICE ENDPOINTS
+
+Collect Payment
+POST https://mesomb.eatalyft.cm/api/payments/collect
+
+Deposit Payment
+POST https://mesomb.eatalyft.cm/api/payments/deposit
+
+Refund Transaction
+POST https://mesomb.eatalyft.cm/api/payments/refund
+
+Get Transactions
+GET https://mesomb.eatalyft.cm/api/payments/transactions
+
+Check Transaction
+GET https://mesomb.eatalyft.cm/api/payments/transactions/check
+
+System Status
+GET https://mesomb.eatalyft.cm/api/payments/status
+
+---
+
+PAYMENT REQUEST FORMAT
+
+POST /api/payments/collect
+
+Body:
+
+{
+"phone": "677000000",
+"amount": 5000,
+"service": "MTN",
+"type": "Ride",
+"userId": "user_abc123",
+"mode": "synchronous"
+}
+
+type values may include:
+
+Ride
+Food
+Parcel
+Wallet
+Nanny
+Handyman
+Bus
+Logistics
+
+---
+
+FRONTEND PAYMENT FLOW
+
+1. User requests payment in EataLyft app
+2. Frontend sends request to EataLyft backend
+3. Backend forwards payment request to:
+
+https://mesomb.eatalyft.cm/api/payments/collect
+
+4. Microservice communicates with MeSomb
+5. Microservice returns transactionId and reference
+6. Frontend displays payment status
+
+---
+
+WEBHOOK FLOW
+
+MeSomb webhook must be configured as:
+
+https://mesomb.eatalyft.cm/webhooks/mesomb
+
+The webhook will:
+
+• verify payment status
+• log transaction in Firestore
+• update wallet balance if type = Wallet
+• update ride/order status if payment succeeded
+
+---
+
+BACKEND CHANGES REQUIRED
+
+1. Remove direct MeSomb SDK usage in EataLyft backend.
+
+2. Create a Payment Service wrapper that calls the microservice.
+
+Example:
+
+async function collectPayment(data) {
+const response = await fetch(
+"https://mesomb.eatalyft.cm/api/payments/collect",
+{
+method: "POST",
+headers: {
+"Content-Type": "application/json"
+},
+body: JSON.stringify(data)
+}
+);
+
+return await response.json();
+}
+
+3. Replace all existing MeSomb payment calls with this wrapper.
+
+---
+
+SUPPORTED PAYMENT TYPES
+
+Ride payments
+Food orders
+Parcel delivery
+Wallet top-up
+Nanny services
+Handyman services
+Bus ticket booking
+Logistics services
+
+---
+
+ERROR HANDLING
+
+If the microservice returns:
+
+success: false
+
+The backend must return a payment failure response to the frontend.
+
+---
+
+FIRESTORE TRANSACTIONS COLLECTION
+
+If Firebase is configured, transactions should be stored with:
+
+transactionId
+reference
+userId
+amount
+service
+type
+status
+createdAt
+
+---
+
+DO NOT call the MeSomb SDK directly from the EataLyft main app.
+
+All payments must go through the EataLyft Payment Microservice.
