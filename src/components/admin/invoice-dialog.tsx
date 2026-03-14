@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useState, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -77,17 +77,20 @@ interface InvoiceDialogProps {
 export default function InvoiceDialog({ isOpen, onOpenChange, data }: InvoiceDialogProps) {
   const printRef = useRef<HTMLDivElement>(null);
 
-  const randomQuote = useMemo(() => {
-    return PLATFORM_QUOTES[Math.floor(Math.random() * PLATFORM_QUOTES.length)];
+  const [randomQuote, setRandomQuote] = useState(PLATFORM_QUOTES[0]);
+  const [uniqueReference, setUniqueReference] = useState('');
+
+  useEffect(() => {
+    setRandomQuote(PLATFORM_QUOTES[Math.floor(Math.random() * PLATFORM_QUOTES.length)]);
   }, [data?.id]);
 
-  const uniqueReference = useMemo(() => {
-    if (!data) return '';
+  useEffect(() => {
+    if (!data) { setUniqueReference(''); return; }
     const prefix = data.type.substring(0, 3).toUpperCase();
     const shortId = data.id.substring(0, 5).toUpperCase();
     const checksum = Math.floor(100 + Math.random() * 900);
-    return `${prefix}-${shortId}-${checksum}`;
-  }, [data]);
+    setUniqueReference(`${prefix}-${shortId}-${checksum}`);
+  }, [data?.id]);
 
   if (!data) return null;
 

@@ -198,8 +198,15 @@ export default function PaymentsPage() {
                         <div className="p-4 rounded-2xl bg-white/10 border border-white/10 flex items-start gap-3">
                             <LinkIcon className="size-4 shrink-0 mt-0.5" />
                             <div className="space-y-1">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-white">Active Webhook</p>
-                                <p className="text-[9px] font-mono break-all opacity-60">https://eatalyft.cm/api/webhook/mesomb</p>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-white">Payment Microservice</p>
+                                <p className="text-[9px] font-mono break-all opacity-60">https://mesomb.eatalyft.cm</p>
+                            </div>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-white/10 border border-white/10 flex items-start gap-3">
+                            <LinkIcon className="size-4 shrink-0 mt-0.5" />
+                            <div className="space-y-1">
+                                <p className="text-[10px] font-black uppercase tracking-widest text-white">MeSomb Webhook URL</p>
+                                <p className="text-[9px] font-mono break-all opacity-60">https://mesomb.eatalyft.cm/webhooks/mesomb</p>
                             </div>
                         </div>
                     </div>
@@ -213,7 +220,7 @@ export default function PaymentsPage() {
                         <div>
                             <p className="text-[10px] font-black uppercase tracking-widest text-primary mb-1">Critical Notice</p>
                             <p className="text-xs font-medium text-muted-foreground leading-relaxed uppercase tracking-tighter">
-                                Ensure the Webhook URL above is registered in your MeSomb Dashboard. All settlements depend on this node's availability.
+                                Configure the MeSomb Webhook URL in the microservice and MeSomb dashboard. All settlements route through mesomb.eatalyft.cm — no direct SDK calls are made from this backend.
                             </p>
                         </div>
                     </div>

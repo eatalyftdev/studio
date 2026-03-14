@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/ai/firebase';
-import { Timestamp } from 'firebase-admin/firestore';
+import { Timestamp, FieldValue } from 'firebase-admin/firestore';
+import { collectPayment } from '@/lib/mesomb-client';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
-const MESOMB_MICROSERVICE_URL = process.env.MESOMB_MICROSERVICE_URL || 'https://mesomb.eatalyft.cm';
-
+/**
+ * @fileOverview Payment Initiation Node
+ * Validates the payment manifest, applies the protocol fee, then delegates
+ * collection to the EataLyft Payment Microservice (https://mesomb.eatalyft.cm).
+ * Updates Firestore synchronously so the checkout listener fires immediately.
+ */
 export async function POST(request: NextRequest) {
   try {
     const { paymentRequestId, phoneNumber, service } = await request.json();
@@ -17,7 +22,7 @@ export async function POST(request: NextRequest) {
 
     const db = getDb();
 
-    // 1. Audit Request Manifest
+    // 1. Load payment manifest
     const paymentRef = db.collection('payment_requests').doc(paymentRequestId);
     const pSnap = await paymentRef.get();
 
@@ -32,12 +37,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Payment already settled.", status: "SUCCESS" }, { status: 409 });
     }
 
-    // 2. Calculate 3% protocol fee
+    // 2. Apply 3% protocol fee
     const netAmount = Number(paymentData.amount || 0);
     const protocolFee = Math.ceil(netAmount * 0.03);
     const totalToCharge = netAmount + protocolFee;
 
-    // 3. Initialize Ledger Entry before charging
+    // 3. Create pending transaction record (will be updated when microservice responds)
     const transactionRef = db.collection('transactions').doc(paymentRequestId);
     await transactionRef.set({
       id: paymentRequestId,
@@ -57,78 +62,105 @@ export async function POST(request: NextRequest) {
 
     await paymentRef.update({
       fee: protocolFee,
-      totalToCharge: totalToCharge,
+      totalToCharge,
       reference: paymentRequestId,
+      status: 'PROCESSING',
       updatedAt: Timestamp.now()
     });
 
-    // 4. Dispatch to MeSomb microservice
-    console.log(`[EataPay] Forwarding to microservice: ${MESOMB_MICROSERVICE_URL}/api/payments/collect`);
+    // 4. Delegate to the payment microservice
+    // mode: "synchronous" — microservice waits for USSD confirmation before returning
+    const serviceType: string = paymentData.missionMetadata?.type || 'Wallet';
 
-    let msResponse: Response;
-    try {
-      msResponse = await fetch(`${MESOMB_MICROSERVICE_URL}/api/payments/collect`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone: phoneNumber,
-          amount: totalToCharge,
-          userId: paymentData.userId,
-          type: paymentData.missionMetadata?.type || 'Top-Up',
-          transactionRef: paymentRequestId,
-          service: service,
-        }),
-      });
-    } catch (fetchErr: any) {
-      console.error("[EataPay] Microservice unreachable:", fetchErr.message);
+    console.log(`[EataPay] Initiating ${serviceType} payment — ${totalToCharge} XAF via ${service}`);
+
+    const msResult = await collectPayment({
+      phone: phoneNumber,
+      amount: totalToCharge,
+      service: service as 'MTN' | 'ORANGE',
+      type: serviceType,
+      userId: paymentData.userId,
+      mode: 'synchronous',
+    });
+
+    // 5. Handle microservice response
+    if (!msResult.success) {
+      const errMsg = msResult.error || msResult.message || 'Microservice rejected payment';
+      console.error("[EataPay] Payment failed:", errMsg);
+
       const batch = db.batch();
-      batch.update(paymentRef, { status: "FAILED", failureReason: "Microservice unreachable", updatedAt: Timestamp.now() });
-      batch.update(transactionRef, { status: 'failed', error: fetchErr.message, updatedAt: Timestamp.now() });
-      await batch.commit();
-      return NextResponse.json({ error: "Payment microservice unreachable.", detail: fetchErr.message }, { status: 502 });
-    }
-
-    let msData: any;
-    try {
-      msData = await msResponse.json();
-    } catch {
-      msData = {};
-    }
-
-    if (!msResponse.ok || msData.success === false) {
-      const errMsg = msData.error || `Microservice responded with HTTP ${msResponse.status}`;
-      console.error("[EataPay] Microservice rejected:", errMsg);
-      const batch = db.batch();
-      batch.update(paymentRef, { status: "FAILED", failureReason: errMsg, updatedAt: Timestamp.now() });
+      batch.update(paymentRef, { status: 'FAILED', failureReason: errMsg, updatedAt: Timestamp.now() });
       batch.update(transactionRef, { status: 'failed', error: errMsg, updatedAt: Timestamp.now() });
       await batch.commit();
-      return NextResponse.json({ error: "Payment gateway rejected.", detail: errMsg }, { status: 502 });
+
+      return NextResponse.json({ error: "Payment rejected.", detail: errMsg }, { status: 502 });
     }
 
-    // 5. Update ledger to processing state
-    const returnedRef = msData.transactionRef || paymentRequestId;
-    await paymentRef.update({
-      status: 'PROCESSING',
-      gatewayRef: returnedRef,
+    // 6. Payment succeeded — update Firestore immediately
+    const msRef = msResult.reference || msResult.transactionId || paymentRequestId;
+    const msStatus = (msResult.status || '').toUpperCase();
+    const succeeded = ['SUCCESS', 'SUCCESSFUL', 'COMPLETED', 'PAID'].includes(msStatus) || msResult.success === true;
+
+    const finalStatus = succeeded ? 'SUCCESS' : 'PROCESSING';
+    const txStatus   = succeeded ? 'success'  : 'processing';
+
+    const batch = db.batch();
+
+    batch.update(paymentRef, {
+      status: finalStatus,
+      gatewayRef: msRef,
+      updatedAt: Timestamp.now(),
+      ...(succeeded ? { completedAt: Timestamp.now() } : {})
+    });
+
+    batch.update(transactionRef, {
+      status: txStatus,
+      gatewayRef: msRef,
       updatedAt: Timestamp.now()
     });
 
-    await transactionRef.update({
-      status: 'processing',
-      gatewayRef: returnedRef,
-      updatedAt: Timestamp.now()
-    });
+    // 7. Wallet top-up — credit balance immediately on success
+    if (succeeded && (paymentData.type === 'TOPUP' || serviceType === 'Wallet')) {
+      const walletRef = db.collection('wallets').doc(paymentData.userId);
+      batch.set(
+        walletRef,
+        {
+          balance: FieldValue.increment(netAmount),
+          updatedAt: Timestamp.now()
+        },
+        { merge: true }
+      );
+    }
 
-    console.log(`[EataPay] Payment dispatched — ref: ${returnedRef}`);
+    // 8. Mark mission as paid on success
+    if (succeeded && paymentData.missionMetadata) {
+      const { type: mType, id: mId } = paymentData.missionMetadata;
+      const collMap: Record<string, string> = {
+        Ride: 'rides', Parcel: 'parcels', Food: 'food_orders',
+        Bus: 'bus', Handyman: 'handyman_jobs', Nanny: 'nanny_jobs'
+      };
+      const missionCol = collMap[mType];
+      if (missionCol && mId) {
+        batch.update(db.collection(missionCol).doc(mId), {
+          paymentStatus: 'paid',
+          updatedAt: Timestamp.now()
+        });
+      }
+    }
+
+    await batch.commit();
+
+    console.log(`[EataPay] Payment settled — ref: ${msRef}, status: ${finalStatus}`);
 
     return NextResponse.json({
       success: true,
-      transactionId: returnedRef,
-      status: "PROMPTED"
+      transactionId: msRef,
+      reference: msRef,
+      status: finalStatus
     });
 
   } catch (error: any) {
-    console.error("[Payment API] Fatal failure:", error.message);
+    console.error("[EataPay] Fatal failure:", error.message);
     return NextResponse.json({ error: "Internal failure.", detail: error.message }, { status: 500 });
   }
 }

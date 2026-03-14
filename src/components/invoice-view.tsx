@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { format, isValid } from 'date-fns';
 import { 
     Receipt, 
@@ -68,11 +68,12 @@ const getStatusStyles = (status: string) => {
 };
 
 export default function InvoiceView({ data }: { data: InvoiceData }) {
-  const uniqueReference = useMemo(() => {
+  const [uniqueReference, setUniqueReference] = useState('');
+  useEffect(() => {
     const prefix = data.type.substring(0, 3).toUpperCase();
     const shortId = data.id.substring(0, 5).toUpperCase();
-    return `${prefix}-${shortId}-${Math.floor(100 + Math.random() * 900)}`;
-  }, [data]);
+    setUniqueReference(`${prefix}-${shortId}-${Math.floor(100 + Math.random() * 900)}`);
+  }, [data.id]);
 
   const statusStyle = getStatusStyles(data.status);
   const StatusIcon = statusStyle.icon;
