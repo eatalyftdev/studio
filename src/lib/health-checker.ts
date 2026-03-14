@@ -1,10 +1,10 @@
 /**
  * EataLyft Health Checker
- * Central module for checking all platform services.
- * Designed to be called from Next.js API routes and polled by UptimeRobot.
+ * Central module for checking all platform services including Railway microservices.
  */
 
 import { getDb } from '@/ai/firebase';
+import { RIDE_API_URL, PARCEL_API_URL, FOOD_API_URL } from '@/lib/api-config';
 
 export type ServiceStatus = 'up' | 'down' | 'degraded';
 
@@ -22,7 +22,7 @@ export interface HealthReport {
   services: Record<string, ServiceResult>;
 }
 
-const TIMEOUT_MS = 5000;
+const TIMEOUT_MS = 7000;
 const startTime = Date.now();
 
 async function pingUrl(url: string, label: string): Promise<ServiceResult> {
@@ -47,7 +47,7 @@ async function pingUrl(url: string, label: string): Promise<ServiceResult> {
   } catch (err: any) {
     clearTimeout(timer);
     const latencyMs = Date.now() - t0;
-    const msg = err?.name === 'AbortError' ? 'timeout after 5s' : err?.message || 'unreachable';
+    const msg = err?.name === 'AbortError' ? 'timeout after 7s' : err?.message || 'unreachable';
     console.error(`[MONITOR] ${label} DOWN — ${msg}`);
     return { status: 'down', latencyMs, message: msg };
   }
@@ -58,7 +58,6 @@ async function checkFirebase(): Promise<ServiceResult> {
   try {
     const db = getDb();
     if (!db) {
-      console.error('[MONITOR] firebase DOWN — Admin SDK not initialized');
       return { status: 'down', latencyMs: Date.now() - t0, message: 'Admin SDK not initialized' };
     }
     await db.doc('system/settings').get();
@@ -75,7 +74,6 @@ async function checkFirestoreCollection(collection: string, label: string): Prom
   try {
     const db = getDb();
     if (!db) {
-      console.error(`[MONITOR] ${label} DOWN — Admin SDK not initialized`);
       return { status: 'down', latencyMs: Date.now() - t0, message: 'Admin SDK not initialized' };
     }
     await db.collection(collection).limit(1).get();
@@ -97,18 +95,18 @@ function aggregateOverallStatus(results: Record<string, ServiceResult>): 'health
 }
 
 export async function runFullHealthCheck(): Promise<HealthReport> {
-  const [website, firebase, payments, dispatch, mapsApi, rides, food, wallet, bus] =
+  const [website, firebase, payments, ridesApi, foodApi, parcelApi, mapsApi, wallet, bus] =
     await Promise.all([
       pingUrl(process.env.WEBSITE_URL || 'https://eatalyft.cm', 'website'),
       checkFirebase(),
       pingUrl(process.env.PAYMENT_API_URL || 'https://mesomb.eatalyft.cm/health', 'payment_api'),
-      pingUrl(process.env.DISPATCH_API_URL || 'https://dispatch.eatalyft.cm/health', 'dispatch_api'),
+      pingUrl(`${RIDE_API_URL}/health`, 'rides_api'),
+      pingUrl(`${FOOD_API_URL}/health`, 'food_api'),
+      pingUrl(`${PARCEL_API_URL}/health`, 'parcel_api'),
       pingUrl(
         `https://maps.googleapis.com/maps/api/geocode/json?address=Yaounde&key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}`,
         'maps_api'
       ),
-      checkFirestoreCollection('rides', 'rides'),
-      checkFirestoreCollection('food_orders', 'food'),
       checkFirestoreCollection('wallets', 'wallet'),
       checkFirestoreCollection('bus', 'bus'),
     ]);
@@ -117,10 +115,10 @@ export async function runFullHealthCheck(): Promise<HealthReport> {
     website,
     firebase,
     payment_api: payments,
-    dispatch_api: dispatch,
+    rides_api: ridesApi,
+    food_api: foodApi,
+    parcel_api: parcelApi,
     maps_api: mapsApi,
-    rides,
-    food,
     wallet,
     bus,
   };
@@ -146,12 +144,37 @@ export async function checkDatabase(): Promise<ServiceResult> {
   return checkFirebase();
 }
 
+/** Pings the Railway rides microservice for live health status */
 export async function checkRides(): Promise<ServiceResult> {
-  return checkFirestoreCollection('rides', 'rides');
+  const [api, db] = await Promise.all([
+    pingUrl(`${RIDE_API_URL}/health`, 'rides_api'),
+    checkFirestoreCollection('rides', 'rides_db'),
+  ]);
+  if (api.status === 'up') return api;
+  if (db.status === 'up') return { ...db, status: 'degraded', message: 'API unreachable, Firestore OK' };
+  return api;
 }
 
+/** Pings the Railway food microservice for live health status */
 export async function checkFood(): Promise<ServiceResult> {
-  return checkFirestoreCollection('food_orders', 'food');
+  const [api, db] = await Promise.all([
+    pingUrl(`${FOOD_API_URL}/health`, 'food_api'),
+    checkFirestoreCollection('food_orders', 'food_db'),
+  ]);
+  if (api.status === 'up') return api;
+  if (db.status === 'up') return { ...db, status: 'degraded', message: 'API unreachable, Firestore OK' };
+  return api;
+}
+
+/** Pings the Railway parcel microservice for live health status */
+export async function checkParcels(): Promise<ServiceResult> {
+  const [api, db] = await Promise.all([
+    pingUrl(`${PARCEL_API_URL}/health`, 'parcel_api'),
+    checkFirestoreCollection('parcels', 'parcel_db'),
+  ]);
+  if (api.status === 'up') return api;
+  if (db.status === 'up') return { ...db, status: 'degraded', message: 'API unreachable, Firestore OK' };
+  return api;
 }
 
 export async function checkWallet(): Promise<ServiceResult> {

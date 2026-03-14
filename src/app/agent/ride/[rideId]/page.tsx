@@ -50,16 +50,10 @@ export default function DriverRidePage() {
     const mapBgImage = PlaceHolderImages.find(p => p.id === 'map-background');
     const userPortrait = PlaceHolderImages.find(p => p.id === 'user-portrait'); // Assuming a placeholder for user
 
-     const rideRef = useMemoFirebase(() => {
+    const rideRef = useMemoFirebase(() => {
         if (!firestore || !rideId) return null;
-        // In a real app, you might query a top-level 'rides' collection
-        // For this demo, we'll assume the ride is in the user's subcollection and we know the user ID.
-        // This is a simplification. The ride document could be anywhere. We need a consistent path.
-        // Let's assume rides are in a top-level 'rides' collection for this to be robust.
-        // But sticking to existing structure:
-        const userId = ride?.userId || 'user-1'; // This is problematic. We need to fetch ride first.
-        return doc(firestore, 'users', userId, 'rides', rideId);
-    }, [firestore, rideId, ride?.userId]);
+        return doc(firestore, 'rides', rideId);
+    }, [firestore, rideId]);
 
 
     useEffect(() => {
@@ -68,11 +62,7 @@ export default function DriverRidePage() {
         const fetchRideAndUser = async () => {
             setIsLoading(true);
             try {
-                // This is a simplification for demo purposes.
-                // A more robust solution would query a top-level 'rides' collection
-                // where driverId matches the current driver and status is active.
-                // We'll hardcode the user for now to find the ride document.
-                const rideDocRef = doc(firestore, 'users', 'user-1', 'rides', rideId); 
+                const rideDocRef = doc(firestore, 'rides', rideId);
                 const rideSnap = await getDoc(rideDocRef);
 
                 if (!rideSnap.exists()) {
@@ -110,7 +100,7 @@ export default function DriverRidePage() {
         try {
             await updateDoc(rideRef, { status: 'completed' });
             toast({ title: 'Ride Completed!', description: 'Please rate your passenger.' });
-            router.push(`/driver/ride/${rideId}/complete`);
+            router.push(`/agent/ride/${rideId}/complete`);
         } catch (error) {
             console.error("Error completing ride:", error);
             toast({ variant: 'destructive', title: 'Error', description: 'Could not complete the ride.'});

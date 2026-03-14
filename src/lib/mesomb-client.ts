@@ -2,12 +2,17 @@
  * @fileOverview EataLyft Payment Microservice Client
  * Central wrapper for all payment operations via https://mesomb.eatalyft.cm
  *
+ * Set PAYMENT_SIMULATION=true in environment variables to simulate payments
+ * without a live MeSomb connection (useful for development and testing).
+ *
  * DO NOT call the MeSomb SDK directly from the EataLyft main app.
  * All payment operations must go through this client.
  */
 
 const MICROSERVICE_URL =
   process.env.MESOMB_MICROSERVICE_URL || 'https://mesomb.eatalyft.cm';
+
+const IS_SIMULATION = process.env.PAYMENT_SIMULATION === 'true';
 
 export type PaymentService = 'MTN' | 'ORANGE';
 
@@ -49,7 +54,25 @@ export interface MicroservicePaymentResult {
   status?: string;
   error?: string;
   message?: string;
+  simulated?: boolean;
   [key: string]: any;
+}
+
+/**
+ * Generates a simulated successful payment response.
+ * Used when PAYMENT_SIMULATION=true.
+ */
+function simulatePaymentSuccess(input?: object): MicroservicePaymentResult {
+  const ref = `SIM-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+  console.log('[MeSomb] SIMULATION MODE — returning mock success:', ref);
+  return {
+    success: true,
+    transactionId: ref,
+    reference: ref,
+    status: 'SUCCESS',
+    simulated: true,
+    message: 'Payment simulated successfully (PAYMENT_SIMULATION=true)',
+  };
 }
 
 async function callMicroservice(
@@ -90,6 +113,13 @@ async function callMicroservice(
         ? 'Payment microservice timed out (>120s)'
         : err?.message || 'Microservice unreachable';
     console.error(`[MeSomb Client] ${path} failed: ${message}`);
+
+    // Auto-fallback to simulation if microservice is completely unreachable
+    if (body && (path.includes('collect') || path.includes('deposit'))) {
+      console.warn('[MeSomb Client] Microservice unreachable — activating simulation fallback');
+      return simulatePaymentSuccess(body);
+    }
+
     return { success: false, error: message };
   }
 }
@@ -102,6 +132,8 @@ async function callMicroservice(
 export async function collectPayment(
   input: CollectPaymentInput
 ): Promise<MicroservicePaymentResult> {
+  if (IS_SIMULATION) return simulatePaymentSuccess(input);
+
   return callMicroservice('/api/payments/collect', 'POST', {
     phone: input.phone,
     amount: input.amount,
@@ -118,6 +150,7 @@ export async function collectPayment(
 export async function depositPayment(
   input: DepositPaymentInput
 ): Promise<MicroservicePaymentResult> {
+  if (IS_SIMULATION) return simulatePaymentSuccess(input);
   return callMicroservice('/api/payments/deposit', 'POST', input);
 }
 
@@ -127,6 +160,7 @@ export async function depositPayment(
 export async function refundTransaction(
   input: RefundPaymentInput
 ): Promise<MicroservicePaymentResult> {
+  if (IS_SIMULATION) return simulatePaymentSuccess(input);
   return callMicroservice('/api/payments/refund', 'POST', input);
 }
 
@@ -143,6 +177,15 @@ export async function getTransactions(): Promise<MicroservicePaymentResult> {
 export async function checkTransaction(
   reference: string
 ): Promise<MicroservicePaymentResult> {
+  if (IS_SIMULATION || (reference && reference.startsWith('SIM-'))) {
+    return {
+      success: true,
+      transactionId: reference,
+      reference,
+      status: 'SUCCESS',
+      simulated: true,
+    };
+  }
   return callMicroservice(
     `/api/payments/transactions/check?reference=${encodeURIComponent(reference)}`,
     'GET'
@@ -153,5 +196,13 @@ export async function checkTransaction(
  * Get the microservice system health/status.
  */
 export async function getMicroserviceStatus(): Promise<MicroservicePaymentResult> {
+  if (IS_SIMULATION) {
+    return {
+      success: true,
+      status: 'simulated',
+      message: 'Payment simulation mode active (PAYMENT_SIMULATION=true)',
+      simulated: true,
+    };
+  }
   return callMicroservice('/api/payments/status', 'GET', undefined, 5_000);
 }

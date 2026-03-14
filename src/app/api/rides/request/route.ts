@@ -2,53 +2,69 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth, getMessaging } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
 import { haversineDistance } from '@/lib/utils';
-
-/**
- * @fileOverview REST API: Ride Request Authority.
- * Authenticates user, performs geospatial pilot ranking, and initializes mission.
- */
+import { RIDE_API_URL, proxyToService } from '@/lib/api-config';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  const authHeader = request.headers.get('Authorization');
+  const token = authHeader?.split('Bearer ')[1];
+
+  if (!token) {
+    return NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing authentication node.' }, { status: 401 });
+  }
+
+  const payload = await request.json();
+
+  // 1. Try Railway rides microservice first
+  const upstream = await proxyToService(
+    `${RIDE_API_URL}/api/rides/request`,
+    'POST',
+    authHeader,
+    payload
+  );
+
+  if (upstream) {
+    if (upstream.ok) {
+      const data = await upstream.json();
+      console.log('[Rides/Request] Handled by Railway microservice');
+      return NextResponse.json(data);
+    }
+    if (upstream.status < 500) {
+      const data = await upstream.json().catch(() => ({}));
+      console.warn(`[Rides/Request] Railway rejected: ${upstream.status}`);
+      return NextResponse.json(data, { status: upstream.status });
+    }
+  }
+
+  // 2. Fallback: internal Firebase Admin SDK logic
+  console.log('[Rides/Request] Railway unavailable — using Firebase fallback');
   const db = getDb();
   const auth = getAuth();
   const messaging = getMessaging();
-  
+
   if (!db || !auth) {
-      return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'The authority hub is currently inaccessible.' }, { status: 503 });
+    return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'The authority hub is currently inaccessible.' }, { status: 503 });
   }
 
   try {
-    const authHeader = request.headers.get('Authorization');
-    const token = authHeader?.split('Bearer ')[1];
-    
-    if (!token) {
-        return NextResponse.json({ error: 'UNAUTHORIZED', message: 'Missing authentication node.' }, { status: 401 });
-    }
-
     const decodedToken = await auth.verifyIdToken(token);
     const userId = decodedToken.uid;
-
-    const payload = await request.json();
     const { pickupAddress, dropoffAddress, pickupCoords, dropoffCoords, serviceClass, paymentMethod, fare } = payload;
 
-    // 1. Matching Intelligence: Query online AND available pilots
     const driversSnap = await db.collection('drivers')
       .where('isOnline', '==', true)
       .where('availability', '==', 'available')
       .get();
 
     if (driversSnap.empty) {
-      console.warn(`[Matching Authority] NO_PILOTS_FOUND: User ${userId} requested ride but 0 online/available pilots were found in the cluster.`);
-      return NextResponse.json({ 
-          error: 'NO_PILOTS_AVAILABLE', 
-          message: 'No verified pilots are currently active on the grid. Please visit the Admin Seed Terminal (/admin/settings/system/seed) to initialize elite pilot nodes for testing.' 
+      return NextResponse.json({
+        error: 'NO_PILOTS_AVAILABLE',
+        message: 'No verified pilots are currently active on the grid. Visit /admin/settings/system/seed to initialize pilot nodes for testing.'
       }, { status: 404 });
     }
 
-    // 2. Rank Pilots by Proximity and Rating
     const rankedPilots = driversSnap.docs
       .map(doc => {
         const data = doc.data();
@@ -58,14 +74,10 @@ export async function POST(request: NextRequest) {
         );
         return { id: doc.id, data, dist };
       })
-      .sort((a, b) => {
-        if (a.dist !== b.dist) return a.dist - b.dist;
-        return (b.data.rating || 0) - (a.data.rating || 0);
-      });
+      .sort((a, b) => (a.dist !== b.dist ? a.dist - b.dist : (b.data.rating || 0) - (a.data.rating || 0)));
 
     const bestPilot = rankedPilots[0];
 
-    // 3. Initialize Mission Manifest
     const rideRef = db.collection('rides').doc();
     const rideData = {
       id: rideRef.id,
@@ -86,41 +98,30 @@ export async function POST(request: NextRequest) {
 
     await rideRef.set(rideData);
 
-    // 4. Create Driver Request Node
     const requestRef = db.collection('driver_requests').doc();
     await requestRef.set({
-        id: requestRef.id,
-        rideId: rideRef.id,
-        driverId: bestPilot.id,
-        status: 'pending',
-        expiresAt: Timestamp.fromMillis(Date.now() + 30000), // 30s TTL
-        createdAt: Timestamp.now(),
+      id: requestRef.id,
+      rideId: rideRef.id,
+      driverId: bestPilot.id,
+      status: 'pending',
+      expiresAt: Timestamp.fromMillis(Date.now() + 30000),
+      createdAt: Timestamp.now(),
     });
 
-    // 5. Dispatch Push Alert to Pilot
     if (messaging && bestPilot.data.fcmToken) {
-        const message = {
-            token: bestPilot.data.fcmToken,
-            notification: {
-                title: "New Mission Alert! 🚕",
-                body: `Ride requested to ${dropoffAddress.split(',')[0]}.`,
-            },
-            data: {
-                type: 'new_ride_request',
-                rideId: rideRef.id,
-                requestId: requestRef.id
-            },
-            android: { priority: 'high' as const },
-            apns: { payload: { aps: { 'content-available': 1 } } }
-        };
-        await messaging.send(message).catch(err => console.error("[FCM] Dispatch failed:", err));
+      messaging.send({
+        token: bestPilot.data.fcmToken,
+        notification: { title: "New Mission Alert! 🚕", body: `Ride requested to ${dropoffAddress.split(',')[0]}.` },
+        data: { type: 'new_ride_request', rideId: rideRef.id, requestId: requestRef.id },
+        android: { priority: 'high' as const },
+        apns: { payload: { aps: { 'content-available': 1 } } }
+      }).catch(e => console.warn('[FCM] Dispatch failed:', e.message));
     }
 
-    console.log(`[Matching Authority] Mission ${rideRef.id} synchronized. Matched with Pilot ${bestPilot.id} at ${bestPilot.dist.toFixed(2)}km.`);
     return NextResponse.json({ success: true, rideId: rideRef.id });
 
   } catch (error: any) {
-    console.error('[Matching Authority] Fatal Node Failure:', error.message);
+    console.error('[Rides/Request] Fatal failure:', error.message);
     return NextResponse.json({ error: 'INTERNAL_CORE_FAILURE', message: error.message }, { status: 500 });
   }
 }

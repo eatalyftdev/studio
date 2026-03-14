@@ -54,8 +54,7 @@ export default function DriverRideCompletePage() {
         const fetchRideAndUser = async () => {
             setIsLoading(true);
             try {
-                // This is a simplification. Assuming ride is findable this way.
-                const rideRef = doc(firestore, 'users', 'user-1', 'rides', rideId); // Hardcoded user again for demo
+                const rideRef = doc(firestore, 'rides', rideId);
                 const rideSnap = await getDoc(rideRef);
 
                 if (!rideSnap.exists()) {
