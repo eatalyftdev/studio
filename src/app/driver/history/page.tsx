@@ -70,6 +70,9 @@ const RideHistoryCard = ({ ride }: { ride: Ride }) => {
     const StatusIcon = config.icon;
 
     const dateVal = useMemo(() => {
+        if (!ride.createdAt) return new Date();
+        if (typeof ride.createdAt.toDate === 'function') return ride.createdAt.toDate();
+        if (typeof ride.createdAt.seconds === 'number') return new Date(ride.createdAt.seconds * 1000);
         return new Date(ride.createdAt);
     }, [ride.createdAt]);
 
@@ -262,7 +265,14 @@ export default function DriverHistoryPage() {
                                         </div>
                                     </div>
                                     <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest opacity-40">
-                                        {review.createdAt ? formatDistanceToNow(review.createdAt.toDate(), { addSuffix: true }) : 'Verified Verdict'}
+                                        {review.createdAt
+                                            ? formatDistanceToNow(
+                                                typeof review.createdAt.toDate === 'function'
+                                                    ? review.createdAt.toDate()
+                                                    : new Date(review.createdAt.seconds ? review.createdAt.seconds * 1000 : review.createdAt),
+                                                { addSuffix: true }
+                                            )
+                                            : 'Verified Verdict'}
                                     </span>
                                 </div>
                                 <p className="text-sm text-muted-foreground italic font-medium leading-relaxed pl-4 border-l-2 border-primary/20">"{review.comment}"</p>
