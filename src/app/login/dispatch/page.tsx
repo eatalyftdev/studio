@@ -116,7 +116,7 @@ export default function DispatchLoginPage() {
                 <ShieldCheck size={20} />
             </div>
             <p className="text-[10px] font-bold text-muted-foreground leading-relaxed uppercase tracking-widest">
-                Dispatcher handshake initialized. Authorization required for global mission manifests.
+                Dispatcher accounts are created exclusively by administrators. Contact your admin to receive access credentials.
             </p>
         </div>
 
@@ -140,7 +140,6 @@ export default function DispatchLoginPage() {
       heroTitle="DISPATCH COMMAND"
       heroSubtitle="Horizon Fleet Oversight"
       loginUrl="/login/dispatch"
-      signupUrl="/signup/dispatch"
     />
   );
 }
