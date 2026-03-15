@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { FirebaseClientProvider } from '@/firebase';
 import { LanguageProvider } from '@/lib/i18n.tsx';
 import { CartProvider } from '@/context/cart-context';
+import { SocketProvider } from '@/context/socket-context';
 import AppInitializer from '@/components/AppInitializer';
 import CookieConsent from '@/components/CookieConsent';
 import StructuredData from '@/components/StructuredData';
@@ -113,10 +114,12 @@ export default function RootLayout({
         <FirebaseClientProvider>
           <LanguageProvider>
             <CartProvider>
-              <AppInitializer>
-                {children}
-                <CookieConsent />
-              </AppInitializer>
+              <SocketProvider>
+                <AppInitializer>
+                  {children}
+                  <CookieConsent />
+                </AppInitializer>
+              </SocketProvider>
             </CartProvider>
           </LanguageProvider>
         </FirebaseClientProvider>

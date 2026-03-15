@@ -27,12 +27,23 @@ A multi-service platform (food, ride, hotel, parcel, travel, etc.) built with Ne
 - `src/emails/` – React Email templates
 
 ## Running the App
-The app runs via the "Start application" workflow:
+Two workflows run in parallel (both auto-start via the "Project" runner):
+
+| Workflow | Command | Port |
+|----------|---------|------|
+| Start application | `npm run dev` | 5000 |
+| WebSocket Engine | `npm run websocket` | 3001 |
+
 ```
-npm run dev   # dev server on port 5000
-npm run build # production build
-npm run start # production server on port 5000
+npm run dev        # Next.js dev server on port 5000
+npm run websocket  # Socket.IO WebSocket server on port 3001
+npm run build      # production build
+npm run start      # production server on port 5000
 ```
+
+### Optional WebSocket env variable
+- `NEXT_PUBLIC_WS_URL` — WebSocket server URL for the client (default: derived from app origin at port 3001)
+- `WEBSOCKET_PORT` — Override server port (default: 3001)
 
 ## Required Environment Variables
 Set these as secrets in Replit:
@@ -77,6 +88,38 @@ Set these as secrets in Replit:
 4. Configured "Start application" workflow on port 5000
 
 ## Architecture Notes
+
+### WebSocket System (`server/websocket.ts` + `src/context/socket-context.tsx`)
+
+A Socket.IO server runs on **port 3001** alongside the Next.js app, providing real-time push for all roles.
+
+**Key files:**
+- `server/websocket.ts` — Standalone Socket.IO server (role rooms, location engine, event bus)
+- `src/lib/socket.ts` — Client-side singleton that lazily connects to the WS server
+- `src/context/socket-context.tsx` — React context: auto-connects on login, registers user by role, handles incoming notifications
+- `src/hooks/use-socket.ts` — Re-export of `useSocket` for convenience
+
+**Roles & rooms** (each user joins their role room + a personal `user:{uid}` room):
+`admin` | `user` | `driver` | `agent` | `vendor` | `handyman` | `nanny` | `agency` | `dispatch`
+
+**Key events:**
+| Event | Direction | Purpose |
+|-------|-----------|---------|
+| `register` | client→server | Join role room after login |
+| `locationUpdate` | client→server | GPS broadcast (drivers/agents) |
+| `sendNotification` | client→server | Target specific user by UID |
+| `sendRoleNotification` | admin→server | Broadcast to entire role room |
+| `broadcastAll` | admin→server | Global broadcast to all users |
+| `ride_request/accept/start/complete` | any→server | Ride lifecycle |
+| `order_created/ready` | any→server | Food order lifecycle |
+| `parcel_pickup/delivered` | any→server | Parcel lifecycle |
+| `locationBroadcast` | server→client | Real-time GPS position update |
+| `notification` | server→client | Push notification payload |
+| `admin_event` | server→admin | System events for admin dashboard |
+
+**Admin Broadcast Panel:** Available at `/admin/notifications` — select role target, compose message, send. Shows live connection status.
+
+
 
 ### Font Loading
 Fonts are loaded via `next/font/google` (NOT raw `<link>` tags) in `src/app/layout.tsx`.
