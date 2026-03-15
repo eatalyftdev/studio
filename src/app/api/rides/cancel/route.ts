@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth } from '@/ai/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
+import { fetchDriverRequestsInTx, syncDriverRequestsWrite } from '@/lib/sync-driver-request';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
 
 /**
  * Cancel a ride and release the driver back to available status.
- * Can be called by the driver when a ride is already cancelled by the customer.
+ * Updates ALL driver_requests for this ride (regardless of current status) to 'cancelled'.
+ * Can be called by the passenger, driver, or admin.
  */
 export async function POST(request: NextRequest) {
   const authHeader = request.headers.get('Authorization');
@@ -26,37 +28,38 @@ export async function POST(request: NextRequest) {
 
     await db.runTransaction(async (tx) => {
       const rideRef = db.collection('rides').doc(rideId);
-      const rideSnap = await tx.get(rideRef);
+
+      // ── All reads first ───────────────────────────────────────────────
+      const [rideSnap, driverRequestsSnap] = await Promise.all([
+        tx.get(rideRef),
+        fetchDriverRequestsInTx(db, tx, rideId),
+      ]);
+
       if (!rideSnap.exists) throw new Error('Ride not found');
       const ride = rideSnap.data()!;
 
+      const isAdmin = decoded.admin === true;
       const isCaller = ride.userId === callerId || ride.driverId === callerId;
-      if (!isCaller) throw new Error('Not authorized to cancel this ride');
+      if (!isCaller && !isAdmin) throw new Error('Not authorized to cancel this ride');
+      if (ride.status === 'completed') throw new Error('Ride already completed');
 
-      const alreadyDone = ride.status === 'completed';
-      if (alreadyDone) throw new Error('Ride already completed');
-
+      // ── All writes ────────────────────────────────────────────────────
       tx.update(rideRef, {
         status: 'cancelled',
         cancelledAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
+        cancelledBy: callerId,
       });
 
       if (ride.driverId) {
-        const driverRef = db.collection('drivers').doc(ride.driverId);
-        tx.update(driverRef, {
+        tx.update(db.collection('drivers').doc(ride.driverId), {
           availability: 'available',
           currentJobId: null,
           updatedAt: FieldValue.serverTimestamp(),
         });
       }
 
-      const requestsSnap = await db
-        .collection('driver_requests')
-        .where('rideId', '==', rideId)
-        .where('status', '==', 'pending')
-        .get();
-      requestsSnap.forEach((d) => tx.update(d.ref, { status: 'expired', updatedAt: FieldValue.serverTimestamp() }));
+      syncDriverRequestsWrite(tx, driverRequestsSnap, 'cancelled', ride.driverId);
     });
 
     return NextResponse.json({ success: true });

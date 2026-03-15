@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, getAuth } from '@/ai/firebase';
 import { Timestamp } from 'firebase-admin/firestore';
-
-/**
- * @fileOverview REST API: Pilot Arrival Notification.
- * Updates manifest to 'driver_arriving' via Admin SDK.
- */
+import { syncDriverRequestsOutside } from '@/lib/sync-driver-request';
 
 export const runtime = "nodejs";
 export const dynamic = 'force-dynamic';
@@ -13,9 +9,9 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
   const db = getDb();
   const auth = getAuth();
-  
+
   if (!db || !auth) {
-      return NextResponse.json({ error: 'DATABASE_OFFLINE', message: 'The authority hub is currently inaccessible.' }, { status: 503 });
+    return NextResponse.json({ error: 'DATABASE_OFFLINE' }, { status: 503 });
   }
 
   try {
@@ -30,23 +26,22 @@ export async function POST(request: NextRequest) {
     const rideRef = db.collection('rides').doc(rideId);
     const rideSnap = await rideRef.get();
 
-    if (!rideSnap.exists) throw new Error("Mission node expired.");
+    if (!rideSnap.exists) throw new Error('Mission node expired.');
     const ride = rideSnap.data()!;
 
-    if (ride.driverId !== driverId) {
-        throw new Error("Unauthorized pilot: Manifest mismatch.");
-    }
+    if (ride.driverId !== driverId) throw new Error('Unauthorized pilot: Manifest mismatch.');
 
     await rideRef.update({
       status: 'driver_arriving',
       arrivedAt: Timestamp.now(),
-      updatedAt: Timestamp.now()
+      updatedAt: Timestamp.now(),
     });
 
-    return NextResponse.json({ success: true });
+    await syncDriverRequestsOutside(db, rideId, 'driver_arriving', driverId);
 
+    return NextResponse.json({ success: true });
   } catch (error: any) {
-    console.error("[API] Arrival Sync Failure:", error.message);
+    console.error('[API] Arrival Sync Failure:', error.message);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

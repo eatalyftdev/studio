@@ -157,10 +157,61 @@ export async function createHotelAction(data: any) {
 }
 
 export async function adminAssignMissionAction(payload: any) {
-    const db = getDb(); if (!db) return { success: false };
+    const db = getDb(); if (!db) return { success: false, error: 'db offline' };
     const { missionId, missionType, partnerId } = payload;
-    const missionRef = db.collection(missionType === 'ride' ? 'rides' : 'parcels').doc(missionId);
-    await missionRef.update({ [missionType === 'ride' ? 'driverId' : 'agentId']: partnerId, status: 'assigned' });
+
+    const isRide = missionType === 'ride';
+    const collectionName = isRide ? 'rides' : missionType === 'food' ? 'food_orders' : 'parcels';
+    const partnerCollection = isRide ? 'drivers' : 'agents';
+    const partnerField = isRide ? 'driverId' : 'agentId';
+    const newStatus = isRide ? 'matched' : 'assigned';
+
+    await db.runTransaction(async (tx) => {
+        const missionRef = db.collection(collectionName).doc(missionId);
+        const partnerRef = db.collection(partnerCollection).doc(partnerId);
+        const reqQuery = isRide
+            ? db.collection('driver_requests').where('rideId', '==', missionId)
+            : null;
+
+        // ── All reads first (Firestore read-before-write rule) ──────────
+        const reads: Promise<any>[] = [tx.get(missionRef), tx.get(partnerRef)];
+        if (reqQuery) reads.push((tx as any).get(reqQuery));
+
+        const [missionSnap, , existingReqsSnap] = await Promise.all(reads);
+        if (!missionSnap.exists) throw new Error('Mission not found');
+
+        // ── All writes ──────────────────────────────────────────────────
+        tx.update(missionRef, {
+            [partnerField]: partnerId,
+            status: newStatus,
+            updatedAt: Timestamp.now(),
+        });
+
+        tx.update(partnerRef, {
+            availability: 'busy',
+            currentJobId: missionId,
+            updatedAt: Timestamp.now(),
+        });
+
+        if (isRide && existingReqsSnap) {
+            existingReqsSnap.docs.forEach((d: any) =>
+                tx.update(d.ref, { status: d.data().driverId === partnerId ? 'accepted' : 'expired', updatedAt: Timestamp.now() })
+            );
+
+            if (existingReqsSnap.empty) {
+                const newReqRef = db.collection('driver_requests').doc();
+                tx.set(newReqRef, {
+                    rideId: missionId,
+                    driverId: partnerId,
+                    status: 'accepted',
+                    assignedByAdmin: true,
+                    createdAt: Timestamp.now(),
+                    updatedAt: Timestamp.now(),
+                });
+            }
+        }
+    });
+
     return { success: true };
 }
 

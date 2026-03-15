@@ -112,33 +112,58 @@ const PartnerTrackItem = ({ partner, presenceState, onSelect }: { partner: Partn
     );
 };
 
+const STATUS_META: Record<string, { label: string; dot: string; badge: string }> = {
+    searching:        { label: 'Searching',      dot: 'bg-yellow-400 animate-pulse', badge: 'text-yellow-600 bg-yellow-500/10' },
+    matched:          { label: 'Matched',         dot: 'bg-blue-500 animate-pulse',  badge: 'text-blue-600 bg-blue-500/10' },
+    accepted:         { label: 'Accepted',        dot: 'bg-blue-500',                badge: 'text-blue-600 bg-blue-500/10' },
+    assigned:         { label: 'Assigned',        dot: 'bg-blue-400',                badge: 'text-blue-500 bg-blue-400/10' },
+    driver_arriving:  { label: 'En Route',        dot: 'bg-indigo-500 animate-pulse', badge: 'text-indigo-600 bg-indigo-500/10' },
+    in_progress:      { label: 'In Progress',     dot: 'bg-green-500 animate-pulse', badge: 'text-green-600 bg-green-500/10' },
+    completed:        { label: 'Completed',       dot: 'bg-emerald-500',             badge: 'text-emerald-600 bg-emerald-500/10' },
+    cancelled:        { label: 'Cancelled',       dot: 'bg-red-500',                 badge: 'text-red-500 bg-red-500/10' },
+    pending:          { label: 'Pending',         dot: 'bg-yellow-400 animate-pulse', badge: 'text-yellow-600 bg-yellow-500/10' },
+    preparing:        { label: 'Preparing',       dot: 'bg-orange-400 animate-pulse', badge: 'text-orange-500 bg-orange-400/10' },
+    ready:            { label: 'Ready',           dot: 'bg-teal-500',                badge: 'text-teal-600 bg-teal-500/10' },
+    out_for_delivery: { label: 'Out for Delivery',dot: 'bg-green-500 animate-pulse', badge: 'text-green-600 bg-green-500/10' },
+    requested:        { label: 'Requested',       dot: 'bg-yellow-400 animate-pulse', badge: 'text-yellow-600 bg-yellow-500/10' },
+    pickup:           { label: 'Pickup',          dot: 'bg-indigo-500 animate-pulse', badge: 'text-indigo-600 bg-indigo-500/10' },
+    in_transit:       { label: 'In Transit',      dot: 'bg-green-500 animate-pulse', badge: 'text-green-600 bg-green-500/10' },
+};
+
+const getStatusMeta = (status: string) =>
+    STATUS_META[status] ?? { label: status.replace(/_/g, ' '), dot: 'bg-slate-400', badge: 'text-slate-500 bg-slate-400/10' };
+
 const MissionManifestItem = ({ mission, onAssign }: { mission: ActiveMission, onAssign: (m: ActiveMission) => void }) => {
     const Icon = mission.type === 'ride' ? Car : (mission.type === 'food' ? Utensils : Package);
-    const color = mission.type === 'ride' ? 'text-primary' : (mission.type === 'food' ? 'text-emerald-500' : 'text-orange-500');
+    const typeColor = mission.type === 'ride' ? 'text-primary' : (mission.type === 'food' ? 'text-emerald-500' : 'text-orange-500');
     const isUnassigned = !mission.agentId && !mission.driverId;
+    const meta = getStatusMeta(mission.status);
 
     return (
         <div className="flex items-center gap-4 py-4 border-b border-border/50 last:border-b-0 px-4 group hover:bg-secondary/30 transition-all">
-            <div className={cn("size-12 rounded-2xl flex items-center justify-center border border-border/50 bg-secondary/50 group-hover:bg-primary/10 transition-colors", color)}>
+            <div className={cn("size-12 rounded-2xl flex items-center justify-center border border-border/50 bg-secondary/50 group-hover:bg-primary/10 transition-colors", typeColor)}>
                 <Icon size={24} />
             </div>
             <div className="flex-1 min-w-0">
-                <div className="flex justify-between items-start">
-                    <div className="space-y-0.5">
-                        <p className="font-black text-sm uppercase tracking-tighter truncate text-foreground">Mission Node</p>
-                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1">
-                            <MapPin size={10} /> {mission.route || 'Verified Corridor'}
+                <div className="flex justify-between items-start gap-2">
+                    <div className="space-y-0.5 min-w-0">
+                        <p className="font-black text-sm uppercase tracking-tighter truncate text-foreground">
+                            {mission.type === 'ride' ? 'Ride' : mission.type === 'food' ? 'Food Order' : 'Parcel'} #{mission.id.substring(0, 6).toUpperCase()}
+                        </p>
+                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-1 truncate">
+                            <MapPin size={10} className="shrink-0" /> {mission.route || 'Verified Corridor'}
                         </p>
                     </div>
-                    <Badge variant="outline" className={cn("text-[8px] h-4 font-black uppercase border-none", color, color.replace('text-', 'bg-').concat('/10'))}>
-                        {mission.status.replace('_', ' ')}
-                    </Badge>
+                    <div className={cn("flex items-center gap-1.5 px-2 py-1 rounded-lg shrink-0", meta.badge)}>
+                        <div className={cn("size-1.5 rounded-full shrink-0", meta.dot)} />
+                        <span className="text-[8px] font-black uppercase tracking-wider whitespace-nowrap">{meta.label}</span>
+                    </div>
                 </div>
                 <div className="mt-3 flex items-center justify-between">
                     <span className="text-xs font-black text-foreground">₣{mission.value?.toLocaleString() || '0'}</span>
                     {isUnassigned ? (
-                        <Button 
-                            size="sm" 
+                        <Button
+                            size="sm"
                             className="h-7 px-3 rounded-lg font-black text-[8px] uppercase tracking-widest bg-primary hover:bg-red-600 shadow-lg"
                             onClick={() => onAssign(mission)}
                         >
