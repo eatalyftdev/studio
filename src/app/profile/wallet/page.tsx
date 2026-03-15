@@ -135,6 +135,7 @@ export default function WalletPage() {
   };
 
   if (isUserLoading || isWalletLoading) return <LoadingSpinner />;
+  if (!user) return null;
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-display selection:bg-primary selection:text-white">
