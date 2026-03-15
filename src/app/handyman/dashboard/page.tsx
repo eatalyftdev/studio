@@ -90,6 +90,7 @@ const categoryIcons: Record<string, any> = {
 
 const JobCard = ({ job, isNext = false }: { job: Job, isNext?: boolean }) => {
     const Icon = categoryIcons[job.category] || Wrench;
+    const router = useRouter();
     const dateVal = job.scheduledAt?.toDate ? job.scheduledAt.toDate() : new Date(job.scheduledAt);
 
     return (
@@ -135,17 +136,13 @@ const JobCard = ({ job, isNext = false }: { job: Job, isNext?: boolean }) => {
 
             {isNext && (
                 <div className="mt-6 flex gap-3 relative z-10">
-                    <Button className="flex-1 h-14 bg-primary hover:bg-red-600 text-white font-black rounded-2xl text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-primary/30 group/btn">
-                        Start Service
+                    <Button className="flex-1 h-14 bg-primary hover:bg-red-600 text-white font-black rounded-2xl text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-primary/30 group/btn" onClick={() => router.push(`/handyman/mission/${job.id}`)}>
+                        Open Mission
                         <ArrowRight size={14} className="ml-2 transition-transform group-hover/btn:translate-x-1" />
                     </Button>
-                    {job.chatId && (
-                        <Button asChild variant="outline" size="icon" className="size-14 rounded-2xl border-border bg-secondary/50 hover:bg-secondary transition-all">
-                            <Link href={`/chat/${job.chatId}`}>
-                                <MessageSquare size={20} className="text-primary" />
-                            </Link>
-                        </Button>
-                    )}
+                    <Button variant="outline" size="icon" className="size-14 rounded-2xl border-border bg-secondary/50 hover:bg-secondary transition-all" onClick={() => router.push(`/handyman/mission/${job.id}`)}>
+                        <MessageSquare size={20} className="text-primary" />
+                    </Button>
                 </div>
             )}
             

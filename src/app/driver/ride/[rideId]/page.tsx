@@ -9,6 +9,7 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react';
 import { useRouter, useParams } from 'next/navigation';
+import { useMissionChat } from '@/hooks/use-mission-chat';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, onSnapshot, getDoc } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -184,6 +185,14 @@ function DriverRideTerminalContent() {
 
     const [ride, setRide] = useState<Ride | null>(null);
     const [customer, setCustomer] = useState<Customer | null>(null);
+
+    const { chatId: resolvedChatId, isCreating: isChatCreating, openChat } = useMissionChat({
+        missionType: 'ride',
+        missionId: ride?.id,
+        myUid: agentUser?.uid,
+        otherPartyUid: ride?.userId,
+        existingChatId: ride?.chatId,
+    });
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [isDark, setIsDark] = useState(false);
@@ -471,11 +480,9 @@ function DriverRideTerminalContent() {
 
                     <div className="p-6 bg-background border-t border-border/50 space-y-3 shrink-0 pb-10 sticky bottom-0 z-40">
                         <div className="grid grid-cols-2 gap-3">
-                            <Button asChild variant="outline" className="h-12 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 flex flex-col gap-0.5 transition-all">
-                                <Link href={ride.chatId ? `/chat/${ride.chatId}` : '#'}>
-                                    <MessageSquare size={16} className="text-primary" />
-                                    <span className="text-[10px] font-black uppercase tracking-widest">Chat</span>
-                                </Link>
+                            <Button variant="outline" className="h-12 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 flex flex-col gap-0.5 transition-all active:scale-95" onClick={openChat} disabled={isChatCreating || !resolvedChatId}>
+                                <MessageSquare size={16} className="text-primary" />
+                                <span className="text-[10px] font-black uppercase tracking-widest">{isChatCreating ? '...' : 'Chat'}</span>
                             </Button>
                             <Button variant="outline" className="h-12 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 flex flex-col gap-0.5 transition-all" asChild>
                                 <a href={`tel:${customer?.phoneNumber || ''}`}>

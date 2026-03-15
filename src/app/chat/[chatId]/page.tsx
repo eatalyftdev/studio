@@ -5,9 +5,11 @@
  * High-fidelity real-time messaging node synchronized with the platform manifest.
  */
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
+import { useSocket } from '@/hooks/use-socket';
+import { sendChatNotification } from '@/ai/flows/chat-flow';
 import {
   collection,
   query,
@@ -86,14 +88,22 @@ export default function UnifiedChatPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
 
+  const { socket, isConnected } = useSocket();
+
   const [newMessage, setNewMessage] = useState('');
   const [missionData, setMissionData] = useState<any>(null);
   const [isSending, setIsSending] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
+  const [otherIsTyping, setOtherIsTyping] = useState(false);
+  const [wsMessages, setWsMessages] = useState<{ senderId: string; text: string; timestamp: number }[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
   // Validate Chat ID to prevent "undefined" node requests
   const isValidId = rawChatId && rawChatId !== 'undefined';
+
+  // Derived early (before guards) so handlers can reference it
+  const otherParticipantId = chat?.participants?.find(id => id !== user?.uid);
   
   const chatRef = useMemoFirebase(() => (firestore && isValidId) ? doc(firestore, 'chats', rawChatId) : null, [firestore, rawChatId, isValidId]);
   const { data: chat, isLoading: isChatLoading, error: chatError } = useDoc<ChatSession>(chatRef);
@@ -124,6 +134,34 @@ export default function UnifiedChatPage() {
       fetchMissionIntel();
   }, [chat, firestore]);
 
+  // WebSocket: join/leave chat room for instant delivery
+  useEffect(() => {
+    if (!socket || !isValidId) return;
+    socket.emit('chat:join', { chatId: rawChatId });
+
+    const handleWsMessage = (payload: { chatId: string; senderId: string; senderName: string; text: string; timestamp: number }) => {
+      if (payload.chatId !== rawChatId) return;
+      if (payload.senderId === user?.uid) return;
+      // Play notification sound for instant incoming message
+      playNotificationSound();
+      setWsMessages(prev => [...prev, payload]);
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    };
+
+    const handleTyping = ({ senderId, isTyping }: { senderId: string; isTyping: boolean }) => {
+      if (senderId !== user?.uid) setOtherIsTyping(isTyping);
+    };
+
+    socket.on('chat:message', handleWsMessage);
+    socket.on('chat:typing', handleTyping);
+
+    return () => {
+      socket.emit('chat:leave', { chatId: rawChatId });
+      socket.off('chat:message', handleWsMessage);
+      socket.off('chat:typing', handleTyping);
+    };
+  }, [socket, rawChatId, isValidId, user?.uid]);
+
   useEffect(() => {
     if (!messages || messages.length === 0) return;
     const lastMessage = messages[messages.length - 1];
@@ -139,6 +177,11 @@ export default function UnifiedChatPage() {
     
     setIsSending(true);
     setNewMessage('');
+
+    // Stop typing indicator
+    if (socket && otherParticipantId) {
+      socket.emit('chat:typing', { chatId: rawChatId, senderId: user.uid, isTyping: false });
+    }
 
     try {
         const messagesCol = collection(firestore, 'chats', rawChatId, 'messages');
@@ -157,12 +200,45 @@ export default function UnifiedChatPage() {
             },
             updatedAt: serverTimestamp()
         });
+
+        // ── WebSocket instant delivery ──────────────────
+        if (socket && otherParticipantId) {
+          const myName = chat?.participantsData?.[user.uid]?.name || 'EataLyft User';
+          socket.emit('chat:message', {
+            chatId: rawChatId,
+            senderId: user.uid,
+            senderName: myName,
+            text: msgText,
+            recipientId: otherParticipantId,
+          });
+        }
+
+        // ── FCM background push notification ───────────
+        if (otherParticipantId) {
+          const myName = chat?.participantsData?.[user.uid]?.name || 'EataLyft User';
+          sendChatNotification({
+            recipientId: otherParticipantId,
+            senderName: myName,
+            message: msgText,
+            chatId: rawChatId,
+          }).catch(() => {});
+        }
     } catch (e) {
         setNewMessage(msgText);
     } finally {
         setIsSending(false);
     }
   };
+
+  const handleTypingInput = useCallback((value: string) => {
+    setNewMessage(value);
+    if (!socket || !otherParticipantId) return;
+    socket.emit('chat:typing', { chatId: rawChatId, senderId: user?.uid, isTyping: value.length > 0 });
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => {
+      socket.emit('chat:typing', { chatId: rawChatId, senderId: user?.uid, isTyping: false });
+    }, 3000);
+  }, [socket, rawChatId, user?.uid, otherParticipantId]);
 
   const handleFinishMission = async () => {
       if (!firestore || !user || !missionData || isFinishing) return;
@@ -228,7 +304,6 @@ export default function UnifiedChatPage() {
       );
   }
 
-  const otherParticipantId = chat.participants?.find(id => id !== user.uid);
   const otherParticipant = otherParticipantId ? chat.participantsData?.[otherParticipantId] : { name: 'Eatalyft Client', role: 'user' };
   const myRole = chat.participantsData?.[user.uid]?.role || 'user';
   const amIProvider = ['handyman', 'nanny', 'driver', 'agent'].includes(myRole);
@@ -337,6 +412,20 @@ export default function UnifiedChatPage() {
             )}
         </div>
         <div ref={messagesEndRef} className="h-4" />
+
+        {/* Typing Indicator */}
+        {otherIsTyping && (
+          <div className="flex items-center gap-2 px-6 py-2">
+            <div className="flex gap-1 items-center">
+              <span className="size-2 rounded-full bg-primary animate-bounce" style={{ animationDelay: '0ms' }} />
+              <span className="size-2 rounded-full bg-primary animate-bounce" style={{ animationDelay: '150ms' }} />
+              <span className="size-2 rounded-full bg-primary animate-bounce" style={{ animationDelay: '300ms' }} />
+            </div>
+            <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
+              {otherParticipant?.name?.split(' ')[0] || 'Typing'} is transmitting...
+            </span>
+          </div>
+        )}
       </main>
 
       <footer className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-xl border-t border-border/50 p-6 pb-10">
@@ -360,7 +449,7 @@ export default function UnifiedChatPage() {
             <div className="flex-1 relative group">
                 <Input 
                     value={newMessage}
-                    onChange={(e) => setNewMessage(e.target.value)}
+                    onChange={(e) => handleTypingInput(e.target.value)}
                     onKeyDown={(e) => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(newMessage); } }}
                     placeholder="Enter message..." 
                     className="h-14 rounded-2xl bg-secondary/50 border-none pl-6 pr-12 font-medium text-sm focus-visible:ring-1 focus-visible:ring-primary/20 shadow-inner"

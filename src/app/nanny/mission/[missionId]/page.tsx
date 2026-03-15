@@ -10,6 +10,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { useMissionChat } from '@/hooks/use-mission-chat';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { doc, getDoc, updateDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
@@ -34,7 +35,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import Link from 'next/link';
+
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
@@ -71,6 +72,14 @@ export default function NannyActiveMissionPage() {
     const [customer, setCustomer] = useState<Customer | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isUpdating, setIsUpdating] = useState(false);
+
+    const { chatId: resolvedChatId, isCreating: isChatCreating, openChat } = useMissionChat({
+        missionType: 'nanny',
+        missionId: missionId,
+        myUid: nannyUser?.uid,
+        otherPartyUid: mission?.userId,
+        existingChatId: mission?.chatId,
+    });
 
     const mapBg = PlaceHolderImages.find(p => p.id === 'map-background');
 
@@ -185,10 +194,8 @@ export default function NannyActiveMissionPage() {
                                 <p className="text-[9px] font-mono font-black opacity-40 uppercase tracking-widest pt-1">ID: #{mission.id.substring(0,8).toUpperCase()}</p>
                             </div>
                         </div>
-                        <Button className="size-12 rounded-2xl shadow-lg shadow-primary/20 p-0" asChild>
-                            <Link href={`/chat/${mission.chatId}`}>
-                                <MessageSquare size={20} />
-                            </Link>
+                        <Button className="size-12 rounded-2xl shadow-lg shadow-primary/20 p-0" onClick={openChat} disabled={isChatCreating || !resolvedChatId}>
+                            <MessageSquare size={20} />
                         </Button>
                     </div>
                 </section>

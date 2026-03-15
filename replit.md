@@ -167,6 +167,36 @@ Key source files:
 - `src/app/api/payments/initiate/route.ts` — delegates to microservice
 - `src/app/api/webhook/mesomb/route.ts` — comprehensive Firestore update handler
 
+### Real-Time Chat System (WebSocket + FCM)
+
+**Architecture:**
+- `server/websocket.ts` — Socket.IO server on port 3001 handles `chat:join`, `chat:leave`, `chat:message`, `chat:typing` events
+- Chat rooms named `chat:{chatId}` — both parties join on page load
+- On send: writes to Firestore (persistence) + emits via WebSocket (instant delivery) + calls FCM (background push)
+- Typing indicators: debounced 3-second timeout, emitted to peer via `chat:typing`
+
+**`useMissionChat` hook** (`src/hooks/use-mission-chat.ts`):
+- Auto-creates Firestore `chats` doc for any mission (ride | parcel | food | handyman | nanny)
+- Queries by `rideId`/`parcelId`/`foodOrderId`/`handymanJobId`/`nannyJobId` to prevent duplicates
+- Fetches both participant profiles from their respective collections
+- Returns `chatId`, `isCreating`, `openChat()` — used across all provider mission pages
+
+**Universal chat page** (`src/app/chat/[chatId]/page.tsx`):
+- Joins WebSocket room on mount, leaves on unmount
+- Instant message display via `chat:message` WS event (with notification sound)
+- Animated typing indicator (three bouncing dots) appears when peer is typing
+- Sends FCM background push via `sendChatNotification` for offline recipients
+
+**Mission pages using `useMissionChat`:**
+- `src/app/driver/ride/[rideId]/page.tsx` — ride chat
+- `src/app/nanny/mission/[missionId]/page.tsx` — nanny job chat
+- `src/app/agent/delivery/[deliveryId]/page.tsx` — parcel/food delivery chat
+
+**Handyman mission page** (`src/app/handyman/mission/[jobId]/page.tsx`):
+- New page: job details, client card, mission step protocol (Accepted → In Progress → Completed)
+- Auto-creates chat session, chat button navigates to universal chat page
+- Handyman dashboard "Next Up" card now links to `/handyman/mission/[jobId]`
+
 ### Health Monitoring System
 Endpoints available for UptimeRobot polling (no auth required):
 

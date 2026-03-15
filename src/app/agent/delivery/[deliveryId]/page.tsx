@@ -8,6 +8,7 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
+import { useMissionChat } from '@/hooks/use-mission-chat';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -184,6 +185,15 @@ function DeliveryTerminalContent() {
     const [delivery, setDelivery] = useState<Delivery | null>(null);
     const [deliveryUser, setDeliveryUser] = useState<DeliveryUser | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+
+    const missionType = delivery?.orderType === 'food' ? 'food' : 'parcel';
+    const { chatId: resolvedChatId, isCreating: isChatCreating, openChat } = useMissionChat({
+        missionType,
+        missionId: delivery?.id,
+        myUid: agentUser?.uid,
+        otherPartyUid: delivery?.userId,
+        existingChatId: delivery?.chatId,
+    });
     const [isDark, setIsDark] = useState(false);
     const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '' });
     const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
@@ -385,11 +395,9 @@ function DeliveryTerminalContent() {
 
                     <div className="p-6 bg-background/90 backdrop-blur-xl border-t border-border/50 space-y-4 shrink-0 pb-10 sticky bottom-0 z-40">
                         <div className="grid grid-cols-2 gap-4">
-                            <Button asChild variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 hover:border-primary/30 flex flex-col gap-1 active:scale-95 group transition-all">
-                                <Link href={delivery.chatId ? `/chat/${delivery.chatId}` : '#'}>
-                                    <MessageSquare className="size-5 text-primary group-hover:scale-110 transition-transform" />
-                                    <span className="text-[10px] font-black uppercase tracking-widest">Secure Chat</span>
-                                </Link>
+                            <Button variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 hover:border-primary/30 flex flex-col gap-1 active:scale-95 transition-all" onClick={openChat} disabled={isChatCreating || !resolvedChatId}>
+                                <MessageSquare className="size-5 text-primary transition-transform" />
+                                <span className="text-[10px] font-black uppercase tracking-widest">{isChatCreating ? '...' : 'Secure Chat'}</span>
                             </Button>
                             <Button variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 hover:border-primary/30 flex flex-col gap-1 active:scale-95 group transition-all" asChild>
                                 <a href={`tel:${deliveryUser?.phoneNumber || ''}`}>

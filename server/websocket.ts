@@ -285,6 +285,58 @@ io.on('connection', (socket: Socket) => {
     io.to('admin').emit('admin_event', { type: 'service_assigned', ...data, timestamp: Date.now() });
   });
 
+  // ── CHAT ROOM EVENTS ──────────────────────
+  // Rooms are named `chat:{chatId}` — both parties join on chat open.
+
+  socket.on('chat:join', ({ chatId }: { chatId: string }) => {
+    if (!chatId) return;
+    socket.join(`chat:${chatId}`);
+  });
+
+  socket.on('chat:leave', ({ chatId }: { chatId: string }) => {
+    if (!chatId) return;
+    socket.leave(`chat:${chatId}`);
+  });
+
+  socket.on(
+    'chat:message',
+    ({
+      chatId,
+      senderId,
+      senderName,
+      text,
+      recipientId,
+    }: {
+      chatId: string;
+      senderId: string;
+      senderName: string;
+      text: string;
+      recipientId: string;
+    }) => {
+      const payload = { chatId, senderId, senderName, text, timestamp: Date.now() };
+
+      // Instant delivery to all other members in the chat room
+      socket.to(`chat:${chatId}`).emit('chat:message', payload);
+
+      // Also push a background-capable notification to the recipient's personal room
+      // (this fires even when recipient is not in the chat room, e.g. background tab)
+      io.to(`user:${recipientId}`).emit('notification', {
+        title: senderName,
+        body: text,
+        url: `/chat/${chatId}`,
+        data: { type: 'chat', chatId },
+        timestamp: Date.now(),
+      });
+    }
+  );
+
+  socket.on(
+    'chat:typing',
+    ({ chatId, senderId, isTyping }: { chatId: string; senderId: string; isTyping: boolean }) => {
+      socket.to(`chat:${chatId}`).emit('chat:typing', { senderId, isTyping });
+    }
+  );
+
   // ── DISCONNECT ────────────────────────────
   socket.on('disconnect', (reason) => {
     const uid = socketToUid.get(socket.id);
