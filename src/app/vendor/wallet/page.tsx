@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { DollarSign, Banknote, Receipt, ArrowRight } from 'lucide-react';
 import { format } from 'date-fns';
+import TransactionLedger from '@/components/shared/transaction-ledger';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 
 type VendorProfile = {
@@ -110,13 +111,7 @@ export default function VendorWalletPage() {
             <CardDescription>A complete record of all movements in your wallet.</CardDescription>
         </CardHeader>
         <CardContent>
-             {filteredTransactions.length > 0 ? (
-                <div className="space-y-2">
-                    {filteredTransactions.map(tx => <TransactionRow key={tx.id} tx={tx} />)}
-                </div>
-            ) : (
-                <p className="text-center text-muted-foreground py-8">No transactions yet.</p>
-            )}
+            <TransactionLedger uid={user!.uid} />
         </CardContent>
       </Card>
 

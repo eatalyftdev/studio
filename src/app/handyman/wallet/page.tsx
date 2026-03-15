@@ -49,6 +49,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { format, subDays, startOfDay, isSameDay } from 'date-fns';
+import TransactionLedger from '@/components/shared/transaction-ledger';
 import HandymanNav from '@/components/handyman/handyman-nav';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
@@ -384,21 +385,7 @@ export default function HandymanWalletPage() {
                                 </Link>
                             </div>
 
-                            <div className="space-y-4">
-                                {analytics.recentTransactions.length > 0 ? (
-                                    analytics.recentTransactions.map((tx) => (
-                                        <TransactionRow key={tx.id} tx={tx} />
-                                    ))
-                                ) : (
-                                    <div className="py-20 text-center opacity-20 grayscale border-2 border-dashed border-border/50 rounded-[3rem] bg-secondary/10 flex flex-col items-center justify-center gap-6">
-                                        <Receipt size={48} className="text-muted-foreground" />
-                                        <div className="space-y-1">
-                                            <h4 className="text-lg font-black uppercase tracking-tighter">Ledger Quiescent</h4>
-                                            <p className="text-[10px] font-black uppercase tracking-widest opacity-60">No recent transactions found in node</p>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
+                            <TransactionLedger uid={user!.uid} />
                         </section>
 
                         <div className="p-8 rounded-[3rem] bg-secondary/30 border border-border/50 text-center space-y-6 shadow-inner">

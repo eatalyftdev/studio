@@ -24,6 +24,7 @@ import { useUserNotifications } from '@/hooks/use-user-notifications';
 import BottomNav from '@/components/bottom-nav';
 import { Badge } from '@/components/ui/badge';
 import { initiateRailwayPayment } from '@/lib/payment';
+import TransactionLedger from '@/components/shared/transaction-ledger';
 
 type Transaction = {
     id: string;
@@ -253,39 +254,7 @@ export default function WalletPage() {
                         <Link href="/profile/history" className="text-[9px] font-black text-primary uppercase tracking-widest hover:underline flex items-center gap-1.5 group">Full Ledger <ChevronRight size={12} className="group-hover:translate-x-1 transition-transform"/></Link>
                     </div>
                     
-                    <div className="bg-card rounded-[2.5rem] border border-border/50 shadow-sm overflow-hidden divide-y divide-border/50">
-                        {transactions && transactions.filter(t => t.id !== '_init').length > 0 ? (
-                            transactions.filter(t => t.id !== '_init').map(tx => (
-                                <div key={tx.id} className="flex items-center justify-between p-6 hover:bg-secondary/30 transition-all duration-500 group cursor-pointer active:bg-secondary/50">
-                                    <div className="flex items-center gap-5">
-                                        <div className={cn(
-                                            "size-12 rounded-2xl flex items-center justify-center border transition-all duration-500 group-hover:scale-110",
-                                            (tx.type === 'credit' || tx.type === 'redemption' || tx.type === 'payment') ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-red-500/10 text-red-500 border-red-500/20"
-                                        )}>
-                                            {(tx.type === 'credit' || tx.type === 'payment') ? <ArrowDownLeft size={24} /> : <ArrowUpRight size={24} />}
-                                        </div>
-                                        <div className="flex flex-col min-w-0">
-                                            <span className="font-black text-sm uppercase tracking-tight text-foreground truncate max-w-[150px] group-hover:text-primary transition-colors">{tx.details || tx.serviceType || 'Audit Node'}</span>
-                                            <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">
-                                                {tx.transactionDate ? format(tx.transactionDate.toDate ? tx.transactionDate.toDate() : new Date(tx.transactionDate), 'MMM d, p') : 'Syncing...'}
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <div className="text-right flex flex-col items-end gap-2">
-                                        <p className={cn("font-black text-lg tracking-tighter leading-none", (tx.type === 'credit' || tx.type === 'payment') ? 'text-green-500' : 'text-foreground')}>
-                                            {(tx.type === 'credit' || tx.type === 'payment') ? '+' : '-'}₣{tx.amount.toLocaleString()}
-                                        </p>
-                                        <StatusBadge status={tx.status} />
-                                    </div>
-                                </div>
-                            ))
-                        ) : (
-                            <div className="p-32 text-center flex flex-col items-center gap-6 opacity-30 grayscale">
-                                <Receipt size={64} className="text-muted-foreground" />
-                                <p className="text-xs font-black uppercase tracking-[0.3em]">Ledger Empty</p>
-                            </div>
-                        )}
-                    </div>
+                    <TransactionLedger uid={user!.uid} showSearch={false} />
                 </section>
 
                 <div className="p-8 rounded-[2.5rem] bg-secondary/30 border border-border/50 text-center space-y-4">

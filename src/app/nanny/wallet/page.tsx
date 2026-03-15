@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format, startOfDay } from 'date-fns';
+import TransactionLedger from '@/components/shared/transaction-ledger';
 import NannyNav from '@/components/nanny/nanny-nav';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
@@ -246,21 +247,7 @@ export default function NannyWalletPage() {
                 </div>
 
                 <div className="flex flex-col gap-4">
-                    {transactions && transactions.filter(t => t.id !== '_init').length > 0 ? (
-                        transactions.filter(t => t.id !== '_init').map((tx) => (
-                            <TransactionRow key={tx.id} tx={tx} />
-                        ))
-                    ) : (
-                        <div className="py-40 text-center flex flex-col items-center justify-center p-10 border-2 border-dashed border-border/50 rounded-[3.5rem] bg-secondary/10 opacity-30 grayscale group hover:opacity-50 transition-all duration-700">
-                            <Receipt size={64} className="text-muted-foreground mb-6" />
-                            <div className="space-y-2">
-                                <h3 className="text-2xl font-black uppercase tracking-tighter">Ledger Quiescent</h3>
-                                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest max-w-[250px] mx-auto leading-relaxed">
-                                    No recent transactions found in the cloud hub node.
-                                </p>
-                            </div>
-                        </div>
-                    )}
+                    <TransactionLedger uid={user!.uid} />
                 </div>
             </section>
 

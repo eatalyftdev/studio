@@ -37,6 +37,7 @@ import {
     Star
 } from 'lucide-react';
 import { format, subDays, startOfDay } from 'date-fns';
+import TransactionLedger from '@/components/shared/transaction-ledger';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 
@@ -243,21 +244,7 @@ export default function DriverWalletPage() {
                     </Link>
                 </div>
 
-                <div className="space-y-4">
-                    {transactions && transactions.filter(t => t.id !== '_init').length > 0 ? (
-                        transactions.filter(t => t.id !== '_init').map((tx) => (
-                            <TransactionRow key={tx.id} tx={tx} />
-                        ))
-                    ) : (
-                        <div className="py-24 text-center opacity-20 grayscale border-2 border-dashed border-border/50 rounded-[3rem] bg-secondary/10 flex flex-col items-center justify-center gap-6">
-                            <Receipt size={48} className="text-muted-foreground" />
-                            <div className="space-y-1">
-                                <h4 className="text-lg font-black uppercase tracking-tighter">Ledger Quiescent</h4>
-                                <p className="text-[10px] font-black uppercase tracking-widest opacity-60">No recent transactions synchronized.</p>
-                            </div>
-                        </div>
-                    )}
-                </div>
+                <TransactionLedger uid={user!.uid} />
             </section>
 
             <div className="p-10 rounded-[3.5rem] bg-secondary/30 border border-border/50 text-center space-y-6">

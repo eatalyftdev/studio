@@ -35,6 +35,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import TransactionLedger from '@/components/shared/transaction-ledger';
 import Link from 'next/link';
 
 type WalletData = {
@@ -124,37 +125,7 @@ export default function InfluencerWalletPage() {
                         </div>
                     </div>
 
-                    <div className="flex flex-col gap-4">
-                        {transactions?.filter(t => t.id !== '_init').map((tx) => (
-                            <div key={tx.id} className="flex items-center justify-between p-6 rounded-[2rem] bg-card border border-border/50 hover:border-primary/30 transition-all duration-500 group shadow-sm active:scale-[0.98]">
-                                <div className="flex items-center gap-5">
-                                    <div className={cn(
-                                        "size-14 rounded-2xl flex items-center justify-center border transition-all duration-500 group-hover:scale-110",
-                                        (tx.type === 'credit' || tx.type === 'promo_reward_split') ? "bg-green-500/10 text-green-500 border-green-500/20" : "bg-red-500/10 text-red-500 border-red-500/20"
-                                    )}>
-                                        <TrendingUp size={24} />
-                                    </div>
-                                    <div>
-                                        <p className="font-black text-sm uppercase tracking-tight text-foreground">{tx.details || (tx.type === 'promo_reward_split' ? 'Campaign Reward' : 'Adjustment')}</p>
-                                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest mt-1 opacity-60">{tx.transactionDate ? format(tx.transactionDate.toDate(), 'MMM d, p') : 'Processing'}</p>
-                                    </div>
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-lg font-black text-green-500 tracking-tighter leading-none">+₣{(tx.influencerYield || tx.amount).toLocaleString()}</p>
-                                    <Badge variant="outline" className="text-[8px] font-black uppercase border-none opacity-40 mt-2">Verified Yield</Badge>
-                                </div>
-                            </div>
-                        ))}
-                        {(!transactions || transactions.filter(t => t.id !== '_init').length === 0) && (
-                            <div className="py-24 text-center opacity-30 grayscale border-2 border-dashed border-border/50 rounded-[3rem] bg-secondary/10 flex flex-col items-center justify-center gap-6">
-                                <Receipt size={48} className="text-muted-foreground mb-6" />
-                                <div className="space-y-1">
-                                    <h4 className="text-lg font-black uppercase tracking-tighter text-foreground">Ledger Quiescent</h4>
-                                    <p className="text-[10px] font-black uppercase tracking-widest">No yield nodes synchronized in current cycle.</p>
-                                </div>
-                            </div>
-                        )}
-                    </div>
+                    <TransactionLedger uid={user!.uid} />
                 </section>
             </main>
         </div>
