@@ -1,95 +1,130 @@
 /**
- * @fileOverview Universal EataSync Service Worker.
- * Handles offline persistence, background push notifications, and asset caching.
+ * @fileOverview Universal EataSync Service Worker v3.
+ * Network-first for navigation, cache-first for static assets.
+ * Supports push notifications, background sync, and update flow.
  */
 
-const CACHE_NAME = 'eatalyft-hub-v2';
+const CACHE_NAME = 'eatalyft-hub-v3';
 const ASSETS_TO_CACHE = [
   '/',
-  '/dashboard',
   '/favicon.png',
   '/car-icon.svg',
   '/bike-icon.svg',
-  '/notification.mp3'
+  '/notification.mp3',
+  '/manifest.json',
 ];
 
+// Install: pre-cache critical assets
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE);
+      return cache.addAll(ASSETS_TO_CACHE.map(url => new Request(url, { cache: 'reload' })));
+    }).catch(() => {
+      // Non-fatal: some assets may not exist yet
     })
   );
+  // Take over immediately, even if old SW is active
   self.skipWaiting();
 });
 
+// Activate: purge old caches and claim all clients
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
-            return caches.delete(cacheName);
+    caches.keys().then((cacheNames) =>
+      Promise.all(
+        cacheNames.map((name) => {
+          if (name !== CACHE_NAME) {
+            return caches.delete(name);
           }
         })
-      );
-    })
+      )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
+// Message: handle skipWaiting from client update banners
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+// Fetch: network-first for navigation, cache-first for static assets
 self.addEventListener('fetch', (event) => {
-  // Strategy: Network first, fallback to cache for static assets
-  if (event.request.mode === 'navigate' || 
-      (event.request.method === 'GET' && 
-       event.request.headers.get('accept').includes('text/html'))) {
+  const url = new URL(event.request.url);
+
+  // Skip non-GET and cross-origin requests
+  if (event.request.method !== 'GET') return;
+  if (url.origin !== self.location.origin && !url.hostname.includes('googleapis')) return;
+
+  // API calls: always network, never cache
+  if (url.pathname.startsWith('/api/')) {
+    event.respondWith(fetch(event.request).catch(() => new Response('', { status: 503 })));
+    return;
+  }
+
+  // Navigation requests: network first, fallback to cached /
+  if (event.request.mode === 'navigate' || event.request.headers.get('accept')?.includes('text/html')) {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match('/'))
+      fetch(event.request)
+        .catch(() => caches.match('/').then(r => r || new Response('Offline', { status: 503 })))
     );
-  } else {
-    event.respondWith(
-      caches.match(event.request).then((response) => {
-        return response || fetch(event.request);
-      })
+    return;
+  }
+
+  // Static assets: cache first, then network
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(event.request).then((response) => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return response;
+      });
+    }).catch(() => new Response('', { status: 503 }))
+  );
+});
+
+// Push Notifications (FCM fallback)
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+  try {
+    const data = event.data.json();
+    const title = data.notification?.title || data.title || 'EataLyft';
+    const options = {
+      body: data.notification?.body || data.body || 'You have a new notification.',
+      icon: '/favicon.png',
+      badge: '/favicon.png',
+      tag: data.tag || 'eatalyft-notification',
+      data: data.data || {},
+      requireInteraction: data.requireInteraction || false,
+      actions: data.actions || [],
+    };
+    event.waitUntil(self.registration.showNotification(title, options));
+  } catch (e) {
+    const text = event.data.text();
+    event.waitUntil(
+      self.registration.showNotification('EataLyft', { body: text, icon: '/favicon.png' })
     );
   }
 });
 
-// background Push Notification Handling (FCM fallback)
-self.addEventListener('push', (event) => {
-  if (!event.data) return;
-  const data = event.data.json();
-  
-  const options = {
-    body: data.notification.body,
-    icon: '/favicon.png',
-    badge: '/favicon.png',
-    data: data.data,
-    vibrate: [200, 100, 200],
-    actions: [
-      { action: 'open', title: 'View Mission' }
-    ]
-  };
-
-  event.waitUntil(
-    self.registration.showNotification(data.notification.title, options)
-  );
-});
-
+// Notification click: navigate to the relevant page
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const urlToOpen = event.notification.data.route || '/dashboard';
-
+  const url = event.notification.data?.url || '/';
   event.waitUntil(
-    clients.matchAll({ type: 'window' }).then((windowClients) => {
-      for (var i = 0; i < windowClients.length; i++) {
-        var client = windowClients[i];
-        if (client.url === urlToOpen && 'focus' in client) {
-          return client.focus();
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
+          client.focus();
+          client.navigate(url);
+          return;
         }
       }
-      if (clients.openWindow) {
-        return clients.openWindow(urlToOpen);
-      }
+      if (clients.openWindow) return clients.openWindow(url);
     })
   );
 });

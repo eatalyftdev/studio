@@ -7,7 +7,7 @@
  */
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { doc, serverTimestamp, updateDoc, collection, query, where, orderBy, limit, getDocs, getDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, updateDoc, collection, query, where, orderBy, limit, getDocs, getDoc, onSnapshot } from 'firebase/firestore';
 import { useFirestore, useUser, useDoc, useMemoFirebase, useFirebaseApp, useCollection } from '@/firebase';
 import { getDatabase, ref, onChildAdded, onChildRemoved, off, remove } from 'firebase/database';
 import LoadingSpinner from '@/components/loading-spinner';
@@ -288,9 +288,42 @@ export default function AgentDashboardPage() {
     }
   };
 
+  const [activeJobStatus, setActiveJobStatus] = useState<string | null>(null);
+
+  // Watch currentJobId in both food_orders and parcels to auto-clear stale lock
+  useEffect(() => {
+      if (!agent?.currentJobId || !firestore) {
+          setActiveJobStatus(null);
+          return;
+      }
+      const jobId = agent.currentJobId;
+      const onStatusUpdate = (status: string | undefined) => {
+          if (!status) return;
+          if (status === 'delivered' || status === 'cancelled') {
+              if (agentProfileRef) {
+                  updateDoc(agentProfileRef, {
+                      currentJobId: null,
+                      availability: 'available',
+                      updatedAt: serverTimestamp()
+                  });
+              }
+              setActiveJobStatus(null);
+          } else {
+              setActiveJobStatus(status);
+          }
+      };
+      const unsubFood = onSnapshot(doc(firestore, 'food_orders', jobId), (snap) => {
+          if (snap.exists()) onStatusUpdate(snap.data()?.status);
+      });
+      const unsubParcel = onSnapshot(doc(firestore, 'parcels', jobId), (snap) => {
+          if (snap.exists()) onStatusUpdate(snap.data()?.status);
+      });
+      return () => { unsubFood(); unsubParcel(); };
+  }, [agent?.currentJobId, firestore, agentProfileRef]);
+
   if (isUserLoading || isAgentLoading) return <LoadingSpinner />;
 
-  if (agent?.currentJobId) {
+  if (agent?.currentJobId && activeJobStatus && activeJobStatus !== 'delivered' && activeJobStatus !== 'cancelled') {
       return (
           <div className="flex h-screen flex-col items-center justify-center p-8 pb-32 bg-background text-center gap-10 animate-in fade-in duration-1000">
               <div className="relative">

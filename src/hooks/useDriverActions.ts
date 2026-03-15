@@ -95,9 +95,8 @@ export function useDriverActions() {
         try {
             const result = await callApi('complete', { rideId, distanceMeters, durationMinutes });
             
-            // Handle Payment Required specifically
             if (result.error === 'PAYMENT_REQUIRED') {
-                return result; // Pass through to UI for QR display
+                return result;
             }
 
             toast({ title: 'Mission Accomplished!', description: `Settlement: ₣${result.fare?.toLocaleString()}` });
@@ -110,5 +109,19 @@ export function useDriverActions() {
         }
     };
 
-    return { isActionLoading, acceptRide, markArrived, beginRide, finishRide };
+    const cancelRide = async (rideId: string) => {
+        if (!rideId) return false;
+        setIsActionLoading(true);
+        try {
+            await callApi('cancel', { rideId });
+            return true;
+        } catch (error: any) {
+            toast({ title: 'Cancel Failed', description: error.message, variant: 'destructive' });
+            return false;
+        } finally {
+            setIsActionLoading(false);
+        }
+    };
+
+    return { isActionLoading, acceptRide, markArrived, beginRide, finishRide, cancelRide };
 }

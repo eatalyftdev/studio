@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * @fileOverview Redefined Lyft Pilot Active Mission Terminal.
- * Optimized mission commencement geometry with fluid scroll logic.
- * Corrected Firestore manifest path to point to the global rides registry.
+ * @fileOverview Driver Active Mission Terminal.
+ * Proper step flow: Accept → Arrived → Start → Complete
+ * Cash payment: requires driver confirmation before completing.
+ * Handles cancelled rides from customer side gracefully.
  */
 
 import React, { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react';
@@ -22,10 +23,8 @@ import {
     MapPin, 
     Clock, 
     Share, 
-    X,
     Star,
     Activity,
-    ArrowRight,
     Loader2,
     Car,
     Plus,
@@ -33,10 +32,11 @@ import {
     LocateFixed,
     ShieldAlert,
     Wallet,
-    QrCode
+    Banknote,
+    AlertTriangle,
+    CheckCheck
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useDriverActions } from '@/hooks/useDriverActions';
@@ -81,6 +81,23 @@ const darkMapStyle = [
 
 const libraries: ('places')[] = ['places'];
 
+// Step indicator
+const STEPS = [
+  { key: 'matched', label: 'En Route', desc: 'Heading to pickup' },
+  { key: 'driver_arriving', label: 'Arrived', desc: 'At pickup point' },
+  { key: 'in_progress', label: 'On Ride', desc: 'Mission in progress' },
+  { key: 'completed', label: 'Done', desc: 'Mission complete' },
+];
+
+function getStepIndex(status: string): number {
+  if (status === 'searching') return 0;
+  if (status === 'matched') return 0;
+  if (status === 'driver_arriving') return 1;
+  if (status === 'in_progress') return 2;
+  if (status === 'completed') return 3;
+  return 0;
+}
+
 function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: { 
     ride: Ride, 
     driver: any, 
@@ -114,8 +131,8 @@ function RideTrackingMap({ ride, driver, isDark, onRouteInfo }: {
                 });
                 if (mapRef.current) {
                     const bounds = new google.maps.LatLngBounds();
-                    bounds.extend({ lat: ride.pickupCoords.latitude, lng: ride.pickupCoords.longitude });
-                    bounds.extend({ lat: ride.dropoffCoords.latitude, lng: ride.dropoffCoords.longitude });
+                    bounds.extend({ lat: ride.pickupCoords!.latitude, lng: ride.pickupCoords!.longitude });
+                    bounds.extend({ lat: ride.dropoffCoords!.latitude, lng: ride.dropoffCoords!.longitude });
                     if (driver?.location) {
                         bounds.extend({ lat: driver.location.latitude, lng: driver.location.longitude });
                     }
@@ -163,7 +180,7 @@ function DriverRideTerminalContent() {
     const firestore = useFirestore();
     const { user: agentUser, isUserLoading } = useUser();
     const { toast } = useToast();
-    const { markArrived, beginRide, finishRide, isActionLoading } = useDriverActions();
+    const { markArrived, beginRide, finishRide, cancelRide, isActionLoading } = useDriverActions();
 
     const [ride, setRide] = useState<Ride | null>(null);
     const [customer, setCustomer] = useState<Customer | null>(null);
@@ -172,7 +189,10 @@ function DriverRideTerminalContent() {
     const [isDark, setIsDark] = useState(false);
     const [driverData, setDriverData] = useState<any>(null);
     const [routeInfo, setRouteInfo] = useState({ distance: '', duration: '', durationValue: 0 });
-    const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+    const [showPaymentRequired, setShowPaymentRequired] = useState(false);
+    const [showCashConfirm, setShowCashConfirm] = useState(false);
+    const [showCancelledDialog, setShowCancelledDialog] = useState(false);
+    const cancelledHandledRef = useRef(false);
 
     const handleRouteInfo = useCallback((info: { distance: string, duration: string, durationValue: number }) => {
         setRouteInfo(info);
@@ -194,8 +214,14 @@ function DriverRideTerminalContent() {
                 setRide(data);
                 setLoadError(null);
 
-                if (data.status === 'completed' || data.status === 'cancelled') {
+                if (data.status === 'completed') {
                     router.replace(`/driver/ride/${rideId}/complete`);
+                    return;
+                }
+
+                if (data.status === 'cancelled' && !cancelledHandledRef.current) {
+                    cancelledHandledRef.current = true;
+                    setShowCancelledDialog(true);
                     return;
                 }
 
@@ -222,23 +248,57 @@ function DriverRideTerminalContent() {
         return () => unsubscribe();
     }, [firestore, rideId, router]);
 
-    const handleFinishMission = async () => {
+    const handlePrimaryAction = async () => {
         if (!ride) return;
-        
+        const { status, paymentMethod } = ride;
+
+        if (status === 'matched') {
+            await markArrived(ride.id);
+        } else if (status === 'driver_arriving') {
+            await beginRide(ride.id);
+        } else if (status === 'in_progress') {
+            if (paymentMethod === 'cash') {
+                setShowCashConfirm(true);
+            } else {
+                await doFinishRide();
+            }
+        }
+    };
+
+    const doFinishRide = async () => {
+        if (!ride) return;
         const distanceMeters = routeInfo.distance ? parseFloat(routeInfo.distance) * 1000 : 5000;
         const durationMinutes = routeInfo.duration ? parseInt(routeInfo.duration) : 15;
-
         const result = await finishRide(ride.id, distanceMeters, durationMinutes);
-        
         if (typeof result === 'object' && result.error === 'PAYMENT_REQUIRED') {
-            setIsPaymentDialogOpen(true);
+            setShowCashConfirm(false);
+            setShowPaymentRequired(true);
             return;
         }
-
         if (result === true) {
+            setShowCashConfirm(false);
             router.replace(`/driver/ride/${ride.id}/complete`);
         }
     };
+
+    const handleCancelledAck = async () => {
+        if (ride?.id) {
+            await cancelRide(ride.id);
+        }
+        router.replace('/driver/dashboard');
+    };
+
+    const primaryLabel = useMemo(() => {
+        if (!ride) return '';
+        switch (ride.status) {
+            case 'matched': return 'I Have Arrived';
+            case 'driver_arriving': return 'Start Ride';
+            case 'in_progress': return ride.paymentMethod === 'cash' ? 'Collect Cash & Complete' : 'Complete Ride';
+            default: return 'Loading...';
+        }
+    }, [ride]);
+
+    const settlementUrl = typeof window !== 'undefined' ? `${window.location.origin}/settle/ride/${rideId}` : '';
 
     if (isLoading || isUserLoading) return <LoadingSpinner />;
 
@@ -266,9 +326,7 @@ function DriverRideTerminalContent() {
         );
     }
 
-    const hasArrived = ride.status === 'driver_arriving';
-    const isInProgress = ride.status === 'in_progress';
-    const settlementUrl = typeof window !== 'undefined' ? `${window.location.origin}/settle/ride/${ride.id}` : '';
+    const stepIndex = getStepIndex(ride.status);
 
     return (
         <div className="flex h-screen flex-col bg-background text-foreground font-display transition-colors duration-700 overflow-hidden">
@@ -282,13 +340,48 @@ function DriverRideTerminalContent() {
                         <h1 className="text-xl font-black uppercase tracking-tighter leading-none">#{ride.id.substring(0,8).toUpperCase()}</h1>
                     </div>
                 </div>
-                <Badge variant="outline" className="hidden sm:flex h-10 px-4 rounded-xl border-primary/20 text-primary font-black uppercase text-[10px] bg-primary/5">
-                    <Activity size={14} className="mr-2 animate-pulse" /> Mission Active
-                </Badge>
+                <div className="flex items-center gap-2">
+                    {ride.paymentMethod === 'cash' && (
+                        <Badge variant="outline" className="h-8 px-3 rounded-xl border-green-500/30 text-green-600 font-black text-[9px] uppercase gap-1.5">
+                            <Banknote size={12} /> Cash
+                        </Badge>
+                    )}
+                    <Badge variant="outline" className="hidden sm:flex h-10 px-4 rounded-xl border-primary/20 text-primary font-black uppercase text-[10px] bg-primary/5">
+                        <Activity size={14} className="mr-2 animate-pulse" /> Mission Active
+                    </Badge>
+                </div>
             </header>
 
+            {/* Step progress bar */}
+            <div className="flex items-center px-6 py-3 bg-background border-b border-border/30 gap-0 shrink-0">
+                {STEPS.map((step, i) => (
+                    <React.Fragment key={step.key}>
+                        <div className={cn(
+                            "flex flex-col items-center gap-1 flex-shrink-0",
+                            i <= stepIndex ? "text-primary" : "text-muted-foreground/40"
+                        )}>
+                            <div className={cn(
+                                "size-7 rounded-full flex items-center justify-center text-[10px] font-black border-2 transition-all",
+                                i < stepIndex ? "bg-primary border-primary text-white" :
+                                i === stepIndex ? "bg-primary/10 border-primary text-primary animate-pulse" :
+                                "bg-secondary border-border"
+                            )}>
+                                {i < stepIndex ? <CheckCheck size={12} /> : i + 1}
+                            </div>
+                            <span className="text-[8px] font-black uppercase tracking-widest hidden sm:block">{step.label}</span>
+                        </div>
+                        {i < STEPS.length - 1 && (
+                            <div className={cn(
+                                "flex-1 h-0.5 mx-1 transition-all",
+                                i < stepIndex ? "bg-primary" : "bg-border"
+                            )} />
+                        )}
+                    </React.Fragment>
+                ))}
+            </div>
+
             <main className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
-                <section className="h-[40vh] lg:flex-1 relative bg-secondary/20 shrink-0 lg:min-h-full">
+                <section className="h-[35vh] lg:flex-1 relative bg-secondary/20 shrink-0 lg:min-h-full">
                     <RideTrackingMap ride={ride} driver={driverData} isDark={isDark} onRouteInfo={handleRouteInfo} />
                     <div className="absolute inset-0 bg-gradient-to-b from-background/20 via-transparent to-background/20 pointer-events-none"></div>
                     <div className="absolute right-4 top-4 flex flex-col gap-2 z-10">
@@ -296,98 +389,164 @@ function DriverRideTerminalContent() {
                         <button className="size-10 bg-background/80 backdrop-blur-md rounded-xl flex items-center justify-center border border-border shadow-xl active:scale-90 transition-transform"><Minus size={20} /></button>
                         <button className="size-10 bg-primary rounded-xl flex items-center justify-center text-white shadow-neon mt-2 active:scale-90 transition-transform"><LocateFixed size={20} /></button>
                     </div>
+                    {routeInfo.duration && (
+                        <div className="absolute left-4 bottom-4 z-10 bg-background/90 backdrop-blur-md rounded-xl px-3 py-2 border border-border/50 shadow-xl">
+                            <div className="flex items-center gap-2 text-xs font-black">
+                                <Clock size={12} className="text-primary" />
+                                <span>{routeInfo.duration}</span>
+                                <span className="text-muted-foreground">•</span>
+                                <span>{routeInfo.distance}</span>
+                            </div>
+                        </div>
+                    )}
                 </section>
 
                 <section className="flex-1 lg:w-[420px] lg:flex-none bg-background border-t lg:border-t-0 lg:border-l border-border/50 shadow-2xl flex flex-col z-30 overflow-hidden">
                     <div className="flex-1 overflow-y-auto no-scrollbar pb-10">
-                        <div className="p-8 space-y-10">
-                            <div className="text-center space-y-2">
-                                <h2 className="text-2xl font-black uppercase tracking-tighter leading-none">{ride.status.replace(/_/g, ' ')}</h2>
-                                <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] opacity-60">Mobility Terminal Node</p>
+                        <div className="p-6 space-y-6">
+                            <div className="text-center space-y-1">
+                                <h2 className="text-lg font-black uppercase tracking-tighter leading-none">
+                                    {STEPS[stepIndex]?.label} — {STEPS[stepIndex]?.desc}
+                                </h2>
+                                <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.3em] opacity-60">Mobility Terminal Node</p>
                             </div>
 
-                            <div className="bg-card rounded-[2.5rem] p-8 border border-border/50 shadow-sm space-y-8 relative overflow-hidden group">
+                            <div className="bg-card rounded-[2.5rem] p-6 border border-border/50 shadow-sm space-y-6 relative overflow-hidden group">
                                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
-                                <div className="flex items-center gap-5">
-                                    <div className="relative">
-                                        <Avatar className="size-16 rounded-[1.5rem] border-2 border-primary/20 p-0.5 shadow-xl">
-                                            <AvatarImage src={customer?.photoURL} className="object-cover" />
-                                            <AvatarFallback className="font-black bg-secondary text-primary uppercase text-lg">{customer?.firstName?.[0] || 'U'}</AvatarFallback>
-                                        </Avatar>
-                                    </div>
+                                <div className="flex items-center gap-4">
+                                    <Avatar className="size-14 rounded-[1.5rem] border-2 border-primary/20 p-0.5 shadow-xl">
+                                        <AvatarFallback className="font-black bg-secondary text-primary uppercase text-lg">{customer?.firstName?.[0] || 'U'}</AvatarFallback>
+                                    </Avatar>
                                     <div className="flex-1 min-w-0">
                                         <span className="text-[9px] font-black text-primary uppercase tracking-[0.3em]">Passenger</span>
-                                        <h3 className="text-lg font-black uppercase tracking-tighter truncate text-foreground">{customer?.firstName} {customer?.lastName}</h3>
-                                        <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black mt-2 w-fit">
+                                        <h3 className="text-base font-black uppercase tracking-tighter truncate text-foreground">{customer?.firstName} {customer?.lastName}</h3>
+                                        <div className="flex items-center gap-1 bg-amber-500/10 text-amber-500 px-2 py-0.5 rounded-lg text-[9px] font-black mt-1 w-fit">
                                             <Star size={10} className="fill-current" /> <span>{customer?.rating || '5.0'}</span>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="space-y-6 relative pl-2 border-l-2 border-dashed border-border/50 ml-2">
-                                    <div className="flex items-start gap-5 relative">
-                                        <div className="size-3 rounded-full bg-primary absolute -left-[11px] top-1.5 border-4 border-card"></div>
+                                <div className="space-y-4 relative pl-2 border-l-2 border-dashed border-border/50 ml-2">
+                                    <div className="flex items-start gap-4 relative">
+                                        <div className="size-2.5 rounded-full bg-primary absolute -left-[10px] top-1.5 border-4 border-card"></div>
                                         <div className="min-w-0">
-                                            <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest block mb-1">Pick Up Point</span>
+                                            <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest block mb-0.5">Pickup</span>
                                             <p className="text-xs font-black uppercase truncate text-foreground">{ride.pickupAddress}</p>
                                         </div>
                                     </div>
-                                    <div className="flex items-start gap-5 relative">
-                                        <div className="size-3 rounded-none rotate-45 bg-foreground absolute -left-[11px] top-1.5 border-4 border-card"></div>
+                                    <div className="flex items-start gap-4 relative">
+                                        <div className="size-2.5 rounded-none rotate-45 bg-foreground absolute -left-[10px] top-1.5 border-4 border-card"></div>
                                         <div className="min-w-0">
-                                            <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest block mb-1">Destination Hub</span>
+                                            <span className="text-[8px] font-black uppercase text-muted-foreground tracking-widest block mb-0.5">Destination</span>
                                             <p className="text-xs font-black uppercase truncate text-foreground">{ride.dropoffAddress}</p>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="pt-6 border-t border-border/10 flex items-center justify-between">
+                                <div className="pt-4 border-t border-border/10 flex items-center justify-between">
                                     <div className="flex flex-col">
-                                        <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Est. Fare</span>
-                                        <span className="text-xl font-black text-primary tracking-tighter">₣ {(ride.fare || 0).toLocaleString()}</span>
+                                        <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Fare</span>
+                                        <span className="text-2xl font-black text-primary tracking-tighter">₣ {(ride.fare || 0).toLocaleString()}</span>
                                     </div>
                                     <div className="text-right">
-                                        <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Route Data</span>
-                                        <p className="text-xs font-black uppercase text-foreground">{routeInfo.distance || '--'} • {routeInfo.duration || '--'}</p>
+                                        <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Payment</span>
+                                        <p className={cn("text-xs font-black uppercase mt-0.5", ride.paymentMethod === 'cash' ? 'text-green-600' : 'text-primary')}>
+                                            {ride.paymentMethod === 'cash' ? '💵 Cash' : ride.paymentMethod === 'wallet' ? '💳 Wallet' : '📱 Mobile'}
+                                        </p>
                                     </div>
                                 </div>
                             </div>
+
+                            {ride.paymentMethod === 'cash' && ride.status === 'in_progress' && (
+                                <div className="bg-green-500/10 border border-green-500/20 rounded-2xl p-4 flex items-start gap-3">
+                                    <Banknote className="text-green-600 shrink-0 mt-0.5" size={18} />
+                                    <div>
+                                        <p className="text-xs font-black text-green-700 dark:text-green-400 uppercase tracking-widest">Cash Payment</p>
+                                        <p className="text-[10px] text-green-600/80 mt-0.5 font-medium">When you reach the destination, collect ₣{(ride.fare || 0).toLocaleString()} from the passenger before tapping Complete.</p>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </div>
 
-                    <div className="p-6 bg-background border-t border-border/50 space-y-4 shrink-0 pb-10 sticky bottom-0 z-40">
-                        <div className="grid grid-cols-2 gap-4">
-                            <Button asChild variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 flex flex-col gap-1 transition-all">
+                    <div className="p-6 bg-background border-t border-border/50 space-y-3 shrink-0 pb-10 sticky bottom-0 z-40">
+                        <div className="grid grid-cols-2 gap-3">
+                            <Button asChild variant="outline" className="h-12 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 flex flex-col gap-0.5 transition-all">
                                 <Link href={ride.chatId ? `/chat/${ride.chatId}` : '#'}>
-                                    <MessageSquare size={18} className="text-primary" />
+                                    <MessageSquare size={16} className="text-primary" />
                                     <span className="text-[10px] font-black uppercase tracking-widest">Chat</span>
                                 </Link>
                             </Button>
-                            <Button variant="outline" className="h-14 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 flex flex-col gap-1 transition-all" asChild>
+                            <Button variant="outline" className="h-12 rounded-2xl border-border bg-secondary/30 hover:bg-primary/5 flex flex-col gap-0.5 transition-all" asChild>
                                 <a href={`tel:${customer?.phoneNumber || ''}`}>
-                                    <Phone size={18} className="text-primary" />
-                                    <span className="text-[10px] font-black uppercase tracking-widest">Call Hub</span>
+                                    <Phone size={16} className="text-primary" />
+                                    <span className="text-[10px] font-black uppercase tracking-widest">Call</span>
                                 </a>
                             </Button>
                         </div>
 
                         <Button 
-                            onClick={() => {
-                                if (hasArrived) beginRide(ride.id);
-                                else if (isInProgress) handleFinishMission();
-                                else markArrived(ride.id);
-                            }} 
+                            onClick={handlePrimaryAction}
                             disabled={isActionLoading}
-                            className="w-full h-16 bg-primary hover:bg-red-600 text-white font-black rounded-[1.5rem] text-sm uppercase tracking-[0.2em] shadow-2xl transition-all active:scale-[0.98] group"
+                            className={cn(
+                                "w-full h-16 text-white font-black rounded-[1.5rem] text-sm uppercase tracking-[0.2em] shadow-2xl transition-all active:scale-[0.98]",
+                                ride.status === 'in_progress' && ride.paymentMethod === 'cash' 
+                                    ? "bg-green-600 hover:bg-green-700 shadow-green-600/20" 
+                                    : "bg-primary hover:bg-red-600"
+                            )}
                         >
-                            {isActionLoading ? <Loader2 className="animate-spin mr-2" /> : null}
-                            <span>{hasArrived ? 'Start Mission' : (isInProgress ? 'Finish Mission' : 'I Have Arrived')}</span>
+                            {isActionLoading ? <Loader2 className="animate-spin mr-2" size={20} /> : null}
+                            {ride.paymentMethod === 'cash' && ride.status === 'in_progress' ? (
+                                <Banknote size={20} className="mr-2" />
+                            ) : null}
+                            <span>{primaryLabel}</span>
                         </Button>
                     </div>
                 </section>
             </main>
 
-            <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
+            {/* Cash Collection Confirmation Dialog */}
+            <Dialog open={showCashConfirm} onOpenChange={setShowCashConfirm}>
+                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
+                    <DialogHeader className="p-8 bg-green-500/10 border-b border-green-500/20">
+                        <div className="size-14 rounded-2xl bg-green-500/20 flex items-center justify-center text-green-600 mb-4">
+                            <Banknote size={28} />
+                        </div>
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter text-green-700 dark:text-green-400">Confirm Cash Collected</DialogTitle>
+                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                            Confirm you have received the cash payment from the passenger.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="p-8 space-y-6">
+                        <div className="bg-secondary/20 p-6 rounded-[1.5rem] border border-border/50 text-center">
+                            <span className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-60">Amount to Collect</span>
+                            <h3 className="text-4xl font-black tracking-tighter text-foreground mt-2">₣ {(ride?.fare || 0).toLocaleString()}</h3>
+                            <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mt-2">Cash Payment — collect before completing</p>
+                        </div>
+
+                        <div className="flex gap-3">
+                            <Button 
+                                variant="outline" 
+                                className="flex-1 h-14 rounded-xl font-black text-[10px] uppercase tracking-widest"
+                                onClick={() => setShowCashConfirm(false)}
+                            >
+                                Not Yet
+                            </Button>
+                            <Button 
+                                className="flex-1 h-14 rounded-xl bg-green-600 hover:bg-green-700 font-black text-[10px] uppercase tracking-widest gap-2"
+                                onClick={doFinishRide}
+                                disabled={isActionLoading}
+                            >
+                                {isActionLoading ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
+                                Cash Collected
+                            </Button>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Wallet Insufficient / Payment QR Dialog */}
+            <Dialog open={showPaymentRequired} onOpenChange={setShowPaymentRequired}>
                 <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl">
                     <DialogHeader className="p-8 bg-secondary/30 border-b border-border/10">
                         <div className="size-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-4">
@@ -395,15 +554,14 @@ function DriverRideTerminalContent() {
                         </div>
                         <DialogTitle className="text-2xl font-black uppercase tracking-tighter">Settlement Required</DialogTitle>
                         <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">
-                            User wallet node has insufficient liquidity.
+                            Passenger wallet has insufficient balance. Share this link to complete payment.
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="p-8 space-y-8">
+                    <div className="p-8 space-y-6">
                         <div className="bg-secondary/20 p-6 rounded-[1.5rem] border border-border/50 text-center">
-                            <span className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-60">Final Manifest Fare</span>
-                            <h3 className="text-4xl font-black tracking-tighter text-foreground mt-2">₣ {ride.fare.toLocaleString()}</h3>
+                            <span className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground opacity-60">Outstanding Fare</span>
+                            <h3 className="text-4xl font-black tracking-tighter text-foreground mt-2">₣ {(ride.fare || 0).toLocaleString()}</h3>
                         </div>
-
                         <div className="flex flex-col gap-4">
                             <div className="flex items-center justify-center p-4 bg-white rounded-2xl shadow-inner border border-slate-100">
                                 <img 
@@ -413,18 +571,52 @@ function DriverRideTerminalContent() {
                                 />
                             </div>
                             <p className="text-[10px] text-center font-bold text-muted-foreground uppercase tracking-widest leading-relaxed">
-                                Client must scan this code to fulfill the mission fare via EataPay or Mobile Money.
+                                Passenger scans this to pay via EataPay or Mobile Money.
                             </p>
                         </div>
-
                         <div className="flex gap-3">
-                            <Button variant="outline" className="flex-1 h-14 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2" onClick={() => navigator.clipboard.writeText(settlementUrl).then(() => toast({ title: "Link Secured" }))}>
+                            <Button 
+                                variant="outline" 
+                                className="flex-1 h-14 rounded-xl font-black text-[10px] uppercase tracking-widest gap-2" 
+                                onClick={() => navigator.clipboard.writeText(settlementUrl).then(() => toast({ title: "Link Copied" }))}
+                            >
                                 <Share size={16} /> Copy Link
                             </Button>
-                            <Button className="flex-1 h-14 rounded-xl bg-primary hover:bg-red-600 font-black text-[10px] uppercase tracking-widest" onClick={() => setIsPaymentDialogOpen(false)}>
+                            <Button 
+                                className="flex-1 h-14 rounded-xl bg-primary hover:bg-red-600 font-black text-[10px] uppercase tracking-widest" 
+                                onClick={() => setShowPaymentRequired(false)}
+                            >
                                 Done
                             </Button>
                         </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Ride Cancelled Dialog */}
+            <Dialog open={showCancelledDialog} onOpenChange={() => {}}>
+                <DialogContent className="max-w-md rounded-[2.5rem] p-0 overflow-hidden border-none shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()}>
+                    <DialogHeader className="p-8 bg-destructive/10 border-b border-destructive/10">
+                        <div className="size-14 rounded-2xl bg-destructive/10 flex items-center justify-center text-destructive mb-4">
+                            <AlertTriangle size={28} />
+                        </div>
+                        <DialogTitle className="text-2xl font-black uppercase tracking-tighter text-destructive">Ride Cancelled</DialogTitle>
+                        <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                            This ride has been cancelled by the passenger or system.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="p-8 space-y-6">
+                        <p className="text-sm text-center text-muted-foreground font-medium leading-relaxed">
+                            Your status will be reset to <strong>Available</strong> and you'll be returned to the dispatch hub to receive new missions.
+                        </p>
+                        <Button 
+                            className="w-full h-14 rounded-xl bg-primary hover:bg-red-600 font-black text-[10px] uppercase tracking-widest"
+                            onClick={handleCancelledAck}
+                            disabled={isActionLoading}
+                        >
+                            {isActionLoading ? <Loader2 className="animate-spin mr-2" size={16} /> : null}
+                            Return to Dashboard
+                        </Button>
                     </div>
                 </DialogContent>
             </Dialog>
@@ -442,25 +634,14 @@ export default function DriverRidePage() {
     });
 
     if (!isKeyValid) {
-        return (
-            <div className="flex h-screen flex-col items-center justify-center p-8 bg-background text-center gap-6">
-                <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center text-primary animate-pulse">
-                    <ShieldAlert size={40} />
-                </div>
-                <div className="space-y-2">
-                    <h2 className="text-2xl font-black uppercase tracking-tighter">Geospatial Node Offline</h2>
-                    <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest max-w-xs mx-auto leading-relaxed">
-                        The mobility grid requires a valid API key.
-                    </p>
-                </div>
-                <Button variant="outline" className="rounded-xl px-10 h-14 font-black uppercase tracking-widest text-[10px]" onClick={() => window.location.reload()}>
-                    Re-initialize Cluster
-                </Button>
-            </div>
-        );
+        return <DriverRideTerminalContent />;
     }
 
-    if (loadError) return <div className="flex h-screen items-center justify-center uppercase font-black text-primary p-8 text-center bg-background">Map Node Failure</div>;
+    if (loadError) return (
+        <div className="flex h-screen items-center justify-center bg-background text-muted-foreground text-sm font-black uppercase tracking-widest">
+            Maps Unavailable
+        </div>
+    );
     if (!isLoaded) return <LoadingSpinner />;
 
     return (

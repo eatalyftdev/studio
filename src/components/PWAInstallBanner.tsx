@@ -1,16 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { usePWAInstall } from '@/hooks/use-pwa-install';
-import { X, Download, Smartphone } from 'lucide-react';
+import { X, Download, Smartphone, RefreshCw } from 'lucide-react';
+
+const DISMISS_KEY = 'eatalyft_pwa_dismissed_until';
+const DISMISS_DAYS = 7;
 
 export default function PWAInstallBanner() {
   const { isInstallable, isStandalone, justInstalled, promptInstall } = usePWAInstall();
-  const [dismissed, setDismissed] = useState(false);
   const [visible, setVisible] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -22,26 +26,44 @@ export default function PWAInstallBanner() {
       !(window.navigator as any).standalone;
     setIsIOS(ios);
 
-    // Show the banner after a short delay so the page settles first
-    const timer = setTimeout(() => setVisible(true), 2000);
-    return () => clearTimeout(timer);
+    // Check dismissal expiry
+    const dismissedUntil = parseInt(localStorage.getItem(DISMISS_KEY) || '0');
+    const isDismissed = Date.now() < dismissedUntil;
+
+    if (!isDismissed) {
+      // Show install banner after a short delay
+      const timer = setTimeout(() => setVisible(true), 3000);
+      return () => clearTimeout(timer);
+    }
   }, []);
 
-  // Don't render anything until client-side to prevent hydration mismatch
-  if (!mounted) return null;
+  // Watch for service worker updates (for existing users)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
-  // Never show when already running as an installed PWA
-  if (isStandalone) return null;
+    navigator.serviceWorker.ready.then((reg) => {
+      reg.addEventListener('updatefound', () => {
+        const newWorker = reg.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            // New version available
+            setWaitingWorker(newWorker);
+            setUpdateAvailable(true);
+          }
+        });
+      });
+    });
 
-  // Hide after user installs
-  if (justInstalled) return null;
-
-  // Hide if dismissed this session
-  if (dismissed) return null;
-
-  // Only show if the browser supports install OR if it's iOS
-  const canShow = isInstallable || isIOS;
-  if (!canShow || !visible) return null;
+    // When controller changes (after skipWaiting), reload
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!refreshing) {
+        refreshing = true;
+        window.location.reload();
+      }
+    });
+  }, []);
 
   const handleInstall = async () => {
     if (isIOS) {
@@ -51,58 +73,108 @@ export default function PWAInstallBanner() {
     await promptInstall();
   };
 
-  const handleDismiss = () => {
-    setDismissed(true);
+  const handleDismiss = useCallback(() => {
+    const until = Date.now() + DISMISS_DAYS * 24 * 60 * 60 * 1000;
+    localStorage.setItem(DISMISS_KEY, String(until));
+    setVisible(false);
     setShowIOSGuide(false);
-  };
+  }, []);
+
+  const handleUpdate = useCallback(() => {
+    if (waitingWorker) {
+      waitingWorker.postMessage('SKIP_WAITING');
+    }
+    setUpdateAvailable(false);
+  }, [waitingWorker]);
+
+  if (!mounted) return null;
+  if (isStandalone) return null;
+  if (justInstalled) return null;
 
   return (
     <>
-      {/* Install Banner */}
-      <div
-        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9999] w-[calc(100%-2rem)] max-w-sm"
-        style={{ animation: 'pwaSlideUp 0.4s ease-out' }}
-      >
-        <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-700">
-          <div className="flex items-start gap-3 p-4">
-            <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-red-50 dark:bg-red-950 flex items-center justify-center">
-              <img src="/favicon.png" alt="EataLyft" className="w-8 h-8 rounded-lg object-cover" />
+      {/* SW Update Banner — shown to existing users when a new version is cached */}
+      {updateAvailable && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] w-[calc(100%-2rem)] max-w-sm animate-in slide-in-from-top-4 duration-300">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-700">
+            <div className="flex items-start gap-3 p-4">
+              <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950 flex items-center justify-center">
+                <RefreshCw className="w-5 h-5 text-blue-600" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Update Available</p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
+                  A new version of EataLyft is ready. Refresh to get the latest.
+                </p>
+              </div>
+              <button
+                onClick={() => setUpdateAvailable(false)}
+                className="flex-shrink-0 p-1 text-zinc-400 hover:text-zinc-600 transition-colors rounded-full"
+                aria-label="Dismiss"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                Install EataLyft
-              </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
-                Add to your home screen for faster access, offline support & live notifications.
-              </p>
+            <div className="px-4 pb-4">
+              <button
+                onClick={handleUpdate}
+                className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-medium py-2.5 px-4 rounded-xl transition-colors"
+              >
+                <RefreshCw className="w-4 h-4" />
+                Refresh & Update
+              </button>
             </div>
-            <button
-              onClick={handleDismiss}
-              className="flex-shrink-0 p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors rounded-full"
-              aria-label="Dismiss"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="px-4 pb-4 flex gap-2">
-            <button
-              onClick={handleInstall}
-              className="flex-1 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-sm font-medium py-2.5 px-4 rounded-xl transition-colors"
-            >
-              <Download className="w-4 h-4" />
-              Install App
-            </button>
-            <button
-              onClick={handleDismiss}
-              className="px-4 py-2.5 text-sm text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 border border-zinc-200 dark:border-zinc-700 rounded-xl transition-colors"
-            >
-              Not now
-            </button>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* iOS Step-by-step Guide Modal */}
+      {/* Install Banner — shown to users who haven't installed the app */}
+      {visible && (isInstallable || isIOS) && (
+        <div
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9998] w-[calc(100%-2rem)] max-w-sm"
+          style={{ animation: 'pwaSlideUp 0.4s ease-out' }}
+        >
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-700">
+            <div className="flex items-start gap-3 p-4">
+              <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-red-50 dark:bg-red-950 flex items-center justify-center">
+                <img src="/favicon.png" alt="EataLyft" className="w-8 h-8 rounded-lg object-cover" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                  Install EataLyft
+                </p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
+                  Add to your home screen for faster access, offline support & live notifications.
+                </p>
+              </div>
+              <button
+                onClick={handleDismiss}
+                className="flex-shrink-0 p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors rounded-full"
+                aria-label="Dismiss"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="px-4 pb-4 flex gap-2">
+              <button
+                onClick={handleInstall}
+                className="flex-1 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-sm font-medium py-2.5 px-4 rounded-xl transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                Install App
+              </button>
+              <button
+                onClick={handleDismiss}
+                className="px-4 py-2.5 text-sm text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 border border-zinc-200 dark:border-zinc-700 rounded-xl transition-colors"
+              >
+                Not now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* iOS Step-by-step Guide */}
       {showIOSGuide && (
         <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-sm flex items-end justify-center p-4">
           <div

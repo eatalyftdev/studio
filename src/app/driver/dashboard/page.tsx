@@ -175,9 +175,41 @@ export default function DriverDashboardPage() {
     }
   };
 
+  const [activeMissionStatus, setActiveMissionStatus] = useState<string | null>(null);
+
+  // Check if the currentJobId ride is actually still active (not cancelled/completed)
+  useEffect(() => {
+      if (!driver?.currentJobId || !firestore) {
+          setActiveMissionStatus(null);
+          return;
+      }
+      const rideRef = doc(firestore, 'rides', driver.currentJobId);
+      const unsub = onSnapshot(rideRef, async (snap) => {
+          if (!snap.exists()) {
+              setActiveMissionStatus(null);
+              return;
+          }
+          const status = snap.data()?.status;
+          if (status === 'cancelled' || status === 'completed') {
+              // Ride ended — clear driver lock
+              if (driverProfileRef) {
+                  updateDoc(driverProfileRef, {
+                      currentJobId: null,
+                      availability: 'available',
+                      updatedAt: serverTimestamp()
+                  });
+              }
+              setActiveMissionStatus(null);
+          } else {
+              setActiveMissionStatus(status);
+          }
+      });
+      return () => unsub();
+  }, [driver?.currentJobId, firestore, driverProfileRef]);
+
   if (isUserLoading || isDriverLoading || areReviewsLoading) return <LoadingSpinner />;
   
-  if (driver?.currentJobId) {
+  if (driver?.currentJobId && activeMissionStatus && activeMissionStatus !== 'cancelled' && activeMissionStatus !== 'completed') {
       return (
           <div className="flex h-screen flex-col items-center justify-center p-8 pb-32 bg-background text-center gap-8 animate-in fade-in duration-700">
               <div className="relative">
