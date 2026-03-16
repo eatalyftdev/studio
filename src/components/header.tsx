@@ -5,7 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, User as UserIcon, LogOut, Sun, Moon, Globe, ChevronDown } from "lucide-react";
+import { Menu, User as UserIcon, LogOut, Sun, Moon, Globe, ChevronDown, Download, Smartphone } from "lucide-react";
+import { usePWAInstall } from "@/hooks/use-pwa-install";
 import { cn } from "@/lib/utils";
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { signOut } from "firebase/auth";
@@ -84,6 +85,9 @@ export default function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, isUserLoading } = useUser();
+  const { isInstallable, isStandalone, promptInstall } = usePWAInstall();
+  const [isIOS, setIsIOS] = useState(false);
+  const [showIOSGuide, setShowIOSGuide] = useState(false);
   const auth = useAuth();
   const firestore = useFirestore();
   const [isClient, setIsClient] = useState(false);
@@ -99,6 +103,9 @@ export default function Header() {
 
   useEffect(() => {
     setIsClient(true);
+    const ua = navigator.userAgent;
+    const ios = /iphone|ipad|ipod/i.test(ua) && !(window as any).MSStream && !(window.navigator as any).standalone;
+    setIsIOS(ios);
 
     const checkUserRole = async () => {
         if (!user || !firestore) {
@@ -214,6 +221,21 @@ export default function Header() {
              <div className="w-[1px] h-4 bg-border/50"></div>
              <ThemeToggleButton />
            </div>
+
+          {/* Install App Button — visible when installable and not yet in standalone mode */}
+          {isClient && !isStandalone && (isInstallable || isIOS) && (
+            <Button
+              size="sm"
+              onClick={async () => {
+                if (isIOS) { setShowIOSGuide(true); return; }
+                await promptInstall();
+              }}
+              className="h-9 px-4 rounded-full font-bold text-xs uppercase tracking-widest bg-primary text-white hover:bg-red-600 shadow-md shadow-primary/20 flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Install App
+            </Button>
+          )}
 
           {isUserLoading ? null : user ? (
             <DropdownMenu>
