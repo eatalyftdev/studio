@@ -56,6 +56,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import NannyNav from '@/components/nanny/nanny-nav';
 import Image from 'next/image';
+import { PWAInstallButton } from '@/components/pwa-install-button';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -303,7 +304,14 @@ export default function NannyProfilePage() {
                                             <Wallet size={18} /> EataPay Ledger
                                         </Link>
                                     </Button>
-                                    <Button onClick={handleLogout} variant="outline" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white" onClick={handleLogout}>
+                                    <PWAInstallButton
+                                        label="Install EataLyft"
+                                        fullWidth
+                                        variant="outline"
+                                        size="default"
+                                        className="w-full h-16 rounded-[1.5rem] border-primary/20 bg-primary/5 text-primary font-black uppercase tracking-widest text-[10px] hover:bg-primary hover:text-white transition-all"
+                                    />
+                                    <Button onClick={handleLogout} variant="outline" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white">
                                         <LogOut size={18} className="mr-2" /> Disconnect Session
                                     </Button>
                                 </div>

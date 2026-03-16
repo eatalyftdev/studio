@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Sparkles, Globe, ShieldCheck, Camera, Loader2, LayoutGrid } from 'lucide-react';
+import { PWAInstallButton } from '@/components/pwa-install-button';
 
 export default function DownloadAppSection() {
   const firestore = useFirestore();
@@ -77,6 +78,11 @@ export default function DownloadAppSection() {
                 </div>
               </a>
             </Button>
+            <PWAInstallButton
+              label="Install as App"
+              size="lg"
+              className="h-16 px-8 rounded-2xl bg-primary text-white hover:bg-red-600 border border-primary/20 shadow-2xl shadow-primary/20 transition-all active:scale-95 font-black uppercase tracking-widest text-sm"
+            />
           </div>
 
           {/* Device Showcase Registry */}

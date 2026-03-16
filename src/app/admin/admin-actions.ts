@@ -312,8 +312,26 @@ export async function adminAdjustWalletAction(userId: string, data: any) {
 
 export async function getAdminDashboardStats() {
     const db = getDb(); if (!db) return { success: false };
-    const users = await db.collection('users').get();
-    return { success: true, stats: { totalUsers: users.size, totalRevenue: 0, totalMissions: 0, totalVendors: 0 } };
+    const [users, missions, vendors, pageviews, pwaInstalls, pwaClicks] = await Promise.all([
+        db.collection('users').get(),
+        db.collection('rides').get(),
+        db.collection('vendors').get(),
+        db.collection('analytics').doc('pageviews').collection('events').get().catch(() => ({ size: 0 })),
+        db.collection('analytics').doc('pwa').collection('events').where('action', '==', 'installed').get().catch(() => ({ size: 0 })),
+        db.collection('analytics').doc('pwa').collection('events').where('action', '==', 'button_click').get().catch(() => ({ size: 0 })),
+    ]);
+    return {
+        success: true,
+        stats: {
+            totalUsers: users.size,
+            totalRevenue: 0,
+            totalMissions: missions.size,
+            totalVendors: vendors.size,
+            totalPageViews: (pageviews as any).size || 0,
+            totalPWAInstalls: (pwaInstalls as any).size || 0,
+            totalPWAClicks: (pwaClicks as any).size || 0,
+        }
+    };
 }
 
 export async function adminApproveAsset(id: string) {

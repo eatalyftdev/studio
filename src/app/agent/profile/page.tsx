@@ -57,6 +57,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { Card, CardContent } from '@/components/ui/card';
+import { PWAInstallButton } from '@/components/pwa-install-button';
 
 type AgentProfile = {
     id: string;
@@ -304,6 +305,13 @@ export default function AgentProfilePage() {
                                     <Button asChild variant="outline" className="w-full h-14 rounded-2xl font-black uppercase text-[10px] tracking-widest gap-2">
                                         <Link href="/agent/wallet"><Wallet className="size-4" /> Audit Ledger</Link>
                                     </Button>
+                                    <PWAInstallButton
+                                        label="Install EataLyft"
+                                        fullWidth
+                                        variant="outline"
+                                        size="default"
+                                        className="w-full h-14 rounded-2xl border-primary/20 bg-primary/5 text-primary font-black uppercase tracking-widest text-[10px] hover:bg-primary hover:text-white transition-all"
+                                    />
                                     <Button onClick={handleLogout} variant="ghost" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-destructive hover:bg-destructive/10 text-[10px]">
                                         <LogOut size={16} className="mr-2" /> Disconnect Session
                                     </Button>

@@ -38,6 +38,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { PWAInstallButton } from '@/components/pwa-install-button';
 
 export default function AdminProfilePage() {
   const { user } = useAdmin();
@@ -269,6 +270,12 @@ export default function AdminProfilePage() {
             </Card>
           </div>
             <div className="flex items-center justify-end gap-4 pt-4">
+                <PWAInstallButton
+                    label="Install App"
+                    size="default"
+                    variant="outline"
+                    className="border-primary/20 bg-primary/5 text-primary hover:bg-primary hover:text-white font-bold"
+                />
                 <Button variant="outline" onClick={handleLogout} className="border-primary text-primary hover:bg-primary hover:text-white">
                     <LogOut className="mr-2 h-4 w-4" />
                     Sign Out

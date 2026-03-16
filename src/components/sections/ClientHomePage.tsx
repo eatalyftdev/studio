@@ -13,6 +13,7 @@ import { MessageSquare, ShieldCheck, Activity, Loader2 } from 'lucide-react';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import Script from 'next/script';
+import { trackPageView } from '@/lib/analytics';
 
 export default function ClientHomePage() {
   const { isUserLoading } = useUser();
@@ -21,6 +22,7 @@ export default function ClientHomePage() {
 
   useEffect(() => {
     setMounted(true);
+    trackPageView('/');
   }, []);
 
   // 1. Fetch Dynamic Third-Party Configuration Manifest

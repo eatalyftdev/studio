@@ -50,6 +50,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { VerifiedBadge } from '@/components/ui/verified-badge';
+import { PWAInstallButton } from '@/components/pwa-install-button';
 
 const CAMEROON_CITIES = [
     'Douala', 'Yaoundé', 'Bamenda', 'Bafoussam', 'Garoua', 'Maroua', 
@@ -278,7 +279,14 @@ export default function AgencyProfilePage() {
                                     </div>
                                 </div>
 
-                                <Button variant="outline" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white shadow-sm mt-10 transition-all active:scale-95" onClick={handleLogout}>
+                                <PWAInstallButton
+                                    label="Install EataLyft"
+                                    fullWidth
+                                    variant="outline"
+                                    size="default"
+                                    className="w-full h-16 rounded-[1.5rem] border-primary/20 bg-primary/5 text-primary font-black uppercase tracking-widest text-[10px] hover:bg-primary hover:text-white shadow-sm mt-4 transition-all active:scale-95"
+                                />
+                                <Button variant="outline" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white shadow-sm mt-4 transition-all active:scale-95" onClick={handleLogout}>
                                     <LogOut size={18} className="mr-2" /> Terminate Session
                                 </Button>
                             </CardContent>

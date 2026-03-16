@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
-import { Menu, User as UserIcon, LogOut, Sun, Moon, Globe, ChevronDown, Download, Smartphone } from "lucide-react";
-import { usePWAInstall } from "@/hooks/use-pwa-install";
+import { Menu, User as UserIcon, LogOut, Sun, Moon, Globe } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { signOut } from "firebase/auth";
@@ -21,6 +20,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { useTranslation } from "@/lib/i18n.tsx";
 import { doc, getDoc } from "firebase/firestore";
+import { PWAInstallButton } from "@/components/pwa-install-button";
 
 const navLinks = [
   { href: "/#home", label: "nav_home" },
@@ -85,16 +85,12 @@ export default function Header() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, isUserLoading } = useUser();
-  const { isInstallable, isStandalone, promptInstall } = usePWAInstall();
-  const [isIOS, setIsIOS] = useState(false);
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
   const auth = useAuth();
   const firestore = useFirestore();
   const [isClient, setIsClient] = useState(false);
   const { t } = useTranslation();
   const [dashboardUrl, setDashboardUrl] = useState<string | null>(null);
 
-  // Dynamic Branding Sync
   const seoConfigRef = useMemoFirebase(() => {
       if (!firestore) return null;
       return doc(firestore, 'system/settings/seo', 'config');
@@ -103,9 +99,6 @@ export default function Header() {
 
   useEffect(() => {
     setIsClient(true);
-    const ua = navigator.userAgent;
-    const ios = /iphone|ipad|ipod/i.test(ua) && !(window as any).MSStream && !(window.navigator as any).standalone;
-    setIsIOS(ios);
 
     const checkUserRole = async () => {
         if (!user || !firestore) {
@@ -222,19 +215,12 @@ export default function Header() {
              <ThemeToggleButton />
            </div>
 
-          {/* Install App Button — visible when installable and not yet in standalone mode */}
-          {isClient && !isStandalone && (isInstallable || isIOS) && (
-            <Button
-              size="sm"
-              onClick={async () => {
-                if (isIOS) { setShowIOSGuide(true); return; }
-                await promptInstall();
-              }}
-              className="h-9 px-4 rounded-full font-bold text-xs uppercase tracking-widest bg-primary text-white hover:bg-red-600 shadow-md shadow-primary/20 flex items-center gap-1.5"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Install App
-            </Button>
+          {/* PWA Install Button — always visible when not already installed */}
+          {isClient && (
+            <PWAInstallButton
+              label="Install App"
+              className="h-9 px-4 rounded-full font-bold text-xs uppercase tracking-widest bg-primary text-white hover:bg-red-600 shadow-md shadow-primary/20"
+            />
           )}
 
           {isUserLoading ? null : user ? (
@@ -322,6 +308,13 @@ export default function Header() {
                           <ThemeToggleButton />
                         </div>
                     </div>
+
+                    {/* PWA Install in mobile menu */}
+                    <PWAInstallButton
+                      label="Install EataLyft App"
+                      fullWidth
+                      className="h-12 rounded-xl font-bold uppercase tracking-widest text-sm shadow-lg shadow-primary/20"
+                    />
 
                     <div className="flex flex-col gap-3">
                         {user ? (

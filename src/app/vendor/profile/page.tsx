@@ -29,6 +29,7 @@ import Link from 'next/link';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useS3Upload } from '@/hooks/use-s3-upload';
+import { PWAInstallButton } from '@/components/pwa-install-button';
 
 type VendorProfile = {
     id: string;
@@ -287,6 +288,13 @@ export default function VendorProfilePage() {
                     </Button>
                 </div>
                 
+                <PWAInstallButton
+                    label="Install EataLyft App"
+                    fullWidth
+                    variant="outline"
+                    size="default"
+                    className="w-full h-14 rounded-2xl border-primary/20 bg-primary/5 text-primary font-black uppercase tracking-widest text-xs hover:bg-primary hover:text-white transition-all"
+                />
                 <Button onClick={handleLogout} variant="ghost" className="w-full h-14 rounded-2xl font-black uppercase tracking-widest text-xs text-muted-foreground hover:bg-secondary/50">
                     <LogOut size={16} className="mr-2" /> Terminate Session
                 </Button>

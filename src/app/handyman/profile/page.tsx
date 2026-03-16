@@ -54,6 +54,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import HandymanNav from '@/components/handyman/handyman-nav';
 import Image from 'next/image';
+import { PWAInstallButton } from '@/components/pwa-install-button';
 
 type HandymanProfile = {
     id: string;
@@ -296,6 +297,13 @@ export default function HandymanProfilePage() {
                                     <Button className="w-full bg-primary hover:bg-red-600 text-white font-black h-16 rounded-[1.5rem] shadow-xl shadow-primary/20 uppercase tracking-widest text-xs gap-3" onClick={() => setIsEditDialogOpen(true)}>
                                         <Edit size={18} /> Edit Manifest
                                     </Button>
+                                    <PWAInstallButton
+                                        label="Install EataLyft"
+                                        fullWidth
+                                        variant="outline"
+                                        size="default"
+                                        className="w-full h-16 rounded-[1.5rem] border-primary/20 bg-primary/5 text-primary font-black uppercase tracking-widest text-[10px] hover:bg-primary hover:text-white transition-all"
+                                    />
                                     <Button variant="outline" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white" onClick={handleLogout}>
                                         <LogOut size={18} className="mr-2" /> Disconnect Session
                                     </Button>

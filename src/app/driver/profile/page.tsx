@@ -47,6 +47,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import Image from 'next/image';
+import { PWAInstallButton } from '@/components/pwa-install-button';
 
 type DriverProfile = {
     id: string;
@@ -264,7 +265,14 @@ export default function DriverProfilePage() {
                                     </div>
                                 </div>
 
-                                <Button variant="outline" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-[0.2em] text-[10px] hover:bg-destructive hover:text-white transition-all shadow-sm mt-10" onClick={handleLogout}>
+                                <PWAInstallButton
+                                    label="Install EataLyft"
+                                    fullWidth
+                                    variant="outline"
+                                    size="default"
+                                    className="w-full h-16 rounded-[1.5rem] border-primary/20 bg-primary/5 text-primary font-black uppercase tracking-[0.2em] text-[10px] hover:bg-primary hover:text-white transition-all shadow-sm mt-4"
+                                />
+                                <Button variant="outline" className="w-full h-16 rounded-[1.5rem] border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-[0.2em] text-[10px] hover:bg-destructive hover:text-white transition-all shadow-sm mt-4" onClick={handleLogout}>
                                     <LogOut size={18} className="mr-2" /> Disconnect Session
                                 </Button>
                             </CardContent>

@@ -56,6 +56,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Card, CardContent } from '@/components/ui/card';
+import { PWAInstallButton } from '@/components/pwa-install-button';
 
 const libraries: ("places")[] = ["places"];
 const mapContainerStyle = { width: '100%', height: '300px', borderRadius: '2rem' };
@@ -206,6 +207,12 @@ export default function HotelProfilePage() {
                     <Badge variant="outline" className="hidden md:flex h-12 px-5 rounded-2xl font-black text-[9px] uppercase tracking-[0.3em] bg-background border-primary/20 text-primary">
                         <ShieldCheck size={14} className="mr-2" /> AUDIT NODE AM-04
                     </Badge>
+                    <PWAInstallButton
+                        label="Install App"
+                        size="sm"
+                        className="rounded-2xl h-12 px-4 font-black uppercase tracking-widest text-[9px] bg-primary/10 text-primary border-primary/20 hover:bg-primary hover:text-white transition-all"
+                        variant="outline"
+                    />
                     <Button onClick={handleLogout} variant="ghost" className="rounded-2xl h-12 px-6 font-black uppercase tracking-widest text-[9px] text-destructive hover:bg-destructive/5 transition-all">
                         <LogOut size={16} className="mr-2" /> Disconnect
                     </Button>

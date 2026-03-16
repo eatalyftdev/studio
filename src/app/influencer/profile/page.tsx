@@ -37,6 +37,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useS3Upload } from '@/hooks/use-s3-upload';
 import { cn } from '@/lib/utils';
+import { PWAInstallButton } from '@/components/pwa-install-button';
 
 export default function InfluencerProfilePage() {
     const { user, isUserLoading } = useUser();
@@ -134,6 +135,12 @@ export default function InfluencerProfilePage() {
                     <Button variant="ghost" size="icon" className="rounded-2xl size-11 bg-secondary/50 active:scale-90 transition-all" onClick={toggleTheme}>
                         {isDark ? <Sun size={20} className="text-amber-500" /> : <Moon size={20} className="text-primary" />}
                     </Button>
+                    <PWAInstallButton
+                        label="Install App"
+                        size="sm"
+                        variant="outline"
+                        className="rounded-2xl h-12 px-4 font-black uppercase tracking-widest text-[9px] border-primary/20 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all"
+                    />
                     <Button onClick={handleLogout} variant="ghost" className="rounded-2xl h-12 px-6 font-black uppercase tracking-widest text-[9px] text-destructive hover:bg-destructive/5 transition-all">
                         <LogOut size={16} className="mr-2" /> Disconnect
                     </Button>

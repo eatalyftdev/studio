@@ -35,6 +35,7 @@ import LoadingSpinner from '@/components/loading-spinner';
 import { cn } from '@/lib/utils';
 import BottomNav from '@/components/bottom-nav';
 import { Badge } from '@/components/ui/badge';
+import { PWAInstallButton } from '@/components/pwa-install-button';
 
 type UserProfile = {
   wallet?: {
@@ -259,6 +260,13 @@ export default function ProfilePage() {
                             Your account is synchronized with the Eatalyft national grid. Node integrity secured by biometric audit.
                         </p>
                     </div>
+                    <PWAInstallButton
+                        label="Install EataLyft App"
+                        fullWidth
+                        variant="outline"
+                        size="default"
+                        className="w-full h-14 rounded-2xl border-primary/20 bg-primary/5 text-primary font-black uppercase tracking-widest text-[10px] hover:bg-primary hover:text-white shadow-sm transition-all active:scale-[0.98]"
+                    />
                     <Button onClick={handleLogout} variant="outline" className="w-full h-14 rounded-2xl border-destructive/20 bg-destructive/5 text-destructive font-black uppercase tracking-widest text-[10px] hover:bg-destructive hover:text-white shadow-sm transition-all active:scale-[0.98]">
                         <LogOut size={16} className="mr-2" /> DISCONNECT ACCOUNT
                     </Button>
