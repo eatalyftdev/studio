@@ -69,6 +69,12 @@ export default function MissionDetailPage() {
                 } else if (type === 'hotel') {
                     collectionName = 'hotel_bookings';
                     normalizedType = 'Ride';
+                } else if (type === 'nanny') {
+                    collectionName = 'nanny_jobs';
+                    normalizedType = 'Transaction';
+                } else if (type === 'handyman') {
+                    collectionName = 'handyman_jobs';
+                    normalizedType = 'Transaction';
                 }
 
                 if (!collectionName) throw new Error("Invalid vertical identifier.");

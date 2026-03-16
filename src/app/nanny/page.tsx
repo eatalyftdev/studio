@@ -295,6 +295,19 @@ function NannyPageContent() {
                                                     <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">PER HOUR</span>
                                                 </div>
                                             </div>
+                                            <div className="flex items-center justify-between pt-2 border-t border-border/10 relative z-10">
+                                                <button
+                                                    onClick={(e) => { e.stopPropagation(); router.push(`/nanny/${provider.id}/portfolio`); }}
+                                                    className="text-[9px] font-black uppercase tracking-widest text-primary hover:underline flex items-center gap-1.5 transition-all"
+                                                >
+                                                    View Profile <ArrowRight size={10} />
+                                                </button>
+                                                {selectedProviderId === provider.id && (
+                                                    <div className="flex items-center gap-2 text-[9px] font-black text-green-500 uppercase tracking-widest">
+                                                        <Check size={12} /> Selected
+                                                    </div>
+                                                )}
+                                            </div>
                                         </div>
                                     ))
                                 ) : (
